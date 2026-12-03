@@ -2887,8 +2887,9 @@ any grouping 294 to 314; the item list sorted by every field at once 696, where 
 refused. `tests/api/test_statement_depth.py` asks the heaviest lists and reports with
 half the depth allowed, and the sort by every field with 800. What still counts once
 for each mention is the table of the contracts, `contract_today`: each condition or
-sort on a field of an item's contracts adds 20 to 59, so a filter of thirteen such
-conditions beside a walk is refused on SQLite 3.54.1. That is left as it is.
+sort on a field of an item's contracts adds 20 to 59, so a filter of eighteen such
+conditions, or of thirteen beside all four walks, is refused on SQLite 3.54.1. That is
+left as it is.
 
 The statements of `listing.page` and of the summary alone, on the fixture of 50,000
 items, in milliseconds of processor time, median and least of 9 after 2, two runs
