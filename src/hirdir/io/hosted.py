@@ -8,14 +8,19 @@ look; where none does, the step is written as nothing at all, and the statement 
 it was before 0.9.8. A session that names a host, by any change it flushes, has the step
 from then on. Anything else that is not sure, as the first statement of a session
 that is not read through the ORM, has the step.
+
+A statement of the item list joins the table of the step once and reads its columns
+(P-343). Where nothing runs on a host the join stands, to a table of no rows that is
+written in its place, and the table of the step is not in the statement.
 """
 
 from contextvars import ContextVar
 from typing import Any
 
-from sqlalchemy import ColumnElement, event, literal, or_, select
+from sqlalchemy import ColumnElement, cast, event, false, literal, null, or_, select
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import ORMExecuteState, Session
+from sqlalchemy.sql.selectable import FromGrouping
 from sqlalchemy.sql.visitors import InternalTraversal
 
 from hirdir.db.models import Item
@@ -57,6 +62,37 @@ def _compiled(element: IfHosted, compiler: Any, **kw: Any) -> str:
     if not NAMED.get():
         return "NULL"
     return compiler.process(element.inner, **kw)
+
+
+class JoinedIfHosted(FromGrouping):
+    """A table of the walk through hosts as a statement joins it: itself where something
+    runs on a host, and where nothing does a table of its name and its columns that
+    holds no row, so that the statement names no step of the walk."""
+
+    __visit_name__ = "joined_if_hosted"
+    inherit_cache = True
+
+    def _gen_cache_key(self, anon_map: Any, bindparams: list[Any]) -> Any:
+        # Two statements, each cached as itself, as with `IfHosted`.
+        if not NAMED.get():
+            return (self.__class__, False)
+        key = super()._gen_cache_key(anon_map, bindparams)
+        return None if key is None else (key, True)
+
+
+@compiles(JoinedIfHosted)
+def _joined(element: JoinedIfHosted, compiler: Any, **kw: Any) -> str:
+    table: Any = element.element
+    if NAMED.get():
+        return compiler.process(table, **kw)
+    nothing = (
+        select(*(cast(null(), column.type).label(column.name) for column in table.c))
+        .where(false())
+        .subquery(table.name)
+    )
+    # It is joined by the condition written for the table it stands for, which is all
+    # the check for a join left without a condition knows of: it is not told of this one.
+    return compiler.process(nothing, **{**kw, "from_linter": None})
 
 
 def anything_hosted(session: Session) -> bool:

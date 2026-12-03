@@ -234,7 +234,7 @@ def _not_renewed_by_model(
     model = (Item.catalog_entry_hid, Vendor.hid, Vendor.name, CatalogEntry.pid)
     counting: Any = select(*model, CatalogEntry.model_name, func.count(distinct(Item.hid)))
     statement = (
-        ITEMS.joined(counting.select_from(Item))
+        ITEMS.joined_for(counting.select_from(Item), kept)
         .where(*kept)
         .group_by(*model, CatalogEntry.model_name)
     )
@@ -484,7 +484,7 @@ def _hids_of(
     where = listing.where_of(
         db, of, asked, include_archived, include_drafts, (_sql(db, tree, of), *also)
     )
-    return list(db.scalars(of.joined(select(of.model.hid)).where(*where)))
+    return list(db.scalars(of.joined_for(select(of.model.hid), where).where(*where)))
 
 
 def _within(named: dict[str, Any] | None, tree: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -545,18 +545,19 @@ def renewals(
         for name, tree in conditions.items()
     }
     # The items that more than one contract covers today, and the contracts that do.
+    covered_twice = (
+        contracts.coverage_in_force(ContractCoverage, Contract),
+        *fields.default_view(ITEMS, False, include_drafts),
+        fields.CONTRACT_COUNT > 1,
+    )
     pairs: list[tuple[Any, ...]] = [
         tuple(row)
         for row in db.execute(
-            ITEMS.joined(select(Item.hid))
+            ITEMS.joined_for(select(Item.hid), covered_twice)
             .add_columns(ContractCoverage.contract_hid)
             .join(ContractCoverage, ContractCoverage.item_hid == Item.hid)
             .join(Contract, Contract.hid == ContractCoverage.contract_hid)
-            .where(
-                contracts.coverage_in_force(ContractCoverage, Contract),
-                *fields.default_view(ITEMS, False, include_drafts),
-                fields.CONTRACT_COUNT > 1,
-            )
+            .where(*covered_twice)
         )
     ]
     viewed = {row[0] for row in in_view}
@@ -693,7 +694,7 @@ def _lapsed_in_view(db: Session, asked: Any, include_drafts: bool) -> Lapsed:
     if filters.to_tree(filters.parse(asked)) is None:
         return Lapsed(listing.count(db, fields.CONTRACTS, filter_=lapsed), lapsed)
     in_view = listing.where_of(db, ITEMS, asked, False, include_drafts, ())
-    items = ITEMS.joined(select(Item.hid)).where(*in_view)
+    items = ITEMS.joined_for(select(Item.hid), in_view).where(*in_view)
     followed = select(ContractCoverage.contract_hid).where(
         ContractCoverage.item_hid.in_(items),
         or_(

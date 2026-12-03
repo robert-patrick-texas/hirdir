@@ -135,7 +135,11 @@ def file_name(db: Session, export: Export) -> str:
 def chosen(db: Session, listing: Listing, where: Sequence[Any], order: Sequence[Any]) -> list[str]:
     """Return the HIDs of the rows a filter keeps, in order. The whole filter runs here,
     within the time one request may spend on regular expressions."""
-    choosing = listing.joined(select(listing.model.hid)).where(*where).order_by(*order)
+    choosing = (
+        listing.joined_for(select(listing.model.hid), [*where, *order])
+        .where(*where)
+        .order_by(*order)
+    )
     with dialect.regex_budget() as budget:
         try:
             return list(db.scalars(choosing))

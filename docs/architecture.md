@@ -2845,6 +2845,80 @@ weights set, and the check of what is kept, 1.9 s, are long reports, which the s
 process works out ahead (P-275) and the server gives as kept; they are not pages of the
 grid, and stay as they were.
 
+**The walks of the item list, for SQLite 3.54.1 (P-343).** SQLite allows an expression a
+depth of 1,000 (`SQLITE_LIMIT_EXPR_DEPTH`), which the build of the interpreter also
+makes the most it can be set to. From 3.54.1 it counts against that depth each time a
+statement names a table that is worked out for it, a common table expression, and a
+table that names others counts for each of them again; a statement over it is refused,
+"VIEWs and/or subqueries nested too deep". 3.53.1 counts none of it. What an item has
+from above, its owner, its operator and the places it is at and is going to, is read
+from such tables, and the item list named them anew at every step of every walk and at
+every mention of a value in force: with one item that ran on a host, the list, the
+summary, the tree of places and an operator's assignments were refused. Three changes,
+with every answer as it was:
+
+- **A table of a walk is joined once, and every step and every mention reads the
+  joined columns.** For each of the four fields a statement of the item list joins one
+  table of what the item's line has from its groups, `first_<field>`, and one of what
+  the top of the line has through what it runs on, `through_hosts_<field>`; and for the
+  operator the row of the place the item is at. `first_<field>` holds, for an item and
+  for each minor item beneath it, the nearest record of its line that is a current
+  member of a group with a value in force, how far up the line that record is, and
+  the value of the first of its groups: only the nearest can decide, since a walk reads
+  a record's own value before its groups'. So the walk is as it was, step for step,
+  with one row read in place of one look-up for each record of the line. The table of
+  what runs on a host joins the same table once for each hop of the line of hosts.
+  A filter of ninety conditions on values in force costs what one costs.
+- **A statement joins the tables of a walk only where it reads the walk.** The database
+  leaves out of a statement a record that nothing reads, where a row of it is found by
+  its key, and cannot leave out a table it works out. A page and a count know all they
+  filter and sort by (`Listing.joined_for`), and join the tables of the owner, the
+  location, the planned location or the operator only where one of those is read; the
+  operator reads the location, whose place may give it. A report, which reads them,
+  joins all four. Where nothing runs on a host the table of the hosts is written as a
+  table of no rows, as the step through the host is written as nothing (P-246).
+- **The total of a page is counted as its rows are read** (`count(*) OVER ()`), where
+  the page named the matched rows a second time to count them.
+
+The depth each statement needs was measured by lowering the limit until SQLite
+refused it, on SQLite 3.54.1, with something running on a host. The item list with the
+default sort needs 12, and with any walk read 287, whatever its filter; a report by
+any grouping 294 to 314; the item list sorted by every field at once 696, where it was
+refused. `tests/api/test_statement_depth.py` asks the heaviest lists and reports with
+half the depth allowed, and the sort by every field with 800. What still counts once
+for each mention is the table of the contracts, `contract_today`: each condition or
+sort on a field of an item's contracts adds 20 to 59, so a filter of thirteen such
+conditions beside a walk is refused on SQLite 3.54.1. That is left as it is.
+
+The statements of `listing.page` and of the summary alone, on the fixture of 50,000
+items, in milliseconds of processor time, median and least of 9 after 2, two runs
+before and two after, one after the other, on a host that other work shared (a load
+average of 9 to 17 on 32 cores), so the columns are to be read against each other:
+
+| Request | Before | After |
+|---|--:|--:|
+| No filter, by name | 48, 47; 52, 46 | 70, 68; 58, 55 |
+| `is_major:eq:true`, by name (the grid's first page) | 35, 33; 29, 29 | 49, 47; 39, 39 |
+| `covered:eq:true`, by name | 59, 57; 54, 53 | 73, 67; 65, 64 |
+| No filter, by `location.name` | 78, 76; 80, 75 | 106, 103; 106, 104 |
+| `location:within:Americas`, by name | 88, 81; 80, 78 | 99, 97; 98, 91 |
+| No filter, by `owner.label` | 66, 65; 64, 62 | 110, 105; 93, 85 |
+| `effective.operator_hid:empty:false`, by name | 77, 75; 81, 77 | 108, 105; 91, 90 |
+| No filter, by `site` and `operator.label` | 142, 138; 136, 135 | 182, 165; 158, 155 |
+| The summary, whole | 880, 822; 894, 826 | 948, 907; 925, 875 |
+| The summary, by region | 1477, 1425; 1438, 1414 | 1635, 1514; 1486, 1472 |
+
+A page that reads no walk pays some 10 ms for the total counted with its rows, over
+47,082 of them. A page that reads a walk pays some 15 to 40 ms more than it did: its
+tables are worked out for every item the statement reads, where a look-up was made
+only for an item that had no value of its own. Two forms were built first, measured
+and left. Joined once for each record of the line, sixteen joins in place of four, a
+statement needed a depth of 551, and `make time-filters` answered the list with no
+filter in 221 ms at the median where it had taken 103. With the four joins in every
+statement of the item list, read or not, the statement of that page took 146 ms where
+it had taken 55. The timing of the release alone on the host (S36) holds the list to
+D-165.
+
 ## Configuration
 
 `/etc/hirdir/config.toml`, every key optional:

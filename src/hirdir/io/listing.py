@@ -56,7 +56,7 @@ def _answered() -> Generator[None]:
 
 
 def _counting(listing: Listing, where: list[ColumnElement[bool]]) -> Any:
-    return dialect.count_of(listing.joined(select(listing.model.hid)).where(*where))
+    return dialect.count_of(listing.joined_for(select(listing.model.hid), where).where(*where))
 
 
 def count(
@@ -114,7 +114,7 @@ def page(
     # The joins are made from the record of the list, whatever else a value to sort by
     # reads.
     matched = dialect.materialized(
-        listing.joined(select(model.hid.label("hid")).select_from(model))
+        listing.joined_for(select(model.hid.label("hid")).select_from(model), [*where, *sorted_on])
         .add_columns(*sorted_on)
         .where(*where),
         "matched",
@@ -124,9 +124,10 @@ def page(
         values = [rows.c[one.name] for one in sorted_on]
         return [*filters.ordered(keys, values), rows.c.hid.asc()]
 
-    total = select(func.count()).select_from(matched).scalar_subquery()
+    # Counted as the rows are read, before the page is cut from them: the table is
+    # named once (P-343).
     chosen = (
-        select(matched, total.label("total"))
+        select(matched, func.count().over().label("total"))
         .order_by(*order(matched))
         .limit(limit)
         .offset(offset)

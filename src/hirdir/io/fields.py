@@ -7,6 +7,7 @@ a field that inherits.
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Any
 
 from sqlalchemy import (
@@ -19,6 +20,7 @@ from sqlalchemy import (
     case,
     false,
     func,
+    inspect,
     literal,
     or_,
     select,
@@ -26,6 +28,7 @@ from sqlalchemy import (
     union_all,
 )
 from sqlalchemy.orm import Session, aliased
+from sqlalchemy.sql import visitors
 
 from hirdir.db import dialect
 from hirdir.db.models import (
@@ -106,6 +109,26 @@ class Listing:
     joined: Callable[[Select[Any]], Select[Any]]
     default_sort: tuple[str, ...]
     has_status: bool = True
+    # The joins of a statement that is known to read, beside the record, only some
+    # terms: all that it is filtered and sorted by. The database leaves out a table
+    # that nothing reads where a row of it is found by its key, and cannot leave out one
+    # it works out for the statement, so such a table is joined only where it is read.
+    joined_reading: Callable[[Select[Any], Sequence[Any]], Select[Any]] | None = None
+
+    def joined_for(self, query: Select[Any], terms: Sequence[Any]) -> Select[Any]:
+        """Join a statement that reads, beside the record, `terms` and nothing else."""
+        if self.joined_reading is None:
+            return self.joined(query)
+        return self.joined_reading(query, terms)
+
+
+def _reads(terms: Sequence[Any], tables: frozenset[str]) -> bool:
+    """Say whether a term reads a column of a table of one of the names, at any depth."""
+    return any(
+        getattr(getattr(element, "table", None), "name", None) in tables
+        for term in terms
+        for element in visitors.iterate(term)
+    )
 
 
 def _tagged(record_type: str, hid: Any) -> Callable[[str], ColumnElement[bool]]:
@@ -186,20 +209,45 @@ ABOVE: tuple[Any, ...] = tuple(aliased(Item, name=f"above_{level}") for level in
 _LINE: tuple[Any, ...] = (Item, *ABOVE)
 
 
-# The first value each item has from its own groups, one table for each field, shared by
-# every level of every walk in a statement, so that it is worked out once (P-175).
-_FIRST: dict[tuple[str, bool], Any] = {}
+# A statement names each table of a walk a fixed number of times, however many of its
+# fields, filters and sorts read the walk (P-343): the table is joined once, and every
+# step and every mention reads the joined columns. SQLite counts each time a statement
+# names such a table against the depth it allows an expression, and a table that names
+# others counts for each of them again.
+
+# What each group has in force in a field, one table for each field in a statement.
+_REACH: dict[tuple[str, bool], Any] = {}
 
 
-def _first_from_groups(field: str, live: Any = None) -> Any:
-    """Return, as a table, each item that is a current member of a group with a value in
-    force in a field, with the value of the first such group, as `hirdir.domain.descent`
-    ranks them: a stack before a cluster before a controller domain before any other,
-    then by name and by HID; and `holder_hid`, the group that holds that value."""
+def _group_reach(field: str, live: Any = None) -> Any:
+    """Return `hirdir.domain.descent.group_reach` of a field, the same table to every
+    part of a statement that reads it."""
     cached = (field, live is not None)
-    if cached in _FIRST:
-        return _FIRST[cached]
-    reach = descent.group_reach(field, live)
+    if cached not in _REACH:
+        _REACH[cached] = descent.group_reach(field, live)
+    return _REACH[cached]
+
+
+# The value each item has from the groups of its line, one table for each field, shared
+# by every walk in a statement, so that it is worked out once (P-175).
+_NEAREST: dict[tuple[str, bool], Any] = {}
+
+
+def _nearest_from_groups(field: str, live: Any = None) -> Any:
+    """Return, as a table, each item that has a value in a field from a group of its
+    line, with the nearest of them: `level`, how far up its line the record is that is a
+    current member of a group with a value in force, 0 the item itself; `value`, that
+    of the first such group of that record, as `hirdir.domain.descent` ranks them: a
+    stack before a cluster before a controller domain before any other, then by name
+    and by HID; and `holder_hid`, the group that holds that value.
+
+    Only the nearest can decide a walk: at every record the walk reads the record's own
+    value and then its groups', so what a record further up has from its groups comes
+    after what a nearer one has from its own."""
+    cached = (field, live is not None)
+    if cached in _NEAREST:
+        return _NEAREST[cached]
+    reach = _group_reach(field, live)
     member: Any = aliased(DeviceGroupMember, name=f"first_{field}_member")
     group: Any = aliased(DeviceGroup, name=f"first_{field}_group")
     rank = case(
@@ -221,13 +269,46 @@ def _first_from_groups(field: str, live: Any = None) -> Any:
         .where(member.left_on.is_(None), group.record_status != "retired")
         .subquery(f"ranked_{field}")
     )
-    # Worked out once for the statement, and not again at each level that reads it.
-    first = dialect.materialized(
-        select(ranked.c.item_hid, ranked.c.value, ranked.c.holder_hid).where(ranked.c.place == 1),
+    # Each member with a value, and beneath it the minor items of its line: they nest
+    # only so deep, so the walk down ends.
+    under = (
+        select(
+            ranked.c.item_hid.label("item_hid"),
+            ranked.c.value.label("value"),
+            ranked.c.holder_hid.label("holder_hid"),
+            literal(0).label("level"),
+        )
+        .where(ranked.c.place == 1)
+        .cte(f"under_first_{field}", recursive=True)
+    )
+    minor: Any = aliased(Item, name=f"under_first_{field}_item")
+    under = under.union_all(
+        select(minor.hid, under.c.value, under.c.holder_hid, under.c.level + 1).where(
+            minor.parent_item_hid == under.c.item_hid, under.c.level < MAX_DEPTH
+        )
+    )
+    placed = select(
+        under,
+        func.row_number().over(partition_by=under.c.item_hid, order_by=under.c.level).label("near"),
+    ).subquery(f"placed_{field}")
+    # Worked out once for the statement, and not again at each walk that reads it.
+    nearest = dialect.materialized(
+        select(placed.c.item_hid, placed.c.value, placed.c.holder_hid, placed.c.level).where(
+            placed.c.near == 1
+        ),
         f"first_{field}",
     )
-    _FIRST[cached] = first
-    return first
+    _NEAREST[cached] = nearest
+    return nearest
+
+
+def _of_groups(nearest: Any, level: int, column: str = "value") -> ColumnElement[Any]:
+    """Return what the record at `level` of a line, 0 the record the line starts at, has
+    in a field from the groups it is a current member of, read from the row of
+    `_nearest_from_groups` that is joined for the start of the line: the value of the
+    first of its groups that has one in force, or with `column` of `holder_hid` the
+    group that holds that value."""
+    return case((nearest.c.level == level, getattr(nearest.c, column)), else_=None)
 
 
 def _from_groups(
@@ -235,14 +316,9 @@ def _from_groups(
 ) -> ColumnElement[Any]:
     """Return what the record at `level` of an item's line, 0 the item itself, has in a
     field from the groups it is a current member of: the value of the first of them that
-    has one in force. With `column` of `holder_hid`, the group that holds that value."""
-    first = _first_from_groups(field, live)
-    return (
-        select(getattr(first.c, column))
-        .where(first.c.item_hid == _LINE[level].hid)
-        .correlate(*_LINE)
-        .scalar_subquery()
-    )
+    has one in force. With `column` of `holder_hid`, the group that holds that value. It
+    is read from the table that `_item_joined_reading` joins for the item."""
+    return _of_groups(_walk_tables(field, live).grouped, level, column)
 
 
 # --- the walk through what an item runs on (P-246) -------------------------------------
@@ -293,30 +369,6 @@ def _hosts_joined(query: Select[Any]) -> Select[Any]:
     return query
 
 
-def _group_of_alias(field: str, one: Any, live: Any, column: str) -> ColumnElement[Any]:
-    """Return what a record of the line of hosts has from its own groups."""
-    first = _first_from_groups(field, live)
-    return (
-        select(getattr(first.c, column))
-        .where(first.c.item_hid == one.hid)
-        .correlate(one)
-        .scalar_subquery()
-    )
-
-
-def _host_group_value(field: str, group: Any, live: Any, column: str) -> ColumnElement[Any]:
-    """Return what a stack or a cluster that something runs on has in force: its own, or
-    that of the group it is nested in; with `column` of `holder_hid`, the group that
-    holds it."""
-    reach = descent.group_reach(field, live)
-    return (
-        select(getattr(reach.c, column))
-        .where(reach.c.group_hid == group.hid)
-        .correlate(group)
-        .scalar_subquery()
-    )
-
-
 _THROUGH: dict[tuple[str, bool], Any] = {}
 
 
@@ -326,27 +378,32 @@ def _through_hosts(field: str, live: Any = None) -> Any:
     `source`, `host` where that is an item of the line of hosts, and `device_group`
     where it is a group: one of
     those items is a member of, the stack or the cluster it runs on, or one that is
-    nested in, as `hirdir.domain.descent.of_items` says."""
+    nested in, as `hirdir.domain.descent.of_items` says.
+
+    What a stack or a cluster that something runs on has in force, and what the line of
+    a host has from its groups, are each joined once for each hop: every step reads the
+    joined columns."""
     cached = (field, live is not None)
     if cached in _THROUGH:
         return _THROUGH[cached]
+    nearest = _nearest_from_groups(field, live)
+    reach = _group_reach(field, live)
+    joins: list[tuple[Any, ColumnElement[bool]]] = []
     steps: list[tuple[ColumnElement[Any], ColumnElement[Any], ColumnElement[Any]]] = []
     for hop, line in enumerate(_HOPS):
-        group = _HOST_GROUPS[hop]
-        steps.append(
-            (
-                _host_group_value(field, group, live, "value"),
-                _host_group_value(field, group, live, "holder_hid"),
-                literal(descent.SOURCE_GROUP),
-            )
-        )
-        for one in line:
+        # Its own, or that of the group it is nested in.
+        reached = reach.alias(f"host_group_{hop}_{field}")
+        joins.append((reached, reached.c.group_hid == _HOST_GROUPS[hop].hid))
+        steps.append((reached.c.value, reached.c.holder_hid, literal(descent.SOURCE_GROUP)))
+        grouped = nearest.alias(f"host_{hop}_first_{field}")
+        joins.append((grouped, grouped.c.item_hid == line[0].hid))
+        for level, one in enumerate(line):
             own = getattr(one, field)
             steps.append((live(own) if live is not None else own, one.hid, literal("host")))
             steps.append(
                 (
-                    _group_of_alias(field, one, live, "value"),
-                    _group_of_alias(field, one, live, "holder_hid"),
+                    _of_groups(grouped, level),
+                    _of_groups(grouped, level, "holder_hid"),
                     literal(descent.SOURCE_GROUP),
                 )
             )
@@ -357,12 +414,12 @@ def _through_hosts(field: str, live: Any = None) -> Any:
 
     columns = [_HOSTED.hid.label("item_hid"), value.label("value")]
     if live is not None:
-        # Where it is had from is asked of the operator alone (P-177): the other fields
-        # are spared working each step out twice more for every item that runs on a host.
+        # Where it is had from is asked of the operator alone (P-177).
         columns += [chosen(1).label("holder_hid"), chosen(2).label("source")]
-    rows = _hosts_joined(select(*columns).select_from(_HOSTED)).where(
-        or_(_HOSTED.host_item_hid.is_not(None), _HOSTED.host_group_hid.is_not(None))
-    )
+    rows = _hosts_joined(select(*columns).select_from(_HOSTED))
+    for table, on in joins:
+        rows = rows.outerjoin(table, on)
+    rows = rows.where(or_(_HOSTED.host_item_hid.is_not(None), _HOSTED.host_group_hid.is_not(None)))
     through = dialect.materialized(rows, f"through_hosts_{field}")
     _THROUGH[cached] = through
     return through
@@ -370,25 +427,38 @@ def _through_hosts(field: str, live: Any = None) -> Any:
 
 # The top of an item's own line: the one whose host it has the rest of its walk from.
 _TOP: ColumnElement[Any] = func.coalesce(*(one.hid for one in reversed(_LINE)))
-_RUNS_ON_SOMETHING: ColumnElement[bool] = or_(
-    _top_host(_LINE, "host_item_hid").is_not(None),
-    _top_host(_LINE, "host_group_hid").is_not(None),
-)
+
+
+@dataclass(frozen=True)
+class _WalkTables:
+    """The tables the walk of one field reads, as a statement of an item joins them:
+    what its line has from its groups, and what the top of the line has through what it
+    runs on."""
+
+    grouped: Any
+    hosts: Any
+
+
+_WALKS: dict[tuple[str, bool], _WalkTables] = {}
+
+
+def _walk_tables(field: str, live: Any = None) -> _WalkTables:
+    cached = (field, live is not None)
+    if cached not in _WALKS:
+        _WALKS[cached] = _WalkTables(
+            _nearest_from_groups(field, live).alias(f"from_groups_{field}"),
+            _through_hosts(field, live).alias(f"from_hosts_{field}"),
+        )
+    return _WALKS[cached]
 
 
 def _from_hosts(field: str, live: Any = None, column: str = "value") -> ColumnElement[Any]:
-    """Return what an item has in a field through what the top of its line runs on."""
-    through = _through_hosts(field, live)
-    found = (
-        select(getattr(through.c, column))
-        .where(through.c.item_hid == _TOP)
-        .correlate(*_LINE)
-        .scalar_subquery()
-    )
-    # Looked up only for an item whose line runs on something: the others, nearly all
-    # of an inventory, pay two columns they have read already. And written only where
-    # something runs on a host at all: elsewhere the statement is as it was.
-    return hosted.IfHosted(case((_RUNS_ON_SOMETHING, found), else_=None))
+    """Return what an item has in a field through what the top of its line runs on: a
+    column of the table that `_item_joined_reading` joins for it, which holds a row for an item
+    that runs on something and none for the others, nearly all of an inventory. It is
+    written only where something runs on a host at all: elsewhere the statement is as
+    it was."""
+    return hosted.IfHosted(getattr(_walk_tables(field, live).hosts.c, column))
 
 
 def _walk(field: str, live: Any = None) -> list[ColumnElement[Any]]:
@@ -411,42 +481,24 @@ LOCATION_IN_FORCE: ColumnElement[Any] = func.coalesce(*_walk("location_hid"))
 PLANNED_IN_FORCE: ColumnElement[Any] = func.coalesce(*_walk("planned_location_hid"))
 
 
-# The operator each location has from its place, shared by every statement's walks.
+# The operator each location has from its place, and the row of it for the place an
+# item is at, which `_item_joined_reading` joins once for a statement.
 _PLACES: Any = operators.location_reach()
+_PLACE: Any = _PLACES.alias("item_place")
 
-
-def _operator_in_force() -> ColumnElement[Any]:
-    """Return the operator in force for an item, as `hirdir.domain.operators` works it
-    out: the first of its walk, its own and its groups', then each item above it and
-    that item's groups, or else that of the place it is at. An operator that is retired
-    is passed over at every level."""
-    places = _PLACES
-    from_place = (
-        select(places.c.operator_hid)
-        .where(places.c.location_hid == LOCATION_IN_FORCE)
-        .correlate(*_LINE)
-        .scalar_subquery()
-    )
-    return func.coalesce(*_walk("operator_hid", operators.live), from_place)
-
-
-OPERATOR_IN_FORCE: ColumnElement[Any] = _operator_in_force()
+# The operator in force for an item, as `hirdir.domain.operators` works it out: the
+# first of its walk, its own and its groups', then each item above it and that item's
+# groups, or else that of the place it is at. An operator that is retired is passed
+# over at every level.
+OPERATOR_IN_FORCE: ColumnElement[Any] = func.coalesce(
+    *_walk("operator_hid", operators.live), _PLACE.c.operator_hid
+)
 
 
 def _operator_source(hid: bool) -> ColumnElement[Any]:
     """Return how an item has its operator in force, `own`, `parent_item`,
     `device_group`, `location`, `site`, `region` or `none`, or with `hid` the record it
     has it from: the step of its walk that decides (P-177)."""
-    places = _PLACES
-
-    def of_place(column: Any) -> ColumnElement[Any]:
-        return (
-            select(column)
-            .where(places.c.location_hid == LOCATION_IN_FORCE)
-            .correlate(*_LINE)
-            .scalar_subquery()
-        )
-
     whens: list[tuple[Any, Any]] = []
     for level, one in enumerate(_LINE):
         own = operators.live(one.operator_hid)
@@ -464,10 +516,7 @@ def _operator_source(hid: bool) -> ColumnElement[Any]:
         )
     )
     whens.append(
-        (
-            of_place(places.c.operator_hid).is_not(None),
-            of_place(places.c.holder_hid) if hid else of_place(places.c.holder_level),
-        )
+        (_PLACE.c.operator_hid.is_not(None), _PLACE.c.holder_hid if hid else _PLACE.c.holder_level)
     )
     return case(*whens, else_=None if hid else literal("none"))
 
@@ -1083,6 +1132,89 @@ def _hosting_fields() -> dict[str, Field]:
     }
 
 
+def _item_joined(query: Select[Any]) -> Select[Any]:
+    """Join to a statement of an item what is found by a key: the items above it, its
+    model and the model's vendor."""
+    return (
+        _with_items_above(query)
+        .outerjoin(CatalogEntry, CatalogEntry.hid == Item.catalog_entry_hid)
+        .outerjoin(Vendor, Vendor.hid == CatalogEntry.vendor_hid)
+    )
+
+
+@dataclass(frozen=True)
+class _Walked:
+    """A field an item has by a walk, as a statement of the item list joins it: what
+    turns its column into the value it stands for, and the records the value leads to,
+    each with what it is joined on, in order."""
+
+    field: str
+    live: Any
+    leads_to: tuple[tuple[Any, ColumnElement[bool]], ...]
+
+    @cached_property
+    def tables(self) -> frozenset[str]:
+        """The names of every table the walk joins."""
+        walk = _walk_tables(self.field, self.live)
+        return frozenset(
+            {walk.grouped.name, walk.hosts.name}
+            | {inspect(record).selectable.name for record, _ in self.leads_to}
+        )
+
+
+_OWNER = _Walked("owner_hid", None, ((Owner, Owner.hid == OWNER_IN_FORCE),))
+_LOCATION = _Walked(
+    "location_hid",
+    None,
+    (
+        (ITEM_LOCATION, ITEM_LOCATION.hid == LOCATION_IN_FORCE),
+        (ITEM_SITE, ITEM_SITE.hid == ITEM_LOCATION.site_hid),
+        (ITEM_REGION, ITEM_REGION.hid == ITEM_SITE.region_hid),
+    ),
+)
+_PLANNED = _Walked(
+    "planned_location_hid",
+    None,
+    (
+        (PLANNED_LOCATION, PLANNED_LOCATION.hid == PLANNED_IN_FORCE),
+        (PLANNED_SITE, PLANNED_SITE.hid == PLANNED_LOCATION.site_hid),
+    ),
+)
+# The place an item is at gives it an operator where its walk finds none, so the walk
+# of the operator reads the walk of the location, and the row of its place.
+_OPERATOR = _Walked(
+    "operator_hid",
+    operators.live,
+    (
+        (_PLACE, _PLACE.c.location_hid == LOCATION_IN_FORCE),
+        (ITEM_OPERATOR, ITEM_OPERATOR.hid == OPERATOR_IN_FORCE),
+        (ITEM_OPERATOR_CONTACT, ITEM_OPERATOR_CONTACT.hid == ITEM_OPERATOR.contact_hid),
+    ),
+)
+ITEM_WALKS: tuple[_Walked, ...] = (_OWNER, _LOCATION, _PLANNED, _OPERATOR)
+
+
+def _item_joined_reading(query: Select[Any], terms: Sequence[Any] | None = None) -> Select[Any]:
+    """Join to a statement of an item what it reads (P-343): what is found by a key,
+    and for each walk that `terms` read, or for every walk where they are not given, the
+    tables of the walk, each once: what the item's line has from its groups and what the
+    top of the line has through what it runs on; and then the records the walks lead
+    to."""
+    read = [walk for walk in ITEM_WALKS if terms is None or _reads(terms, walk.tables)]
+    if _OPERATOR in read and _LOCATION not in read:
+        read.append(_LOCATION)
+    query = _item_joined(query)
+    for walk in read:
+        tables = _walk_tables(walk.field, walk.live)
+        query = query.outerjoin(tables.grouped, tables.grouped.c.item_hid == Item.hid).outerjoin(
+            hosted.JoinedIfHosted(tables.hosts), tables.hosts.c.item_hid == _TOP
+        )
+    for walk in read:
+        for record, on in walk.leads_to:
+            query = query.outerjoin(record, on)
+    return query
+
+
 ITEMS = Listing(
     model=Item,
     fields={
@@ -1258,20 +1390,9 @@ ITEMS = Listing(
         ),
         **_hosting_fields(),
     },
-    joined=lambda query: (
-        _with_items_above(query)
-        .outerjoin(CatalogEntry, CatalogEntry.hid == Item.catalog_entry_hid)
-        .outerjoin(Vendor, Vendor.hid == CatalogEntry.vendor_hid)
-        .outerjoin(Owner, Owner.hid == OWNER_IN_FORCE)
-        .outerjoin(ITEM_OPERATOR, ITEM_OPERATOR.hid == OPERATOR_IN_FORCE)
-        .outerjoin(ITEM_OPERATOR_CONTACT, ITEM_OPERATOR_CONTACT.hid == ITEM_OPERATOR.contact_hid)
-        .outerjoin(PLANNED_LOCATION, PLANNED_LOCATION.hid == PLANNED_IN_FORCE)
-        .outerjoin(PLANNED_SITE, PLANNED_SITE.hid == PLANNED_LOCATION.site_hid)
-        .outerjoin(ITEM_LOCATION, ITEM_LOCATION.hid == LOCATION_IN_FORCE)
-        .outerjoin(ITEM_SITE, ITEM_SITE.hid == ITEM_LOCATION.site_hid)
-        .outerjoin(ITEM_REGION, ITEM_REGION.hid == ITEM_SITE.region_hid)
-    ),
+    joined=_item_joined_reading,
     default_sort=("name",),
+    joined_reading=_item_joined_reading,
 )
 
 _PARENT_GROUP: Any = aliased(DeviceGroup, name="parent_group")
