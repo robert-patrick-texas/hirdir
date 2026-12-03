@@ -1284,7 +1284,7 @@ def test_what_git_ignores_is_never_packed() -> None:
     """A status file and notes kept beside the tree go into no package (P-342)."""
     # The repository itself names the local files, so that every clone ignores them.
     left_out = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-    for local in ("/STATUS.md", "/CLAUDE.local.md", "/local-notes/"):
+    for local in ("/STATUS.md", "/CLAUDE.local.md", "/local-notes/", "/.claude/"):
         assert local in left_out
     # The source goes to the build container as git lists it, the tracked files and
     # the new ones it does not ignore, and never as the directories hold it.
