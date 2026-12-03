@@ -390,7 +390,8 @@ beneath the table.
 
 ## Documentation
 
-Every Markdown file in the repository is published as an HTML page.
+Every Markdown file in the repository is published as an HTML page. A file that git
+ignores is not in the repository and is never published (P-342).
 
 - `scripts/build_docs.py` renders them into `html/` (not committed). `README.md`
   becomes `index.html`; `docs/x.md` becomes `docs/x.html`. A `README.md` in a directory
@@ -411,6 +412,13 @@ Every Markdown file in the repository is published as an HTML page.
 - `.github/workflows/docs.yml` builds and deploys to GitHub Pages on each push to
   `main` that touches Markdown or images.
 - `make docs` builds locally; `make docs-watch` rebuilds on change.
+- A build in a working directory asks git which of the Markdown files and pictures it
+  ignores (`git check-ignore`, which reads `.gitignore` and the clone's own
+  `.git/info/exclude`) and leaves those out: a status file or notes kept beside the
+  tree are no pages. A new page that is not added yet is rendered and its links are
+  checked. Where git cannot be asked in a work tree, the build stops. `make deb` packs
+  `html/` only when no page in it is of a file git ignores, and the package test looks
+  at the package for the same.
 - Navigation order is the `LEADING` and `TRAILING` lists at the top of the script.
   Examples comes after Interfaces, which describes the files. A page that is in neither
   list follows the leading ones, by its path. Release notes are listed newest first
@@ -424,6 +432,9 @@ The repository is public. Before anything is committed:
   a real network. Examples follow the "Example data" section of
   [requirements.md](requirements.md).
 - No secret of any kind, including in test fixtures.
+- What a developer keeps beside the tree, `STATUS.md`, `CLAUDE.local.md` and
+  `local-notes/`, is listed in `.gitignore`, is never committed, and is never built
+  into the documentation, the wheel or the package (P-342).
 - `make check` scans the tracked files for each term in `.publish-guard`, one term per
   line. That file is listed in `.gitignore` and is never committed, because it names
   exactly the words that must not be published. A maintainer keeps their own copy.

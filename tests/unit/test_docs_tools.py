@@ -534,3 +534,90 @@ def test_what_a_browser_run_leaves_is_no_page(docs: ModuleType, tmp_path: Path) 
         (tmp_path / left).mkdir(parents=True)
         (tmp_path / left / "error-context.md").write_text("# Error\n", encoding="utf-8")
     assert [str(path) for path in docs.discover(tmp_path)] == ["docs/page.md"]
+
+
+# The files a developer keeps beside the tree, which .gitignore lists.
+LOCAL_FILES = ("STATUS.md", "CLAUDE.local.md", "local-notes/state.md", "docs/draft.local.md")
+
+
+@pytest.fixture
+def work_tree(tree: Path) -> Path:
+    """The small repository as a git work tree, with local files that git ignores."""
+    git = shutil.which("git")
+    if git is None:
+        pytest.skip("git is not installed")
+    write(tree, ".gitignore", "/STATUS.md\n/CLAUDE.local.md\n/local-notes/\n/html/\n")
+    for path in LOCAL_FILES:
+        write(tree, path, "# Private\n\nNot to be published. See [the plan](missing.md).\n")
+    (tree / "images" / "private.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (tree / "local-notes" / "sketch.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    # A new page that is not added yet is a page all the same.
+    write(tree, "docs/new.md", "# New\n\nNot committed yet.\n")
+    for command in (["init", "--quiet"], ["add", "README.md", "docs/data-model.md"]):
+        subprocess.run(  # noqa: S603 a fixed git command in a temporary directory
+            [git, "-C", str(tree), *command], check=True, capture_output=True
+        )
+    # A pattern that only this clone has, as .git/info/exclude holds them.
+    with (tree / ".git" / "info" / "exclude").open("a", encoding="utf-8") as exclude:
+        exclude.write("*.local.md\n/images/private.png\n")
+    return tree
+
+
+def test_a_file_git_ignores_is_no_page_and_no_picture(
+    docs: ModuleType, work_tree: Path, tmp_path: Path
+) -> None:
+    """A status file and notes kept beside the tree are never published (P-342)."""
+    out = work_tree / "html"
+    ok, inputs = docs.build(out, work_tree)
+
+    # The links of the private pages are not even checked: they are not read.
+    assert ok
+    assert not {work_tree / path for path in LOCAL_FILES} & inputs
+    written = {path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file()}
+    assert {"index.html", "docs/data-model.html", "docs/new.html", "CLAUDE.html"} <= written
+    assert "images/picture.png" in written
+    for name in written:
+        assert "STATUS" not in name
+        assert "local" not in name
+        assert "private" not in name
+    text = "".join((out / name).read_text(encoding="utf-8") for name in written if ".html" in name)
+    assert "Not to be published" not in text
+    assert "STATUS" not in text
+    assert "local-notes" not in text
+
+
+def test_a_page_that_shows_a_picture_git_ignores_fails_the_build(
+    docs: ModuleType, work_tree: Path, tmp_path: Path
+) -> None:
+    write(work_tree, "docs/new.md", "# New\n\n![Sketch](../local-notes/sketch.png)\n")
+    out = tmp_path / "html"
+    site = docs.Site(work_tree)
+    site.render()
+    site.write(out)
+
+    assert site.problems == ["docs/new.md: image ../local-notes/sketch.png is a file git ignores"]
+    assert not (out / "local-notes").exists()
+
+
+def test_a_work_tree_that_git_cannot_be_asked_about_is_not_built(
+    docs: ModuleType, work_tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without an answer every local file would be published, so there is no build."""
+    monkeypatch.setattr(docs.shutil, "which", lambda name: None)
+    with pytest.raises(SystemExit, match="git is not installed"):
+        docs.discover(work_tree)
+    monkeypatch.undo()
+    (work_tree / ".git" / "HEAD").write_text("nothing git can read\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="git check-ignore failed"):
+        docs.discover(work_tree)
+
+
+def test_the_pages_of_this_repository_are_of_no_file_git_ignores(docs: ModuleType) -> None:
+    """The tree a release is built from, with whatever is kept beside it on this host."""
+    root = SCRIPTS.parent
+    site = docs.Site(root)
+    published = [*site.pages, *site.assets]
+    assert published
+    assert docs.ignored(root, published) == set()
+    for path in published:
+        assert path.parts[0] not in ("STATUS.md", "CLAUDE.local.md", "local-notes", ".claude")

@@ -10,6 +10,14 @@ files point at GitHub, and the pictures in images/ are copied alongside so that 
 relative link works on GitHub and on the published page. An internal link or anchor that
 does not resolve fails the build, so CI catches documentation rot.
 
+A file that git ignores is never a page and never a published picture. A developer may
+keep private Markdown beside the tree, a status file or working notes, listed in
+.gitignore or in .git/info/exclude so that it is never committed, and a site or a package
+built from that tree must not publish it either. A file git does not track and does not
+ignore, a new page not added yet, is rendered like any other. Where the directory is not
+the top of a git work tree, as an unpacked archive is not, nothing is left out; where it
+is and git cannot be asked, the build stops.
+
 The output uses relative URLs only and no JavaScript, so it works on GitHub Pages, behind
 a web server under any path, and straight from the file system.
 
@@ -26,6 +34,7 @@ import os
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -228,8 +237,36 @@ def render_table_close(self: Any, tokens: list[Token], idx: int, options: Any, e
     return self.renderToken(tokens, idx, options, env) + "</div>\n"
 
 
+def ignored(root: Path, paths: list[PurePosixPath]) -> set[PurePosixPath]:
+    """Those of ``paths``, each relative to ``root``, that git ignores.
+
+    A tracked file is never among them: git ignores only what it does not track. Where
+    ``root`` is not the top of a git work tree the answer is none. Where it is and git is
+    missing or fails, the build stops, so that a private file is never published for want
+    of an answer.
+    """
+    if not paths or not (root / ".git").exists():
+        return set()
+    git = shutil.which("git")
+    if git is None:
+        sys.exit(f"{root} is a git work tree and git is not installed: cannot tell what it ignores")
+    done = subprocess.run(  # noqa: S603 a fixed command; the paths go to its standard input
+        [git, "-C", str(root), "check-ignore", "-z", "--stdin"],
+        input="".join(f"{path}\0" for path in paths).encode(),
+        capture_output=True,
+        check=False,
+    )
+    # 0: some of the paths are ignored. 1: none is. Anything else: git could not say.
+    if done.returncode not in (0, 1):
+        sys.exit(f"git check-ignore failed in {root}: {done.stderr.decode(errors='replace')}")
+    return {PurePosixPath(name) for name in done.stdout.decode().split("\0") if name}
+
+
 def discover(root: Path) -> list[PurePosixPath]:
-    """Every Markdown file under ``root``, leaving out hidden and skipped directories."""
+    """Every Markdown file under ``root`` that git does not ignore.
+
+    Hidden and skipped directories are left out as well.
+    """
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS)
@@ -238,17 +275,19 @@ def discover(root: Path) -> list[PurePosixPath]:
             for name in filenames
             if name.endswith(".md")
         ]
-    return found
+    left_out = ignored(root, found)
+    return [path for path in found if path not in left_out]
 
 
 def pictures(root: Path) -> set[PurePosixPath]:
-    """The pictures in the image directories, which are published whole."""
+    """The pictures in the image directories, which are published whole, but for any
+    that git ignores."""
     found: set[PurePosixPath] = set()
     for directory in IMAGE_DIRS:
         for path in (root / directory).rglob("*"):
             if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
                 found.add(PurePosixPath(path.relative_to(root).as_posix()))
-    return found
+    return found - ignored(root, sorted(found))
 
 
 @dataclass
@@ -365,10 +404,15 @@ class Site:
         suffix = f"#{fragment}" if fragment else ""
 
         if image:
-            if on_disk.is_file():
+            if target in self.assets:
+                return quote(relative(target, page.out.parent)) + suffix
+            if not on_disk.is_file():
+                self.problems.append(f"{page.src}: image {href} does not exist")
+            elif ignored(self.root, [target]):
+                self.problems.append(f"{page.src}: image {href} is a file git ignores")
+            else:
                 self.assets.add(target)
                 return quote(relative(target, page.out.parent)) + suffix
-            self.problems.append(f"{page.src}: image {href} does not exist")
             return href
         if target in self.assets:
             return quote(relative(target, page.out.parent)) + suffix

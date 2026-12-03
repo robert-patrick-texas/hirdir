@@ -803,7 +803,9 @@ trigger to put a second behind a load balancer, which waits for PostgreSQL (P-26
 ## Package
 
 `make deb` builds `hirdir_<version>_amd64.deb` in a clean Ubuntu 26.04 container with
-`dpkg-deb`, and checks it with `lintian`.
+`dpkg-deb`, and checks it with `lintian`. The container is given the source as git lists
+it, the files it tracks and the new ones it does not ignore, with the built web UI and
+the built documentation beside them: a file that git ignores is never packed (P-342).
 
 | Path | Content |
 |---|---|

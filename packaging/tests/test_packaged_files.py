@@ -1278,3 +1278,40 @@ def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_backgroun
     assert "previewing" in job["status"]["enum"]
     assert "`previewing`" in page
     assert "answer `409`" in page
+
+
+def test_what_git_ignores_is_never_packed() -> None:
+    """A status file and notes kept beside the tree go into no package (P-342)."""
+    # The repository itself names the local files, so that every clone ignores them.
+    left_out = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    for local in ("/STATUS.md", "/CLAUDE.local.md", "/local-notes/"):
+        assert local in left_out
+    # The source goes to the build container as git lists it, the tracked files and
+    # the new ones it does not ignore, and never as the directories hold it.
+    build = (PACKAGING / "build-deb.sh").read_text(encoding="utf-8")
+    assert 'git ls-files -z --cached --others --exclude-standard -- "${paths[@]}" |\n' in build
+    assert '} | tar --create --file="$stage/source.tar" --null --files-from=-\n' in build
+    # Of what git ignores, only the two directories that are built are named, and the
+    # pages are refused when one of them is of a file git ignores.
+    assert re.findall(r"built\+=\((.+?)\)", build) == ["src/hirdir/static", "html"]
+    guard, packed = build.index("git -C .. check-ignore --stdin"), build.index("built+=(html)")
+    assert guard < build.index("html/ holds pages of files that git ignores") < packed
+    assert build[guard:packed].count("exit 1") == 2
+    # The wheel is hatchling's, which leaves out what .gitignore names: the file goes
+    # into the container with the source.
+    assert "paths=(.python-version .gitignore pyproject.toml " in build
+    # And the package test asks the same of the package it was given, in every pass.
+    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    assert script.count('expect "pkg the package has no HTML page of a file that git ignores"') == 1
+    start = script.index("\nstart_container() {\n")
+    assert (
+        start
+        < script.index("no HTML page of a file that git ignores")
+        < script.index("docker build --quiet", start)
+    )
+    assert 'git check-ignore --stdin 2>&1)" ""\n' in script
+    process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
+    assert (
+        "A file that git\nignores is not in the repository and is never published (P-342)."
+        in process
+    )

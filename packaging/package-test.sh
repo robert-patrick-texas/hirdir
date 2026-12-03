@@ -1299,6 +1299,12 @@ start_container() {
     section "container"
     check "S01 the package ships no byte-code from the build" \
         bash -c "! dpkg-deb -c '$deb' | grep -Eq '__pycache__|\\.pyc\$'"
+    # A status file or notes kept beside the tree, which git ignores, must never be
+    # published as a page (P-342). Each page is asked about by its source: X.html is of
+    # X.md, and a directory's index.html of its README.md.
+    expect "pkg the package has no HTML page of a file that git ignores" \
+        "$(dpkg-deb -c "$deb" | sed -n 's:.* \./usr/share/doc/hirdir/html/\(.*\)\.html$:\1:p' |
+            sed -E 's:(^|/)index$:\1README:; s:$:.md:' | git check-ignore --stdin 2>&1)" ""
 
     docker build --quiet --tag "$image" - <packaging/container/Dockerfile.systemd >/dev/null
     # systemd as init needs a privileged container with a cgroup tree of its own. HTTPS is
