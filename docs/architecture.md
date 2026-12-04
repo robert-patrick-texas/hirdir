@@ -2883,13 +2883,13 @@ with every answer as it was:
 The depth each statement needs was measured by lowering the limit until SQLite
 refused it, on SQLite 3.54.1, with something running on a host. The item list with the
 default sort needs 12, and with any walk read 287, whatever its filter; a report by
-any grouping 294 to 314; the item list sorted by every field at once 696, where it was
+any grouping 294 to 318; the item list sorted by every field at once 696, where it was
 refused. `tests/api/test_statement_depth.py` asks the heaviest lists and reports with
 half the depth allowed, and the sort by every field with 800. What still counts once
 for each mention is the table of the contracts, `contract_today`: each condition or
 sort on a field of an item's contracts adds 20 to 59, so a filter of eighteen such
 conditions, or of thirteen beside all four walks, is refused on SQLite 3.54.1. That is
-left as it is.
+left as it is in 0.9.20, and put right after it (P-345).
 
 The statements of `listing.page` and of the summary alone, on the fixture of 50,000
 items, in milliseconds of processor time, median and least of 9 after 2, two runs
