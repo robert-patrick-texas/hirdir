@@ -10181,11 +10181,15 @@ export interface components {
       links?: components["schemas"]["LinkIn"][];
       model_name?: string | null;
       pid: string;
+      /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
+      pid_aliases?: string[];
       record_status?: "draft" | "active";
       review_status?: string;
       stack_discount_pct?: string | null;
       successor_hid?: string | null;
       support_weight?: string | null;
+      /** The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none. */
+      sys_object_ids?: string[];
       tags?: string[];
       type?: string | null;
       vendor_hid: string;
@@ -10212,12 +10216,16 @@ export interface components {
       links: components["schemas"]["Link"][];
       model_name: string | null;
       pid: string;
+      /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
+      pid_aliases: string[];
       record_status: "draft" | "active" | "retired";
       review_status: string;
       row_version: number;
       stack_discount_pct: string | null;
       successor_hid: string | null;
       support_weight: string | null;
+      /** The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none. */
+      sys_object_ids: string[];
       tags: string[];
       type: string | null;
       updated_at: string;
@@ -10241,12 +10249,16 @@ export interface components {
       links?: components["schemas"]["LinkIn"][] | null;
       model_name?: string | null;
       pid?: string | null;
+      /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
+      pid_aliases?: string[] | null;
       record_status?: "draft" | "active" | null;
       review_status?: string | null;
       row_version: number;
       stack_discount_pct?: string | null;
       successor_hid?: string | null;
       support_weight?: string | null;
+      /** The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none. */
+      sys_object_ids?: string[] | null;
       tags?: string[] | null;
       type?: string | null;
       vendor_hid?: string | null;
@@ -11615,6 +11627,12 @@ export interface components {
       source_path: string | null;
       value: components["schemas"]["ShipAddress"] | null;
     };
+    /** The time zone in force of a site or a location, and where it came from. */
+    EffectiveTimeZone: {
+      /** `own` for a site that has one, `site` for a location of such a site, `setting` where it is the application's. */
+      source: "own" | "site" | "setting";
+      value: string;
+    };
     /**
      * A value in force, and where it came from.
      *
@@ -12768,6 +12786,10 @@ export interface components {
       support_weight?: string | null;
       tags?: string[];
     };
+    /** What a location has in force of what its site and the settings say. */
+    LocationEffective: {
+      time_zone: components["schemas"]["EffectiveTimeZone"];
+    };
     /** A place within a site: a building, a floor, a room, a rack. */
     LocationOut: {
       address1: string | null;
@@ -12781,6 +12803,7 @@ export interface components {
       created_at: string;
       /** 0 for a location directly in its site. */
       depth: number;
+      effective: components["schemas"]["LocationEffective"];
       hid: string;
       /** How many items have it as their own location. */
       items: number;
@@ -14705,11 +14728,14 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight?: string | null;
       tags?: string[];
+      /** The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is. */
+      time_zone?: string | null;
     };
     /** What a site has in force of what it takes from the settings. */
     SiteEffective: {
       /** Its own, or else the setting `default_site_weight`, raised to `minimum_site_weight` where it is below it. */
       support_weight: components["schemas"]["EffectiveWeight"];
+      time_zone: components["schemas"]["EffectiveTimeZone"];
     };
     /** A place the team works at. */
     SiteOut: {
@@ -14765,6 +14791,8 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight: string | null;
       tags: string[];
+      /** The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is. */
+      time_zone: string | null;
       updated_at: string;
     };
     /** Fields of a site to change, and the version they were read at. */
@@ -14798,6 +14826,8 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight?: string | null;
       tags?: string[] | null;
+      /** The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is. */
+      time_zone?: string | null;
     };
     /**
      * The site contacts of one side of a circuit in force for one role, and the level
@@ -15166,6 +15196,8 @@ export interface components {
     /** A new vendor. */
     VendorCreate: {
       aliases?: string[];
+      /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
+      enterprise_number?: number | null;
       name: string;
       notes?: string | null;
       review_status?: string;
@@ -15176,6 +15208,8 @@ export interface components {
       /** The account team and the support desk it names, by role and then by priority. Each circuit of the carrier that names nobody of its own in a role has these. */
       contacts: components["schemas"]["VendorContactOut"][];
       created_at: string;
+      /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
+      enterprise_number: number | null;
       hid: string;
       name: string;
       notes: string | null;
@@ -15186,6 +15220,8 @@ export interface components {
     /** Fields of a vendor to change, and the version they were read at. */
     VendorPatch: {
       aliases?: string[] | null;
+      /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
+      enterprise_number?: number | null;
       name?: string | null;
       notes?: string | null;
       review_status?: string | null;

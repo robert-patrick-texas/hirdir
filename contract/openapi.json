@@ -4597,6 +4597,17 @@
             "title": "Pid",
             "type": "string"
           },
+          "pid_aliases": {
+            "default": [],
+            "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Pid Aliases",
+            "type": "array"
+          },
           "record_status": {
             "default": "active",
             "enum": [
@@ -4653,6 +4664,17 @@
               }
             ],
             "title": "Support Weight"
+          },
+          "sys_object_ids": {
+            "default": [],
+            "description": "The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none.",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Sys Object Ids",
+            "type": "array"
           },
           "tags": {
             "default": [],
@@ -4842,6 +4864,14 @@
             "title": "Pid",
             "type": "string"
           },
+          "pid_aliases": {
+            "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pid Aliases",
+            "type": "array"
+          },
           "record_status": {
             "enum": [
               "draft",
@@ -4900,6 +4930,14 @@
             ],
             "title": "Support Weight"
           },
+          "sys_object_ids": {
+            "description": "The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sys Object Ids",
+            "type": "array"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -4936,6 +4974,8 @@
           "vendor_hid",
           "vendor",
           "pid",
+          "pid_aliases",
+          "sys_object_ids",
           "model_name",
           "kind",
           "type",
@@ -5134,6 +5174,23 @@
             ],
             "title": "Pid"
           },
+          "pid_aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
+            "title": "Pid Aliases"
+          },
           "record_status": {
             "anyOf": [
               {
@@ -5206,6 +5263,23 @@
               }
             ],
             "title": "Support Weight"
+          },
+          "sys_object_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none.",
+            "title": "Sys Object Ids"
           },
           "tags": {
             "anyOf": [
@@ -13934,6 +14008,32 @@
         "title": "EffectiveShipAddress",
         "type": "object"
       },
+      "EffectiveTimeZone": {
+        "additionalProperties": false,
+        "description": "The time zone in force of a site or a location, and where it came from.",
+        "properties": {
+          "source": {
+            "description": "`own` for a site that has one, `site` for a location of such a site, `setting` where it is the application's.",
+            "enum": [
+              "own",
+              "site",
+              "setting"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "EffectiveTimeZone",
+        "type": "object"
+      },
       "EffectiveValue": {
         "additionalProperties": false,
         "description": "A value in force, and where it came from.\n\nA decimal and a date are text, and a truth value is true or false.",
@@ -20551,6 +20651,20 @@
         "title": "LocationCreate",
         "type": "object"
       },
+      "LocationEffective": {
+        "additionalProperties": false,
+        "description": "What a location has in force of what its site and the settings say.",
+        "properties": {
+          "time_zone": {
+            "$ref": "#/components/schemas/EffectiveTimeZone"
+          }
+        },
+        "required": [
+          "time_zone"
+        ],
+        "title": "LocationEffective",
+        "type": "object"
+      },
       "LocationOut": {
         "additionalProperties": false,
         "description": "A place within a site: a building, a floor, a room, a rack.",
@@ -20632,6 +20746,9 @@
             "description": "0 for a location directly in its site.",
             "title": "Depth",
             "type": "integer"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/LocationEffective"
           },
           "hid": {
             "title": "Hid",
@@ -21007,6 +21124,7 @@
           "longitude",
           "map_url",
           "support_weight",
+          "effective",
           "links",
           "notes",
           "record_status",
@@ -31579,6 +31697,19 @@
             "maxItems": 100,
             "title": "Tags",
             "type": "array"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is.",
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -31595,10 +31726,14 @@
           "support_weight": {
             "$ref": "#/components/schemas/EffectiveWeight",
             "description": "Its own, or else the setting `default_site_weight`, raised to `minimum_site_weight` where it is below it."
+          },
+          "time_zone": {
+            "$ref": "#/components/schemas/EffectiveTimeZone"
           }
         },
         "required": [
-          "support_weight"
+          "support_weight",
+          "time_zone"
         ],
         "title": "SiteEffective",
         "type": "object"
@@ -31969,6 +32104,18 @@
             "title": "Tags",
             "type": "array"
           },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is.",
+            "title": "Time Zone"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -32005,6 +32152,7 @@
           "latitude",
           "longitude",
           "map_url",
+          "time_zone",
           "support_weight",
           "effective",
           "links",
@@ -32347,6 +32495,19 @@
               }
             ],
             "title": "Tags"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is.",
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -34246,6 +34407,18 @@
             "title": "Aliases",
             "type": "array"
           },
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`.",
+            "title": "Enterprise Number"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -34301,6 +34474,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`.",
+            "title": "Enterprise Number"
+          },
           "hid": {
             "title": "Hid",
             "type": "string"
@@ -34338,6 +34523,7 @@
           "hid",
           "name",
           "aliases",
+          "enterprise_number",
           "notes",
           "review_status",
           "contacts",
@@ -34367,6 +34553,18 @@
               }
             ],
             "title": "Aliases"
+          },
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`.",
+            "title": "Enterprise Number"
           },
           "name": {
             "anyOf": [
