@@ -8938,17 +8938,14 @@ print(json.dumps({"schema": "hirdir/1", "entity": "device_groups", "mode": "upda
     expect "S67 the same file an hour later, with later moments alone, moves the moments and changes no version" \
         "$made $(json '[d["observed_at"] == "'"$later"'", d["row_version"] - '"$row_version"']')" \
         '201 [[0, 0, 2, 1, 0], ["pkgtest-nowhere"]] 202 ["applied", 0, 0, 2, 1, 0, 0] [true, 0]'
-    api GET "/items/$one"
-    hid=$(json '[r["hid"] + " " + str(r["row_version"]) for r in d["registrations"]][0]')
-    api PATCH "/registrations/${hid% *}" "{\"row_version\": ${hid#* }, \"status\": \"removed\"}"
-    made="$status $(json_field status)"
+    made="$(said_of "$(json 'd["registrations"][0]["hid"]')" registrations '"status": "removed"')"
     reported "$work/poller-later.csv" 'entity=items&file_name=poller-later.csv' >/dev/null
     api GET "/items/$one"
     made="$made $(json '[r["status"] for r in d["registrations"]]')"
     api GET '/exports/netops?audience=package-test-poller'
     expect "S67 the box of the first switch is cleared, and the tool's next file leaves it cleared; the bundle holds the switch with its registration removed, so that the tool knows to leave it" \
         "$made $status $(json 'sorted([x["name"], x["registrations"][0]["status"]] for x in d["devices"])')" \
-        '200 removed ["removed"] 200 [["pkgtest-tools-01", "removed"], ["pkgtest-tools-02", "registered"], ["pkgtest-tools-stack", "registered"]]'
+        '200 ["removed"] 200 [["pkgtest-tools-01", "removed"], ["pkgtest-tools-02", "registered"], ["pkgtest-tools-stack", "registered"]]'
 }
 
 # ---- a first file ---------------------------------------------------------------------------
