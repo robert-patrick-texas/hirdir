@@ -2584,6 +2584,14 @@ witness_places() {
 witness_money() {
     local vendor reseller agreement plain overriding alone expired request line system vault old
     local made wanted hid staff last_year next_year ended entry arrived pending
+    # From 0.9.20 a thing is registered with a system that is made `registered` alone, and
+    # a member of a stack, as one of the two that the vault is to know, with one that
+    # identifies the hardware alone (P-341, P-349). 0.9.19 knows neither field.
+    local registered="" hardware=""
+    if previous_at 0021; then
+        registered=', "integration": "registered"'
+        hardware="$registered, \"identifies\": \"hardware\""
+    fi
 
     last_year=$(day_from_today -200)
     next_year=$(day_from_today 400)
@@ -2682,10 +2690,10 @@ witness_money() {
 
     # External systems and registrations: of the first stack and of an item, one
     # pending, one confirmed at a moment written with no zone, and one removed.
-    api POST /external-systems '{"name": "Upgrade Witness Watch", "kind": "monitoring", "url": "https://watch.example.net", "notes": "Made with the release before"}'
+    api POST /external-systems "{\"name\": \"Upgrade Witness Watch\", \"kind\": \"monitoring\", \"url\": \"https://watch.example.net\", \"notes\": \"Made with the release before\"$registered}"
     made=$status
     system=$(json_field hid)
-    api POST /external-systems '{"name": "Upgrade Witness Vault", "kind": "config_backup"}'
+    api POST /external-systems "{\"name\": \"Upgrade Witness Vault\", \"kind\": \"config_backup\"$hardware}"
     made="$made $status"
     vault=$(json_field hid)
     api POST /external-systems '{"name": "Upgrade Witness Old Monitor", "kind": "monitoring"}'
@@ -8785,8 +8793,8 @@ inventory() {
         "$status $(json '" ".join(sorted({c["list"] for c in d}))')" "200 capacity_category carrier_role catalog_function catalog_type circuit_type contact_role item_condition location_kind reference_kind replacement_reason state_reason system_kind"
     expect "pkg the system_kind list offers at least the eight kinds of external system that were fixed until 0.9.3, from monitoring to other" \
         "$(json 'sorted({"monitoring", "config_backup", "access_control", "sdn_controller", "cloud_service", "dns", "discovery", "other"} - {c["value"] for c in d if c["list"] == "system_kind" and c["active"]})')" "[]"
-    expect "pkg the circuit_type list offers at least its seven defaults, and the carrier_role list its four" \
-        "$(json '[sorted(set(w.split()) - {c["value"] for c in d if c["list"] == k}) for k, w in (("circuit_type", "internet mpls point_to_point dark_fiber wavelength voice other"), ("carrier_role", "local_exchange cross_connect last_mile other"))]')" \
+    expect "pkg the circuit_type list offers at least its seven defaults, and the carrier_role list its five, transit among them from 0.9.20" \
+        "$(json '[sorted(set(w.split()) - {c["value"] for c in d if c["list"] == k}) for k, w in (("circuit_type", "internet mpls point_to_point dark_fiber wavelength voice other"), ("carrier_role", "local_exchange cross_connect last_mile transit other"))]')" \
         '[[], []]'
     expect "pkg the replacement_reason list offers at least its five defaults" \
         "$(json 'sorted({"rma", "refresh", "project", "upgrade", "other"} - {c["value"] for c in d if c["list"] == "replacement_reason"})')" "[]"

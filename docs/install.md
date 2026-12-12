@@ -2591,7 +2591,8 @@ among it.
 ### From 0.9.19 to 0.9.20
 
 The schema goes from revision `0020` to `0021`. The upgrade takes its backup and stops
-and starts the service as every upgrade does. What the migration changes:
+and starts the service as every upgrade does. `/etc/hirdir/config.toml` gains no
+setting, so the upgrade says nothing of it. What the migration changes:
 
 - **The ID a carrier gives a circuit is `carrier_circuit_id`** (P-340).
   `carrier_circuit_number` of a circuit, the ID its primary carrier gives it, is renamed
@@ -2600,13 +2601,32 @@ and starts the service as every upgrade does. What the migration changes:
   is written of the new name, and every circuit is at the row version it had.
 - **An import that waits goes on.** An import of circuits, or of the carriers of
   circuits, that waits to be previewed, applied or resumed has its column renamed too,
-  and is applied as it was previewed.
+  and is applied as it was previewed. One that was applied shows what it showed then.
+- **Each external system is given its level** (P-341). `integration` is `registered` for
+  a system that has a registration, also where that registration was removed, and
+  `general` for every other. A registered system shows on items and device groups.
+- **Each external system is given what it identifies and a short name** (P-332, P-349).
+  `identifies` is `hardware` for a system of the kind Cloud service or SDN controller,
+  and `node` for every other. An Admin changes it. `short_name` is worked out from the
+  name: "Config Vault" is `config-vault`. Where an older system has that short name
+  already, the next has a number after it, `config-vault-2`.
+- **A carrier may have several segments on one circuit** (P-347). Each other carrier of a
+  circuit is now a segment of its path, and takes a `side`, blank for every one from
+  before. The list of carrier roles gains `transit`, Transit provider, unless your site
+  has that value already.
+- **The rest is new and blank**: the IDs of records in linked systems, the interface a
+  circuit lands on, the number of a vendor, the other spellings of a product ID, the time
+  zone of a site, and what a tool sees of the hardware.
+
+Nothing else that is held is changed. Every record is at the row version it had, and the
+upgrade writes no audit event.
 
 **The audit trail keeps the old names.** The event of a change made before the upgrade
 says `carrier_circuit_number` or `circuit_number`. One made after it says
 `carrier_circuit_id`.
 
-What a person sees changed:
+0.9.20 is the round of integration: how hirdir works with the team's other tools. What a
+person sees changed:
 
 - The label is **Carrier circuit ID** in the grid of circuits, on a circuit's page and
   in its forms, where it was Carrier's number, Carrier's circuit number or Circuit
@@ -2615,6 +2635,22 @@ What a person sees changed:
   place, its width, a sort by it and a filter in its header. The new column stands where
   a new reader finds it. Text left in the filter box that names an old field is refused
   until it is changed.
+- **A box on an item or a group registers it with a system** (P-341, P-349). It is in
+  place of the form Register with a system. There is a box for each registered system,
+  and only where that system takes the record: a member of a stack has none, and its page
+  names the stack. A cleared box stays cleared. A tool's next report does not tick it
+  again, as it did before.
+- **A linked system shows as a link** on the records it relates to: a carrier's portal on
+  the circuits of that carrier, a building system on a building. No system is linked
+  until a person makes it so.
+- **A replacement takes the registrations with it** (P-332). The item that comes is
+  registered, under the same ID, with each system that identifies the node. The item
+  that leaves has its registration removed. A system that identifies the hardware keeps
+  the item that leaves. A switch made into a stack hands its registrations to the stack.
+- **The other carriers of a circuit are its Segments**, each with its side. A circuit's
+  device has the interface where the circuit lands (P-330).
+- **An item and a stack show what a tool sees of their hardware** beside the record, with
+  a mark where the two differ (P-336). The record itself is never changed by it.
 - A page that was open during the upgrade still sends the old names. Load it again.
 
 Before the upgrade, look at the files and the scripts that name either field. No alias
@@ -2635,9 +2671,65 @@ of the old names is kept:
   `422`, and so is a filter or a sort by one. An export, a list as CSV and an answer of
   the API hold the new name alone.
 
+Look also at the scripts that register things, and at the files of what a tool reports:
+
+- **A system must be `registered` before anything is registered with it.** A system that
+  is made with no `integration` is `general`. A registration with it is refused at
+  `system_hid`, with a `422`, and so is a file that gives `external_id` or `complete` for
+  it. Make the system with `"integration": "registered"`, or change it first. A system
+  that has a registration at the upgrade needs nothing.
+- **A stack is registered, and not its members.** A request that registers a member of a
+  stack, or a minor item, is refused at `item_hid` where the system identifies the node.
+  Register the stack. A registration that a member has from before is kept, and a file of
+  registrations is not held to this.
+- **A file of external systems saved from 0.9.19 says nothing of the level.** Loaded into
+  an empty inventory, it makes each system `general`, and the file of their registrations
+  is then refused. Add the column `integration` to it first, with `registered`.
+- **A report leaves a removed registration removed.** To register a record again, set its
+  registration to `pending`, or tick its box.
+- **A report that moves only the time something was seen** writes no audit event and no
+  new row version (P-350). Its rows are `unchanged`.
+- **A replacement with a day to come is refused** where it has a registration to hand
+  on. Send `"keep_registrations": true` to leave the registrations where they are.
+
+**Accounts for vakr and sunstone.** Neither reads hirdir's API for the inventory. Each
+reads a bundle, one JSON file of what hirdir shares, in the format that the three
+projects share (P-346, P-352). To set them up after the upgrade:
+
+1. Make an external system for vakr, of the kind Monitoring and the level Registered, or
+   use the one you have. Give it the short name `vakr`, by which its bundle is asked for.
+2. Give vakr a service account with View-only, and a token, to read its bundle,
+   `GET /exports/netops?audience=vakr`.
+3. Give vakr a second service account, with Inventory, and a token, to send what it sees
+   as files of items and of device groups.
+4. Give sunstone a service account with View-only, and a token, to read the bundle of
+   everything hirdir shares, `GET /exports/netops`.
+5. Tick vakr's box on each item and stack that it is to watch, or on many at once with a
+   bulk edit. What was registered with it before the upgrade is ticked already. The
+   bundle for vakr holds no other device.
+
+`hirdir export --format netops --audience vakr --output vakr.json` writes the same bundle
+to a file, where a tool cannot reach the server. It names on its error output what it
+left out: a site needs a code to be shared. [Integrations](integrations.md) says what
+each tool takes, and [Automation](#automation) how a service account is made.
+
+For a script that reads the API: an external system answers `short_name`, `integration`,
+`identifies`, `shows_on`, `vendor_hid`, `vendor` and `link_template`, and wherever a
+record names a system, its short name, its level and what it identifies come too. A
+segment in a circuit's `carriers` answers `side`, and a device of a circuit `interface`.
+An item answers `observed_vendor`, `observed_pid`, `observed_serial_number`,
+`hardware_observed_at` and `hardware_differs`. A device group answers `review`,
+`made_of_item_hid`, `observed_members`, `members_observed_at` and `members_differ`. A
+vendor answers `enterprise_number`, a catalog entry `pid_aliases` and `sys_object_ids`,
+and a site `time_zone`, with the zone in force in `effective`. An import takes the mode
+`update`, which changes only what is there, and its job answers `unmatched`, the rows
+that found no record (P-334). A file of device groups may be what a tool reports, as a
+file of items may (P-333). `/external-ids` and `GET /exports/netops` are new, and so is
+`systems` beneath each record that a system may show on, as `GET /items/{hid}/systems`.
+
 Going back to 0.9.19 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the
-schema changed: what was entered since is lost.
+schema changed: what was entered since is lost, every box ticked since among it.
 
 ### If the upgrade stops
 
