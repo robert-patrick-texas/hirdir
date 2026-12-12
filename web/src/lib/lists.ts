@@ -210,13 +210,14 @@ export async function systemsOf(
  * record say, and each is made by another part of its page.
  */
 export function useRefreshAfterChanges(refresh: () => void): void {
-  useEffect(
-    () =>
-      hearChanges((heard) => {
-        if (heard === "done") refresh();
-      }),
-    [refresh],
-  );
+  useEffect(() => {
+    const here = window.location.pathname;
+    return hearChanges((heard) => {
+      // A change that leaves the page, as a deletion of its record does, has left the
+      // address by now, though the page is still on show: there is nothing to read again.
+      if (heard === "done" && window.location.pathname === here) refresh();
+    });
+  }, [refresh]);
 }
 
 /** The external systems that show on a record, read again after each change on its page. */
