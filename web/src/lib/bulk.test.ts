@@ -399,3 +399,23 @@ describe("bulkIdentity", () => {
     expect(bulkIdentity(one)).not.toBe(bulkIdentity(other));
   });
 });
+
+describe("the external systems of a bulk edit (P-349)", () => {
+  it("are sent as the tags are, beside the columns, and are a change by themselves", () => {
+    const built = buildBulk(
+      FIELDS,
+      draft({ registerWith: ["sys-1", "sys-2"], unregisterFrom: ["sys-3"] }),
+      ROWS,
+    );
+    expect(built).toEqual({
+      body: { ...ROWS, register_with: ["sys-1", "sys-2"], unregister_from: ["sys-3"] },
+      errors: {},
+      empty: false,
+    });
+  });
+
+  it("are left out of the request where none is ticked", () => {
+    const built = buildBulk(FIELDS, draft({ addTags: ["core"] }), ROWS);
+    expect(built.body).toEqual({ ...ROWS, add_tags: ["core"] });
+  });
+});

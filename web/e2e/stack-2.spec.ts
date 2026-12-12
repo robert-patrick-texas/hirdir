@@ -2,7 +2,8 @@
 // working a stack. The first members of a new stack take its name and place; a member is
 // replaced from its row in one press; a member that leaves is given its condition; an
 // item lists its replacements, and an Admin removes one that was a mistake; a switch that
-// stands alone is made a stack from its page.
+// stands alone is made a stack from its page. 0.9.20: the registrations of a switch go to
+// the one that replaces it, and to the stack it is made into (P-332, P-349).
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and makes a
 // viewer and an Inventory account of its own; its mark is in every name it gives a
@@ -15,6 +16,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
+import { retireSystems } from "./systemSteps";
 
 test.describe.configure({ mode: "serial" });
 
@@ -649,4 +651,130 @@ test("a switch with a container on it is made a stack: the form says the 1 thing
   await expect(page.getByTestId("stack-member")).toHaveText(`Member 1 of ${withContainer}`);
   await expect(page.getByTestId("hosted")).toHaveCount(0);
   await expectClean(page, seen);
+});
+
+test("S68: a registration with a system that knows the node goes to the switch that comes, under the same ID, and to the stack that one is made into; what knows the hardware keeps its own (P-332, P-349)", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  await records(request, account);
+  const headers = await session(request, account);
+  const [old, came, other] = ["reg-sw1", "reg-sw2", "reg-sw3"].map(host) as [
+    string,
+    string,
+    string,
+  ];
+  const [monitor, dash] = [label("NetWatch"), label("Cloud Dash")] as [string, string];
+  const hids: Record<string, string> = {};
+  for (const [index, one] of [old, came, other].entries()) {
+    const item = await make(request, headers, "/items", {
+      catalog_entry_hid: made.entry,
+      hostname: one,
+      serial_number: serial(`REG${index}`),
+      lifecycle_state: "Prod",
+    });
+    hids[one] = item.hid;
+  }
+  for (const [name, kind] of [
+    [monitor, "monitoring"],
+    [dash, "cloud_service"],
+  ] as const) {
+    const system = { name, kind, integration: "registered" };
+    hids[name] = (await make(request, headers, "/external-systems", system)).hid;
+  }
+  for (const [item, system, external_id] of [
+    [old, monitor, "node-9"],
+    [old, dash, "serial-9"],
+    [other, monitor, "node-10"],
+  ] as const) {
+    await make(request, headers, "/registrations", {
+      system_hid: hids[system],
+      item_hid: hids[item],
+      status: "registered",
+      external_id,
+      confirmed_at: "2026-11-26T10:00:00Z",
+    });
+  }
+  const seen = await watch(page.context());
+  await signIn(page, account);
+
+  // The form names what goes, in a box that is ticked, and what stays with the hardware.
+  await openItem(page, old);
+  await page.getByRole("button", { name: "Replace this item" }).click();
+  const form = page.getByRole("region", { name: `Replace ${old}` });
+  const goes = form.getByLabel("Its registration goes to the new one");
+  await expect(goes).toBeChecked();
+  await expect(form.getByTestId("registrations-go-names")).toHaveText(monitor);
+  await expect(form.getByTestId("registrations-stay")).toHaveText(
+    `Its registration with ${dash} stays with this one: that system knows the hardware.`,
+  );
+  const choose = async (name: string) => {
+    await form.getByLabel("The item that takes its place", { exact: true }).fill(name);
+    await offers(form)
+      .getByRole("button", { name: new RegExp(`^${name}`) })
+      .click();
+  };
+
+  // One that the same system knows already is refused, in the words of the form; the box
+  // unticked is the way on that it names, and takes the refusal away.
+  await choose(other);
+  await form.getByLabel("Reason").selectOption({ label: "RMA" });
+  await form.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(form.locator(".alert-error")).toContainText(
+    "Both items are registered with the same system: remove one of the registrations, or untick the box of the registrations",
+  );
+  await expect(form.locator(".field-error")).toContainText(
+    `this item is registered with ${monitor} already, as node-10`,
+  );
+  await expect(form).not.toContainText("keep_registrations");
+  await goes.uncheck();
+  await expect(form.locator(".alert-error")).toHaveCount(0);
+  await expect(form.locator(".field-error")).toHaveCount(0);
+  await goes.check();
+
+  // Nor does one go on a day to come.
+  await form.getByRole("button", { name: "Choose another" }).click();
+  await choose(came);
+  const day = form.getByLabel("Replaced on");
+  await day.fill("2090-01-01");
+  await form.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(form.locator(".alert-error")).toContainText(
+    "A registration goes to the new one on a day that has come",
+  );
+  await expect(day).toHaveAttribute("aria-invalid", "true");
+  await day.fill("");
+  await form.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page.locator(".alert-ok")).toContainText(
+    `${old} was replaced by ${came}. Its registration with ${monitor} went to ${came}.`,
+  );
+  // The page of the one that left says so at once, its other registration as it was.
+  const row = (system: string) =>
+    page.getByTestId("registrations").locator(`tr[data-system="${system}"]`);
+  await expect(row(monitor)).toHaveAttribute("data-status", "removed");
+  await expect(row(dash)).toHaveAttribute("data-status", "registered");
+
+  // The one that came is known under the same ID, and has not been confirmed yet.
+  await openItem(page, came);
+  await expect(row(monitor)).toHaveAttribute("data-status", "registered");
+  await expect(row(monitor)).toContainText("node-9");
+  await expect(row(monitor).locator("time")).toHaveCount(0);
+
+  // Made into a stack, which is then what the system takes: the form says so beforehand.
+  await page.getByTestId("stack-member").getByRole("button", { name: "Make it a stack" }).click();
+  const stack = page.getByRole("region", { name: "Make it a stack" });
+  await expect(stack.getByTestId("make-stack-goes")).toContainText(
+    `To the stack from ${came}: the host name ${came} and the registration with ${monitor}.`,
+  );
+  await stack.getByRole("button", { name: "Make the stack" }).click();
+  await expect(page.getByTestId("members")).toBeVisible();
+  await expect(row(monitor)).toContainText("node-9");
+  await expect(
+    page
+      .getByRole("group", { name: "Registered with" })
+      .getByRole("checkbox", { name: monitor, exact: true }),
+  ).toBeChecked();
+  await retireSystems(request, account, [hids[monitor] ?? "", hids[dash] ?? ""]);
+  await expectClean(page, seen, ["409 POST", "422 POST"]);
 });

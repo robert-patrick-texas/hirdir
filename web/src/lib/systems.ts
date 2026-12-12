@@ -4,7 +4,7 @@
 
 import type { Schemas } from "../api/client";
 import { filterText } from "./filter";
-import { itemName } from "./format";
+import { itemName, listed, plural } from "./format";
 import type { Option } from "./patch";
 
 export type ExternalSystem = Schemas["ExternalSystemOut"];
@@ -133,17 +133,306 @@ export function registeredPath(list: "items" | "groups", systemName: string): st
   return `/${list}?filter=${encodeURIComponent(filter)}${list === "items" ? "&minor=1" : ""}`;
 }
 
-/**
- * The systems a record can still be registered with: those that are active and that it
- * has no registration with. One that was removed is registered again on its own row,
- * since it is the same record.
- */
-export function unregistered(
-  systems: readonly Pick<ExternalSystem, "hid" | "name" | "record_status">[],
-  registrations: readonly { system_hid: string }[],
-): Option[] {
-  const taken = new Set(registrations.map((one) => one.system_hid));
-  return systems
-    .filter((system) => system.record_status !== "retired" && !taken.has(system.hid))
-    .map((system) => ({ value: system.hid, label: system.name }));
+// --- 0.9.20: how far hirdir works with a system, and the box (P-341, P-349) ---
+
+/** How far hirdir works with a system, each with what that does. */
+export const INTEGRATIONS: readonly Option[] = [
+  { value: "general", label: "General", note: "It is named here, and shows on no other page." },
+  {
+    value: "linked",
+    label: "Linked",
+    note: "Each record it relates to shows a link to it, and may have an ID there.",
+  },
+  {
+    value: "registered",
+    label: "Registered",
+    note: "The page of an item and of a device group has a box that asks it to take them. It shows links as well.",
+  },
+];
+export const GENERAL = "general";
+export const REGISTERED = "registered";
+
+/** The kinds of record a system may show on. */
+export const SHOWS_ON: readonly Option[] = [
+  { value: "items", label: "Items" },
+  { value: "device_groups", label: "Device groups" },
+  { value: "regions", label: "Regions" },
+  { value: "sites", label: "Sites" },
+  { value: "locations", label: "Locations" },
+  { value: "circuits", label: "Circuits" },
+  { value: "circuit_groups", label: "Circuit groups" },
+  { value: "vendors", label: "Vendors" },
+];
+
+/** What a system knows a thing by, each with what a replacement does (P-332). */
+export const IDENTIFIES: readonly Option[] = [
+  {
+    value: "node",
+    label: "Its name and address",
+    note: "The item that replaces another takes over its registration.",
+  },
+  {
+    value: "hardware",
+    label: "Its hardware",
+    note: "A registration stays with the item, also when another replaces it.",
+  },
+];
+
+/** A value of one of these lists as it is shown. */
+function labelOf(options: readonly Option[], value: string): string {
+  return options.find((option) => option.value === value)?.label ?? value;
 }
+
+/** The kinds of record a system shows on, in words: "Items, Sites". */
+export function showsOnText(kinds: readonly string[]): string {
+  return kinds.map((kind) => labelOf(SHOWS_ON, kind)).join(", ");
+}
+
+/**
+ * The kinds ticked once the integration is chosen: items and device groups are always among
+ * those of a registered system, as the server has it.
+ */
+export function withRegisteredKinds(integration: string, kinds: readonly string[]): string[] {
+  return integration === REGISTERED
+    ? [...new Set(["items", "device_groups", ...kinds])]
+    : [...kinds];
+}
+
+const PLACES = ["regions", "sites", "locations"];
+
+/** What the form says beneath the kinds ticked, where a tick does nothing or is kept. */
+export function showsOnHint(
+  integration: string,
+  vendorHid: string,
+  kinds: readonly string[],
+): string | undefined {
+  const said = [
+    ...(integration === REGISTERED
+      ? ["A registered system always shows on items and device groups."]
+      : []),
+    ...(vendorHid !== "" && kinds.some((kind) => PLACES.includes(kind))
+      ? ["A vendor's system shows on no region, site or location."]
+      : []),
+  ];
+  return said.join(" ") || undefined;
+}
+
+// What the address of a link may take from a record of the kinds it stands beside.
+const PLACEHOLDERS: ReadonlyArray<readonly [name: string, kinds: readonly string[] | null]> = [
+  ["hid", null],
+  ["name", null],
+  ["external_id", null],
+  ["hostname", ["items", "device_groups"]],
+  ["fqdn", ["items", "device_groups"]],
+  ["serial_number", ["items"]],
+  ["asset_tag", ["items"]],
+  ["pid", ["items"]],
+  ["code", PLACES],
+  ["enterprise_circuit_id", ["circuits"]],
+  ["carrier_circuit_id", ["circuits"]],
+];
+
+/** What the form says of the address of a link: what it may take from the kinds ticked. */
+export function linkHint(kinds: readonly string[]): string {
+  const names = PLACEHOLDERS.filter(
+    ([, of]) => of === null || of.some((kind) => kinds.includes(kind)),
+  ).map(([name]) => `{${name}}`);
+  return `The address may hold ${names.slice(0, -1).join(", ")} or ${names.at(-1)}. Each record puts its own value there, and one without it shows no link.`;
+}
+
+/** One external system as it shows on a record, as the server answers it. */
+export type RecordSystem = Schemas["RecordSystemOut"];
+
+/** The kinds of record that list the external systems that show on them. */
+export type SystemsOf =
+  | "items"
+  | "device-groups"
+  | "regions"
+  | "sites"
+  | "locations"
+  | "circuits"
+  | "circuit-groups"
+  | "vendors";
+
+/** What an ID of each of those records names it as. */
+export const RECORD_TYPE: Readonly<Record<SystemsOf, Schemas["ExternalIdCreate"]["record_type"]>> =
+  {
+    items: "item",
+    "device-groups": "device_group",
+    regions: "region",
+    sites: "site",
+    locations: "location",
+    circuits: "circuit",
+    "circuit-groups": "circuit_group",
+    vendors: "vendor",
+  };
+
+/** The systems that have a box on a record: those the server says take it. */
+export function boxed(rows: readonly RecordSystem[]): RecordSystem[] {
+  return rows.filter((row) => row.box);
+}
+
+/** The systems whose box is ticked: the record has a registration that has not ended. */
+export function tickedOf(rows: readonly RecordSystem[]): string[] {
+  return rows
+    .filter((row) => row.registration && row.registration.status !== REMOVED)
+    .map((row) => row.system.hid);
+}
+
+/** Whether clearing a box asks first: the system has the record, or had it. */
+export function asksBeforeClearing(
+  registration: Pick<RegistrationRef, "status" | "confirmed_at"> | null,
+): boolean {
+  return (
+    registration !== null &&
+    (registration.status === REGISTERED || registration.confirmed_at !== null)
+  );
+}
+
+/** The status of a registration as its row shows it: a pending one says what it waits for. */
+export function registrationStatus(status: string, system: string): string {
+  const label = labelOf(REGISTRATION_STATUSES, status);
+  return status === "pending" ? `${label}: waits for ${system} to take it` : label;
+}
+
+/** A line that says why some systems take a record not, and the group they take instead. */
+export interface NotTaken {
+  lead: string;
+  group: NonNullable<NonNullable<RecordSystem["no_box"]>["group"]> | null;
+  after: string;
+}
+
+/**
+ * Why the systems that have no box on a record have none, in the words of the server:
+ * once for all that have the same reason. The stack or the cluster that is taken in place
+ * of a member is told apart, so that the page leads to it.
+ */
+export function notTaken(rows: readonly RecordSystem[]): NotTaken[] {
+  const reasons = new Map<string, { why: NonNullable<RecordSystem["no_box"]>; names: string[] }>();
+  for (const { no_box: why, system } of rows) {
+    if (!why) continue;
+    const said = reasons.get(why.message) ?? { why, names: [] };
+    said.names.push(system.name);
+    reasons.set(why.message, said);
+  }
+  return [...reasons.values()].map(({ why, names }) => {
+    const says = `${listed(names)} ${names.length === 1 ? "does" : "do"} not take it: ${why.message}.`;
+    const at = why.group ? says.lastIndexOf(why.group.name) : -1;
+    if (!why.group || at < 0) return { lead: says, group: null, after: "" };
+    return {
+      lead: says.slice(0, at),
+      group: why.group,
+      after: says.slice(at + why.group.name.length),
+    };
+  });
+}
+
+/**
+ * The systems a record shows a link into, or has an ID in. One with neither shows to who
+ * may enter its ID. A system that takes such records shows its box in place of this.
+ */
+export function linked(rows: readonly RecordSystem[], mayEdit: boolean): RecordSystem[] {
+  return rows.filter(
+    (row) =>
+      !row.box &&
+      row.no_box === null &&
+      (row.links.length > 0 || row.external_id !== null || (mayEdit && row.takes_external_id)),
+  );
+}
+
+type Named = RecordSystem["system"];
+
+/**
+ * The systems whose registration of an item goes on with the node, to the item that
+ * replaces it or the stack it is made into, and those whose registration stays with its
+ * hardware (P-332). What has ended, and what is with a retired system, does neither.
+ */
+export function goingOn(rows: readonly RecordSystem[] | undefined): {
+  goes: Named[];
+  stays: Named[];
+} {
+  const live = (rows ?? []).filter(
+    (row) =>
+      row.registration && row.registration.status !== REMOVED && row.no_box?.reason !== "retired",
+  );
+  return {
+    goes: live.filter((row) => row.system.identifies === "node").map((row) => row.system),
+    stays: live.filter((row) => row.system.identifies === "hardware").map((row) => row.system),
+  };
+}
+
+/** "Its registration with NetWatch", "Its registrations with NetWatch and Config Vault". */
+export function registrationsWith(names: readonly string[]): string {
+  return `${names.length === 1 ? "registration" : "registrations"} with ${listed(names)}`;
+}
+
+/** The box of Replace for the registrations that follow the node (P-332). */
+export function goLabel(count: number): string {
+  return count === 1
+    ? "Its registration goes to the new one"
+    : `Its ${count.toLocaleString("en-US")} registrations go to the new one`;
+}
+
+/** The line of Replace for the registrations that stay with the hardware. */
+export function stayText(names: readonly string[]): string {
+  return names.length === 1
+    ? `Its ${registrationsWith(names)} stays with this one: that system knows the hardware.`
+    : `Its ${registrationsWith(names)} stay with this one: those systems know the hardware.`;
+}
+
+/** What the answer to Replace adds of the registrations: where they went, or that they stayed. */
+export function wentText(names: readonly string[], went: boolean, came: string): string {
+  if (names.length === 0) return "";
+  if (went) return ` Its ${registrationsWith(names)} went to ${came}.`;
+  return ` Its ${registrationsWith(names)} ${names.length === 1 ? "stays" : "stay"} on it.`;
+}
+
+/**
+ * The registered systems that many records together may be asked into, and out of: those in
+ * use are asked to take one; one that is retired or a draft may still be left.
+ */
+export function takers(
+  systems:
+    | readonly Pick<ExternalSystem, "hid" | "name" | "integration" | "record_status">[]
+    | undefined,
+): { register: Option[]; leave: Option[] } {
+  const registered = (systems ?? []).filter((system) => system.integration === REGISTERED);
+  return {
+    register: registered
+      .filter((system) => system.record_status === "active")
+      .map((system) => ({ value: system.hid, label: system.name })),
+    leave: registered.map((system) => ({
+      value: system.hid,
+      label:
+        system.record_status === "active"
+          ? system.name
+          : `${system.name} (${system.record_status})`,
+    })),
+  };
+}
+
+export type ForMany = "register" | "leave";
+
+/** What the page says of the groups ticked that were registered with systems, or left them. */
+export function forManyText(
+  what: ForMany,
+  names: readonly string[],
+  answer: Pick<Schemas["GroupsRegistered"], "changed" | "already">,
+): string {
+  const changed = answer.changed.length;
+  const already = answer.already.length;
+  const said: string[] = [];
+  if (changed > 0) {
+    said.push(
+      what === "register"
+        ? `${listed(names)} ${names.length === 1 ? "is" : "are"} asked to take ${plural(changed, "group")}.`
+        : `${plural(changed, "group")} left ${listed(names)}.`,
+    );
+  } else said.push("Nothing was changed.");
+  if (already > 0) {
+    const were = `${plural(already, "group")} ${already === 1 ? "was" : "were"}`;
+    said.push(what === "register" ? `${were} registered already.` : `${were} not registered.`);
+  }
+  return said.join(" ");
+}
+// --- end of 0.9.20 ---

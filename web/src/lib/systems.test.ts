@@ -3,18 +3,34 @@ import type { Schemas } from "../api/client";
 import { parseFilter } from "./filter";
 import { CHOICE_LISTS, choiceLabel, choiceOptions } from "./options";
 import {
+  asksBeforeClearing,
+  boxed,
+  forManyText,
+  goingOn,
+  goLabel,
   holderFilter,
   leftOutHint,
+  linked,
+  linkHint,
   notReportedBy,
+  notTaken,
   REGISTRATION_STATUSES,
+  type RecordSystem,
   type RegistrationRef,
   registeredPath,
   registeredRecord,
   registeredWith,
+  registrationStatus,
+  SHOWS_ON,
   SYSTEM_KIND_LIST,
+  showsOnHint,
   startingKind,
+  stayText,
   systemPath,
-  unregistered,
+  takers,
+  tickedOf,
+  wentText,
+  withRegisteredKinds,
 } from "./systems";
 
 const ref = (name: string, status: string): RegistrationRef =>
@@ -94,27 +110,6 @@ describe("the record a registration is of", () => {
     expect(
       registeredRecord({ group: null, group_hid: null, item: null, item_hid: null }),
     ).toBeNull();
-  });
-});
-
-describe("the systems a record can still be registered with", () => {
-  const systems = [
-    { hid: "s-1", name: "NetWatch", record_status: "active" },
-    { hid: "s-2", name: "ConfigVault", record_status: "active" },
-    { hid: "s-3", name: "Old poller", record_status: "retired" },
-    { hid: "s-4", name: "Pilot", record_status: "draft" },
-  ] as const;
-
-  it("are those it has no registration with, a removed one counting as one", () => {
-    // A registration that was removed is the same record when it begins again.
-    expect(unregistered(systems, [{ system_hid: "s-1" }])).toEqual([
-      { value: "s-2", label: "ConfigVault" },
-      { value: "s-4", label: "Pilot" },
-    ]);
-  });
-
-  it("never offer a retired system: it takes no new registration", () => {
-    expect(unregistered(systems, []).map((option) => option.label)).not.toContain("Old poller");
   });
 });
 
@@ -222,5 +217,253 @@ describe("a registration whose system reports the item no more (P-248, P-249)", 
     ];
     expect([...notReportedBy(review)]).toEqual(["sys-1"]);
     expect(notReportedBy([]).size).toBe(0);
+  });
+});
+
+// --- 0.9.20: how far hirdir works with a system (P-341, P-349) ---
+
+/** A system as it shows on one record: a linked one, unless the test says more. */
+const shown = (name: string, more: Partial<RecordSystem> = {}): RecordSystem => ({
+  system: {
+    hid: `sys-${name}`,
+    name,
+    short_name: name.toLowerCase(),
+    kind: "other",
+    integration: more.box || more.no_box ? "registered" : "linked",
+    identifies: "node",
+  },
+  links: [],
+  takes_external_id: false,
+  external_id: null,
+  registration: null,
+  box: false,
+  no_box: null,
+  ...more,
+});
+
+const registration = (name: string, status: string, confirmed: string | null = null) =>
+  ({ ...ref(name, status), confirmed_at: confirmed }) as RegistrationRef;
+
+const isRetired = { reason: "retired", message: "this external system is retired", group: null };
+const ofStack = {
+  reason: "member",
+  message:
+    "it is a member of the stack site2-sw-stack1, which the system takes in its place: register the stack",
+  group: { hid: "g-1", name: "site2-sw-stack1", type: "stack" },
+};
+
+describe("the box of a system on a record (P-349)", () => {
+  it("shows for the systems the server says take the record, and for no other", () => {
+    const rows = [
+      shown("NetWatch", { box: true }),
+      shown("Config Vault", { no_box: ofStack as never }),
+      shown("Building Desk"),
+    ];
+    expect(boxed(rows).map((row) => row.system.name)).toEqual(["NetWatch"]);
+    // With no registered system there is no box at all.
+    expect(boxed([shown("Building Desk")])).toEqual([]);
+  });
+
+  it("is ticked while the record has a registration that has not ended", () => {
+    const rows = ["registered", "pending", "not_reported", "removed"].map((status) =>
+      shown(status, { box: true, registration: registration(status, status) }),
+    );
+    expect(tickedOf([...rows, shown("None", { box: true })])).toEqual([
+      "sys-registered",
+      "sys-pending",
+      "sys-not_reported",
+    ]);
+  });
+
+  it("asks before it is cleared where the system has the record, and not where it waits", () => {
+    expect(asksBeforeClearing(registration("a", "registered"))).toBe(true);
+    expect(asksBeforeClearing(registration("a", "not_reported", "2026-11-26T10:00:00Z"))).toBe(
+      true,
+    );
+    expect(asksBeforeClearing(registration("a", "pending"))).toBe(false);
+    expect(asksBeforeClearing(null)).toBe(false);
+  });
+
+  it("says once, for the systems together, why one has none, in the words of the server", () => {
+    expect(
+      notTaken([
+        shown("Config Vault", { no_box: ofStack as never }),
+        shown("NetWatch", { no_box: ofStack as never }),
+        shown("Old Poller", { no_box: isRetired as never }),
+        shown("Cloud Dash", { box: true }),
+        shown("Building Desk"),
+      ]),
+    ).toEqual([
+      {
+        lead: "Config Vault and NetWatch do not take it: it is a member of the stack ",
+        group: ofStack.group,
+        after: ", which the system takes in its place: register the stack.",
+      },
+      {
+        lead: "Old Poller does not take it: this external system is retired.",
+        group: null,
+        after: "",
+      },
+    ]);
+  });
+
+  it("says of a pending registration what it waits for", () => {
+    expect(registrationStatus("pending", "NetWatch")).toBe(
+      "Pending: waits for NetWatch to take it",
+    );
+    expect(registrationStatus("not_reported", "NetWatch")).toBe("Not reported");
+  });
+});
+
+describe("the systems a record shows a link into (P-341)", () => {
+  const link = { url: "https://building.example/detail/B-1042", label: null };
+  const id = { hid: "x-1", row_version: 1, external_id: "B-1042" };
+
+  it("are those with a link or an ID, and for who may enter an ID those that take one", () => {
+    const rows = [
+      shown("Building Desk", { links: [link], takes_external_id: true, external_id: id }),
+      shown("Badge Office", { takes_external_id: true }),
+      shown("Old Desk", { external_id: id }),
+      shown("Nothing"),
+      shown("NetWatch", { box: true }),
+    ];
+    const names = (mayEdit: boolean) => linked(rows, mayEdit).map((row) => row.system.name);
+    expect(names(true)).toEqual(["Building Desk", "Badge Office", "Old Desk"]);
+    expect(names(false)).toEqual(["Building Desk", "Old Desk"]);
+  });
+
+  it("holds a registered system on a record that is not registered with it, as a site", () => {
+    const one = shown("NetWatch", { links: [link] });
+    one.system.integration = "registered";
+    expect(linked([one], false)).toHaveLength(1);
+  });
+});
+
+describe("what follows the node (P-332)", () => {
+  const rows = [
+    shown("NetWatch", { box: true, registration: registration("NetWatch", "registered") }),
+    shown("Config Vault", { box: true, registration: registration("Config Vault", "pending") }),
+    shown("Done With", { box: true, registration: registration("Done With", "removed") }),
+    shown("Old Poller", {
+      no_box: isRetired as never,
+      registration: registration("Old Poller", "registered"),
+    }),
+    shown("Building Desk"),
+  ];
+  const dash = shown("Cloud Dash", {
+    box: true,
+    registration: registration("Cloud Dash", "registered"),
+  });
+  dash.system.identifies = "hardware";
+
+  it("goes on with it: what has not ended, with a system that takes records", () => {
+    const { goes, stays } = goingOn([...rows, dash]);
+    expect(goes.map((one) => one.name)).toEqual(["NetWatch", "Config Vault"]);
+    expect(stays.map((one) => one.name)).toEqual(["Cloud Dash"]);
+    expect(goingOn(undefined)).toEqual({ goes: [], stays: [] });
+  });
+
+  it("is said by the box of Replace, and by what the page says after", () => {
+    expect(goLabel(1)).toBe("Its registration goes to the new one");
+    expect(goLabel(2)).toBe("Its 2 registrations go to the new one");
+    expect(stayText(["Cloud Dash"])).toBe(
+      "Its registration with Cloud Dash stays with this one: that system knows the hardware.",
+    );
+    expect(stayText(["Cloud Dash", "Fabric"])).toBe(
+      "Its registrations with Cloud Dash and Fabric stay with this one: those systems know the hardware.",
+    );
+    expect(wentText([], true, "sw-2")).toBe("");
+    expect(wentText(["NetWatch"], true, "sw-2")).toBe(
+      " Its registration with NetWatch went to sw-2.",
+    );
+    expect(wentText(["NetWatch", "Config Vault"], false, "sw-2")).toBe(
+      " Its registrations with NetWatch and Config Vault stay on it.",
+    );
+  });
+});
+
+describe("the form of a system (P-341)", () => {
+  it("names the eight kinds of record it may show on", () => {
+    expect(SHOWS_ON.map((kind) => kind.value)).toEqual([
+      "items",
+      "device_groups",
+      "regions",
+      "sites",
+      "locations",
+      "circuits",
+      "circuit_groups",
+      "vendors",
+    ]);
+  });
+
+  it("ticks items and device groups as a system is made registered, and takes nothing away", () => {
+    expect(withRegisteredKinds("registered", ["sites"])).toEqual([
+      "items",
+      "device_groups",
+      "sites",
+    ]);
+    expect(withRegisteredKinds("linked", ["sites"])).toEqual(["sites"]);
+  });
+
+  it("names what the address of a link takes from the kinds ticked", () => {
+    expect(linkHint(["sites"])).toContain("{hid}, {name}, {external_id} or {code}.");
+    expect(linkHint(["sites"])).not.toContain("{serial_number}");
+    expect(linkHint(["items"])).toContain("{serial_number}");
+    expect(linkHint(["device_groups"])).toContain("{hostname}");
+    expect(linkHint(["device_groups"])).not.toContain("{pid}");
+    expect(linkHint(["circuits"])).toContain("{carrier_circuit_id}");
+    expect(linkHint([])).toContain("{hid}, {name} or {external_id}.");
+  });
+
+  it("says where a vendor's system shows on nothing that is ticked", () => {
+    expect(showsOnHint("linked", "", ["sites"])).toBeUndefined();
+    expect(showsOnHint("linked", "v-1", ["circuits"])).toBeUndefined();
+    expect(showsOnHint("linked", "v-1", ["sites", "circuits"])).toBe(
+      "A vendor's system shows on no region, site or location.",
+    );
+    expect(showsOnHint("registered", "", [])).toBe(
+      "A registered system always shows on items and device groups.",
+    );
+  });
+});
+
+describe("the systems that may be asked to take many records (P-349)", () => {
+  const system = (name: string, integration: string, record_status = "active") =>
+    ({ hid: `sys-${name}`, name, integration, record_status }) as never;
+  const all = [
+    system("NetWatch", "registered"),
+    system("Building Desk", "linked"),
+    system("Old Poller", "registered", "retired"),
+    system("Pilot", "registered", "draft"),
+  ];
+
+  it("are the registered ones in use; one that is retired is still left", () => {
+    expect(takers(all).register).toEqual([{ value: "sys-NetWatch", label: "NetWatch" }]);
+    expect(takers(all).leave).toEqual([
+      { value: "sys-NetWatch", label: "NetWatch" },
+      { value: "sys-Old Poller", label: "Old Poller (retired)" },
+      { value: "sys-Pilot", label: "Pilot (draft)" },
+    ]);
+    expect(takers(undefined)).toEqual({ register: [], leave: [] });
+  });
+
+  it("answer for the groups ticked: how many changed, and how many stood so", () => {
+    const answer = (changed: number, already: number) =>
+      ({
+        changed: Array.from({ length: changed }, () => ({ hid: "g", label: "g" })),
+        already: Array.from({ length: already }, () => ({ hid: "g", label: "g" })),
+        refused: [],
+        missing: [],
+      }) as never;
+    expect(forManyText("register", ["NetWatch"], answer(2, 0))).toBe(
+      "NetWatch is asked to take 2 groups.",
+    );
+    expect(forManyText("register", ["NetWatch", "Config Vault"], answer(1, 3))).toBe(
+      "NetWatch and Config Vault are asked to take 1 group. 3 groups were registered already.",
+    );
+    expect(forManyText("leave", ["NetWatch"], answer(1, 1))).toBe(
+      "1 group left NetWatch. 1 group was not registered.",
+    );
+    expect(forManyText("leave", ["NetWatch"], answer(0, 0))).toBe("Nothing was changed.");
   });
 });

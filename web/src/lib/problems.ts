@@ -121,6 +121,9 @@ const KIND_WORDS: Readonly<Record<string, string>> = {
   contract: "contract",
   purchase_request: "purchase request",
   external_system: "external system",
+  // 0.9.20: the ID of a record in an external system, and its registration (P-341).
+  external_id: "ID in an external system",
+  registration: "registration",
   capacity_line: "capacity line",
   region: "region",
   site: "site",

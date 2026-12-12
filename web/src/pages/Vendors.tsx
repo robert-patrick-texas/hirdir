@@ -7,6 +7,7 @@ import { CircuitsGrid } from "../components/CircuitsGrid";
 import { CIRCUIT_GROUP_COLUMNS } from "../components/grid/circuitColumns";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
+import { InOtherSystems } from "../components/InOtherSystems";
 import { VendorPortfolio } from "../components/Portfolio";
 import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
@@ -236,6 +237,14 @@ export function VendorDetail() {
               switches={{ archived: "Include archived" }}
             />
           </section>
+          {/* 0.9.20: its links into external systems, as its own portal (P-341). */}
+          <InOtherSystems
+            key={`systems ${record.hid}`}
+            kind="vendors"
+            hid={record.hid}
+            whose={record.name}
+            mayEdit={allows(user.role, "inventory")}
+          />
           {allows(user.role, "inventory") && (
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>

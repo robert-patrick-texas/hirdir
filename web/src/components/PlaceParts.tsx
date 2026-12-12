@@ -61,6 +61,7 @@ import { useSorting } from "../lib/useSorting";
 import { CircuitsHere } from "./CircuitConnections";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
+import { InOtherSystems } from "./InOtherSystems";
 import { Links } from "./Links";
 import {
   InForce,
@@ -385,6 +386,15 @@ export function PlaceDetail(props: PlaceDetailProps) {
                 onReload={place.reload}
               />
             </References>
+            {/* 0.9.20: its links into external systems, and its ID in each (P-341). */}
+            <InOtherSystems
+              key={`systems ${record.hid}`}
+              kind={`${level}s`}
+              hid={record.hid}
+              whose={record.name}
+              mayEdit={editable}
+              level={3}
+            />
             <AssignedHere
               level={level}
               place={record}

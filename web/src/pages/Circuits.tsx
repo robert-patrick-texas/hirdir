@@ -17,6 +17,7 @@ import {
   WhereItCounts,
 } from "../components/CircuitParts";
 import { CircuitsGrid } from "../components/CircuitsGrid";
+import { InOtherSystems } from "../components/InOtherSystems";
 import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { References } from "../components/References";
@@ -542,6 +543,14 @@ export function CircuitDetail() {
             key={`references ${record.hid}`}
             holder={{ kind: "circuit", hid: record.hid }}
             mayEdit={mayEdit}
+          />
+          {/* 0.9.20: its links into external systems, as a carrier's portal (P-341). */}
+          <InOtherSystems
+            key={`systems ${record.hid}`}
+            kind="circuits"
+            hid={record.hid}
+            whose={record.name}
+            mayEdit={open}
           />
           {open && (
             <CircuitDetails
