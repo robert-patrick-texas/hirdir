@@ -1,5 +1,5 @@
-// The browser scenarios of 0.9.20, lane W3, P-333, P-334, P-336 and P-350: what a tool
-// reports, and what it sees.
+// The browser scenarios of 0.9.20, lane W3, P-333, P-334 and P-350: what a tool reports.
+// What it sees of the hardware is in hardware-seen.spec.ts.
 //
 //   1. A file in the mode Update only: a row whose item is not here is counted apart,
 //      named by what the file called it and its row, and left out of the apply; it is

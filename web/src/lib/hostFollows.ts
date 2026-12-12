@@ -154,16 +154,23 @@ export function toReviewText(
 }
 
 /** The reasons a record is to be looked at, in the order the first page says them. */
-export type ReviewReasonName = "no_host" | "host_gone" | "not_reported";
+export type ReviewReasonName =
+  | "no_host"
+  | "host_gone"
+  | "not_reported"
+  | "hardware_differs"
+  | "members_differ";
 export const REVIEW_ORDER: Readonly<Record<Reviewed, readonly ReviewReasonName[]>> = {
-  items: ["no_host", "host_gone", "not_reported"],
-  groups: ["not_reported"],
+  items: ["no_host", "host_gone", "not_reported", "hardware_differs"],
+  groups: ["not_reported", "members_differ"],
 };
 
 const REASON_WORDS: Readonly<Record<ReviewReasonName, [one: string, many: string]>> = {
   no_host: ["names no host", "name no host"],
   host_gone: ["has a host that is gone", "have a host that is gone"],
   not_reported: ["is reported no more by a tool", "are reported no more by a tool"],
+  hardware_differs: ["is not the hardware on record", "are not the hardware on record"],
+  members_differ: ["has other members than on record", "have other members than on record"],
 };
 
 /**

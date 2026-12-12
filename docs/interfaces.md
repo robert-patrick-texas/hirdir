@@ -4878,7 +4878,8 @@ P-339, P-347, P-351):
   from elsewhere. A region shows none. The pages show every time in the application's zone,
   as before.
 
-What 0.9.20 changes of what a tool reports (P-333, P-334, P-350):
+What 0.9.20 changes of what a tool reports, and of what it sees (P-333, P-334, P-336,
+P-350):
 
 - **Import: the mode Update only.** Mode offers it beside Create and update and Create
   only, and says beneath that it adds nothing. A row whose record is not here is `Not
@@ -4909,6 +4910,32 @@ What 0.9.20 changes of what a tool reports (P-333, P-334, P-350):
   about one registration.
 - **The list of groups: External systems.** The rows ticked, up to 1,000, are registered
   with external systems, or taken from them, by the Inventory role.
+- **An item's page: Hardware seen.** A section of its own, after Condition and health, with
+  the model and the serial number on record beside those that were seen, and when. What was
+  seen stands as it was seen, the model a link where the catalog has it. A View-only
+  person sees the section only where something was seen. Where `hardware_differs` is true
+  it has the mark To be looked at, and the two ways on. One press takes the serial number
+  into the record, or the model where the catalog has it, or both, and the button says
+  which. The other is Replace this item, which opens the form under Replacement. Where the
+  catalog does not have the model, the page names it as text and says what to do; nothing
+  is added to the catalog by what is seen.
+- **By hand.** Record the hardware seen opens a form of three boxes, the vendor, the PID
+  and the serial number, recorded together. Hardware seen now states them again, and Clear
+  the hardware seen clears them.
+- **A stack's page: Members seen.** Within Members, where a tool has said what it saw: a
+  row for each member number, with what was seen, the member on record and which of three
+  differences it is, `Other hardware seen`, `Not seen` or `Not on record`. A number where
+  nothing differs says `The same`, and a member with no number stands last. The members are
+  put right on their own rows. What was seen is entered by a file or the API, and cleared
+  here.
+- **The reasons.** The words for `hardware_differs` and `members_differ` are `Other
+  hardware seen` and `Other members seen` in the column To be looked at, and the first
+  page has a link for each.
+- **The columns.** The list of items has Other hardware seen, Vendor seen, PID seen, Serial
+  number seen and Hardware seen at, after Observed at. The list of groups has Other members
+  seen. All are hidden until they are asked for.
+- **The preview of a file** writes `observed_members` in words, `1: Example Networks SW-48,
+  EXN0000X001 (master)`.
 
 ### The grid
 

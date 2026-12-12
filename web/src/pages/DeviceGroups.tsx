@@ -21,6 +21,7 @@ import { HealthWithReasons, Observation, ObservedText } from "../components/Heal
 import { WhatRunsOnIt } from "../components/Hosted";
 import { LEAVING_FIELDS, WhatBecomesOfIt } from "../components/LeaveStack";
 import { MemberPicker } from "../components/MemberPicker";
+import { MembersSeen } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
 import { Notice, Problem } from "../components/Problem";
@@ -252,6 +253,17 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
     numeric: true,
     hide: true,
     width: 160,
+  },
+  {
+    // 0.9.20: the members that were seen of a stack are not those on record (P-336).
+    id: "members_differ",
+    header: "Other members seen",
+    kind: "boolean",
+    column: null,
+    value: (group) =>
+      group.members_differ === null ? "" : group.members_differ.length > 0 ? "Yes" : "No",
+    hide: true,
+    width: 190,
   },
   {
     id: "observed_status",
@@ -983,7 +995,9 @@ export function DeviceGroupDetail() {
                 : "The registrations of the group itself, as one device. Those of its members are on their own pages."
             }
             // 0.9.20: one that its system reports no more is marked, with the two ways on.
-            review={record.review}
+            review={record.review.flatMap(({ reason, about }) =>
+              reason === "not_reported" ? [{ reason, about }] : [],
+            )}
             retireAt="retire"
             mayEdit={open}
             onChanged={changed}
@@ -1349,6 +1363,7 @@ type MemberForm = "change" | "end" | "replace";
  * master that is seen is recorded apart.
  */
 function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [past, setPast] = useState(false);
   const [offset, setOffset] = useState(0);
   const [turn, setTurn] = useState(0);
@@ -1461,7 +1476,19 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
 
   return (
     <section aria-labelledby="members">
-      <h2 id="members">Members</h2>
+      <h2 id="members" ref={heading} tabIndex={-1}>
+        Members
+      </h2>
+      {/* 0.9.20: what a tool saw at each member number, beside the members on record (P-336). */}
+      {group.type === "stack" && (
+        <MembersSeen
+          group={group}
+          mayEdit={mayEdit}
+          onChanged={onChanged}
+          onReload={onReload}
+          onCleared={() => heading.current?.focus()}
+        />
+      )}
       <div className="inline">
         <CheckField
           label="Show past memberships"

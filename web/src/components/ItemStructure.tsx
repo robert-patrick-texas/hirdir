@@ -2,7 +2,7 @@
 // is in and the minor items in it, the groups it is a member of with its controllers,
 // and the item it replaced or was replaced by.
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { effectiveLabel, effectiveText, isInherited, sourceHint } from "../lib/effective";
@@ -24,6 +24,7 @@ import { ItemPicker } from "./ItemPicker";
 import { NewItem } from "./NewItem";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
+import { useOpenedIntoView } from "./RecordForm";
 import { ReplaceItem } from "./ReplaceItem";
 import { SortTh } from "./SortTh";
 import { ValueLink } from "./ValueLink";
@@ -569,8 +570,21 @@ interface ReplacementProps extends Omit<ChangeProps, "onChanged"> {
   choices: readonly Choice[] | undefined;
   /** An Admin removes a replacement that was a mistake (P-238). */
   mayRemove: boolean;
+  /** 0.9.20: whether the form is open, which what was seen of the hardware opens too (P-336). */
+  open: boolean;
+  onOpen: (open: boolean) => void;
   /** What was done, and the same in parts with both items as links (P-242). */
   onChanged: (text: string, parts?: SaidPart[]) => void;
+}
+
+/**
+ * 0.9.20: a form opened by a press, from its own section or from another part of the page:
+ * it comes into the window with the keyboard in it (P-190).
+ */
+function IntoView({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useOpenedIntoView(box);
+  return <div ref={box}>{children}</div>;
 }
 
 /**
@@ -579,8 +593,7 @@ interface ReplacementProps extends Omit<ChangeProps, "onChanged"> {
  * every group it is a current member of; each item changes only as the request names.
  */
 export function Replacement(props: ReplacementProps) {
-  const { item, choices, mayEdit, mayRemove, onChanged, onReload } = props;
-  const [open, setOpen] = useState(false);
+  const { item, choices, mayEdit, mayRemove, open, onOpen, onChanged, onReload } = props;
   const entries = item.replacements;
   return (
     <section aria-labelledby="replacement">
@@ -604,18 +617,20 @@ export function Replacement(props: ReplacementProps) {
       {/* 0.9.8: an item is replaced as often as that happens (P-241). */}
       {mayEdit && !open && (
         <p className="actions">
-          <button type="button" onClick={() => setOpen(true)}>
+          <button type="button" onClick={() => onOpen(true)}>
             Replace this item
           </button>
         </p>
       )}
       {mayEdit && open && (
-        <ReplaceItem
-          item={item}
-          onCancel={() => setOpen(false)}
-          onReplaced={(parts) => onChanged(saidWords(parts), parts)}
-          onReload={onReload}
-        />
+        <IntoView>
+          <ReplaceItem
+            item={item}
+            onCancel={() => onOpen(false)}
+            onReplaced={(parts) => onChanged(saidWords(parts), parts)}
+            onReload={onReload}
+          />
+        </IntoView>
       )}
     </section>
   );

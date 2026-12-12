@@ -7,6 +7,7 @@
 
 import type { Schemas } from "../api/client";
 import { countText, plural } from "./format";
+import { isMemberSeen, memberSeenText } from "./observedHardware";
 import { optionLabel } from "./options";
 import type { Option } from "./patch";
 import { REGISTRATION_STATUSES } from "./systems";
@@ -113,7 +114,9 @@ export function firstPage(
 /** One value of a row, as a file would write it. Blank is said in words. */
 export function valueText(value: unknown): string {
   if (value === null || value === undefined || value === "") return "(blank)";
-  if (Array.isArray(value)) return value.length === 0 ? "(blank)" : value.map(String).join("; ");
+  if (Array.isArray(value)) {
+    return value.length === 0 ? "(blank)" : value.map(entryText).join("; ");
+  }
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   try {
@@ -121,6 +124,11 @@ export function valueText(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/** One of a list: 0.9.20: what was seen at a member number of a stack is said in words (P-336). */
+function entryText(one: unknown): string {
+  return isMemberSeen(one) ? memberSeenText(one) : valueText(one);
 }
 
 /** One change of a row, as "field: old → new". */

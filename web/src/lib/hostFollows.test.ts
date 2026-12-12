@@ -150,6 +150,15 @@ describe("the first page's count of what is to be looked at (P-249)", () => {
     expect(reviewReasonParts({})).toEqual([]);
   });
 
+  it("says which are not the hardware on record (P-336)", () => {
+    expect(reviewReasonParts({ hardware_differs: 1 })[0]?.text).toBe(
+      "1 is not the hardware on record",
+    );
+    expect(reviewReasonParts({ hardware_differs: 3 })[0]?.text).toBe(
+      "3 are not the hardware on record",
+    );
+  });
+
   it("says how many", () => {
     expect(toReviewText(1).link).toBe("1 item is");
     expect(toReviewText(1200).link).toBe("1,200 items are");
@@ -160,8 +169,11 @@ describe("the first page's count of what is to be looked at (P-249)", () => {
     const all = new URL(toReviewPath("groups"), "http://localhost");
     expect(all.pathname).toBe("/groups");
     expect(all.searchParams.get("filter")).toBe(TO_REVIEW);
-    const parts = reviewReasonParts({ not_reported: 2 }, "groups");
-    expect(parts.map((part) => part.text)).toEqual(["2 are reported no more by a tool"]);
+    const parts = reviewReasonParts({ not_reported: 2, members_differ: 1 }, "groups");
+    expect(parts.map((part) => part.text)).toEqual([
+      "2 are reported no more by a tool",
+      "1 has other members than on record",
+    ]);
     const one = new URL(parts[0]?.path ?? "", "http://localhost");
     expect(one.pathname).toBe("/groups");
     expect(one.searchParams.get("filter")).toBe("review:eq:not_reported");

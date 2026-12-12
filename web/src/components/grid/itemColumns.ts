@@ -379,6 +379,46 @@ export function itemColumns(
       hide: true,
     },
     {
+      // 0.9.20: the hardware a tool saw, beside what the record says (P-336): whether it
+      // is another, as the server works it out, and each as it was seen.
+      id: "hardware_differs",
+      header: "Other hardware seen",
+      kind: "boolean",
+      value: (item) => (item.hardware_differs === null ? "" : item.hardware_differs ? "Yes" : "No"),
+      hide: true,
+      width: 190,
+    },
+    {
+      id: "observed_vendor",
+      header: "Vendor seen",
+      kind: "text",
+      value: (item) => item.observed_vendor,
+      hide: true,
+    },
+    {
+      id: "observed_pid",
+      header: "PID seen",
+      kind: "text",
+      value: (item) => item.observed_pid,
+      links: (item) => oneLink(item.observed_pid, page("catalog_entry", item.observed_model?.hid)),
+      hide: true,
+    },
+    {
+      id: "observed_serial_number",
+      header: "Serial number seen",
+      kind: "text",
+      value: (item) => item.observed_serial_number,
+      mono: true,
+      hide: true,
+    },
+    {
+      id: "hardware_observed_at",
+      header: "Hardware seen at",
+      kind: "timestamp",
+      value: (item) => formatTime(item.hardware_observed_at),
+      hide: true,
+    },
+    {
       id: "state_reason",
       header: "State reason",
       kind: "choice",

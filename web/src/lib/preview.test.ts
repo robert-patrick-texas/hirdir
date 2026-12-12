@@ -276,6 +276,19 @@ describe("valueText and changeText", () => {
     expect(valueText({ a: 1 })).toBe('{"a":1}');
   });
 
+  it("write what was seen of a stack's members in words (P-336)", () => {
+    const seen = [
+      { position: 1, serial_number: "EXN0000X001", vendor: "Cisco", pid: "SW-48", role: "master" },
+      { position: 2, serial_number: "EXN0000X900", vendor: null, pid: null, role: null },
+    ];
+    expect(valueText(seen)).toBe("1: Cisco SW-48, EXN0000X001 (master); 2: EXN0000X900");
+    expect(changeText({ field: "observed_members", old: [], new: seen.slice(1) })).toBe(
+      "observed_members: (blank) → 2: EXN0000X900",
+    );
+    // A list of anything else that is no text is written as the file has it.
+    expect(valueText([{ a: 1 }])).toBe('{"a":1}');
+  });
+
   it("show before and after", () => {
     expect(changeText({ field: "owner", old: null, new: "Network Engineering" })).toBe(
       "owner: (blank) → Network Engineering",

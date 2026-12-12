@@ -3798,4 +3798,16 @@ dialog.person-dialog {
   color: var(--muted);
 }
 
+/* The hardware on record beside the hardware seen: as wide as its words, a long serial
+   number broken rather than run past a phone's window. */
+.hardware-beside {
+  width: auto;
+  overflow-wrap: anywhere;
+}
+
+/* What is recorded by hand stands apart from what is done about a difference. */
+.hardware-by-hand {
+  margin-top: 0.75rem;
+}
+
 /* 0.9.20, lane W3: end */
