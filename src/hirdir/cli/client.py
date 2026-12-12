@@ -1,10 +1,12 @@
 """The CLI's side of the API: where the server is, the token, and calling it."""
 
+import errno
 import json
 import os
 import re
 import secrets
-import stat
+import shutil
+import signal
 import tomllib
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
@@ -19,6 +21,8 @@ EXIT_ACCESS = 3
 EXIT_INVALID = 4
 EXIT_CONFLICT = 5
 EXIT_SERVER = 6
+# How many links one may lead to another through, as Linux follows them.
+MAX_LINKS = 40
 
 
 @dataclass
@@ -90,33 +94,100 @@ def fail(message: str, code: int, more: Iterable[str] = ()) -> typer.Exit:
 @contextmanager
 def written_whole(path: Path, *, binary: bool = False) -> Generator[IO[Any]]:
     """Open a file to write in the place of path, which stays as it is until all of the new
-    one is written: it is written beside it, with the permissions of the one that is there,
-    and takes its name at the end. Where that fails, nothing of it is left.
+    one is written: it is written beside it, as open to its readers as the one that is
+    there, and takes its name at the end. Where that fails, or the command is ended, nothing
+    of it is left.
 
-    A link is kept, and what it names is replaced. What is no file, a pipe or a device such
-    as /dev/stdout, has nothing to keep and is written to as it is.
+    A link is kept, and what it names is replaced. A stream, such as /dev/stdout, a pipe or
+    a device has nothing to keep, and is added to. A file that none can take the place of,
+    in a folder that may not be written or with an owner or a group that only root gives,
+    is written in its place.
     """
     how: dict[str, Any] = {} if binary else {"encoding": "utf-8", "newline": ""}
     kind = "b" if binary else ""
     try:
-        if path.exists() and not path.is_file():
-            with path.open(f"w{kind}", **how) as handle:
+        stream = _stream(path)
+        if stream is not None:
+            own = isinstance(stream, int)
+            with open(stream, f"a{kind}", closefd=not own, **how) as handle:
                 yield handle
             return
         place = path.resolve()
+        if place.exists():
+            # One that may not be written is refused, as it is where it is opened.
+            place.open("ab").close()
         part = place.with_name(f".hirdir-{secrets.token_hex(8)}.part")
-        try:
-            with part.open(f"x{kind}", **how) as handle:
-                if place.exists():
-                    # One that may not be written is refused, as it is where it is opened.
-                    place.open("ab").close()
-                    part.chmod(stat.S_IMODE(place.stat().st_mode))
-                yield handle
-            part.replace(place)
-        finally:
-            part.unlink(missing_ok=True)
+        with _ended_in_order():
+            try:
+                if not _made_like(part, place):
+                    with place.open(f"w{kind}", **how) as handle:
+                        yield handle
+                    return
+                with part.open(f"w{kind}", **how) as handle:
+                    yield handle
+                part.replace(place)
+            finally:
+                part.unlink(missing_ok=True)
     except OSError as error:
         raise fail(f"{path} cannot be written: {error}", EXIT_INVALID) from error
+
+
+def _stream(path: Path) -> int | Path | None:
+    """Return what is to be opened of a path that is a pipe or a device, or that names what
+    a process has open, as /dev/stdout does, a link that leads through /proc: the file
+    behind such a one may have another name by now, or none. One that this process has open
+    is its number, so that it is written on from where it stands. None for a file."""
+    for _ in range(MAX_LINKS):
+        here = path.parent.resolve() / path.name
+        if here.is_relative_to("/proc"):
+            own = here.parent == Path("/proc/self/fd").resolve() and here.name.isdigit()
+            return int(here.name) if own else here
+        if not here.is_symlink():
+            return here if here.exists() and not here.is_file() else None
+        path = here.parent / here.readlink()
+    raise OSError(errno.ELOOP, os.strerror(errno.ELOOP))
+
+
+def _made_like(part: Path, place: Path) -> bool:
+    """Make the empty file that is to take the place of another, with the owner, the group
+    and the permissions of the one that is there, before anything is written to it: whoever
+    reads the one may read the other, and nobody else. Say whether that could be done."""
+    try:
+        part.open("xb").close()
+    except PermissionError:
+        # The folder may not be written.
+        return False
+    if place.exists():
+        held = place.stat()
+        try:
+            os.chown(part, held.st_uid, held.st_gid)
+        except OSError:
+            return False
+        shutil.copystat(place, part)
+    return True
+
+
+@contextmanager
+def _ended_in_order() -> Generator[None]:
+    """Within it, a signal that would end the command at once, as `timeout` and a terminal
+    that is closed send one, ends it as an error does, so that it tidies up first. One that
+    the command was started to ignore, as by `nohup`, is ignored still."""
+
+    def end(number: int, _: object) -> None:
+        raise SystemExit(128 + number)
+
+    held = [
+        number
+        for number in (signal.SIGTERM, signal.SIGHUP)
+        if signal.getsignal(number) is signal.SIG_DFL
+    ]
+    for number in held:
+        signal.signal(number, end)
+    try:
+        yield
+    finally:
+        for number in held:
+            signal.signal(number, signal.SIG_DFL)
 
 
 def _headers(target: Target, more: dict[str, str] | None = None) -> dict[str, str]:

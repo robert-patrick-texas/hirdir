@@ -4,7 +4,11 @@ the file of an export is replaced whole or not at all."""
 import ast
 import json
 import os
+import signal
 import stat
+import subprocess
+import sys
+import tempfile
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -232,3 +236,150 @@ def test_a_file_is_replaced_where_it_is_one_and_written_to_where_it_is_not(tmp_p
         with pytest.raises(cli_client.typer.Exit):
             write(path)
     assert os.listdir(tmp_path / "there") == ["file"]
+
+
+def _ids(path: Path) -> tuple[int, int, int]:
+    held = path.stat()
+    return held.st_uid, held.st_gid, stat.S_IMODE(held.st_mode)
+
+
+def _write(path: Path, text: str = "new") -> None:
+    with cli_client.written_whole(path) as handle:
+        handle.write(text)
+
+
+def test_the_new_file_is_as_open_to_its_readers_as_the_old_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "bundle.json"
+    path.write_text("old")
+    others = [one for one in os.getgroups() if one != os.getgid()]
+    if others:
+        # The group of the tool that reads it, which is not the writer's own.
+        os.chown(path, -1, others[0])
+    path.chmod(0o640)
+    before, file = _ids(path), path.stat().st_ino
+    given: list[tuple[int, int]] = []
+    chown = os.chown
+
+    def seen(part: Path, owner: int, group: int) -> None:
+        # Before anything is in it.
+        assert part.stat().st_size == 0
+        given.append((owner, group))
+        chown(part, owner, group)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(cli_client.os, "chown", seen)
+        _write(path)
+    assert (_ids(path), path.read_text(), given) == (before, "new", [before[:2]])
+    assert path.stat().st_ino != file
+
+    # An owner or a group that only root gives: its reader keeps it, and it is written in
+    # its place.
+    def refused(*_: Any) -> None:
+        raise PermissionError(1, "Operation not permitted")
+
+    file = path.stat().st_ino
+    with monkeypatch.context() as patch:
+        patch.setattr(cli_client.os, "chown", refused)
+        _write(path, "newer")
+    assert (_ids(path), path.read_text()) == (before, "newer")
+    assert (path.stat().st_ino, os.listdir(tmp_path)) == (file, ["bundle.json"])
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes to every folder")
+def test_a_file_in_a_folder_that_may_not_be_written_is_written_in_its_place(
+    tmp_path: Path,
+) -> None:
+    folder = tmp_path / "kept"
+    folder.mkdir()
+    path = folder / "export.csv"
+    path.write_text("yesterday's, which was longer")
+    folder.chmod(0o555)
+    try:
+        _write(path)
+        assert path.read_text() == "new"
+        with pytest.raises(cli_client.typer.Exit):
+            _write(folder / "another")
+        assert os.listdir(folder) == ["export.csv"]
+    finally:
+        folder.chmod(0o755)
+
+
+def _started(lines: str, path: Path, output: Any) -> subprocess.Popen[str]:
+    """Start a process of its own that runs some lines on a path."""
+    return subprocess.Popen(  # noqa: S603 - the lines of this file, with a path of the test
+        [sys.executable, "-c", lines, str(path)], stdout=output, text=True
+    )
+
+
+# Writes to the path it is given, says so, and waits to be ended.
+WAITS = """
+import sys, time
+from pathlib import Path
+from hirdir.cli import client
+with client.written_whole(Path(sys.argv[1])) as handle:
+    handle.write("half of it")
+    handle.flush()
+    print("writing", flush=True)
+    time.sleep(60)
+"""
+
+
+@pytest.mark.parametrize("number", [signal.SIGTERM, signal.SIGHUP])
+def test_an_export_that_is_ended_leaves_the_old_file_and_nothing_beside_it(
+    tmp_path: Path, number: signal.Signals
+) -> None:
+    path = tmp_path / "export.csv"
+    path.write_text("yesterday's")
+    with _started(WAITS, path, subprocess.PIPE) as writer:
+        assert writer.stdout is not None
+        assert writer.stdout.readline() == "writing\n"
+        assert len(os.listdir(tmp_path)) == 2
+        writer.send_signal(number)
+        assert writer.wait(timeout=30) == 128 + number
+    assert (path.read_text(), os.listdir(tmp_path)) == ("yesterday's", ["export.csv"])
+
+
+# Prints a line, writes to the path it is given, and prints another.
+PRINTS = """
+import os, sys
+from pathlib import Path
+from hirdir.cli import client
+os.write(1, b"before\\n")
+with client.written_whole(Path(sys.argv[1])) as handle:
+    handle.write("the export\\n")
+os.write(1, b"after\\n")
+"""
+
+
+@pytest.mark.parametrize("name", ["/dev/stdout", "/dev/fd/1", "/proc/self/fd/1", "link"])
+def test_standard_output_is_written_to_as_it_is(tmp_path: Path, name: str) -> None:
+    (tmp_path / "link").symlink_to("/dev/stdout")
+    path = tmp_path / name
+    said = "before\nthe export\nafter\n"
+
+    def printed_to(output: Any) -> str:
+        with _started(PRINTS, path, output) as writer:
+            assert writer.wait(timeout=60) == 0
+        output.seek(0)
+        return output.read()
+
+    # A file with no name, as the output of a job may be, and one with a name.
+    with tempfile.TemporaryFile("w+") as nameless:
+        assert printed_to(nameless) == said
+    with (tmp_path / "output").open("w+") as named:
+        assert printed_to(named) == said
+    with _started(PRINTS, path, subprocess.PIPE) as writer:
+        assert writer.communicate(timeout=60)[0] == said
+    assert sorted(os.listdir(tmp_path)) == ["link", "output"]
+
+
+def test_a_link_that_leads_to_itself_is_refused_and_kept(tmp_path: Path) -> None:
+    one, other = tmp_path / "one", tmp_path / "other"
+    one.symlink_to(other)
+    other.symlink_to(one)
+    with pytest.raises(cli_client.typer.Exit):
+        _write(one)
+    assert one.is_symlink()
+    assert other.is_symlink()
