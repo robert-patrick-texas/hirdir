@@ -77,6 +77,7 @@ from hirdir.domain import (
     held,
     hosting,
     inheritance,
+    interfaces,
     items,
     lifecycle,
     moves,
@@ -5362,13 +5363,14 @@ class Circuits(Entity):
             vendor = run.vendor(carrier)
             if vendor is None:
                 return None
-            # The columns are the primary carrier's: an ID that carrier gives the circuit
-            # as another of its carriers is no match, and the row, a new circuit, is
-            # refused for the ID another circuit has.
+            # The columns are the circuit's own: an ID that a carrier, the primary one
+            # among them, gives a segment of it is no match (P-347), and the row, a new
+            # circuit, is refused for the ID another circuit has.
+            own = (vendor.hid, records.key(given))
             found = [
                 one
                 for one in circuit_records.by_carrier_circuit_id(db, vendor.hid, given)
-                if one.carrier_hid == vendor.hid
+                if (one.carrier_hid, one.carrier_circuit_id_key) == own
             ]
             if len(found) > 1:
                 raise Invalid(
@@ -5538,7 +5540,7 @@ class Circuits(Entity):
 
 
 class CircuitCarriers(Entity):
-    """The carriers of circuits beside their primary ones."""
+    """The segments of circuits, each with its carrier (P-347)."""
 
     name = "circuit_carriers"
     record_type = circuit_records.CARRIER_TYPE
@@ -5549,6 +5551,7 @@ class CircuitCarriers(Entity):
         CIRCUIT,
         Column("vendor"),
         Column("role", limit=40),
+        Column("side", limit=1),
         Column("carrier_circuit_id", limit=100),
         Column("priority", "integer"),
         NOTES,
@@ -5563,36 +5566,36 @@ class CircuitCarriers(Entity):
     renamed: ClassVar[Mapping[str, str]] = {"circuit_hid": "circuit", "vendor_hid": "vendor"}
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to a carrier by its circuit and its vendor."""
-        if not values.get("circuit") or not values.get("vendor"):
+        """Match a row to a segment: by its carrier and the ID that carrier gives it, and
+        then by its circuit, its carrier, its role and its side, where one segment alone
+        has them and either it or the row has no ID. A row that names no carrier is of the
+        circuit's primary one."""
+        circuit = _circuit_named(run, values) if values.get("circuit") else None
+        if values.get("vendor"):
+            vendor = run.vendor(values["vendor"])
+            vendor_hid = vendor.hid if vendor is not None else None
+        else:
+            vendor_hid = circuit.carrier_hid if circuit is not None else None
+        if vendor_hid is None:
             return None
-        circuit = _circuit_named(run, values)
-        vendor = run.vendor(values["vendor"])
-        if vendor is None:
-            return None
-        return run.db.scalar(
-            select(CircuitCarrier).where(
-                CircuitCarrier.circuit_hid == circuit.hid, CircuitCarrier.vendor_hid == vendor.hid
-            )
-        )
+        circuit_hid = circuit.hid if circuit is not None else None
+        return circuit_records.find_carrier(run.db, circuit_hid, vendor_hid, values)
 
     def key(self, values: Mapping[str, Any], record: Any | None) -> str:
-        named = [values.get(name) for name in ("circuit", "vendor")]
-        return " ".join(str(part) for part in named if part)
+        told_by = ("circuit", "vendor", "role", "side", "carrier_circuit_id")
+        return " ".join(str(values[name]) for name in told_by if values.get(name))
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("role", "carrier_circuit_id", "priority", "notes"))
+        given = _plain_fields(values, ("role", "side", "carrier_circuit_id", "priority", "notes"))
+        if "vendor" in values:
+            named = values["vendor"]
+            vendor = run.vendor(named, create=True) if named is not None else None
+            given["vendor_hid"] = vendor.hid if vendor is not None else None
         if record is not None:
             return circuit_records.update_carrier(
                 run.db, run.context, record.circuit_hid, record.hid, record.row_version, given
             )
         circuit = _circuit_named(run, values)
-        if not values.get("vendor"):
-            raise Invalid("a carrier is a vendor", {"vendor": "must not be blank"})
-        vendor = run.vendor(values["vendor"], create=True)
-        if vendor is None:
-            raise Invalid("a carrier is a vendor", {"vendor": "must not be blank"})
-        given["vendor_hid"] = vendor.hid
         return circuit_records.add_carrier(run.db, run.context, circuit.hid, _new(given))
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
@@ -5604,6 +5607,7 @@ class CircuitCarriers(Entity):
                 "circuit": called[link.circuit_hid],
                 "vendor": items.name_or_hid(vendors[link.vendor_hid].name, link.vendor_hid),
                 "role": link.role,
+                "side": link.side,
                 "carrier_circuit_id": link.carrier_circuit_id,
                 "priority": link.priority,
                 "notes": link.notes,
@@ -5695,6 +5699,7 @@ class CircuitDevices(Entity):
         Column("side", limit=1),
         Column("item"),
         Column("group"),
+        Column("interface", limit=100),
         NOTES,
         *BOOKKEEPING,
     )
@@ -5735,8 +5740,13 @@ class CircuitDevices(Entity):
         return " ".join(str(part) for part in named if part)
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("side", "notes"))
+        given = _plain_fields(values, ("side", "interface", "notes"))
         if record is not None:
+            # The same port spelt another way is no change (P-351).
+            if given.get("interface") and interfaces.key(given["interface"]) == (
+                record.interface_key
+            ):
+                del given["interface"]
             if values.get("item") or values.get("group"):
                 field, hid = self._device(run, values)
                 given[field] = hid
@@ -5764,6 +5774,7 @@ class CircuitDevices(Entity):
                 "group": items.name_or_hid(its_groups[link.group_hid].name, link.group_hid)
                 if link.group_hid
                 else None,
+                "interface": link.interface,
                 "notes": link.notes,
             }
             for link in found

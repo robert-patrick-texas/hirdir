@@ -112,7 +112,7 @@ def _side(atlas: geography.Atlas, hid: str | None) -> c.CircuitSide | None:
 
 
 def carriers_out(db: Session, found: Sequence[CircuitCarrier]) -> list[c.CircuitCarrierOut]:
-    """Return carriers of circuits, each with the name of its vendor."""
+    """Return segments of circuits, each with the name of its carrier."""
     vendors = _by_hid(db, Vendor, {link.vendor_hid for link in found})
     return [
         c.CircuitCarrierOut(

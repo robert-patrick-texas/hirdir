@@ -81,15 +81,16 @@ class CircuitSide(Model):
 
 
 class CircuitCarrierOut(Model):
-    """A carrier of a circuit beside its primary one, in its part, with the ID it gives the
-    circuit."""
+    """A segment of a circuit's path from its A side to its Z side, with its carrier
+    (P-347). A carrier may have several."""
 
     hid: str
     circuit_hid: str
-    vendor_hid: str
+    vendor_hid: str = Field(description="The carrier of the segment.")
     vendor: str = Field(description="The name of the vendor.")
-    role: str = Field(description="Its part: a value of the carrier_role list.")
-    carrier_circuit_id: str | None = Field(description="The ID this carrier gives the circuit.")
+    role: str = Field(description="A value of the carrier_role list.")
+    side: Side | None = Field(description="The side it is at. Null is neither.")
+    carrier_circuit_id: str | None = Field(description="The ID this carrier gives the segment.")
     priority: int = Field(description="The order in which they are listed, from 1.")
     notes: str | None
     row_version: int
@@ -98,21 +99,26 @@ class CircuitCarrierOut(Model):
 
 
 class CircuitCarrierAdd(Model):
-    """A carrier to name for a circuit. Left out, its priority puts it last."""
+    """A segment to record for a circuit. Left out, its priority puts it last. A second one
+    of the same carrier, role and side needs an ID to tell the two apart."""
 
-    vendor_hid: Hid
+    vendor_hid: Hid | None = Field(
+        default=None, description="Left out, the circuit's primary carrier."
+    )
     role: ChoiceValue
+    side: Side | None = None
     carrier_circuit_id: ShortText | None = None
     priority: int | None = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
 
 
 class CircuitCarrierPatch(Model):
-    """Fields of a carrier of a circuit to change, and the version they were read at."""
+    """Fields of a segment of a circuit to change, and the version they were read at."""
 
     row_version: int
     vendor_hid: Hid | None = None
     role: ChoiceValue | None = None
+    side: Side | None = None
     carrier_circuit_id: ShortText | None = None
     priority: int | None = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
@@ -162,11 +168,15 @@ class CircuitCostPatch(Model):
 
 
 class CircuitDeviceOut(Model):
-    """An item or a device group that a circuit connects, on one of its sides."""
+    """An item or a device group that a circuit connects, on one of its sides. One on the
+    A side receives at the download rate, and one on the Z side at the upload rate."""
 
     hid: str
     circuit_hid: str
     side: Side
+    interface: str | None = Field(
+        description="The interface the circuit lands on, as the device names it (P-330)."
+    )
     item_hid: str | None
     group_hid: str | None
     name: str = Field(description="What the device is called: an item's name, a group's name.")
@@ -183,6 +193,7 @@ class CircuitDeviceAdd(Model):
     item_hid: Hid | None = None
     group_hid: Hid | None = None
     side: Side
+    interface: ShortText | None = None
     notes: LongText | None = None
 
 
@@ -197,6 +208,7 @@ class CircuitDevicePatch(Model):
 
     row_version: int
     side: Side | None = None
+    interface: ShortText | None = None
     notes: LongText | None = None
 
 
@@ -228,10 +240,12 @@ class CircuitEffective(Model):
         "to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155)."
     )
     down_mbps: EffectiveValue = Field(
-        description="The rate in force down: its own, or the full rate of the port, `port`."
+        description="The rate in force toward the A side: its own, or the full rate of the "
+        "port, `port`."
     )
     up_mbps: EffectiveValue = Field(
-        description="The rate in force up: its own, or the full rate of the port, `port`."
+        description="The rate in force away from the A side: its own, or the full rate of "
+        "the port, `port`."
     )
     z_installed_on: EffectiveValue = Field(
         description="The Z side's installation in force (P-320): its own, `own`, or the A "
@@ -273,8 +287,12 @@ class CircuitOut(Model):
     notes: str | None
     circuit_type: str | None
     port_mbps: Mbps | None
-    down_mbps: Mbps | None = Field(description="Its own rate down. Blank is the port's.")
-    up_mbps: Mbps | None = Field(description="Its own rate up. Blank is the port's.")
+    down_mbps: Mbps | None = Field(
+        description="The rate it is limited to toward the A side. Blank is the port's speed."
+    )
+    up_mbps: Mbps | None = Field(
+        description="The rate it is limited to away from the A side. Blank is the port's speed."
+    )
     speed: str | None = Field(description="The speed written short: 1G / 200M / 20M.")
     a_location_hid: str | None
     a_note: str | None
@@ -327,7 +345,7 @@ class CircuitOut(Model):
         "the side cost_side names, the Z side's in force where it is z (P-320)."
     )
     carriers: list[CircuitCarrierOut] | None = Field(
-        description="Its carriers beside the primary one, by priority."
+        description="The segments of its path, each with its carrier, by priority (P-347)."
     )
     costs: list[CircuitCostOut] | None = Field(description="Its cost lines, by description.")
     devices: list[CircuitDeviceOut] | None = Field(description="The devices it connects.")

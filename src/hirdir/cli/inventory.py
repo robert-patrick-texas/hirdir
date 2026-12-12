@@ -3821,9 +3821,10 @@ def show_circuit(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Show one circuit: its sides and their site contacts, its carriers and the IDs
-    they give it, the account team and the support desk in force, its devices, its cost
-    lines with the monthly and annual totals, and its groups."""
+    """Show one circuit: its sides and their site contacts, its primary carrier and its
+    segments with the IDs their carriers give, the account team and the support desk in
+    force, its devices and the interfaces it lands on, its cost lines with the monthly and
+    annual totals, and its groups."""
     target = client.load_target(url, token)
     found = find_circuit(target, circuit)
     if format_ == "json":
@@ -3848,8 +3849,9 @@ def show_circuit(
         ("carrier", carrier),
     ]
     for one in found["carriers"] or []:
-        parts = (one["vendor"], f"({one['role']})", one["carrier_circuit_id"])
-        lines.append(("carrier", " ".join(part for part in parts if part)))
+        at = f", {one['side'].upper()} side" if one["side"] else ""
+        parts = (one["vendor"], f"({one['role']}{at})", one["carrier_circuit_id"])
+        lines.append(("segment", " ".join(part for part in parts if part)))
     lines += [
         ("billing_account", found["billing_account"]),
         ("billing_contract", found["billing_contract"]),
@@ -3863,7 +3865,10 @@ def show_circuit(
     ]
     for device in found["devices"] or []:
         retired = " (retired)" if device["record_status"] == "retired" else ""
-        lines.append(("device", f"{device['name']} on the {device['side'].upper()} side{retired}"))
+        lands = f", {device['interface']}" if device["interface"] else ""
+        lines.append(
+            ("device", f"{device['name']} on the {device['side'].upper()} side{lands}{retired}")
+        )
     lines += [("cost", _cost_line(line)) for line in found["costs"] or []]
     lines += [("monthly_cost", found["monthly_cost"]), ("annual_cost", found["annual_cost"])]
     for group in found["groups"] or []:

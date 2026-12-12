@@ -241,6 +241,66 @@ def _retired_shapes(db: Session) -> None:
     catalog.retire_entry(db, context, old_model.hid, now(old_model))
 
 
+def _segments(db: Session) -> None:
+    """A circuit whose path has segments alike (P-347): two of one carrier, role and side,
+    each with its ID, the last listed first, and one of the primary carrier with the
+    circuit's own ID; and devices with the interfaces it lands on, as typed (P-330)."""
+    context = audit.SYSTEM
+    box, _ = _models(db)
+    site = db.scalars(select(Location.site_hid).where(Location.site_hid.is_not(None))).first()
+    room = geography.create_place(
+        db, context, geography.LOCATION, {"name": "Room-S", "site_hid": site}
+    )
+    telecom, local = (
+        catalog.create_vendor(db, context, {"name": name}).hid
+        for name in ("Example Telecom Nine", "Example Local Nine")
+    )
+    circuit = circuit_records.create_circuit(
+        db,
+        context,
+        {
+            "name": "ex-path",
+            "a_location_hid": room.hid,
+            "z_note": "carrier network",
+            "carrier_hid": telecom,
+            "carrier_circuit_id": "T-9",
+        },
+    )
+    for vendor, side, given, priority in (
+        (local, "a", "L-9", 2),
+        (local, "a", "L-8", 1),
+        (local, "z", None, 3),
+        (telecom, None, "T-9", 4),
+    ):
+        circuit_records.add_carrier(
+            db,
+            context,
+            circuit.hid,
+            {
+                "vendor_hid": vendor,
+                "role": "last_mile",
+                "side": side,
+                "carrier_circuit_id": given,
+                "priority": priority,
+            },
+        )
+    for number, interface in enumerate(("Gi0/0/1.100", "gigabitEthernet 0/0/1", None)):
+        device = items.create_item(
+            db, context, {"catalog_entry_hid": box, "name": f"ex-rtr{number}"}
+        )
+        circuit_records.add_devices(
+            db,
+            context,
+            circuit.hid,
+            [{"item_hid": device.hid, "side": "a", "interface": interface}],
+        )
+
+
+@pytest.fixture(scope="module")
+def segments_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
+    return _built(tmp_path_factory, examples_db, "segments", _segments)
+
+
 @pytest.fixture(scope="module")
 def hosted_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
     return _built(tmp_path_factory, examples_db, "hosted", _hosted)
@@ -284,7 +344,7 @@ def _rejected(client: TestClient, headers: dict[str, str], job: dict[str, Any]) 
 
 
 @pytest.mark.parametrize(
-    "config", ["examples_db", "richer_db", "hosted_db", "retired_db"], indirect=True
+    "config", ["examples_db", "richer_db", "hosted_db", "retired_db", "segments_db"], indirect=True
 )
 @pytest.mark.parametrize("format_", FORMATS)
 def test_the_zip_of_every_table_loads_into_an_empty_inventory_as_it_was(

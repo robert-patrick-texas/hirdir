@@ -85,6 +85,7 @@ from hirdir.domain import (
     health,
     hosting,
     inheritance,
+    interfaces,
     lifecycle,
     not_renewed,
     operators,
@@ -2566,7 +2567,8 @@ def _either_side(db: Session, text: str) -> ColumnElement[bool]:
     return or_(a_side, z_side)
 
 
-# Every carrier of a circuit, its primary one among them, with the ID each gives it.
+# Every carrier of a circuit, its primary one and those of its segments, with the ID each
+# gives it: a carrier with several segments has a row for each.
 _EVERY_CARRIER: Any = union_all(
     select(
         _SELF.hid.label("circuit_hid"),
@@ -2585,6 +2587,10 @@ _FIRST_CARRIER_ID = (
     .where(_EVERY_CARRIER.c.circuit_hid == Circuit.hid)
     .correlate(Circuit)
     .scalar_subquery()
+)
+_ITS_SEGMENTS = (CircuitCarrier.circuit_hid == Circuit.hid,)
+_FIRST_SEGMENT_SIDE = (
+    select(func.min(CircuitCarrier.side)).where(*_ITS_SEGMENTS).correlate(Circuit).scalar_subquery()
 )
 # The groups a circuit is in, retired ones too, since retiring a group ends no
 # membership: those it was added to, and the network its Z side names (P-320).
@@ -2706,7 +2712,8 @@ CIRCUITS = Listing(
         "a_site.name": Field("text", _A_SITE.name),
         "z_site.name": Field("text", _Z_SITE.name),
         "carrier.name": Field("text", _PRIMARY_CARRIER.name),
-        # Any of its carriers, the primary one among them, and the ID any gives it.
+        # Any of its carriers, the primary one among them, and the ID any gives it; and the
+        # side of any of its segments, which the primary carrier by itself has none of.
         "carriers.vendor_hid": Field("reference", _EVERY_CARRIER.c.vendor_hid, among=_ANY_CARRIER),
         "billed_by": Field("reference", _BILLED_BY.c.vendor_hid, among=_ANY_BILLER),
         "carriers.carrier_circuit_id": Field(
@@ -2714,6 +2721,12 @@ CIRCUITS = Listing(
             _EVERY_CARRIER.c.carrier_circuit_id,
             among=_ANY_CARRIER,
             ordered_by=_FIRST_CARRIER_ID,
+        ),
+        "carriers.side": Field(
+            "choice",
+            CircuitCarrier.side,
+            among=_one_of(select(CircuitCarrier.hid), *_ITS_SEGMENTS),
+            ordered_by=_FIRST_SEGMENT_SIDE,
         ),
         "groups.hid": Field("reference", CircuitGroup.hid, among=_CIRCUIT_GROUPS),
         "groups.name": Field(
@@ -2835,7 +2848,7 @@ CIRCUIT_CARRIERS = Listing(
     fields={
         **_bookkeeping(CircuitCarrier),
         **_columns(CircuitCarrier, "reference", "circuit_hid", "vendor_hid"),
-        "role": Field("choice", CircuitCarrier.role),
+        **_columns(CircuitCarrier, "choice", "role", "side"),
         **_columns(CircuitCarrier, "text", "carrier_circuit_id", "notes"),
         "priority": Field("integer", CircuitCarrier.priority),
         "circuit.name": Field("text", _PART_CIRCUIT.name),
@@ -2873,6 +2886,8 @@ CIRCUIT_DEVICES = Listing(
         **_bookkeeping(CircuitDevice),
         **_columns(CircuitDevice, "reference", "circuit_hid", "item_hid", "group_hid"),
         "side": Field("choice", CircuitDevice.side),
+        # Compared in the one form (P-331): `Gi0/0/1` finds `GigabitEthernet0/0/1`.
+        "interface": Field("interface", CircuitDevice.interface_key, convert=interfaces.key),
         "notes": Field("text", CircuitDevice.notes),
         "circuit.name": Field("text", _PART_CIRCUIT.name),
         # The device, by the name it is shown by: a group's, or an item's.
