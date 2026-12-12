@@ -191,10 +191,10 @@ vakr and sunstone each keep a read-only copy, read from `GET /vendors`,
 `GET /catalog-entries` and `GET /choices`. The lists of types and functions are read
 from `GET /choices`, because a site may change them, so neither project hard-codes them.
 
-A bundle gives each device's vendor, PID, model name and function, and the HID of its
-catalog entry. It does not hold the catalog itself, or a model's kind and type. Whether
-the copy of the catalog comes in a bundle too, in place of the API, is open in
-netops-contract (its D-16).
+A bundle gives each device's vendor, PID, model name, kind, type and function, and the
+HID of its catalog entry. It does not hold the catalog itself. Whether the copy of the
+catalog comes in a bundle too, in place of the API, is open in netops-contract (its
+D-17).
 
 **How a model is recognized.** vakr takes the model name that the chassis reports in
 ENTITY-MIB (`entPhysicalModelName`) and looks for a catalog entry of that vendor with
@@ -346,7 +346,7 @@ retire their copy.
 |---|---|---|---|
 | hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, and circuits on interfaces | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
 | vakr → hirdir | observed status, observed hardware, registrations | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
-| hirdir → sunstone | regions, sites, locations, devices, groups, circuits, operators. The format has no carrier networks yet (netops-contract's D-16) | sunstone's import reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09) | for an HTTPS address, a hirdir service account, View-only |
+| hirdir → sunstone | regions, sites, locations, devices, groups, stacks with their members, circuits, carrier networks, operators | sunstone's import reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09) | for an HTTPS address, a hirdir service account, View-only |
 | vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
 | sunstone → hirdir | fixes to what hirdir owns, such as a circuit's ends | a file that a person previews and applies in hirdir. sunstone has no sign-in, so it never writes with an account of its own | the person's |
 | hirdir → others, later | what changes add, remove and alter, read from the audit trail | P-223, after 1.0.0 | — |
