@@ -1406,12 +1406,21 @@ the record's own:
 | `{code}` | a region, a site or a location |
 | `{enterprise_circuit_id}`, `{carrier_circuit_id}` | a circuit |
 
-Another placeholder is refused, and so is a brace left open. The address of the system
-itself, between `//` and the next `/`, is given, and holds no placeholder and no `@`, so
-that what a record holds sends nobody elsewhere. Each value is encoded whole,
+Another placeholder is refused, and so is a brace left open. One that no kind in `shows_on`
+has is refused too, since no record would have a link: `{code}` of a system that shows on
+items alone. A system that is general, or that shows on nothing yet, is not held to that.
+
+The site, between `//` and the next `/`, is written out, or is the device's own, so that
+each device links to its own web page: `{fqdn}`, `{hostname}`, or `{hostname}` and a domain
+written out, as `https://{hostname}.mgmt.example.net/`. Each may have a port written out,
+`https://{fqdn}:8443/`. Anything else there is refused: another placeholder, two of them,
+an `@`, or nothing at all. So what a record holds sends nobody to a site but a host of that
+name. The value put there is a host name: letters, digits, hyphens and dots, with no hyphen
+or dot at either end and no two dots together. A record whose value is not one has no link.
+Elsewhere in the address each value is encoded whole,
 so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
-placeholders has no link, never a broken one; nor has one whose value is `.` or `..`,
-which a browser takes for a step of the path. `https://vakr.example.net/devices?hid={hid}`
+placeholders has no link, never a broken one, and its page says what the link needs; nor
+has one whose value is `.` or `..`, which a browser takes for a step of the path. `https://vakr.example.net/devices?hid={hid}`
 serves a tool that keeps `hirdir`'s keys, and
 `https://building.example/detail/{external_id}` one that does not.
 
@@ -1430,6 +1439,11 @@ export of an inventory loads back.
 An ID that a person entered for an item or a group while the system was linked
 (`external_ids`) passes to the registration that ticking the box makes, unless another
 record is registered under it by then (P-349).
+
+A person gives no registration an `external_id` that another registration with the system
+has, of an item or a device group alike, while that one has not ended: with two under one
+ID, what the system reports next would be rejected. The refusal names the record that has
+it. A file is not held to that.
 
 **The box** (P-341, P-349). The page of an item and of a device group shows a box for each
 system that is `registered` and not retired. A person ticks it to ask the system to take
@@ -1454,6 +1468,7 @@ models.
 A person registers a record only where the box shows, on its page, by the API and in a
 bulk edit. A registration that is there already is listed, changed and ended wherever it
 is: a switch that joins a stack there is keeps its registration until a person clears it.
+Its page shows such a one as a ticked box that can only be cleared.
 A file of registrations and what a tool reports are not held to the box, so that an export
 of an inventory loads back.
 

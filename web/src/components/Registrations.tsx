@@ -9,7 +9,7 @@
 
 import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { api, type Schemas } from "../api";
+import { ApiError, api, type Schemas } from "../api";
 import { useAction, useLoad } from "../lib/hooks";
 import { EVERY, systemsOf, useChoices, useRefreshAfterChanges } from "../lib/lists";
 import { choiceLabel, optionLabel } from "../lib/options";
@@ -40,6 +40,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { CheckGroupField, SelectField, TextField } from "./Field";
 import { LinkedSystems, SystemLinks } from "./InOtherSystems";
 import { Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
@@ -125,8 +126,11 @@ export function Registrations(props: RegistrationsProps) {
   const registers = systems.some((row) => row.box || row.no_box) || rows.length > 0;
   if (!found.error && !registers && links.length === 0 && throughGroups.length === 0) return null;
 
-  const linksOf = new Map(systems.map((row) => [row.system.hid, row.links]));
-  const anyLink = rows.some((row) => (linksOf.get(row.system_hid) ?? []).length > 0);
+  const shownAs = new Map(systems.map((row) => [row.system.hid, row]));
+  const anyLink = rows.some((row) => {
+    const shown = shownAs.get(row.system_hid);
+    return shown !== undefined && (shown.links.length > 0 || shown.no_link !== null);
+  });
   const columns = 5 + (anyLink ? 1 : 0) + (mayEdit ? 1 : 0);
 
   function changed(text: string) {
@@ -162,6 +166,7 @@ export function Registrations(props: RegistrationsProps) {
           systems={systems}
           registrations={rows}
           onChanged={changed}
+          onGone={() => setGone((count) => count + 1)}
           onReload={found.reload}
         />
       )}
@@ -212,6 +217,7 @@ export function Registrations(props: RegistrationsProps) {
             </thead>
             <tbody>
               {sorting.rows.map((row) => {
+                const shown = shownAs.get(row.system_hid);
                 const removed = row.status === REMOVED;
                 const looked = row.status === NOT_REPORTED && unreported.has(row.system_hid);
                 return (
@@ -229,10 +235,10 @@ export function Registrations(props: RegistrationsProps) {
                       {anyLink && (
                         <td>
                           <SystemLinks
-                            links={linksOf.get(row.system_hid) ?? []}
+                            links={shown?.links ?? []}
                             whose={whose}
                             system={row.system.name}
-                            none="—"
+                            noLink={shown?.no_link ?? null}
                           />
                         </td>
                       )}
@@ -240,7 +246,7 @@ export function Registrations(props: RegistrationsProps) {
                         {row.external_id || <span className="muted">—</span>}
                       </td>
                       <td>
-                        {registrationStatus(row.status, row.system.name)}
+                        {registrationStatus(row.status, row.system.name, !shown?.no_box)}
                         {looked && (
                           <>
                             {" "}
@@ -289,9 +295,12 @@ export function Registrations(props: RegistrationsProps) {
                       )}
                     </tr>
                     {mayEdit && editing === row.hid && (
-                      <FormRow of={row.system.name} columns={columns}>
+                      <FormRow
+                        key={`change ${row.row_version}`}
+                        of={row.system.name}
+                        columns={columns}
+                      >
                         <ChangeRegistration
-                          key={`${row.hid} ${row.row_version}`}
                           registration={row}
                           onSaved={() => {
                             setEditing(null);
@@ -385,6 +394,8 @@ interface BoxesProps {
   /** The registrations the record has, each with the version it is changed at. */
   registrations: readonly Registration[];
   onChanged: (text: string) => void;
+  /** A box that could only be cleared was, and goes: the keyboard is to go elsewhere. */
+  onGone: () => void;
   onReload: () => void;
 }
 
@@ -394,9 +405,10 @@ const OF_A_BOX = ["system_hid", "item_hid", "group_hid", "status", "external_id"
 /**
  * The boxes: ticked, the system is asked to take the record. One is pressed at a time or
  * several at once, and each shows what was pressed until the page has read it again.
- * Clearing one asks first where the system has the record.
+ * Clearing one asks first where the system has the record, and where it takes it no more.
  */
-function Boxes({ holder, whose, systems, registrations, onChanged, onReload }: BoxesProps) {
+function Boxes(props: BoxesProps) {
+  const { holder, whose, systems, registrations, onChanged, onGone, onReload } = props;
   const rows = boxed(systems);
   const action = useAction();
   const [pressed, setPressed] = useState<Readonly<Record<string, { on: boolean; done: boolean }>>>(
@@ -417,24 +429,34 @@ function Boxes({ holder, whose, systems, registrations, onChanged, onReload }: B
     .filter((hid) => pressed[hid]?.on ?? held.includes(hid));
   const refused = Object.values(fieldErrors(action.error, OF_A_BOX).shown);
 
+  async function send(row: RecordSystem, on: boolean) {
+    const known = registrations.find((one) => one.system_hid === row.system.hid);
+    if (known) {
+      return api.request("patch", "/api/v1/registrations/{hid}", {
+        path: { hid: known.hid },
+        body: { row_version: known.row_version, status: on ? "pending" : REMOVED },
+      });
+    }
+    try {
+      return await api.request("post", "/api/v1/registrations", {
+        body: { ...holder, system_hid: row.system.hid, status: "pending" },
+      });
+    } catch (refusal) {
+      // Somebody else has ticked it since: the section is read again, and shows what is so.
+      if (refusal instanceof ApiError && refusal.status === 409) onReload();
+      throw refusal;
+    }
+  }
+
   async function put(row: RecordSystem, on: boolean) {
     const { hid, name } = row.system;
     setPressed((was) => ({ ...was, [hid]: { on, done: false } }));
-    const known = registrations.find((one) => one.system_hid === hid);
-    const result = await action.run(() =>
-      known
-        ? api.request("patch", "/api/v1/registrations/{hid}", {
-            path: { hid: known.hid },
-            body: { row_version: known.row_version, status: on ? "pending" : REMOVED },
-          })
-        : api.request("post", "/api/v1/registrations", {
-            body: { ...holder, system_hid: hid, status: "pending" },
-          }),
-    );
+    const result = await action.run(() => send(row, on));
     setPressed(({ [hid]: _, ...rest }) =>
       result.ok ? { ...rest, [hid]: { on, done: true } } : rest,
     );
     if (!result.ok) return;
+    if (!on && !row.box) onGone();
     onChanged(
       on
         ? `${name} is asked to take ${whose}: the registration is Pending until it has.`
@@ -449,7 +471,8 @@ function Boxes({ holder, whose, systems, registrations, onChanged, onReload }: B
     // A box pressed again before the page has read what the first press did waits for it.
     if (!row || pressed[row.system.hid]) return;
     const on = next.includes(row.system.hid);
-    if (!on && asksBeforeClearing(row.registration)) setAsking(row);
+    // One that the system takes no more cannot be ticked again: it asks first too.
+    if (!on && (!row.box || asksBeforeClearing(row.registration))) setAsking(row);
     else put(row, on);
   }
 
@@ -463,7 +486,11 @@ function Boxes({ holder, whose, systems, registrations, onChanged, onReload }: B
         value={ticked}
         onChange={press}
         error={refused.length > 0 ? refused.map((one) => sentence(one)).join(" ") : undefined}
-        hint={`Tick a system to ask it to take ${whose}. It does so at its next exchange.`}
+        hint={
+          rows.some((row) => row.box)
+            ? `Tick a system to ask it to take ${whose}. It does so at its next exchange.`
+            : `Clear a box to take ${whose} out of the system.`
+        }
       />
       {asking && (
         <AskFirst
@@ -477,8 +504,10 @@ function Boxes({ holder, whose, systems, registrations, onChanged, onReload }: B
         >
           <p>
             {asking.system.name} is asked to let go of it at its next exchange, and keeps the
-            history it has. The registration stays on record, with the status Removed: tick the box
-            to ask for it again.
+            history it has. The registration stays on record, with the status Removed
+            {asking.box
+              ? ": tick the box to ask for it again."
+              : ", and is not asked for again here: the system no longer takes it."}
           </p>
         </AskFirst>
       )}
@@ -506,6 +535,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
   const action = useAction();
   const known = ["external_id", "status"];
   const refused = fieldErrors(action.error, known).shown;
+  const [form, refusedNow] = useShownRefusal();
   const id = externalId.trim();
   const unchanged = id === (registration.external_id ?? "") && status === registration.status;
 
@@ -522,6 +552,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
       }),
     );
     if (result.ok) onSaved();
+    else refusedNow();
   }
 
   async function remove() {
@@ -538,7 +569,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
       data-testid="change-registration"
     >
       <h3 id="change-registration">The registration with {registration.system.name}</h3>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
           error={action.error}
           shown={known}

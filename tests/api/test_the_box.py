@@ -403,6 +403,43 @@ def test_ticked_again_it_gives_up_an_id_that_another_has_taken(make: Maker) -> N
     assert change(make, registration, status="pending")["external_id"] == "node-1"
 
 
+@pytest.mark.parametrize("kind", ["item", "group"])
+def test_an_id_that_another_is_registered_under_is_refused_to_a_person(
+    make: Maker, files: Files, kind: str
+) -> None:
+    """Two live registrations under one ID would have the tool's next report rejected, of
+    items and device groups alike: the refusal names the record that has it."""
+    watch = system_of(make)
+    has = make.item(name="site2-sw-01") if kind == "item" else make.group("core", "stack")
+    body = {"system_hid": watch["hid"], f"{kind}_hid": has["hid"], "external_id": "node-1"}
+    first = make.post("/registrations", body)
+    other, third = make.item(name="site2-sw-02"), make.item(name="site2-sw-03")
+
+    asked = {"system_hid": watch["hid"], "item_hid": other["hid"], "external_id": " node-1 "}
+    refused = make.post("/registrations", asked, 409)
+    what, name = ("item", "site2-sw-01") if kind == "item" else ("device group", "core")
+    assert errors(refused) == {"external_id": f"another {what} has it in NetWatch, {name}"}
+    assert refused["existing"] == {
+        "record_type": what.replace(" ", "_"),
+        "hid": has["hid"],
+        "label": name,
+    }
+    registration = tick(make, watch, "item", other)
+    assert list(errors(change(make, registration, 409, external_id="node-1"))) == ["external_id"]
+    # Its own may be given again; one that has ended holds none; and one that ends takes any.
+    assert change(make, first, external_id="node-1", status="registered")["status"] == "registered"
+    change(make, registration, external_id="node-1", status="removed")
+    again = change(make, registration, 409, status="pending", external_id="node-1")
+    assert list(errors(again)) == ["external_id"]
+    change(make, first, status="removed")
+    assert change(make, registration, status="pending")["external_id"] == "node-1"
+    # A file is not held to it: what it holds is loaded, and a report of it is told apart.
+    row = "NetWatch,site2-sw-03,node-1"
+    preview = files.preview("registrations", f"system,item,external_id\n{row}\n")
+    assert preview["job"]["rejected"] == 0
+    assert held(make, third) == {}
+
+
 # --- many items ----------------------------------------------------------------------
 
 

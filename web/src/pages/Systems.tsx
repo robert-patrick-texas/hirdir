@@ -30,6 +30,7 @@ import {
   INTEGRATIONS,
   leftOutHint,
   linkHint,
+  passText,
   REGISTERED,
   REGISTRATION_STATUSES,
   type Registration,
@@ -172,6 +173,8 @@ function systemSpecs(
   vendors: readonly Option[] | undefined,
   record: ExternalSystem | null,
   admin: boolean,
+  /** How many items and device groups have an ID in it while it is linked. */
+  idsHeld = 0,
 ): FieldSpec[] {
   const kind: FieldSpec = record
     ? {
@@ -240,6 +243,8 @@ function systemSpecs(
       label: "Integration",
       kind: "choice",
       options: INTEGRATIONS,
+      hintFrom: (values) =>
+        held(values, "integration") === REGISTERED ? passText(idsHeld) : undefined,
       fills: (value, before) => ({
         shows_on: withRegisteredKinds(String(value), kindsTicked(before)),
       }),
@@ -437,6 +442,14 @@ export function SystemDetail() {
   const vendors = useVendorOptions();
   const [done, setDone] = useState("");
   const record = system.data;
+  // 0.9.20: the IDs that pass to registrations if this linked system is made registered.
+  const passing = mayEdit && record?.integration === "linked";
+  const idsHeld = useLoad(`ids held ${hid} ${passing}`, async (signal) => {
+    if (!passing) return 0;
+    const filter = `system_hid:eq:${hid} record_type:in:item,device_group`;
+    const query = { filter, limit: 1 };
+    return (await api.request("get", "/api/v1/external-ids", { query, signal })).total;
+  });
   useTitle(record ? record.name : "External system");
   // Records are registered with a registered system alone (P-349).
   const registers = record?.integration === REGISTERED;
@@ -464,7 +477,7 @@ export function SystemDetail() {
           <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
         )}
       </h1>
-      <Problem error={system.error ?? choices.error ?? vendors.error} />
+      <Problem error={system.error ?? choices.error ?? vendors.error ?? idsHeld.error} />
       <Notice text={done} />
       {system.loading && !record && <p role="status">Loading…</p>}
       {record && (
@@ -535,7 +548,13 @@ export function SystemDetail() {
               <h2 id="details">Details</h2>
               <EditForm<ExternalSystem, Schemas["ExternalSystemPatch"]>
                 key={`${record.hid} ${record.row_version}`}
-                specs={systemSpecs(choices.data, vendors.data, record, allows(user.role, "admin"))}
+                specs={systemSpecs(
+                  choices.data,
+                  vendors.data,
+                  record,
+                  allows(user.role, "admin"),
+                  idsHeld.data,
+                )}
                 record={record}
                 save={(body) =>
                   api.request("patch", "/api/v1/external-systems/{hid}", {
@@ -595,8 +614,16 @@ function ShownFacts({ system }: { system: ExternalSystem }) {
         )}
       </dd>
       <dt>Link to a record</dt>
-      <dd className={system.link_template ? "mono link-template" : undefined}>
-        {system.link_template || <span className="muted">The URL</span>}
+      <dd
+        className={system.link_template ? "mono link-template" : undefined}
+        data-testid="system-link"
+      >
+        {system.link_template ||
+          (system.url ? (
+            <span className="muted">The URL</span>
+          ) : (
+            "None: it gives no link until it has a URL, or the address of a record's page"
+          ))}
       </dd>
     </>
   );

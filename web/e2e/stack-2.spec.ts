@@ -729,6 +729,8 @@ test("S68: a registration with a system that knows the node goes to the switch t
     `this item is registered with ${monitor} already, as node-10`,
   );
   await expect(form).not.toContainText("keep_registrations");
+  // What stands for the field that was refused has the keyboard.
+  await expect(form.getByRole("button", { name: "Choose another" })).toBeFocused();
   await goes.uncheck();
   await expect(form.locator(".alert-error")).toHaveCount(0);
   await expect(form.locator(".field-error")).toHaveCount(0);
@@ -775,6 +777,35 @@ test("S68: a registration with a system that knows the node goes to the switch t
       .getByRole("group", { name: "Registered with" })
       .getByRole("checkbox", { name: monitor, exact: true }),
   ).toBeChecked();
+
+  // A switch that joins it keeps its own registration, as the form says beforehand.
+  await openItem(page, other);
+  await page.getByTestId("stack-member").getByRole("button", { name: "Join a stack" }).click();
+  const joins = page.getByRole("region", { name: "Join a stack" });
+  await joins.getByLabel("Stack", { exact: true }).fill(came);
+  await joins
+    .getByRole("list", { name: "Stacks that match" })
+    .getByRole("button", { name: came })
+    .click();
+  await expect(joins.getByTestId("registrations-stay-on-it")).toHaveText(
+    `Its registration with ${monitor} stays on it until a person clears it: the system takes the stack in its place.`,
+  );
+  await joins.getByRole("button", { name: "Join the stack" }).click();
+  await expect(page.getByTestId("stack-member")).toContainText(came);
+  // Its page then says one thing: the system takes it no more, and the box clears what stands.
+  const systems = page.getByRole("region", { name: "External systems", exact: true });
+  await expect(systems.getByTestId("not-taken").filter({ hasText: "no longer" })).toHaveText(
+    `${monitor} no longer takes it: it is a member of the stack ${came}, which the system takes in its place: register the stack. Its registration stays until a person clears the box.`,
+  );
+  const mine = systems.getByRole("checkbox", { name: monitor, exact: true });
+  await expect(mine).toBeChecked();
+  await mine.click();
+  const asked = page.getByRole("dialog");
+  await expect(asked).toContainText("is not asked for again here: the system no longer takes it.");
+  await asked.getByRole("button", { name: "Take it out" }).click();
+  await expect(row(monitor)).toHaveAttribute("data-status", "removed");
+  await expect(mine).toHaveCount(0);
+  await expect(systems.getByRole("heading", { name: "External systems" })).toBeFocused();
   await retireSystems(request, account, [hids[monitor] ?? "", hids[dash] ?? ""]);
   await expectClean(page, seen, ["409 POST", "422 POST"]);
 });

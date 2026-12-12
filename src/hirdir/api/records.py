@@ -3690,7 +3690,9 @@ LINK_TEMPLATE = (
     "`{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a "
     "group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; "
     "`{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value "
-    "for one shows no link. Blank, the link is `url`."
+    "for one shows no link, and one that no kind in `shows_on` has is refused. The site is "
+    "written out, or is the device's own: `{fqdn}`, `{hostname}`, or `{hostname}` and a "
+    "domain, each with a port or none. Blank, the link is `url`."
 )
 
 
@@ -3941,10 +3943,15 @@ class RecordSystemOut(Model):
         "for each ID that carrier gives it. None while the record has no value for what the "
         "address takes, or a registered system has not got the record."
     )
+    no_link: str | None = Field(
+        description="Why there is no link where the record would have one, in words that go on "
+        "from `No link: `, as `it needs the carrier circuit ID`. Null where there is a link, "
+        "and where a registered system has not got the record."
+    )
     takes_external_id: bool = Field(
-        description="The record's ID in the system can be entered, with `POST /external-ids`. "
-        "It is false for an item or a group with a registered system, whose ID is on the "
-        "registration."
+        description="A person is asked for the record's ID in the system, which is entered with "
+        "`POST /external-ids`: the links of the system take it, or it has no template. It is "
+        "false for an item or a group with a registered system, whose ID is on the registration."
     )
     external_id: ExternalIdRef | None
     registration: RegistrationRef | None = Field(

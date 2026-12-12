@@ -83,12 +83,13 @@ def test_every_kind_of_record_answers_its_systems(
         assert (one["system"]["name"], one["system"]["short_name"]) == ("Map", "map")
         assert (one["system"]["integration"], one["system"]["identifies"]) == ("linked", "node")
         assert one["links"] == [{"url": f"https://map.example/{record['hid']}", "label": None}]
+        # The address takes the HID alone, and so an ID there would be of no use.
         assert (one["takes_external_id"], one["external_id"], one["registration"]) == (
-            True,
+            False,
             None,
             None,
         )
-        assert (one["box"], one["no_box"]) == (False, None)
+        assert (one["box"], one["no_box"], one["no_link"]) == (False, None, None)
         assert client.get(f"{API}/{kind}/{nothing}/systems", headers=viewer).status_code == 404
         assert client.get(f"{API}/{kind}/{record['hid']}/systems").status_code == 401
 
@@ -108,6 +109,9 @@ def test_a_system_shows_on_the_kinds_it_names_by_name(make: Maker, switch: dict)
     assert [one["system"]["name"] for one in found] == ["Bare", "support"]
     # With no template the link is the system's own address, and with neither there is none.
     assert [_urls(one) for one in found] == [[], ["https://support.example"]]
+    assert [one["no_link"] for one in found] == ["the system has no address", None]
+    # An ID may be kept all the same where the address of a link says nothing of it.
+    assert [one["takes_external_id"] for one in found] == [True, True]
 
 
 def test_a_template_takes_the_fields_of_the_record_each_encoded_whole(
@@ -115,7 +119,7 @@ def test_a_template_takes_the_fields_of_the_record_each_encoded_whole(
 ) -> None:
     every = "{hid}/{name}/{hostname}/{fqdn}/{serial_number}/{asset_tag}/{pid}"
     _system(make, "All", ["items"], link_template=f"https://x.example/{every}")
-    _system(make, "Code", ["items"], link_template="https://x.example/{code}")
+    _system(make, "Code", ["items", "sites"], link_template="https://x.example/{code}")
     _system(make, "Theirs", ["items"], link_template="https://x.example/?id={external_id}&b=1")
     found = _of(make, "items", switch)
     assert _urls(found["All"]) == [
@@ -134,6 +138,109 @@ def test_a_template_takes_the_fields_of_the_record_each_encoded_whole(
     }
     bare = make.item(name="spare")
     assert _urls(_of(make, "items", bare)["All"]) == []
+
+
+def test_each_device_links_to_its_own_page(make: Maker, switch: dict[str, Any]) -> None:
+    _system(make, "Page", ["items", "device_groups"], link_template="https://{fqdn}:8443/ui")
+    _system(
+        make,
+        "Console",
+        ["items", "device_groups"],
+        link_template="https://{hostname}.mgmt.example.net/?who={name}",
+    )
+    found = _of(make, "items", switch)
+    assert _urls(found["Page"]) == ["https://sw-1.example.net:8443/ui"]
+    assert _urls(found["Console"]) == ["https://sw-1.mgmt.example.net/?who=sw-1"]
+    stack = make.group("Core", "stack", hostname="core-1", fqdn="CORE-1.example.net")
+    assert _urls(_of(make, "device-groups", stack)["Page"]) == [
+        "https://CORE-1.example.net:8443/ui"
+    ]
+    # With no FQDN there is no link, and it is said what it needs.
+    bare = make.item(name="spare", hostname="spare-1")
+    found = _of(make, "items", bare)
+    assert (_urls(found["Page"]), found["Page"]["no_link"]) == ([], "it needs the FQDN")
+    assert _urls(found["Console"]) == ["https://spare-1.mgmt.example.net/?who=spare"]
+
+
+@pytest.mark.parametrize(
+    "hostname",
+    [
+        "other.example.com/",
+        "other.example.com#",
+        "other.example.com?",
+        "other.example.com\\",
+        "user@other.example.com",
+        "other.example.com:8443",
+        "sw 1",
+        "sw_1",
+        "-sw-1",
+        "sw-1-",
+        ".sw-1",
+        "sw-1.",
+        "sw..1",
+        "switché",
+        "%6f%74",
+        "[2001:db8::1]",
+        ".",
+        "..",
+    ],
+)
+def test_the_site_of_a_device_is_a_host_name_and_nothing_else(make: Maker, hostname: str) -> None:
+    """What a person types as a host name sends nobody elsewhere than to a host of that
+    name: any other has no link."""
+    template = "https://{hostname}.mgmt.example.net/"
+    _system(make, "Console", ["items"], link_template=template)
+    _system(make, "Notes", ["items"], link_template="https://notes.example/?of={hostname}")
+    found = _of(make, "items", make.item(name="sw", hostname=hostname))
+    assert (_urls(found["Console"]), found["Console"]["no_link"]) == (
+        [],
+        "the host name is not one that an address takes: letters, digits, hyphens and dots",
+    )
+    # Elsewhere in the address it is a value as any, encoded whole.
+    assert len(found["Notes"]["links"]) == (0 if hostname in (".", "..") else 1)
+
+
+def test_where_there_is_no_link_it_is_said_what_the_link_needs(make: Maker) -> None:
+    """The link of a carrier's portal is made of the ID the carrier gives a circuit: an ID
+    of the record there is not what it lacks, and is not asked for."""
+    carrier = make.vendor("Example Telecom")
+    _system(
+        make,
+        "Portal",
+        ["circuits", "circuit_groups"],
+        vendor_hid=carrier["hid"],
+        link_template="https://carrier.example/?id={carrier_circuit_id}",
+    )
+    _system(
+        make,
+        "Desk",
+        ["circuits"],
+        link_template="https://desk.example/{enterprise_circuit_id}/{external_id}",
+    )
+    room = make.layout()["room"]
+    body = {"name": "WAN 1", "carrier_hid": carrier["hid"], "z_note": "There"}
+    circuit = make.post("/circuits", {**body, "a_location_hid": room["hid"]})
+    found = _of(make, "circuits", circuit)
+    assert {name: (one["no_link"], one["takes_external_id"]) for name, one in found.items()} == {
+        "Portal": ("it needs the carrier circuit ID", False),
+        "Desk": ("it needs the enterprise circuit ID and its ID there", True),
+    }
+    version = circuit["row_version"]
+    given = {"row_version": version, "carrier_circuit_id": "EX-1"}
+    make.patch(f"/circuits/{circuit['hid']}", given)
+    portal = _of(make, "circuits", circuit)["Portal"]
+    assert (_urls(portal), portal["no_link"]) == (["https://carrier.example/?id=EX-1"], None)
+
+    # What a record of this kind never has is not asked for either.
+    network = make.post(
+        "/circuit-groups",
+        {"name": "Example MPLS", "kind": "network", "carrier_hid": carrier["hid"]},
+    )
+    portal = _of(make, "circuit-groups", network)["Portal"]
+    assert (portal["no_link"], portal["takes_external_id"]) == (
+        "it is made of the carrier circuit ID, which a circuit group has not",
+        False,
+    )
 
 
 @pytest.mark.parametrize("name", [".", ".."])
@@ -306,6 +413,8 @@ def test_a_registered_system_links_to_what_it_has(make: Maker, switch: dict[str,
     one = _of(make, "items", switch)["NetWatch"]
     # Its ID there is on its registration, and is not entered by itself.
     assert (one["links"], one["takes_external_id"], one["registration"]) == ([], False, None)
+    # It has no page of what it has not got, which is no fault of the record.
+    assert one["no_link"] is None
     body = {"system_hid": watch["hid"], "item_hid": switch["hid"], "external_id": "node-1"}
     held = make.post("/registrations", {**body, "status": "pending"})
     link = [{"url": "https://netwatch.example/node/node-1", "label": None}]

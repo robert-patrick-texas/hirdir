@@ -529,7 +529,10 @@ def test_an_identifier_that_an_item_and_a_stack_both_have_is_an_error_in_every_m
     system = _system(make)
     body = {"system_hid": system["hid"], "item_hid": switches[0]["hid"], "external_id": "node-1"}
     make.post("/registrations", body)
-    register(make, system, make.stack("site2-stack-a", []), "node-1")
+    # A person is refused the second (P-349): a file of registrations brings it.
+    make.stack("site2-stack-a", [])
+    rows = f"system,group,external_id\n{SYSTEM},site2-stack-a,node-1\n"
+    files.apply(files.preview("registrations", rows))
 
     for entity in ("items", "device_groups"):
         for mode in ("update", "upsert"):

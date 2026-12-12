@@ -7846,8 +7846,9 @@ export interface paths {
      *
      * With the status `pending` it is the box of the system ticked on the record. It is
      * refused with a system that is not `registered`, a `422` on `system_hid`, and where the
-     * system shows no box on the record, on `item_hid` or `group_hid`, which says why
-     * (P-349).
+     * system shows no box on the record, on `item_hid` or `group_hid`, which says why. An
+     * `external_id` that another registration with the system has, which has not ended, is a
+     * `409` that names its record (P-349).
      */
     post: {
       parameters: {
@@ -7935,7 +7936,7 @@ export interface paths {
      * Change a registration. One that ends is given the status `removed`, which is its
      * box cleared, and one that begins again `pending`, its box ticked: it is then not
      * confirmed yet, keeps its ID unless another has taken that, and is refused where a new
-     * one is (P-349).
+     * one is. So is an `external_id` that another has (P-349).
      */
     patch: {
       parameters: {
@@ -12295,7 +12296,7 @@ export interface components {
       integration?: "general" | "linked" | "registered" | null;
       /** Left out, other, where the list offers other. */
       kind?: string | null;
-      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`. */
+      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link, and one that no kind in `shows_on` has is refused. The site is written out, or is the device's own: `{fqdn}`, `{hostname}`, or `{hostname}` and a domain, each with a port or none. Blank, the link is `url`. */
       link_template?: string | null;
       name: string;
       notes?: string | null;
@@ -12318,7 +12319,7 @@ export interface components {
       integration: "general" | "linked" | "registered";
       /** A value of the system_kind list, which GET /choices?list=system_kind gives. */
       kind: string;
-      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`. */
+      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link, and one that no kind in `shows_on` has is refused. The site is written out, or is the device's own: `{fqdn}`, `{hostname}`, or `{hostname}` and a domain, each with a port or none. Blank, the link is `url`. */
       link_template: string | null;
       name: string;
       notes: string | null;
@@ -12344,7 +12345,7 @@ export interface components {
       /** How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held. */
       integration?: "general" | "linked" | "registered" | null;
       kind?: string | null;
-      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`. */
+      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link, and one that no kind in `shows_on` has is refused. The site is written out, or is the device's own: `{fqdn}`, `{hostname}`, or `{hostname}` and a domain, each with a port or none. Blank, the link is `url`. */
       link_template?: string | null;
       name?: string | null;
       notes?: string | null;
@@ -14843,10 +14844,12 @@ export interface components {
       links: components["schemas"]["SystemLink"][];
       /** Why there is no box, where the system is one that records are registered with. */
       no_box: components["schemas"]["NoBoxOut"] | null;
+      /** Why there is no link where the record would have one, in words that go on from `No link: `, as `it needs the carrier circuit ID`. Null where there is a link, and where a registered system has not got the record. */
+      no_link: string | null;
       /** The registration of an item or a device group with the system. */
       registration: components["schemas"]["RegistrationRef"] | null;
       system: components["schemas"]["SystemRef"];
-      /** The record's ID in the system can be entered, with `POST /external-ids`. It is false for an item or a group with a registered system, whose ID is on the registration. */
+      /** A person is asked for the record's ID in the system, which is entered with `POST /external-ids`: the links of the system take it, or it has no template. It is false for an item or a group with a registered system, whose ID is on the registration. */
       takes_external_id: boolean;
     };
     /** The external systems that show on one record, by name. */

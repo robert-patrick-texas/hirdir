@@ -279,7 +279,10 @@ def test_a_link_template_is_an_address_with_the_placeholders_there_are(make: Mak
     ):
         refused = make.post(SYSTEMS, {"name": "X", "link_template": template}, 422)
         assert "link_template" in errors(refused), template
+        # A person reads it beside the form, and not the name of the field.
+        assert "link_template" not in refused["detail"], template
     unknown = make.post(SYSTEMS, {"name": "X", "link_template": "https://x.example/{serial}"}, 422)
+    assert unknown["detail"] == "the link is not acceptable"
     assert "{serial}" in errors(unknown)["link_template"]
     assert "{serial_number}" in errors(unknown)["link_template"]
     for broken in ("{", "}", "{hid", "{}", "{{hid}}", "{ hid }", "{Hid}"):
@@ -289,11 +292,57 @@ def test_a_link_template_is_an_address_with_the_placeholders_there_are(make: Mak
         assert "link_template" in errors(refused), broken
 
 
-def test_a_link_goes_to_the_system_itself_wherever_a_record_would_send_it(make: Maker) -> None:
+def test_a_link_takes_what_a_kind_the_system_shows_on_has(make: Maker) -> None:
+    """A placeholder that no kind of `shows_on` has would give a link on no record."""
+    code = "https://x.example/{code}"
+    linked = {"name": "Floors", "integration": "linked", "link_template": code}
+    refused = errors(make.post(SYSTEMS, {**linked, "shows_on": ["items", "circuits"]}, 422))
+    assert list(refused) == ["link_template"]
+    assert refused["link_template"] == (
+        "{code} is a value of regions, sites and locations, which the system does not show "
+        "on: take it out, or change what the system shows on"
+    )
+    floors = make.post(SYSTEMS, {**linked, "shows_on": ["items", "sites"]})
+    # A change that leaves it with no such kind is refused likewise, and one of a vendor's:
+    # a vendor's system shows on no place.
+    assert list(errors(_change(make, floors, 422, shows_on=["items"]))) == ["link_template"]
+    vendor = make.vendor("Maker")
+    assert list(errors(_change(make, floors, 422, vendor_hid=vendor["hid"]))) == ["link_template"]
+    _change(make, floors, shows_on=["items"], link_template="https://x.example/{serial_number}")
+    # The site of a device is of items and groups, as any value of theirs is.
+    device = {"integration": "linked", "link_template": "https://{fqdn}/"}
+    body = {"name": "Device", **device, "shows_on": ["circuits", "sites"]}
+    assert list(errors(make.post(SYSTEMS, body, 422))) == ["link_template"]
+    make.post(SYSTEMS, {**body, "shows_on": ["device_groups"]})
+    # A general system shows on nothing, and one that shows on nothing yet has no such kind.
+    make.post(SYSTEMS, {"name": "Wiki", "link_template": code})
+    make.post(SYSTEMS, {"name": "Later", "integration": "linked", "link_template": code})
+
+
+def test_a_link_goes_to_the_system_or_to_the_device_itself_and_nowhere_else(make: Maker) -> None:
     for template in (
         "https://{name}/",
+        "https://{external_id}/",
+        "https://{serial_number}.example.net/",
         "https://tool.example.net{name}/x",
         "https://tool.example.net:{code}/",
+        "https://{hostname}:{asset_tag}/",
+        "https://{hostname}{fqdn}/",
+        "https://{hostname}.{name}/",
+        "https://{hostname}example.net/",
+        "https://{hostname}./",
+        "https://{hostname}..example.net/",
+        "https://{hostname}.-example.net/",
+        "https://tool.{hostname}/",
+        "https://{fqdn}.example.net/",
+        "https://{fqdn}:/",
+        "https://{fqdn}:0/",
+        "https://{fqdn}:65536/",
+        "https://{fqdn}:8443x/",
+        "https://{hostname}@tool.example.net/",
+        "https://{hostname}.example.net\\{name}/",
+        "https://{fqdn}\\@tool.example.net/",
+        "https://{Fqdn}/",
         "https://a@{name}/",
         "https://tool.example.net@198.51.100.7/{hid}",
         "https:///{name}",
@@ -303,11 +352,22 @@ def test_a_link_goes_to_the_system_itself_wherever_a_record_would_send_it(make: 
     ):
         refused = make.post(SYSTEMS, {"name": "X", "link_template": template}, 422)
         assert errors(refused)["link_template"] == (
-            "the address of the system itself, between // and the next /, is given and holds "
-            "no placeholder and no @"
+            "the site, between // and the next /, is written out, or is the device's own: "
+            "{fqdn}, {hostname}, or {hostname} and a domain, as {hostname}.mgmt.example.net, "
+            "with a port after it or none. It holds nothing else of the record, and no @"
         ), template
-    for template in ("https://tool.example.net?to={name}", "https://tool.example.net:8443/{name}"):
-        make.post(SYSTEMS, {"name": template, "link_template": template})
+    for template in (
+        "https://tool.example.net?to={name}",
+        "https://tool.example.net:8443/{name}",
+        "https://{fqdn}",
+        "https://{fqdn}/",
+        "https://{fqdn}:8443/status?of={name}",
+        "http://{hostname}:65535#top",
+        "https://{hostname}.mgmt.example.net",
+        "https://{hostname}.mgmt-2.example.net:8443/ui/{serial_number}",
+    ):
+        made = make.post(SYSTEMS, {"name": template, "link_template": template})
+        assert made["link_template"] == template
 
 
 # --- the list and the file -----------------------------------------------------------

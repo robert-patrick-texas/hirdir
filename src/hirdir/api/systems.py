@@ -109,8 +109,9 @@ def create_registration(
 
     With the status `pending` it is the box of the system ticked on the record. It is
     refused with a system that is not `registered`, a `422` on `system_hid`, and where the
-    system shows no box on the record, on `item_hid` or `group_hid`, which says why
-    (P-349).
+    system shows no box on the record, on `item_hid` or `group_hid`, which says why. An
+    `external_id` that another registration with the system has, which has not ended, is a
+    `409` that names its record (P-349).
     """
     made = systems.create_registration(
         db, context, body.model_dump(exclude_unset=True), by_hand=True
@@ -131,7 +132,7 @@ def update_registration(
     """Change a registration. One that ends is given the status `removed`, which is its
     box cleared, and one that begins again `pending`, its box ticked: it is then not
     confirmed yet, keeps its ID unless another has taken that, and is refused where a new
-    one is (P-349)."""
+    one is. So is an `external_id` that another has (P-349)."""
     changed = systems.update_registration(
         db, context, hid, body.row_version, _changes(body), by_hand=True
     )

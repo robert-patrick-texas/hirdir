@@ -342,6 +342,10 @@ describe("valueText and changeText", () => {
     expect(reasonText({ field: "", message: "row 2 of the file names the same record" })).toBe(
       "row 2 of the file names the same record",
     );
+    // 0.9.20: the boxes of a bulk edit are no column of a file, and the system is named.
+    expect(
+      reasonText({ field: "register_with", message: "Config Vault: this is a minor item" }),
+    ).toBe("Config Vault: this is a minor item");
   });
 });
 

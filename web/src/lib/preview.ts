@@ -155,9 +155,15 @@ export function changeText(change: Schemas["RowChange"]): string {
   return said;
 }
 
-/** Why a row is rejected, as "field: message", or the message alone when it names no field. */
+// What a bulk edit asks of the boxes of external systems: no column of a file, and the
+// message names the system (P-349).
+const BOXES = new Set(["register_with", "unregister_from"]);
+
+/** Why a row is rejected, as "field: message", or the message alone when it names no column. */
 export function reasonText(reason: Schemas["RowReason"]): string {
-  return reason.field ? `${reason.field}: ${reason.message}` : reason.message;
+  return reason.field && !BOXES.has(reason.field)
+    ? `${reason.field}: ${reason.message}`
+    : reason.message;
 }
 
 /**
