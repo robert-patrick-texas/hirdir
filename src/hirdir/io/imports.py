@@ -916,18 +916,18 @@ def not_reported_first(db: Session, job: ImportJob) -> list[tuple[str, str]]:
 FIRST_UNMATCHED = 10
 
 
-def unmatched_first(db: Session, job: ImportJob) -> list[tuple[int, str]]:
-    """Return the first rows of a job that found no record, each by its number in the file
-    and what it named (P-334): while the job waits to be applied, and afterwards."""
+def unmatched_first(db: Session, job: ImportJob) -> list[tuple[int, str, str | None]]:
+    """Return the first rows of a job that found no record, each by its number in the file,
+    what it named and its note (P-334): while the job waits to be applied, and afterwards."""
     if not job.unmatched:
         return []
     found = db.execute(
-        select(ImportRow.row, ImportRow.key)
+        select(ImportRow.row, ImportRow.key, ImportRow.notes)
         .where(ImportRow.job_hid == job.hid, ImportRow.outcome == UNMATCHED)
         .order_by(ImportRow.row)
         .limit(FIRST_UNMATCHED)
     )
-    return [(row, key) for row, key in found]
+    return [(row, key, " ".join(notes) or None) for row, key, notes in found]
 
 
 def get_job(db: Session, hid: str, source: str | None = None) -> ImportJob:

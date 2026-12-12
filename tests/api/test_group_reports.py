@@ -110,7 +110,7 @@ def test_a_group_is_found_by_its_name_and_only_then_by_its_host_name(
 
     assert [row["record_hid"] for row in preview["rows"]] == [named["hid"], cluster["hid"], None]
     assert [row["outcome"] for row in preview["rows"]] == ["update", "update", "unmatched"]
-    assert preview["unmatched_first"] == [{"row": 3, "key": "site2-sw-none"}]
+    assert preview["unmatched_first"] == [{"row": 3, "key": "site2-sw-none", "note": None}]
     assert other["hid"]
 
 
@@ -448,7 +448,7 @@ def test_the_identifier_of_a_stack_finds_no_switch_that_had_it_before(
     first, second = preview["rows"]
     assert (first["outcome"], first["record_hid"], first["changes"]) == ("unmatched", None, [])
     assert first["notes"] == [IS_A_GROUP]
-    assert preview["unmatched_first"] == [{"row": 1, "key": "core-renamed"}]
+    assert preview["unmatched_first"] == [{"row": 1, "key": "core-renamed", "note": IS_A_GROUP}]
     assert second["outcome"] == "update"
     job = files.apply(preview)
     assert (job["applied"], job["unmatched"], job["not_reported"]) == (1, 1, 1)
@@ -500,6 +500,9 @@ def test_the_identifier_of_an_item_finds_no_stack(
     making = files.preview("device_groups", text, system=SYSTEM)
 
     assert (updating["rows"][0]["outcome"], updating["rows"][0]["notes"]) == ("unmatched", [said])
+    # The list of such rows says it beside what the row named.
+    assert [one["note"] for one in updating["unmatched_first"]] == [said]
+    assert [one["note"] for one in updating["job"]["unmatched_first"]] == [said]
     assert making["rows"][0]["reasons"] == [{"field": "external_id", "message": said}]
     assert make.get(f"/device-groups/{stack['hid']}")["registrations"] == []
 

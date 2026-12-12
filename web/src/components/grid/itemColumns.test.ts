@@ -933,11 +933,12 @@ describe("coverage, registrations and the purchase line in the item grid", () =>
 
   it("says the status of each registration, its stack's too, a removed one among them (P-341, P-350)", () => {
     // The filter finds each where its status is named, so the cell shows it.
-    expect(column("registration.status").value(covered)).toBe("Registered, Removed");
-    expect(cellHint(column("registration.status"), covered)).toBe(
-      "NetWatch: Registered; ConfigVault: Removed",
+    expect(column("registration.status").value(covered)).toBe(
+      "Registered: NetWatch; Removed: ConfigVault",
     );
-    expect(column("registration.status").value(member)).toBe("Registered, Removed");
+    expect(column("registration.status").value(member)).toBe(
+      "Registered: NetWatch; Removed: Fabric Controller",
+    );
     expect(column("registration.status").value(bare)).toBe("");
     expect(column("registration.status").hide).toBe(true);
     expect(asked("registration.status")).toMatchObject({

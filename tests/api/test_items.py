@@ -108,7 +108,7 @@ def test_serial_number_and_asset_tag_are_unique_and_mac_address_is_not(
     twin = make.post(
         "/items", {"catalog_entry_hid": entry["hid"], "serial_number": " fcw0000x001 "}, 409
     )
-    assert first["hid"] in twin["detail"]
+    assert twin["existing"]["hid"] == first["hid"]
     # The same serial number on another model is another item.
     make.item(catalog_entry_hid=other["hid"], serial_number="FCW0000X001")
     assert make.post("/items", {"asset_tag": "at-000123"}, 409)["title"] == "Conflict"
@@ -120,7 +120,7 @@ def test_serial_number_and_asset_tag_are_unique_and_mac_address_is_not(
     moved = make.patch(
         f"/items/{shared['hid']}", {"row_version": 1, "serial_number": "FCW0000X001"}, 409
     )
-    assert first["hid"] in moved["detail"]
+    assert moved["existing"]["hid"] == first["hid"]
     for mac in ("00:00:5E:00:53", "zz:00:5e:00:53:01", "00005e0053010"):
         assert "mac_address" in errors(make.post("/items", {"name": "x", "mac_address": mac}, 422))
 

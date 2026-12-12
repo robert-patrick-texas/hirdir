@@ -1011,10 +1011,15 @@ says how the API carries them.
   is no stack, and a number given twice.
 - **What a group answers.** `observed_members`, by the number, empty where nothing was
   seen; `members_observed_at`; and `members_differ`, `null` or a list of `{position,
-  reason, member, seen}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
+  reason, member, seen, item, model}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
   the item on record, `{hid, name, serial_number, pid}`, and `null` for `not_recorded`.
   `seen` is what was seen, `{serial_number, vendor, pid, role}`, and `null` for
   `not_seen`. `position` is `null` for a member with no position that was not seen.
+  `item` is the item on record that has the serial number seen there, `{hid, name, member,
+  position}`: with `member` true another current member of the stack, as where two changed
+  numbers, and otherwise an item by itself that is not retired. It is `null` where none has
+  it, or where several have and none alone is of the model seen. `model` is the catalog
+  entry that was seen there, as `observed_model` is for an item.
   Where the list is not empty, the `review` of the group, a list as an item's is, has the
   reason `members_differ`.
 
@@ -1026,7 +1031,9 @@ says how the API carries them.
   "members_differ": [
     { "position": 2, "reason": "other",
       "member": { "hid": "0193a1f4-...", "name": "site2-sw-02", "serial_number": "FOC0000X002", "pid": "C9300-48P" },
-      "seen": { "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" } } ],
+      "seen": { "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" },
+      "item": { "hid": "0193a1f7-...", "name": "site2-spare", "member": false, "position": null },
+      "model": { "hid": "0193a0c2-...", "vendor": "Cisco", "pid": "C9300-48P", "...": "..." } } ],
   "review": [ { "reason": "members_differ", "about": null } ] }
 ```
 
@@ -2005,7 +2012,7 @@ that names no zone is in the application's time zone, as before.
 | Entities | Every record type on the data model page, including memberships, coverage, assignments and registrations. Tags are among them. Choices, settings, lifecycle rules and the access records are not carried by files; the lists of countries and states are, since 0.9.18, though they are kept under Choices (P-321) |
 | Sending a file | The file is the body of `POST /imports/preview`, as `text/csv` or `application/json`, with `entity`, `mode` and `file_name` beside it in the URL. A JSON file names its entity and mode in its envelope, and the URL may leave them out; the two must not disagree |
 | Modes | `create` refuses a row that matches an existing record. `upsert` creates or updates. `update` changes only the records that are there, for every kind of file (P-334). There is no mode that deletes |
-| What is not there, in `update` | A row is `unmatched` where its `hid` names no record, or one that was deleted; where nothing is found by its key; where its key names a record that is not there, as a coverage of an unknown item; and where its `external_id` is that of a record of the other kind, a stack in a file of items, which a note on the row names. It is neither applied nor rejected, and is no error: it holds back neither the apply nor what `complete` marks. The job counts such rows in `unmatched`, and names the first ten in `unmatched_first`, each `{row, key}`, before the apply and after it. `key` is what the row named: what it is known by, or else its `external_id`, or its `hid`. `GET /imports/{hid}/rows?outcome=unmatched` lists them all. A row that finds several records, or that a rule refuses, is rejected as in any mode. A bulk edit holds the same word as its mode and is not changed: a record that has gone is rejected there |
+| What is not there, in `update` | A row is `unmatched` where its `hid` names no record, or one that was deleted; where nothing is found by its key; where its key names a record that is not there, as a coverage of an unknown item; and where its `external_id` is that of a record of the other kind, a stack in a file of items, which a note on the row names. It is neither applied nor rejected, and is no error: it holds back neither the apply nor what `complete` marks. The job counts such rows in `unmatched`, and names the first ten in `unmatched_first`, each `{row, key, note}`, before the apply and after it. `key` is what the row named: what it is known by, or else its `external_id`, or its `hid`. `GET /imports/{hid}/rows?outcome=unmatched` lists them all. A row that finds several records, or that a rule refuses, is rejected as in any mode. A bulk edit holds the same word as its mode and is not changed: a record that has gone is rejected there |
 | Matching | By `hid` when given, otherwise by the entity's key: a country's code, a state's code within its country, a tag's label, a vendor's name or alias, a catalog entry's vendor and PID or an alias of the PID, which does not rename the entry, an owner's label, an operator's label, a network's label, a device group's name, or else, in a file read from an external system alone, the host name of a stack or a cluster that is not retired, where no group has the name and one alone has the host name (P-333). A region is found by its path, which is `parent` and `name`; a site by `region` and `name`; a location by `site`, `parent` and `name`. A contact is found by its email address, and a row with none by a name that one contact alone has, retired or not; of several of one name, such a row is the one that has no email address. An assignment is found by its place, its role and its contact, or as the one that stops inheritance for its place and role; a member of an owner by the owner and the contact. An agreement is found by its name. A contract is found by its number, with `vendor` where two vendors use one number; a contact of an agreement or of a contract by that record, its role and its contact; a coverage by its contract, its item and `starts_on`, or with no `starts_on` the one that is not ended; a purchase request by its reference and a line by its request and `line`; an external system by its name; a registration by its system and its item or group; an ID in an external system by the system and the record; a capacity line by its side and its name; a replacement by the item that left. A
 contact of a vendor is found by its vendor, its role and its contact; a circuit group by
 its name; a circuit, and a segment of a circuit, by the rules under "Circuits" below; a
@@ -2347,14 +2354,15 @@ It takes up to 1,000 groups, and needs the Inventory role. Each group goes by it
 went. The answer, a `200`, names every group:
 
 ```json
-{ "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core" } ],
+{ "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core", "systems": [ "0193a200-..." ] } ],
   "already": [ { "hid": "0193a1f5-...", "label": "site3-sw-core" } ],
   "refused": [ { "hid": "0193a1f6-...", "label": "site2-gateways",
                  "detail": "a custom group is no device of its own: register its members" } ],
   "missing": [] }
 ```
 
-`changed` are the groups it registered with a system or took from one, `already` those
+`changed` are the groups it registered with a system or took from one, each with those of
+the systems that it did not stand so with before, by HID; `already` those
 that stood so before it, `refused` those that a system shows no box on, or that are
 retired, each with why and with nothing of it changed, and `missing` each HID that names
 no group. The systems are checked as a bulk edit checks them. Each registration
@@ -4936,10 +4944,14 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
   registered system, and neither where there is none. A row that a system does not take is
   rejected in the preview, with why.
 - **The list of device groups.** External systems, for the rows ticked, opens a panel with
-  a box for each registered system and two buttons, Register with and Leave. It says how
-  many groups were asked for or left, how many stood so already, and names each that was
-  refused, as a link, with why. There is no preview. A system that is retired or a draft is
-  offered to be left, and is not asked to take a group.
+  a box for each registered system and two buttons, Register with and Leave. It acts on the
+  rows that are ticked as a button is pressed, 1,000 at most, and names them, the first ten
+  and how many more. With none ticked neither button is to be pressed. Leave asks first
+  where a system has one of the groups, or had it, as the box on a page does, and names
+  those. For each system the answer names the groups it is asked to take, or that left it,
+  and those that stood so already. Each that was refused is a link, with why. There is no
+  preview. A system that is retired or a draft is offered to be left, and is not asked to
+  take a group.
 - **Replace.** Its registration goes to the new one, or Its 2 registrations, is a box that
   is ticked from the start, with the systems beneath it, where the item has one to hand on.
   Unticked, each stays. A line says which stay with the hardware. A refusal about them, of
@@ -4957,9 +4969,10 @@ P-350):
   found here`: a count of its own among those of the preview and of the apply, a choice
   of Show over the rows, and in words, `2 to update, 0 unchanged, 1 not found here, 0
   rejected`. An import in another mode, and a bulk edit, say no such count. The first
-  ten are listed before the apply and after it, by what the file called each and the
-  number of its row, as text, since there is no record to lead to; where there are more,
-  the list says how to see every one. They are never counted as refused, nor in the
+  ten are listed before the apply and after it, by what the file called each, the number of
+  its row and the note it has, as text, since there is no record to lead to; where there are
+  more, the list says how to see every one. The words name what was sought, `2 rows find no
+  device group here`, since a device may be here as an item. They are never counted as refused, nor in the
   colour of a fault. Apply counts the rows it works, those that found their record;
   where none did there is no button, and the page says that there is nothing to apply.
   What it made is left out, since the mode makes nothing.
@@ -4976,8 +4989,8 @@ P-350):
   that of the items, a link to the list and a link for each reason; nothing is said where
   there is none.
 - **Registration status.** The lists of items and of groups have this column, hidden until
-  it is asked for: the status of each registration, by the alphabet, a removed one among
-  them, with the system of each on hover. Filtered together with Registered with, it is
+  it is asked for: the status of each registration with its system, by the alphabet, a
+  removed one among them, `Not reported: Example NMS; Pending: NetWatch`. Filtered together with Registered with, it is
   about one registration.
 - **An item's page: Hardware seen.** A section of its own, after Condition and health, with
   the model and the serial number on record beside those that were seen, and when. What was
@@ -4986,16 +4999,27 @@ P-350):
   it has the mark To be looked at, and the two ways on. One press takes the serial number
   into the record, or the model where the catalog has it, or both, and the button says
   which. The other is Replace this item, which opens the form under Replacement. Where the
-  catalog does not have the model, the page names it as text and says what to do; nothing
-  is added to the catalog by what is seen.
+  catalog does not have the model, the page names it as text and says what to do: add it
+  under Also known as of the model on record, where it is another spelling, or add it to the
+  catalog. Nothing is offered to take then, the serial number neither, which would stand on
+  the record with the model of another device. Nothing is added to the catalog by what is
+  seen. Where what was seen is the item that took its place, the page says so, with a link.
 - **By hand.** Record the hardware seen opens a form of three boxes, the vendor, the PID
   and the serial number, recorded together. Hardware seen now states them again, and Clear
-  the hardware seen clears them.
+  the hardware seen clears them. What is pressed beside the open form leaves what is typed in
+  it as it is.
+- **Replace starts with what was seen.** Where other hardware was seen, A new item, created
+  now, starts with the serial number seen, and with the model where the catalog has it. So
+  does Replace on the row of a member, with what was seen at its number.
 - **A stack's page: Members seen.** Within Members, where a tool has said what it saw: a
-  row for each member number, with what was seen, the member on record and which of three
-  differences it is, `Other hardware seen`, `Not seen` or `Not on record`. A number where
-  nothing differs says `The same`, and a member with no number stands last. The members are
-  put right on their own rows. What was seen is entered by a file or the API, and cleared
+  row for each member number, with the member on record, what was seen and the difference:
+  `Other hardware seen`, `Not seen` or `No member on record`. Where the serial number seen is
+  another member's, the members changed numbers, and the difference is `Member 2 on record`,
+  or `Seen at 4` for a member seen at a free number. An item by itself that has the serial
+  number seen is named, as a link. A number where nothing differs says `The same`, and a
+  member with no number stands last. The page says what is done about each kind of difference
+  there is: two members that changed numbers are put right by clearing the position of one,
+  then setting both. The members are put right on their own rows. What was seen is entered by a file or the API, and cleared
   here.
 - **The reasons.** The words for `hardware_differs` and `members_differ` are `Other
   hardware seen` and `Other members seen` in the column To be looked at, and the first

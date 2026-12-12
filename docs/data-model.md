@@ -2468,7 +2468,8 @@ to the catalog, and no row of a file is matched by it.
   `other`, the serial number or the model seen at the number of a member is not that
   member's, as for `hardware_differs`; `not_seen`, nothing was seen of a member;
   `not_recorded`, what was seen is no current member. A member with no position is found
-  by its serial number. The list is empty where nothing differs, and null for a stack
+  by its serial number. An entry names the item on record that has the serial number seen,
+  another member where two changed numbers, or an item by itself. The list is empty where nothing differs, and null for a stack
   never observed or retired, and for a group of another type. `members_disagree` is
   another thing: the fields of the group that a member contradicts.
 

@@ -925,7 +925,9 @@ def test_the_boxes_of_many_groups_are_ticked_each_by_itself(lab: Lab) -> None:
         [stacks[0]["hid"], pool["hid"], stacks[1]["hid"], nobody],
         register_with=[lab.monitor["hid"]],
     )
-    assert done["changed"] == [{"hid": stacks[0]["hid"], "label": "site2-a"}]
+    assert done["changed"] == [
+        {"hid": stacks[0]["hid"], "label": "site2-a", "systems": [lab.monitor["hid"]]}
+    ]
     assert done["already"] == [{"hid": stacks[1]["hid"], "label": "site2-b"}]
     assert [(one["hid"], one["label"]) for one in done["refused"]] == [(pool["hid"], "site2-pool")]
     assert done["refused"][0]["detail"]

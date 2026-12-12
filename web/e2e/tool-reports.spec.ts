@@ -170,7 +170,7 @@ test("Update only: a row whose item is not here is named and left out, is no err
   await expect(count(page, "rejected")).toHaveText("0");
   const gap = job.getByTestId("import-unmatched");
   await expect(gap.locator("p")).toHaveText(
-    "1 row names nothing that is here. It is left out, and nothing is added:",
+    "1 row finds no item here. It is left out, and nothing is added:",
   );
   // The words of the file and the number of its row: there is no record to lead to.
   await expect(gap.locator("li")).toHaveText(`${stranger} · row 2`);
@@ -188,7 +188,7 @@ test("Update only: a row whose item is not here is named and left out, is no err
     "Applied: 2 rows applied, 1 not found here, none left out as changed since the preview, none refused.",
   );
   await expect(gap.locator("p")).toHaveText(
-    "1 row named nothing that was here. It was left out, and nothing was added:",
+    "1 row found no item here. It was left out, and nothing was added:",
   );
   await expect(job.getByTestId("left-out-rejected")).toHaveCount(0);
   // No item was made for it.
@@ -286,6 +286,38 @@ test("a file of device groups that a tool reports registers them, and one that i
   await expectClean(page, seen);
 });
 
+test("a switch that is an item here is no device group, and the list of a file of groups says so and what to do (P-334, P-350)", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await records(request, account);
+  const headers = await session(request, account);
+  const known = switches[0] ?? "";
+  await make(request, headers, "/registrations", {
+    system_hid: hidOf(system),
+    item_hid: hidOf(known),
+    external_id: `n-${known}`,
+    status: "registered",
+  });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const job = await preview(page, {
+    file: `device_groups-${id}-3.csv`,
+    records: "device_groups",
+    mode: "Update only",
+    from: system,
+    rows: groupRows([stacks[0] ?? "", known]),
+  });
+  const gap = job.getByTestId("import-unmatched");
+  await expect(gap.locator("p")).toHaveText(
+    "1 row finds no device group here. It is left out, and nothing is added:",
+  );
+  await expect(gap.locator("li")).toContainText(`the item ${known} is registered with the system`);
+  await expectClean(page, seen);
+});
+
 test("a group its system reports no more is marked on its page, in the list and on the first page (P-350)", async ({
   page,
   account,
@@ -338,7 +370,9 @@ test("a group its system reports no more is marked on its page, in the list and 
   await page.getByText("Columns", { exact: true }).click();
   const grid = page.getByTestId("grid-device-groups");
   await expect(grid.locator('.ag-row [col-id="review"]')).toHaveText(`Not reported: ${system}`);
-  await expect(grid.locator('.ag-row [col-id="registration.status"]')).toHaveText("Not reported");
+  await expect(grid.locator('.ag-row [col-id="registration.status"]')).toHaveText(
+    `Not reported: ${system}`,
+  );
 
   await openGroup(page, third);
   const table = page.getByTestId("registrations");

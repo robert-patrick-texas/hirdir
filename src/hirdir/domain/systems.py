@@ -731,7 +731,8 @@ class Registering:
     """What a request that registers several device groups did with each, by its HID and
     its name, with why for one that was refused."""
 
-    changed: list[tuple[str, str]]
+    # Those of the systems of the request that each was registered with or taken from.
+    changed: list[tuple[str, str, list[str]]]
     already: list[tuple[str, str]]
     refused: list[tuple[str, str, str]]
     missing: list[str]
@@ -766,9 +767,12 @@ def register_groups(
         if hid in none:
             done.refused.append((hid, group.name, none[hid].message))
             continue
-        ticked = [tick(db, context, system, "group_hid", group) for system in ticking]
-        cleared = [clear(db, context, system.hid, "group_hid", hid) for system in clearing]
-        (done.changed if any(ticked + cleared) else done.already).append((hid, group.name))
+        its = [one.hid for one in ticking if tick(db, context, one, "group_hid", group)]
+        its += [one.hid for one in clearing if clear(db, context, one.hid, "group_hid", hid)]
+        if its:
+            done.changed.append((hid, group.name, its))
+        else:
+            done.already.append((hid, group.name))
     return done
 
 
