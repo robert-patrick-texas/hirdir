@@ -2275,7 +2275,10 @@ def _one_named(
     if not found:
         raise client.fail(f"there is no {what} {text}", client.EXIT_INVALID)
     for one in found:
-        typer.echo(f"  {one['hid']}  {one.get('vendor', {}).get('name', '')}", err=True)
+        # A contract by its vendor; any other, which names its vendor or none, by its name.
+        vendor = one.get("vendor")
+        said = vendor["name"] if isinstance(vendor, dict) else one.get("name", "")
+        typer.echo(f"  {one['hid']}  {said}", err=True)
     raise client.fail(
         f"more than one {what} answers to {text}: name the one meant by its HID",
         client.EXIT_INVALID,

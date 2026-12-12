@@ -130,29 +130,51 @@ def get_system(db: Session, hid: str) -> ExternalSystem:
     return system
 
 
-def find_system(db: Session, text: str) -> ExternalSystem | None:
-    """Return the system that text names: by its HID, by its name, or by its short name
-    where no system has the text as its name."""
+def the_one(db: Session, text: str, field: str) -> ExternalSystem:
+    """Return the system text names, by its HID, its name or its short name, or refuse a
+    text that names none, or that is one's name and another's short name."""
     text = text.strip()
     if ids.is_hid(text):
-        found = db.get(ExternalSystem, text)
-        if found is not None:
-            return found
+        system = db.get(ExternalSystem, text)
+        if system is not None:
+            return system
     wanted = records.key(text)
-    named = db.scalar(select(ExternalSystem).where(ExternalSystem.name_key == wanted))
-    if named is not None:
-        return named
-    return db.scalar(select(ExternalSystem).where(ExternalSystem.short_name == wanted))
-
-
-def the_one(db: Session, text: str, field: str) -> ExternalSystem:
-    """Return the system text names, or refuse a name that there is not."""
-    found = find_system(db, text)
-    if found is None:
+    # Two at the most, since no two have one name, nor one short name.
+    found = list(
+        db.scalars(
+            select(ExternalSystem).where(
+                or_(ExternalSystem.name_key == wanted, ExternalSystem.short_name == wanted)
+            )
+        )
+    )
+    if not found:
         raise NoSuchRecord(
             "there is no such external system", {field: f"there is no external system {text}"}
         )
-    return found
+    if len(found) > 1:
+        named, short = sorted(found, key=lambda system: system.name_key != wanted)
+        raise Invalid(
+            f"more than one external system answers to {text}",
+            {
+                field: f"{text} is the name of {named.name} and the short name of {short.name}: "
+                "give the HID of the one meant"
+            },
+        )
+    return found[0]
+
+
+def reference_texts(db: Session, found: Sequence[ExternalSystem]) -> dict[str, str]:
+    """Return how a file names each of the systems, so that the text finds it alone: by
+    its name, or by its HID where that is another's short name or has the form of one."""
+    keys = {system.name_key for system in found}
+    short = select(ExternalSystem.short_name, ExternalSystem.hid)
+    whose = dict(db.execute(short.where(ExternalSystem.short_name.in_(keys))).all())
+    return {
+        system.hid: system.hid
+        if ids.is_hid(system.name) or whose.get(system.name_key, system.hid) != system.hid
+        else system.name
+        for system in found
+    }
 
 
 def _checked(

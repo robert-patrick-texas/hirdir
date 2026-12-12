@@ -3615,13 +3615,14 @@ class Registrations(Entity):
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
         held = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+        called = systems.reference_texts(db, list(held.values()))
         its_items = _by_hid(db, Item, {one.item_hid for one in found})
         named = items.reference_texts(db, list(its_items.values()))
         its_groups = _by_hid(db, DeviceGroup, {one.group_hid for one in found})
         return [
             {
                 **_kept(one),
-                "system": items.name_or_hid(held[one.system_hid].name, one.system_hid),
+                "system": called[one.system_hid],
                 "item": named[one.item_hid] if one.item_hid else None,
                 "group": items.name_or_hid(its_groups[one.group_hid].name, one.group_hid)
                 if one.group_hid
@@ -6113,6 +6114,7 @@ class ExternalIds(Entity):
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
         its_systems = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+        called = systems.reference_texts(db, list(its_systems.values()))
         named = external_ids.place_paths(db, found)
         for record_type, its in external_ids.records_of(db, found).items():
             if record_type == "item":
@@ -6124,7 +6126,7 @@ class ExternalIds(Entity):
         return [
             {
                 **_kept(one),
-                "system": items.name_or_hid(its_systems[one.system_hid].name, one.system_hid),
+                "system": called[one.system_hid],
                 "record_type": one.record_type,
                 "record": named[one.record_hid],
                 "external_id": one.external_id,
