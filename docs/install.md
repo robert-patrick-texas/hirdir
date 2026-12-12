@@ -2643,7 +2643,10 @@ person sees changed:
 
 - The label is **Carrier circuit ID** in the grid of circuits, on a circuit's page and
   in its forms, where it was Carrier's number, Carrier's circuit number or Circuit
-  number. The grid's column of every carrier's ID is **Carrier circuit IDs**.
+  number. The grid's column of every carrier's ID is **IDs of all its carriers**, where it
+  was Numbers of its carriers.
+- Import and the exports call the table `circuit_carriers` **Segments of circuits**, where
+  it was Carriers of circuits. The name of the table and of its file is as it was.
 - **A browser drops the old column from its own layout of the grid of circuits**: its
   place, its width, a sort by it and a filter in its header. The new column stands where
   a new reader finds it. Text left in the filter box that names an old field is refused

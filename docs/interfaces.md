@@ -1752,7 +1752,8 @@ record has them. The lists of regions, sites and locations have
 `support_weight`, the place's own, and the list of sites `effective.support_weight`, the
 weight a site counts at: its own or `default_site_weight`, raised to
 `minimum_site_weight`. The list of sites has `time_zone`, its own, blank where it has the
-application's. The list of catalog entries has `pid_aliases` and `sys_object_ids`, each
+application's. The list of purchase lines has `catalog.pid_aliases`, the other spellings of
+the PID of a line's model. The list of catalog entries has `pid_aliases` and `sys_object_ids`, each
 found by any one of its values, and the list of vendors `enterprise_number`; `pid`
 compares the PID alone, and no alias (P-351). For a field an item may have several of, `eq` is true when one of them matches, and `ne` and `empty` when none does.
 A field that an item may have several of is sorted by the least of them; see [Sorting](#sorting). A field or operator the route does not allow is a `422`. A field the list does not have is refused with the nearest fields it has, at most three: the same name under a related record first, `catalog.type` for `type` on the item list, then the names spelt nearly alike, and none where nothing is near (P-207). Every comparison
@@ -3467,7 +3468,8 @@ each takes the Inventory role. A part has a `row_version` of its own, which a `P
 names, and the circuit's is not asked for, as a contact of a contract does not ask for
 its contract's. A segment, under `/carriers`, has a `vendor_hid`, its carrier, and a
 `role`, with `side`, `a`, `z` or `null` for neither, `carrier_circuit_id`, `priority` and
-`notes`. A `POST` that leaves `vendor_hid` out takes the circuit's primary carrier, and is a
+`notes`. A `PATCH` that gives a `priority` of `null` is a `422`: a segment has a place in the
+list. A `POST` that leaves `vendor_hid` out takes the circuit's primary carrier, and is a
 `422` where it has none. A carrier may have several segments. Two with the same carrier,
 role and side each need an ID, and an ID is one segment's: either is a `409` that names
 `carrier_circuit_id`. A device is an `item_hid` or a `group_hid` on a `side`, once, with
@@ -4859,12 +4861,21 @@ P-339, P-347, P-351):
   each device to connect a box for it, which may be left blank. Change opens a form
   beneath the row with the interface and the notes of the connection. The interface is
   shown as it was typed. An item and a device group list their circuits with the interface
-  beside the side.
+  beside the side. Where the device is moved to the other side while that form is open, what
+  was typed stays in it.
+- **Finding a circuit by a segment.** The filter box of the list of circuits finds a
+  circuit by the ID any of its carriers gives it, a segment's too. The column of them all is
+  IDs of all its carriers, beside Carrier circuit ID, the primary carrier's. Import and the
+  exports call the table `circuit_carriers` Segments of circuits.
 - **Which way is down.** The speed of a circuit says that down is toward the A side and up
   away from it, and the form says it beneath Rate down and Rate up.
 - **The focus.** A form of a segment or of a device that closes gives the focus back to the
   button that opened it. A button that moves a device to the other side keeps it. Once a
   row is removed, or devices are connected, the heading of the section takes it.
+- **A value that cannot be sent.** In every form that changes a record, Save and Undo
+  changes can be pressed as soon as anything was typed, also where it is no value the field
+  takes, as `abc` in a Priority. Save then sends nothing and says what is wrong under the
+  field, which takes the focus.
 - **How a model is recognized.** A vendor has its Enterprise number, and a catalog entry
   Also known as, the other spellings of its PID, and SNMP identifiers, each a list with one
   to a line. Each stands among the facts and in the form, and is a column of the column
@@ -4873,7 +4884,9 @@ P-339, P-347, P-351):
 - **Searching for a model.** Wherever a catalog entry is searched for, each word is looked
   for in the other spellings of the PID too. So New item finds the model by the name a
   device gives it, and the person is not led to add it a second time. Where it is added all
-  the same, the refusal names the model, and Use it chooses it.
+  the same, the refusal names the model, and Use it chooses it. A purchase line is found so
+  too, in the list of lines and in Name the line it arrived on, since the name on the box
+  that arrived may be such a spelling.
 - **The time zone of a site.** The form of a site has Time zone, the name of a zone, and
   says what a blank one is read as. A site and a location show the one in force among their
   facts. The site's own is shown plainly. A location shows its site's, with a link to the
@@ -5214,9 +5227,11 @@ contract have nothing to act on. Up to eight words are taken at once. What a lis
 system and a circuit group by `name`; an operator by `label`; an owner by `label` and
 `organization`; an agreement by `name` and `number`; a contract, on Contracts and on
 Renewals, by `number` and `agreement.name`; a device group by `name` and `hostname`; a
-circuit by `name`, `enterprise_circuit_id` and `carrier_circuit_id`; an address by
+circuit by `name`, `enterprise_circuit_id` and `carriers.carrier_circuit_id`, the ID any of
+its carriers gives it, for the circuit or for a segment; an address by
 `address`, `item.name` and `group.name`; a purchase request by `reference`, a purchase
-line by `request.reference`, `catalog.pid` and `catalog.model_name`; and a replacement
+line by `request.reference`, `catalog.pid`, `catalog.pid_aliases`, `catalog.model_name` and
+`site`; and a replacement
 by `old.name`, `old.serial_number`, `new.name` and `new.serial_number`. The words stay
 as typed in the box and in what the grid remembers, and each thing the grid does with
 its rows, the count, Select all that match, Copy, Export, Bulk edit and Cover with a
