@@ -32,7 +32,9 @@
 # shows on items and device groups, and the rest are general and show on nothing; a
 # cloud_service and an sdn_controller identify the hardware, the others the node; and
 # each has a short name from its name, with a number after it where one made before it
-# has that one. external_ids and observed_members are created, empty, and the columns of
+# has that one. So an import of items that waits and was read from a system with no
+# registration registers nothing until a person makes that system registered.
+# external_ids and observed_members are created, empty, and the columns of
 # the rest, named below, are added blank. No record is at another row_version, and no
 # audit event is written. Going back is by the backup the upgrade took.
 # docs/install.md says all of it under "From 0.9.19 to 0.9.20", and what is said there is
@@ -100,11 +102,13 @@ noted_0021=""
 # The import jobs that before_0021 makes with the old names, by what each is: circuits
 # and carriers, which wait to be applied; unnamed, which is carriers again with another
 # ID and no hid on its row; refused, which waits and whose one row is rejected for the ID
-# it gives; and applied, which is done.
+# it gives; and applied, which is done. And reported and again, two that wait alike, each
+# of items read from a system that has no registration yet.
 declare -gA jobs_0021=()
 # The external systems that before_0021 makes, by what each tests: cloud, a cloud
 # service with no registration; fabric, an SDN controller whose one registration was
-# removed; and twin and twin2, whose two names give one short name.
+# removed; poller, with no registration, which the two imports of items were read from;
+# and twin and twin2, whose two names give one short name.
 declare -gA systems_0021=()
 
 # backup_0021: the backup that the upgrade took, as its log names it.
@@ -144,14 +148,15 @@ before_0021() {
     done <<'SYSTEMS'
 cloud cloud_service Upgrade Witness Cloud
 fabric sdn_controller Upgrade Witness Fabric
+poller monitoring Upgrade Witness Poller
 twin other Upgrade Witness Twin
 twin2 other Upgrade Witness Twin!
 SYSTEMS
     api POST /registrations "{\"system_hid\": \"${systems_0021[fabric]}\", \"item_hid\": \"$witness_third\", \"external_id\": \"UWN0000S003\"}"
     made="$made$status"
     api PATCH "/registrations/$(json_field hid)" '{"row_version": 1, "status": "removed"}'
-    expect "S73 $previous_version holds, beside two external systems that have registrations and a retired one that has none: a cloud service with none, an SDN controller whose one registration was removed, and two systems whose names differ by a mark alone; and it says of none how far hirdir works with it" \
-        "$made $status $(json_field status)" "201 false 201 false 201 false 201 false 201 200 removed"
+    expect "S73 $previous_version holds, beside two external systems that have registrations and a retired one that has none: a cloud service with none, an SDN controller whose one registration was removed, a monitor with none, and two systems whose names differ by a mark alone; and it says of none how far hirdir works with it" \
+        "$made $status $(json_field status)" "201 false 201 false 201 false 201 false 201 false 201 200 removed"
 
     # A file of the circuits and one of their carriers, saved from the previous release.
     made=""
@@ -183,8 +188,20 @@ SYSTEMS
     expect "pkg $previous_version holds five imports with the old names: one of circuits that waits to give the internet circuit another ID, one of the carriers of circuits that waits to give the link's second carrier another, one that waits to do so with no HID on its row, one that waits with its one row rejected, for the ID of the link in lower case, and one of circuits that was applied" \
         "$made" \
         '201 ["previewed", 2, 0, 1, 1, 0] [["carrier_circuit_number", "UWT/0002/000/UWTL", "UWT/0002/001/UWTL"]] 201 ["previewed", 1, 0, 1, 0, 0] [["circuit_number", "UWX-0001", "UWX-0002"]] 201 ["previewed", 1, 0, 1, 0, 0] [["circuit_number", "UWX-0001", "UWX-0004"]] 201 ["previewed", 1, 0, 0, 0, 1] ["carrier_circuit_number"] 202 ["applied", 1, 0, 0, 1, 0]'
-    # The rows of the four that wait are meant to change, each known by its job and its
-    # number.
+    # And two alike of items, read from the monitor that has no registration: what it
+    # calls the item with every value, and what it saw of it.
+    made=""
+    for entity in reported again; do
+        api POST "/imports/preview?entity=items&file_name=$entity-0021.json&system=${systems_0021[poller]}" \
+            '{"schema": "hirdir/1", "entity": "items", "records": [{"hostname": "upgrade-sw-02", "external_id": "poll-0002", "observed_status": "online", "observed_at": "2026-11-02T15:00:00Z"}]}'
+        made="$made$status $(job_counts) $(json '[sorted(c["field"] for c in r["changes"]) for r in d["rows"]]') "
+        jobs_0021[$entity]=$(json 'd["job"]["hid"]')
+    done
+    expect "pkg $previous_version holds two imports of items alike that wait, read from the monitor that has no registration yet, each to register the item with every value under the ID the monitor knows it by, with what the monitor saw of it" \
+        "$made" \
+        '201 ["previewed", 1, 0, 1, 0, 0] [["external_id", "observed_at", "observed_status", "registration"]] 201 ["previewed", 1, 0, 1, 0, 0] [["external_id", "observed_at", "observed_status", "registration"]] '
+    # The rows of the four that wait with an old name are meant to change, each known by
+    # its job and its number.
     rows_apart[import_rows]="${rows_apart[import_rows]:+${rows_apart[import_rows]},}${jobs_0021[circuits]}/1,${jobs_0021[circuits]}/2,${jobs_0021[carriers]}/1,${jobs_0021[unnamed]}/1,${jobs_0021[refused]}/1"
 
     api GET '/circuits?include_drafts=true&include_archived=true&limit=1000'
@@ -226,15 +243,15 @@ held = sqlite3.connect("/var/lib/hirdir/hirdir.db")
 rows = held.execute("SELECT name, short_name, integration, identifies, shows_on FROM external_systems ORDER BY name").fetchall()
 print(json.dumps([[*row[:4], json.loads(row[4])] for row in rows]))
 print(held.execute("SELECT count(*) FROM external_systems WHERE vendor_hid IS NOT NULL OR link_template IS NOT NULL").fetchone()[0])' 2>&1)
-    expect "S73 $when each external system that has a registration is registered and shows on items and device groups, the monitor, the vault and the SDN controller whose registration was removed, and the cloud service, the retired monitor and the other two are general and show on nothing; the cloud service and the SDN controller identify the hardware and the rest the node; each has its short name, the second of the two names that give one with a 2 after it; and none has a vendor or a template" \
+    expect "S73 $when each external system that has a registration is registered and shows on items and device groups, the monitor, the vault and the SDN controller whose registration was removed, and the cloud service, the retired monitor, the monitor that two imports wait for and the other two are general and show on nothing; the cloud service and the SDN controller identify the hardware and the rest the node; each has its short name, the second of the two names that give one with a 2 after it; and none has a vendor or a template" \
         "$made" \
-        '[["Upgrade Witness Cloud", "upgrade-witness-cloud", "general", "hardware", []], ["Upgrade Witness Fabric", "upgrade-witness-fabric", "registered", "hardware", ["items", "device_groups"]], ["Upgrade Witness Old Monitor", "upgrade-witness-old-monitor", "general", "node", []], ["Upgrade Witness Twin", "upgrade-witness-twin", "general", "node", []], ["Upgrade Witness Twin!", "upgrade-witness-twin-2", "general", "node", []], ["Upgrade Witness Vault", "upgrade-witness-vault", "registered", "node", ["items", "device_groups"]], ["Upgrade Witness Watch", "upgrade-witness-watch", "registered", "node", ["items", "device_groups"]]]
+        '[["Upgrade Witness Cloud", "upgrade-witness-cloud", "general", "hardware", []], ["Upgrade Witness Fabric", "upgrade-witness-fabric", "registered", "hardware", ["items", "device_groups"]], ["Upgrade Witness Old Monitor", "upgrade-witness-old-monitor", "general", "node", []], ["Upgrade Witness Poller", "upgrade-witness-poller", "general", "node", []], ["Upgrade Witness Twin", "upgrade-witness-twin", "general", "node", []], ["Upgrade Witness Twin!", "upgrade-witness-twin-2", "general", "node", []], ["Upgrade Witness Vault", "upgrade-witness-vault", "registered", "node", ["items", "device_groups"]], ["Upgrade Witness Watch", "upgrade-witness-watch", "registered", "node", ["items", "device_groups"]]]
 0'
 
     api GET '/external-systems?include_drafts=true&include_archived=true&limit=1000'
     expect "S73 $when the API answers the same of each, the retired one among them" \
         "$status $(json '[[s["name"], s["short_name"], s["integration"], s["identifies"], sorted(s["shows_on"], reverse=True)] for s in sorted(d["items"], key=lambda s: s["name"])]')" \
-        '200 [["Upgrade Witness Cloud", "upgrade-witness-cloud", "general", "hardware", []], ["Upgrade Witness Fabric", "upgrade-witness-fabric", "registered", "hardware", ["items", "device_groups"]], ["Upgrade Witness Old Monitor", "upgrade-witness-old-monitor", "general", "node", []], ["Upgrade Witness Twin", "upgrade-witness-twin", "general", "node", []], ["Upgrade Witness Twin!", "upgrade-witness-twin-2", "general", "node", []], ["Upgrade Witness Vault", "upgrade-witness-vault", "registered", "node", ["items", "device_groups"]], ["Upgrade Witness Watch", "upgrade-witness-watch", "registered", "node", ["items", "device_groups"]]]'
+        '200 [["Upgrade Witness Cloud", "upgrade-witness-cloud", "general", "hardware", []], ["Upgrade Witness Fabric", "upgrade-witness-fabric", "registered", "hardware", ["items", "device_groups"]], ["Upgrade Witness Old Monitor", "upgrade-witness-old-monitor", "general", "node", []], ["Upgrade Witness Poller", "upgrade-witness-poller", "general", "node", []], ["Upgrade Witness Twin", "upgrade-witness-twin", "general", "node", []], ["Upgrade Witness Twin!", "upgrade-witness-twin-2", "general", "node", []], ["Upgrade Witness Vault", "upgrade-witness-vault", "registered", "node", ["items", "device_groups"]], ["Upgrade Witness Watch", "upgrade-witness-watch", "registered", "node", ["items", "device_groups"]]]'
 
     # The new role of a carrier, in its place in the list, beside those there were.
     expect "pkg $when the carrier_role list has transit, Transit provider, between last_mile and other, at its first row_version, and the four it had" \
@@ -276,8 +293,8 @@ for job in sys.argv[1:]:
 # the two imports that waited and tell each record by its HID are applied as they were
 # previewed, and the one that does not is left out as stale; the link takes a second
 # segment of one carrier; a system that the migration made general takes no registration
-# until a person makes it registered; and the monitor from before reads its bundle by the
-# short name that the migration gave it.
+# until a person makes it registered, nor by an import of items that waited; and the
+# monitor from before reads its bundle by the short name that the migration gave it.
 after_0021() {
     local made entity old link internet exchange rv
     [ -n "$noted_0021" ] || return 0
@@ -353,6 +370,25 @@ after_0021() {
     api POST /registrations "{\"system_hid\": \"${systems_0021[cloud]}\", \"item_hid\": \"$witness_full\"}"
     expect "S73 after the upgrade, the cloud service that had no registration takes none while it is general, a 422 at system_hid; made registered by a person, it takes the item from before" \
         "$made $status" '422 ["system_hid"] 200 registered 201'
+
+    # The two imports of items that waited: one applied at once, and one once a person
+    # has made the monitor they were read from registered.
+    apply_job "/imports/${jobs_0021[reported]}/apply"
+    made="$status $(json '[d["status"], d["applied"], d["stale"]]')"
+    api GET "/imports/${jobs_0021[reported]}/rows"
+    made="$made $(json '[[r["applied_outcome"], "integration to registered" in r["applied_reasons"][0]["message"]] for r in d["items"]]')"
+    api GET "/items/$witness_full"
+    made="$made $(json '[d["observed_status"], [r["external_id"] for r in d["registrations"] if r["system"]["name"] == "Upgrade Witness Poller"]]')"
+    api POST "/imports/${jobs_0021[reported]}/apply"
+    expect "S73 after the upgrade, an import of items that waited, read from a system with no registration, which the upgrade made general, is applied with its row rejected, saying to set the integration to registered: nothing of the item is changed, and the import, which is done, is not applied again, a 409" \
+        "$made $status" '202 ["applied", 0, 0] [["rejected", true]] [null, []] 409'
+    made="$(said_of "${systems_0021[poller]}" external-systems '"integration": "registered"')"
+    apply_job "/imports/${jobs_0021[again]}/apply"
+    made="$made $status $(json '[d["status"], d["applied"], d["stale"]]')"
+    api GET "/items/$witness_full"
+    expect "S73 after the upgrade, with that system made registered first, the other import, previewed by $previous_version, is applied as it was previewed: the item is registered under the ID the monitor knows it by, with what the monitor saw of it" \
+        "$made $(json '[d["observed_status"], [[r["external_id"], r["status"]] for r in d["registrations"] if r["system"]["name"] == "Upgrade Witness Poller"]]')" \
+        '200 202 ["applied", 1, 0] ["online", [["poll-0002", "registered"]]]'
 
     api GET '/exports/netops?audience=upgrade-witness-watch'
     expect "S72 after the upgrade, the bundle for the monitor from before, asked for by the short name the migration gave it, holds the stack and the item registered with it before the upgrade, and no other device, each with the status and the ID it had" \

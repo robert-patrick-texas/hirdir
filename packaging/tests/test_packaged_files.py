@@ -1457,6 +1457,9 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
     # A row of the carriers that waits with no HID may mean another segment now (P-347).
     assert "may leave rows out as `stale`" in page
     assert "job_0021 unnamed circuit_carriers" in hook
+    # And one of items read from a system with no registration, which is general by then.
+    assert "Set it first, and then apply the import." in page
+    assert "system=${systems_0021[poller]}" in hook
 
     # The routes and the fields that the notes tell a script of are the contract's.
     contract = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))

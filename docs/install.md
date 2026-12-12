@@ -2608,7 +2608,9 @@ setting, so the upgrade says nothing of it. What the migration changes:
   shows what it showed then.
 - **A waiting import of items that was read from a system with no registration yet is
   rejected until you set that system's `integration` to `registered`**, since the upgrade
-  makes such a system `general`.
+  makes such a system `general`. Set it first, and then apply the import. If you apply the
+  import first, its rows are rejected and it is done: set the system, and send the file
+  again.
 - **A waiting import of the carriers of circuits may leave rows out as `stale`.** A
   carrier may now have several segments on a circuit (P-347), so a row must say which one
   it means. A row with its `hid` does, and is applied. A row with no `hid` is left out

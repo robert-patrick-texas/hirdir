@@ -1877,7 +1877,8 @@ It saves a file of the circuits, the link with its second carrier among them, an
 their carriers. And it makes five imports with the old names: two that wait and change an
 ID each, told by the HID of its record, one that waits to change the ID of a carrier
 with no HID on its row, one that waits with its row rejected for the ID it gives, and
-one that was applied. It names every column and key that the migration adds, drops and renames,
+one that was applied. Two more wait alike, each of items read from a monitor that has no
+registration yet. It names every column and key that the migration adds, drops and renames,
 `import_jobs` and `import_rows` as tables beside the inventory, the rows of the imports
 that wait as rows meant to change, and the choices as a table that it may add to.
 
@@ -1891,7 +1892,10 @@ as it was named then (S73). Last, each saved file is refused whole for its old c
 and changes nothing once that column is renamed; an old name is refused in a request and
 in a filter; the ID that a carrier gave one circuit is refused to another; the two
 imports that waited and tell their records by HID are applied, and the row with no HID
-is left out as `stale`, since it would make another segment. The link takes a second
+is left out as `stale`, since it would make another segment. Of the two imports of items
+from the monitor, which the upgrade made `general`, the one applied at once has its row
+rejected, and the one applied after a person made the monitor `registered` does what was
+previewed. The link takes a second
 segment of one carrier (S71); the cloud service takes no registration until a person
 makes it `registered`; and the monitor from before reads its bundle by the short name
 that the migration gave it (S72).
