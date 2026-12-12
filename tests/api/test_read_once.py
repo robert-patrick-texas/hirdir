@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from hirdir.api import shapes
 from hirdir.db.models import DeviceGroup
 from hirdir.domain import systems
+from hirdir.io import entities
 from tests.api.inventory import Maker
 
 
@@ -80,3 +81,17 @@ def test_a_page_of_groups_reads_its_registrations_and_what_differs_of_each_once(
     assert sum("FROM registrations" in sql for sql in read) == 1
     # The models of the members, which only what differs of them asks for.
     assert sum("FROM catalog_entries JOIN vendors" in sql for sql in read) == 1
+
+
+def test_a_group_read_as_a_row_compares_it_reads_as_it_is_in_what_a_row_sets(
+    watched: dict[str, Any], db: Session
+) -> None:
+    which = entities.DeviceGroups()
+    found = list(db.scalars(select(DeviceGroup)))
+    (whole,) = which.read(db, found)
+    (compared,) = which.read(db, found, compared=True)
+    assert whole["review"] == ["not_reported", "members_differ"]
+    worked_out = {"serial_number", "members", "health", "review"}
+    assert set(whole) - set(compared) == worked_out
+    assert not worked_out & {column.name for column in which.settable}
+    assert {name: whole[name] for name in compared} == compared

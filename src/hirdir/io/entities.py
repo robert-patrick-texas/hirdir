@@ -4972,22 +4972,22 @@ class DeviceGroups(Reported):
         return Reported._newest(run, record, given)
 
     def read_for(self, run: Run, found: list[Any]) -> list[dict[str, Any]]:
-        return self._with_registrations(run, found, self.read(run.db, found))
+        # As a row is compared: what a row sets, and none of what is worked out (P-324).
+        return self._with_registrations(run, found, self.read(run.db, found, compared=True))
 
-    def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+    def read(
+        self, db: Session, found: list[Any], own: bool = True, compared: bool = False
+    ) -> list[dict[str, Any]]:
+        """Return groups as rows of a file. With `compared`, as a row of a file is compared
+        with them, the cells that no row sets are left out."""
         hids = [group.hid for group in found]
         its_owners = _by_hid(db, Owner, {group.owner_hid for group in found})
         parents = _by_hid(db, DeviceGroup, {group.parent_group_hid for group in found})
         labels = tags.labels_of(db, self.record_type, hids)
         primaries = _primaries(db, "group_hid", hids)
-        counts = groups.member_counts(db, hids)
-        masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
         seen = groups.observed_masters(db, found)
         seen_as = items.reference_texts(db, list(seen.values()))
-        healths = groups.health_of(db, found)
         members_seen = observed.seen_members(db, found)
-        registered = systems.of_holders(db, "group_hid", hids)
-        marks_of = groups.reviews(found, registered, observed.members_differ(db, found))
         atlas = geography.Atlas(db)
         atlas.read_locations(
             {group.location_hid for group in found}
@@ -4995,10 +4995,9 @@ class DeviceGroups(Reported):
         )
         marks = _by_hid(db, Operator, {group.operator_hid for group in found})
         called = {hid: items.name_or_hid(mark.label, hid) for hid, mark in marks.items()}
+        worked_out = {} if compared else self._worked_out(db, found, seen)
         rows = []
         for group in found:
-            master = seen.get(group.hid) or masters.get(group.hid)
-            its_health = healths[group.hid]
             rows.append(
                 {
                     **_kept(group),
@@ -5030,13 +5029,34 @@ class DeviceGroups(Reported):
                     **primaries.get(group.hid, NO_MGMT),
                     "record_status": group.record_status,
                     "tags": labels[group.hid],
-                    "serial_number": master.serial_number if master is not None else None,
-                    "members": counts[group.hid],
-                    "health": its_health.value if its_health is not None else None,
-                    "review": [mark.reason for mark in marks_of[group.hid]],
+                    **worked_out.get(group.hid, {}),
                 }
             )
         return rows
+
+    @staticmethod
+    def _worked_out(
+        db: Session, found: list[Any], seen: Mapping[str, Item]
+    ) -> dict[str, dict[str, Any]]:
+        """Return the cells of each group that no row sets, from its members and from what
+        knows it. `seen` is the master that each is seen to have."""
+        hids = [group.hid for group in found]
+        counts = groups.member_counts(db, hids)
+        masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
+        healths = groups.health_of(db, found)
+        registered = systems.of_holders(db, "group_hid", hids)
+        marks_of = groups.reviews(found, registered, observed.members_differ(db, found))
+        cells = {}
+        for hid in hids:
+            master = seen.get(hid) or masters.get(hid)
+            its_health = healths[hid]
+            cells[hid] = {
+                "serial_number": master.serial_number if master is not None else None,
+                "members": counts[hid],
+                "health": its_health.value if its_health is not None else None,
+                "review": [mark.reason for mark in marks_of[hid]],
+            }
+        return cells
 
 
 JOINING = (
