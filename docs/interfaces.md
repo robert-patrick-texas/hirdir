@@ -1326,6 +1326,7 @@ that show on the record, by name (P-341, P-349). Every role reads it.
   { "system": { "hid": "0193a1f0-...", "name": "Building Desk", "short_name": "building-desk",
                 "kind": "other", "integration": "linked", "identifies": "node" },
     "links": [ { "url": "https://building.example/detail/B-1042", "label": null } ],
+    "no_link": null,
     "takes_external_id": true,
     "external_id": { "hid": "0193a1f9-...", "row_version": 1, "external_id": "B-1042" },
     "registration": null,
@@ -1341,9 +1342,16 @@ that show on the record, by name (P-341, P-349). Every role reads it.
   it, each with its `label`, `Last mile, Z side`. It is empty while the record has no
   value for a placeholder of the template, and while a registered system has not got the
   item or the group. The system is in the list all the same.
-- **`takes_external_id`** is true where `POST /external-ids` would take an ID for the
-  record: the system shows on its kind, and the record is not retired. It is false for an
-  item or a group in a registered system, whose ID is on its `registration`.
+- **`no_link`** says why `links` is empty, in words for a person that go on from `No link: `:
+  `it needs the carrier circuit ID`, `it is made of the carrier circuit ID, which a vendor
+  has not`, `the system has no address`. Where the site of the link is the device's own, a
+  host name that no address takes is said so. It is `null` where there is a link, and while
+  a registered system has not got the record.
+- **`takes_external_id`** is true where a person is asked for the record's ID there: the
+  links of the system take it, `{external_id}`, or the system has no `link_template`; the
+  system shows on the kind of the record, and the record is not retired. It is false for an
+  item or a group in a registered system, whose ID is on its `registration`. `POST
+  /external-ids` takes an ID where the links say nothing of it too, as a file does.
 - **`external_id`** is the ID entered for the record, with what it is changed by.
 - **`box`** is true where a person may register the record with the system: a registered
   system that is not retired, on an item or a device group that it takes. Where it is false
@@ -1352,7 +1360,9 @@ that show on the record, by name (P-341, P-349). Every role reads it.
   `null`. The reason is `minor_item`, `member`, `not_a_device`, `other_vendor`, where the
   system is a vendor's and the record is not of that vendor, or `retired`, of the record or
   of the system. For every other system `no_box` is `null`. The same words answer `POST
-  /registrations` where there is no box.
+  /registrations` where there is no box. An `external_id` that another registration with
+  the system has, and that has not ended, is a `409` at `external_id` of `POST` and `PATCH
+  /registrations`, with the item or the group that has it as `existing`.
 
 `/external-ids` holds the IDs themselves. `POST` takes `system_hid`, `record_type`,
 `record_hid` and `external_id`, `PATCH /external-ids/{hid}` the `row_version` and another
@@ -4886,14 +4896,19 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
 - **The form of a system.** It asks the Integration, General, Linked or Registered, and
   says beneath it what each does. For one that is more than general it asks what it Shows
   on, a box for each kind of record; its Vendor; and the Link to a record, the address with
-  its placeholders, of which it names those that the kinds ticked have. For a registered
+  its placeholders, of which it names those that the kinds ticked have. Where Items or
+  Device groups is ticked it shows how each device links to its own page,
+  `https://{fqdn}/`. As a linked system is made Registered it says how many items and
+  device groups have an ID there, and that each passes to its registration when its box is
+  ticked. For a registered
   one it asks what it knows an item by, its name and address or its hardware, which any
   role but Admin sees as text. Items and Device groups are ticked as Registered is chosen.
   The Short name may be left blank on a new one. A refusal stands at its field. What the
   integration no longer asks for is not shown, and is kept.
 - **The list and the page of a system.** The list has Integration and Vendor, and Short
-  name and Shows on in the column chooser. The page shows what the form holds. Registered
-  with it, and the registrations, are on the page of a registered system alone.
+  name and Shows on in the column chooser. The page shows what the form holds, and of a
+  system with no URL and no Link to a record that it gives no link. Registered with it, and
+  the registrations, are on the page of a registered system alone.
 - **External systems of an item and of a device group.** The section has a box for each
   system that the server says takes the record, `box` of `GET /{kind}/{hid}/systems`. The
   page works out no rule of its own. Ticked, the registration is Pending, and its row says
@@ -4902,7 +4917,11 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
   system is asked to let go of it and keeps its history. Where a system has no box, the
   section says why in the server's words, once for all the systems with that reason:
   `Config Vault and NetWatch do not take it: it is a member of the stack site2-stack1`,
-  with the stack as a link.
+  with the stack as a link. Where a registration stands with such a system, as that of a
+  switch that has joined a stack, its box is there, ticked, and can only be cleared. The
+  section says `NetWatch no longer takes it`, why, and that the registration stays until a
+  person clears the box; and its row reads Pending alone. A box that somebody else has
+  ticked since the page was read is refused, and the section is read again.
 - **The rows beneath.** Each registration has its Link into the system, Its ID there, its
   status and when it was confirmed. Change opens its ID and its status beneath the row,
   with Remove as a mistake. Confirmed now makes a pending one Registered as well. There is
@@ -4910,16 +4929,20 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
 - **Links into other systems.** An item, a group, a place, a circuit, a circuit group and a
   vendor list each linked system that shows on them: its link, which opens in a new tab, or
   one for each ID a carrier gives a circuit, `Last mile, Z side`; and Its ID there, which a
-  person adds, changes and removes beneath the row. Before it has a link the row says No
-  link yet. A View-only person sees a system only where there is a link or an ID.
+  person adds, changes and removes beneath the row, where `takes_external_id` says that it
+  is of use. Where there is no link the row says what it needs, in the server's words, `No
+  link: it needs the carrier circuit ID`. A View-only person sees a system only where there
+  is a link or an ID.
 - **Where no system shows,** the page has no such section.
 - **The keyboard.** A box pressed keeps the focus, also after the question. A form that
   closes gives it back to the button of its row. Where a registration was removed with its
   row, the heading of the section takes it. What another part of the page changes, as a
-  replacement or a new segment of a circuit, is read again here by itself.
+  replacement or a new segment of a circuit, is read again here by itself. After a refusal
+  the field that was refused has the focus. Where none was, as of a version that has
+  changed, Reload has it. A button that asked first has it again.
 - **Bulk edit.** Beneath the tags are Register with and Leave, each with a box for every
   registered system, and neither where there is none. A row that a system does not take is
-  rejected in the preview, with why.
+  rejected in the preview, with the system and why.
 - **The list of device groups.** External systems, for the rows ticked, opens a panel with
   a box for each registered system and two buttons, Register with and Leave. It says how
   many groups were asked for or left, how many stood so already, and names each that was
@@ -4929,9 +4952,13 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
   is ticked from the start, with the systems beneath it, where the item has one to hand on.
   Unticked, each stays. A line says which stay with the hardware. A refusal about them, of
   an item that the same system knows already or of a day to come, is said by the box and
-  not by the field of the request. The answer says where they went.
+  not by the field of the request. The answer says where they went. Where the two items
+  have one name, the answer adds the serial number of each, or the model.
 - **Make it a stack.** The form names the registrations that go to the stack among what
   goes, and those with systems that know the hardware among what stays.
+- **Joining a stack.** Every form by which a switch joins one says, beneath its name, that
+  its registrations with the systems that take the stack stay on it until a person clears
+  them.
 - **Files.** IDs in external systems is the last kind of file that Import and Export offer.
 
 What 0.9.20 changes of what a tool reports, and of what it sees (P-333, P-334, P-336,

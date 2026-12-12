@@ -8,7 +8,7 @@
 // request does all of it, `POST /items/{hid}/replace`, or nothing: a refusal
 // is said beside its field, and nothing typed is lost.
 
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { itemName, today } from "../lib/format";
@@ -23,7 +23,7 @@ import { buildCreate, type FieldSpec, type FormValue, type FormValues, formOf } 
 import { MAJOR_ONLY, memberOffer, pickLabel, SPARES } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { inFormWords, newItemJoining, replaceWaits } from "../lib/replacing";
-import { type LeavingBody, replacedText, type SaidPart, stackOf } from "../lib/stacks";
+import { type LeavingBody, replacedText, type SaidPart, stackOf, toldApart } from "../lib/stacks";
 import { goingOn, goLabel, stayText, systemPath, wentText } from "../lib/systems";
 import { CheckField, SelectField, TextField } from "./Field";
 import { FormFields } from "./FormFields";
@@ -31,6 +31,7 @@ import { ItemPicker } from "./ItemPicker";
 import { leavingFields, WhatBecomesOfIt } from "./LeaveStack";
 import { JoinBox, joining } from "./MemberPicker";
 import { Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 
 type Item = Schemas["ItemOut"];
 
@@ -125,18 +126,8 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
   const fieldsRefused = Object.keys(refusal?.fields ?? {});
   // Where every field it was about has changed, the refusal is said no more.
   const outdated = fieldsRefused.length > 0 && fieldsRefused.every((field) => cleared.has(field));
-  const form = useRef<HTMLFormElement>(null);
-  const [refusals, setRefusals] = useState(0);
   // After a refusal the first field refused has the focus, as in the form of an item.
-  useEffect(() => {
-    if (refusals === 0 || !form.current) return;
-    const input = form.current.querySelector<HTMLElement>('[aria-invalid="true"]');
-    if (input) input.focus();
-    else
-      form.current
-        .querySelector(".field-error, .alert-error")
-        ?.scrollIntoView({ block: "nearest" });
-  }, [refusals]);
+  const [form, refusedNow] = useShownRefusal();
 
   function clear(...fields: string[]) {
     setCleared((was) => {
@@ -226,20 +217,21 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
       api.request("post", "/api/v1/items/{hid}/replace", { path: { hid: item.hid }, body }),
     );
     if (!result.ok) {
-      setRefusals((count) => count + 1);
+      refusedNow();
       return;
     }
     const made = result.value;
-    const handed = handedOverText(runsOnIt, handOver, itemName(made.new_item));
+    const [left, came] = toldApart(made.old_item, made.new_item, old?.hostname);
+    const handed = handedOverText(runsOnIt, handOver, came);
     const went = wentText(
       goes.map((system) => system.name),
       registrationsGo,
-      itemName(made.new_item),
+      came,
     );
     onReplaced([
       ...replacedText({
-        old: { text: old?.hostname ?? itemName(made.old_item), to: itemPath(made.old_item_hid) },
-        came: { text: itemName(made.new_item), to: itemPath(made.new_item_hid) },
+        old: { text: left, to: itemPath(made.old_item_hid) },
+        came: { text: came, to: itemPath(made.new_item_hid) },
         group: stack?.name ?? null,
         position: stack?.position ?? null,
         sent: body,
@@ -288,7 +280,13 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
           (chosen ? (
             <p data-testid="chosen-replacement">
               <strong>{pickLabel(chosen)}</strong> takes its place.{" "}
-              <button type="button" onClick={() => choose(null)} disabled={action.busy}>
+              <button
+                type="button"
+                onClick={() => choose(null)}
+                disabled={action.busy}
+                // It stands for the field, and takes the focus where the item is refused.
+                {...(refused.new_item_hid ? { "data-refused": "" } : {})}
+              >
                 Choose another
               </button>
             </p>

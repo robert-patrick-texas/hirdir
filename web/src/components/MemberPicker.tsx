@@ -20,7 +20,9 @@ import {
   joinStanding,
   knownByHostAlone,
   offeredPosition,
+  staysText,
 } from "../lib/stacks";
+import { REMOVED } from "../lib/systems";
 import type { SortControl } from "../lib/useSorting";
 import { CheckField, SelectField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
@@ -277,6 +279,10 @@ export function joining(item: Item, rules: readonly Rule[]): Partial<PendingMemb
     lifecycle_state: item.lifecycle_state,
     disposition: item.disposition,
     hosted_count: item.hosted_count,
+    // Those that know the node take the stack in place of its member (P-349).
+    registered: item.registrations
+      .filter((one) => one.status !== REMOVED && one.system.identifies === "node")
+      .map((one) => one.system.name),
   };
   const state = item.lifecycle_state;
   const standing = joinStanding(
@@ -333,6 +339,12 @@ export function JoinBox({ row, rules, onChange, disabled, fix }: JoinBoxProps) {
       {hostedText(has.hosted_count) && (
         <p className="note" data-testid="hosted-to-stack">
           {hostedText(has.hosted_count)}
+        </p>
+      )}
+      {/* 0.9.20: its registrations with systems that take the stack stay on it (P-349). */}
+      {staysText(has.registered) && (
+        <p className="note" data-testid="registrations-stay-on-it">
+          {staysText(has.registered)}
         </p>
       )}
       {drop && knownByHostAlone(has) && (

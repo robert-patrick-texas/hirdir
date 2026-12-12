@@ -3,7 +3,7 @@
 
 import type { ExistingRecord } from "../api/client";
 import { any, type FilterNode, isCondition } from "./filter";
-import { listed } from "./format";
+import { itemName, listed } from "./format";
 import { existingPath } from "./problems";
 import { registrationsWith } from "./systems";
 
@@ -140,6 +140,8 @@ export interface Joining {
   disposition?: string | null;
   /** 0.9.8: how many things run on it, which go to the stack it joins (P-252). */
   hosted_count?: number;
+  /** 0.9.20: the systems that take its stack from then on, of those it is registered with. */
+  registered?: readonly string[];
 }
 
 /** "1 thing", "2 things": what runs on an item, counted. */
@@ -156,6 +158,17 @@ export function hostedText(count: number | null | undefined): string {
   return count === 1
     ? "The 1 thing that runs on it will run on the stack."
     : `The ${count} things that run on it will run on the stack.`;
+}
+
+/**
+ * 0.9.20: what becomes of the registrations of a switch that joins a stack, with systems
+ * that know the node (P-349): they stay on the switch, which those systems take no more,
+ * until a person clears each box. Blank where it has none.
+ */
+export function staysText(systems: readonly string[] | undefined): string {
+  if (!systems || systems.length === 0) return "";
+  const one = systems.length === 1;
+  return `Its ${registrationsWith(systems)} ${one ? "stays" : "stay"} on it until a person clears ${one ? "it: the system takes" : "them: the systems take"} the stack in its place.`;
 }
 
 /**
@@ -429,6 +442,31 @@ export interface Replaced {
   /** What was sent of the item that left. */
   leaving?: LeavingBody | null | undefined;
   conditionLabel?: (value: string) => string;
+}
+
+/** What of an item tells it from another of the same name. */
+interface Alike {
+  name?: string | null;
+  hostname?: string | null;
+  serial_number?: string | null;
+  asset_tag?: string | null;
+  catalog?: { pid: string } | null;
+}
+
+/**
+ * 0.9.20: what the two items of a replacement are called: by their names, and where the one
+ * that came has the name of the one that left, as a switch that keeps the host name has, by
+ * the serial number as well, or the model where there is none. `renamed` is the host name
+ * the form gave the one that left.
+ */
+export function toldApart(old: Alike, came: Alike, renamed?: string | null): [string, string] {
+  const names: [string, string] = [renamed || itemName(old), itemName(came)];
+  if (names[0] !== names[1]) return names;
+  const more = (item: Alike, name: string) => {
+    const mark = item.serial_number || item.catalog?.pid;
+    return mark && mark !== name ? `${name} (${mark})` : name;
+  };
+  return [more(old, names[0]), more(came, names[1])];
 }
 
 /**
