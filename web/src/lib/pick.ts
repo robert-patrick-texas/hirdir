@@ -171,8 +171,8 @@ const MOST_WORDS = 6;
 
 /**
  * The filter that finds catalog entries by what was typed: each word is looked for in the
- * PID, the model name and the vendor's name, and every word must be found in one of them.
- * Blank text is no search.
+ * PID, the other spellings of it (P-337), the model name and the vendor's name, and every
+ * word must be found in one of them. Blank text is no search.
  */
 export function entrySearch(typed: string): FilterNode | null {
   const words = typed.trim().slice(0, LONGEST).split(/\s+/).filter(Boolean).slice(0, MOST_WORDS);
@@ -181,6 +181,7 @@ export function entrySearch(typed: string): FilterNode | null {
     ...words.map((value) =>
       any(
         { field: "pid", op: "contains", value },
+        { field: "pid_aliases", op: "contains", value },
         { field: "model_name", op: "contains", value },
         { field: "vendor", op: "contains", value },
       ),

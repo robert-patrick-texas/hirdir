@@ -28,9 +28,9 @@ function eachWordIn(typed: string, fields: readonly string[]): FilterNode | null
   );
 }
 
-/** A catalog entry by its vendor, its PID or its model name: "Cisco C9300". */
+/** A catalog entry by its vendor, its PID, another spelling of it, or its model name: "Cisco C9300". */
 export function entrySearch(typed: string): FilterNode | null {
-  return eachWordIn(typed, ["vendor", "pid", "model_name"]);
+  return eachWordIn(typed, ["vendor", "pid", "pid_aliases", "model_name"]);
 }
 
 /** A region by its name or code, or by the name of the region it is in. */

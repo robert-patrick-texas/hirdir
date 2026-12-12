@@ -3768,6 +3768,14 @@ dialog.person-dialog {
 
 /* --- 0.9.20, lane W2: circuits, the catalog, sites ------------------------------------ */
 
+/* The SNMP identifiers of a model (P-337): one to a line, and broken where a phone is
+   narrower than one, so that the facts keep to the window. */
+.facts .identifiers {
+  font-family: var(--mono);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* The box for an interface among the devices to connect (P-330): as wide as its longest
    usual name, TwentyFiveGigE1/0/1.100, the table scrolling sideways within its own box. */
 .interface-box {
