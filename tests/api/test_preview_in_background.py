@@ -258,11 +258,16 @@ def test_a_preview_in_the_background_says_what_one_in_the_request_says(
 def test_a_file_that_is_everything_its_system_reports_counts_the_same_in_the_background(
     make: Maker, client: TestClient, db
 ) -> None:
-    system = make.post("/external-systems", {"name": "Example vCenter", "kind": "other"})
+    system = make.post(
+        "/external-systems",
+        {"name": "Example vCenter", "kind": "other", "integration": "registered"},
+    )
     gone = [make.item(name=f"site2-vm-gone{number}") for number in range(3)]
     for number, item in enumerate(gone):
         body = {"system_hid": system["hid"], "item_hid": item["hid"], "external_id": f"g{number}"}
         make.post("/registrations", body)
+    # One that the file finds: where no row finds a record, a file marks nothing (P-350).
+    make.item(name="site2-vm-000")
     head = "external_id,name"
     text = csv([f"vm-{number},site2-vm-{number:03d}" for number in range(120)], head)
     me = make.get("/auth/me")

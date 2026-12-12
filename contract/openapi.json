@@ -2643,6 +2643,17 @@
             "title": "Include Drafts",
             "type": "boolean"
           },
+          "register_with": {
+            "default": [],
+            "description": "The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why (P-349).",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Register With",
+            "type": "array"
+          },
           "remove_tags": {
             "default": [],
             "items": {
@@ -2659,6 +2670,17 @@
             "description": "Columns of an import and their new values. Null clears a field.",
             "title": "Set",
             "type": "object"
+          },
+          "unregister_from": {
+            "default": [],
+            "description": "The external systems whose box is cleared, by HID.",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Unregister From",
+            "type": "array"
           }
         },
         "title": "BulkUpdate",
@@ -12964,6 +12986,14 @@
             "title": "Registrations",
             "type": "array"
           },
+          "review": {
+            "description": "Why a person should look at it (P-350). Empty where there is nothing, and for a retired group.",
+            "items": {
+              "$ref": "#/components/schemas/GroupReviewReason"
+            },
+            "title": "Review",
+            "type": "array"
+          },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
@@ -13055,6 +13085,7 @@
           "member_count",
           "made_of_item_hid",
           "hosted_count",
+          "review",
           "next_position",
           "addresses",
           "registrations",
@@ -15888,6 +15919,51 @@
         "title": "GroupRegistrationRef",
         "type": "object"
       },
+      "GroupReviewReason": {
+        "additionalProperties": false,
+        "description": "One reason a person should look at a device group (P-350). A mark: it refuses\nnothing.",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAbout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The system the reason is about."
+          },
+          "reason": {
+            "const": "not_reported",
+            "description": "`not_reported`: a system the group is registered with reports it no more.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "about"
+        ],
+        "title": "GroupReviewReason",
+        "type": "object"
+      },
+      "GroupToRegister": {
+        "additionalProperties": false,
+        "description": "A device group of a request that registers several.",
+        "properties": {
+          "hid": {
+            "maxLength": 36,
+            "title": "Hid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hid"
+        ],
+        "title": "GroupToRegister",
+        "type": "object"
+      },
       "GroupsBeneath": {
         "additionalProperties": false,
         "description": "The groups nested in a group that have the operator from it, at most 20 named.",
@@ -15914,6 +15990,51 @@
           "shown"
         ],
         "title": "GroupsBeneath",
+        "type": "object"
+      },
+      "GroupsRegistered": {
+        "additionalProperties": false,
+        "description": "What a request that registers several device groups did with each.",
+        "properties": {
+          "already": {
+            "description": "What stood so before it: not refused.",
+            "items": {
+              "$ref": "#/components/schemas/RecordLabel"
+            },
+            "title": "Already",
+            "type": "array"
+          },
+          "changed": {
+            "description": "What this request registered with a system, or took from one.",
+            "items": {
+              "$ref": "#/components/schemas/RecordLabel"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "missing": {
+            "description": "Each HID that names no device group.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/RegisterRefused"
+            },
+            "title": "Refused",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "already",
+          "refused",
+          "missing"
+        ],
+        "title": "GroupsRegistered",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -16302,7 +16423,7 @@
                 "type": "null"
               }
             ],
-            "description": "With a system: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole.",
+            "description": "With a system: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole.",
             "title": "Complete"
           },
           "created": {
@@ -16389,12 +16510,12 @@
             "type": "string"
           },
           "not_reported": {
-            "description": "How many items that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale.",
+            "description": "How many items, or device groups, that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale, or no row found a record.",
             "title": "Not Reported",
             "type": "integer"
           },
           "not_reported_first": {
-            "description": "Of a `complete` import that is not applied yet: the first ten items it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise.",
+            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/RecordLabel"
             },
@@ -16407,7 +16528,8 @@
                 "enum": [
                   "rejected",
                   "skipped",
-                  "stale"
+                  "stale",
+                  "none_found"
                 ],
                 "type": "string"
               },
@@ -16415,7 +16537,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview. Null where nothing holds it.",
+            "description": "Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name (P-350). Null where nothing holds it.",
             "title": "Not Reported Held"
           },
           "rejected": {
@@ -16495,13 +16617,26 @@
                 "type": "null"
               }
             ],
-            "description": "An import of items: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248).",
+            "description": "An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248).",
             "title": "System Hid"
           },
           "unchanged": {
             "description": "Rows that find their record as the row has it.",
             "title": "Unchanged",
             "type": "integer"
+          },
+          "unmatched": {
+            "description": "Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks (P-334).",
+            "title": "Unmatched",
+            "type": "integer"
+          },
+          "unmatched_first": {
+            "description": "The first ten of those, in the order of the file, each with what it named: before the apply and after it. Empty where every row found its record.",
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRow"
+            },
+            "title": "Unmatched First",
+            "type": "array"
           },
           "updated": {
             "description": "Rows that change a record, as the preview found.",
@@ -16522,6 +16657,8 @@
           "created",
           "updated",
           "unchanged",
+          "unmatched",
+          "unmatched_first",
           "rejected",
           "rows_done",
           "applied",
@@ -16552,7 +16689,7 @@
             "$ref": "#/components/schemas/ImportJobOut"
           },
           "not_reported_first": {
-            "description": "Of a `complete` import that is not applied yet: the first ten items it would mark `not_reported`, by label (P-248). Empty otherwise.",
+            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/RecordLabel"
             },
@@ -16566,12 +16703,21 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "unmatched_first": {
+            "description": "The first ten rows that found no record, as the job has them (P-334).",
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRow"
+            },
+            "title": "Unmatched First",
+            "type": "array"
           }
         },
         "required": [
           "job",
           "rows",
-          "not_reported_first"
+          "not_reported_first",
+          "unmatched_first"
         ],
         "title": "ImportPreview",
         "type": "object"
@@ -16587,6 +16733,7 @@
                   "create",
                   "update",
                   "unchanged",
+                  "unmatched",
                   "stale",
                   "rejected"
                 ],
@@ -16632,6 +16779,7 @@
               "create",
               "update",
               "unchanged",
+              "unmatched",
               "rejected"
             ],
             "title": "Outcome",
@@ -23877,6 +24025,7 @@
               "minor_item",
               "member",
               "not_a_device",
+              "other_vendor",
               "retired"
             ],
             "title": "Reason",
@@ -29902,6 +30051,76 @@
         "title": "RegionPatch",
         "type": "object"
       },
+      "RegisterGroups": {
+        "additionalProperties": false,
+        "description": "Device groups to register with external systems, or to take from them, at once.",
+        "properties": {
+          "groups": {
+            "description": "The groups a person ticked. One named twice counts once.",
+            "items": {
+              "$ref": "#/components/schemas/GroupToRegister"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Groups",
+            "type": "array"
+          },
+          "register_with": {
+            "default": [],
+            "description": "The systems whose box is ticked, by HID.",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Register With",
+            "type": "array"
+          },
+          "unregister_from": {
+            "default": [],
+            "description": "The systems whose box is cleared, by HID.",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Unregister From",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "RegisterGroups",
+        "type": "object"
+      },
+      "RegisterRefused": {
+        "additionalProperties": false,
+        "description": "A device group that a system shows no box on: nothing of it is changed.",
+        "properties": {
+          "detail": {
+            "description": "Why.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "hid": {
+            "title": "Hid",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it is known by: an item by its name, host name, serial number or asset tag, the first it has, and a device group by its name.",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hid",
+          "label",
+          "detail"
+        ],
+        "title": "RegisterRefused",
+        "type": "object"
+      },
       "RegistrationCreate": {
         "additionalProperties": false,
         "description": "A new registration: of one item, or of one device group.",
@@ -34459,6 +34678,28 @@
           "value"
         ],
         "title": "UnlistedAddress",
+        "type": "object"
+      },
+      "UnmatchedRow": {
+        "additionalProperties": false,
+        "description": "A row of a file in the mode `update` that found no record (P-334).",
+        "properties": {
+          "key": {
+            "description": "What the row named: a name, a host name, an ID.",
+            "title": "Key",
+            "type": "string"
+          },
+          "row": {
+            "description": "Its number in the file, from 1.",
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "key"
+        ],
+        "title": "UnmatchedRow",
         "type": "object"
       },
       "UserBrief": {
@@ -43010,6 +43251,69 @@
         ]
       }
     },
+    "/api/v1/device-groups/registrations": {
+      "post": {
+        "description": "Tick and clear the boxes of external systems on several device groups, each as its\nown page does, with an audit event for each registration (P-349). A group that a\nsystem shows no box on, or that is retired, is refused with why, and leaves the others\nas they went. One that stood so already is counted, not refused.",
+        "operationId": "register_groups_api_v1_device_groups_registrations_post",
+        "parameters": [
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterGroups"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupsRegistered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Groups",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
     "/api/v1/device-groups/retire": {
       "post": {
         "description": "Retire several device groups at once, each as its own retire route does, with an\naudit event each (P-228). One retired already is counted, not refused. A stack or a\ncluster that items run on is refused, with those items in `depends_on` (P-247).\nWith `dry_run` nothing is changed, and the answer is the same.",
@@ -44697,7 +45001,7 @@
             }
           },
           {
-            "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
+            "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
             "in": "query",
             "name": "sort",
             "required": false,
@@ -44713,7 +45017,7 @@
                   "type": "null"
                 }
               ],
-              "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
+              "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
               "title": "Sort"
             }
           },
@@ -44772,7 +45076,7 @@
     },
     "/api/v1/imports/preview": {
       "post": {
-        "description": "Work out what importing a file would do, and store that as a preview.\n\nNothing is changed. Each row comes back as `create`, `update` with the fields it\nchanges, `unchanged`, or `rejected` with the reasons. A file of more than a hundred\nrows is read and checked, stored, and answered `202` at once: the background work\npreviews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).",
+        "description": "Work out what importing a file would do, and store that as a preview.\n\nNothing is changed. Each row comes back as `create`, `update` with the fields it\nchanges, `unchanged`, `unmatched` where it finds no record in the mode `update`\n(P-334), or `rejected` with the reasons. A file of more than a hundred\nrows is read and checked, stored, and answered `202` at once: the background work\npreviews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).",
         "operationId": "preview_import_api_v1_imports_preview_post",
         "parameters": [
           {
@@ -44832,7 +45136,7 @@
             }
           },
           {
-            "description": "Left out, `upsert`, or what a JSON file says.",
+            "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334).",
             "in": "query",
             "name": "mode",
             "required": false,
@@ -44841,7 +45145,8 @@
                 {
                   "enum": [
                     "create",
-                    "upsert"
+                    "upsert",
+                    "update"
                   ],
                   "type": "string"
                 },
@@ -44849,7 +45154,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Left out, `upsert`, or what a JSON file says.",
+              "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334).",
               "title": "Mode"
             }
           },
@@ -44871,7 +45176,7 @@
             }
           },
           {
-            "description": "A file of items: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248).",
+            "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333).",
             "in": "query",
             "name": "system",
             "required": false,
@@ -44885,18 +45190,18 @@
                   "type": "null"
                 }
               ],
-              "description": "A file of items: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248).",
+              "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333).",
               "title": "System"
             }
           },
           {
-            "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole.",
+            "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole.",
             "in": "query",
             "name": "complete",
             "required": false,
             "schema": {
               "default": false,
-              "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole.",
+              "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole.",
               "title": "Complete",
               "type": "boolean"
             }
@@ -44974,7 +45279,8 @@
                     "default": "upsert",
                     "enum": [
                       "create",
-                      "upsert"
+                      "upsert",
+                      "update"
                     ],
                     "title": "Mode",
                     "type": "string"
@@ -45269,6 +45575,7 @@
                     "create",
                     "update",
                     "unchanged",
+                    "unmatched",
                     "rejected"
                   ],
                   "type": "string"
@@ -45293,6 +45600,7 @@
                     "create",
                     "update",
                     "unchanged",
+                    "unmatched",
                     "stale",
                     "rejected"
                   ],
@@ -51122,7 +51430,7 @@
         ]
       },
       "post": {
-        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.",
+        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.\n\nWith the status `pending` it is the box of the system ticked on the record. It is\nrefused with a system that is not `registered`, a `422` on `system_hid`, and where the\nsystem shows no box on the record, on `item_hid` or `group_hid`, which says why\n(P-349).",
         "operationId": "create_registration_api_v1_registrations_post",
         "parameters": [
           {
@@ -51260,7 +51568,7 @@
         ]
       },
       "patch": {
-        "description": "Change a registration. One that ends is given the status `removed`.",
+        "description": "Change a registration. One that ends is given the status `removed`, which is its\nbox cleared, and one that begins again `pending`, its box ticked: it is then not\nconfirmed yet, keeps its ID unless another has taken that, and is refused where a new\none is (P-349).",
         "operationId": "update_registration_api_v1_registrations__hid__patch",
         "parameters": [
           {

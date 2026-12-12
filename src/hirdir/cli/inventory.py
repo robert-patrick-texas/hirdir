@@ -491,6 +491,12 @@ def _hosting_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
             seen += ", not what it runs on"
         lines.append(("seen_on", seen))
     lines.append(("runs_on_it", found["hosted_count"] or None))
+    return lines + _review_lines(found)
+
+
+def _review_lines(found: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Return why an item or a device group is to be looked at (P-249, P-350)."""
+    lines: list[tuple[str, Any]] = []
     for mark in found["review"]:
         about = f": {mark['about']['label']}" if mark["about"] else ""
         lines.append(("to_review", f"{REVIEW_WORDS[mark['reason']]}{about}"))
@@ -668,6 +674,7 @@ def show_group(
         # A stack: the position a member added with none takes (P-219).
         ("next_position", found["next_position"]),
         *_system_lines(its_systems),
+        *_review_lines(found),
         ("row_version", found["row_version"]),
     ]
     for name, value in lines:
@@ -892,9 +899,27 @@ def duplicates(
 
 
 def _counts(job: dict[str, Any]) -> str:
-    return ", ".join(
-        f"{job[name]} {name}" for name in ("created", "updated", "unchanged", "rejected")
-    )
+    names = ["created", "updated", "unchanged", "rejected"]
+    if _only_there(job):
+        names.insert(3, "unmatched")
+    return ", ".join(f"{job[name]} {name}" for name in names)
+
+
+def _only_there(job: dict[str, Any]) -> bool:
+    """Say whether a job is of a file that changes only what is there, whose rows may be
+    unmatched (P-334). A bulk edit holds the same mode, and has none."""
+    return job["source"] == "file" and job["mode"] == "update"
+
+
+def _say_unmatched(preview: dict[str, Any]) -> None:
+    """Say how many rows found no record, with what the first of them named (P-334)."""
+    count, first = preview["job"]["unmatched"], preview["unmatched_first"]
+    if not count:
+        return
+    named = ", ".join(one["key"] or f"row {one['row']}" for one in first)
+    more = f" and {count - len(first)} more" if count > len(first) else ""
+    said = "row finds no record here and is" if count == 1 else "rows find no record here and are"
+    typer.echo(f"{count} {said} left out: {named}{more}", err=True)
 
 
 def _value(value: Any) -> str:
@@ -964,6 +989,7 @@ def _finish(
             typer.echo(
                 f"preview: {_counts(job)}. Nothing was changed; --apply applies it.", err=True
             )
+            _say_unmatched(preview)
             _say_not_reported(preview)
         if job["rejected"]:
             raise typer.Exit(client.EXIT_INVALID)
@@ -989,6 +1015,7 @@ HELD_WORDS = {
     "skipped": "rejected rows were left out, and a file with a row not applied marks nothing",
     "stale": "a row changed since the preview and was left out, and a file with a row not "
     "applied marks nothing",
+    "none_found": "no row finds a record here, as where a file is another system's",
 }
 
 
@@ -1003,8 +1030,8 @@ def _marked(job: dict[str, Any]) -> str:
 
 
 def _say_not_reported(preview: dict[str, Any]) -> None:
-    """Say how many items a file that is everything its system reports would mark as
-    reported no more, with the first of them (P-248)."""
+    """Say how many items, or device groups, a file that is everything its system reports
+    would mark as reported no more, with the first of them (P-248)."""
     job = preview["job"]
     if not job.get("complete"):
         return
@@ -1116,7 +1143,12 @@ def _previewed(target: Target, job: dict[str, Any], *, quiet: bool) -> dict[str,
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     rows = client.call(target, "GET", f"/imports/{job['hid']}/rows", params={"limit": FIRST_ROWS})
-    return {"job": job, "rows": rows["items"], "not_reported_first": job["not_reported_first"]}
+    return {
+        "job": job,
+        "rows": rows["items"],
+        "not_reported_first": job["not_reported_first"],
+        "unmatched_first": job["unmatched_first"],
+    }
 
 
 def _show_applied(rows: list[dict[str, Any]]) -> None:
@@ -1164,9 +1196,10 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
             client.EXIT_SERVER,
         )
     left_out = job["rejected"] if job["skip_rejected"] else 0
-    refused = job["rows_done"] - job["applied"] - job["stale"] - left_out
+    refused = job["rows_done"] - job["applied"] - job["stale"] - job["unmatched"] - left_out
     if not job["stale"] and not refused:
-        left = f", {job['rejected']} rejected and left out" if left_out else ""
+        left = f", {job['unmatched']} unmatched" if _only_there(job) else ""
+        left += f", {job['rejected']} rejected and left out" if left_out else ""
         typer.echo(
             f"applied: {job['created']} created, {job['updated']} updated, "
             f"{job['unchanged']} unchanged{left}{_marked(job)}",
@@ -1314,7 +1347,13 @@ def import_file(
     entity: Annotated[
         str | None, typer.Option(help="The records the file holds. A JSON file may say so itself.")
     ] = None,
-    mode: Annotated[str | None, typer.Option(help="upsert, or create to refuse a match.")] = None,
+    mode: Annotated[
+        str | None,
+        typer.Option(
+            help="upsert, create to refuse a match, or update to change only the records that "
+            "are there."
+        ),
+    ] = None,
     apply: Annotated[
         bool, typer.Option("--apply", help="Apply the file after the preview.")
     ] = False,
@@ -1324,8 +1363,9 @@ def import_file(
     system: Annotated[
         str | None,
         typer.Option(
-            help="A file of items: the external system it was read from, by its HID or "
-            "name, whose identifier of each row, external_id, finds its item first."
+            help="A file of items or of device groups: the external system it was read from, "
+            "by its HID or name, whose identifier of each row, external_id, finds its record "
+            "first."
         ),
     ] = None,
     complete: Annotated[
@@ -1491,12 +1531,12 @@ def export(
 @items.command("set")
 def set_(
     arguments: Annotated[
-        list[str],
+        list[str] | None,
         typer.Argument(
             help="An item, then field=value to set and field= to clear. With --filter or "
             "--all, the fields alone."
         ),
-    ],
+    ] = None,
     filter_: Filter = None,
     all_rows: Annotated[bool, typer.Option("--all", help="Every item.")] = False,
     add_tag: Annotated[
@@ -1504,6 +1544,20 @@ def set_(
     ] = None,
     remove_tag: Annotated[
         list[str] | None, typer.Option(help="A tag to take off. May be repeated.")
+    ] = None,
+    register: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="SYSTEM",
+            help="An external system to register with, by its name or HID: it is asked to "
+            "take the item. May be repeated.",
+        ),
+    ] = None,
+    unregister: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="SYSTEM", help="An external system to take the item from. May be repeated."
+        ),
     ] = None,
     apply: Annotated[
         bool, typer.Option("--apply", help="Apply a change to more than one item.")
@@ -1525,9 +1579,10 @@ def set_(
     """
     target = client.load_target(url, token)
     many = filter_ is not None or all_rows
-    named = [] if many else arguments[:1]
+    given = arguments or []
+    named = [] if many else given[:1]
     changes: dict[str, Any] = {}
-    for argument in arguments[len(named) :]:
+    for argument in given[len(named) :]:
         name, equals, value = argument.partition("=")
         if not equals or not name.strip():
             raise client.fail(f"{argument!r} is not field=value", 2)
@@ -1536,6 +1591,8 @@ def set_(
         "set": changes,
         "add_tags": add_tag or [],
         "remove_tags": remove_tag or [],
+        "register_with": [find_system(target, text)["hid"] for text in register or []],
+        "unregister_from": [find_system(target, text)["hid"] for text in unregister or []],
     }
     if many:
         body.update(
@@ -2222,6 +2279,13 @@ def _one_named(
     raise client.fail(
         f"more than one {what} answers to {text}: name the one meant by its HID",
         client.EXIT_INVALID,
+    )
+
+
+def find_system(target: Target, text: str) -> dict[str, Any]:
+    """Return the external system text names: by its HID, its name or its short name."""
+    return _one_named(
+        target, "/external-systems", "name", text, "external system", also="short_name"
     )
 
 

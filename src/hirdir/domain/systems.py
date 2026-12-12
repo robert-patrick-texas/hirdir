@@ -14,9 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import set_committed_value
 
 from hirdir import clock, ids
 from hirdir.auth.roles import Role
@@ -29,9 +28,16 @@ from hirdir.db.models import (
     Registration,
     Vendor,
 )
-from hirdir.domain import audit, choices, health, records, settings
+from hirdir.domain import audit, boxes, choices, health, records, settings
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed, NotFound
+from hirdir.domain.errors import (
+    Conflict,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    NotAllowed,
+    NotFound,
+)
 
 RECORD_TYPE = "external_system"
 REGISTRATION_TYPE = "registration"
@@ -140,7 +146,7 @@ def the_one(db: Session, text: str, field: str) -> ExternalSystem:
     """Return the system text names, or refuse a name that there is not."""
     found = find_system(db, text)
     if found is None:
-        raise Invalid(
+        raise NoSuchRecord(
             "there is no such external system", {field: f"there is no external system {text}"}
         )
     return found
@@ -390,30 +396,24 @@ def is_registered_with(system: ExternalSystem, record_type: str) -> bool:
     )
 
 
-@dataclass(frozen=True)
-class NoBox:
-    """Why a record has no box for a registered system, and the stack or the cluster that
-    the system takes in place of a member of it."""
-
-    reason: str
-    message: str
-    group: DeviceGroup | None = None
-
-
-@dataclass(frozen=True)
-class Box:
-    """Whether a record has the box by which a person registers it with a system, and
-    why not where the system is one that records are registered with."""
-
-    shows: bool
-    why_not: NoBox | None = None
-
-
 def box_of(
     db: Session, record_type: str, record: Any, found: Sequence[ExternalSystem]
-) -> dict[str, Box]:
-    """Return, for each of some systems by its HID, whether a record has its box."""
-    return {system.hid: Box(shows=False) for system in found}
+) -> dict[str, boxes.Box]:
+    """Return, for each of some systems by its HID, whether a record has its box, and why
+    not where the system is one that such records are registered with."""
+    shown = {system.hid: boxes.Box(shows=False) for system in found}
+    taking = [system for system in found if is_registered_with(system, record_type)]
+    none = boxes.none_for(db, taking, [record]) if taking else {}
+    for system in taking:
+        # One that has retired takes nothing, whatever the record is.
+        retired = system.record_status == "retired"
+        why = (
+            boxes.NoBox("retired", "this external system is retired")
+            if retired
+            else none[system.hid].get(record.hid)
+        )
+        shown[system.hid] = boxes.Box(shows=why is None, why_not=why)
+    return shown
 
 
 # --- registrations -------------------------------------------------------------------
@@ -456,8 +456,55 @@ def _checked_registration(
     return values
 
 
-def create_registration(db: Session, context: AuditContext, fields: dict[str, Any]) -> Registration:
-    """Register one item or one device group with an external system."""
+def refuse_unregistered(system: ExternalSystem, field: str) -> None:
+    """Refuse to register a record with a system that is general or linked: an item or a
+    group is registered with a `registered` system alone (P-349)."""
+    if system.integration != WITH_REGISTRATIONS:
+        raise Invalid(
+            f"nothing is registered with {system.name}",
+            {
+                field: f"{system.name} is {system.integration}: "
+                "set its integration to registered first"
+            },
+        )
+
+
+def _hold_to_box(
+    db: Session, system: ExternalSystem, holder: Item | DeviceGroup, field: str
+) -> None:
+    """Refuse a registration by a person where the system shows no box on the record
+    (P-349), saying why."""
+    none = boxes.none_for(db, [system], [holder])[system.hid].get(holder.hid)
+    if none is not None:
+        raise Invalid(f"it is not registered with {system.name}", {field: none.message})
+
+
+def _of_another(db: Session, registration: Registration) -> bool:
+    """Say whether another registration that has not ended has the ID of one that has."""
+    return registration.external_id is not None and (
+        db.scalar(
+            select(Registration.hid)
+            .where(
+                Registration.system_hid == registration.system_hid,
+                Registration.external_id == registration.external_id,
+                Registration.status != REMOVED,
+                Registration.hid != registration.hid,
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def create_registration(
+    db: Session, context: AuditContext, fields: dict[str, Any], *, by_hand: bool = False
+) -> Registration:
+    """Register one item or one device group with an external system.
+
+    `by_hand` says that a person asks for it on the record itself, which is refused where
+    the system shows no box (P-349). A row of a file, what a tool reports and what a
+    replacement hands on are not held to that.
+    """
     # Checked against the registrations there are: one to a system and a record.
     dialect.hold_other_writers(db)
     system_hid = fields.get("system_hid") or ""
@@ -484,6 +531,13 @@ def create_registration(db: Session, context: AuditContext, fields: dict[str, An
     # A retired item or group keeps its registrations (P-311).
     if records.refuses_retired(holder, what, kept=True):
         raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
+    values = _checked_registration(db, {"status": None, **fields}, None)
+    # A file brings back one that ended before the system was lowered, as an export of an
+    # inventory holds it: it registers nothing.
+    if context.via != "import" or values["status"] != REMOVED:
+        refuse_unregistered(system, "system_hid")
+    if by_hand:
+        _hold_to_box(db, system, holder, field)
     if find_registration(db, system.hid, field, holder.hid) is not None:
         raise Conflict(
             f"it is already registered with {system.name}",
@@ -492,17 +546,30 @@ def create_registration(db: Session, context: AuditContext, fields: dict[str, An
     registration = Registration(
         system_hid=system.hid,
         **{field: holder.hid},
-        **_checked_registration(db, {"status": None, **fields}, None),
+        **values,
     )
     records.created(db, context, REGISTRATION_TYPE, registration, REGISTRATION_FIELDS)
     return registration
 
 
 def update_registration(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    *,
+    by_hand: bool = False,
 ) -> Registration:
     """Change a registration: its key in the other system, its status, when it was
-    confirmed. One that ends is given the status `removed`."""
+    confirmed. One that ends is given the status `removed`.
+
+    One that begins again is the same record, not confirmed yet, with its ID unless
+    another has taken that (P-349). `by_hand` is as `create_registration` has it, and
+    holds the one that begins again: one that stands is changed, and ended, anywhere.
+    """
+    # Whether another has its ID by now is asked of the registrations there are.
+    dialect.hold_other_writers(db)
     registration = get_registration(db, hid)
     for name in ("system_hid", *HOLDERS):
         if name in fields and (fields[name] or None) != getattr(registration, name):
@@ -515,9 +582,19 @@ def update_registration(
         and "status" in fields
         and records.key(str(fields["status"] or REGISTERED)) != REMOVED
     )
-    if begins_again and get_system(db, registration.system_hid).record_status == "retired":
-        # A retired system takes no new registration, and none that begins again.
-        raise Invalid("the system is retired", {"status": "this external system is retired"})
+    if begins_again:
+        system = get_system(db, registration.system_hid)
+        if system.record_status == "retired":
+            # A retired system takes no new registration, and none that begins again.
+            raise Invalid("the system is retired", {"status": "this external system is retired"})
+        refuse_unregistered(system, "system_hid")
+        if by_hand:
+            holding = "item_hid" if registration.item_hid else "group_hid"
+            holder = db.get_one(HOLDERS[holding][0], getattr(registration, holding))
+            _hold_to_box(db, system, holder, holding)
+        fields = {"confirmed_at": None, **fields}
+        if "external_id" not in fields and _of_another(db, registration):
+            fields["external_id"] = None
     records.apply(
         db,
         context,
@@ -527,6 +604,114 @@ def update_registration(
         _checked_registration(db, fields, registration),
     )
     return registration
+
+
+# --- the box (P-341, P-349) ---
+
+
+def tick(
+    db: Session,
+    context: AuditContext,
+    system: ExternalSystem,
+    field: str,
+    holder: Item | DeviceGroup,
+) -> bool:
+    """Tick the box of a system on an item or a group: the record is `pending` until the
+    system takes it. Return whether that changed anything: one that is registered already,
+    whatever the system has said of it since, is not asked for again."""
+    known = find_registration(db, system.hid, field, holder.hid)
+    if known is None:
+        asked = {"system_hid": system.hid, field: holder.hid, "status": PENDING}
+        create_registration(db, context, asked, by_hand=True)
+    elif known.status == REMOVED:
+        asked = {"status": PENDING}
+        update_registration(db, context, known.hid, known.row_version, asked, by_hand=True)
+    else:
+        return False
+    return True
+
+
+def clear(db: Session, context: AuditContext, system_hid: str, field: str, holder_hid: str) -> bool:
+    """Clear the box of a system on an item or a group: its registration is `removed`,
+    and stays on record. Return whether that changed anything."""
+    known = find_registration(db, system_hid, field, holder_hid)
+    if known is None or known.status == REMOVED:
+        return False
+    update_registration(db, context, known.hid, known.row_version, {"status": REMOVED})
+    return True
+
+
+def asked_for(
+    db: Session, register_with: Sequence[str], unregister_from: Sequence[str]
+) -> tuple[list[ExternalSystem], list[ExternalSystem]]:
+    """Return the systems whose boxes a request ticks and clears for many, each named by
+    its HID, refusing one that is not there, one to register with that takes nothing, and
+    one that is asked for both ways."""
+    named: dict[str, list[ExternalSystem]] = {}
+    for name, hids in (("register_with", register_with), ("unregister_from", unregister_from)):
+        named[name] = []
+        for hid in dict.fromkeys(hids):
+            system = db.get(ExternalSystem, hid)
+            if system is None:
+                raise Invalid(
+                    "there is no such external system", {name: f"there is no external system {hid}"}
+                )
+            named[name].append(system)
+    for system in named["register_with"]:
+        if system.record_status == "retired":
+            raise Invalid("the system is retired", {"register_with": f"{system.name} is retired"})
+        refuse_unregistered(system, "register_with")
+        if system in named["unregister_from"]:
+            raise Invalid(
+                "a system is both to register with and to leave",
+                {"unregister_from": f"{system.name} is also among those to register with"},
+            )
+    return named["register_with"], named["unregister_from"]
+
+
+@dataclass
+class Registering:
+    """What a request that registers several device groups did with each, by its HID and
+    its name, with why for one that was refused."""
+
+    changed: list[tuple[str, str]]
+    already: list[tuple[str, str]]
+    refused: list[tuple[str, str, str]]
+    missing: list[str]
+
+
+def register_groups(
+    db: Session,
+    context: AuditContext,
+    group_hids: Sequence[str],
+    register_with: Sequence[str],
+    unregister_from: Sequence[str],
+) -> Registering:
+    """Tick and clear the boxes of some systems on several device groups, each group by
+    itself, as several are retired (P-228): one that a system shows no box on is refused,
+    with why, has nothing changed, and leaves the others as they went. Each change has an
+    event of its own."""
+    ticking, clearing = asked_for(db, register_with, unregister_from)
+    if not ticking and not clearing:
+        raise Invalid(
+            "there is nothing to change",
+            {"register_with": "name at least one system to register with or to leave"},
+        )
+    dialect.hold_other_writers(db)
+    named = list(dict.fromkeys(group_hids))
+    found = {hid: group for hid in named if (group := db.get(DeviceGroup, hid)) is not None}
+    none: dict[str, boxes.NoBox] = {}
+    for why in boxes.none_for(db, ticking, list(found.values())).values():
+        none.update(why)
+    done = Registering([], [], [], [hid for hid in named if hid not in found])
+    for hid, group in found.items():
+        if hid in none:
+            done.refused.append((hid, group.name, none[hid].message))
+            continue
+        ticked = [tick(db, context, system, "group_hid", group) for system in ticking]
+        cleared = [clear(db, context, system.hid, "group_hid", hid) for system in clearing]
+        (done.changed if any(ticked + cleared) else done.already).append((hid, group.name))
+    return done
 
 
 def of_holders(
@@ -572,42 +757,54 @@ def remove_registration(db: Session, context: AuditContext, hid: str) -> None:
 # --- what a tool reports (P-248) -------------------------------------------------------
 
 
-def registered_as(db: Session, system_hid: str, external_id: str) -> list[Registration]:
-    """Return the registrations of items with a system under an identifier: one, or none,
-    or more where a mistake gave two items one identifier."""
-    return list(
+def registered_as(db: Session, system_hid: str, field: str, external_id: str) -> list[Registration]:
+    """Return the registrations that an identifier of a system finds, of items or of
+    groups as `field` names them: the live one, or two where a mistake gave two records
+    one identifier; and only where none is live, the one that is `removed`, of a record
+    that is not retired, the latest changed where there are several (P-349)."""
+    holder = HOLDERS[field][0]
+    removed = Registration.status == REMOVED
+    found = list(
         db.scalars(
             select(Registration)
+            .join(holder, holder.hid == getattr(Registration, field))
             .where(
                 Registration.system_hid == system_hid,
-                Registration.item_hid.is_not(None),
                 Registration.external_id == external_id.strip(),
+                or_(~removed, holder.record_status != "retired"),
             )
-            .order_by(Registration.hid)
+            .order_by(
+                case((removed, 1), else_=0),
+                Registration.updated_at.desc(),
+                Registration.hid.desc(),
+            )
             .limit(2)
         )
     )
+    live = [one for one in found if one.status != REMOVED]
+    return live or found[:1]
 
 
-def of_system(db: Session, system_hid: str, item_hids: Sequence[str]) -> dict[str, Registration]:
-    """Return the registration of each of the items with a system, where it has one."""
-    if not item_hids:
+def of_system(
+    db: Session, system_hid: str, field: str, hids: Sequence[str]
+) -> dict[str, Registration]:
+    """Return the registration of each of the items, or of the groups, with a system,
+    where it has one."""
+    if not hids:
         return {}
+    column = getattr(Registration, field)
     found = db.scalars(
-        select(Registration).where(
-            Registration.system_hid == system_hid,
-            Registration.item_hid.in_(list(item_hids)),
-        )
+        select(Registration).where(Registration.system_hid == system_hid, column.in_(list(hids)))
     )
-    return {one.item_hid: one for one in found if one.item_hid}
+    return {getattr(one, field): one for one in found}
 
 
-def refuse_retired(item: Item, external_id: str) -> None:
-    """Refuse a row that a system reports for an item that is retired here (P-248): it is
+def refuse_retired(holder: Item | DeviceGroup, external_id: str) -> None:
+    """Refuse a row that a system reports for a record that is retired here (P-248): it is
     brought back first, or its registration removed so that the row makes a new record.
-    Nothing of the retired item is changed, its registration included."""
-    if item.record_status == "retired":
-        name = _item_name(item)
+    Nothing of the retired record is changed, its registration included."""
+    if holder.record_status == "retired":
+        name = holder_name(holder)
         raise Invalid(
             f"the system reports {name}, which is retired here",
             {
@@ -617,100 +814,145 @@ def refuse_retired(item: Item, external_id: str) -> None:
         )
 
 
-def reported(
-    db: Session, context: AuditContext, system_hid: str, item_hid: str, external_id: str
-) -> Registration:
-    """Record that a system reports an item now, under an identifier (P-248): its
-    registration is made where it has none, and is `registered`, with the identifier
-    and confirmed at this moment.
-
-    However the item was found, by its HID, by the identifier or by any other rule, an
-    identifier that another item is registered under, and an item the system knows under
-    another identifier, are refused on `external_id`: never a guess.
-    """
-    now = clock.now()
-    given = external_id.strip()
-    refuse_retired(db.get_one(Item, item_hid), given)
-    others = [one for one in registered_as(db, system_hid, given) if one.item_hid != item_hid]
-    if others:
-        other = db.get_one(Item, others[0].item_hid)
+def refuse_known_otherwise(known: Registration | None, field: str, external_id: str) -> None:
+    """Refuse a row whose record the system knows under another identifier than the row
+    gives. A registration that is `removed` refuses nothing (P-349)."""
+    if known is None or known.status == REMOVED:
+        return
+    if known.external_id and known.external_id != external_id:
+        what = HOLDERS[field][1]
         raise Invalid(
-            f"{_item_name(other)} is registered as {given}",
+            f"the system knows this {what} as {known.external_id}",
             {
-                "external_id": f"another item, {_item_name(other)}, is registered with the "
-                "system under this"
-            },
-        )
-    known = find_registration(db, system_hid, "item_hid", item_hid)
-    if known is not None and known.external_id and known.external_id != given:
-        raise Invalid(
-            f"the system knows this item as {known.external_id}",
-            {
-                "external_id": "the item this row finds is registered with the system as "
+                "external_id": f"the {what} this row finds is registered with the system as "
                 f"{known.external_id}"
             },
         )
+
+
+def reported(
+    db: Session,
+    context: AuditContext,
+    system_hid: str,
+    field: str,
+    holder_hid: str,
+    external_id: str,
+) -> str | None:
+    """Record that a system reports an item or a group now, under an identifier (P-248):
+    its registration is made where it has none, and is `registered`, with the identifier
+    and confirmed at this moment.
+
+    However the record was found, by its HID, by the identifier or by any other rule, an
+    identifier that another record is registered under, and a record the system knows
+    under another identifier, are refused on `external_id`: never a guess.
+
+    A registration that is `removed` is left as it is, since a person removed it, and
+    only a person registers the record again (P-349). What is returned then is the note
+    that says so, and None otherwise.
+    """
+    now = clock.now()
+    given = external_id.strip()
+    model, what = HOLDERS[field]
+    refuse_retired(db.get_one(model, holder_hid), given)
+    others = [
+        one
+        for one in registered_as(db, system_hid, field, given)
+        if getattr(one, field) != holder_hid and one.status != REMOVED
+    ]
+    if others:
+        other = holder_name(db.get_one(model, getattr(others[0], field)))
+        raise Invalid(
+            f"{other} is registered as {given}",
+            {"external_id": f"another {what}, {other}, is registered with the system under this"},
+        )
+    known = find_registration(db, system_hid, field, holder_hid)
+    refuse_known_otherwise(known, field, given)
     if known is None:
-        return create_registration(
+        create_registration(
             db,
             context,
             {
                 "system_hid": system_hid,
-                "item_hid": item_hid,
+                field: holder_hid,
                 "external_id": external_id,
                 "status": REGISTERED,
                 "confirmed_at": now,
             },
         )
-    if known.status == REGISTERED and known.external_id == given:
+    elif known.status == REMOVED:
+        return (
+            f"its registration with {get_system(db, system_hid).name} is removed, and stays so "
+            "until a person registers it again"
+        )
+    elif known.status == REGISTERED and known.external_id == given:
         # Only confirmed: nothing a person edits has changed, so the registration keeps
         # its version, and has no event of its own; the import's event counts it.
         confirm(db, known, now)
-        return known
-    return update_registration(
-        db,
-        context,
-        known.hid,
-        known.row_version,
-        {"external_id": external_id, "status": REGISTERED, "confirmed_at": now},
-    )
+    else:
+        update_registration(
+            db,
+            context,
+            known.hid,
+            known.row_version,
+            {"external_id": external_id, "status": REGISTERED, "confirmed_at": now},
+        )
+    return None
 
 
 def confirm(db: Session, registration: Registration, at: Any) -> None:
     """Move when the other system last agreed, and nothing else: no version, no moment
     of change and no event (P-248). It is how a file of the system that names the
     registration as it is says so; what changes otherwise is audited as any change."""
-    db.execute(
-        update(Registration).where(Registration.hid == registration.hid).values(confirmed_at=at)
+    records.move_quietly(db, registration, {"confirmed_at": at})
+
+
+def holder_name(holder: Item | DeviceGroup) -> str:
+    """Return what an item or a group that is registered is called."""
+    if isinstance(holder, DeviceGroup):
+        return holder.name
+    return holder.name or holder.hostname or holder.serial_number or holder.asset_tag or holder.hid
+
+
+def registered_with(db: Session, system_hid: str, field: str) -> set[str]:
+    """Return the HIDs of the items, or of the groups, that are `registered` with a system."""
+    column = getattr(Registration, field)
+    return set(
+        db.scalars(
+            select(column).where(
+                Registration.system_hid == system_hid,
+                Registration.status == REGISTERED,
+                column.is_not(None),
+            )
+        )
     )
-    set_committed_value(registration, "confirmed_at", at)
 
 
-def _item_name(item: Item) -> str:
-    return item.name or item.hostname or item.serial_number or item.asset_tag or item.hid
-
-
-def not_named(db: Session, system_hid: str, named: set[str]) -> list[tuple[Registration, Item]]:
-    """Return the items not retired that are `registered` with a system and that a file
-    of it did not name, with their registrations, by name (P-248)."""
+def not_named(
+    db: Session, system_hid: str, field: str, named: set[str]
+) -> list[tuple[Registration, Item | DeviceGroup]]:
+    """Return the items, or the groups, not retired that are `registered` with a system
+    and that a file of it did not name, with their registrations, by name (P-248)."""
+    model = HOLDERS[field][0]
     found = db.execute(
-        select(Registration, Item)
-        .join(Item, Item.hid == Registration.item_hid)
+        select(Registration, model)
+        .join(model, model.hid == getattr(Registration, field))
         .where(
             Registration.system_hid == system_hid,
             Registration.status == REGISTERED,
-            Item.record_status != "retired",
+            model.record_status != "retired",
         )
     )
-    left = [(one, item) for one, item in found if item.hid not in named]
-    return sorted(left, key=lambda pair: (records.key(_item_name(pair[1])), pair[1].hid))
+    left = [(one, holder) for one, holder in found if holder.hid not in named]
+    return sorted(left, key=lambda pair: (records.key(holder_name(pair[1])), pair[1].hid))
 
 
-def mark_not_reported(db: Session, context: AuditContext, system_hid: str, named: set[str]) -> int:
-    """Give each item registered with a system that a file of everything it reports did
-    not name the status `not_reported`, each by a change of its own (P-248). Nothing else
-    of the item changes. Return how many were marked."""
-    left = not_named(db, system_hid, named)
+def mark_not_reported(
+    db: Session, context: AuditContext, system_hid: str, field: str, named: set[str]
+) -> int:
+    """Give each item, or each group, registered with a system that a file of everything
+    it reports did not name the status `not_reported`, each by a change of its own
+    (P-248). Nothing else of the record changes. Return how many were marked."""
+    left = not_named(db, system_hid, field, named)
     for registration, _ in left:
         records.apply(db, context, REGISTRATION_TYPE, registration, None, {"status": NOT_REPORTED})
     return len(left)

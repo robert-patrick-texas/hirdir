@@ -23,7 +23,6 @@ from hirdir.db.models import (
     Circuit,
     CircuitGroup,
     DeviceGroup,
-    DeviceGroupMember,
     ExternalId,
     ExternalSystem,
     Item,
@@ -31,6 +30,7 @@ from hirdir.db.models import (
     Vendor,
 )
 from hirdir.domain import (
+    boxes,
     catalog,
     choices,
     circuit_groups,
@@ -89,7 +89,7 @@ class Shown:
     takes_external_id: bool
     external_id: ExternalId | None
     registration: Registration | None
-    box: systems.Box
+    box: boxes.Box
 
 
 def of_record(db: Session, record_type: str, hid: str) -> list[Shown]:
@@ -117,7 +117,7 @@ def of_record(db: Session, record_type: str, hid: str) -> list[Shown]:
         {**{system.hid: system for _, system in held}, **showing}.values(),
         key=lambda system: (system.name_key, system.hid),
     )
-    boxes = systems.box_of(db, record_type, record, found)
+    shown_boxes = systems.box_of(db, record_type, record, found)
     shown = []
     for system in found:
         registration = registrations.get(system.hid)
@@ -143,7 +143,7 @@ def of_record(db: Session, record_type: str, hid: str) -> list[Shown]:
                 and getattr(record, "record_status", None) != "retired",
                 external_id=own_id,
                 registration=registration,
-                box=boxes[system.hid],
+                box=shown_boxes[system.hid],
             )
         )
     return shown
@@ -167,19 +167,8 @@ class _Related:
         if isinstance(record, Item):
             entry = self.db.get(CatalogEntry, record.catalog_entry_hid or "")
             self.values["pid"] = entry.pid if entry is not None else None
-            return {entry.vendor_hid} if entry is not None else set()
-        if isinstance(record, DeviceGroup):
-            return set(
-                self.db.scalars(
-                    select(CatalogEntry.vendor_hid)
-                    .join(Item, Item.catalog_entry_hid == CatalogEntry.hid)
-                    .join(DeviceGroupMember, DeviceGroupMember.item_hid == Item.hid)
-                    .where(
-                        DeviceGroupMember.group_hid == record.hid,
-                        DeviceGroupMember.left_on.is_(None),
-                    )
-                )
-            )
+        if isinstance(record, Item | DeviceGroup):
+            return boxes.vendors_of(self.db, [record])[record.hid]
         if isinstance(record, Vendor):
             return {record.hid}
         if isinstance(record, CircuitGroup):

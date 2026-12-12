@@ -980,14 +980,21 @@ _ONE_DEVICE = (
 
 
 def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
-    """Return the field that finds a record by an external system that knows it, a
-    registration that is removed not counting, sorted by the first name."""
-    its = (held, Registration.status != systems.REMOVED)
+    """Return the fields that find a record by an external system that knows it, and by
+    the status of a registration. A registration that is removed counts only where a
+    status is named (P-350). The system is sorted by the first name."""
+    standing = Registration.status != systems.REMOVED
+    one_of = _one_of(
+        select(Registration.hid).join(
+            ExternalSystem, ExternalSystem.hid == Registration.system_hid
+        ),
+        held,
+    )
     first = (
         select(func.min(ExternalSystem.name_key))
         .select_from(Registration)
         .join(ExternalSystem, ExternalSystem.hid == Registration.system_hid)
-        .where(*its)
+        .where(held, standing)
         .correlate(model)
         .scalar_subquery()
     )
@@ -995,14 +1002,13 @@ def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
         "registration.system": Field(
             "text",
             ExternalSystem.name,
-            among=_one_of(
-                select(Registration.hid).join(
-                    ExternalSystem, ExternalSystem.hid == Registration.system_hid
-                ),
-                *its,
-            ),
+            among=one_of,
             ordered_by=first,
-        )
+            counts=standing,
+        ),
+        "registration.status": Field(
+            "choice", Registration.status, among=one_of, about="registration.system"
+        ),
     }
 
 
@@ -1112,22 +1118,22 @@ def _review_reasons() -> dict[str, ColumnElement[bool]]:
 
 
 REVIEW_REASONS: Mapping[str, ColumnElement[bool]] = _review_reasons()
-# The reasons, as a table of three rows, which a filter of `review` tests one by one.
-_REASONS: Any = union_all(
-    *(select(literal(reason).label("reason")) for reason in hosting.REASONS)
-).subquery("review_reason")
 
 
-def _among_reasons(condition: ColumnElement[bool]) -> ColumnElement[bool]:
-    """Return the test that one of the reasons an item has meets a condition."""
-    has = or_(*(and_(_REASONS.c.reason == reason, test) for reason, test in REVIEW_REASONS.items()))
-    return select(_REASONS.c.reason).where(condition, has).exists()
+def _review(reasons: Mapping[str, ColumnElement[bool]]) -> Field:
+    """Return the field of why a record is to be looked at, from each reason and the test
+    that the record has it, in the order the record lists them, which it is sorted by."""
+    # The reasons, as a table of a row to each, which a filter tests one by one.
+    table: Any = union_all(
+        *(select(literal(reason).label("reason")) for reason in reasons)
+    ).subquery("review_reason")
 
+    def among(condition: ColumnElement[bool]) -> ColumnElement[bool]:
+        has = or_(*(and_(table.c.reason == reason, test) for reason, test in reasons.items()))
+        return select(table.c.reason).where(condition, has).exists()
 
-# Sorted by its first reason, in the order the record lists them.
-_FIRST_REASON: ColumnElement[Any] = case(
-    *((test, literal(reason)) for reason, test in REVIEW_REASONS.items()), else_=None
-)
+    first = case(*((test, literal(reason)) for reason, test in reasons.items()), else_=None)
+    return Field("choice", table.c.reason, among=among, ordered_by=first)
 
 
 def _hosting_fields() -> dict[str, Field]:
@@ -1140,9 +1146,7 @@ def _hosting_fields() -> dict[str, Field]:
         "observed_host.name": Field("text", _named_item(_SEEN_ON, Item.observed_host_hid)),
         "host_differs": Field("boolean", HOST_DIFFERS),
         "hosted_count": Field("integer", HOSTED_COUNT),
-        "review": Field(
-            "choice", _REASONS.c.reason, among=_among_reasons, ordered_by=_FIRST_REASON
-        ),
+        "review": _review(REVIEW_REASONS),
     }
 
 
@@ -1558,6 +1562,21 @@ def _group_health(said: Mapping[str, Any]) -> ColumnElement[Any]:
 GROUP_HEALTH: ColumnElement[Any] = _group_health({value: value for value in health.HEALTHS})
 GROUP_HEALTH_RANK: ColumnElement[Any] = _group_health(HEALTH_RANKS)
 
+# Why a device group is to be looked at, as `hirdir.domain.groups.reviews` works it out
+# (P-350). A retired group has none.
+GROUP_REVIEW_REASONS: Mapping[str, ColumnElement[bool]] = {
+    hosting.NOT_REPORTED: and_(
+        DeviceGroup.record_status != "retired",
+        select(Registration.hid)
+        .where(
+            Registration.group_hid == DeviceGroup.hid,
+            Registration.status == systems.NOT_REPORTED,
+        )
+        .correlate(DeviceGroup)
+        .exists(),
+    ),
+}
+
 DEVICE_GROUPS = Listing(
     model=DeviceGroup,
     fields={
@@ -1595,6 +1614,7 @@ DEVICE_GROUPS = Listing(
         **_columns(DeviceGroup, "choice", "type", "record_status", "managed_as", "observed_status"),
         "expected_members": Field("integer", DeviceGroup.expected_members),
         "observed_at": Field("timestamp", DeviceGroup.observed_at),
+        "review": _review(GROUP_REVIEW_REASONS),
         # A stack answers to the serial number of any of its current members.
         "member.serial_number": Field(
             "text",

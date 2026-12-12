@@ -1044,7 +1044,9 @@ def test_the_reports_that_look_ahead_are_printed(
 
 
 def test_systems_and_registrations_are_listed(run, make: Maker, switches: list) -> None:
-    watch = make.post("/external-systems", {"name": "NetWatch", "kind": "monitoring"})
+    watch = make.post(
+        "/external-systems", {"name": "NetWatch", "kind": "monitoring", "integration": "registered"}
+    )
     make.post(
         "/registrations",
         {"system_hid": watch["hid"], "item_hid": switches[0]["hid"], "external_id": "node-1"},

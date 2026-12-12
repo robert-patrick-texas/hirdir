@@ -116,32 +116,36 @@ async def preview_import(
         Query(description="The records the file holds. A JSON file may name it instead."),
     ] = None,
     mode: Annotated[
-        Literal["create", "upsert"] | None,
-        Query(description="Left out, `upsert`, or what a JSON file says."),
+        Literal["create", "upsert", "update"] | None,
+        Query(
+            description="Left out, `upsert`, or what a JSON file says. `update` changes only "
+            "the records that are there: a row that finds none is `unmatched` (P-334)."
+        ),
     ] = None,
     file_name: Annotated[str | None, Query(max_length=255)] = None,
     system: Annotated[
         str | None,
         Query(
             max_length=200,
-            description="A file of items: the external system it was read from, by its HID "
-            "or its name. Its rows are then matched first by `external_id`, that system's "
-            "identifier of each (P-248).",
+            description="A file of items or of device groups: the external system it was read "
+            "from, by its HID or its name. Its rows are then matched first by `external_id`, "
+            "that system's identifier of each (P-248, P-333).",
         ),
     ] = None,
     complete: Annotated[
         bool,
         Query(
             description="With `system`: the file is everything that system reports, so that "
-            "each item registered with it that no row names is marked `not_reported` once "
-            "the file is applied whole."
+            "each item registered with it that no row names, or each device group for a file "
+            "of device groups, is marked `not_reported` once the file is applied whole."
         ),
     ] = False,
 ) -> r.ImportPreview:
     """Work out what importing a file would do, and store that as a preview.
 
     Nothing is changed. Each row comes back as `create`, `update` with the fields it
-    changes, `unchanged`, or `rejected` with the reasons. A file of more than a hundred
+    changes, `unchanged`, `unmatched` where it finds no record in the mode `update`
+    (P-334), or `rejected` with the reasons. A file of more than a hundred
     rows is read and checked, stored, and answered `202` at once: the background work
     previews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).
     """

@@ -3828,6 +3828,43 @@ export interface paths {
       };
     };
   };
+  "/api/v1/device-groups/registrations": {
+    /**
+     * Tick and clear the boxes of external systems on several device groups, each as its
+     * own page does, with an audit event for each registration (P-349). A group that a
+     * system shows no box on, or that is retired, is refused with why, and leaves the others
+     * as they went. One that stood so already is counted, not refused.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path?: never;
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["RegisterGroups"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["GroupsRegistered"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/device-groups/retire": {
     /**
      * Retire several device groups at once, each as its own retire route does, with an
@@ -4739,7 +4776,7 @@ export interface paths {
         query?: {
           /** Imports of files, or bulk edits. */
           source?: "file" | "bulk";
-          /** What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas. */
+          /** What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas. */
           sort?: string[] | null;
           limit?: number;
           offset?: number;
@@ -4769,7 +4806,8 @@ export interface paths {
      * Work out what importing a file would do, and store that as a preview.
      *
      * Nothing is changed. Each row comes back as `create`, `update` with the fields it
-     * changes, `unchanged`, or `rejected` with the reasons. A file of more than a hundred
+     * changes, `unchanged`, `unmatched` where it finds no record in the mode `update`
+     * (P-334), or `rejected` with the reasons. A file of more than a hundred
      * rows is read and checked, stored, and answered `202` at once: the background work
      * previews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).
      */
@@ -4778,12 +4816,12 @@ export interface paths {
         query?: {
           /** The records the file holds. A JSON file may name it instead. */
           entity?: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids" | null;
-          /** Left out, `upsert`, or what a JSON file says. */
-          mode?: "create" | "upsert" | null;
+          /** Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334). */
+          mode?: "create" | "upsert" | "update" | null;
           file_name?: string | null;
-          /** A file of items: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248). */
+          /** A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333). */
           system?: string | null;
-          /** With `system`: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole. */
+          /** With `system`: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole. */
           complete?: boolean;
         };
         path?: never;
@@ -4796,7 +4834,7 @@ export interface paths {
         content: {
           "application/json": {
             entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids";
-            mode?: "create" | "upsert";
+            mode?: "create" | "upsert" | "update";
             records: {
               [key: string]: unknown;
             }[];
@@ -4947,9 +4985,9 @@ export interface paths {
       parameters: {
         query?: {
           /** Only rows of this kind. */
-          outcome?: "create" | "update" | "unchanged" | "rejected" | null;
+          outcome?: "create" | "update" | "unchanged" | "unmatched" | "rejected" | null;
           /** Only rows the apply did this with. */
-          applied_outcome?: "create" | "update" | "unchanged" | "stale" | "rejected" | null;
+          applied_outcome?: "create" | "update" | "unchanged" | "unmatched" | "stale" | "rejected" | null;
           /** What to sort by: `row`, `key`, `outcome`, `applied_outcome`. `-` in front for descending. Repeat or separate by commas. */
           sort?: string[] | null;
           limit?: number;
@@ -7805,6 +7843,11 @@ export interface paths {
      * A stack that the system knows as one device is registered as the stack: the
      * registration is then on the stack, and each of its members says what its stack is
      * registered with.
+     *
+     * With the status `pending` it is the box of the system ticked on the record. It is
+     * refused with a system that is not `registered`, a `422` on `system_hid`, and where the
+     * system shows no box on the record, on `item_hid` or `group_hid`, which says why
+     * (P-349).
      */
     post: {
       parameters: {
@@ -7888,7 +7931,12 @@ export interface paths {
         };
       };
     };
-    /** Change a registration. One that ends is given the status `removed`. */
+    /**
+     * Change a registration. One that ends is given the status `removed`, which is its
+     * box cleared, and one that begins again `pending`, its box ticked: it is then not
+     * confirmed yet, keeps its ID unless another has taken that, and is refused where a new
+     * one is (P-349).
+     */
     patch: {
       parameters: {
         query?: never;
@@ -10345,11 +10393,15 @@ export interface components {
       hids?: string[] | null;
       include_archived?: boolean;
       include_drafts?: boolean;
+      /** The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why (P-349). */
+      register_with?: string[];
       remove_tags?: string[];
       /** Columns of an import and their new values. Null clears a field. */
       set?: {
         [key: string]: unknown;
       };
+      /** The external systems whose box is cleared, by HID. */
+      unregister_from?: string[];
     };
     /** The supply of one category. */
     CapacityCategory: {
@@ -11951,6 +12003,8 @@ export interface components {
       record_status: "draft" | "active" | "retired";
       /** The external systems the group is registered with, as one device. */
       registrations: components["schemas"]["RegistrationRef"][];
+      /** Why a person should look at it (P-350). Empty where there is nothing, and for a retired group. */
+      review: components["schemas"]["GroupReviewReason"][];
       row_version: number;
       /** For a stack: the serial number of the master that is seen, or else of the one intended, read as it is asked for. */
       serial_number: string | null;
@@ -12405,11 +12459,35 @@ export interface components {
       system: components["schemas"]["SystemRef"];
       system_hid: string;
     };
+    /**
+     * One reason a person should look at a device group (P-350). A mark: it refuses
+     * nothing.
+     */
+    GroupReviewReason: {
+      /** The system the reason is about. */
+      about: components["schemas"]["ReviewAbout"] | null;
+      /** `not_reported`: a system the group is registered with reports it no more. */
+      reason: "not_reported";
+    };
+    /** A device group of a request that registers several. */
+    GroupToRegister: {
+      hid: string;
+    };
     /** The groups nested in a group that have the operator from it, at most 20 named. */
     GroupsBeneath: {
       count: number;
       more: number;
       shown: components["schemas"]["GroupBeneath"][];
+    };
+    /** What a request that registers several device groups did with each. */
+    GroupsRegistered: {
+      /** What stood so before it: not refused. */
+      already: components["schemas"]["RecordLabel"][];
+      /** What this request registered with a system, or took from one. */
+      changed: components["schemas"]["RecordLabel"][];
+      /** Each HID that names no device group. */
+      missing: string[];
+      refused: components["schemas"]["RegisterRefused"][];
     };
     HTTPValidationError: {
       detail?: components["schemas"]["ValidationError"][];
@@ -12497,7 +12575,7 @@ export interface components {
       /** Who last asked for it to be applied. */
       applied_by: string | null;
       applied_by_name: string | null;
-      /** With a system: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole. */
+      /** With a system: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole. */
       complete: boolean | null;
       /** Rows that create a record, as the preview found. */
       created: number;
@@ -12511,12 +12589,12 @@ export interface components {
       file_sha256: string | null;
       hid: string;
       mode: "create" | "upsert" | "update";
-      /** How many items that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale. */
+      /** How many items, or device groups, that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale, or no row found a record. */
       not_reported: number;
-      /** Of a `complete` import that is not applied yet: the first ten items it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise. */
+      /** Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise. */
       not_reported_first: components["schemas"]["RecordLabel"][];
-      /** Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview. Null where nothing holds it. */
-      not_reported_held: "rejected" | "skipped" | "stale" | null;
+      /** Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name (P-350). Null where nothing holds it. */
+      not_reported_held: "rejected" | "skipped" | "stale" | "none_found" | null;
       /** Rows that cannot be applied, as the preview found. */
       rejected: number;
       row_count: number;
@@ -12532,25 +12610,31 @@ export interface components {
       /** `previewing` while the background work previews a file of more than a hundred rows, `rows_previewed` of `row_count` (P-325), and `previewed` once every row is; `queued` once an apply is asked for, until the background work takes it up, in the order asked; `applying` while that work applies it; `applied` once every row is worked, `stopped` when it stopped partway, to be resumed. `failed` is a preview that an error nobody foresaw or a role that was lost ended, with why in `failure`, or a job of a release before 0.7.0 that was not applied; neither is applied. */
       status: "previewing" | "previewed" | "queued" | "applying" | "applied" | "stopped" | "failed";
       system: components["schemas"]["SystemRef"] | null;
-      /** An import of items: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248). */
+      /** An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248). */
       system_hid: string | null;
       /** Rows that find their record as the row has it. */
       unchanged: number;
+      /** Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks (P-334). */
+      unmatched: number;
+      /** The first ten of those, in the order of the file, each with what it named: before the apply and after it. Empty where every row found its record. */
+      unmatched_first: components["schemas"]["UnmatchedRow"][];
       /** Rows that change a record, as the preview found. */
       updated: number;
     };
     /** A preview: the job with its counts, and the first of its rows. */
     ImportPreview: {
       job: components["schemas"]["ImportJobOut"];
-      /** Of a `complete` import that is not applied yet: the first ten items it would mark `not_reported`, by label (P-248). Empty otherwise. */
+      /** Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise. */
       not_reported_first: components["schemas"]["RecordLabel"][];
       /** The first hundred rows. `GET /imports/{hid}/rows` pages through all. Empty while the job is `previewing` (P-325). */
       rows: components["schemas"]["ImportRowOut"][];
+      /** The first ten rows that found no record, as the job has them (P-334). */
+      unmatched_first: components["schemas"]["UnmatchedRow"][];
     };
     /** One row of a preview: what it would do, or why it is rejected. */
     ImportRowOut: {
       /** What the apply did with the row. Blank until it is worked. */
-      applied_outcome: "create" | "update" | "unchanged" | "stale" | "rejected" | null;
+      applied_outcome: "create" | "update" | "unchanged" | "unmatched" | "stale" | "rejected" | null;
       /** Why the apply left a `stale` or `rejected` row out. */
       applied_reasons: components["schemas"]["RowReason"][];
       changes: components["schemas"]["RowChange"][];
@@ -12558,7 +12642,7 @@ export interface components {
       key: string;
       /** What else the row brings about. */
       notes: string[];
-      outcome: "create" | "update" | "unchanged" | "rejected";
+      outcome: "create" | "update" | "unchanged" | "unmatched" | "rejected";
       reasons: components["schemas"]["RowReason"][];
       /** The record the row matched, or the one it created once applied. */
       record_hid: string | null;
@@ -13782,7 +13866,7 @@ export interface components {
       /** The stack or the cluster that the system takes in place of its member. */
       group: components["schemas"]["DeviceGroupRef"] | null;
       message: string;
-      reason: "minor_item" | "member" | "not_a_device" | "retired";
+      reason: "minor_item" | "member" | "not_a_device" | "other_vendor" | "retired";
     };
     /** The items of one model that are not to be renewed and that no contract covers. */
     NotRenewedModel: {
@@ -14836,6 +14920,23 @@ export interface components {
       support_weight?: string | null;
       tags?: string[] | null;
     };
+    /** Device groups to register with external systems, or to take from them, at once. */
+    RegisterGroups: {
+      /** The groups a person ticked. One named twice counts once. */
+      groups: components["schemas"]["GroupToRegister"][];
+      /** The systems whose box is ticked, by HID. */
+      register_with?: string[];
+      /** The systems whose box is cleared, by HID. */
+      unregister_from?: string[];
+    };
+    /** A device group that a system shows no box on: nothing of it is changed. */
+    RegisterRefused: {
+      /** Why. */
+      detail: string;
+      hid: string;
+      /** What it is known by: an item by its name, host name, serial number or asset tag, the first it has, and a device group by its name. */
+      label: string;
+    };
     /** A new registration: of one item, or of one device group. */
     RegistrationCreate: {
       /** With no zone, in the application's time zone. */
@@ -15634,6 +15735,13 @@ export interface components {
       set: "street" | "shipping";
       /** What it holds, as it was typed. */
       value: string;
+    };
+    /** A row of a file in the mode `update` that found no record (P-334). */
+    UnmatchedRow: {
+      /** What the row named: a name, a host name, an ID. */
+      key: string;
+      /** Its number in the file, from 1. */
+      row: number;
     };
     /**
      * The user a contact is: who it signs in as. A retired account is shown still,

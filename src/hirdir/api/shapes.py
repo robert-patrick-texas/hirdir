@@ -53,6 +53,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import (
     addresses,
+    boxes,
     capacity,
     carrier_contacts,
     choices,
@@ -1238,6 +1239,15 @@ def item_out(db: Session, item: Item) -> shapes.ItemOut:
 # --- what runs on a host (P-246, P-249) -----------------------------------------------
 
 
+def _review_about(mark: hosting.Mark) -> shapes.ReviewAbout | None:
+    """Return the record that a reason to look at an item or a group is about."""
+    if mark.about_hid is None or mark.about_type is None:
+        return None
+    return shapes.ReviewAbout(
+        hid=mark.about_hid, record_type=mark.about_type, label=mark.about_label or mark.about_hid
+    )
+
+
 class _Hosting:
     """What a page of items runs on, was seen on, has running on it, and is to be looked
     at for, read once for the page."""
@@ -1289,16 +1299,7 @@ class _Hosting:
             "host_differs": hosting.differs(item, self.hosts),
             "hosted_count": self.counts[item.hid],
             "review": [
-                shapes.ReviewReason(
-                    reason=mark.reason,
-                    about=None
-                    if mark.about_hid is None or mark.about_type is None
-                    else shapes.ReviewAbout(
-                        hid=mark.about_hid,
-                        record_type=mark.about_type,
-                        label=mark.about_label or mark.about_hid,
-                    ),
-                )
+                shapes.ReviewReason(reason=mark.reason, about=_review_about(mark))
                 for mark in self.marks[item.hid]
             ],
         }
@@ -1377,6 +1378,7 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
         db, list({item.hid: item for item in (*masters.values(), *seen.values())}.values())
     )
     healths = groups.health_of(db, found)
+    to_review = groups.reviews(db, found)
     labels = tags.labels_of(db, groups.RECORD_TYPE, hids)
     its_addresses = _address_refs(db, "group_hid", hids)
     disagree = fields.members_disagree(db, found)
@@ -1447,6 +1449,12 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
                 else observed.hid == master.hid,
                 member_count=counts[group.hid],
                 hosted_count=hosting_counts[group.hid],
+                review=[
+                    shapes.GroupReviewReason.model_validate(
+                        {"reason": mark.reason, "about": _review_about(mark)}
+                    )
+                    for mark in to_review[group.hid]
+                ],
                 next_position=numbered[group.hid],
                 addresses=its_addresses[group.hid],
                 registrations=registered[group.hid],
@@ -1476,6 +1484,7 @@ _GROUP_SHAPED = (
     "master",
     "member_count",
     "hosted_count",
+    "review",
     "next_position",
     "addresses",
     "registrations",
@@ -1597,14 +1606,20 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
             name: getattr(job, name)
             for name in shapes.ImportJobOut.model_fields
             if not name.endswith("_by_name")
-            and name not in ("system", "not_reported_held", "not_reported_first")
+            and name not in ("system", "not_reported_held", "not_reported_first", "unmatched_first")
         },
         system=_system_ref(system) if system is not None else None,
         not_reported_held=imports.not_reported_held(job),
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
+        unmatched_first=_unmatched(db, job),
         created_by_name=maker.username if maker else None,
         applied_by_name=applier.username if applier else None,
     )
+
+
+def _unmatched(db: Session, job: ImportJob) -> list[shapes.UnmatchedRow]:
+    """Return the first rows of a job that found no record (P-334)."""
+    return [shapes.UnmatchedRow(row=row, key=key) for row, key in imports.unmatched_first(db, job)]
 
 
 def row_out(row: ImportRow) -> shapes.ImportRowOut:
@@ -1621,6 +1636,7 @@ def preview_out(db: Session, job: ImportJob) -> shapes.ImportPreview:
         job=job_out(db, job),
         rows=[row_out(row) for row in rows],
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
+        unmatched_first=_unmatched(db, job),
     )
 
 
@@ -2221,6 +2237,19 @@ def registrations_out(db: Session, found: list[Registration]) -> list[shapes.Reg
     ]
 
 
+def registered_out(done: systems.Registering) -> shapes.GroupsRegistered:
+    """Return what a request that registers several device groups did with each."""
+    return shapes.GroupsRegistered(
+        changed=_labelled(done.changed),
+        already=_labelled(done.already),
+        refused=[
+            shapes.RegisterRefused(hid=hid, label=label, detail=detail)
+            for hid, label, detail in done.refused
+        ],
+        missing=done.missing,
+    )
+
+
 def external_ids_out(db: Session, found: list[ExternalId]) -> list[shapes.ExternalIdOut]:
     """Return IDs of records in external systems, each with its system and its record."""
     held = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
@@ -2257,7 +2286,7 @@ def record_systems_out(found: list[links_out.Shown]) -> shapes.RecordSystems:
     )
 
 
-def _no_box(why: systems.NoBox) -> shapes.NoBoxOut:
+def _no_box(why: boxes.NoBox) -> shapes.NoBoxOut:
     return shapes.NoBoxOut.model_validate(
         {
             "reason": why.reason,
