@@ -57,6 +57,7 @@ record names the ones it refers to:
 33. `circuit-costs.csv`
 34. `circuit-contacts.csv`
 35. `circuit-devices.csv`
+36. `external-ids.csv`
 
 Each command shows a preview and changes nothing. Add `--apply` to load the file.
 
@@ -96,6 +97,7 @@ hirdir import examples/circuit-carriers.csv --entity circuit_carriers
 hirdir import examples/circuit-costs.csv --entity circuit_costs
 hirdir import examples/circuit-contacts.csv --entity circuit_contacts
 hirdir import examples/circuit-devices.csv --entity circuit_devices
+hirdir import examples/external-ids.csv --entity external_ids
 ```
 
 The first two files are the lists of countries and states that an address takes its
