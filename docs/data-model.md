@@ -15,7 +15,7 @@ to every interface, so it is made here first.
 | Stale edits | An update names the `row_version` it was made against. A mismatch is refused with `409`. The database makes the same check as it writes, so of two changes made against one version at the same moment only the first is applied. |
 | Removal | An item and a device group are retired, and are deleted only by an Admin, as a mistake that nothing else depends on: what belongs to the record alone goes with it, a record that another depends on is refused with what refers to it, and the audit event of the deletion holds the record as it was, what went with it and the reason, beside the events it had before, which stay (P-227, P-236). Regions, sites, locations, contacts, operators, owners, agreements, contracts, external systems, capacity lines, catalog entries, circuits and circuit groups are never deleted. All of these carry `record_status`. A membership of a group and a coverage under a contract are ended with a date. A registration is given the status `removed`, and a purchase request the status `cancelled`. An address, a contact assignment, a member of an owner, a contact of a contract, a coverage, a registration or a record of the capacity balance that was a mistake, a contact of a vendor or of a circuit, a carrier, a cost line or a device of a circuit, and a member of a circuit group, an attachment of a reference, and a network or a tag that nothing uses, is removed outright, and the audit event of the removal holds what it was. A reference is erased, with its content, when it is taken off the last record it is on or erased from all of them at once (P-160). |
 | `record_status` | `draft`, `active` or `retired`. Draft and retired records are left out of counts and default views. |
-| Dates and times | Dates are `YYYY-MM-DD`. Timestamps are stored, and travel through the API and files, as ISO 8601 in UTC. One that comes in naming no zone, in a request, a file or a filter, is in the application's time zone. A person is shown the application's time with the name of the zone, `2026-01-31 14:05:09 EST`: the `time_zone` setting, the same for everybody whatever zone they are in. |
+| Dates and times | Dates are `YYYY-MM-DD`. Timestamps are stored, and travel through the API and files, as ISO 8601 in UTC. One that comes in naming no zone, in a request, a file or a filter, is in the application's time zone. A person is shown the application's time with the name of the zone, `2026-01-31 14:05:09 EST`: the `time_zone` setting, the same for everybody whatever zone they are in. A site's own `time_zone` changes none of that: see `sites`. |
 | Money | Decimal with two places, one currency for the installation, named in settings. |
 | Decimals | Two places: money, support weight and percentages alike. In JSON a decimal is written as text, `"18000.00"`, so that nothing is lost on the way to a browser. A number is accepted on the way in. |
 | Blank | A blank text field is stored as nothing at all, and is `null` in JSON. |
@@ -32,6 +32,7 @@ where it came from.**
 |---|---|
 | Item: `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew` | its catalog entry; for the `support_weight` of a major item, then the setting `default_item_weight` |
 | Site: `support_weight` | the setting `default_site_weight`. A region and a location have their own alone, and no place passes its weight down |
+| Site: `time_zone` | the setting `time_zone`. A location has its site's, and a region has none (P-339) |
 | Circuit: `support_weight` | the setting `default_circuit_weight` |
 | Circuit: `down_mbps`, `up_mbps`, each by itself | its own `port_mbps`, the full rate of its port |
 | Circuit: `z_installed_on`, `z_activated_on`, `z_disconnected_on`, each by itself | its own A side's date of the same name, `a_installed_on`, `a_activated_on` or `a_disconnected_on`, with the source `a_side` (P-320) |
@@ -153,6 +154,7 @@ A manufacturer, a support provider, or both. A name or alias belongs to one vend
 |---|---|---|
 | `name` | text, unique | "Cisco", "Juniper", "Canonical" |
 | `aliases` | list of text | Other spellings accepted on import: "Cisco Systems". An alias holds no semicolon, which separates aliases in a file |
+| `enterprise_number` | integer, unique | its IANA Private Enterprise Number, 9 for Cisco. Blank unless given. See "How a tool recognizes a model" |
 | `notes` | text | |
 | `review_status` | choice | `reviewed`, or `unreviewed` when an import created it |
 
@@ -167,6 +169,8 @@ What is true of every item of one model. Unique on (`vendor_hid`, `pid`).
 |---|---|---|
 | `vendor_hid` | reference | required |
 | `pid` | text | required. The product ID as the vendor writes it: `C9300-48P` |
+| `pid_aliases` | list of text | other spellings of the PID that a device or a file gives: `C9300-48P-A`. Each is had by one model of the vendor. An alias holds no semicolon, which separates aliases in a file |
+| `sys_object_ids` | list of text | the SNMP object identifiers a device of the model answers with, in dotted decimal. Each is had by one model of the catalog |
 | `model_name` | text | "Catalyst 9300 48-port PoE+" |
 | `kind` | choice | `hardware`, `virtual_machine`, `virtual_context`, `container`, `software`, `service`. Left out, `hardware`. A virtual context is a virtual device context of a switch, or the like of it in a firewall. The three in the middle run on a host: see "What runs on a host" under `items`. Not changed to a kind that has no host while an item of the model names one |
 | `type` | choice | switch, router, firewall, wireless-controller, access-point, phone, server, test-equipment, power-supply, module, application, and so on |
@@ -182,6 +186,29 @@ What is true of every item of one model. Unique on (`vendor_hid`, `pid`).
 | `links` | list | addresses to reach about the model, each with its text: see "Links" |
 | `review_status` | choice | `reviewed`, or `unreviewed` when an import created it |
 | `record_status` | choice | see Conventions |
+
+**How a tool recognizes a model** (P-337, P-351). A tool that looks at a device learns a
+name for its model, and perhaps its `sysObjectID`. Three fields turn those into a model of
+the catalog.
+
+`pid_aliases` holds the other spellings of the PID. A text that names a model, in a file,
+on a purchase line or as a tool saw it, is looked for among the PIDs first, and only
+where none is it among the aliases, of the vendor where one is named. A row that finds
+its model by an alias does not rename the model. Within one vendor a text is the PID or
+an alias of one model alone, whatever the model's status, and an alias that another model
+has is refused, naming that model. Where a file once made a model of the spelling, give
+that model another PID and retire it: the spelling is then free to be an alias.
+
+`enterprise_number` names the vendor: a `sysObjectID` begins with `1.3.6.1.4.1.` and the
+number of who made the device. `sys_object_ids` then name the model. Each lies beneath
+`1.3.6.1.4.1.`, and beneath the number of its vendor where that has one; a dot in front,
+as some tools print one, is taken off. A vendor's number is refused while a model of it
+has an identifier outside that number, naming the model.
+
+**An identifier that several models answer belongs on none of them.** The models of one
+family of stackable switches may all answer the same one. One entry holds an identifier at
+most, so a tool that finds it takes it for that model. Leave such an identifier off every
+model: the tool then goes by the name of the model that the device gives.
 
 ### `items`
 
@@ -696,7 +723,7 @@ that holds what was removed.
 | Record | Fields | Rules |
 |---|---|---|
 | `regions` | `code`, `name`, `parent_region_hid`, the shipping set, `operator_hid`, `support_weight`, `links`, `notes`, `record_status` | At most sixteen deep, no cycles. `name` unique among siblings. |
-| `sites` | `code`, `name`, `region_hid`, address fields, the shipping set, `operator_hid`, `latitude`, `longitude`, `support_weight`, `links`, `notes`, `record_status` | `name` unique within its region. A site is in exactly one region. |
+| `sites` | `code`, `name`, `region_hid`, address fields, the shipping set, `operator_hid`, `latitude`, `longitude`, `time_zone`, `support_weight`, `links`, `notes`, `record_status` | `name` unique within its region. A site is in exactly one region. |
 | `locations` | `code`, `name`, `site_hid`, `parent_location_hid`, `kind`, address fields, the shipping set, `operator_hid`, `latitude`, `longitude`, `support_weight`, `links`, `notes`, `record_status` | `name` unique among siblings. A parent location is in the same site. `kind` is a value of the `location_kind` list: building, floor, room, rack, warehouse or other. |
 
 Address fields are `address1`, `address2`, `city`, `state`, `postal_code`, `country`.
@@ -765,6 +792,14 @@ in: `site_hid` is not changed, and a location is moved within its site by giving
 another parent. A site is moved by giving it another region, and a region with
 everything in it by giving it another parent. Each move is one change of one record,
 and one audit event. No record is ever beneath itself.
+
+**The time zone of a site**, `time_zone`, is the name of a zone such as
+`America/Chicago`, from the list of time zones the server knows, without regard to case
+and kept as the list spells it. `localtime` and `Factory`, which name no zone, are
+refused. Blank, the site has the application's, the setting `time_zone`, which is held to
+the same check. A location has its site's zone, and a region has none. It is for the
+tools that share a site with hirdir: hirdir itself shows everybody the application's time,
+whatever the zone of a site is (P-339, P-351).
 
 **The support weight of a place**, `support_weight`, is the work that supporting the
 network there adds by itself, beside what its devices weigh: time zones and distance, a
@@ -1264,11 +1299,12 @@ listed with its request, takes no item, by a receipt, by hand or by a file, is i
 count, and is not waited for, so a request is `received` in full once every line that
 is tracked has arrived. A line is matched to a model at any time, which makes it
 tracked, and its model is taken off, making it untracked, only while nothing has
-arrived on it. In a file of lines the part number is matched to the catalog by the
-PID, without regard to case, surrounding space or the `=` that ends the part number of
-a spare, among the models of the row's vendor where it names one and among all models
-where it does not; none, or more than one, leaves the line untracked with a note that
-says why, and a file of lines makes no catalog entry (D-186).
+arrived on it. In a file of lines the part number is matched to the catalog, without
+regard to case or surrounding space, among the models of the row's vendor where it names
+one and among all models where it does not. The PIDs are tried first, then the aliases of
+the PIDs (P-337), and only where neither has it are both tried together without the `=`
+that ends the part number of a spare. No model, or more than one, leaves the line
+untracked with a note that says why, and a file of lines makes no catalog entry (D-186).
 
 **A line's model corrected.** The model of a line is corrected at any time by an
 operator with the Inventory role. Where items have arrived on it, the correction says
@@ -1774,7 +1810,7 @@ and is refused, not rounded, when it has more.
 |---|---|---|
 | `stack_discount_pct` | 50 | applied to stack members whose model sets none |
 | `currency` | USD | label only |
-| `time_zone` | America/New_York | the application's time zone: every time is shown in it, to everybody |
+| `time_zone` | America/New_York | the application's time zone: every time is shown in it, to everybody. A zone of the list the server knows, without regard to case. A site with none of its own has it |
 | `fiscal_year_start_month` | 1 | for reports grouped by fiscal year |
 | `count_states` | Assigned, Test, Prod, Down, Pending-Removal | states that count toward the component count |
 | `weight_states` | Test, Prod, Down | states that carry support weight |
@@ -2184,11 +2220,12 @@ first rule that applies decides, and no later rule is tried:
    Then, for a row of a file that names the system it was read from and gives
    `external_id`: the item registered with that system under that identifier, where
    there is one (P-248; see `external_systems`). Where there is none, the rules below.
-2. Vendor, PID and serial number are given: the item with that triple. A row that
-   gives a serial number and `purchase_line` and no vendor or PID is of the line's
-   model, and its serial number finds the item of that model, or else the item on that
-   line with that serial number, of whatever model 0.6.0 let onto it; where that finds
-   none, the rules that follow are tried, as for any row with no model. A row of a
+2. Vendor, PID and serial number are given: the item with that triple. The model is the
+   one with that PID or, where the vendor has none, the one with that alias (P-337).
+   A row that gives a serial number and `purchase_line` and no vendor or PID is of the
+   line's model, and its serial number finds the item of that model, or else the item on
+   that line with that serial number, of whatever model 0.6.0 let onto it; where that
+   finds none, the rules that follow are tried, as for any row with no model. A row of a
    model of the kind `virtual_context` is never matched by this rule: its serial
    number names its host (P-251), and the row is matched by the rules that follow as
    a row that gives no serial number is. So is a row that gives a serial number and no

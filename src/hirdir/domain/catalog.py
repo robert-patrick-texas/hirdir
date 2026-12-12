@@ -1,10 +1,16 @@
-"""The catalog: vendors, and what is true of every item of one model."""
+"""The catalog: vendors, and what is true of every item of one model.
 
+A vendor and its models say too how a tool recognizes a model (P-337): by the enterprise
+number of the vendor, the SNMP identifiers of the model, and other spellings of its PID.
+"""
+
+import re
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
@@ -13,7 +19,7 @@ from hirdir.domain import choices, hosting, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
-VENDOR_FIELDS = ("name", "aliases", "notes", "review_status")
+VENDOR_FIELDS = ("name", "aliases", "enterprise_number", "notes", "review_status")
 KINDS = settings.CATALOG_KINDS
 REVIEW_STATUSES = ("reviewed", "unreviewed")
 DATES = ("end_of_sale", "end_of_sw_support", "end_of_hw_support", "ldos")
@@ -22,6 +28,8 @@ TEXTS = ("model_name", "description")
 ENTRY_FIELDS = (
     "vendor_hid",
     "pid",
+    "pid_aliases",
+    "sys_object_ids",
     "model_name",
     "kind",
     "type",
@@ -37,6 +45,14 @@ ENTRY_FIELDS = (
     "record_status",
 )
 RECORD_TYPE = "catalog_entry"
+# What every SNMP identifier of a model begins with, before the enterprise number of who
+# made it: `iso.org.dod.internet.private.enterprise`.
+ENTERPRISES = "1.3.6.1.4.1."
+# An identifier in dotted decimal. Each number of one is at most 32 bits long.
+_DOTTED = re.compile(r"(?:0|[1-9][0-9]{0,9})(?:\.(?:0|[1-9][0-9]{0,9}))*")
+MOST_OF_AN_ARC = 2**32 - 1
+# As large a whole number as a file takes.
+MOST_ENTERPRISE_NUMBER = 1_000_000_000
 
 
 # --- vendors -----------------------------------------------------------------------
@@ -98,11 +114,55 @@ def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) 
                 {field: f"{name} is a name of the vendor {taken.name}"},
                 Existing("vendor", taken.hid, taken.name),
             )
+    if "enterprise_number" in fields:
+        values["enterprise_number"] = _enterprise_number(db, fields["enterprise_number"], vendor)
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])
     if "review_status" in fields:
         values["review_status"] = _review_status(fields["review_status"])
     return values
+
+
+def _enterprise_number(db: Session, number: Any, vendor: Vendor | None) -> int | None:
+    """Return the enterprise number of a vendor, one that no other vendor has and that
+    every identifier of its models lies beneath (P-337, P-351)."""
+    name = "enterprise_number"
+    if number is None:
+        return None
+    if (
+        isinstance(number, bool)
+        or not isinstance(number, int)
+        or not 1 <= number <= MOST_ENTERPRISE_NUMBER
+    ):
+        raise Invalid(
+            "the enterprise number is not acceptable",
+            {name: f"a whole number from 1 to {MOST_ENTERPRISE_NUMBER:,}"},
+        )
+    # Checked against the models of the vendor, so nobody else may be changing them.
+    dialect.hold_other_writers(db)
+    taken = db.scalar(select(Vendor).where(Vendor.enterprise_number == number))
+    if taken is not None and (vendor is None or taken.hid != vendor.hid):
+        raise Conflict(
+            f"{number} is already the number of the vendor {taken.name}",
+            {name: f"{number} is the number of the vendor {taken.name}"},
+            Existing("vendor", taken.hid, taken.name),
+        )
+    if vendor is not None:
+        for entry in db.scalars(
+            select(CatalogEntry)
+            .where(CatalogEntry.vendor_hid == vendor.hid)
+            .order_by(CatalogEntry.pid_key)
+        ):
+            for identifier in entry.sys_object_ids:
+                if not identifier.startswith(f"{ENTERPRISES}{number}."):
+                    raise Invalid(
+                        "a model of the vendor has an identifier outside the number",
+                        {
+                            name: f"{entry.pid} has the SNMP identifier {identifier}, which is "
+                            f"not beneath {ENTERPRISES}{number}: correct that first"
+                        },
+                    )
+    return number
 
 
 def _review_status(value: Any) -> str:
@@ -146,16 +206,164 @@ def models_named(db: Session, text: str, vendor_hid: str | None = None) -> list[
     """Return the models that text names, of one vendor where one is given: those with it
     as their PID, or where there is none, those with it among their aliases (P-337)."""
     wanted = records.key(text)
+    return models_where(db, CatalogEntry.pid_key == wanted, vendor_hid) or models_where(
+        db, has_alias([wanted]), vendor_hid
+    )
+
+
+def has_alias(keys: Sequence[str]) -> ColumnElement[bool]:
+    """Return the test that a model has one of keys among the aliases of its PID."""
     aliases = dialect.list_values(CatalogEntry.pid_aliases).table_valued("value")
-    by_alias = select(aliases.c.value).where(dialect.folded(aliases.c.value) == wanted).exists()
-    for test in (CatalogEntry.pid_key == wanted, by_alias):
-        query = select(CatalogEntry).where(test)
-        if vendor_hid is not None:
-            query = query.where(CatalogEntry.vendor_hid == vendor_hid)
-        found = list(db.scalars(query.order_by(CatalogEntry.vendor_hid, CatalogEntry.pid_key)))
-        if found:
-            return found
-    return []
+    return select(aliases.c.value).where(dialect.folded(aliases.c.value).in_(keys)).exists()
+
+
+def models_where(
+    db: Session, test: ColumnElement[bool], vendor_hid: str | None = None
+) -> list[CatalogEntry]:
+    """Return the models that meet a test, of one vendor where one is given, in order."""
+    query = select(CatalogEntry).where(test)
+    if vendor_hid is not None:
+        query = query.where(CatalogEntry.vendor_hid == vendor_hid)
+    return list(db.scalars(query.order_by(CatalogEntry.vendor_hid, CatalogEntry.pid_key)))
+
+
+# --- how a tool recognizes a model (P-337, P-351) ---
+
+
+def _label(db: Session, entry: CatalogEntry) -> str:
+    """Return how a model is named to people: its vendor and its PID."""
+    return f"{get_vendor(db, entry.vendor_hid).name} {entry.pid}"
+
+
+def _checked_aliases(given: Any, own_key: str) -> list[str]:
+    """Return the aliases of a PID, each once, and without the PID itself."""
+    aliases: dict[str, str] = {}
+    for alias in given or []:
+        alias = records.clean(alias)
+        if alias is None or records.key(alias) == own_key:
+            continue
+        if ";" in alias:
+            raise Invalid(
+                "an alias is not acceptable",
+                {"pid_aliases": "must not hold a semicolon, which separates aliases in a file"},
+            )
+        aliases.setdefault(records.key(alias), alias)
+    return list(aliases.values())
+
+
+def _refuse_taken(
+    db: Session, field: str, text: str, vendor_hid: str, entry: CatalogEntry | None
+) -> None:
+    """Refuse a PID or an alias that another model of the vendor has, as its PID or as an
+    alias, saying which model and the way on."""
+    for taken in models_named(db, text, vendor_hid):
+        if entry is not None and taken.hid == entry.hid:
+            continue
+        label = _label(db, taken)
+        if taken.pid_key != records.key(text):
+            found = f"{text} is an alias of {label}"
+            said = f"{found}: to use it here, take it off that model first"
+        else:
+            found = f"this vendor already has the PID {taken.pid}"
+            said = (
+                "this vendor already has an entry with this PID"
+                if field == "pid"
+                else f"{text} is the PID of {label}: to use it here, give that model another "
+                "PID, and retire it"
+            )
+        raise Conflict(
+            f"{found}: {taken.hid}", {field: said}, Existing(RECORD_TYPE, taken.hid, label)
+        )
+
+
+def _checked_identifiers(given: Any) -> list[str]:
+    """Return SNMP identifiers in dotted decimal, each once. One that a tool prints with
+    a dot in front is the same without it."""
+    found: dict[str, None] = {}
+    for text in given or []:
+        identifier = (records.clean(text) or "").removeprefix(".")
+        if not identifier:
+            continue
+        if (
+            not _DOTTED.fullmatch(identifier)
+            or not identifier.startswith(ENTERPRISES)
+            or any(int(arc) > MOST_OF_AN_ARC for arc in identifier.split("."))
+        ):
+            raise Invalid(
+                "an SNMP identifier is not acceptable",
+                {
+                    "sys_object_ids": f"{identifier} is not an SNMP identifier of a model: "
+                    f"numbers joined with dots, beginning with {ENTERPRISES}"
+                },
+            )
+        found.setdefault(identifier)
+    return list(found)
+
+
+def _refuse_identifiers(
+    db: Session, identifiers: Sequence[str], vendor_hid: str, entry: CatalogEntry | None
+) -> None:
+    """Refuse an SNMP identifier that is not beneath the number of the model's vendor, or
+    that another model has, of whatever vendor."""
+    vendor = get_vendor(db, vendor_hid)
+    for identifier in identifiers:
+        beneath = f"{ENTERPRISES}{vendor.enterprise_number}"
+        if vendor.enterprise_number is not None and not identifier.startswith(f"{beneath}."):
+            raise Invalid(
+                "an SNMP identifier is not acceptable",
+                {
+                    "sys_object_ids": f"{identifier} is not beneath {beneath}, the number of "
+                    f"{vendor.name}"
+                },
+            )
+        held = dialect.list_values(CatalogEntry.sys_object_ids).table_valued("value")
+        has_it = select(held.c.value).where(held.c.value == identifier).exists()
+        for taken in models_where(db, has_it):
+            if entry is not None and taken.hid == entry.hid:
+                continue
+            label = _label(db, taken)
+            raise Conflict(
+                f"{identifier} is already an identifier of {label}",
+                {
+                    "sys_object_ids": f"{label} has {identifier}. One that several models "
+                    "answer belongs on none of them"
+                },
+                Existing(RECORD_TYPE, taken.hid, label),
+            )
+
+
+def _recognized(
+    db: Session, fields: dict[str, Any], values: dict[str, Any], entry: CatalogEntry | None
+) -> None:
+    """Check a model's PID, the other spellings of it and its SNMP identifiers against the
+    other models, whenever one of them or the vendor is given: a model that moves to
+    another vendor is held to what that one has."""
+    if not {"vendor_hid", "pid", "pid_aliases", "sys_object_ids"} & fields.keys():
+        return
+    # No constraint of the database holds an alias or an identifier, so nobody else may
+    # be giving one meanwhile.
+    dialect.hold_other_writers(db)
+
+    def final(name: str) -> Any:
+        return values.get(name, getattr(entry, name, None))
+
+    vendor_hid, moved = final("vendor_hid"), "vendor_hid" in values
+    if moved or "pid" in values:
+        _refuse_taken(db, "pid", final("pid"), vendor_hid, entry)
+    if moved or "pid" in values or "pid_aliases" in fields:
+        given = fields.get("pid_aliases", getattr(entry, "pid_aliases", None))
+        aliases = _checked_aliases(given, final("pid_key"))
+        for alias in aliases:
+            _refuse_taken(db, "pid_aliases", alias, vendor_hid, entry)
+        values["pid_aliases"] = aliases
+    if moved or "sys_object_ids" in fields:
+        given = fields.get("sys_object_ids", getattr(entry, "sys_object_ids", None))
+        identifiers = _checked_identifiers(given)
+        _refuse_identifiers(db, identifiers, vendor_hid, entry)
+        values["sys_object_ids"] = identifiers
+
+
+# --- end of how a tool recognizes a model ---
 
 
 def _amount(name: str, value: Any, highest: Decimal | None = None) -> Decimal | None:
@@ -199,23 +407,7 @@ def _checked_entry(
             raise Invalid("a catalog entry needs a PID", {"pid": "must not be blank"})
         values["pid"] = pid
         values["pid_key"] = records.key(pid)
-    if "vendor_hid" in values or "pid_key" in values:
-        vendor_hid = values.get("vendor_hid", entry.vendor_hid if entry is not None else None)
-        pid_key = values.get("pid_key", entry.pid_key if entry is not None else None)
-        taken = db.scalar(
-            select(CatalogEntry).where(
-                CatalogEntry.vendor_hid == vendor_hid, CatalogEntry.pid_key == pid_key
-            )
-        )
-        if taken is not None and (entry is None or taken.hid != entry.hid):
-            vendor = db.get(Vendor, taken.vendor_hid)
-            raise Conflict(
-                f"this vendor already has the PID {taken.pid}: {taken.hid}",
-                {"pid": "this vendor already has an entry with this PID"},
-                Existing(
-                    RECORD_TYPE, taken.hid, f"{vendor.name} {taken.pid}" if vendor else taken.pid
-                ),
-            )
+    _recognized(db, fields, values, entry)
     for name in TEXTS:
         if name in fields:
             values[name] = records.clean(fields[name])

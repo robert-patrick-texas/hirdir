@@ -35,7 +35,16 @@ from hirdir.db.models import (
     Region,
     Site,
 )
-from hirdir.domain import addresses, choices, countries, held, records, settings, tags
+from hirdir.domain import (
+    addresses,
+    choices,
+    countries,
+    held,
+    inheritance,
+    records,
+    settings,
+    tags,
+)
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
@@ -76,6 +85,7 @@ SITE_FIELDS = (
     "operator_hid",
     "latitude",
     "longitude",
+    "time_zone",
     "support_weight",
     "links",
     "notes",
@@ -663,6 +673,27 @@ def _coordinates(fields: dict[str, Any], values: dict[str, Any], record: Any | N
         )
 
 
+# --- the time zone of a site (P-339) ---
+
+
+def _time_zone(fields: dict[str, Any], values: dict[str, Any]) -> None:
+    """Take the time zone of a site, or none: it then has the application's."""
+    if "time_zone" in fields:
+        name = records.clean(fields["time_zone"])
+        values["time_zone"] = settings.checked_zone(name, "time_zone") if name is not None else None
+
+
+def zone_in_force(site: Site | None, setting: str, level: str = SITE) -> inheritance.Effective:
+    """Return the time zone in force of a site, or of a location in it: the site's own,
+    or else the application's, the setting `time_zone`."""
+    if site is None or site.time_zone is None:
+        return inheritance.Effective(setting, "setting", None)
+    return inheritance.Effective(site.time_zone, "own" if level == SITE else "site", site.hid)
+
+
+# --- end of the time zone of a site ---
+
+
 def _same_as_address(fields: dict[str, Any], values: dict[str, Any], record: Any | None) -> None:
     """Take the word that deliveries go to the street address, and hold it to its sense.
 
@@ -888,6 +919,7 @@ def _checked_site(db: Session, fields: dict[str, Any], site: Site | None) -> dic
     _same_as_address(fields, values, site)
     _operator(db, fields, values, site)
     _coordinates(fields, values, site)
+    _time_zone(fields, values)
     _status(fields, values)
     _links(fields, values)
     _support_weight(fields, values)

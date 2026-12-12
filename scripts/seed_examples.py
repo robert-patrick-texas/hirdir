@@ -79,6 +79,9 @@ VENDORS = (
     ("Northwind Fiber", [], "A fictional business partner that lends its dark fiber"),
     ("Palo Alto Networks", ["PAN"], None),
 )
+# The enterprise numbers of two of them, by which a tool tells whose an SNMP identifier is
+# (P-337): Cisco's, and the number kept for examples in documents (RFC 5612).
+ENTERPRISE_NUMBERS = {"Cisco": 9, "Example Software": 32473}
 
 # vendor, PID, model name, kind, type, function, value, weight, cost, LDoS, and the rest
 ENTRIES: tuple[tuple[Any, ...], ...] = (
@@ -93,11 +96,13 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "1",
         "1450",
         "2034-04-30",
-        # Every item of the model reaches its data sheet.
+        # Every item of the model reaches its data sheet, and a file or a device that gives
+        # its PID with the licence it came with finds it (P-337).
         {
+            "pid_aliases": ["C9300-48P-A", "C9300-48P-E"],
             "links": [
                 {"url": "https://www.example.com/catalyst-9300/datasheet.pdf", "text": "Data sheet"}
-            ]
+            ],
         },
     ),
     (
@@ -260,7 +265,8 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "2",
         "12000",
         None,
-        {},
+        # What its SNMP agent answers with, beneath the number of its maker.
+        {"sys_object_ids": ["1.3.6.1.4.1.32473.1.1"]},
     ),
     (
         "Example Cloud",
@@ -530,6 +536,8 @@ SITES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
             "ship_instructions": "Dock B, weekdays 08:00 to 15:00",
             "latitude": Decimal("40.000000"),
             "longitude": Decimal("-89.000000"),
+            # The other sites have the application's.
+            "time_zone": "America/Chicago",
             "links": [{"url": "https://intranet.example.net/sites/site-2", "text": "Site page"}],
             "tags": ["critical"],
         },
@@ -1287,7 +1295,14 @@ def build(db: Session) -> None:
     vendors = {}
     for name, aliases, notes in VENDORS:
         vendors[name] = catalog.create_vendor(
-            db, SEED, {"name": name, "aliases": aliases, "notes": notes}
+            db,
+            SEED,
+            {
+                "name": name,
+                "aliases": aliases,
+                "enterprise_number": ENTERPRISE_NUMBERS.get(name),
+                "notes": notes,
+            },
         )
     entries: dict[tuple[str, str], Any] = {}
     for vendor, pid, model, kind, type_, function, value, weight, cost, ldos, more in ENTRIES:

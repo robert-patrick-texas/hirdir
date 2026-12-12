@@ -519,6 +519,11 @@ def regions_out(db: Session, found: list[Region]) -> list[shapes.RegionOut]:
     return out
 
 
+def _zone_out(found: inheritance.Effective) -> shapes.EffectiveTimeZone:
+    """Return a time zone in force, with where it came from (P-339)."""
+    return shapes.EffectiveTimeZone.model_validate(found)
+
+
 def sites_out(db: Session, found: list[Site]) -> list[shapes.SiteOut]:
     """Return sites, each with its region, its path and its number of locations."""
     atlas = geography.Atlas(db)
@@ -528,6 +533,7 @@ def sites_out(db: Session, found: list[Site]) -> list[shapes.SiteOut]:
     locations = _live_counts(db, Location, Location.site_hid, hids)
     marks = _Labels(db, {site.operator_hid for site in found})
     figures = weights.in_force(db)
+    zone = settings.time_zone(db)
     link = geography.map_link(db)
     lists = countries.Lists.read(db)
     return [
@@ -549,7 +555,8 @@ def sites_out(db: Session, found: list[Site]) -> list[shapes.SiteOut]:
             **lists.of(site, geography.SITE),
             map_url=geography.map_url(link, site),
             effective=shapes.SiteEffective(
-                support_weight=weight_out(weights.of_site(site, figures))
+                support_weight=weight_out(weights.of_site(site, figures)),
+                time_zone=_zone_out(geography.zone_in_force(site, zone)),
             ),
             operator=marks.ref(site.operator_hid),
             region=shapes.PlaceRef(
@@ -578,6 +585,7 @@ def locations_out(db: Session, found: list[Location]) -> list[shapes.LocationOut
     planned = _live_counts(db, Item, Item.planned_location_hid, hids)
     planned_groups = _live_counts(db, DeviceGroup, DeviceGroup.planned_location_hid, hids)
     marks = _Labels(db, {location.operator_hid for location in found})
+    zone = settings.time_zone(db)
     link = geography.map_link(db)
     lists = countries.Lists.read(db)
     out = []
@@ -602,11 +610,15 @@ def locations_out(db: Session, found: list[Location]) -> list[shapes.LocationOut
                         "planned_items",
                         "planned_groups",
                         "operator",
+                        "effective",
                         "map_url",
                         *countries.NAMES,
                     ),
                 ),
                 **lists.of(location, geography.LOCATION),
+                effective=shapes.LocationEffective(
+                    time_zone=_zone_out(geography.zone_in_force(site, zone, geography.LOCATION))
+                ),
                 map_url=geography.map_url(link, location),
                 planned_items=planned[location.hid],
                 planned_groups=planned_groups[location.hid],

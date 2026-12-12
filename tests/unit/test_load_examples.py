@@ -143,7 +143,7 @@ def test_a_rejected_row_stops_the_load_there_and_a_reset_clears_what_came_before
     source = tmp_path / "examples"
     shutil.copytree(examples.folder(), source)
     vendors = source / "vendors.csv"
-    vendors.write_text(vendors.read_text() + ",Nowhere Networks,,,maybe\n")
+    vendors.write_text(vendors.read_text() + ",Nowhere Networks,,,,maybe\n")
     monkeypatch.setattr(examples, "folder", lambda: source)
     result = runner.invoke(app, ["admin", "load-examples"])
     assert result.exit_code == 1

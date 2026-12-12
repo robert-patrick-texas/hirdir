@@ -140,6 +140,9 @@ SITE_WEIGHT = Column("support_weight", "number", inherits=True)
 
 # --- end of the support weight of a place ---
 
+# The time zone of a site: blank, it has the application's (P-339).
+TIME_ZONE = Column("time_zone", limit=64, inherits=True)
+
 
 def _sources(columns: tuple[Column, ...]) -> tuple[Column, ...]:
     return tuple(
@@ -343,19 +346,18 @@ class Run:
         return vendor
 
     def entry(self, vendor_text: str, pid: str, create: bool = False) -> CatalogEntry | None:
-        """Return the catalog entry a row names by vendor and PID. With create, make it."""
+        """Return the catalog entry a row names by vendor and PID, or by an alias of its
+        PID. With create, make it."""
         vendor = self.vendor(vendor_text, create)
         if vendor is None:
             return None
         key = (vendor.hid, records.key(pid))
         known = self._entries.get(key)
         if known is None:
-            known = self.db.scalar(
-                select(CatalogEntry.hid).where(
-                    CatalogEntry.vendor_hid == vendor.hid, CatalogEntry.pid_key == key[1]
-                )
-            )
-            if known is not None:
+            # By its PID, and only where no model has that, by another spelling (P-337).
+            found = catalog.models_named(self.db, pid, vendor.hid)
+            if found:
+                known = found[0].hid
                 self._learn(self._entries, key, known)
         if known is not None:
             return self._get(CatalogEntry, known)
@@ -938,6 +940,7 @@ class Vendors(Entity):
         HID,
         Column("name"),
         Column("aliases", "list"),
+        Column("enterprise_number", "integer"),
         Column("notes", limit=LONG),
         REVIEW,
         *BOOKKEEPING,
@@ -951,7 +954,9 @@ class Vendors(Entity):
         return values.get("name") or (record.name if record is not None else "")
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("name", "aliases", "notes", "review_status"))
+        given = _plain_fields(
+            values, ("name", "aliases", "enterprise_number", "notes", "review_status")
+        )
         if given.get("aliases", _MISSING) is None:
             given["aliases"] = []
         run.renamed()
@@ -969,6 +974,7 @@ class Vendors(Entity):
                 **_kept(vendor),
                 "name": vendor.name,
                 "aliases": list(vendor.aliases),
+                "enterprise_number": vendor.enterprise_number,
                 "notes": vendor.notes,
                 "review_status": vendor.review_status,
             }
@@ -1201,13 +1207,14 @@ class Sites(_Places):
         SAME_AS_ADDRESS,
         OPERATOR,
         *COORDINATES,
+        TIME_ZONE,
         SITE_WEIGHT,
         LINKS,
         NOTES,
         STATUS,
         TAGS,
         PATH,
-        *_sources((SITE_WEIGHT,)),
+        *_sources((TIME_ZONE, SITE_WEIGHT)),
         *BOOKKEEPING,
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -1246,7 +1253,17 @@ class Sites(_Places):
         self._operator(run, values, given)
         if "support_weight" in values and not self._in_force(run, record, values):
             given["support_weight"] = values["support_weight"]
+        if "time_zone" in values and not self._same_zone(run, record, values["time_zone"]):
+            given["time_zone"] = values["time_zone"]
         return self._store(run, record, given)
+
+    @staticmethod
+    def _same_zone(run: Run, record: Any | None, name: str | None) -> bool:
+        """Say whether a row holds the very time zone a site with none of its own has in
+        force, the application's, and so says nothing new of it (D-65)."""
+        if name is None or (record is not None and record.time_zone is not None):
+            return False
+        return records.key(name) == records.key(settings.time_zone(run.db))
 
     @staticmethod
     def _in_force(run: Run, record: Any | None, values: Mapping[str, Any]) -> bool:
@@ -1270,9 +1287,11 @@ class Sites(_Places):
         labels = tags.labels_of(db, self.record_type, [site.hid for site in found])
         marks = self._labels(db, found)
         figures = weights.in_force(db)
+        setting = settings.time_zone(db)
         rows = []
         for site in found:
             weight = weights.of_site(site, figures)
+            zone = geography.zone_in_force(site, setting)
             rows.append(
                 {
                     **self._row(site, labels, atlas.site_path(site.hid)),
@@ -1281,6 +1300,9 @@ class Sites(_Places):
                     # Its own, or with values in force the one it counts at (P-155).
                     "support_weight": site.support_weight if own else weight.value,
                     "support_weight_source": weight.source,
+                    # Its own, or with values in force the one it has (P-339).
+                    "time_zone": site.time_zone if own else zone.value,
+                    "time_zone_source": zone.source,
                 }
             )
         return rows
@@ -1785,6 +1807,8 @@ class CatalogEntries(Entity):
         HID,
         Column("vendor"),
         Column("pid", limit=100),
+        Column("pid_aliases", "list", limit=100),
+        Column("sys_object_ids", "list", limit=100),
         Column("model_name"),
         Column("kind", limit=20),
         Column("type", limit=40),
@@ -1811,6 +1835,8 @@ class CatalogEntries(Entity):
     }
     _direct = (
         "pid",
+        "pid_aliases",
+        "sys_object_ids",
         "model_name",
         "kind",
         "type",
@@ -1846,6 +1872,12 @@ class CatalogEntries(Entity):
             known = model(row.get("vendor"), row.get("pid"))
             if known is not None:
                 at.setdefault(known, number)
+        for number, row in enumerate(rows, start=1):
+            # A successor is named by an alias too, and by a PID before any alias (P-337).
+            for alias in row.get("pid_aliases") or ():
+                known = model(row.get("vendor"), alias)
+                if known is not None:
+                    at.setdefault(known, number)
 
         def depth(number: int) -> int:
             """How many successors the file describes beyond this row's, one after another."""
@@ -1908,10 +1940,9 @@ class CatalogEntries(Entity):
         elif "vendor" in values:
             given["vendor_hid"] = None
         given.update(self._successor(run, record, values, vendor))
-        if given.get("tags", _MISSING) is None:
-            given["tags"] = []
-        if given.get(records.LINKS, _MISSING) is None:
-            given[records.LINKS] = []
+        for name in ("tags", records.LINKS, "pid_aliases", "sys_object_ids"):
+            if given.get(name, _MISSING) is None:
+                given[name] = []
         discount = given.get("stack_discount_pct")
         if (
             discount is not None
@@ -1924,6 +1955,9 @@ class CatalogEntries(Entity):
         run.renamed()
         if record is None:
             return catalog.create_entry(run.db, run.context, _new(given))
+        if not values.get("hid") and records.key(values.get("pid") or "") != record.pid_key:
+            # Found by an alias of its PID, and not renamed by it (P-351).
+            given.pop("pid", None)
         if new and "review_status" not in given:
             # An earlier row made this entry for a reference, to be reviewed. This row
             # describes it, so it is as reviewed as any entry a file creates.
