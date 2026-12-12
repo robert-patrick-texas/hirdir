@@ -27,7 +27,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from hirdir import __version__, clock, ids
+from hirdir import __version__, clock
 from hirdir.db import dialect
 from hirdir.db.models import (
     Address,
@@ -62,6 +62,7 @@ from hirdir.domain import (
     product,
     records,
     settings,
+    systems,
 )
 from hirdir.domain.errors import Invalid
 from hirdir.domain.nodes import Layout, Nodes
@@ -92,20 +93,7 @@ type Record = dict[str, Any]
 def audience(db: Session, text: str) -> ExternalSystem:
     """Return the system a bundle is asked for, by its HID, its name or its short name, or
     refuse one that no bundle is written for."""
-    text = text.strip()
-    named = [
-        ExternalSystem.name_key == records.key(text),
-        ExternalSystem.short_name == text.lower(),
-    ]
-    if ids.is_hid(text):
-        named.insert(0, ExternalSystem.hid == text)
-    system = next(
-        (found for one in named if (found := db.scalar(select(ExternalSystem).where(one)))), None
-    )
-    if system is None:
-        raise Invalid(
-            "there is no such system", {"audience": f"there is no external system {text}"}
-        )
+    system = systems.the_one(db, text, "audience")
     if system.record_status == "retired":
         raise Invalid("the system is retired", {"audience": f"{system.name} is retired"})
     if system.integration != "registered":
@@ -796,7 +784,7 @@ class Bundle:
         found = ended.retired_others(self.db)
         if self.system_hid is None:
             found += ended.sites_without_a_code(self.db)
-            found += ended.for_everybody(self.db, self.taken, self.devices)
+            found += ended.for_everybody(self.db, self.grouped, self.taken, self.devices)
         else:
             shared = ended.Shared(self.devices, self.groups, self.circuits)
             found += ended.for_one_system(

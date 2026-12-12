@@ -1,8 +1,7 @@
 """Helpers for the tests of the bundle: what it reads, set up, and the bundle, checked.
 
-What other rules of 0.9.20 write, the level of a system, a registration where no box
-shows, the ID of a record in a system, the port of a circuit, is set here through the
-models, so that a test says what is on record and not how it came to be.
+What a rule refuses and a bundle may still find, a registration where no box shows or a
+system that has lost its level, is set here through the models.
 """
 
 import json
@@ -18,7 +17,6 @@ from sqlalchemy.orm import Session
 
 from hirdir.db.models import (
     CircuitDevice,
-    ExternalId,
     ExternalSystem,
     Registration,
 )
@@ -86,14 +84,13 @@ class Sharing:
             for one in self.get("/left-out", audience=audience).json()["items"]
         ]
 
-    def system(self, name: str = "vakr", **fields: Any) -> str:
-        """Make an external system that items and groups are registered with."""
-        hid = self.make.post("/external-systems", {"name": name})["hid"]
-        self.set(
-            ExternalSystem,
-            hid,
-            **{"integration": "registered", "short_name": name.lower().replace(" ", "-"), **fields},
-        )
+    def system(self, name: str = "vakr", shows_on: tuple[str, ...] = (), **fields: Any) -> str:
+        """Make an external system that items and groups are registered with. `fields` are
+        what no rule would let a new one have."""
+        body = {"name": name, "integration": "registered", "shows_on": list(shows_on)}
+        hid = self.make.post("/external-systems", body)["hid"]
+        if fields:
+            self.set(ExternalSystem, hid, **fields)
         return hid
 
     def register(
@@ -108,12 +105,9 @@ class Sharing:
         return one.hid
 
     def known_as(self, system: str, record_type: str, hid: str, external_id: str) -> None:
-        self.db.add(
-            ExternalId(
-                system_hid=system, record_type=record_type, record_hid=hid, external_id=external_id
-            )
-        )
-        self.db.commit()
+        """Enter the ID a record has in a system that shows on its kind."""
+        body = {"system_hid": system, "record_type": record_type, "record_hid": hid}
+        self.make.post("/external-ids", {**body, "external_id": external_id})
 
     def set(self, model: Any, hid: str, **values: Any) -> None:
         self.db.execute(update(model).where(model.hid == hid).values(**values))

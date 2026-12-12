@@ -2170,7 +2170,7 @@ for good.
 |---|---|
 | `retired` | a record that is retired, and an item that is Released or Archived |
 | `replaced` | an item that another took the place of, from the moment the replacement is entered, and the switch a stack was made of. `replaced_by` is what came, which lists in `replaces` the HID of the item that left and of those it had replaced, the newest first |
-| `merged` | for one system: a registered switch that is a member of a stack now, with the stack in `replaced_by` |
+| `merged` | an item that is a member of a stack now, or of a cluster managed as one, with the group in `replaced_by`. With no audience it is said of every such member, also of one that never stood alone: a reader passes over an `id` it never had |
 | `deleted` | an item or a group that an Admin deleted as a mistake |
 | `not_shared` | for one system: a record whose registration was removed as a mistake, or that is no device any more, and a circuit that no longer lands on one of its devices. With no audience: a site that lost its code |
 

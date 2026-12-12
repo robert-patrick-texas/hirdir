@@ -96,18 +96,8 @@ def test_the_bundles_of_the_examples_pass_the_checker(tmp_path: Path) -> None:
     spec.loader.exec_module(examples)
     written = {}
     with examples.seeded() as db:
-        used = db.scalars(
-            select(ExternalSystem).where(
-                ExternalSystem.hid.in_(select(Registration.system_hid)),
-            )
-        ).all()
-        for system in used:
-            values = {"integration": "registered"}
-            if system.short_name is None:
-                values["short_name"] = system.name.lower().replace(" ", "-")
-            db.execute(
-                update(ExternalSystem).where(ExternalSystem.hid == system.hid).values(**values)
-            )
+        used = ExternalSystem.hid.in_(select(Registration.system_hid))
+        db.execute(update(ExternalSystem).where(used).values(integration="registered"))
         db.commit()
         for system in (None, *db.scalars(select(ExternalSystem).order_by(ExternalSystem.name))):
             if system is not None and system.integration != "registered":
@@ -134,6 +124,13 @@ def test_the_bundles_of_the_examples_pass_the_checker(tmp_path: Path) -> None:
     assert len(replaced & counted.items) == 1
     assert all(whole[name] for name in ("sites", "locations", "operators", "circuits"))
     assert all("carriers" not in circuit for circuit in whole["circuits"])
+    # The IDs a person entered in a system that is only linked are among what is shared.
+    known = {
+        (given["system"], given["id"])
+        for place in (*whole["sites"], *whole["locations"])
+        for given in place["external_ids"]
+    }
+    assert known == {("building-desk", one) for one in ("B-1042", "B-1042-1", "B-1007")}
     # And one for each system that something is registered with, with that system's alone.
     assert len(written) > 1
     for name, one in written.items():

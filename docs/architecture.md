@@ -3044,29 +3044,30 @@ D-165.
 
 **The bundle for other tools (P-352), measured while it was built for 0.9.20.** On the
 fixture of 50,000 items, of which 1,500 devices are registered with its one system, on a
-host that other work shared (a load average of 55 to 80 on 64 cores), so a quiet host is
+host that other work shared (a load average of 30 to 65 on 64 cores), so a quiet host is
 faster. The server was one process of `hirdir admin serve`, asked with `curl`:
 
 | | Whole | For one system |
 |---|--:|--:|
 | Devices, of them stacks and clusters | 31,637, 440 | 1,500, 440 |
-| Circuits; tombstones | 1,831; 3,434 | 1,556; 113 |
-| Size, and as it is sent compressed | 26.4 MB, 2.6 MB | 3.3 MB, 0.4 MB |
-| Time to the first byte | 0.2 to 0.4 s | 0.1 s |
-| Time to the last byte | 4.5 s | 0.7 s |
-| Time in the process alone, with no server | 2.8 to 3.5 s | 0.6 s |
-| What it leaves out, asked for by itself | 0.1 s | 0.6 s |
+| Circuits; tombstones | 1,831; 4,819 | 1,556; 113 |
+| Size, and as it is sent compressed | 26.7 MB, 2.6 MB | 3.3 MB, 0.4 MB |
+| Time to the first byte | 0.1 to 0.3 s | 0.1 s |
+| Time to the last byte | 3.2 s | 0.5 s |
+| Time in the process alone, with no server | 3.2 to 3.7 s | 0.4 to 0.6 s |
+| What it leaves out, asked for by itself | 0.1 s | 0.4 s |
 
-The memory of the server went from 185 MB to 229 MB over the five requests, and did not
-pass the 241 MB it had taken as it started. `make time-filters` asks for both bundles
-too: 4.5 s and 0.7 s at the median, the answer read and decoded. Nine tenths of the
+The memory of the server went from 186 MB to 232 MB over the five requests, and did not
+pass the 248 MB it had taken as it started. `make time-filters` asks for both bundles
+too: 3.4 s and 0.5 s at the median, the answer read and decoded. Nine tenths of the
 time are the devices, read 500 at a time with the location and the operator in force for
-each. Each piece is handed to the server whole: handed on a record at a time, as it was
+each. Each piece is handed to the server whole. Handed on a record at a time, as it was
 first, each went through the threads of the server by itself, and the whole bundle took
-8.8 s. On a copy of the fixture with a million more events in its audit trail, 1,000
-replacements and 300 deletions, the whole bundle took 3.9 s in the process alone, and
-the one for a system 0.8 to 1.0 s. What was deleted is found from the index of the trail, as the HIDs it
-names that are not there, and not by reading the trail.
+8.8 s where it then took 3.6 s. On a copy of the fixture with a million more events in
+its audit trail, 1,000 replacements and 300 deletions, the whole bundle took 3.9 s in
+the process alone, and the one for a system 0.8 to 1.0 s. What was deleted is found from
+the index of the trail, as the HIDs it names that are not there, and not by reading the
+trail.
 
 ## Configuration
 

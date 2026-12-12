@@ -609,8 +609,12 @@ def test_a_bundle_for_one_system_holds_what_is_registered_with_it_and_what_that_
     site, room = place(make, "S2")
     _, far = place(make, "S3")
     place(make, "S4")
-    vakr, vault = share.system(), share.system("Config Vault")
-    share.system("dashboard", integration="linked")
+    vakr = share.system(shows_on=("sites",))
+    vault = share.system("Config Vault", ("sites",))
+    building = share.make.post(
+        "/external-systems",
+        {"name": "Building Desk", "integration": "linked", "shows_on": ["sites", "locations"]},
+    )["hid"]
     polled = make.item(name="polled", location_hid=room["hid"], operator_hid=operator["hid"])
     cleared = make.item(name="cleared")
     half = make.item(name="half of a pair")
@@ -627,6 +631,8 @@ def test_a_bundle_for_one_system_holds_what_is_registered_with_it_and_what_that_
     share.register(vakr, domain, "vakr-3")
     share.known_as(vakr, "site", site["hid"], "vakr-site-2")
     share.known_as(vault, "site", site["hid"], "vault-site-2")
+    share.known_as(building, "site", site["hid"], "B-1042")
+    share.known_as(building, "location", room["hid"], "B-1042-1")
     share.circuit(
         "between",
         (polled, "a", "Gi0/0/1"),
@@ -666,13 +672,19 @@ def test_a_bundle_for_one_system_holds_what_is_registered_with_it_and_what_that_
     assert [one["label"] for one in found["operators"]] == ["NET1"]
     assert share.left_out("vakr") == []
 
-    # And for everybody, each system's: a system that only links has no short name here.
+    # And for everybody, each system's, with the IDs of a system that is only linked.
     whole = share.bundle()
     assert [one["system"] for one in by_name(whole["devices"])["polled"]["registrations"]] == [
         "config-vault",
         "vakr",
     ]
-    assert len(by_name(whole["sites"])["S2"]["external_ids"]) == 2
+    assert by_name(whole["sites"])["S2"]["external_ids"] == [
+        {"system": "building-desk", "id": "B-1042"},
+        {"system": "config-vault", "id": "vault-site-2"},
+        {"system": "vakr", "id": "vakr-site-2"},
+    ]
+    its_places = {one["id"]: one["external_ids"] for one in whole["locations"]}
+    assert its_places[room["hid"]] == [{"system": "building-desk", "id": "B-1042-1"}]
     # What one system is told of is never a device that everybody is not told of.
     assert set(devices) <= set(by_name(whole["devices"]))
 
@@ -814,8 +826,9 @@ def test_a_switch_that_was_replaced_and_is_now_in_a_stack_is_still_replaced(
     share.move(old, "Prod", expected_online=True)
     make.add(make.stack("stack-1", [make.item(name="master")]), [{"item_hid": old["hid"]}])
     share.register(vakr, old)
+    # And not merged: what took its place is what a reader moves its history to.
     for audience in (None, "vakr"):
-        assert ends(share.bundle(audience)) == {old["hid"]: ("replaced", new["hid"])}
+        assert ends(share.bundle(audience))[old["hid"]] == ("replaced", new["hid"])
 
 
 def test_two_items_that_took_each_others_place_end_the_line(share: Sharing, make: Maker) -> None:
@@ -864,11 +877,13 @@ def test_a_member_replaced_in_a_stack_replaces_no_device(
     assert set(devices) == {"stack-1", "st-01"}
     assert "replaces" not in devices["stack-1"]
     assert new["hid"] in {one["id"] for one in found["device_groups"][0]["members"]}
-    assert ends(found) == {}
+    # Its members are parts of it, and the one that left is not.
+    parts = {one["hid"]: ("merged", stack["hid"]) for one in (members[1], new)}
+    assert ends(found) == parts
     share.make.post(
         f"/items/{members[0]['hid']}/retire", {"row_version": share.version(members[0])}, 200
     )
-    assert ends(share.bundle()) == {members[0]["hid"]: ("retired", None)}
+    assert ends(share.bundle()) == {members[0]["hid"]: ("retired", None), **parts}
     assert devices["stack-1"]["id"] == stack["hid"]
 
 
@@ -910,17 +925,45 @@ def test_a_stack_takes_the_place_of_the_switch_it_was_made_of(share: Sharing, ma
         assert found["devices"][0]["replaces"] == [switch["hid"], before["hid"]]
 
 
-def test_a_registered_switch_that_joined_a_stack_is_merged_into_it(
-    share: Sharing, make: Maker
-) -> None:
+def test_a_switch_that_joined_a_stack_is_merged_into_it(share: Sharing, make: Maker) -> None:
+    """For everybody as for a system: without a word it would only go missing, which ends
+    nothing for a reader."""
     vakr = share.system()
-    switch = make.item(name="sw-1")
-    stack = make.stack("stack-1", [make.item(name="master")])
+    switch, half, other, apart = (make.item(name=name) for name in ("sw-1", "a", "b", "c"))
+    master = make.item(name="master")
+    stack = make.stack("stack-1", [master])
+    cluster = make.group("pair", "cluster", [(half, "active")], managed_as="one")
+    split = make.group("split", "cluster", [(other, "active")], managed_as="members")
+    draft = make.stack("planned", [apart], record_status="draft")
     share.register(vakr, switch, "v-1")
     assert [one["name"] for one in share.bundle("vakr")["devices"]] == ["sw-1"]
     make.add(stack, [{"item_hid": switch["hid"]}])
-    found = share.bundle("vakr")
-    assert (found["devices"], ends(found)) == ([], {switch["hid"]: ("merged", stack["hid"])})
+    mine = share.bundle("vakr")
+    assert (mine["devices"], ends(mine)) == ([], {switch["hid"]: ("merged", stack["hid"])})
+    whole = share.bundle()
+    assert ends(whole) == {
+        master["hid"]: ("merged", stack["hid"]),
+        switch["hid"]: ("merged", stack["hid"]),
+        half["hid"]: ("merged", cluster["hid"]),
+    }
+    # It ended as it joined, and not when its record was changed last.
+    (joined,) = [one for one in make.members(stack) if one["item_hid"] == switch["hid"]]
+    at = {one["id"]: one["retired_at"] for one in whole["tombstones"]}
+    assert at[switch["hid"]] == joined["created_at"]
+    # A member of a cluster managed as its members, or of a draft stack, is a device.
+    assert {one["id"] for one in whole["devices"]} == {
+        one["hid"] for one in (stack, cluster, other, apart)
+    }
+    assert {split["hid"], draft["hid"]}.isdisjoint(one["id"] for one in whole["devices"])
+    # Out of the stack again, it is a device and has not ended.
+    member = make.get(f"/device-groups/{stack['hid']}/members")["items"][-1]
+    make.patch(
+        f"/device-groups/{stack['hid']}/members/{member['hid']}",
+        {"row_version": member["row_version"], "left_on": member["joined_on"]},
+    )
+    again = share.bundle()
+    assert switch["hid"] in {one["id"] for one in again["devices"]}
+    assert switch["hid"] not in ends(again)
 
 
 # --- what has ended --------------------------------------------------------------------

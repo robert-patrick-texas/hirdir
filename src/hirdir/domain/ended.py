@@ -250,7 +250,9 @@ def sites_without_a_code(db: Session) -> list[Tombstone]:
     return [Tombstone("site", hid, at, NOT_SHARED) for hid, at in lost.items()]
 
 
-def for_everybody(db: Session, taken: dict[str, Taken], devices: Nodes) -> list[Tombstone]:
+def for_everybody(
+    db: Session, grouped: Layout, taken: dict[str, Taken], devices: Nodes
+) -> list[Tombstone]:
     """Return every item and group that has ended, for a bundle that everybody reads."""
     found = [
         Tombstone(DEVICE, old, one.at, REPLACED, one.by)
@@ -261,6 +263,7 @@ def for_everybody(db: Session, taken: dict[str, Taken], devices: Nodes) -> list[
     found += [
         Tombstone(DEVICE, hid, at, RETIRED) for hid, at in gone.items.items() if hid not in taken
     ]
+    found += _merged(db, grouped, set(grouped.part_of) - set(taken) - set(gone.items))
     for hid, at in gone.groups.items():
         found += _of_group(hid, hid in gone.one_device, at, RETIRED)
     for event in _deletions(db, items.RECORD_TYPE, Item):
@@ -270,6 +273,24 @@ def for_everybody(db: Session, taken: dict[str, Taken], devices: Nodes) -> list[
         one_device = _was(event, "type") in (STACK, CLUSTER)
         found += _of_group(event.record_hid, one_device, event.at, DELETED)
     return found
+
+
+def _merged(db: Session, grouped: Layout, hids: Collection[str]) -> list[Tombstone]:
+    """Return, of some items, those that are parts of a stack or of a cluster managed as
+    one, each with the group that took it in and since when. One that was never a device
+    is among them: a reader passes over a key it never had."""
+    return [
+        Tombstone(DEVICE, item_hid, at, MERGED, group_hid)
+        for piece in pieces(hids)
+        for item_hid, group_hid, at in db.execute(
+            select(
+                DeviceGroupMember.item_hid,
+                DeviceGroupMember.group_hid,
+                DeviceGroupMember.created_at,
+            ).where(DeviceGroupMember.item_hid.in_(piece), DeviceGroupMember.left_on.is_(None))
+        )
+        if grouped.part_of.get(item_hid) == group_hid
+    ]
 
 
 def _of_group(hid: str, one_device: bool, at: datetime, reason: str) -> list[Tombstone]:
@@ -382,18 +403,7 @@ def _items_of_one(
     rest = {hid for hid in hids if hid not in devices and hid not in replaced}
     found += [Tombstone(DEVICE, hid, gone.items[hid], RETIRED) for hid in rest & set(gone.items)]
     rest -= set(gone.items)
-    for piece in pieces(rest & set(grouped.part_of)):
-        found += [
-            Tombstone(DEVICE, item_hid, at, MERGED, group_hid)
-            for item_hid, group_hid, at in db.execute(
-                select(
-                    DeviceGroupMember.item_hid,
-                    DeviceGroupMember.group_hid,
-                    DeviceGroupMember.created_at,
-                ).where(DeviceGroupMember.item_hid.in_(piece), DeviceGroupMember.left_on.is_(None))
-            )
-            if grouped.part_of[item_hid] == group_hid
-        ]
+    found += _merged(db, grouped, rest & set(grouped.part_of))
     for piece in pieces(rest - set(grouped.part_of)):
         # A part of another item, a draft, and one whose registration was a mistake.
         found += [
