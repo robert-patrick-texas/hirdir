@@ -12196,7 +12196,7 @@ export interface components {
       group_registrations: components["schemas"]["GroupRegistrationRef"][];
       /** Its current memberships of groups. */
       groups: components["schemas"]["MembershipRef"][];
-      /** The serial number or the model that was seen is not the record's. A blank on either side is no difference. Null where nothing was seen, where the item is retired or has left the team's hands, and for a virtual context. */
+      /** The serial number or the model that was seen is not the record's. A blank on either side is no difference, and neither is the item that took its place, where the replacement is recorded. Null where nothing was seen, where the item is retired or has left the team's hands, and for a virtual context. */
       hardware_differs: boolean | null;
       /** When the hardware was seen. */
       hardware_observed_at: string | null;

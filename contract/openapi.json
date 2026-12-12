@@ -17214,7 +17214,7 @@
                 "type": "null"
               }
             ],
-            "description": "The serial number or the model that was seen is not the record's. A blank on either side is no difference. Null where nothing was seen, where the item is retired or has left the team's hands, and for a virtual context.",
+            "description": "The serial number or the model that was seen is not the record's. A blank on either side is no difference, and neither is the item that took its place, where the replacement is recorded. Null where nothing was seen, where the item is retired or has left the team's hands, and for a virtual context.",
             "title": "Hardware Differs"
           },
           "hardware_observed_at": {
