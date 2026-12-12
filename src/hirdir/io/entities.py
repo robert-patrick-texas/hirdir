@@ -4815,11 +4815,12 @@ class DeviceGroups(Reported):
     }
 
     def _find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to a group by its name; and only where no group has it, to the one
-        stack or cluster, not retired, that has its host name (P-333)."""
+        """Match a row to a group by its name; and only where no group has it, and in a file
+        that a system reports, to the one stack or cluster, not retired, that has its host
+        name (P-333). In any other file a row with a new name is a new group."""
         name, hostname = values.get("name"), values.get("hostname")
         found = groups.find_group(run.db, name) if name else None
-        if found is not None or not hostname:
+        if found is not None or not hostname or run.system_hid is None:
             return found
         named = groups.named_by_hostname(run.db, hostname)
         if len(named) > 1:

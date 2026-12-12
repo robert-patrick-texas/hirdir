@@ -106,7 +106,7 @@ def test_a_group_is_found_by_its_name_and_only_then_by_its_host_name(
         ",site2-sw-none,online",
     )
 
-    preview = files.preview("device_groups", text, mode="update")
+    preview = files.preview("device_groups", text, system=_system(make)["hid"], mode="update")
 
     assert [row["record_hid"] for row in preview["rows"]] == [named["hid"], cluster["hid"], None]
     assert [row["outcome"] for row in preview["rows"]] == ["update", "update", "unmatched"]
@@ -126,12 +126,30 @@ def test_a_host_name_finds_no_retired_group_none_of_another_type_and_never_one_o
         *(f"{one},online" for one in ("site2-sw-old", "site2-sw-lab", "site2-sw-core")),
     )
 
-    preview = files.preview("device_groups", text, mode="update")
+    preview = files.preview("device_groups", text, system=_system(make)["hid"], mode="update")
 
     assert [row["outcome"] for row in preview["rows"]] == ["unmatched", "unmatched", "rejected"]
     [reason] = preview["rows"][2]["reasons"]
     assert reason["field"] == "hostname"
     assert "more than one" in reason["message"]
+
+
+def test_a_host_name_finds_no_group_in_a_file_that_no_system_reports(
+    make: Maker, files: Files
+) -> None:
+    stack = make.stack("site2-stack-a", [], hostname="site2-sw-core")
+    before = make.get(f"/device-groups/{stack['hid']}")
+    text = "name,type,hostname\nsite2-cluster,cluster,site2-sw-core\n"
+
+    # A row with a name of its own is a group of its own, and renames and retypes no other.
+    files.load("device_groups", text)
+
+    assert make.get(f"/device-groups/{stack['hid']}") == before
+    assert make.get("/device-groups", limit=1)["total"] == 2
+    unnamed = files.preview(
+        "device_groups", "hostname,observed_status\nsite2-sw-core,online\n", mode="update"
+    )
+    assert unnamed["rows"][0]["outcome"] == "unmatched"
 
 
 def test_the_errors_of_an_identifier_are_those_of_an_item(make: Maker, files: Files) -> None:

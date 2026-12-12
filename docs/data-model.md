@@ -2457,8 +2457,10 @@ and IP address are never used to match by themselves.
 
 A row of a file of device groups is matched by its HID; then, in a file that names the
 system it was read from, by `external_id`, as an item is; then by the name, which one
-group alone has; and only where no group has it, by the host name, of a stack or a
-cluster that is not retired. Two that have the host name are an error on the row (P-333).
+group alone has; and only where no group has it, and in such a file alone, by the host
+name, of a stack or a cluster that is not retired. Two that have the host name are an
+error on the row (P-333). In a file that names no system a row with a new name is a new
+group, whatever its host name.
 
 One exception serves receiving. An item that arrived as a count is on a purchase line
 and has neither a serial number nor an asset tag: it is known by the name its line
