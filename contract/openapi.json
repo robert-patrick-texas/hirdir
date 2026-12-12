@@ -44736,7 +44736,7 @@
     },
     "/api/v1/exports/netops": {
       "get": {
-        "description": "Write what hirdir shares with other tools as a bundle, in the format the projects\nshare (P-346): the devices, with their groups, circuits, places, operators and carrier\nnetworks, and a tombstone for each record that has ended. For one system it holds what\nis registered with it, and what that is tied to. It is read as of one moment, and is\nalways a full one. It holds no contact, contract or cost. Not audited.",
+        "description": "Write what hirdir shares with other tools as a bundle, in the format the projects\nshare (P-346): the devices, with their groups, circuits, places, operators and carrier\nnetworks, and a tombstone for each record that has ended. For one system it holds what\nis registered with it, and what that is tied to. It is read as of one moment, and is\nalways a full one. It holds no contact, contract or cost. Few are written at once: one\nmore is answered `503` with `Retry-After`. Not audited.",
         "operationId": "export_bundle_api_v1_exports_netops_get",
         "parameters": [
           {

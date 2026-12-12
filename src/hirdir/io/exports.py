@@ -6,7 +6,7 @@ time, so an export of every item never holds them all at once.
 
 import io
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -199,7 +199,7 @@ def write(db: Session, export: Export) -> Iterator[bytes]:
         yield text.encode("utf-8")
 
 
-def stream(sessions: sessionmaker[Session], export: Export) -> Iterator[bytes]:
+def stream(sessions: sessionmaker[Session], export: Export) -> Generator[bytes]:
     """Yield the file of an export through a session of its own.
 
     The session is opened here and not by the request, because the file is still being
@@ -217,8 +217,13 @@ def text_of(db: Session, export: Export) -> str:
 # --- every table, as the Import page lists them (P-286) -------------------------------
 
 # The order of a table exported whole, where the order of its list is not the one its
-# file is loaded in: an item stands before the minor items that are in it.
-WHOLE_SORT: dict[str, list[str]] = {"items": ["depth", "name"]}
+# file is loaded in: an item stands before the minor items that are in it, and of two
+# replacements of one day the one that was entered first, so that the later one is the
+# later one still (P-241).
+WHOLE_SORT: dict[str, list[str]] = {
+    "items": ["depth", "name"],
+    "item_replacements": ["replaced_on", "created_at"],
+}
 
 
 @dataclass(frozen=True)
@@ -376,7 +381,7 @@ def write_zip(db: Session, wanted: Sequence[Export]) -> Iterator[bytes]:
     yield out.take()
 
 
-def stream_zip(sessions: sessionmaker[Session], wanted: Sequence[Export]) -> Iterator[bytes]:
+def stream_zip(sessions: sessionmaker[Session], wanted: Sequence[Export]) -> Generator[bytes]:
     """Yield the zip of some exports through a session of its own, as `stream` does."""
     with sessions() as db:
         for piece in write_zip(db, wanted):

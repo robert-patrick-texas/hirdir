@@ -1969,7 +1969,7 @@ countries and states (P-321), and 0.9.20 the IDs of records in external systems 
 | `addresses` | `item`, `group`, `address`, `network`, `role`, `is_primary` | `family` |
 | `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `observed_members`, `members_observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags`, and `external_id` with `system`, `observed_master` and `master_observed_at`, which an export writes only when they are asked for by name (see [What a tool reports](#what-a-tool-reports)) | `serial_number`, `members`, `health`, `review` |
 | `device_group_members` | `group`, `item`, `role`, `position`, `joined_on`, `left_on`, `observed_master`, `master_observed_at`, `made_of`, and `drop_identity`, `disposition` and `expected_online`, which an export writes only when they are asked for by name, and then blank (P-217) | |
-| `item_replacements` | `old_item`, `new_item`, `reason`, `reference`, `replaced_on` | |
+| `item_replacements` | `old_item`, `new_item`, `reason`, `reference`, `replaced_on`, `back_in_service` | `back_in_service` is of a replacement made before: whether the item that left is in service again (P-352). Leave it blank for a new one |
 | `external_systems` | `name`, `short_name`, `kind`, `integration`, `identifies`, `shows_on`, `vendor`, `link_template`, `url`, `notes`, `record_status` | |
 | `registrations` | `system`, `item`, `group`, `external_id`, `status`, `confirmed_at` | |
 | `external_ids` | `system`, `record_type`, `record`, `external_id` | |
@@ -2064,7 +2064,7 @@ its side, its role and its contact. For items, the order on the data model page.
 | IDs in external systems | `record_type` of a row is `item`, `device_group`, `region`, `site`, `location`, `circuit`, `circuit_group` or `vendor`, and `record` names the record as a file names one of that kind: a place by its path, an item by its asset tag, serial number or name, a circuit by its enterprise circuit ID or name. An ID is not removed by an import. A row that makes an ID in a system that does not show on the kind is taken, and says in its notes that the ID is kept and not shown, so that the file of an inventory loads into another as it is; the API refuses it |
 | Links | `links` of a region, a site, a location and a catalog entry holds the links of the record in their order, each written `text <url>`, or `<url>` where it has no text, and joined with `;`: `Data sheet <https://www.example.com/c9300.pdf>; <https://www.example.com/c9300-install.html>`. The text of a link runs to its `<`, so it may hold a `;`, and each link ends with its `>`. A JSON file holds the same text. The cell is the whole list: a row that names it changes the links whole, and `!clear` leaves the record none. An export writes them so, and a file carries them out and back unchanged. A link that is not written so, or whose address is not a web address, rejects the row, naming the link |
 | Capacity lines | `effect` is `add`, as it is when left blank, or `multiply`. `applies_to` of a line that multiplies names the staff lines it works on, each by its name, joined with `;`: a line whose name holds a `;` cannot be named there, and is named on its own page or through the API instead. A line that multiplies leaves `quantity` and `units_each` blank, and is worked after the lines of the same file it may apply to, wherever it stands |
-| Replacements | A row of `item_replacements` names the item that left, `old_item`, and the item that took its place, `new_item`, both of which exist. It is matched by its `hid`, or else by its two items and its `replaced_on` (P-241). A row that gives no `replaced_on` is the one replacement of those two items where there is one, and a new one, of today, where there is none; where there are several it is rejected, and asks for the day. A row that matches one changes its `reason` and `reference` alone, and one that would give it another item or another day is rejected. A row that makes one does what a request that says nothing more does: it hands over the old item's memberships, its circuits, what runs on it and its registrations that follow the node. An export writes `replaced_on` on every row, so that a file exported loads back and changes nothing, an item replaced twice and two items that swapped places and back among them. Loaded into an inventory that has neither, it is loaded after the items and after the members of groups, and before the registrations: what the file of members shows as handed over is then not handed over a second time, and no registration is handed on that the file of registrations holds |
+| Replacements | A row of `item_replacements` names the item that left, `old_item`, and the item that took its place, `new_item`, both of which exist. It is matched by its `hid`, or else by its two items and its `replaced_on` (P-241). A row that gives no `replaced_on` is the one replacement of those two items where there is one, and a new one, of today, where there is none; where there are several it is rejected, and asks for the day. A row that matches one changes its `reason` and `reference` alone, and one that would give it another item or another day is rejected. A row that makes one does what a request that says nothing more does: it hands over the old item's memberships, its circuits, what runs on it and its registrations that follow the node. A row that gives `back_in_service`, `true` or `false`, tells of a replacement that was made before, as every row of an export does: what it handed over is in the other files, so it hands over nothing, and where the old item is in a group the row's notes say that it stays there. Its event keeps the value, which a bundle reads (P-352). To a replacement that is there already it changes nothing. An export writes `replaced_on` on every row, so that a file exported loads back and changes nothing, an item replaced twice and two items that swapped places and back among them. Loaded into an inventory that has neither, it is loaded after the items and after the members of groups, and before the registrations: what the file of members shows as handed over is then not handed over a second time, and no registration is handed on that the file of registrations holds |
 | Circuits | A row of `circuits` finds its circuit by `hid`; then by `enterprise_circuit_id`; then by `carrier` with `carrier_circuit_id`, the primary carrier and the ID it gives the circuit, which are the primary carrier's columns, so that an ID a carrier gives a segment of a circuit finds nothing here, and the row is refused for the ID another circuit has; then by a `name` that one circuit alone has among those that are not retired; and is otherwise a new circuit. The first of these that the row gives decides, as for items: a row with an enterprise circuit ID that no circuit has is a new circuit. More than one answer is an error on the row, never a guess. So two circuits of one name with neither an enterprise circuit ID nor a primary carrier's ID cannot be told apart by a file loaded without their HIDs, as two items of one name with neither a serial number nor an asset tag cannot: loaded into an empty inventory, the second row is rejected as naming the record of the first, and such circuits are given an enterprise circuit ID to travel. `down_mbps` and `up_mbps` are the circuit's own, blank being the full rate of the port, and a row that gives the port's rate to a circuit that has none of its own leaves it so. `circuit` in the other files of circuits names one by its HID, its enterprise circuit ID or a name that one circuit alone has, and an export writes the enterprise circuit ID where there is one, then the name, and the HID where another circuit answers to the same name. `a_location` and `z_location` are the path of a location or its HID, and `!clear` leaves a side with no location, which then needs its note. `z_group` is the carrier network the Z side reaches, a circuit group of the kind `network`, by its name or its HID, and `!clear` takes it away; a row that gives the Z side a location and a network is rejected. The A side's dates are `a_installed_on`, `a_activated_on` and `a_disconnected_on`, and the Z side's `z_installed_on`, `z_activated_on` and `z_disconnected_on`, the names of before 0.9.18 being columns no more (P-320). An export writes the Z side's dates in force, with `_source` `own` or `a_side` where sources are asked for, and with `own_values` its own; a row that gives the Z side the very date it has from the A side, on a circuit with none of its own, leaves it reading the A side's, whether that is the A side's date before the row or after it, so that an export of dates in force whose A side's dates are changed, and loaded back, copies no date down to the Z side, as a row that gives an item another model while still holding the old one's values leaves it inheriting (D-65). `groups` names the groups the circuit was added to, joined with `;`, and is the whole list, as `tags` is: the network its Z side names is not among them, so that an export loaded back makes no membership of a Z side. A carrier that is no vendor yet is made one, `unreviewed`. A new circuit with no `cost_side` takes the setting `circuit_cost_side`. A row of `circuit_groups` gives `kind`, `network` or `collection`, `collection` where a new group's row gives none, and `carrier`, a network's carrier, named as a circuit's carrier is, a carrier that is no vendor yet made one; circuit groups load before circuits, so that a circuit's `z_group` finds its network in a file of every table. `side` of a contact of a circuit is blank for one of the carrier's, with the role `account_manager` or `support_contact`, and `a` or `z` for a site contact, with a role of the `contact_role` list. A row of `circuit_carriers` is a segment (P-347), and finds its segment by `hid`; then by `vendor` with `carrier_circuit_id`, the ID that carrier gives it; then by `circuit`, `vendor`, `role` and `side`, where one segment alone has them and either it or the row has no ID, so that a row may bring the ID that was not known. A blank `side` is there neither side, and a blank `vendor` the circuit's primary carrier. A row that finds none makes a segment; one that has the ID of another circuit's, or no ID to tell it from a segment like it, is rejected at `carrier_circuit_id`. With its `hid`, a row may give a segment another carrier. A row of `circuit_devices` whose `interface` spells the same port another way, `GigabitEthernet0/0/1` for `Gi0/0/1`, leaves it as it was typed (P-351). An import removes no segment, cost line, device or contact of a circuit |
 | Load order | countries, states, tags, vendors, catalog entries, contacts, vendor contacts, operators, regions, sites, locations, contact assignments, owners, owner members, networks, external systems, agreements, contracts, contract contacts, purchase requests, purchase lines, device groups, items (parents before children), members, replacements, addresses, coverage, registrations, capacity lines, circuit groups, circuits, circuit carriers, circuit costs, circuit contacts, circuit devices, IDs in external systems. Addresses come after the groups, because a group has addresses too, and the devices of circuits after the items and the groups they name. The groups come before the items since 0.9.17, so that an item that runs on a stack or a cluster finds its host group in a file of every table (P-311): a group names no item. The lists of countries and states come first, before the places whose addresses take them (P-321) |
 | Audit | Each record an import creates or changes has its own audit event, with `via` of `import`, and all of them share the request ID of the apply, in whichever batch they were made; after a resume, the request ID of the resume. The preview is an event on the job, made by the request that sent the file, and so are `apply_started`, `apply_resumed` and `apply_stopped`, the last made by the server, and `apply` at the end, with the counts of what the apply did. A preview in the background ends with one more event on the job, under the request ID of the preview: `previewed`, as the person who sent it, with the counts of what it found, or `preview_failed`, made by the server, with why in `failure` (P-325) |
@@ -2198,6 +2198,13 @@ route is audited: a bundle holds nothing that a View-only account may not read, 
 asks for it every few minutes, and `last_used_at` of the account's token says when it
 last did.
 
+A server writes four bundles at once. A tool needs one at a time. A fifth is answered
+`503`, with the title `Busy` and `Retry-After`, as a busy server answers, and the tool
+asks again a few seconds later. A bundle holds a connection to the database until its
+reader has all of it, so without this limit readers that stall could hold every one. What
+the answer held is given back as a reader goes away, as it is for `POST /exports` and
+`POST /exports/all`.
+
 A bundle is always a full one, `mode` `full`. It is read as of one moment, so that each
 reference in it resolves whatever is changed meanwhile, and it goes out as it is
 written. One that was cut off is no JSON, so a reader refuses it. It holds no
@@ -2213,8 +2220,10 @@ called by its short name.
 **What it holds with no audience.** Every region, site and location that is active, and
 every active operator, device group, circuit and carrier network. Its devices are what
 hirdir counts as [managed nodes](data-model.md#counting-and-weight), by the settings
-`count_kinds` and `count_states`, and whatever is registered with a system. So an Admin
-who changes one of those two settings changes what the other tools get. A draft is not
+`count_kinds` and `count_states`, and whatever is registered with a system, its box not
+cleared. So an Admin who changes one of those two settings changes what the other tools
+get. An item that was replaced, and has not been moved yet, is counted and is not a
+device: what took its place is (see `replaced` below). A draft is not
 in it, but for a draft place that an active record is at, which is sent as a `draft`.
 
 **What it holds for one system.** The items and device groups registered with that
@@ -2231,6 +2240,8 @@ registrations or IDs are in it.
 | A cluster managed as `members` | a device group; each member is a device, `form` `cluster_member`, with the cluster in `group_id` |
 | A cluster managed as `members_and_cluster` | the same, and the cluster is a device as well |
 | A stack in such a cluster | one device, with the cluster in `group_id` |
+| A stack whose members are all in a cluster managed as `one` | a device group with no `members`: the cluster is the device, and its units are theirs |
+| A stack with some of its members in such a cluster | two devices, as hirdir counts them. A member that is in both is a unit of the cluster alone |
 | A controller domain, a custom group | a device group. Its members are devices by themselves, and the format has no place to say that they are its members, nor for groups within groups |
 | A minor item, a draft, an item Released or Archived, a retired record | no device |
 
@@ -2264,21 +2275,46 @@ for good.
 | `reason` | What ended |
 |---|---|
 | `retired` | a record that is retired, and an item that is Released or Archived |
-| `replaced` | an item that another took the place of, from the moment the replacement is entered, and the switch a stack was made of. `replaced_by` is what came, which lists in `replaces` the HID of the item that left and of those it had replaced, the newest first |
-| `merged` | an item that is a member of a stack now, or of a cluster managed as one, with the group in `replaced_by`. With no audience it is said of every such member, also of one that never stood alone: a reader passes over an `id` it never had |
+| `replaced` | an item that another took the place of, and the switch a stack was made of. `replaced_by` is what came, which lists in `replaces` the HID of the item that left and of those it had replaced, the newest first |
+| `merged` | an item that is a member of a stack now, or of a cluster managed as one, and a stack that such a cluster took in, each with the group in `replaced_by`. With no audience it is said of every such member, also of one that never stood alone: a reader passes over an `id` it never had |
 | `deleted` | an item or a group that an Admin deleted as a mistake |
-| `not_shared` | for one system: a record whose registration was removed as a mistake, or that is no device any more, and a circuit that no longer lands on one of its devices. With no audience: a site that lost its code |
+| `not_shared` | for one system: a record whose registration was removed as a mistake, or that is no device any more, and a circuit that no longer lands on one of its devices, also where the device left the group that the circuit lands on. With no audience: a site that lost its code, with the locations at it, and what was a device and is none now: an item installed in another, one that is a draft again or no longer counts, a cluster changed to `members`, and a stack or a cluster with no member that counts |
 
-A replacement within a stack ends no device: the stack is the device before it and
-after. An item put back into service after it was replaced is a device again, and for one
-system it is one while it is registered with it. Where two records have one ID in a
-system, one of them `removed`, the one that goes on is sent with it and the other's
-registration is not, so that a tool never has two devices with one ID of its own.
+**When an item is `replaced`.** An item is ended by its replacement once what took its
+place is a device of the same bundle. Until then the old one stays the device, and
+`replaces` waits with it: while the new one is Purchased or Delivered, while it is a
+draft, and while the day of the replacement is to come. For one system the new one is the
+device as soon as it has the registration, which the replacement handed on to it. A
+replacement within a stack ends no device: the stack is the device before it and after.
+
+**When an item is back.** An item that was replaced is a device again in two cases:
+- it takes a place itself in a later replacement;
+- it is put into service, moved and expected online, on a later day than the day it was
+  replaced, or on that day once the replacement had been entered. It stays a device
+  through what follows, such as a maintenance.
+
+For one system, an item is back while it is registered with that system. A file of
+replacements says the second case in `back_in_service`, since no file holds the history
+of an item. So an inventory that is exported and loaded shares what it shared before.
+
+**One ID, one device.** Where two records have one ID in a system, one of them `removed`,
+the one that goes on is sent with it and the other's registration is not.
+
+**What goes missing with no word.** A few things end in hirdir in ways that neither the
+record nor the audit trail tells of cheaply. They are not in the next bundle and have no
+tombstone: what is no device any more because an Admin changed `count_kinds` or
+`count_states`, because its model was given another kind, or because the system that it
+was registered with was retired; a draft place that nothing is at any more; and, for one
+system, a cluster, a place or an operator that came along with a device and is named by
+none now. A reader keeps what it had.
 
 **What is left out, and named.** A site with no code is not shared, since its code is
-what a site is matched by at first. What is at it is sent with no site. For one system,
-the sites are those that its records are at, and a record that is registered with it and
-is no device is named as well: a part of another item, a member of a stack, a draft.
+what a site is matched by at first. What is at it is sent with no site. Every such site
+that is not retired is named, a draft among them, and so is one from before 0.9.20 whose
+code holds a line break. For one system, the sites are those that its records are at, and
+each record that is registered with it, its box not cleared, and is no device is named as
+well, with why: a part of another item, a member of a stack, a draft, a stack that a
+cluster took in, a cluster managed as its members, a controller domain, a custom group.
 
 `updated_at` is when the record itself was last changed. A change of its addresses, its
 place in force or its registrations does not move it, so a reader does not pass a record

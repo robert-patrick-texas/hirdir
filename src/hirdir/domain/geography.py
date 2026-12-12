@@ -9,6 +9,7 @@ shipping instructions, is resolved here as well: from the place itself, the loca
 above it, its site, then each region outward. Nothing is copied down.
 """
 
+import unicodedata
 from collections.abc import Generator, Iterable, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -619,9 +620,19 @@ def _name(fields: dict[str, Any], values: dict[str, Any]) -> None:
     values["name_key"] = records.key(name)
 
 
+def breaks_a_line(text: str) -> bool:
+    """Say whether a text holds a line break, of any kind, or another control character."""
+    return any(unicodedata.category(one) in ("Cc", "Zl", "Zp") for one in text)
+
+
 def _code(fields: dict[str, Any], values: dict[str, Any]) -> None:
     if "code" in fields:
         code = records.clean(fields["code"])
+        if code and breaks_a_line(code):
+            raise Invalid(
+                "the code is not acceptable",
+                {"code": "one line, with no line break, tab or other control character"},
+            )
         values["code"] = code
         values["code_key"] = records.key(code) if code else None
 

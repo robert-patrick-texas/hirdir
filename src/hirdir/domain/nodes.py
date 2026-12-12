@@ -8,8 +8,9 @@ members is one that names the cluster; managed as both, it is a device beside th
 For a bundle that everybody may read, the devices are what hirdir counts as managed
 nodes, by the settings `count_kinds` and `count_states`, as `GET /reports/summary`
 counts them, and whatever is registered with a system. For a bundle written for one
-system they are what is registered with that system, whatever the settings say. A minor
-item, a draft and what has left the team's hands are never devices.
+system they are what is registered with that system, whatever the settings say, and what
+was, with a registration that is `removed`. A minor item, a draft and what has left the
+team's hands are never devices.
 """
 
 from collections.abc import Collection, Sequence
@@ -47,8 +48,8 @@ class Layout:
     devices: set[str] = field(default_factory=set)
     # The groups whose members are parts: a stack, and a cluster managed as one.
     whole: set[str] = field(default_factory=set)
-    # An item that is a part, with the stack or the cluster it is a part of; and a stack
-    # whose members are parts of a cluster, with that cluster.
+    # An item that is a part, with the one stack or cluster it is a unit of; and a stack
+    # that a cluster took in, every member of it a unit of the cluster, with that cluster.
     part_of: dict[str, str] = field(default_factory=dict)
     # An item or a stack in a cluster managed as its members, with that cluster.
     cluster_of: dict[str, str] = field(default_factory=dict)
@@ -56,7 +57,9 @@ class Layout:
 
 def layout(db: Session) -> Layout:
     """Return how the items are grouped now. In a cluster managed as one, an item is a
-    part of the cluster, and otherwise of its stack, as the reports count it."""
+    part of the cluster, and otherwise of its stack, as the reports count it: where a
+    cluster has one member of a stack and not the others, both are devices, and the member
+    is a unit of the cluster alone."""
     found = Layout()
     for hid, type_, managed_as in db.execute(
         select(DeviceGroup.hid, DeviceGroup.type, DeviceGroup.managed_as).where(
@@ -78,6 +81,7 @@ def layout(db: Session) -> Layout:
         # The clusters come first.
         .order_by(DeviceGroup.type, DeviceGroup.hid, DeviceGroupMember.hid)
     )
+    whole_in: dict[str, set[str]] = {}
     for item_hid, group_hid, type_ in members:
         if group_hid in found.whole:
             found.part_of.setdefault(item_hid, group_hid)
@@ -85,8 +89,13 @@ def layout(db: Session) -> Layout:
             found.cluster_of.setdefault(item_hid, group_hid)
         if type_ == STACK and item_hid in found.cluster_of:
             found.cluster_of.setdefault(group_hid, found.cluster_of[item_hid])
-        if type_ == STACK and found.part_of[item_hid] != group_hid:
-            found.part_of.setdefault(group_hid, found.part_of[item_hid])
+        if type_ == STACK:
+            whole_in.setdefault(group_hid, set()).add(found.part_of[item_hid])
+    found.part_of.update(
+        (stack, next(iter(takers)))
+        for stack, takers in whole_in.items()
+        if len(takers) == 1 and stack not in takers
+    )
     return found
 
 
@@ -113,6 +122,9 @@ class Registrations:
     items: dict[str, list[Registered]] = field(default_factory=dict)
     groups: dict[str, list[Registered]] = field(default_factory=dict)
 
+    def __contains__(self, hid: str) -> bool:
+        return hid in self.items or hid in self.groups
+
     def sent(self, hid: str) -> list[Registered]:
         """Return the registrations of a record that another tool is told of."""
         its = self.items.get(hid) or self.groups.get(hid) or []
@@ -121,6 +133,13 @@ class Registrations:
     def is_live(self, hid: str) -> bool:
         """Say whether a record has a registration that nobody ended."""
         return any(one.status != systems.REMOVED for one in self.sent(hid))
+
+    def live(self) -> Registrations:
+        """Return the registrations of the records that have a live one."""
+        return Registrations(
+            {hid: its for hid, its in self.items.items() if self.is_live(hid)},
+            {hid: its for hid, its in self.groups.items() if self.is_live(hid)},
+        )
 
 
 def a_registered_system(system_hid: str | None = None) -> Any:

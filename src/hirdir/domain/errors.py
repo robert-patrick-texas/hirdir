@@ -92,6 +92,11 @@ class NotAllowed(DomainError):
     """The caller's role does not permit this."""
 
 
+class Occupied(DomainError):
+    """As much of something is being done as is done at once. Nothing of it was done, and
+    it is to be asked for again a moment later."""
+
+
 class SignInRefused(DomainError):
     """The username and access code were not accepted."""
 

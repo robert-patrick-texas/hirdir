@@ -255,7 +255,14 @@ upload, by its extension and by its first bytes.
   `dialect.read_as_one` begins the transaction first, on a session that has read nothing,
   and every statement of that session then reads the database as it was at the first of
   them. On PostgreSQL it asks for repeatable reads. Nobody who writes waits for it. While
-  a slow reader is served, SQLite cannot shorten its write-ahead log past that moment.
+  a slow reader is served, SQLite cannot shorten its write-ahead log past that moment. So
+  at most four bundles are written at once (`bundle.AT_ONCE`), and one more is answered
+  `503`.
+- **A file that is written as it is sent** holds a connection of its own until the last
+  piece has gone. `Written` in `api/files.py` sends every such file, an export, the zip of
+  every table and a bundle, and closes what writes it as the answer ends, also where the
+  reader went away half-way. Left to itself, Python gave the connection back only when it
+  came to collect what was left of the answer.
 - **Applying in the background.** `POST /imports/{hid}/apply`, and the apply of a bulk
   edit, store the job as `queued` and answer `202` at once. The server applies
   nothing. A worker in the second process, `hirdir admin work`, a thread with its own
@@ -988,7 +995,11 @@ names, and a test holds the copy to its digest. `make check` writes the bundles 
 example inventory, the whole one and one for each system that something is registered
 with, and runs the contract's own checker on them in its strict mode, where an unknown
 field, a reference that names nothing or a second primary address fails. So does each
-test of a rule of the bundle, on what it asked for. The checker is run as a program
+test of a rule of the bundle, on what it asked for. And `tests/api/test_bundle_random.py`
+makes inventories by the rules, a step at a time, from a seed, and holds each bundle to
+what the checker does not know: what the summary counts is a device or was replaced by
+one, what was a device is one or has ended, and the bundle is the same once the inventory
+was exported, emptied and loaded again. The checker is run as a program
 (`contract/netops/tools/contract.py validate --strict`): no code of hirdir's imports it.
 It needs `jsonschema`, which is a tool of development alone. The copy is left out of
 `ruff`, `ty`, the documentation and the count of lines, and is no part of the package. To
@@ -3050,7 +3061,7 @@ D-165.
 
 **The bundle for other tools (P-352), measured while it was built for 0.9.20.** On the
 fixture of 50,000 items, of which 1,500 devices are registered with its one system, on a
-host that other work shared (a load average of 30 to 65 on 64 cores), so a quiet host is
+host that other work shared (a load average of 27 to 46 on 64 cores), so a quiet host is
 faster. The server was one process of `hirdir admin serve`, asked with `curl`:
 
 | | Whole | For one system |
@@ -3059,21 +3070,21 @@ faster. The server was one process of `hirdir admin serve`, asked with `curl`:
 | Circuits; tombstones | 1,831; 4,819 | 1,556; 113 |
 | Size, and as it is sent compressed | 26.7 MB, 2.6 MB | 3.3 MB, 0.4 MB |
 | Time to the first byte | 0.1 to 0.3 s | 0.1 s |
-| Time to the last byte | 3.2 s | 0.5 s |
-| Time in the process alone, with no server | 3.2 to 3.7 s | 0.4 to 0.6 s |
-| What it leaves out, asked for by itself | 0.1 s | 0.4 s |
+| Time to the last byte | 3.4 s | 0.5 to 0.6 s |
+| Time in the process alone, with no server | 3.4 to 3.9 s | 0.4 to 0.6 s |
+| What it leaves out, asked for by itself | 0.1 s | 0.5 s |
 
-The memory of the server went from 186 MB to 232 MB over the five requests, and did not
-pass the 248 MB it had taken as it started. `make time-filters` asks for both bundles
-too: 3.4 s and 0.5 s at the median, the answer read and decoded. Nine tenths of the
-time are the devices, read 500 at a time with the location and the operator in force for
-each. Each piece is handed to the server whole. Handed on a record at a time, as it was
-first, each went through the threads of the server by itself, and the whole bundle took
-8.8 s where it then took 3.6 s. On a copy of the fixture with a million more events in
-its audit trail, 1,000 replacements and 300 deletions, the whole bundle took 3.9 s in
-the process alone, and the one for a system 0.8 to 1.0 s. What was deleted is found from
-the index of the trail, as the HIDs it names that are not there, and not by reading the
-trail.
+The memory of the server went from 189 MB to 239 MB over the five requests, and did not
+pass the 250 MB it had taken as it started. `make time-filters` asks for both bundles
+too: 4.9 to 5.0 s and 0.6 s at the median, the answer compressed, read and decoded in one
+process. Most of the time are the devices, read 500 at a time with the location and the
+operator in force for each. Each piece is handed to the server whole. Handed on a record
+at a time, as it was first, each went through the threads of the server by itself, and the
+whole bundle took 8.8 s where it then took 3.6 s. On a copy of the fixture with a million
+more events in its audit trail, 1,000 replacements and 300 deletions, the whole bundle took
+3.7 s in the process alone, 1.5 s of it for what has ended, and the one for a system 0.5 to
+0.6 s. What was deleted is found from the index of the trail, as the HIDs it names that are
+not there, and of the rest only the events that name the field in question are read.
 
 ## Configuration
 

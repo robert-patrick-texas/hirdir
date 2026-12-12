@@ -191,7 +191,8 @@ def test_s09_same_serial_number_is_refused_and_same_mac_address_is_accepted(
         "/items", {"catalog_entry_hid": entry["hid"], "serial_number": "FCW0000X001"}, expect=409
     )
     assert twin["status"] == 409
-    assert first["hid"] in twin["detail"]
+    assert twin["existing"]["hid"] == first["hid"]
+    assert first["hid"] not in twin["detail"]
 
     shared = inventory.post(
         "/items",

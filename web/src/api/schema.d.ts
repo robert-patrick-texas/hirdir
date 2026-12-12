@@ -4276,7 +4276,8 @@ export interface paths {
      * share (P-346): the devices, with their groups, circuits, places, operators and carrier
      * networks, and a tombstone for each record that has ended. For one system it holds what
      * is registered with it, and what that is tied to. It is read as of one moment, and is
-     * always a full one. It holds no contact, contract or cost. Not audited.
+     * always a full one. It holds no contact, contract or cost. Few are written at once: one
+     * more is answered `503` with `Retry-After`. Not audited.
      */
     get: {
       parameters: {

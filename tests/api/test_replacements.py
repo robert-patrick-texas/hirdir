@@ -238,3 +238,50 @@ def test_replacing_needs_the_inventory_role(client: TestClient, make: Maker, vie
         headers=viewer,
     )
     assert response.status_code == 403
+
+
+def test_a_file_tells_of_a_replacement_made_before(
+    make: Maker, client: TestClient, inventory: dict[str, str]
+) -> None:
+    """A row that gives `back_in_service` hands nothing on: what it did is in the other
+    files. One that leaves it blank is a new replacement, made as any is (P-352)."""
+    _, switches = _switches(make)
+    stack = make.stack("site2-sw-stack1", switches[:2])
+    new = [make.item(name=f"new-{number}") for number in range(2)]
+
+    def loaded(old: dict, by: dict, back: str) -> dict:
+        header = "old_item,new_item,reason,back_in_service"
+        text = f"{header}\r\n{old['hid']},{by['hid']},rma,{back}\r\n".encode()
+        preview = client.post(
+            f"{API}/imports/preview",
+            params={"entity": "item_replacements"},
+            content=text,
+            headers={**inventory, "Content-Type": "text/csv"},
+        ).json()
+        make.apply(f"/imports/{preview['job']['hid']}/apply")
+        return preview["rows"][0]
+
+    told = loaded(switches[0], new[0], "false")
+    assert told["notes"] == [
+        "back_in_service is given, so this is a replacement made before: "
+        "site2-sw-stack1-01 stays in site2-sw-stack1"
+    ]
+    loaded(switches[1], new[1], "")
+    members = {one["item_hid"] for one in make.members(stack)}
+    assert members == {switches[0]["hid"], new[1]["hid"]}
+    events = [
+        {entry["field"]: entry["new"] for entry in event["changes"]}
+        for event in make.audit(record_type="item_replacement")
+    ]
+    assert [event.get("back_in_service") for event in reversed(events)] == [False, None]
+    # An export says it of each, and loaded where they are it changes nothing.
+    body = {"entity": "item_replacements", "format": "csv", "whole": True}
+    text = client.post(f"{API}/exports", json=body, headers=inventory).content
+    assert text.decode().splitlines()[0].endswith(",replaced_on,back_in_service")
+    again = client.post(
+        f"{API}/imports/preview",
+        params={"entity": "item_replacements"},
+        content=text,
+        headers={**inventory, "Content-Type": "text/csv"},
+    ).json()
+    assert [row["outcome"] for row in again["rows"]] == ["unchanged", "unchanged"]

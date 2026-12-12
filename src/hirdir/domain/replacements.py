@@ -32,6 +32,9 @@ from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound, StaleVer
 RECORD_TYPE = "item_replacement"
 FIELDS = ("old_item_hid", "new_item_hid", "reason", "reference", "replaced_on")
 MAX_REFERENCE = 200
+# What the event of a replacement that a file entered holds of what the file said beside
+# it: whether the item that left was back in service by then (P-352).
+BACK_IN_SERVICE = "back_in_service"
 # What a refusal of a day to come says at `replaced_on`, in words a person reads in the
 # form: what a replacement changes of either item is done with the request.
 ON_THE_DAY = (
@@ -239,6 +242,7 @@ def replace(
     old_item: Mapping[str, Any] | None = None,
     hand_over_hosted: bool = True,
     keep_registrations: bool = False,
+    back_in_service: bool | None = None,
 ) -> ItemReplacement:
     """Record that one item took the place of another, and hand over its memberships.
 
@@ -252,6 +256,11 @@ def replace(
     runs on the old item runs on the new one from then on (P-247). The old item's
     registrations that follow the node go to the new one, unless `keep_registrations`
     (P-332). All of it is one change: a refusal of any part leaves nothing done.
+
+    `back_in_service` is given by a file that tells of a replacement made before, as an
+    export does: whether the item that left is back in service since. Its event keeps it,
+    for a load has no history to read it from (P-352). What such a replacement handed on
+    is in the other files as it is now, so nothing is handed on again.
     """
     dialect.hold_other_writers(db)
     old = items.get_item(db, old_hid)
@@ -319,17 +328,19 @@ def replace(
         reference=reference,
         replaced_on=day,
     )
-    records.created(db, context, RECORD_TYPE, replacement, FIELDS)
+    said = [] if back_in_service is None else [change(BACK_IN_SERVICE, None, back_in_service)]
+    records.created(db, context, RECORD_TYPE, replacement, FIELDS, then=lambda: said)
     db.flush()
-    _take_over(db, context, old, new, day)
-    # And the circuits it was connected to, on the same sides (P-147).
-    circuit_records.hand_over(db, context, old.hid, new.hid)
-    # And what runs on it, unless the request says otherwise (P-247).
-    if hand_over_hosted:
-        _hand_over_hosted(db, context, old, new, replacement.hid, day)
-    # And what knows it as a node, unless the request says otherwise (P-332).
-    if not keep_registrations:
-        _hand_on_registrations(db, context, old, new, replacement.hid, day)
+    if back_in_service is None:
+        _take_over(db, context, old, new, day)
+        # And the circuits it was connected to, on the same sides (P-147).
+        circuit_records.hand_over(db, context, old.hid, new.hid)
+        # And what runs on it, unless the request says otherwise (P-247).
+        if hand_over_hosted:
+            _hand_over_hosted(db, context, old, new, replacement.hid, day)
+        # And what knows it as a node, unless the request says otherwise (P-332).
+        if not keep_registrations:
+            _hand_on_registrations(db, context, old, new, replacement.hid, day)
     # Then what the request names of each item, by that item's rules, each change saying
     # the replacement it came from (P-242).
     replacing = audit.because(context, "replacing", None, replacement.hid)
