@@ -94,9 +94,7 @@ class Taken:
     replacement: str | None = None
 
 
-def places_taken(
-    db: Session, grouped: Layout, found: Nodes, held: Registrations | None
-) -> dict[str, Taken]:
+def places_taken(db: Session, found: Nodes, held: Registrations | None) -> dict[str, Taken]:
     """Return each item whose place another record took, by its HID: by its latest
     replacement whose day has come (P-241), or by the stack that was made of it (P-349).
 

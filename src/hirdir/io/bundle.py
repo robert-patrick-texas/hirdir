@@ -347,11 +347,11 @@ class Bundle:
             found = nodes.registered(db, self.grouped, registrations.live())
             counted = nodes.counted(db, self.grouped)
             found = Nodes(counted.items | found.items, counted.groups | found.groups)
-            self.taken = ended.places_taken(db, self.grouped, found, None)
+            self.taken = ended.places_taken(db, found, None)
             gone = ended.ended_by_another(self.taken, found.__contains__)
         else:
             found = nodes.registered(db, self.grouped, registrations)
-            self.taken = ended.places_taken(db, self.grouped, found, registrations)
+            self.taken = ended.places_taken(db, found, registrations)
             # What came has the registration, which the item that went handed on to it.
             gone = ended.ended_by_another(self.taken, registrations.__contains__)
         self.devices = Nodes(found.items - gone, found.groups)
