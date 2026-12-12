@@ -39,6 +39,7 @@ from hirdir.domain import (
     contacts,
     contract_contacts,
     contracts,
+    external_ids,
     geography,
     groups,
     items,
@@ -709,6 +710,33 @@ REGISTRATIONS = (
     ("Config Vault", "site2-rtr-wan-01", "site2-rtr-wan-01", "registered", False),
     ("Config Vault", "site2-fw-edge-01", None, "pending", False),
     ("NetWatch", "site2-sw-floor-03", "node-0977", "removed", False),
+)
+# The other systems that nothing is registered with (P-341): one that is named and no
+# more, one that has an ID of its own for a building, and the portal of a carrier, which
+# shows on that carrier's circuits. The vendor, where it is one's, is named.
+LINKED_SYSTEMS: tuple[dict[str, Any], ...] = (
+    {"name": "Team Wiki", "url": f"https://wiki.{DOMAIN}"},
+    {
+        "name": "Building Desk",
+        "integration": "linked",
+        "shows_on": ["sites", "locations"],
+        "url": f"https://building.{DOMAIN}",
+        "link_template": f"https://building.{DOMAIN}/detail/{{external_id}}",
+    },
+    {
+        "name": "Example Telecom Portal",
+        "short_name": "telecom-portal",
+        "integration": "linked",
+        "shows_on": ["circuits", "circuit_groups", "vendors"],
+        "vendor": "Example Telecom",
+        "link_template": "https://portal.example.com/circuits/{carrier_circuit_id}",
+    },
+)
+# The ID the second of them has for a place: a site by its name, a location by its path.
+PLACE_IDS = (
+    ("site", "Site-2", "B-1042"),
+    ("location", "Americas > Central > Site-2 > Building 1", "B-1042-1"),
+    ("site", "Site-1", "B-1007"),
 )
 # The support agreements with vendors. The telephone numbers are from the range kept
 # for fiction, and the addresses are in a domain kept for examples.
@@ -1707,6 +1735,23 @@ def build(db: Session) -> None:
             circuit_groups.add_members(
                 db, SEED, its_groups[name].hid, [its_circuits[one].hid for one in members]
             )
+    # The other external systems, and the IDs of places in them (P-341).
+    for given in LINKED_SYSTEMS:
+        fields = dict(given)
+        if "vendor" in fields:
+            fields["vendor_hid"] = vendors[fields.pop("vendor")].hid
+        its_systems[fields["name"]] = systems.create_system(db, SEED, fields)
+    for level, named, external_id in PLACE_IDS:
+        external_ids.create(
+            db,
+            SEED,
+            {
+                "system_hid": its_systems["Building Desk"].hid,
+                "record_type": level,
+                "record_hid": (sites if level == "site" else places)[named].hid,
+                "external_id": external_id,
+            },
+        )
     db.flush()
 
 

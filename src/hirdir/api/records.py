@@ -1349,12 +1349,31 @@ class CoverageRef(Model):
     )
 
 
+# How far hirdir works with an external system, what that system knows a thing by, and the
+# kinds of record it shows on (P-341, P-332).
+Integration = Literal["general", "linked", "registered"]
+Identifies = Literal["node", "hardware"]
+ShowsOn = Literal[
+    "items",
+    "device_groups",
+    "regions",
+    "sites",
+    "locations",
+    "circuits",
+    "circuit_groups",
+    "vendors",
+]
+
+
 class SystemRef(Model):
-    """An external system, as named on a registration."""
+    """An external system, as named on another record."""
 
     hid: str
     name: str
+    short_name: str | None
     kind: str
+    integration: Integration
+    identifies: Identifies
 
 
 class RegistrationRef(Model):
@@ -3460,12 +3479,51 @@ SystemKind = Annotated[
 ]
 
 
+SHORT_NAME = (
+    "What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and "
+    "hyphens that begin with a letter, unique. A registered system has one."
+)
+INTEGRATION = (
+    "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: "
+    "it shows as a link on the records it relates to. `registered`: items and device groups "
+    "are registered with it as well. It is not lowered from `registered` while a registration "
+    "that is not `removed` is held."
+)
+IDENTIFIES = (
+    "What it knows a thing by: the `node`, whose registration a replacement hands on, or the "
+    "`hardware`, whose registration stays with the item that leaves. An Admin changes it."
+)
+SHOWS_ON = (
+    "The kinds of record it shows on, where it is linked or registered. A registered system "
+    "always shows on `items` and `device_groups`."
+)
+SYSTEM_VENDOR = (
+    "The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows "
+    "on the circuits it carries, its carrier networks and the vendor, a maker's on the items "
+    "of its models and the groups they are in, and neither on a place."
+)
+LINK_TEMPLATE = (
+    "The address of its link on a record, with what it takes from the record in braces: "
+    "`{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a "
+    "group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; "
+    "`{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value "
+    "for one shows no link. Blank, the link is `url`."
+)
+
+
 class ExternalSystemOut(Model):
-    """Another system that knows items or groups."""
+    """Another system that the team uses, or that knows items or groups."""
 
     hid: str
     name: str
+    short_name: str | None = Field(description=SHORT_NAME)
     kind: SystemKind
+    integration: Integration = Field(description=INTEGRATION)
+    identifies: Identifies = Field(description=IDENTIFIES)
+    shows_on: list[ShowsOn] = Field(description=SHOWS_ON)
+    vendor_hid: str | None = Field(description=SYSTEM_VENDOR)
+    vendor: str | None = Field(description="The name of that vendor.")
+    link_template: str | None = Field(description=LINK_TEMPLATE)
     url: str | None
     notes: str | None
     record_status: RecordStatus
@@ -3481,9 +3539,25 @@ class ExternalSystemCreate(Model):
     """A new external system."""
 
     name: Name = Field(min_length=1)
+    short_name: ShortText | None = Field(
+        default=None,
+        description=f"{SHORT_NAME} Left out, it is worked out from the name, and is blank where "
+        "that gives none or one that is taken.",
+    )
     kind: SystemKind | None = Field(
         default=None, description="Left out, other, where the list offers other."
     )
+    integration: Integration | None = Field(
+        default=None, description=f"{INTEGRATION} Left out, `general`."
+    )
+    identifies: Identifies | None = Field(
+        default=None,
+        description=f"{IDENTIFIES} Left out, `hardware` for the kinds `cloud_service` and "
+        "`sdn_controller`, and `node` for the others.",
+    )
+    shows_on: list[ShowsOn] | None = Field(default=None, max_length=20, description=SHOWS_ON)
+    vendor_hid: Hid | None = Field(default=None, description=SYSTEM_VENDOR)
+    link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] = "active"
@@ -3494,7 +3568,17 @@ class ExternalSystemPatch(Model):
 
     row_version: int
     name: Name | None = None
+    short_name: ShortText | None = Field(default=None, description=SHORT_NAME)
     kind: SystemKind | None = None
+    integration: Integration | None = Field(default=None, description=INTEGRATION)
+    identifies: Identifies | None = Field(
+        default=None, description=f"{IDENTIFIES} Null, it is what its kind gives."
+    )
+    shows_on: list[ShowsOn] | None = Field(
+        default=None, max_length=20, description=f"{SHOWS_ON} Null is none."
+    )
+    vendor_hid: Hid | None = Field(default=None, description=SYSTEM_VENDOR)
+    link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] | None = None
@@ -3538,6 +3622,116 @@ class RegistrationPatch(Model):
     external_id: Name | None = None
     status: RegistrationStatus | None = None
     confirmed_at: datetime | None = None
+
+
+# --- IDs in external systems, and the systems of a record (P-341) --------------------
+
+ShownRecordType = Literal[
+    "item",
+    "device_group",
+    "region",
+    "site",
+    "location",
+    "circuit",
+    "circuit_group",
+    "vendor",
+]
+
+
+class ExternalIdOut(Model):
+    """The ID of one record in an external system, as a person entered it."""
+
+    hid: str
+    system_hid: str
+    system: SystemRef
+    record_type: ShownRecordType
+    record_hid: str
+    label: str = Field(
+        description="How the record is named: a place by its path, a circuit by its enterprise "
+        "circuit ID or name, and any other by the name it is shown by."
+    )
+    external_id: str
+    row_version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExternalIdCreate(Model):
+    """The ID of a record in a system that shows on its kind. A record has one in a system,
+    and an ID is one record's among those of its kind."""
+
+    system_hid: Hid
+    record_type: ShownRecordType
+    record_hid: Hid
+    external_id: Name
+
+
+class ExternalIdPatch(Model):
+    """The ID to give in place of the one held, and the version that was read at."""
+
+    row_version: int
+    external_id: Name
+
+
+class ExternalIdRef(Model):
+    """The ID of a record in a system, as that record lists it."""
+
+    hid: str
+    row_version: int
+    external_id: str
+
+
+class SystemLink(Model):
+    """An address in an external system that is about the record."""
+
+    url: str
+    label: str | None = Field(
+        description="What the link is of, where the record has several: `Last mile, Z side` for "
+        "the ID of a segment of a circuit."
+    )
+
+
+class NoBoxOut(Model):
+    """Why a record has no box for a registered system."""
+
+    reason: Literal["minor_item", "member", "not_a_device", "retired"]
+    message: str
+    group: DeviceGroupRef | None = Field(
+        description="The stack or the cluster that the system takes in place of its member."
+    )
+
+
+class RecordSystemOut(Model):
+    """An external system as it shows on one record."""
+
+    system: SystemRef
+    links: list[SystemLink] = Field(
+        description="The links into the system: one, or for a carrier's system on a circuit one "
+        "for each ID that carrier gives it. None while the record has no value for what the "
+        "address takes, or a registered system has not got the record."
+    )
+    takes_external_id: bool = Field(
+        description="The record's ID in the system can be entered, with `POST /external-ids`. "
+        "It is false for an item or a group with a registered system, whose ID is on the "
+        "registration."
+    )
+    external_id: ExternalIdRef | None
+    registration: RegistrationRef | None = Field(
+        description="The registration of an item or a device group with the system."
+    )
+    box: bool = Field(
+        description="Registering the record with the system does something, so a page shows a "
+        "box for it."
+    )
+    no_box: NoBoxOut | None = Field(
+        description="Why there is no box, where the system is one that records are registered with."
+    )
+
+
+class RecordSystems(Model):
+    """The external systems that show on one record, by name."""
+
+    items: list[RecordSystemOut]
 
 
 # --- capacity ------------------------------------------------------------------------
@@ -4824,6 +5018,8 @@ EntityName = Literal[
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    # The IDs of records in external systems (P-341).
+    "external_ids",
 ]
 Outcome = Literal["create", "update", "unchanged", "rejected"]
 # What an apply in the background did with a row (D-185).

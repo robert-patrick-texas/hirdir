@@ -29,6 +29,7 @@ from hirdir.db.models import (
     ContractCoverage,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     ImportJob,
     ImportRow,
@@ -60,11 +61,13 @@ from hirdir.domain import (
     contracts,
     countries,
     descent,
+    external_ids,
     geography,
     groups,
     health,
     hosting,
     inheritance,
+    links_out,
     operators,
     purchases,
     records,
@@ -931,7 +934,21 @@ def _cover(
 
 
 def _system_ref(system: ExternalSystem) -> shapes.SystemRef:
-    return shapes.SystemRef(hid=system.hid, name=system.name, kind=system.kind)
+    return shapes.SystemRef.model_validate(system)
+
+
+def _registration_ref(registration: Registration, system: ExternalSystem) -> shapes.RegistrationRef:
+    """Return a registration as the record it is of lists it."""
+    return shapes.RegistrationRef.model_validate(
+        {
+            "hid": registration.hid,
+            "system_hid": system.hid,
+            "system": _system_ref(system),
+            "external_id": registration.external_id,
+            "status": registration.status,
+            "confirmed_at": registration.confirmed_at,
+        }
+    )
 
 
 def _registration_refs(
@@ -939,19 +956,7 @@ def _registration_refs(
 ) -> dict[str, list[shapes.RegistrationRef]]:
     """Return the registrations of each item, or of each group, as its record lists them."""
     return {
-        hid: [
-            shapes.RegistrationRef.model_validate(
-                {
-                    "hid": registration.hid,
-                    "system_hid": system.hid,
-                    "system": _system_ref(system),
-                    "external_id": registration.external_id,
-                    "status": registration.status,
-                    "confirmed_at": registration.confirmed_at,
-                }
-            )
-            for registration, system in found
-        ]
+        hid: [_registration_ref(registration, system) for registration, system in found]
         for hid, found in systems.of_holders(db, field, hids).items()
     }
 
@@ -2182,11 +2187,14 @@ def requests_out(db: Session, found: list[PurchaseRequest]) -> list[shapes.Purch
 
 
 def systems_out(db: Session, found: list[ExternalSystem]) -> list[shapes.ExternalSystemOut]:
-    """Return external systems, each with how many records are registered with it."""
+    """Return external systems, each with its vendor and how many records are registered
+    with it."""
     counts = fields.registered(db, [system.hid for system in found])
+    vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
     return [
         shapes.ExternalSystemOut(
-            **_own(system, shapes.ExternalSystemOut, ("registrations",)),
+            **_own(system, shapes.ExternalSystemOut, ("vendor", "registrations")),
+            vendor=vendors[system.vendor_hid].name if system.vendor_hid else None,
             registrations=counts[system.hid],
         )
         for system in found
@@ -2211,6 +2219,52 @@ def registrations_out(db: Session, found: list[Registration]) -> list[shapes.Reg
         )
         for registration in found
     ]
+
+
+def external_ids_out(db: Session, found: list[ExternalId]) -> list[shapes.ExternalIdOut]:
+    """Return IDs of records in external systems, each with its system and its record."""
+    held = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+    labels = external_ids.labels(db, found)
+    return [
+        shapes.ExternalIdOut(
+            **_own(one, shapes.ExternalIdOut, ("system", "label")),
+            system=_system_ref(held[one.system_hid]),
+            label=labels[one.record_hid],
+        )
+        for one in found
+    ]
+
+
+def record_systems_out(found: list[links_out.Shown]) -> shapes.RecordSystems:
+    """Return the external systems that show on a record."""
+    return shapes.RecordSystems(
+        items=[
+            shapes.RecordSystemOut(
+                system=_system_ref(one.system),
+                links=[shapes.SystemLink.model_validate(link) for link in one.links],
+                takes_external_id=one.takes_external_id,
+                external_id=shapes.ExternalIdRef.model_validate(one.external_id)
+                if one.external_id is not None
+                else None,
+                registration=_registration_ref(one.registration, one.system)
+                if one.registration is not None
+                else None,
+                box=one.box.shows,
+                no_box=_no_box(one.box.why_not) if one.box.why_not is not None else None,
+            )
+            for one in found
+        ]
+    )
+
+
+def _no_box(why: systems.NoBox) -> shapes.NoBoxOut:
+    return shapes.NoBoxOut.model_validate(
+        {
+            "reason": why.reason,
+            "message": why.message,
+            "group": _group_ref(why.group) if why.group is not None else None,
+        }
+    )
 
 
 # --- capacity ------------------------------------------------------------------------

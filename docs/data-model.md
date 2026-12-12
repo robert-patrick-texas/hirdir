@@ -13,7 +13,7 @@ to every interface, so it is made here first.
 | Identity | Every table has `hid`, a UUID version 7 in lower-case canonical text, assigned by the server. It is the primary key and the only thing other records reference. |
 | Bookkeeping | Every editable table has `created_at`, `updated_at` (UTC), `created_by`, `updated_by` (user HID) and `row_version` (integer, starts at 1, plus one per change). |
 | Stale edits | An update names the `row_version` it was made against. A mismatch is refused with `409`. The database makes the same check as it writes, so of two changes made against one version at the same moment only the first is applied. |
-| Removal | An item and a device group are retired, and are deleted only by an Admin, as a mistake that nothing else depends on: what belongs to the record alone goes with it, a record that another depends on is refused with what refers to it, and the audit event of the deletion holds the record as it was, what went with it and the reason, beside the events it had before, which stay (P-227, P-236). Regions, sites, locations, contacts, operators, owners, agreements, contracts, external systems, capacity lines, catalog entries, circuits and circuit groups are never deleted. All of these carry `record_status`. A membership of a group and a coverage under a contract are ended with a date. A registration is given the status `removed`, and a purchase request the status `cancelled`. An address, a contact assignment, a member of an owner, a contact of a contract, a coverage, a registration or a record of the capacity balance that was a mistake, a contact of a vendor or of a circuit, a carrier, a cost line or a device of a circuit, and a member of a circuit group, an attachment of a reference, and a network or a tag that nothing uses, is removed outright, and the audit event of the removal holds what it was. A reference is erased, with its content, when it is taken off the last record it is on or erased from all of them at once (P-160). |
+| Removal | An item and a device group are retired, and are deleted only by an Admin, as a mistake that nothing else depends on: what belongs to the record alone goes with it, a record that another depends on is refused with what refers to it, and the audit event of the deletion holds the record as it was, what went with it and the reason, beside the events it had before, which stay (P-227, P-236). Regions, sites, locations, contacts, operators, owners, agreements, contracts, external systems, capacity lines, catalog entries, circuits and circuit groups are never deleted. All of these carry `record_status`. A membership of a group and a coverage under a contract are ended with a date. A registration is given the status `removed`, and a purchase request the status `cancelled`. An address, a contact assignment, a member of an owner, a contact of a contract, a coverage, a registration, an ID in an external system or a record of the capacity balance that was a mistake, a contact of a vendor or of a circuit, a carrier, a cost line or a device of a circuit, and a member of a circuit group, an attachment of a reference, and a network or a tag that nothing uses, is removed outright, and the audit event of the removal holds what it was. A reference is erased, with its content, when it is taken off the last record it is on or erased from all of them at once (P-160). |
 | `record_status` | `draft`, `active` or `retired`. Draft and retired records are left out of counts and default views. |
 | Dates and times | Dates are `YYYY-MM-DD`. Timestamps are stored, and travel through the API and files, as ISO 8601 in UTC. One that comes in naming no zone, in a request, a file or a filter, is in the application's time zone. A person is shown the application's time with the name of the zone, `2026-01-31 14:05:09 EST`: the `time_zone` setting, the same for everybody whatever zone they are in. A site's own `time_zone` changes none of that: see `sites`. |
 | Money | Decimal with two places, one currency for the installation, named in settings. |
@@ -1354,14 +1354,51 @@ taken back by lowering its quantity to what was received.
 | Field | Type | Notes |
 |---|---|---|
 | `external_systems.name` | text, unique | required: the installation's own name for it |
+| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none or one that is taken. A change of the name leaves it. A registered system has one |
 | `external_systems.kind` | choice | a value of the `system_kind` list: `monitoring`, `config_backup`, `access_control`, `sdn_controller`, `cloud_service`, `dns`, `discovery` or `other` unless a site changes it. Left out, `other` while it is an active value of the list, and otherwise refused (P-170) |
-| `external_systems.url`, `notes` | text | |
+| `external_systems.integration` | choice | how far `hirdir` works with it: `general`, `linked` or `registered`. Left out, `general`. See below |
+| `external_systems.identifies` | choice | what the system knows a thing by, the `node` or the `hardware` (P-332). Left out, `hardware` for the kinds `cloud_service` and `sdn_controller` and `node` for the others; an Admin changes it, and a later change of the kind leaves it |
+| `external_systems.shows_on` | list | the kinds of record it shows on: `items`, `device_groups`, `regions`, `sites`, `locations`, `circuits`, `circuit_groups` and `vendors`, in that order. A registered system always has the first two |
+| `external_systems.vendor_hid` | reference | the vendor whose system it is, where it is one's. It then shows on that vendor's records alone |
+| `external_systems.link_template` | text | the address of its link on a record, with placeholders: see below. Held to the rules of a link (D-189) |
+| `external_systems.url`, `notes` | text | `url` is the system's home, and the address of its links where it has no template |
 | `external_systems.record_status` | choice | see Conventions |
 | `registrations.system_hid` | reference | not changed afterwards |
 | `registrations.item_hid` or `registrations.group_hid` | reference | exactly one, and not changed afterwards |
 | `registrations.external_id` | text | the other system's key for it |
 | `registrations.status` | choice | `registered`, `pending`, `removed`, `not_reported`. Left out, `registered`. `not_reported` is given by an import that is everything its system reports, to what it does not name (P-248) |
 | `registrations.confirmed_at` | timestamp | when the other system last agreed. Blank until somebody says. A file of the system that only confirms a registration moves it alone, with no event and no new version: see "What a tool reports" |
+
+**How far `hirdir` works with a system** (P-341). Each level has all that the one before
+it has.
+
+- **`general`**: a system the team uses, kept with its kind, its address and its notes.
+  Another record may name it, as an import names the system its file was read from. It
+  shows on no other page.
+- **`linked`**: it shows as a link on each record of the kinds in `shows_on` that it
+  relates to.
+- **`registered`**: items and device groups are registered with it.
+
+A registered system is not made linked or general while it holds a registration that is
+not `removed`: the change is refused at `integration`, with how many there are. A kind
+taken out of `shows_on` takes nothing off record.
+
+**What a template takes.** A placeholder is the name of a value in braces. The value is
+the record's own:
+
+| Placeholder | Of |
+|---|---|
+| `{hid}`, `{name}`, `{external_id}` | any record: its HID, the name it is shown by, and its ID in that system |
+| `{hostname}`, `{fqdn}` | an item or a device group |
+| `{serial_number}`, `{asset_tag}`, `{pid}` | an item; `{pid}` is its model's |
+| `{code}` | a region, a site or a location |
+| `{enterprise_circuit_id}`, `{carrier_circuit_id}` | a circuit |
+
+Another placeholder is refused, and so is a brace left open. Each value is encoded whole,
+so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
+placeholders has no link, never a broken one. `https://vakr.example.net/devices?hid={hid}`
+serves a tool that keeps `hirdir`'s keys, and
+`https://building.example/detail/{external_id}` one that does not.
 
 An item or a group is registered with one system once. A registration that ends is
 given the status `removed` and stays on record; when it begins again it is the same
@@ -1445,6 +1482,48 @@ does.
 
 `confirmed_at` is a moment as `observed_at` of an item is: one that names no zone is
 in the application's time zone, and one more than a day ahead is refused.
+
+**What shows on a record** (P-341, P-349). An external system that is active, and linked
+or registered, shows on a record of a kind in its `shows_on`. One that has a
+`vendor_hid` shows on that vendor's records alone:
+
+| Record | It is the vendor's where |
+|---|---|
+| Item | its model is |
+| Device group | a current member's model is |
+| Circuit | the vendor is its primary carrier, or the carrier of a segment |
+| Circuit group | it is a network, and the vendor its carrier |
+| Vendor | it is that vendor |
+| Region, site, location | never |
+
+The link is the system's template with the record's values in it, or its `url`. For a
+vendor's system, `{carrier_circuit_id}` is the ID that vendor gives the circuit: there is
+a link for the circuit's own ID and one for each segment's, `Last mile, Z side`, and two
+that are one address are one link. Another system takes the primary carrier's ID. A
+registered system has a link for an item or a group only while the registration is
+`registered` or `not_reported`. A registration is listed on its record whatever its
+system shows on now.
+
+### `external_ids`
+
+The ID of a record in an external system, as a person entered it: the ID a building
+system gives a building, which `hirdir` knows from nowhere else (P-341).
+
+| Field | Type | Notes |
+|---|---|---|
+| `system_hid` | reference | a linked or registered system that shows on records of this kind. Not changed afterwards |
+| `record_type` | choice | `item`, `device_group`, `region`, `site`, `location`, `circuit`, `circuit_group` or `vendor`. Not changed afterwards |
+| `record_hid` | reference | the record. Not changed afterwards |
+| `external_id` | text | required. Unique within the system among the records of one kind |
+
+A record has one ID in a system. It is of that record alone: a location has none from its
+site, as a place's links are its own (D-189). An item or a device group in a registered
+system has its ID on its registration, and takes none here. A retired system and a
+retired record take no new one.
+
+An ID is removed outright, with an audit event that holds what it was, and goes with an
+item or a device group that an Admin deletes. Where its system no longer shows on its
+kind, it stays on record and is not shown.
 
 ### `capacity_lines`
 
@@ -2009,8 +2088,9 @@ addresses: what follows from a move of the item is audited without it.
 An Admin's deletion of an item or a device group (P-227, P-236) is the event `delete`
 of that record. Its `changes` hold every field of the record as it was, each with
 `new` blank, its `tags`, `reason`, the reason the Admin gave, as `new`, and what went
-with it, each as `old`: `addresses`, `memberships` and `registrations`, a list of what
-each was. Each address, membership and registration that went with it has an event
+with it, each as `old`: `addresses`, `memberships`, `registrations` and `external_ids`, a
+list of what each was. Each address, membership, registration and ID in an external system
+that went with it has an event
 `delete` of its own beside, with what it was and `deleted_with`, the HID of the record,
 as `new`; a stack whose seen master it was, or that was made of it, has an `update`
 that clears it. The events the record had before stay, and are found by its HID: a
@@ -2063,7 +2143,7 @@ A preview of a change to many records, kept so that what is applied is what was 
 | Field | Type | Notes |
 |---|---|---|
 | `source` | choice | `file` for an import, `bulk` for a bulk edit |
-| `entity` | choice | `countries`, `states`, `tags`, `vendors`, `catalog_entries`, `contacts`, `operators`, `regions`, `sites`, `locations`, `contact_assignments`, `owners`, `owner_members`, `networks`, `external_systems`, `agreements`, `contracts`, `purchase_requests`, `purchase_lines`, `items`, `device_groups`, `device_group_members`, `item_replacements`, `addresses`, `contract_coverage`, `registrations` and `capacity_lines` |
+| `entity` | choice | `countries`, `states`, `tags`, `vendors`, `catalog_entries`, `contacts`, `operators`, `regions`, `sites`, `locations`, `contact_assignments`, `owners`, `owner_members`, `networks`, `external_systems`, `agreements`, `contracts`, `purchase_requests`, `purchase_lines`, `items`, `device_groups`, `device_group_members`, `item_replacements`, `addresses`, `contract_coverage`, `registrations`, `capacity_lines`, the tables of circuits, and `external_ids` |
 | `mode` | choice | `create` or `upsert` for a file. A bulk edit is `update`: every row names a record that exists |
 | `file_name`, `file_sha256` | text | of the file as it was sent; blank for a bulk edit |
 | `status` | choice | `previewing` while a preview of more than a hundred rows is worked in the background (P-325), and `previewed` once every row is; `queued` and `applying` while it is being applied in the background; `applied` once every row has been worked; `stopped` when it stopped partway, to be resumed; and `failed`, a preview that an error nobody foresaw or a role that was lost ended, or a job of a release before 0.7.0, applied as one transaction and undone because a record had changed: neither is applied |
@@ -2455,6 +2535,6 @@ address and of a membership, contract number, enterprise circuit ID, the IDs tha
 carriers give circuits, the locations of both sides of a circuit, the circuit and the
 device of a connection, the members of a circuit group, the checksum of a reference's
 content, each record of an attachment, each end-of-life date, `updated_at`, and
-the tag links by record. Region and location
+the tag links and the IDs in external systems by record. Region and location
 ancestry is answered with recursive queries; a stored closure is added only if a
 measurement asks for it.

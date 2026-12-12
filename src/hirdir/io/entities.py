@@ -40,6 +40,7 @@ from hirdir.db.models import (
     Country,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     ItemReplacement,
@@ -71,6 +72,7 @@ from hirdir.domain import (
     contracts,
     countries,
     descent,
+    external_ids,
     geography,
     groups,
     health,
@@ -436,7 +438,7 @@ class Run:
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
-        """Return the external system a row names, by its HID or its name."""
+        """Return the external system a row names, by its HID, its name or its short name."""
         return systems.the_one(self.db, text, field)
 
     def network(self, text: str, field: str = "network") -> Network:
@@ -3380,13 +3382,31 @@ class ExternalSystems(Entity):
     columns = (
         HID,
         Column("name"),
+        Column("short_name", limit=40),
         Column("kind", limit=40),
+        Column("integration", limit=12),
+        Column("identifies", limit=10),
+        Column("shows_on", "list", limit=20),
+        Column("vendor"),
+        Column("link_template", limit=2000),
         Column("url", limit=2000),
         NOTES,
         STATUS,
         *BOOKKEEPING,
     )
-    _direct = ("name", "kind", "url", "notes")
+    aliases: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor", "vendor.name": "vendor"}
+    renamed: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor"}
+    _direct = (
+        "name",
+        "short_name",
+        "kind",
+        "integration",
+        "identifies",
+        "shows_on",
+        "link_template",
+        "url",
+        "notes",
+    )
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         name = values.get("name")
@@ -3401,15 +3421,31 @@ class ExternalSystems(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = {**_plain_fields(values, self._direct), **_status(values, record)}
+        if "vendor" in values:
+            named = values["vendor"]
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         if record is None:
-            return systems.create_system(run.db, run.context, _new(given))
-        return systems.update_system(run.db, run.context, record.hid, record.row_version, given)
+            return systems.create_system(run.db, run.context, _new(given), run.role)
+        return systems.update_system(
+            run.db, run.context, record.hid, record.row_version, given, run.role
+        )
+
+    def order(self, run: Run, rows: Sequence[Mapping[str, Any]]) -> list[int]:
+        """The rows that give a short name come first, so that one worked out from the name
+        of another row does not take it (P-349)."""
+        return sorted(
+            range(1, len(rows) + 1), key=lambda number: not rows[number - 1].get("short_name")
+        )
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
         return [
             {
                 **_kept(system),
                 **{name: getattr(system, name) for name in self._direct},
+                "vendor": items.name_or_hid(vendors[system.vendor_hid].name, system.vendor_hid)
+                if system.vendor_hid
+                else None,
                 "record_status": system.record_status,
             }
             for system in found
@@ -5831,6 +5867,102 @@ class CircuitDevices(Entity):
         ]
 
 
+class ExternalIds(Entity):
+    """The IDs of records in external systems, as a person entered them (P-341)."""
+
+    name = "external_ids"
+    record_type = external_ids.RECORD_TYPE
+    model = ExternalId
+    listing = fields.EXTERNAL_IDS
+    columns = (
+        HID,
+        Column("system"),
+        Column("record_type", limit=40),
+        Column("record", limit=LONG),
+        Column("external_id"),
+        *BOOKKEEPING,
+    )
+    aliases: ClassVar[Mapping[str, str]] = {
+        "system_hid": "system",
+        "system.name": "system",
+        "record_hid": "record",
+    }
+    renamed: ClassVar[Mapping[str, str]] = {"system_hid": "system", "record_hid": "record"}
+
+    def _given(self, run: Run, values: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the system and the record a row names, the record as a file of its own
+        kind names it."""
+        given = _plain_fields(values, ("external_id",))
+        if values.get("system"):
+            given["system_hid"] = run.system(values["system"]).hid
+        if values.get("record_type"):
+            given["record_type"] = records.checked_choice(
+                values["record_type"], tuple(external_ids.MODELS), "record_type"
+            )
+        if values.get("record"):
+            if "record_type" not in given:
+                raise Invalid("a record is named with its kind", {"record_type": "not blank"})
+            given["record_hid"] = self._record(run, given["record_type"], values["record"]).hid
+        return given
+
+    @staticmethod
+    def _record(run: Run, record_type: str, text: str) -> Any:
+        if record_type == "item":
+            return run.item(text, "record")
+        if record_type == "device_group":
+            return run.group(text, "record")
+        if record_type == "circuit":
+            return circuit_records.the_one(run.db, text, "record")
+        if record_type == "circuit_group":
+            return circuit_groups.the_one(run.db, text, "record")
+        if record_type == "vendor":
+            return run.db.get_one(Vendor, _vendor_named(run, text, "record"))
+        return run.place(text, "record", record_type)
+
+    def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
+        """Match a row to an ID by its system and its record."""
+        given = self._given(run, values)
+        if not all(given.get(name) for name in ("system_hid", "record_type", "record_hid")):
+            return None
+        return external_ids.find(
+            run.db, given["system_hid"], given["record_type"], given["record_hid"]
+        )
+
+    def key(self, values: Mapping[str, Any], record: Any | None) -> str:
+        named = [values.get(name) for name in ("system", "record_type", "record")]
+        return " ".join(str(part) for part in named if part)
+
+    def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
+        given = self._given(run, values)
+        if record is None:
+            for name, field in (("system_hid", "system"), ("record_hid", "record")):
+                if name not in given:
+                    raise Invalid("an ID is of a record in a system", {field: "must not be blank"})
+            return external_ids.create(run.db, run.context, given)
+        return external_ids.update(run.db, run.context, record.hid, record.row_version, given)
+
+    def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        its_systems = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+        named = external_ids.place_paths(db, found)
+        for record_type, its in external_ids.records_of(db, found).items():
+            if record_type == "item":
+                named.update(items.reference_texts(db, its))
+            elif record_type == "circuit":
+                named.update(circuit_records.reference_texts(db, its))
+            elif record_type in ("device_group", "circuit_group", "vendor"):
+                named.update({one.hid: items.name_or_hid(one.name, one.hid) for one in its})
+        return [
+            {
+                **_kept(one),
+                "system": items.name_or_hid(its_systems[one.system_hid].name, one.system_hid),
+                "record_type": one.record_type,
+                "record": named[one.record_hid],
+                "external_id": one.external_id,
+            }
+            for one in found
+        ]
+
+
 ENTITIES: Mapping[str, Entity] = {
     entity.name: entity
     for entity in (
@@ -5870,6 +6002,7 @@ ENTITIES: Mapping[str, Entity] = {
         CircuitCosts(),
         CircuitContacts(),
         CircuitDevices(),
+        ExternalIds(),
     )
 }
 # The order in which files are loaded into an empty database: a record after the ones it
@@ -5915,6 +6048,8 @@ LOAD_ORDER = (
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    # The IDs of records in external systems come last, after every kind of record (P-341).
+    "external_ids",
 )
 # What each table is called for people, as the Import page lists them (P-286).
 LABELS = {
@@ -5953,6 +6088,7 @@ LABELS = {
     "circuit_costs": "Cost lines of circuits",
     "circuit_contacts": "Contacts of circuits",
     "circuit_devices": "Devices of circuits",
+    "external_ids": "IDs in external systems",
 }
 
 

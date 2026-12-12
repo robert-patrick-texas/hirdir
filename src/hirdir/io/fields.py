@@ -53,6 +53,7 @@ from hirdir.db.models import (
     Country,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     ItemReplacement,
@@ -2349,6 +2350,7 @@ PURCHASE_LINES = Listing(
 _REGISTERED_ITEM: Any = aliased(Item, name="registered_item")
 _REGISTERED_GROUP: Any = aliased(DeviceGroup, name="registered_group")
 _OF_SYSTEM: Any = aliased(Registration, name="registration_of_system")
+_SYSTEM_VENDOR: Any = aliased(Vendor, name="system_vendor")
 # How many records are registered with a system: the items and the groups that a list
 # shows unless asked otherwise, a registration that is removed not counting.
 REGISTERED: ColumnElement[Any] = (
@@ -2391,12 +2393,18 @@ EXTERNAL_SYSTEMS = Listing(
     model=ExternalSystem,
     fields={
         **_bookkeeping(ExternalSystem),
-        **_columns(ExternalSystem, "text", "name", "url", "notes"),
-        **_columns(ExternalSystem, "choice", "kind", "record_status"),
+        **_columns(ExternalSystem, "text", "name", "url", "notes", "short_name", "link_template"),
+        **_columns(ExternalSystem, "choice", "kind", "record_status", "integration", "identifies"),
+        "vendor_hid": Field("reference", ExternalSystem.vendor_hid),
+        "vendor.name": Field("text", _SYSTEM_VENDOR.name),
+        # The kinds of record it shows on: sorted by the least of them.
+        "shows_on": Field("text", ordered_by=dialect.least_of_list(ExternalSystem.shows_on)),
         # How many records are registered with it, those removed not counted.
         "registrations": Field("integer", ordered_by=REGISTERED),
     },
-    joined=lambda query: query,
+    joined=lambda query: query.outerjoin(
+        _SYSTEM_VENDOR, _SYSTEM_VENDOR.hid == ExternalSystem.vendor_hid
+    ),
     default_sort=("name",),
 )
 
@@ -2431,6 +2439,22 @@ REGISTRATIONS = Listing(
         .outerjoin(_REGISTERED_GROUP, _REGISTERED_GROUP.hid == Registration.group_hid)
     ),
     default_sort=("system.name", "holder"),
+    has_status=False,
+)
+
+EXTERNAL_IDS = Listing(
+    model=ExternalId,
+    fields={
+        **_bookkeeping(ExternalId),
+        **_columns(ExternalId, "reference", "system_hid", "record_hid"),
+        "record_type": Field("choice", ExternalId.record_type),
+        "external_id": Field("text", ExternalId.external_id),
+        # The name of the system, as a file names the column and as a registration does.
+        "system": Field("text", ExternalSystem.name),
+        "system.name": Field("text", ExternalSystem.name),
+    },
+    joined=lambda query: query.join(ExternalSystem, ExternalSystem.hid == ExternalId.system_hid),
+    default_sort=("system.name", "record_type", "external_id"),
     has_status=False,
 )
 
@@ -2973,6 +2997,7 @@ LISTINGS: tuple[Listing, ...] = (
     PURCHASE_LINES,
     EXTERNAL_SYSTEMS,
     REGISTRATIONS,
+    EXTERNAL_IDS,
     CAPACITY_LINES,
     REPLACEMENTS,
     TAGS,

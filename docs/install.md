@@ -304,6 +304,7 @@ hirdir import examples/circuit-carriers.csv --entity circuit_carriers --apply
 hirdir import examples/circuit-costs.csv --entity circuit_costs --apply
 hirdir import examples/circuit-contacts.csv --entity circuit_contacts --apply
 hirdir import examples/circuit-devices.csv --entity circuit_devices --apply
+hirdir import examples/external-ids.csv --entity external_ids --apply
 ```
 
 Without `--apply` a command shows what the file would do and changes nothing. Loaded a
