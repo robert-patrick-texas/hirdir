@@ -10,6 +10,7 @@ import { useAuth } from "../auth";
 import { CircuitsGrid } from "../components/CircuitsGrid";
 import { CIRCUIT_GROUP_COLUMNS, howInColumn } from "../components/grid/circuitColumns";
 import { DataGrid, type GridAction } from "../components/grid/DataGrid";
+import { InOtherSystems } from "../components/InOtherSystems";
 import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Retire } from "../components/Retire";
@@ -279,6 +280,14 @@ export function CircuitGroupDetail() {
             <dd className="mono">{record.hid}</dd>
           </dl>
           <GroupCircuits group={record} mayEdit={open} turn={turn} onChanged={changed} />
+          {/* 0.9.20: its links into external systems, and its ID in each (P-341). */}
+          <InOtherSystems
+            key={`systems ${record.hid}`}
+            kind="circuit-groups"
+            hid={record.hid}
+            whose={record.name}
+            mayEdit={open}
+          />
           {open && lists.ready && (
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>

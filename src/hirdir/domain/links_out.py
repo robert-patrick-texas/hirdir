@@ -58,6 +58,8 @@ HOLDER_OF = {"item": "item_hid", "device_group": "group_hid"}
 # The statuses in which a registered system has the record, and so has a page of it.
 HAS_IT = (systems.REGISTERED, systems.NOT_REPORTED)
 CARRIER_CIRCUIT_ID = "carrier_circuit_id"
+# What names a folder in an address, the one it is in or the one above, and no value.
+STEPS = (".", "..")
 # The fields of a record that a template may take as they are.
 PLAIN = (
     "hid",
@@ -217,8 +219,10 @@ class _Related:
 
 def _filled(template: str, values: dict[str, Any], label: str | None = None) -> list[Link]:
     """Return the link a template gives with the values of a record, each encoded whole, or
-    none where the record has no value for one of its placeholders."""
-    if not all(values.get(name) for name in systems.PLACEHOLDER.findall(template)):
+    none where the record has no value for one of its placeholders, or one that a browser
+    would take for a step of the path."""
+    taken = [values.get(name) for name in systems.PLACEHOLDER.findall(template)]
+    if not all(value and value not in STEPS for value in taken):
         return []
     url = systems.PLACEHOLDER.sub(lambda found: quote(values[found[1]], safe=""), template)
     return [Link(url, label)]

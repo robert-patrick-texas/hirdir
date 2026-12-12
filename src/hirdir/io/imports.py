@@ -37,6 +37,7 @@ from hirdir.db.models import AuditEvent, ImportJob, ImportRow, User
 from hirdir.domain import accounts, audit, deleted, held, records, systems
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    AnotherKind,
     Conflict,
     Deleted,
     Existing,
@@ -357,6 +358,14 @@ def _records_of(which: Entity, db: Session, hids: Sequence[str | None]) -> list[
     return found
 
 
+def _not_here(result: Result, values: Mapping[str, Any], note: str | None = None) -> None:
+    """Say that a row finds no record of its kind here, in a file that changes only what is
+    there (P-334): named by what the row gives, or else by its HID."""
+    result.outcome, result.key = UNMATCHED, result.key or values.get("hid") or ""
+    result.record_hid = result.row_version = None
+    result.changes, result.notes = [], [] if note is None else [note]
+
+
 def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> None:
     """Work one row: find its record, write it, and say in result what that changed.
 
@@ -388,7 +397,7 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
             record = None
     result.key = which.key(values, record)
     if record is None and run.only_there:
-        result.outcome, result.key = UNMATCHED, result.key or hid or ""
+        _not_here(result, values)
         return
     # A record that an earlier row made for a reference is this row's to describe.
     claimed = record is not None and record.hid in run.stubs
@@ -515,9 +524,14 @@ def _work(
                 run.forget_row()
                 if later is not None:
                     later.drop(result)
-                # What the row would have done is undone. Which record it named is kept.
-                result.outcome, result.changes, result.notes = "rejected", [], []
-                result.reasons = _reasons(which, error)
+                if run.only_there and isinstance(error, AnotherKind):
+                    # A tool may send all it has as items, its stacks among them: such a
+                    # row is of no item here, and holds back nothing of the rest (P-350).
+                    _not_here(result, typed[number], error.fields["external_id"])
+                else:
+                    # What the row would have done is undone. Which record it named is kept.
+                    result.outcome, result.changes, result.notes = "rejected", [], []
+                    result.reasons = _reasons(which, error)
             results.append(result)
             if later is not None and (worked % BATCH_ROWS == 0 or worked % LET_GO_EVERY == 0):
                 later.end_batch()

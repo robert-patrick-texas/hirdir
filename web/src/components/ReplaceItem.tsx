@@ -3,7 +3,8 @@
 // picker of members that says where each candidate stands (P-221); the reason and a
 // reference; in a stack, the box of the stack's name and place for the one that comes
 // (P-217); and What becomes of it for the one that leaves (P-218), with its condition
-// (P-245); and, 0.9.8, whether what runs on it goes to the one that comes (P-247). One
+// (P-245); and, 0.9.8, whether what runs on it goes to the one that comes (P-247), and,
+// 0.9.20, whether its registrations with external systems do (P-332). One
 // request does all of it, `POST /items/{hid}/replace`, or nothing: a refusal
 // is said beside its field, and nothing typed is lost.
 
@@ -16,13 +17,14 @@ import { CONDITION_LIST } from "../lib/health";
 import { useAction, useLoad } from "../lib/hooks";
 import { fewNames, handedOverText, handOverLabel, hostsNothingHint } from "../lib/hostFollows";
 import { hostedListPath, mayHost } from "../lib/hosting";
-import { useChoices, useRules } from "../lib/lists";
+import { useChoices, useRules, useSystemsOf } from "../lib/lists";
 import { choiceLabel, choiceOptions } from "../lib/options";
 import { buildCreate, type FieldSpec, type FormValue, type FormValues, formOf } from "../lib/patch";
 import { MAJOR_ONLY, memberOffer, pickLabel, SPARES } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
-import { newItemJoining, replaceWaits } from "../lib/replacing";
+import { inFormWords, newItemJoining, replaceWaits } from "../lib/replacing";
 import { type LeavingBody, replacedText, type SaidPart, stackOf } from "../lib/stacks";
+import { goingOn, goLabel, stayText, systemPath, wentText } from "../lib/systems";
 import { CheckField, SelectField, TextField } from "./Field";
 import { FormFields } from "./FormFields";
 import { ItemPicker } from "./ItemPicker";
@@ -93,7 +95,13 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
   const runsOnIt = item.hosted_count;
   const [handOver, setHandOver] = useState(true);
   const [handHint, setHandHint] = useState("");
+  // 0.9.20: its registrations with the systems that know the node go to the one that comes,
+  // unless the box is unticked (P-332).
+  const systems = useSystemsOf("items", item.hid);
+  const { goes, stays } = goingOn(systems.data);
+  const [registrationsGo, setRegistrationsGo] = useState(true);
   const action = useAction();
+  const refusal = inFormWords(action.error);
   const reasons = choiceOptions(choices.data, "replacement_reason");
   const names = specs.map((spec) => spec.name);
   const known = [
@@ -104,6 +112,7 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
     // Beside the box where it is shown; above the form where only retired items run on
     // it, which are handed over too and are not counted.
     ...(runsOnIt > 0 ? ["hand_over_hosted"] : []),
+    ...(goes.length > 0 ? ["keep_registrations"] : []),
     ...COMING_FIELDS,
   ];
   const shown = [...known, ...names, ...LEAVING];
@@ -111,9 +120,9 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
   // depends on: the item chosen, an item that exists or a new one, the day (review).
   const [cleared, setCleared] = useState<ReadonlySet<string>>(() => new Set());
   const refused = Object.fromEntries(
-    Object.entries(fieldErrors(action.error, shown).shown).filter(([field]) => !cleared.has(field)),
+    Object.entries(fieldErrors(refusal, shown).shown).filter(([field]) => !cleared.has(field)),
   );
-  const fieldsRefused = Object.keys(action.error?.fields ?? {});
+  const fieldsRefused = Object.keys(refusal?.fields ?? {});
   // Where every field it was about has changed, the refusal is said no more.
   const outdated = fieldsRefused.length > 0 && fieldsRefused.every((field) => cleared.has(field));
   const form = useRef<HTMLFormElement>(null);
@@ -136,7 +145,7 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
     });
   }
   /** What the item that comes is said to be by: chosen, or made, and what it is given. */
-  const COMING = ["new_item_hid", "hand_over_hosted", ...COMING_FIELDS];
+  const COMING = ["new_item_hid", "hand_over_hosted", "keep_registrations", ...COMING_FIELDS];
   const name = itemName(item);
   const ruled = rules.data ?? [];
 
@@ -211,6 +220,7 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
     if (old) body.old_item = old;
     // Said only where something runs on it: left out, the server hands it over.
     if (runsOnIt > 0) body.hand_over_hosted = handOver;
+    if (goes.length > 0) body.keep_registrations = !registrationsGo;
     setCleared(new Set());
     const result = await action.run(() =>
       api.request("post", "/api/v1/items/{hid}/replace", { path: { hid: item.hid }, body }),
@@ -221,6 +231,11 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
     }
     const made = result.value;
     const handed = handedOverText(runsOnIt, handOver, itemName(made.new_item));
+    const went = wentText(
+      goes.map((system) => system.name),
+      registrationsGo,
+      itemName(made.new_item),
+    );
     onReplaced([
       ...replacedText({
         old: { text: old?.hostname ?? itemName(made.old_item), to: itemPath(made.old_item_hid) },
@@ -233,6 +248,7 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
         conditionLabel: (value) => choiceLabel(choices.data, CONDITION_LIST, value) || value,
       }),
       ...(handed ? [handed] : []),
+      ...(went ? [went] : []),
     ]);
   }
 
@@ -251,8 +267,8 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
         in the same change.
       </p>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
-        <Problem error={outdated ? null : action.error} shown={shown} onReload={onReload} />
-        <Problem error={choices.error ?? rules.error} />
+        <Problem error={outdated ? null : refusal} shown={shown} onReload={onReload} />
+        <Problem error={choices.error ?? rules.error ?? systems.error} />
         <div className="fields">
           <SelectField
             label="What takes its place"
@@ -371,7 +387,7 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
             onChange={(next) => {
               setDay(next);
               // A day to come hands nothing over: the box is refused on the day.
-              clear("replaced_on", "hand_over_hosted");
+              clear("replaced_on", "hand_over_hosted", "keep_registrations");
             }}
             error={refused.replaced_on}
             hint={`Left blank, today: ${today()}. What becomes of ${name} is done with a day that has come.`}
@@ -399,6 +415,39 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
             />
             <HostedNames hid={item.hid} />
           </div>
+        )}
+        {goes.length > 0 && (
+          <div className="hand-over" data-testid="registrations-go">
+            <CheckField
+              label={goLabel(goes.length)}
+              name="keep_registrations"
+              checked={registrationsGo}
+              onChange={(next) => {
+                setRegistrationsGo(next);
+                // The item that comes or the day may have been refused for them.
+                clear("keep_registrations", "new_item_hid", "replaced_on");
+              }}
+              disabled={action.busy}
+              error={refused.keep_registrations}
+              hint={
+                registrationsGo
+                  ? "Each system knows the new one in its place, under the same ID. Unticked, each stays with this one."
+                  : "Each stays with this one. The new one is registered on its own page."
+              }
+            />
+            <ul className="hand-over-names" data-testid="registrations-go-names">
+              {goes.map((system) => (
+                <li key={system.hid}>
+                  <Link to={systemPath(system.hid)}>{system.name}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {stays.length > 0 && (
+          <p className="hint" data-testid="registrations-stay">
+            {stayText(stays.map((system) => system.name))}
+          </p>
         )}
         <WhatBecomesOfIt
           itemHid={item.hid}

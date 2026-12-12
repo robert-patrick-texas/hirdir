@@ -59,7 +59,7 @@ describe("entities", () => {
       "circuit_costs",
       "circuit_contacts",
       "circuit_devices",
-      // 0.9.20: the IDs in external systems after every record they may name (P-341).
+      // 0.9.20: an ID in an external system is of a record of any of eight kinds.
       "external_ids",
     ]);
   });
@@ -114,18 +114,19 @@ describe("entities", () => {
     expect(guessEntity("agreements.csv")).toBe("agreements");
   });
 
-  it("know the IDs in external systems, and tell their file from that of the systems (P-341)", () => {
-    expect(entityLabel("external_ids")).toBe("IDs in external systems");
-    expect(guessEntity("external-ids.csv")).toBe("external_ids");
-    expect(guessEntity("external-systems.csv")).toBe("external_systems");
-  });
-
   it("know the contacts of agreements and contracts, and guess them from their file", () => {
     expect(isEntity("contract_contacts")).toBe(true);
     expect(entityLabel("contract_contacts")).toBe("Contacts of agreements and contracts");
     // Neither the contracts nor the contacts, though the name holds both words.
     expect(guessEntity("contract-contacts.csv")).toBe("contract_contacts");
     expect(guessEntity("contacts.csv")).toBe("contacts");
+  });
+
+  it("know the IDs in external systems, and guess them from their file (P-341)", () => {
+    expect(isEntity("external_ids")).toBe(true);
+    expect(entityLabel("external_ids")).toBe("IDs in external systems");
+    expect(guessEntity("external-ids.csv")).toBe("external_ids");
+    expect(guessEntity("external-systems.csv")).toBe("external_systems");
   });
 
   it("are known by name, and one this build does not know is shown as sent", () => {

@@ -10,6 +10,7 @@ import {
   formatTimeLong,
   formatValue,
   itemName,
+  listed,
   momentIn,
   plural,
   setZone,
@@ -224,5 +225,13 @@ describe("today", () => {
 
   it("is written as a date travels, with both digits of the month and the day", () => {
     expect(today("UTC", new Date("2026-03-05T12:00:00Z"))).toBe("2026-03-05");
+  });
+});
+
+describe("listed", () => {
+  it("lists words as they are said", () => {
+    expect(listed([])).toBe("");
+    expect(listed(["a"])).toBe("a");
+    expect(listed(["a", "b", "c"])).toBe("a, b and c");
   });
 });

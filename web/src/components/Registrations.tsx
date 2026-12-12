@@ -1,35 +1,46 @@
-// What an item or a device group is registered with: the external systems that know
-// it, each with the other system's key for it and when that system last agreed. A
-// record is registered from its own page. A registration is on the record it was made
-// for: that of a stack is on the stack, and is not listed on its members. One that ends
-// is given the status Removed and stays on record; registered again, it is the same
-// record.
+// The external systems of an item or a device group. 0.9.20: a box for each registered
+// system that takes such a record, which is how a person registers it (P-341, P-349):
+// ticked, the system is asked to take the record, and the registration is Pending until
+// it has; cleared, the registration is Removed and stays on record, and ticked again it is
+// the same one. Beneath the boxes, what it is registered with: each system's ID for it and
+// when that system last agreed. A registration is on the record it was made for: that of a
+// stack is on the stack, and is not listed on its members. Last, the linked systems, as
+// InOtherSystems.tsx has them on the other kinds of record.
 
-import { type FormEvent, Fragment, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAction, useLoad } from "../lib/hooks";
-import { EVERY, useChoices, useSystems } from "../lib/lists";
+import { EVERY, systemsOf, useChoices, useRefreshAfterChanges } from "../lib/lists";
 import { choiceLabel, optionLabel } from "../lib/options";
-import { fieldErrors } from "../lib/problems";
+import { fieldErrors, sentence } from "../lib/problems";
 import { dateValue } from "../lib/sort";
 import {
+  asksBeforeClearing,
+  boxed,
   type GroupRegistration,
   type Holder,
   holderFilter,
+  linked,
   NOT_REPORTED,
   notReportedBy,
+  notTaken,
   REGISTRATION_STATUSES,
   REMOVED,
+  type RecordSystem,
   type Registration,
+  registrationStatus,
   SYSTEM_KIND_LIST,
   systemPath,
-  unregistered,
+  tickedOf,
 } from "../lib/systems";
 import { useSorting } from "../lib/useSorting";
+import { AskFirst } from "./AskFirst";
 import { ConfirmButton } from "./ConfirmButton";
-import { CheckField, SelectField, TextField } from "./Field";
+import { CheckGroupField, SelectField, TextField } from "./Field";
+import { LinkedSystems, SystemLinks } from "./InOtherSystems";
 import { Problem } from "./Problem";
+import { FormRow, useOpeners } from "./RowForm";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
 
@@ -57,9 +68,7 @@ interface RegistrationsProps {
   onChanged: (text: string) => void;
 }
 
-const STATUSES_TO_SET = REGISTRATION_STATUSES.filter((status) => status.value !== REMOVED);
-
-/** The registrations of one item or one device group, and the forms that change them. */
+/** The external systems of one item or one device group, and what changes its registrations. */
 export function Registrations(props: RegistrationsProps) {
   const {
     holder,
@@ -71,19 +80,29 @@ export function Registrations(props: RegistrationsProps) {
     mayEdit,
     onChanged,
   } = props;
+  const [kind, hid, noun] =
+    "item_hid" in holder
+      ? (["items", holder.item_hid, "item"] as const)
+      : (["device-groups", holder.group_hid, "group"] as const);
   const unreported = notReportedBy(review);
   const filter = holderFilter(holder);
-  const [turn, setTurn] = useState(0);
-  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const action = useAction();
   // 0.9.3: a system's kind by its label in the list, which a site may have changed (P-170).
   const choices = useChoices();
-  const kindOf = (kind: string) => choiceLabel(choices.data, SYSTEM_KIND_LIST, kind);
-  const found = useLoad(`registrations ${filter} ${turn}`, (signal) =>
-    api.request("get", "/api/v1/registrations", { query: { filter, limit: EVERY }, signal }),
-  );
-  const rows = found.data?.items ?? [];
+  const kindOf = (value: string) => choiceLabel(choices.data, SYSTEM_KIND_LIST, value);
+  // The systems that show on the record, and its registrations with the version each is
+  // changed at, read as one: a box is of both.
+  const found = useLoad(`registrations ${filter}`, async (signal) => {
+    const [systems, registrations] = await Promise.all([
+      systemsOf(kind, hid, signal),
+      api.request("get", "/api/v1/registrations", { query: { filter, limit: EVERY }, signal }),
+    ]);
+    return { systems, registrations: registrations.items };
+  });
+  useRefreshAfterChanges(found.refresh);
+  const systems = found.data?.systems ?? [];
+  const rows = found.data?.registrations ?? [];
   const sorting = useSorting(rows, {
     system: (row) => row.system.name,
     kind: (row) => kindOf(row.system.kind),
@@ -91,16 +110,33 @@ export function Registrations(props: RegistrationsProps) {
     status: (row) => optionLabel(REGISTRATION_STATUSES, row.status),
     confirmed: (row) => dateValue(row.confirmed_at),
   });
-  const open = rows.find((row) => row.hid === editing) ?? null;
+  // A registration is changed in a form beneath its row, and the keyboard goes back to
+  // the button that opened it (P-171), or to the heading where its row is gone.
+  const openers = useOpeners(found);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [gone, setGone] = useState(0);
+  useEffect(() => {
+    if (gone > 0) heading.current?.focus();
+  }, [gone]);
+
+  // With no system that shows on the record, nothing is said of them.
+  const boxes = mayEdit && boxed(systems).length > 0;
+  const links = linked(systems, mayEdit);
+  const registers = systems.some((row) => row.box || row.no_box) || rows.length > 0;
+  if (!found.error && !registers && links.length === 0 && throughGroups.length === 0) return null;
+
+  const linksOf = new Map(systems.map((row) => [row.system.hid, row.links]));
+  const anyLink = rows.some((row) => (linksOf.get(row.system_hid) ?? []).length > 0);
+  const columns = 5 + (anyLink ? 1 : 0) + (mayEdit ? 1 : 0);
 
   function changed(text: string) {
-    setAdding(false);
-    setEditing(null);
-    setTurn((count) => count + 1);
+    found.reload();
     onChanged(text);
   }
 
   async function patch(row: Registration, body: Record<string, unknown>, done: string) {
+    // The button pressed is not disabled meanwhile, which would take the keyboard off it.
+    if (action.busy) return false;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/registrations/{hid}", {
         path: { hid: row.hid },
@@ -108,20 +144,35 @@ export function Registrations(props: RegistrationsProps) {
       }),
     );
     if (result.ok) changed(done);
+    return result.ok;
   }
 
   return (
     <section aria-labelledby="registrations">
-      <h2 id="registrations">Registered with</h2>
-      {note && <p className="hint">{note}</p>}
+      <h2 id="registrations" ref={heading} tabIndex={-1}>
+        External systems
+      </h2>
+      {note && (registers || throughGroups.length > 0) && <p className="hint">{note}</p>}
       <Problem error={found.error} />
-      <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
-      {found.loading && !found.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
+      <Problem error={action.error} onReload={found.reload} />
+      {boxes && (
+        <Boxes
+          holder={holder}
+          whose={whose}
+          systems={systems}
+          registrations={rows}
+          onChanged={changed}
+          onReload={found.reload}
+        />
       )}
-      {found.data && rows.length === 0 && (
+      {notTaken(systems).map(({ lead, group, after }) => (
+        <p key={lead} className="hint" data-testid="not-taken">
+          {lead}
+          {group && <Link to={`/groups/${encodeURIComponent(group.hid)}`}>{group.name}</Link>}
+          {after}
+        </p>
+      ))}
+      {found.data && rows.length === 0 && (registers || throughGroups.length > 0) && (
         <p className="muted" data-testid="no-registrations">
           {throughGroups.length > 0
             ? `${whose} has no registration of its own.`
@@ -142,8 +193,9 @@ export function Registrations(props: RegistrationsProps) {
                 <SortTh sort={sorting} column="kind">
                   Kind
                 </SortTh>
+                {anyLink && <th scope="col">Link</th>}
                 <SortTh sort={sorting} column="external_id">
-                  Its key there
+                  Its ID there
                 </SortTh>
                 <SortTh sort={sorting} column="status">
                   Status
@@ -174,11 +226,21 @@ export function Registrations(props: RegistrationsProps) {
                         <Link to={systemPath(row.system_hid)}>{row.system.name}</Link>
                       </th>
                       <td>{kindOf(row.system.kind)}</td>
+                      {anyLink && (
+                        <td>
+                          <SystemLinks
+                            links={linksOf.get(row.system_hid) ?? []}
+                            whose={whose}
+                            system={row.system.name}
+                            none="—"
+                          />
+                        </td>
+                      )}
                       <td className="mono">
                         {row.external_id || <span className="muted">—</span>}
                       </td>
                       <td>
-                        {optionLabel(REGISTRATION_STATUSES, row.status)}
+                        {registrationStatus(row.status, row.system.name)}
                         {looked && (
                           <>
                             {" "}
@@ -196,12 +258,15 @@ export function Registrations(props: RegistrationsProps) {
                           {!removed && (
                             <button
                               type="button"
-                              disabled={action.busy}
                               aria-label={`${row.system.name} confirmed it now`}
                               onClick={() =>
                                 patch(
                                   row,
-                                  { confirmed_at: new Date().toISOString() },
+                                  {
+                                    confirmed_at: new Date().toISOString(),
+                                    // What the system was asked to take, it has.
+                                    ...(row.status === "pending" ? { status: "registered" } : {}),
+                                  },
                                   `${row.system.name} confirmed ${whose}, now.`,
                                 )
                               }
@@ -211,52 +276,46 @@ export function Registrations(props: RegistrationsProps) {
                           )}
                           <button
                             type="button"
-                            disabled={action.busy}
+                            ref={openers.opener(row.hid)}
                             aria-label={`Change the registration with ${row.system.name}`}
                             onClick={() => {
-                              setAdding(false);
-                              setEditing(row.hid);
+                              openers.forget();
+                              setEditing((was) => (was === row.hid ? null : row.hid));
                             }}
                           >
                             Change
                           </button>
-                          {removed ? (
-                            <button
-                              type="button"
-                              disabled={action.busy}
-                              aria-label={`Register with ${row.system.name} again`}
-                              onClick={() =>
-                                patch(
-                                  row,
-                                  { status: "registered" },
-                                  `${whose} is registered with ${row.system.name} again: it is the same registration.`,
-                                )
-                              }
-                            >
-                              Register again
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={action.busy}
-                              aria-label={`Remove the registration with ${row.system.name}`}
-                              onClick={() =>
-                                patch(
-                                  row,
-                                  { status: REMOVED },
-                                  `The registration of ${whose} with ${row.system.name} has the status Removed. It stays on record.`,
-                                )
-                              }
-                            >
-                              Remove
-                            </button>
-                          )}
                         </td>
                       )}
                     </tr>
+                    {mayEdit && editing === row.hid && (
+                      <FormRow of={row.system.name} columns={columns}>
+                        <ChangeRegistration
+                          key={`${row.hid} ${row.row_version}`}
+                          registration={row}
+                          onSaved={() => {
+                            setEditing(null);
+                            openers.closed(row.hid, true);
+                            changed(`The registration with ${row.system.name} was saved.`);
+                          }}
+                          onRemoved={() => {
+                            setEditing(null);
+                            setGone((count) => count + 1);
+                            changed(
+                              `The registration of ${whose} with ${row.system.name} was removed. The audit trail holds what it was.`,
+                            );
+                          }}
+                          onReload={found.reload}
+                          onClose={() => {
+                            setEditing(null);
+                            openers.closed(row.hid);
+                          }}
+                        />
+                      </FormRow>
+                    )}
                     {looked && (
                       <tr className="registration-review-line" data-testid="not-reported-line">
-                        <td colSpan={mayEdit ? 6 : 5}>
+                        <td colSpan={columns}>
                           {row.system.name} reports {whose} no more: find out what became of it.{" "}
                           {mayEdit ? (
                             <>
@@ -266,28 +325,29 @@ export function Registrations(props: RegistrationsProps) {
                                 <a
                                   href={`${window.location.pathname}${window.location.search}#${retireAt}`}
                                 >
-                                  retire the item
+                                  retire the {noun}
                                 </a>
                               ) : (
-                                "retire the item"
+                                `retire the ${noun}`
                               )}
                               .{" "}
                               <button
                                 type="button"
-                                disabled={action.busy}
-                                onClick={() =>
-                                  patch(
+                                onClick={async () => {
+                                  const set = await patch(
                                     row,
                                     { status: "registered" },
                                     `${whose} is registered with ${row.system.name} again.`,
-                                  )
-                                }
+                                  );
+                                  // This button goes with the line it stands in.
+                                  if (set) openers.closed(row.hid, true);
+                                }}
                               >
                                 Set back to Registered
                               </button>
                             </>
                           ) : (
-                            "The Inventory role sets the registration back to Registered, or retires the item."
+                            `The Inventory role sets the registration back to Registered, or retires the ${noun}.`
                           )}
                         </td>
                       </tr>
@@ -299,159 +359,130 @@ export function Registrations(props: RegistrationsProps) {
           </table>
         </div>
       )}
-      {mayEdit && open && (
-        <ChangeRegistration
-          key={`${open.hid} ${open.row_version}`}
-          registration={open}
-          onSaved={() => changed(`The registration with ${open.system.name} was saved.`)}
-          onRemoved={() =>
-            changed(
-              `The registration of ${whose} with ${open.system.name} was removed. The audit trail holds what it was.`,
-            )
-          }
-          onReload={() => setTurn((count) => count + 1)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {mayEdit && !adding && (
-        <p className="actions">
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setAdding(true);
-            }}
-          >
-            Register with a system
-          </button>
-        </p>
-      )}
-      {mayEdit && adding && (
-        <Register
-          holder={holder}
-          whose={whose}
-          taken={rows}
-          onCancel={() => setAdding(false)}
-          onRegistered={(system) => changed(`${whose} is registered with ${system}.`)}
-        />
-      )}
       <ThroughGroups registrations={throughGroups} whose={whose} kindOf={kindOf} />
+      {links.length > 0 && (registers || throughGroups.length > 0) && (
+        <h3>Links into other systems</h3>
+      )}
+      <LinkedSystems
+        kind={kind}
+        hid={hid}
+        whose={whose}
+        rows={links}
+        found={found}
+        mayEdit={mayEdit}
+        onChanged={changed}
+        onReload={found.reload}
+      />
     </section>
   );
 }
 
-interface RegisterProps {
+interface BoxesProps {
   holder: Holder;
   whose: string;
-  /** The registrations the record has: with each of those systems it is registered once. */
-  taken: readonly Registration[];
-  onCancel: () => void;
-  onRegistered: (system: string) => void;
+  /** The systems that show on the record, as they were last read. */
+  systems: readonly RecordSystem[];
+  /** The registrations the record has, each with the version it is changed at. */
+  registrations: readonly Registration[];
+  onChanged: (text: string) => void;
+  onReload: () => void;
 }
 
-function Register({ holder, whose, taken, onCancel, onRegistered }: RegisterProps) {
-  const systems = useSystems();
-  const [system, setSystem] = useState("");
-  const [externalId, setExternalId] = useState("");
-  const [status, setStatus] = useState("registered");
-  const [confirmed, setConfirmed] = useState(false);
-  const action = useAction();
-  const known = ["system_hid", "external_id", "status", "confirmed_at"];
-  const refused = fieldErrors(action.error, known).shown;
-  const offered = unregistered(systems.data ?? [], taken);
+// What a refusal of a box names, which is said beneath the boxes.
+const OF_A_BOX = ["system_hid", "item_hid", "group_hid", "status", "external_id"];
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+/**
+ * The boxes: ticked, the system is asked to take the record. One is pressed at a time or
+ * several at once, and each shows what was pressed until the page has read it again.
+ * Clearing one asks first where the system has the record.
+ */
+function Boxes({ holder, whose, systems, registrations, onChanged, onReload }: BoxesProps) {
+  const rows = boxed(systems);
+  const action = useAction();
+  const [pressed, setPressed] = useState<Readonly<Record<string, { on: boolean; done: boolean }>>>(
+    {},
+  );
+  const [asking, setAsking] = useState<RecordSystem | null>(null);
+  // What is read again says what was done: a press still under way is kept.
+  useEffect(() => {
+    const read = new Set(systems.map((row) => row.system.hid));
+    setPressed((was) => {
+      const kept = Object.entries(was).filter(([hid, { done }]) => !done && read.has(hid));
+      return kept.length === Object.keys(was).length ? was : Object.fromEntries(kept);
+    });
+  }, [systems]);
+  const held = tickedOf(rows);
+  const ticked = rows
+    .map((row) => row.system.hid)
+    .filter((hid) => pressed[hid]?.on ?? held.includes(hid));
+  const refused = Object.values(fieldErrors(action.error, OF_A_BOX).shown);
+
+  async function put(row: RecordSystem, on: boolean) {
+    const { hid, name } = row.system;
+    setPressed((was) => ({ ...was, [hid]: { on, done: false } }));
+    const known = registrations.find((one) => one.system_hid === hid);
     const result = await action.run(() =>
-      api.request("post", "/api/v1/registrations", {
-        body: {
-          ...holder,
-          system_hid: system,
-          status: status === "pending" ? "pending" : "registered",
-          ...(externalId.trim() === "" ? {} : { external_id: externalId.trim() }),
-          ...(confirmed ? { confirmed_at: new Date().toISOString() } : {}),
-        },
-      }),
+      known
+        ? api.request("patch", "/api/v1/registrations/{hid}", {
+            path: { hid: known.hid },
+            body: { row_version: known.row_version, status: on ? "pending" : REMOVED },
+          })
+        : api.request("post", "/api/v1/registrations", {
+            body: { ...holder, system_hid: hid, status: "pending" },
+          }),
     );
-    if (result.ok) onRegistered(result.value.system.name);
+    setPressed(({ [hid]: _, ...rest }) =>
+      result.ok ? { ...rest, [hid]: { on, done: true } } : rest,
+    );
+    if (!result.ok) return;
+    onChanged(
+      on
+        ? `${name} is asked to take ${whose}: the registration is Pending until it has.`
+        : `${whose} is no longer registered with ${name}. The registration stays on record, with the status Removed.`,
+    );
+  }
+
+  function press(next: readonly string[]) {
+    const row = rows.find(
+      ({ system }) => next.includes(system.hid) !== ticked.includes(system.hid),
+    );
+    // A box pressed again before the page has read what the first press did waits for it.
+    if (!row || pressed[row.system.hid]) return;
+    const on = next.includes(row.system.hid);
+    if (!on && asksBeforeClearing(row.registration)) setAsking(row);
+    else put(row, on);
   }
 
   return (
-    <section className="panel" aria-labelledby="register" data-testid="register">
-      <h3 id="register">Register {whose} with a system</h3>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem
-          error={action.error ?? systems.error}
-          shown={known}
-          labels={{ item_hid: "", group_hid: "" }}
-        />
-        <div className="fields">
-          <SelectField
-            label="External system"
-            name="system_hid"
-            value={system}
-            onChange={setSystem}
-            disabled={action.busy}
-            required
-            error={refused.system_hid}
-            hint={
-              systems.data && offered.length === 0
-                ? "There is no system left that it is not registered with. The systems are under External systems."
-                : "A record is registered with one system once. A registration that was removed is registered again on its own row."
-            }
-          >
-            <option value="">Choose a system</option>
-            {offered.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            label="Its key there"
-            name="external_id"
-            value={externalId}
-            onChange={setExternalId}
-            disabled={action.busy}
-            maxLength={200}
-            autoComplete="off"
-            error={refused.external_id}
-            hint="What the other system calls it: a node ID, a device ID."
-          />
-          <SelectField
-            label="Status"
-            name="status"
-            value={status}
-            onChange={setStatus}
-            disabled={action.busy}
-            error={refused.status}
-          >
-            {STATUSES_TO_SET.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-          <CheckField
-            label="The system confirmed it just now"
-            name="confirmed_now"
-            checked={confirmed}
-            onChange={setConfirmed}
-            disabled={action.busy}
-            error={refused.confirmed_at}
-            hint="Records this moment as when the other system last agreed. Left off, nobody has said yet."
-          />
-        </div>
-        <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || system === ""}>
-            Register
-          </button>
-          <button type="button" onClick={onCancel} disabled={action.busy}>
-            Cancel
-          </button>
-        </p>
-      </form>
-    </section>
+    <div className="system-boxes">
+      <Problem error={action.error} shown={OF_A_BOX} onReload={onReload} />
+      <CheckGroupField
+        label="Registered with"
+        name="registered_with"
+        options={rows.map(({ system }) => ({ value: system.hid, label: system.name }))}
+        value={ticked}
+        onChange={press}
+        error={refused.length > 0 ? refused.map((one) => sentence(one)).join(" ") : undefined}
+        hint={`Tick a system to ask it to take ${whose}. It does so at its next exchange.`}
+      />
+      {asking && (
+        <AskFirst
+          title={`Take ${whose} out of ${asking.system.name}?`}
+          confirmLabel="Take it out"
+          onConfirm={() => {
+            setAsking(null);
+            put(asking, false);
+          }}
+          onCancel={() => setAsking(null)}
+        >
+          <p>
+            {asking.system.name} is asked to let go of it at its next exchange, and keeps the
+            history it has. The registration stays on record, with the status Removed: tick the box
+            to ask for it again.
+          </p>
+        </AskFirst>
+      )}
+    </div>
   );
 }
 
@@ -465,7 +496,7 @@ interface ChangeRegistrationProps {
 }
 
 /**
- * Change the key and the status of one registration, or remove one that was a mistake.
+ * Change the ID and the status of one registration, or remove one that was a mistake.
  * Its system and its record stay.
  */
 export function ChangeRegistration(props: ChangeRegistrationProps) {
@@ -475,8 +506,8 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
   const action = useAction();
   const known = ["external_id", "status"];
   const refused = fieldErrors(action.error, known).shown;
-  const key = externalId.trim();
-  const unchanged = key === (registration.external_id ?? "") && status === registration.status;
+  const id = externalId.trim();
+  const unchanged = id === (registration.external_id ?? "") && status === registration.status;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -485,7 +516,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
         path: { hid: registration.hid },
         body: {
           row_version: registration.row_version,
-          ...(key === (registration.external_id ?? "") ? {} : { external_id: key || null }),
+          ...(id === (registration.external_id ?? "") ? {} : { external_id: id || null }),
           ...(status === registration.status ? {} : { status: status as Registration["status"] }),
         },
       }),
@@ -508,10 +539,16 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
     >
       <h3 id="change-registration">The registration with {registration.system.name}</h3>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={known} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={known}
+          // Begun again where the system takes no such record, or is not registered with.
+          labels={{ system_hid: "", item_hid: "", group_hid: "" }}
+          onReload={onReload}
+        />
         <div className="fields">
           <TextField
-            label="Its key there"
+            label="Its ID there"
             name="external_id"
             value={externalId}
             onChange={setExternalId}
@@ -609,7 +646,7 @@ export function ThroughGroups({ registrations, whose, kindOf }: ThroughGroupsPro
                 Kind
               </SortTh>
               <SortTh sort={sorting} column="external_id">
-                Its key there
+                Its ID there
               </SortTh>
               <SortTh sort={sorting} column="status">
                 Status
@@ -638,7 +675,7 @@ export function ThroughGroups({ registrations, whose, kindOf }: ThroughGroupsPro
                 </td>
                 <td>{kindOf(row.system.kind)}</td>
                 <td className="mono">{row.external_id || <span className="muted">—</span>}</td>
-                <td>{optionLabel(REGISTRATION_STATUSES, row.status)}</td>
+                <td>{registrationStatus(row.status, row.system.name)}</td>
                 <td className="nowrap">
                   <Time at={row.confirmed_at} />
                 </td>

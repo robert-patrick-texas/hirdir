@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event, select, update
 from sqlalchemy.orm import Session
 
+from hirdir.db import dialect
 from hirdir.db.models import ExternalSystem, Item
 from hirdir.domain import boxes
 from tests.api import test_cli
@@ -614,6 +615,77 @@ def test_what_is_asked_of_groups_is_checked_and_needs_the_inventory_role(
     path = f"{API}/device-groups/registrations"
     assert client.post(path, json=body, headers=viewer).status_code == 403
     assert client.post(path, json=body).status_code == 401
+
+
+# --- what is changed while a request waits ------------------------------------------
+
+
+@pytest.mark.parametrize("meanwhile", [{"integration": "linked"}, {"record_status": "retired"}])
+@pytest.mark.parametrize("door", ["many groups", "one record", "ticked again"])
+def test_a_system_that_is_lowered_or_retired_meanwhile_takes_nothing(
+    make: Maker, db: Session, monkeypatch, door: str, meanwhile: dict[str, str]
+) -> None:
+    watch = system_of(make)
+    stack = make.stack("site2-sw-core", [make.item(hostname="site2-sw-01")])
+    if door == "ticked again":
+        ended = change(make, tick(make, watch, "group", stack), status="removed")
+    takes_place = dialect.hold_other_writers
+    waiting = [db]
+
+    def another_is_first(session: Any) -> None:
+        """Let the change of somebody else be stored as the request asks for the place."""
+        if waiting:
+            other = waiting.pop()
+            of_it = ExternalSystem.hid == watch["hid"]
+            other.execute(update(ExternalSystem).where(of_it).values(**meanwhile))
+            other.commit()
+        takes_place(session)
+
+    monkeypatch.setattr(dialect, "hold_other_writers", another_is_first)
+
+    if door == "many groups":
+        of_groups(make, [stack], 422, register_with=[watch["hid"]])
+    elif door == "one record":
+        tick(make, watch, "group", stack, 422)
+    else:
+        change(make, ended, 422, status="pending")
+
+    assert waiting == []
+    assert held(make, stack, "device-groups") in ({}, {"NetWatch": "removed"})
+
+
+def test_a_bulk_edit_is_applied_to_the_systems_as_they_stand_then(make: Maker) -> None:
+    watch, item = system_of(make), make.item(hostname="site2-sw-01")
+    preview = bulk(make, hids=[item["hid"]], register_with=[watch["hid"]])
+    make.patch(f"/external-systems/{watch['hid']}", {"row_version": 1, "integration": "linked"})
+
+    job = applied(make, preview)
+
+    assert (job["applied"], held(make, item)) == (0, {})
+
+
+def test_a_waiting_file_of_a_system_that_is_general_by_now_registers_nothing(
+    make: Maker, files: Files
+) -> None:
+    # As one that waits at the upgrade to 0.9.20, from a system with no registration yet.
+    watch, item = system_of(make), make.item(hostname="site2-sw-01")
+    text = "external_id,hostname\nnode-1,site2-sw-01\n"
+    preview = files.preview("items", text, system="NetWatch")
+    lowered = make.patch(
+        f"/external-systems/{watch['hid']}", {"row_version": 1, "integration": "general"}
+    )
+
+    job = files.apply(preview)
+
+    [row] = make.get(f"/imports/{job['hid']}/rows")["items"]
+    assert (job["applied"], row["applied_outcome"]) == (0, "rejected")
+    assert "set its integration to registered first" in row["applied_reasons"][0]["message"]
+    make.patch(
+        f"/external-systems/{watch['hid']}",
+        {"row_version": lowered["row_version"], "integration": "registered"},
+    )
+    files.load("items", text, system="NetWatch")
+    assert held(make, item) == {"NetWatch": "registered"}
 
 
 # --- the filters (P-350) -------------------------------------------------------------

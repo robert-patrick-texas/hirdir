@@ -544,7 +544,7 @@ def check_carrier_circuit_id(
         twin = primary if primary is not None else db.get(Circuit, other)
         label = (twin.enterprise_circuit_id or twin.name) if twin is not None else other
         raise Conflict(
-            f"this carrier gives circuit {other} this ID already",
+            f"this carrier gives circuit {label} this ID already",
             {"carrier_circuit_id": "the carrier gives another circuit this ID"},
             Existing(RECORD_TYPE, other, label),
         )

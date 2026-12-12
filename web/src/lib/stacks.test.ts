@@ -11,7 +11,6 @@ import {
   leavingBody,
   leavingPreset,
   leavingText,
-  listed,
   madeStackText,
   makeStackGoes,
   makeStackText,
@@ -120,12 +119,6 @@ describe("what joining a stack removes (P-217)", () => {
     expect(joinedText("lab-stack", "FCW0000X001", null, {}, undefined)).toBe(
       "FCW0000X001 was added to lab-stack.",
     );
-  });
-
-  it("lists words as they are said", () => {
-    expect(listed([])).toBe("");
-    expect(listed(["a"])).toBe("a");
-    expect(listed(["a", "b", "c"])).toBe("a, b and c");
   });
 });
 
@@ -399,6 +392,23 @@ describe("a switch that stands alone made a stack (P-243)", () => {
       "the 3 things that run on it",
     ]);
     expect(makeStackGoes({ hosted_count: 0 })).toEqual([]);
+  });
+
+  it("says which registrations go to the stack, and which stay with the hardware (P-349)", () => {
+    const one = { goes: ["NetWatch"], stays: [] };
+    expect(makeStackText("sw1", { hostname: "sw1" }, one)).toMatch(
+      /^To the stack from sw1: the host name sw1 and the registration with NetWatch\. sw1 gives them up/,
+    );
+    const two = { goes: ["NetWatch", "Config Vault"], stays: ["Cloud Dash"] };
+    const said = makeStackText("sw1", {}, two);
+    expect(said).toMatch(
+      /^To the stack from sw1: the registrations with NetWatch and Config Vault\./,
+    );
+    expect(said).toMatch(
+      /Its serial number, .*, coverage, circuits and registration with Cloud Dash stay its own\.$/,
+    );
+    // Where it has none, nothing is said of them.
+    expect(makeStackText("sw1", { hostname: "sw1" })).not.toContain("registration");
   });
 
   it("says what was made, with how many more members", () => {

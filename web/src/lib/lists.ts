@@ -4,13 +4,14 @@
 // 0.9.6: a list of a kind that can be long is chosen from by searching instead (P-200);
 // a list read whole is read to its end, past the first 1,000 (`whole`).
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { api } from "../api";
 import { groupTypeLabel } from "./groups";
-import { type Loaded, useLoad, useReloadOnReturn } from "./hooks";
+import { hearChanges, type Loaded, useLoad, useReloadOnReturn } from "./hooks";
 import { type Mark, markOf } from "./operators";
 import { ownerOptions } from "./owners";
 import type { Option } from "./patch";
+import type { RecordSystem, SystemsOf } from "./systems";
 import { EVERY, whole } from "./whole";
 
 export { EVERY, whole };
@@ -191,6 +192,38 @@ export function useSystems(turn = 0) {
     );
     return items;
   });
+}
+
+/** 0.9.20: the external systems that show on a record, as its page reads them (P-341). */
+export async function systemsOf(
+  of: SystemsOf,
+  hid: string,
+  signal: AbortSignal,
+): Promise<RecordSystem[]> {
+  const route = `/api/v1/${of}/{hid}/systems` as const;
+  return (await api.request("get", route, { path: { hid }, signal })).items;
+}
+
+/**
+ * Read again in the background once any change made on the page is done: a replacement, a
+ * new segment of a circuit or another code of a site changes what the systems of the
+ * record say, and each is made by another part of its page.
+ */
+export function useRefreshAfterChanges(refresh: () => void): void {
+  useEffect(
+    () =>
+      hearChanges((heard) => {
+        if (heard === "done") refresh();
+      }),
+    [refresh],
+  );
+}
+
+/** The external systems that show on a record, read again after each change on its page. */
+export function useSystemsOf(of: SystemsOf, hid: string): Loaded<RecordSystem[]> {
+  const found = useLoad(`systems of ${of} ${hid}`, (signal) => systemsOf(of, hid, signal));
+  useRefreshAfterChanges(found.refresh);
+  return found;
 }
 
 /** The catalog entries a form may choose from, by vendor and PID. */

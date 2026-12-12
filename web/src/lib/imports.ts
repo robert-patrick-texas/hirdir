@@ -51,7 +51,7 @@ export const ENTITIES: ReadonlyArray<Option & { value: Entity }> = [
   { value: "circuit_costs", label: "Cost lines of circuits" },
   { value: "circuit_contacts", label: "Contacts of circuits" },
   { value: "circuit_devices", label: "Devices of circuits" },
-  // 0.9.20: what each of these records is called in an external system (P-341).
+  // 0.9.20: the IDs of records in external systems name a record of any of eight kinds (P-341).
   { value: "external_ids", label: "IDs in external systems" },
 ];
 

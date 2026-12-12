@@ -75,7 +75,7 @@ const TABLES: ReadonlyArray<readonly [string, string]> = [
   ["Cost lines of circuits", "circuit-costs"],
   ["Contacts of circuits", "circuit-contacts"],
   ["Devices of circuits", "circuit-devices"],
-  // 0.9.20: the IDs of records in external systems, after every record they name (P-341).
+  // 0.9.20: the IDs of records in external systems, of any of eight kinds (P-341).
   ["IDs in external systems", "external-ids"],
 ];
 

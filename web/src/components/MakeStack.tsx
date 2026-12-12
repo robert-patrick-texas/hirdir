@@ -1,6 +1,6 @@
 // 0.9.8: a switch that stands alone is made a stack from its page, in one request (P-243).
 // The form shows the name the stack will have, the switch's own from the start, says what
-// goes from the switch to the stack, and lets more switches be chosen, each with the box
+// goes from the switch to the stack, its registrations among it, and lets more switches be chosen, each with the box
 // of a member that joins (P-217). The server makes the stack, moves what it holds for its
 // members, and adds the others; the stack's page is shown afterwards, saying so.
 
@@ -10,9 +10,10 @@ import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction } from "../lib/hooks";
-import { useRules } from "../lib/lists";
+import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import { MEMBER_FIELDS, madeStackText, makeStackText, refusedRows } from "../lib/stacks";
+import { goingOn } from "../lib/systems";
 import { TextField } from "./Field";
 import { MemberPicker } from "./MemberPicker";
 import { Problem } from "./Problem";
@@ -33,6 +34,9 @@ interface MakeStackProps {
 export function MakeStack({ item, onCancel }: MakeStackProps) {
   const navigate = useNavigate();
   const rules = useRules();
+  // 0.9.20: its registrations with the systems that know the node go to the stack (P-349).
+  const systems = useSystemsOf("items", item.hid);
+  const { goes, stays } = goingOn(systems.data);
   const name = itemName(item);
   const [stackName, setStackName] = useState(item.name || item.hostname || "");
   const [pending, setPending] = useState<PendingMember[]>([]);
@@ -81,7 +85,7 @@ export function MakeStack({ item, onCancel }: MakeStackProps) {
       <h3 id="make-stack">Make it a stack</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} />
-        <Problem error={rules.error} />
+        <Problem error={rules.error ?? systems.error} />
         <div className="fields">
           <TextField
             label="Name of the stack"
@@ -96,7 +100,10 @@ export function MakeStack({ item, onCancel }: MakeStackProps) {
         </div>
         {refused.item_hid && <p className="field-error">{refused.item_hid}</p>}
         <p className="hint" data-testid="make-stack-goes">
-          {makeStackText(name, item)}
+          {makeStackText(name, item, {
+            goes: goes.map((system) => system.name),
+            stays: stays.map((system) => system.name),
+          })}
         </p>
         <fieldset className="plain">
           <legend>More members</legend>

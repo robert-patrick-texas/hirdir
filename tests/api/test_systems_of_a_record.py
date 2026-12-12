@@ -136,6 +136,16 @@ def test_a_template_takes_the_fields_of_the_record_each_encoded_whole(
     assert _urls(_of(make, "items", bare)["All"]) == []
 
 
+@pytest.mark.parametrize("name", [".", ".."])
+def test_a_value_that_names_a_step_of_a_path_gives_no_link(make: Maker, name: str) -> None:
+    # A browser would take it for the folder it is in, or the one above.
+    _system(make, "Map", ["items"], link_template="https://map.example/devices/{name}/edit")
+    assert _urls(_of(make, "items", make.item(name=name))["Map"]) == []
+    assert _urls(_of(make, "items", make.item(name=f"{name}x"))["Map"]) == [
+        f"https://map.example/devices/{name}x/edit"
+    ]
+
+
 def test_a_place_has_its_own_id_and_none_from_above(make: Maker) -> None:
     places = make.layout()
     site = make.site("Site-3", places["central"], code="S3")

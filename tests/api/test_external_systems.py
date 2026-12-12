@@ -7,9 +7,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.api import test_cli
 from tests.api.inventory import API, Maker, errors
 from tests.api.test_files import Files, counts, table
 
+# The fixture that runs `hirdir` against the test client.
+run = test_cli.run
 SYSTEMS = "/external-systems"
 BUILDING = "https://building.example/detail/{external_id}"
 
@@ -174,14 +177,9 @@ def test_a_registered_system_has_a_short_name(make: Maker) -> None:
 
 def test_a_system_is_named_by_its_short_name_in_a_file(make: Maker, files: Files) -> None:
     make.post(SYSTEMS, {"name": "The Watch", "short_name": "vakr", "integration": "registered"})
-    # A name is found before a short name that is the same text.
-    other = make.post(SYSTEMS, {"name": "Vault", "short_name": "vault-1"})
-    make.post(SYSTEMS, {"name": "Second", "short_name": "vault"})
     make.item(name="sw-1")
     files.load("registrations", "system,item\nvakr,sw-1\n")
     assert [one["system"]["name"] for one in make.get("/registrations")["items"]] == ["The Watch"]
-    preview = files.preview("items", "name\nsw-1\n", system="vault")
-    assert preview["job"]["system_hid"] == other["hid"]
 
 
 # --- how far hirdir works with it ----------------------------------------------------
@@ -291,6 +289,27 @@ def test_a_link_template_is_an_address_with_the_placeholders_there_are(make: Mak
         assert "link_template" in errors(refused), broken
 
 
+def test_a_link_goes_to_the_system_itself_wherever_a_record_would_send_it(make: Maker) -> None:
+    for template in (
+        "https://{name}/",
+        "https://tool.example.net{name}/x",
+        "https://tool.example.net:{code}/",
+        "https://a@{name}/",
+        "https://tool.example.net@198.51.100.7/{hid}",
+        "https:///{name}",
+        "https://?to={name}",
+        "https://\\{name}/",
+        "https://#{hid}",
+    ):
+        refused = make.post(SYSTEMS, {"name": "X", "link_template": template}, 422)
+        assert errors(refused)["link_template"] == (
+            "the address of the system itself, between // and the next /, is given and holds "
+            "no placeholder and no @"
+        ), template
+    for template in ("https://tool.example.net?to={name}", "https://tool.example.net:8443/{name}"):
+        make.post(SYSTEMS, {"name": template, "link_template": template})
+
+
 # --- the list and the file -----------------------------------------------------------
 
 
@@ -388,3 +407,48 @@ def test_the_rows_that_give_a_short_name_are_worked_before_those_that_do_not(
     files.load("external_systems", {**envelope, "records": rows})
     found = {one["name"]: one["short_name"] for one in make.get(SYSTEMS)["items"]}
     assert found == {"Config Vault": None, "Config-Vault": "config-vault"}
+
+
+# --- a text that names two -----------------------------------------------------------
+
+
+def test_a_text_that_is_ones_name_and_anothers_short_name_names_neither(
+    run: Any, make: Maker, files: Files
+) -> None:
+    first = make.post(
+        SYSTEMS, {"name": "Core", "short_name": "core-watch", "integration": "registered"}
+    )
+    second = make.post(
+        SYSTEMS, {"name": "Net Watch", "short_name": "core", "integration": "registered"}
+    )
+    item = make.item(hostname="site2-sw-01")
+    said = "core is the name of Core and the short name of Net Watch: give the HID of the one meant"
+
+    for params in ({"system": "core"}, {"system": " Core "}):
+        refused = files.preview("items", "hostname\nsite2-sw-01\n", 422, **params)
+        assert errors(refused)["system"].casefold() == said.casefold()
+    bundle = make.get("/exports/netops", 422, audience="core")
+    assert errors(bundle)["audience"] == said
+    for mode in ("upsert", "update"):
+        preview = files.preview("registrations", "system,item\ncore,site2-sw-01\n", mode=mode)
+        assert preview["rows"][0]["reasons"] == [{"field": "system", "message": said}]
+    entered = files.preview(
+        "external_ids", "system,record_type,record,external_id\ncore,item,site2-sw-01,7\n"
+    )
+    assert entered["rows"][0]["reasons"] == [{"field": "system", "message": said}]
+    asked = run("items", "set", "site2-sw-01", "--register", "core", expect=4)
+    assert "more than one external system answers to core" in asked.output
+    assert first["hid"] in asked.output
+    assert second["hid"] in asked.output
+    # What names one of them alone still does, and one whose own two are the same.
+    for text in ("core-watch", "net watch", first["hid"], second["hid"]):
+        files.preview("items", "hostname\nsite2-sw-01\n", system=text)
+    make.post(SYSTEMS, {"name": "vakr", "short_name": "vakr"})
+    files.preview("items", "hostname\nsite2-sw-01\n", system="vakr")
+
+    # An export names a system by a text that finds it alone, and so loads back.
+    for system in (first, second):
+        make.post("/registrations", {"system_hid": system["hid"], "item_hid": item["hid"]})
+    written = files.export("registrations", own_values=True)
+    assert {row["system"] for row in table(written)} == {first["hid"], "Net Watch"}
+    assert files.preview("registrations", written)["job"]["unchanged"] == 2

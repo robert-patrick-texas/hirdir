@@ -1366,7 +1366,7 @@ taken back by lowering its quantity to what was received.
 | Field | Type | Notes |
 |---|---|---|
 | `external_systems.name` | text, unique | required: the installation's own name for it |
-| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none or one that is taken. A change of the name leaves it. A registered system has one |
+| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none or one that is taken. A change of the name leaves it. A registered system has one. A system is named by its HID, its name or its short name, and a text that is the name of one and the short name of another names neither |
 | `external_systems.kind` | choice | a value of the `system_kind` list: `monitoring`, `config_backup`, `access_control`, `sdn_controller`, `cloud_service`, `dns`, `discovery` or `other` unless a site changes it. Left out, `other` while it is an active value of the list, and otherwise refused (P-170) |
 | `external_systems.integration` | choice | how far `hirdir` works with it: `general`, `linked` or `registered`. Left out, `general`. See below |
 | `external_systems.identifies` | choice | what the system knows a thing by, the `node` or the `hardware` (P-332). Left out, `hardware` for the kinds `cloud_service` and `sdn_controller` and `node` for the others; an Admin changes it, and a later change of the kind leaves it |
@@ -1406,9 +1406,12 @@ the record's own:
 | `{code}` | a region, a site or a location |
 | `{enterprise_circuit_id}`, `{carrier_circuit_id}` | a circuit |
 
-Another placeholder is refused, and so is a brace left open. Each value is encoded whole,
+Another placeholder is refused, and so is a brace left open. The address of the system
+itself, between `//` and the next `/`, is given, and holds no placeholder and no `@`, so
+that what a record holds sends nobody elsewhere. Each value is encoded whole,
 so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
-placeholders has no link, never a broken one. `https://vakr.example.net/devices?hid={hid}`
+placeholders has no link, never a broken one; nor has one whose value is `.` or `..`,
+which a browser takes for a step of the path. `https://vakr.example.net/devices?hid={hid}`
 serves a tool that keeps `hirdir`'s keys, and
 `https://building.example/detail/{external_id}` one that does not.
 
@@ -1496,7 +1499,13 @@ row of such an item keeps what was seen of it, and has a note that says so. An
 identifier finds the record whose registration is live. One that is `removed` finds its
 record only where no live one has the identifier, the latest changed first, and never a
 retired record: so after a replacement, which leaves both items under one identifier,
-the next report finds the item that came. Every other row that is matched or registered so says that the
+the next report finds the item that came. A system has one thing under an identifier,
+whichever kind of record it is here. So a row of items whose identifier is live on a
+device group, as after a switch was made into a stack, is of no item: it is an error on
+the row, which names the group, and in the mode `update` the row is `unmatched` with a
+note that says the same, so that a tool that sends all it has as items has the rest
+applied. A row of device groups whose identifier is an item's is held to the same. An
+identifier that is live on an item and on a group is an error in every mode. Every other row that is matched or registered so says that the
 system reports the item now: its registration is `registered`, with `confirmed_at`
 the moment the import was applied, and `external_id` as given. The audit trail holds
 what changed, and the import's event the count of what was confirmed: a registration
@@ -2499,8 +2508,10 @@ and IP address are never used to match by themselves.
 
 A row of a file of device groups is matched by its HID; then, in a file that names the
 system it was read from, by `external_id`, as an item is; then by the name, which one
-group alone has; and only where no group has it, by the host name, of a stack or a
-cluster that is not retired. Two that have the host name are an error on the row (P-333).
+group alone has; and only where no group has it, and in such a file alone, by the host
+name, of a stack or a cluster that is not retired. Two that have the host name are an
+error on the row (P-333). In a file that names no system a row with a new name is a new
+group, whatever its host name.
 
 One exception serves receiving. An item that arrived as a count is on a purchase line
 and has neither a serial number nor an asset tag: it is known by the name its line

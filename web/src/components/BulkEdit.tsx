@@ -25,12 +25,13 @@ import { CONDITION_LIST, OBSERVED_CHOICES } from "../lib/health";
 import { toApiError } from "../lib/hooks";
 import { hostSeen } from "../lib/hosting";
 import { Keys, withKey } from "../lib/idempotency";
-import { useOwnerOptions, useTags } from "../lib/lists";
+import { useOwnerOptions, useSystems, useTags } from "../lib/lists";
 import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import type { FormValue, Option } from "../lib/patch";
 import { entrySeen } from "../lib/pick";
 import { applyBegun, bulkIntro, isPreviewing, type Preview } from "../lib/preview";
 import { fieldErrors } from "../lib/problems";
+import { takers } from "../lib/systems";
 import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
 import { useJob } from "../lib/useJob";
 import { CheckField, CheckGroupField, SelectField } from "./Field";
@@ -246,6 +247,9 @@ interface BulkEditProps {
 export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: BulkEditProps) {
   const owners = useOwnerOptions();
   const tags = useTags();
+  // 0.9.20: the external systems whose boxes a bulk edit ticks and clears (P-349).
+  const systems = useSystems();
+  const { register, leave } = takers(systems.data);
   const keys = useRef(new Keys());
   const fields = useMemo(
     () => bulkFields(states, owners.data ?? [], choiceOptions(choices, CONDITION_LIST)),
@@ -259,6 +263,8 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
   const [reason, setReason] = useState("");
   const [addTags, setAddTags] = useState<string[]>([]);
   const [removeTags, setRemoveTags] = useState<string[]>([]);
+  const [registerWith, setRegisterWith] = useState<string[]>([]);
+  const [unregisterFrom, setUnregisterFrom] = useState<string[]>([]);
   const [found, setFound] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -277,7 +283,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
   const whole = rows.kind === "all" && (view.filter === null || view.unfiltered === true);
   const built = buildBulk(
     fields,
-    { lines, reason, addTags, removeTags },
+    { lines, reason, addTags, removeTags, registerWith, unregisterFrom },
     bulkRows(rows, view),
     entryRefs(lines),
     hostNames(lines),
@@ -289,6 +295,8 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
     "host_group",
     "add_tags",
     "remove_tags",
+    "register_with",
+    "unregister_from",
   ];
   const refused = fieldErrors(error, names).shown;
   const said: Record<string, string> = { ...refused, ...found };
@@ -357,7 +365,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
   return (
     <section className="panel" aria-labelledby="bulk-edit" data-testid="bulk-edit">
       <h2 id="bulk-edit">Bulk edit</h2>
-      <Problem error={owners.error ?? tags.error} />
+      <Problem error={owners.error ?? tags.error ?? systems.error} />
       {!preview && (
         <form onSubmit={submit} className="stack" noValidate ref={form}>
           <p>
@@ -465,6 +473,30 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
               error={said.remove_tags}
               empty="There are no tags yet."
             />
+            {register.length > 0 && (
+              <CheckGroupField
+                label="Register with"
+                name="register_with"
+                options={register}
+                value={registerWith}
+                onChange={setRegisterWith}
+                disabled={busy}
+                error={said.register_with}
+                hint="Asks each system ticked to take the items. The preview rejects an item that a system does not take, and says why."
+              />
+            )}
+            {leave.length > 0 && (
+              <CheckGroupField
+                label="Leave"
+                name="unregister_from"
+                options={leave}
+                value={unregisterFrom}
+                onChange={setUnregisterFrom}
+                disabled={busy}
+                error={said.unregister_from}
+                hint="Takes the items out of each system ticked. Their registrations stay on record, with the status Removed."
+              />
+            )}
           </div>
           <p className="actions">
             <button type="submit" className="primary" disabled={busy || built.empty}>

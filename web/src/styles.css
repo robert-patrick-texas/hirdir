@@ -3784,6 +3784,27 @@ dialog.person-dialog {
 
 /* --- end of lane W2 ------------------------------------------------------------------- */
 
+/* --- 0.9.20, lane W1: external systems ------------------------------------------------ */
+
+/* The boxes of the systems a record may be registered with (P-349), above what it is. */
+.system-boxes {
+  margin: 0 0 0.75rem;
+}
+
+/* The links of a record into one system (P-341): one, or for a circuit one to each ID. */
+.system-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The address of a link, one long word: it breaks where the window is narrower. */
+.facts .link-template {
+  overflow-wrap: anywhere;
+}
+
+/* --- end of lane W1 ------------------------------------------------------------------- */
+
 /* 0.9.20, lane W3: what a tool reports, and what it sees (P-333, P-334, P-336) */
 
 /* What the rows of a file named that is not here, in its preview: the words of the file. */
