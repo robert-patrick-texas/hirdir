@@ -26,6 +26,7 @@ registration is `registered` and shows on items and device groups, and the rest 
 `general`; a `cloud_service` and an `sdn_controller` identify the hardware and the others
 the node (P-332); and each is given the short name that a bundle knows it by, worked out
 from its name, with a number after it where that is taken. Its other new columns are blank.
+The registrations have an index of the ID that each system knows its records by.
 
 The rest is new and blank: the IDs of records in linked systems, the interface a circuit
 lands on (P-330), the enterprise number of a vendor, the other PIDs and the identifiers of
@@ -255,6 +256,7 @@ def _systems() -> None:
         sa.UniqueConstraint("system_hid", "record_type", "external_id", name="external_ids_id"),
     )
     op.create_index("external_ids_of_record", "external_ids", ["record_type", "record_hid"])
+    op.create_index("registrations_external_id", "registrations", ["system_hid", "external_id"])
 
 
 def _recognized() -> None:
@@ -342,6 +344,7 @@ def downgrade() -> None:
     with op.batch_alter_table("circuit_devices") as devices:
         devices.drop_column("interface_key")
         devices.drop_column("interface")
+    op.drop_index("registrations_external_id", "registrations")
     op.drop_table("external_ids")
     with op.batch_alter_table("external_systems") as systems:
         systems.drop_index("ix_external_systems_vendor_hid")
