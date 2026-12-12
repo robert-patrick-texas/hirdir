@@ -29,7 +29,7 @@ OTHER = "other"
 # `not_reported` is given by an import that is everything its system reports, to what it
 # does not name (P-248); a person sets it back to either of the others as any status.
 STATUSES = ("registered", "pending", "removed", "not_reported")
-REGISTERED, REMOVED, NOT_REPORTED = STATUSES[0], STATUSES[2], STATUSES[3]
+REGISTERED, PENDING, REMOVED, NOT_REPORTED = STATUSES
 FIELDS = ("name", "kind", "url", "notes", "record_status")
 REGISTRATION_FIELDS = (
     "system_hid",

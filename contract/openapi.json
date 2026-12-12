@@ -12521,6 +12521,18 @@
             ],
             "title": "Location Hid"
           },
+          "made_of_item_hid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item a stack was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node: to be read only (P-349).",
+            "title": "Made Of Item Hid"
+          },
           "managed_as": {
             "anyOf": [
               {
@@ -12862,6 +12874,7 @@
           "master_observed_at",
           "master_as_intended",
           "member_count",
+          "made_of_item_hid",
           "hosted_count",
           "next_position",
           "addresses",
@@ -29652,6 +29665,12 @@
             "title": "Hand Over Hosted",
             "type": "boolean"
           },
+          "keep_registrations": {
+            "default": false,
+            "description": "Whether the registrations of the item that leaves stay with it. Left out, false: each that is not `removed`, with a system that identifies the node, is given the status `removed`, and the item that comes is registered with that system under the same ID, `pending` where the old one was and else `registered`, not confirmed yet (P-332). One with a system that identifies the hardware stays in any case. Where one is handed on, the replaced_on must have come, and the item that comes must not be registered with that system already.",
+            "title": "Keep Registrations",
+            "type": "boolean"
+          },
           "new_item": {
             "anyOf": [
               {
@@ -43789,7 +43808,7 @@
     },
     "/api/v1/item-replacements/{hid}/remove": {
       "post": {
-        "description": "Remove a replacement that was a mistake, with a reason (P-238).\n\nThe audit event of the removal holds what it was, and each of the two items has an\nevent of it. What it handed over, memberships and connections of circuits, stays.",
+        "description": "Remove a replacement that was a mistake, with a reason (P-238).\n\nThe audit event of the removal holds what it was, and each of the two items has an\nevent of it. What it handed over, memberships, connections of circuits and\nregistrations, stays.",
         "operationId": "remove_replacement_api_v1_item_replacements__hid__remove_post",
         "parameters": [
           {
@@ -44704,7 +44723,7 @@
     },
     "/api/v1/items/{hid}/make-stack": {
       "post": {
-        "description": "Make a stack of an item that is in none, with the item as its first member.\n\nThe stack takes the item's host name, FQDN and addresses, and the location, planned\nlocation, owner and operator it has of its own, which the item gives up in the same\nchange and has from the stack from then on (P-243). `members` are added after it.",
+        "description": "Make a stack of an item that is in none, with the item as its first member.\n\nThe stack takes the item's host name, FQDN and addresses, and the location, planned\nlocation, owner and operator it has of its own, which the item gives up in the same\nchange and has from the stack from then on (P-243). It takes the item's registrations\nwith the systems that identify the node as well (P-349). `members` are added after it.",
         "operationId": "make_stack_api_v1_items__hid__make_stack_post",
         "parameters": [
           {
@@ -44843,7 +44862,7 @@
     },
     "/api/v1/items/{hid}/replace": {
       "post": {
-        "description": "Record that another item took the place of this one, and link the two.\n\nThe other item is one that exists, or is created here. It takes over this item's\nplace in every group it is a current member of. An item is replaced, and takes\nanother's place, as often as that happens (P-241). Neither is moved by a rule: each\nis changed only as the request names, the new one by `drop_identity`, `disposition`\nand `expected_online`, the old one by `old_item`, in the same change (P-242).",
+        "description": "Record that another item took the place of this one, and link the two.\n\nThe other item is one that exists, or is created here. It takes over this item's\nplace in every group it is a current member of. An item is replaced, and takes\nanother's place, as often as that happens (P-241). Neither is moved by a rule: each\nis changed only as the request names, the new one by `drop_identity`, `disposition`\nand `expected_online`, the old one by `old_item`, in the same change (P-242). The\nregistrations that follow the node go to the new one, unless `keep_registrations`.",
         "operationId": "replace_item_api_v1_items__hid__replace_post",
         "parameters": [
           {

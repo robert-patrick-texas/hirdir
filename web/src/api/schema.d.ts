@@ -4677,7 +4677,8 @@ export interface paths {
      * Remove a replacement that was a mistake, with a reason (P-238).
      *
      * The audit event of the removal holds what it was, and each of the two items has an
-     * event of it. What it handed over, memberships and connections of circuits, stays.
+     * event of it. What it handed over, memberships, connections of circuits and
+     * registrations, stays.
      */
     post: {
       parameters: {
@@ -5142,7 +5143,8 @@ export interface paths {
      *
      * The stack takes the item's host name, FQDN and addresses, and the location, planned
      * location, owner and operator it has of its own, which the item gives up in the same
-     * change and has from the stack from then on (P-243). `members` are added after it.
+     * change and has from the stack from then on (P-243). It takes the item's registrations
+     * with the systems that identify the node as well (P-349). `members` are added after it.
      */
     post: {
       parameters: {
@@ -5214,7 +5216,8 @@ export interface paths {
      * place in every group it is a current member of. An item is replaced, and takes
      * another's place, as often as that happens (P-241). Neither is moved by a rule: each
      * is changed only as the request names, the new one by `drop_identity`, `disposition`
-     * and `expected_online`, the old one by `old_item`, in the same change (P-242).
+     * and `expected_online`, the old one by `old_item`, in the same change (P-242). The
+     * registrations that follow the node go to the new one, unless `keep_registrations`.
      */
     post: {
       parameters: {
@@ -11434,6 +11437,8 @@ export interface components {
       hostname: string | null;
       location: components["schemas"]["LocationRef"] | null;
       location_hid: string | null;
+      /** The item a stack was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node: to be read only (P-349). */
+      made_of_item_hid: string | null;
       /** A cluster: one managed node, one for each member, or those and its own. */
       managed_as: "one" | "members" | "members_and_cluster" | null;
       /** The master that is intended, if one is marked. */
@@ -14360,6 +14365,8 @@ export interface components {
       expected_online?: boolean | null;
       /** Whether what runs on the item that leaves, each item that names it as `host_item_hid`, is given the item that comes as its host, each by a change that names the replacement (P-247). Left out, true. Where something is handed over, the item that comes must be one that may be a host. */
       hand_over_hosted?: boolean;
+      /** Whether the registrations of the item that leaves stay with it. Left out, false: each that is not `removed`, with a system that identifies the node, is given the status `removed`, and the item that comes is registered with that system under the same ID, `pending` where the old one was and else `registered`, not confirmed yet (P-332). One with a system that identifies the hardware stays in any case. Where one is handed on, the replaced_on must have come, and the item that comes must not be registered with that system already. */
+      keep_registrations?: boolean;
       /** Or the fields of a new item, created by this request. */
       new_item?: components["schemas"]["ItemCreate"] | null;
       /** An item that exists and takes the place. */

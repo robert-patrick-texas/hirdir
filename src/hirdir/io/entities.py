@@ -4817,6 +4817,9 @@ class DeviceGroupMembers(Entity):
         # kept on the stack, and travels on the row of the member.
         Column("observed_master", "boolean"),
         Column("master_observed_at", "timestamp"),
+        # Whether the stack was made of this member (P-349): kept on the stack too, whose
+        # own file is loaded before the items are there.
+        Column("made_of", "boolean"),
         # What a member that joins is given with the membership (P-217). They are not
         # kept on it, so an export writes them only when asked for by name, and blank.
         *JOINING,
@@ -4834,6 +4837,7 @@ class DeviceGroupMembers(Entity):
         "item_hid": "item",
         "members": "",
         "observed_master_hid": "observed_master",
+        "made_of_item_hid": "made_of",
     }
     _direct = ("role", "position", "joined_on", "left_on")
 
@@ -4919,6 +4923,7 @@ class DeviceGroupMembers(Entity):
                 indexed=False,
             )[0]
             self._seen_as_master(run, made, values)
+            self._made_of(run, made, values)
             return made
         if joining.get("drop_identity") or set(joining) - {"drop_identity"}:
             # What a member takes on is taken on as it joins, once (P-217).
@@ -4953,6 +4958,7 @@ class DeviceGroupMembers(Entity):
         if moving:
             run.moves(record.group_hid, record.hid)
         self._seen_as_master(run, changed, values)
+        self._made_of(run, changed, values)
         return changed
 
     def finish(self, run: Run) -> dict[int, list[dict[str, str]]]:
@@ -5004,6 +5010,15 @@ class DeviceGroupMembers(Entity):
             fields = {"observed_master_hid": None}
         groups.update_group(run.db, run.context, group.hid, group.row_version, fields)
 
+    @staticmethod
+    def _made_of(run: Run, member: Any, values: Mapping[str, Any]) -> None:
+        """Record on the stack whether it was made of this member (P-349)."""
+        if values.get("made_of") is None:
+            return
+        group = groups.get_group(run.db, member.group_hid)
+        item = run.db.get_one(Item, member.item_hid)
+        groups.say_made_of(run.db, run.context, group, item, values["made_of"])
+
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
         its_groups = _by_hid(db, DeviceGroup, {member.group_hid for member in found})
         its_items = _by_hid(db, Item, {member.item_hid for member in found})
@@ -5020,6 +5035,7 @@ class DeviceGroupMembers(Entity):
                     **{name: getattr(member, name) for name in self._direct},
                     "observed_master": seen,
                     "master_observed_at": group.master_observed_at if seen else None,
+                    "made_of": group.made_of_item_hid == member.item_hid,
                     **dict.fromkeys(column.name for column in JOINING),
                 }
             )

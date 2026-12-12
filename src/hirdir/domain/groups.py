@@ -28,6 +28,7 @@ from hirdir.domain import (
     audit,
     deleted,
     geography,
+    handover,
     health,
     held,
     items,
@@ -73,6 +74,7 @@ FIELDS = (
     "observed_at",
     "observed_master_hid",
     "master_observed_at",
+    "made_of_item_hid",
     "record_status",
 )
 MEMBER_FIELDS = ("group_hid", "item_hid", "role", "position", "joined_on", "left_on")
@@ -611,14 +613,20 @@ def _observed_master(
 # --- changing a group ----------------------------------------------------------------
 
 
-def create_group(db: Session, context: AuditContext, fields: dict[str, Any]) -> DeviceGroup:
-    """Create a device group, with the members it is given."""
+def create_group(
+    db: Session, context: AuditContext, fields: dict[str, Any], made_of: Item | None = None
+) -> DeviceGroup:
+    """Create a device group, with the members it is given. `made_of` is the item whose
+    place a stack takes, which `make_stack` alone gives (P-349)."""
     dialect.hold_other_writers(db)
     labels = fields.pop("tags", None) or []
     members = fields.pop("members", None) or []
     # The master that is seen is one of the members, so it is set once they are in.
     seen = {name: fields.pop(name) for name in OBSERVED_MASTER if name in fields}
-    group = DeviceGroup(**_checked(db, {"type": None, "name": None, **fields}, None))
+    group = DeviceGroup(
+        **_checked(db, {"type": None, "name": None, **fields}, None),
+        made_of_item_hid=made_of.hid if made_of is not None else None,
+    )
     records.created(
         db,
         context,
@@ -664,10 +672,12 @@ def make_stack(
     The stack takes from the item what a stack holds for its members: its host name and
     FQDN, its addresses, each moved as it is, and the location, planned location, owner
     and operator it has of its own. The item gives each up in the same change, and has
-    them from the stack from then on, so that nothing is held twice. The rest of it stays
-    its own. `members` are added after it, each as a member that joins a stack is. Every
-    change of the item and each address moved says the stack it was made for, in
-    `joining_group` (P-243).
+    them from the stack from then on, so that nothing is held twice. The item's
+    registrations that follow the node go to the stack, which is the node from then on
+    and keeps in `made_of_item_hid` the item whose place it took (P-349). The rest of the
+    item stays its own. `members` are added after it, each as a member that joins a stack
+    is. Every change of the item, each address moved and each registration handed on says
+    the stack it was made for, in `joining_group` (P-243).
     """
     dialect.hold_other_writers(db)
     item = items.get_item(db, item_hid)
@@ -714,16 +724,37 @@ def make_stack(
             "record_status": item.record_status,
             **{field: getattr(item, field) for field in STACK_HOLDS},
         },
+        made_of=item,
     )
     joining = audit.because(context, "joining_group", None, group.hid)
     add_members(db, joining, group.hid, [{"item_hid": item.hid, "position": 1}])
     for address in addresses.of_holders(db, "item_hid", [item.hid])[item.hid]:
         addresses.move_to_group(db, joining, address.hid, group.hid)
     items.update_item(db, joining, item.hid, item.row_version, dict.fromkeys(STACK_HOLDS))
+    handover.hand_on(db, joining, item, group)
     if members:
         with _within_members():
             add_members(db, context, group.hid, list(members))
     return group
+
+
+def say_made_of(
+    db: Session, context: AuditContext, group: DeviceGroup, item: Item, made_of: bool
+) -> None:
+    """Record whether a stack was made of an item that is or was its member, as a file of
+    members says it (P-349). A stack was made of one item at most."""
+    if made_of == (group.made_of_item_hid == item.hid):
+        return
+    if made_of and group.type != "stack":
+        raise Invalid("only a stack is made of an item", {"made_of": f"{group.name} is no stack"})
+    if made_of and group.made_of_item_hid is not None:
+        other = items.shown_name(db.get_one(Item, group.made_of_item_hid))
+        raise Invalid(
+            f"{group.name} was made of {other}",
+            {"made_of": f"a stack was made of one item at most, and this one of {other}"},
+        )
+    values = {"made_of_item_hid": item.hid if made_of else None}
+    records.apply(db, context, RECORD_TYPE, group, None, values)
 
 
 @contextmanager
