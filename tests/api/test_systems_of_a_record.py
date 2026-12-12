@@ -194,10 +194,74 @@ def test_the_site_of_a_device_is_a_host_name_and_nothing_else(make: Maker, hostn
     found = _of(make, "items", make.item(name="sw", hostname=hostname))
     assert (_urls(found["Console"]), found["Console"]["no_link"]) == (
         [],
-        "the host name is not one that an address takes: letters, digits, hyphens and dots",
+        "the host name is not one that an address takes: letters, digits and hyphens, with one "
+        "dot between two parts and no hyphen at either end",
     )
     # Elsewhere in the address it is a value as any, encoded whole.
     assert len(found["Notes"]["links"]) == (0 if hostname in (".", "..") else 1)
+
+
+AN_ADDRESS = "a browser takes {} for an IP address, since it ends in a number"
+ITSELF = "a browser takes {} for the computer it runs on"
+
+
+@pytest.mark.parametrize(
+    ("value", "why"),
+    [
+        # What a browser reads as 192.168.1.1, a store's number, and as the reader's own.
+        ("3232235777", AN_ADDRESS),
+        ("40532817", AN_ADDRESS),
+        ("0", AN_ADDRESS),
+        ("127.1", AN_ADDRESS),
+        ("0x7f.1", AN_ADDRESS),
+        ("0X7F000001", AN_ADDRESS),
+        ("0x", AN_ADDRESS),
+        ("017700000001", AN_ADDRESS),
+        ("192.0.2.7", AN_ADDRESS),
+        ("1.2.3.4.5", AN_ADDRESS),
+        ("sw-1.40532", AN_ADDRESS),
+        ("localhost", ITSELF),
+        ("LocalHost", ITSELF),
+        ("sw-1.localhost", ITSELF),
+    ],
+)
+def test_a_host_name_that_a_browser_takes_for_another_host_gives_no_link(
+    make: Maker, value: str, why: str
+) -> None:
+    """The whole site is judged as a browser reads it, once the value is in it."""
+    _system(make, "Name", ["items"], link_template="https://{hostname}:8443/")
+    _system(make, "Full", ["items"], link_template="https://{fqdn}/")
+    _system(make, "Domain", ["items"], link_template="https://{hostname}.mgmt.example.net/")
+    found = _of(make, "items", make.item(name="sw", hostname=value, fqdn=value))
+    assert (_urls(found["Name"]), found["Name"]["no_link"]) == ([], why.format("the host name"))
+    assert (_urls(found["Full"]), found["Full"]["no_link"]) == ([], why.format("the FQDN"))
+    # With a domain after it, it is a host of that domain, and of no other.
+    assert _urls(found["Domain"]) == [f"https://{value}.mgmt.example.net/"]
+
+
+@pytest.mark.parametrize("value", ["40532a", "sw-40532", "0x7g", "a0x7f", "my-localhost", "10.sw"])
+def test_a_host_name_with_a_number_in_it_is_a_name(make: Maker, value: str) -> None:
+    _system(make, "Name", ["items"], link_template="https://{hostname}/")
+    found = _of(make, "items", make.item(name="sw", hostname=value))
+    assert _urls(found["Name"]) == [f"https://{value}/"]
+
+
+def test_the_dot_at_the_end_of_an_fqdn_is_taken_off(make: Maker) -> None:
+    """It says that the name is whole, and is no part of it: one, and no more."""
+    _system(make, "Page", ["items"], link_template="https://{fqdn}:8443/?of={fqdn}")
+    whole = make.item(name="whole", fqdn="sw-1.example.net.")
+    assert _urls(_of(make, "items", whole)["Page"]) == [
+        "https://sw-1.example.net:8443/?of=sw-1.example.net."
+    ]
+    for fqdn, why in (
+        ("sw-1.example.net..", "the FQDN is not one that an address takes"),
+        ("127.1.", "a browser takes the FQDN for an IP address"),
+        ("localhost.", "a browser takes the FQDN for the computer it runs on"),
+        (".", "the FQDN is not one that an address takes"),
+    ):
+        found = _of(make, "items", make.item(name=f"of {fqdn}", fqdn=fqdn))["Page"]
+        assert _urls(found) == [], fqdn
+        assert found["no_link"].startswith(why), fqdn
 
 
 def test_where_there_is_no_link_it_is_said_what_the_link_needs(make: Maker) -> None:
@@ -247,7 +311,11 @@ def test_where_there_is_no_link_it_is_said_what_the_link_needs(make: Maker) -> N
 def test_a_value_that_names_a_step_of_a_path_gives_no_link(make: Maker, name: str) -> None:
     # A browser would take it for the folder it is in, or the one above.
     _system(make, "Map", ["items"], link_template="https://map.example/devices/{name}/edit")
-    assert _urls(_of(make, "items", make.item(name=name))["Map"]) == []
+    found = _of(make, "items", make.item(name=name))["Map"]
+    assert (_urls(found), found["no_link"]) == (
+        [],
+        "a browser takes the name for a step of the path",
+    )
     assert _urls(_of(make, "items", make.item(name=f"{name}x"))["Map"]) == [
         f"https://map.example/devices/{name}x/edit"
     ]

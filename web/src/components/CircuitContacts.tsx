@@ -36,6 +36,7 @@ import { Dash } from "./CircuitParts";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { SelectField, TextField } from "./Field";
+import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 
@@ -430,7 +431,7 @@ function OwnNamings(props: CircuitContactsProps) {
                   <td className="number">{naming.priority}</td>
                   {mayEdit && (
                     <td className="row-actions">
-                      <Priority
+                      <PriorityForm
                         key={`${naming.hid} ${naming.row_version}`}
                         what={`${naming.contact.name} as ${namingRole(naming, choices).toLowerCase()}`}
                         priority={naming.priority}
@@ -464,46 +465,6 @@ function OwnNamings(props: CircuitContactsProps) {
       )}
       {mayEdit && <NameCircuitContact circuit={circuit} choices={choices} onChanged={onChanged} />}
     </section>
-  );
-}
-
-/** Change the priority of one naming: 1 is listed, and asked, first. */
-function Priority(props: {
-  what: string;
-  priority: number;
-  save: (priority: number) => Promise<unknown>;
-  onChanged: (text: string) => void;
-}) {
-  const { what, priority, save, onChanged } = props;
-  const [typed, setTyped] = useState(String(priority));
-  const action = useAction();
-  const wanted = priorityOf(typed);
-  const refused = fieldErrors(action.error, ["priority"]).shown;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (wanted === null) return;
-    const result = await action.run(() => save(wanted));
-    if (result.ok) onChanged(`The priority of ${what} is now ${wanted}.`);
-  }
-
-  return (
-    <form onSubmit={submit} className="cell-form" noValidate>
-      <TextField
-        label={`Priority of ${what}`}
-        name="priority"
-        value={typed}
-        onChange={setTyped}
-        inputMode="numeric"
-        maxLength={4}
-        autoComplete="off"
-        disabled={action.busy}
-        error={refused.priority ?? action.error?.message}
-      />
-      <button type="submit" disabled={action.busy || wanted === null || wanted === priority}>
-        Set priority
-      </button>
-    </form>
   );
 }
 
@@ -711,7 +672,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged }: VendorContactsPro
                   <td className="number">{naming.priority}</td>
                   {mayEdit && (
                     <td className="row-actions">
-                      <Priority
+                      <PriorityForm
                         key={`${naming.hid} ${naming.row_version}`}
                         what={`${naming.contact.name} as ${carrierRoleOne(naming.role)}`}
                         priority={naming.priority}

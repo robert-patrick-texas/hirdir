@@ -413,7 +413,7 @@ def update_vendor_contact(
         values["role"] = _checked_role(db, fields["role"], None)
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
-    if fields.get("priority") is not None:
+    if "priority" in fields:
         values["priority"] = _checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)
@@ -511,7 +511,7 @@ def update_circuit_contact(
         values["role"] = _checked_role(db, fields.get("role", link.role), side)
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
-    if fields.get("priority") is not None:
+    if "priority" in fields:
         values["priority"] = _checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)

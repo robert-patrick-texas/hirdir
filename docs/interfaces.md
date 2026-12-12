@@ -1353,9 +1353,10 @@ that show on the record, by name (P-341, P-349). Every role reads it.
   item or the group. The system is in the list all the same.
 - **`no_link`** says why `links` is empty, in words for a person that go on from `No link: `:
   `it needs the carrier circuit ID`, `it is made of the carrier circuit ID, which a vendor
-  has not`, `the system has no address`. Where the site of the link is the device's own, a
-  host name that no address takes is said so. It is `null` where there is a link, and while
-  a registered system has not got the record.
+  has not`, `the system has no address`. Where the site of the link is the device's own, it
+  says so of a host name that no address takes, or that a browser takes for an IP address or
+  for the computer it runs on. It is `null` where there is a link, and while a registered
+  system has not got the record.
 - **`takes_external_id`** is true where a person is asked for the record's ID there: the
   links of the system take it, `{external_id}`, or the system has no `link_template`; the
   system shows on the kind of the record, and the record is not retired. It is false for an
@@ -3427,7 +3428,8 @@ contact is named once for one record and one role, and a second time is a `409` 
 names `contact_hid`. A retired agreement or contract takes no new contact, and a
 retired contact is not newly named: both are a `422`. A contact that is retired later
 stays where it is named, marked so. `PATCH` changes the role, the priority or the
-contact of a naming, which stays with its record, and `DELETE` removes one that was a
+contact of a naming, which stays with its record, and a `priority` of `null` is a `422`,
+since a contact has a place in the list; `DELETE` removes one that was a
 mistake: the audit event of the removal holds what it was. Each is a change of the
 Inventory role, audited as `contract_contact`.
 
@@ -3547,7 +3549,8 @@ more for the same side and role is a `409` that names `contact_hid`. Left out, t
 role. With no side the role is `account_manager` or `support_contact`, and with a side
 a value of the `contact_role` list. A `PATCH` may change the side, the role, the
 priority or the contact of a naming, which stays with its circuit, and its role is then
-one that its side takes. The contacts are audited as `circuit_contact`.
+one that its side takes. One that gives a `priority` of `null` is a `422`: a contact has a
+place in the list. The contacts are audited as `circuit_contact`.
 
 **Its contacts in force.** `effective.account_managers` and `effective.support_contacts`
 are each the list in force for the role: with the source `own` and the circuit in
@@ -4997,7 +5000,8 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
 - **Where no system shows,** the page has no such section.
 - **The keyboard.** A box pressed keeps the focus, also after the question. A form that
   closes gives it back to the button of its row. Where a registration was removed with its
-  row, the heading of the section takes it. What another part of the page changes, as a
+  row, or an ID that the links take no more, the heading of the section takes it. What was
+  typed under Change stays where the registration is changed beside it, as by Confirmed now. What another part of the page changes, as a
   replacement or a new segment of a circuit, is read again here by itself. After a refusal
   the field that was refused has the focus. Where none was, as of a version that has
   changed, Reload has it. A button that asked first has it again.

@@ -8,8 +8,9 @@ carrier networks and the vendor itself.
 The address of a link is the system's template with the record's own values in it, each
 encoded whole. A record that has no value for a placeholder has no link, never a broken
 one, and it is said what the link needs. Where the site of the address is the device's own,
-its FQDN or its host name, that is a host name and nothing else, or there is no link. A
-system with no template links to its own address.
+its FQDN or its host name, that is a host name and nothing else, and the site is one that a
+browser takes for no other host, or there is no link. A system with no template links to
+its own address.
 
 A person is asked for the record's ID in a system only where that is of use: where the
 template takes it, or where there is none, and the ID is kept to be read.
@@ -265,45 +266,67 @@ class _Related:
         """Return what the link is made of that the record has not got: what no record of
         its kind has, or else what it may be given."""
         lacking = [name for name in _placeholders(template) if not _usable(template, name, values)]
-        unfit = [name for name in lacking if values.get(name) and name in _of_site(template)]
-        if unfit:
-            return (
-                f"{CALLED[unfit[0]]} is not one that an address takes: letters, digits, hyphens "
-                "and dots"
-            )
         never = [
             name
             for name in lacking
             if self.record_type
             not in [systems.SHOWS_ON[kind] for kind in systems.PLACEHOLDERS[name]]
         ]
-        said = " and ".join(CALLED[name] for name in never or lacking)
         if never:
+            said = " and ".join(CALLED[name] for name in never)
             return f"it is made of {said}, which {external_ids.one_of(self.record_type)} has not"
-        return f"it needs {said}"
+        missing = [name for name in lacking if not values.get(name)]
+        if missing:
+            return f"it needs {' and '.join(CALLED[name] for name in missing)}"
+        return next(why for name in lacking if (why := _unfit(template, name, values[name])))
 
 
-def _of_site(template: str) -> list[str]:
-    """Return what the site of a link takes from the record: the FQDN or the host name of a
-    device that has a page of its own, or nothing."""
-    site = systems.SITE.search(template)
-    return systems.PLACEHOLDER.findall(site[1]) if site is not None else []
+def _site(template: str) -> str:
+    """Return the site of a link as its template has it."""
+    found = systems.SITE.search(template)
+    return found[1] if found is not None else ""
+
+
+def _as_host(name: str, value: str) -> str:
+    """Return a value as the site of a link takes it: an FQDN without the one dot that may
+    end it, which says that it is whole and is no part of the name."""
+    return value.removesuffix(".") if name == "fqdn" else value
+
+
+def _unfit(template: str, name: str, value: str) -> str | None:
+    """Return why a link does not take a value that the record has, in words for a person,
+    or None where it does."""
+    site = _site(template)
+    if name not in systems.PLACEHOLDER.findall(site):
+        return f"a browser takes {CALLED[name]} for a step of the path" if value in STEPS else None
+    host = _as_host(name, value)
+    if not systems.HOST_NAME.fullmatch(host):
+        return (
+            f"{CALLED[name]} is not one that an address takes: letters, digits and hyphens, with "
+            "one dot between two parts and no hyphen at either end"
+        )
+    another = systems.ANOTHER_HOST.search(systems.host_of(site, host))
+    if another is None:
+        return None
+    if another[1]:
+        return f"a browser takes {CALLED[name]} for the computer it runs on"
+    return f"a browser takes {CALLED[name]} for an IP address, since it ends in a number"
 
 
 def _usable(template: str, name: str, values: dict[str, Any]) -> bool:
-    """Say whether a link may take a value: there is one, a browser would not take it for a
-    step of the path, and it is a host name where it is the site of the link."""
+    """Say whether a link takes the value that a record has for a placeholder."""
     value = values.get(name)
-    if not value or value in STEPS:
-        return False
-    return name not in _of_site(template) or systems.HOST_NAME.fullmatch(value) is not None
+    return bool(value) and _unfit(template, name, value) is None
 
 
 def _filled(template: str, values: dict[str, Any], label: str | None = None) -> list[Link]:
     """Return the link a template gives with the values of a record, each encoded whole, or
-    none where the record has no value for one of its placeholders, or one that a browser
-    would take for a step of the path."""
+    none where the record has no value for one of its placeholders, or one that a link does
+    not take."""
     if not all(_usable(template, name, values) for name in _placeholders(template)):
         return []
-    url = systems.PLACEHOLDER.sub(lambda found: quote(values[found[1]], safe=""), template)
-    return [Link(url, label)]
+    site = _site(template)
+    before, _, after = template.partition(site)
+    host = systems.PLACEHOLDER.sub(lambda found: _as_host(found[1], values[found[1]]), site)
+    rest = systems.PLACEHOLDER.sub(lambda found: quote(values[found[1]], safe=""), after)
+    return [Link(before + host + rest, label)]

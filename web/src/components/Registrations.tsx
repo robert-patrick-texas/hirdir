@@ -7,7 +7,7 @@
 // stack is on the stack, and is not listed on its members. Last, the linked systems, as
 // InOtherSystems.tsx has them on the other kinds of record.
 
-import { type FormEvent, Fragment, useEffect, useRef, useState } from "react";
+import { type FormEvent, Fragment, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, api, type Schemas } from "../api";
 import { useAction, useLoad } from "../lib/hooks";
@@ -69,6 +69,10 @@ interface RegistrationsProps {
   onChanged: (text: string) => void;
 }
 
+// What the heading of the section is known by among what takes the focus back: where the
+// row or the box that had it is gone.
+const HEADING = "heading";
+
 /** The external systems of one item or one device group, and what changes its registrations. */
 export function Registrations(props: RegistrationsProps) {
   const {
@@ -114,11 +118,9 @@ export function Registrations(props: RegistrationsProps) {
   // A registration is changed in a form beneath its row, and the keyboard goes back to
   // the button that opened it (P-171), or to the heading where its row is gone.
   const openers = useOpeners(found);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [gone, setGone] = useState(0);
-  useEffect(() => {
-    if (gone > 0) heading.current?.focus();
-  }, [gone]);
+  const toHeading = () => openers.closed(HEADING, true);
+  // How many times the form was asked to begin again from what is so now, by Reload.
+  const [fresh, setFresh] = useState(0);
 
   // With no system that shows on the record, nothing is said of them.
   const boxes = mayEdit && boxed(systems).length > 0;
@@ -153,7 +155,7 @@ export function Registrations(props: RegistrationsProps) {
 
   return (
     <section aria-labelledby="registrations">
-      <h2 id="registrations" ref={heading} tabIndex={-1}>
+      <h2 id="registrations" ref={openers.opener(HEADING)} tabIndex={-1}>
         External systems
       </h2>
       {note && (registers || throughGroups.length > 0) && <p className="hint">{note}</p>}
@@ -166,7 +168,7 @@ export function Registrations(props: RegistrationsProps) {
           systems={systems}
           registrations={rows}
           onChanged={changed}
-          onGone={() => setGone((count) => count + 1)}
+          onGone={toHeading}
           onReload={found.reload}
         />
       )}
@@ -295,11 +297,7 @@ export function Registrations(props: RegistrationsProps) {
                       )}
                     </tr>
                     {mayEdit && editing === row.hid && (
-                      <FormRow
-                        key={`change ${row.row_version}`}
-                        of={row.system.name}
-                        columns={columns}
-                      >
+                      <FormRow key={`change ${fresh}`} of={row.system.name} columns={columns}>
                         <ChangeRegistration
                           registration={row}
                           onSaved={() => {
@@ -309,12 +307,15 @@ export function Registrations(props: RegistrationsProps) {
                           }}
                           onRemoved={() => {
                             setEditing(null);
-                            setGone((count) => count + 1);
+                            toHeading();
                             changed(
                               `The registration of ${whose} with ${row.system.name} was removed. The audit trail holds what it was.`,
                             );
                           }}
-                          onReload={found.reload}
+                          onReload={() => {
+                            setFresh((count) => count + 1);
+                            found.reload();
+                          }}
                           onClose={() => {
                             setEditing(null);
                             openers.closed(row.hid);
@@ -380,6 +381,7 @@ export function Registrations(props: RegistrationsProps) {
         found={found}
         mayEdit={mayEdit}
         onChanged={changed}
+        onGone={toHeading}
         onReload={found.reload}
       />
     </section>
@@ -532,12 +534,24 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
   const { registration, onSaved, onRemoved, onReload, onClose } = props;
   const [externalId, setExternalId] = useState(registration.external_id ?? "");
   const [status, setStatus] = useState<string>(registration.status);
+  // Read again while the form is open, as Confirmed now in its row or its box has changed
+  // it: what was typed stays, and what was not takes what is so now.
+  const [read, setRead] = useState(registration);
+  const [opened] = useState(registration.external_id);
+  if (read.row_version !== registration.row_version) {
+    setRead(registration);
+    if (externalId === (read.external_id ?? "")) setExternalId(registration.external_id ?? "");
+    if (status === read.status) setStatus(registration.status);
+  }
   const action = useAction();
   const known = ["external_id", "status"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();
   const id = externalId.trim();
-  const unchanged = id === (registration.external_id ?? "") && status === registration.status;
+  const sameId = id === (registration.external_id ?? "");
+  const unchanged = sameId && status === registration.status;
+  // Somebody else gave it another ID meanwhile: said before what was typed replaces it.
+  const replaces = !sameId && registration.external_id !== opened;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -546,7 +560,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
         path: { hid: registration.hid },
         body: {
           row_version: registration.row_version,
-          ...(id === (registration.external_id ?? "") ? {} : { external_id: id || null }),
+          ...(sameId ? {} : { external_id: id || null }),
           ...(status === registration.status ? {} : { status: status as Registration["status"] }),
         },
       }),
@@ -587,6 +601,11 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
             maxLength={200}
             autoComplete="off"
             error={refused.external_id}
+            {...(replaces
+              ? {
+                  hint: `It was changed meanwhile to ${registration.external_id ?? "none"}: saving replaces that.`,
+                }
+              : {})}
           />
           <SelectField
             label="Status"
