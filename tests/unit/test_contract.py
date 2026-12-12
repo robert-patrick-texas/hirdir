@@ -42,10 +42,10 @@ def test_examples_are_current() -> None:
 NETOPS = ROOT / "contract" / "netops"
 CHECKER = NETOPS / "tools" / "contract.py"
 EXAMPLES = NETOPS / "contract" / "examples"
-# The copy is netops-contract at 0af7bce, the draft of 1.0.0 of 2026-12-12, file for file.
+# The copy is netops-contract at 7ad9423, the draft of 1.0.0 of 2026-12-12, file for file.
 # A newer one is copied whole, and its digest is written here.
-COPY = "0af7bce"
-DIGEST = "7b2b6d7747833060308aa01ed622d8097f8db65aac4759fcb56e60885dee833a"
+COPY = "7ad9423"
+DIGEST = "f431925ff7ceff9075a6e3f0737608996d828e40544bc7ae8bbc275c40a0b6f0"
 
 
 def _checked(*files: Path) -> subprocess.CompletedProcess[str]:

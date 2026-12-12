@@ -113,9 +113,9 @@
       "x-owner": "owner of the record", "x-source-kind": "configured", "x-placement": ["exchange", "api"]
     },
     "Mbps": {
-      "type": "number", "minimum": 0, "multipleOf": 0.01,
-      "description": "A configured rate in megabits per second (10^6 bit/s), up to two decimals: 1.54 for a T1.",
-      "x-unit": "Mb/s"
+      "type": "number", "minimum": 0,
+      "description": "A configured rate in megabits per second (10^6 bit/s), up to two decimals: 1.54 for a T1. The checker refuses a third decimal, and not this schema: multipleOf is worked out in binary floating point, which refuses rates such as 4.35.",
+      "x-unit": "Mb/s", "x-decimals": 2
     },
     "Latitude": {"type": "number", "minimum": -90, "maximum": 90, "description": "WGS 84 latitude in decimal degrees, up to six decimals. North is positive.", "x-unit": "degree", "examples": [35.4676]},
     "Longitude": {"type": "number", "minimum": -180, "maximum": 180, "description": "WGS 84 longitude in decimal degrees, up to six decimals. East is positive.", "x-unit": "degree", "examples": [-97.5164]},

@@ -148,7 +148,9 @@ def _sqlite_regexp(pattern: str | None, value: Any) -> bool | None:
 
 
 def _sqlite_fold(value: Any) -> str | None:
-    return None if value is None else str(value).lower()
+    """Return a text as `hirdir.domain.records.key` folds the text of a key, so that a
+    statement and the application call the same two texts one."""
+    return None if value is None else str(value).casefold()
 
 
 def _sqlite_address_key(value: Any) -> str | None:
@@ -339,10 +341,14 @@ def _fold_postgresql(element: fold, compiler: Any, **kw: Any) -> str:
 
 
 def folded(expression: Any) -> ColumnElement[str]:
-    """Return expression as it is compared when case does not count: in lower case.
+    """Return expression as it is compared when case does not count.
 
-    The database lowers both sides of a comparison, so the two always agree with each
-    other, in whatever alphabet.
+    The database folds both sides of a comparison, so the two always agree with each
+    other, in whatever alphabet. SQLite folds them as `hirdir.domain.records.key` does,
+    so a key that the application keeps or works out may be one of the two: a ß is ss in
+    both. PostgreSQL's `lower()` leaves a ß and a ς as they are, and there the two would
+    disagree on such a letter, until the `casefold()` of PostgreSQL 18 is used, with a
+    collation the statement names.
     """
     return fold(expression)
 
