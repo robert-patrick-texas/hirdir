@@ -250,6 +250,7 @@ def test_a_small_fixture_has_every_kind_of_thing(small: tuple[Path, dict]) -> No
         "circuit devices",
         "circuit groups",
         "contacts of carriers",
+        "registrations",
     ):
         assert counts[name] > 0, name
     assert counts["circuits in service today"] < counts["circuits"]
@@ -349,6 +350,12 @@ def test_every_request_is_answered_on_the_fixture(small: tuple[Path, dict]) -> N
         "checked": len(time_filters.LONG_REPORTS),
         "differed": 0,
     }
+    # What 0.9.20 adds: the bundle for everybody, and for the one system of the fixture.
+    whole = found["GET /exports/netops, whole"]
+    mine = found["GET /exports/netops, for one system"]
+    assert whole["devices"] > mine["devices"] == facts["counts"]["registrations"] > 0
+    assert whole["circuits"] > mine["circuits"] > 0
+    assert whole["tombstones"] > 0
     # The settings are back at their defaults, and every Admin's change of them audited.
     app = create_app(Config(state_dir=folder))
     with TestClient(app) as client:

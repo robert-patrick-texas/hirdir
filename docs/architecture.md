@@ -65,8 +65,8 @@ src/hirdir/
   domain/            the rules: inheritance, lifecycle, matching, counting, geography
   api/               routers under /api/v1, one module per record type
   auth/              providers (local now; RADIUS and SAML later), tokens, roles
-  io/                filter grammar, CSV and JSON import and export, the store of reference files, the examples,
-                     and the background work of the second process
+  io/                filter grammar, CSV and JSON import and export, the bundle for other tools, the store of
+                     reference files, the examples, and the background work of the second process
   cli/               the hirdir command: client commands and `hirdir admin`
   static/            the built web UI (generated, not committed)
 web/                 TypeScript source of the web UI
@@ -75,6 +75,8 @@ packaging/           build-deb.sh, control files, systemd units, nginx files, hi
                      package-test.sh and package-test.d/, what one migration or release alone has in it
 scripts/             build_docs.py, docs.css, release_facts.py, release_body.py, seed_examples.py, seed_fixture.py,
                      time_filters.py
+contract/            the OpenAPI document and the schema of a filter, written from the code, and netops/, a copy of the
+                     format the projects share, with its checker (P-346)
 docs/                these pages, and releases/
 images/              pictures used by README.md and docs/
 examples/            fictional CSV and JSON for every record type
@@ -245,6 +247,15 @@ upload, by its extension and by its first bytes.
   requests, as the next point says. A change that waits longer than `busy_timeout` for
   another is answered `503` with `Retry-After`, and nothing of it was done. Reading is
   never held up.
+- **Read as of one moment.** Python opens no transaction of SQLite's for a statement
+  that only reads, so each statement of a request sees the records as they are when it
+  runs. That is right for a page, and the zip of every table says so of its files. It is
+  not for a bundle (P-352), in which every reference has to resolve: a place retired
+  while it is written would leave a device at a place that is not there.
+  `dialect.read_as_one` begins the transaction first, on a session that has read nothing,
+  and every statement of that session then reads the database as it was at the first of
+  them. On PostgreSQL it asks for repeatable reads. Nobody who writes waits for it. While
+  a slow reader is served, SQLite cannot shorten its write-ahead log past that moment.
 - **Applying in the background.** `POST /imports/{hid}/apply`, and the apply of a bulk
   edit, store the job as `queued` and answer `202` at once. The server applies
   nothing. A worker in the second process, `hirdir admin work`, a thread with its own
@@ -771,7 +782,8 @@ page. This is how it is built, and why so.
   say in words that the server is busy. And `GET /settings`, so that an Admin who set
   the ceiling too low reaches it to set it again.
 - **Which route is which.** `api/busy.py` reads it from what a route declares: a `GET`
-  under `/reports` is long by nature; any other `GET` reads; and whatever takes the
+  under `/reports` is long by nature; any other `GET` reads, but for the bundle for other
+  tools and what it leaves out, which are exports and are named (P-352); and whatever takes the
   audit context stores a change, as every route that writes does. A list or the export
   of one table asked for with `POST` takes no audit context, and a preview takes one
   and can wait all the same, as do the export of every table and that of the users,
@@ -965,6 +977,22 @@ volume.
 | `make package-test` | installs the package in containers and exercises it: upgraded from the previous release, with a migration that fails, fresh, and fresh again for the short browser check through nginx |
 | `make fixture` | fills a database with 50,000 fictional items for timing |
 | `make time-filters` | times the filters and sorts of the item list on that database; see "Timing at scale" below |
+
+**What hirdir writes for other tools is held to their format.** `contract/netops/` is a
+copy of netops-contract, file for file, at the commit that `tests/unit/test_contract.py`
+names, and a test holds the copy to its digest. `make check` writes the bundles of the
+example inventory, the whole one and one for each system that something is registered
+with, and runs the contract's own checker on them in its strict mode, where an unknown
+field, a reference that names nothing or a second primary address fails. So does each
+test of a rule of the bundle, on what it asked for. The checker is run as a program
+(`contract/netops/tools/contract.py validate --strict`): no code of hirdir's imports it.
+It needs `jsonschema`, which is a tool of development alone. The copy is left out of
+`ruff`, `ty`, the documentation and the count of lines, and is no part of the package. To
+move to another version of the format, copy `contract/`, `tools/contract.py` and
+`LICENSE.md` of netops-contract over it, set `CONTRACT_VERSION` in
+`src/hirdir/io/bundle.py`, and write the new digest in the test. The checker of this
+version refuses some good rates, such as 4.35 or 0.29, since it divides by 0.01 in
+floating point, so the examples hold none of them.
 
 ### How long the tests take
 
@@ -2322,6 +2350,9 @@ one that reads, to set them and to check what is kept. It takes about a minute a
 half. `--items` makes a smaller one of the same shape, and a folder that the script
 did not make is left alone.
 
+Since 0.9.20 1,500 of its devices are registered with a monitoring system, so that the
+bundle written for one system is timed (P-352).
+
 The fixture is for timing and bypasses the rules. What there are few of, the circuits
 and their parts among them, is made through `hirdir.domain`; the items, their tags,
 addresses and coverage are written in bulk, as
@@ -2354,6 +2385,7 @@ with all six; a Try with a default, a minimum and two staff lines; the grid's fi
 page, the item list by `-effective.support_weight` and the summary, whole and by
 region, with `default_item_weight` and `minimum_item_weight` set and without; and the
 check of what is kept, as the Admin, with the four long reports kept and nothing else.
+Of 0.9.20 it asks for the bundle for other tools, whole and for the one system of the fixture.
 A request timed with settings has them set by the Admin through `PUT /settings/{key}`
 before its warm-ups, as a person sets them, and returned to their defaults after its
 runs. Each request is asked 15 times after 2
@@ -3009,6 +3041,33 @@ filter in 221 ms at the median where it had taken 103. With the four joins in ev
 statement of the item list, read or not, the statement of that page took 146 ms where
 it had taken 55. The timing of the release alone on the host (S36) holds the list to
 D-165.
+
+**The bundle for other tools (P-352), measured while it was built for 0.9.20.** On the
+fixture of 50,000 items, of which 1,500 devices are registered with its one system, on a
+host that other work shared (a load average of 30 to 65 on 64 cores), so a quiet host is
+faster. The server was one process of `hirdir admin serve`, asked with `curl`:
+
+| | Whole | For one system |
+|---|--:|--:|
+| Devices, of them stacks and clusters | 31,637, 440 | 1,500, 440 |
+| Circuits; tombstones | 1,831; 4,819 | 1,556; 113 |
+| Size, and as it is sent compressed | 26.7 MB, 2.6 MB | 3.3 MB, 0.4 MB |
+| Time to the first byte | 0.1 to 0.3 s | 0.1 s |
+| Time to the last byte | 3.2 s | 0.5 s |
+| Time in the process alone, with no server | 3.2 to 3.7 s | 0.4 to 0.6 s |
+| What it leaves out, asked for by itself | 0.1 s | 0.4 s |
+
+The memory of the server went from 186 MB to 232 MB over the five requests, and did not
+pass the 248 MB it had taken as it started. `make time-filters` asks for both bundles
+too: 3.4 s and 0.5 s at the median, the answer read and decoded. Nine tenths of the
+time are the devices, read 500 at a time with the location and the operator in force for
+each. Each piece is handed to the server whole. Handed on a record at a time, as it was
+first, each went through the threads of the server by itself, and the whole bundle took
+8.8 s where it then took 3.6 s. On a copy of the fixture with a million more events in
+its audit trail, 1,000 replacements and 300 deletions, the whole bundle took 3.9 s in
+the process alone, and the one for a system 0.8 to 1.0 s. What was deleted is found from
+the index of the trail, as the HIDs it names that are not there, and not by reading the
+trail.
 
 ## Configuration
 
