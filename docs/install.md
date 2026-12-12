@@ -2601,7 +2601,14 @@ setting, so the upgrade says nothing of it. What the migration changes:
   is written of the new name, and every circuit is at the row version it had.
 - **An import that waits goes on.** An import of circuits, or of the carriers of
   circuits, that waits to be previewed, applied or resumed has its column renamed too,
-  and is applied as it was previewed. One that was applied shows what it showed then.
+  and is applied as it was previewed, but for the rows said next. One that was applied
+  shows what it showed then.
+- **A waiting import of the carriers of circuits may leave rows out as `stale`.** A
+  carrier may now have several segments on a circuit (P-347), so a row must say which one
+  it means. A row with its `hid` does, and is applied. A row with no `hid` is left out
+  where it gives a carrier another ID than it has, or names neither the carrier's role
+  nor the ID it has. Nothing of that row is changed. Send it again with the `hid`, which
+  an export of `circuit_carriers` gives.
 - **Each external system is given its level** (P-341). `integration` is `registered` for
   a system that has a registration, also where that registration was removed, and
   `general` for every other. A registered system shows on items and device groups.
@@ -2667,6 +2674,8 @@ of the old names is kept:
 
 - **A file saved from 0.9.19 loads once its column is renamed.** A file with an old name
   is refused whole, and the refusal names the column.
+- **A file of `circuit_carriers` needs the `hid` to change an ID.** A row with no `hid`
+  that gives a carrier another ID makes another segment.
 - **A script sends and reads the new name.** A request that sends an old name is a
   `422`, and so is a filter or a sort by one. An export, a list as CSV and an answer of
   the API hold the new name alone.
@@ -2724,7 +2733,8 @@ vendor answers `enterprise_number`, a catalog entry `pid_aliases` and `sys_objec
 and a site `time_zone`, with the zone in force in `effective`. An import takes the mode
 `update`, which changes only what is there, and its job answers `unmatched`, the rows
 that found no record (P-334). A file of device groups may be what a tool reports, as a
-file of items may (P-333). `/external-ids` and `GET /exports/netops` are new, and so is
+file of items may (P-333). A file of the members of device groups has the column
+`made_of`, true on the row of the switch that the stack was made of. `/external-ids` and `GET /exports/netops` are new, and so is
 `systems` beneath each record that a system may show on, as `GET /items/{hid}/systems`.
 
 Going back to 0.9.19 is by the backup the upgrade took, as

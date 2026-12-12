@@ -23,7 +23,8 @@
 # any other field of a circuit. An import of circuits or of their carriers that waits at
 # the upgrade has the column of its rows renamed, in what each row holds, changes and was
 # refused for, so that it is applied as it was previewed; one that was applied keeps what
-# it showed.
+# it showed. A row of the carriers of circuits that has no hid and gives a carrier another
+# ID means another segment from 0.9.20, so it is left out as stale when it is applied.
 #
 # The uniqueness that named a carrier once on a circuit goes, circuit_carriers is given
 # side, and the choice transit is added to carrier_role where a site has not entered it.
@@ -97,8 +98,9 @@ also new_columns import_jobs 'unmatched INTEGER NOT NULL -'
 # Set by before_0021 where the previous release holds what this file makes.
 noted_0021=""
 # The import jobs that before_0021 makes with the old names, by what each is: circuits
-# and carriers, which wait to be applied; refused, which waits and whose one row is
-# rejected for the ID it gives; and applied, which is done.
+# and carriers, which wait to be applied; unnamed, which is carriers again with another
+# ID and no hid on its row; refused, which waits and whose one row is rejected for the ID
+# it gives; and applied, which is done.
 declare -gA jobs_0021=()
 # The external systems that before_0021 makes, by what each tests: cloud, a cloud
 # service with no registration; fabric, an SDN controller whose one registration was
@@ -163,24 +165,27 @@ SYSTEMS
     expect "S73 a file of the circuits and one of their carriers are saved from $previous_version, each with the carrier's ID under its old name" \
         "$made" '200 [3, ["carrier_circuit_number"]] 200 [1, ["circuit_number"]] '
 
-    # The imports with the old names: two that wait and change an ID each, one that
+    # The imports with the old names: two that wait and change an ID each, told by its
+    # HID, one that waits to change one told by its circuit and its carrier, one that
     # waits with its one row rejected, and one that is applied and changed nothing.
     made=""
     job_0021 circuits circuits '[{**r, "carrier_circuit_number": "UWT/0002/001/UWTL"} if r["name"] == "Upgrade Witness Internet" else r for r in rows if r["carrier_circuit_number"]]'
     made="$made$status $(job_counts) $(json '[[c["field"], c["old"], c["new"]] for r in d["rows"] for c in r["changes"]]') "
     job_0021 carriers circuit_carriers '[{**r, "circuit_number": "UWX-0002"} for r in rows]'
     made="$made$status $(job_counts) $(json '[[c["field"], c["old"], c["new"]] for r in d["rows"] for c in r["changes"]]') "
+    job_0021 unnamed circuit_carriers '[{k: v for k, v in {**r, "circuit_number": "UWX-0004"}.items() if k != "hid"} for r in rows]'
+    made="$made$status $(job_counts) $(json '[[c["field"], c["old"], c["new"]] for r in d["rows"] for c in r["changes"]]') "
     job_0021 refused circuits '[{**r, "carrier_circuit_number": "uwt/0001/000/uwtl"} for r in rows if r["name"] == "Upgrade Witness Internet"]'
     made="$made$status $(job_counts) $(json '[x["field"] for r in d["rows"] for x in r["reasons"]]') "
     job_0021 applied circuits '[r for r in rows if r["name"] == "Upgrade Witness Link"]'
     apply_job "/imports/${jobs_0021[applied]}/apply"
     made="$made$status $(job_counts)"
-    expect "pkg $previous_version holds four imports with the old names: one of circuits that waits to give the internet circuit another ID, one of the carriers of circuits that waits to give the link's second carrier another, one that waits with its one row rejected, for the ID of the link in lower case, and one of circuits that was applied" \
+    expect "pkg $previous_version holds five imports with the old names: one of circuits that waits to give the internet circuit another ID, one of the carriers of circuits that waits to give the link's second carrier another, one that waits to do so with no HID on its row, one that waits with its one row rejected, for the ID of the link in lower case, and one of circuits that was applied" \
         "$made" \
-        '201 ["previewed", 2, 0, 1, 1, 0] [["carrier_circuit_number", "UWT/0002/000/UWTL", "UWT/0002/001/UWTL"]] 201 ["previewed", 1, 0, 1, 0, 0] [["circuit_number", "UWX-0001", "UWX-0002"]] 201 ["previewed", 1, 0, 0, 0, 1] ["carrier_circuit_number"] 202 ["applied", 1, 0, 0, 1, 0]'
-    # The rows of the three that wait are meant to change, each known by its job and its
+        '201 ["previewed", 2, 0, 1, 1, 0] [["carrier_circuit_number", "UWT/0002/000/UWTL", "UWT/0002/001/UWTL"]] 201 ["previewed", 1, 0, 1, 0, 0] [["circuit_number", "UWX-0001", "UWX-0002"]] 201 ["previewed", 1, 0, 1, 0, 0] [["circuit_number", "UWX-0001", "UWX-0004"]] 201 ["previewed", 1, 0, 0, 0, 1] ["carrier_circuit_number"] 202 ["applied", 1, 0, 0, 1, 0]'
+    # The rows of the four that wait are meant to change, each known by its job and its
     # number.
-    rows_apart[import_rows]="${rows_apart[import_rows]:+${rows_apart[import_rows]},}${jobs_0021[circuits]}/1,${jobs_0021[circuits]}/2,${jobs_0021[carriers]}/1,${jobs_0021[refused]}/1"
+    rows_apart[import_rows]="${rows_apart[import_rows]:+${rows_apart[import_rows]},}${jobs_0021[circuits]}/1,${jobs_0021[circuits]}/2,${jobs_0021[carriers]}/1,${jobs_0021[unnamed]}/1,${jobs_0021[refused]}/1"
 
     api GET '/circuits?include_drafts=true&include_archived=true&limit=1000'
     wanted=$(json '"".join(" " + c["hid"] + "." + k for c in d["items"] for k in ("carrier_circuit_number", "carriers.circuit_number"))')
@@ -226,6 +231,11 @@ print(held.execute("SELECT count(*) FROM external_systems WHERE vendor_hid IS NO
         '[["Upgrade Witness Cloud", "upgrade-witness-cloud", "general", "hardware", []], ["Upgrade Witness Fabric", "upgrade-witness-fabric", "registered", "hardware", ["items", "device_groups"]], ["Upgrade Witness Old Monitor", "upgrade-witness-old-monitor", "general", "node", []], ["Upgrade Witness Twin", "upgrade-witness-twin", "general", "node", []], ["Upgrade Witness Twin!", "upgrade-witness-twin-2", "general", "node", []], ["Upgrade Witness Vault", "upgrade-witness-vault", "registered", "node", ["items", "device_groups"]], ["Upgrade Witness Watch", "upgrade-witness-watch", "registered", "node", ["items", "device_groups"]]]
 0'
 
+    api GET '/external-systems?include_drafts=true&include_archived=true&limit=1000'
+    expect "S73 $when the API answers the same of each, the retired one among them" \
+        "$status $(json '[[s["name"], s["short_name"], s["integration"], s["identifies"], sorted(s["shows_on"], reverse=True)] for s in sorted(d["items"], key=lambda s: s["name"])]')" \
+        '200 [["Upgrade Witness Cloud", "upgrade-witness-cloud", "general", "hardware", []], ["Upgrade Witness Fabric", "upgrade-witness-fabric", "registered", "hardware", ["items", "device_groups"]], ["Upgrade Witness Old Monitor", "upgrade-witness-old-monitor", "general", "node", []], ["Upgrade Witness Twin", "upgrade-witness-twin", "general", "node", []], ["Upgrade Witness Twin!", "upgrade-witness-twin-2", "general", "node", []], ["Upgrade Witness Vault", "upgrade-witness-vault", "registered", "node", ["items", "device_groups"]], ["Upgrade Witness Watch", "upgrade-witness-watch", "registered", "node", ["items", "device_groups"]]]'
+
     # The new role of a carrier, in its place in the list, beside those there were.
     expect "pkg $when the carrier_role list has transit, Transit provider, between last_mile and other, at its first row_version, and the four it had" \
         "$(sqlite_text "SELECT value, label, active, row_version FROM choices WHERE list = 'carrier_role' ORDER BY sort" | paste -sd';' -)" \
@@ -247,25 +257,29 @@ for job in sys.argv[1:]:
     (status,) = held.execute("SELECT status FROM import_jobs WHERE hid = ?", (job,)).fetchone()
     said = [[sorted(names & set(json.loads(values))), *([one["field"] for one in json.loads(part)] for part in (changes, reasons))]
             for values, changes, reasons in held.execute("SELECT \"values\", changes, reasons FROM import_rows WHERE job_hid = ? ORDER BY \"row\"", (job,))]
-    print(status, json.dumps(said))' "${jobs_0021[circuits]}" "${jobs_0021[carriers]}" "${jobs_0021[refused]}" "${jobs_0021[applied]}" 2>&1 | paste -sd';' -)
-    expect "pkg $when the three imports from before that wait name the ID carrier_circuit_id in their rows, in what each holds, changes and was rejected for, and the one that was applied keeps the name it had then" \
+    print(status, json.dumps(said))' "${jobs_0021[circuits]}" "${jobs_0021[carriers]}" "${jobs_0021[unnamed]}" "${jobs_0021[refused]}" "${jobs_0021[applied]}" 2>&1 | paste -sd';' -)
+    expect "pkg $when the four imports from before that wait name the ID carrier_circuit_id in their rows, in what each holds, changes and was rejected for, and the one that was applied keeps the name it had then" \
         "$made" \
-        'previewed [[["carrier_circuit_id"], ["carrier_circuit_id"], []], [["carrier_circuit_id"], [], []]];previewed [[["carrier_circuit_id"], ["carrier_circuit_id"], []]];previewed [[["carrier_circuit_id"], [], ["carrier_circuit_id"]]];applied [[["carrier_circuit_number"], [], []]]'
+        'previewed [[["carrier_circuit_id"], ["carrier_circuit_id"], []], [["carrier_circuit_id"], [], []]];previewed [[["carrier_circuit_id"], ["carrier_circuit_id"], []]];previewed [[["carrier_circuit_id"], ["carrier_circuit_id"], []]];previewed [[["carrier_circuit_id"], [], ["carrier_circuit_id"]]];applied [[["carrier_circuit_number"], [], []]]'
     made=""
-    for name in circuits carriers refused; do
+    for name in circuits carriers unnamed refused; do
         api GET "/imports/${jobs_0021[$name]}/rows"
         made="$made$status $(json '[[r["outcome"], [[c["field"], c["new"]] for c in r["changes"]], [x["field"] for x in r["reasons"]]] for r in d["items"] if r["outcome"] != "unchanged"]') "
     done
     expect "pkg $when the API answers the rows of each by the new name" "$made" \
-        '200 [["update", [["carrier_circuit_id", "UWT/0002/001/UWTL"]], []]] 200 [["update", [["carrier_circuit_id", "UWX-0002"]], []]] 200 [["rejected", [], ["carrier_circuit_id"]]] '
+        '200 [["update", [["carrier_circuit_id", "UWT/0002/001/UWTL"]], []]] 200 [["update", [["carrier_circuit_id", "UWX-0002"]], []]] 200 [["update", [["carrier_circuit_id", "UWX-0004"]], []]] 200 [["rejected", [], ["carrier_circuit_id"]]] '
 }
 
 # What is asked of what was carried over, last: the files saved from the previous release
 # are refused whole for their old column, and change nothing once it is renamed; an old
 # name is refused and the new one finds; an ID is still one circuit's with its carrier;
-# and the two imports that waited are applied as they were previewed.
+# the two imports that waited and tell each record by its HID are applied as they were
+# previewed, and the one that does not is left out as stale; the link takes a second
+# segment of one carrier; a system that the migration made general takes no registration
+# until a person makes it registered; and the monitor from before reads its bundle by the
+# short name that the migration gave it.
 after_0021() {
-    local made entity old link internet rv
+    local made entity old link internet exchange rv
     [ -n "$noted_0021" ] || return 0
 
     made=""
@@ -303,6 +317,13 @@ after_0021() {
         "$made $([ "$(json_field row_version)" = "$rv" ] && echo same)" \
         '422 422 422 200 ["Upgrade Witness Link", "Upgrade Witness Internet"] 200 ["Upgrade Witness Link"] 409 ["carrier_circuit_id"] same'
 
+    # The one with no HID first, while the second carrier is at the version previewed.
+    apply_job "/imports/${jobs_0021[unnamed]}/apply"
+    made="$status $(json '[d["status"], d["row_count"], d["applied"], d["stale"]]')"
+    api GET "/circuits/$link"
+    expect "pkg after the upgrade, the import that waited to give the second carrier of the link another ID, with no HID on its row, leaves that row out as stale, since a carrier may have several segments now and the row would make another; the link is as it was" \
+        "$made $(json '[[c["vendor"], c["carrier_circuit_id"]] for c in d["carriers"]]')" \
+        '202 ["applied", 1, 0, 1] [["Upgrade Witness Exchange", "UWX-0001"]]'
     apply_job "/imports/${jobs_0021[circuits]}/apply"
     made="$status $(job_counts)"
     apply_job "/imports/${jobs_0021[carriers]}/apply"
@@ -310,7 +331,31 @@ after_0021() {
     api GET "/circuits/$internet"
     made="$made $(json '[d["carrier_circuit_id"], d["row_version"] - '"$rv"']')"
     api GET "/circuits/$link"
-    expect "pkg after the upgrade, the two imports that waited, previewed by $previous_version with the old names, are applied by $version: the internet circuit has its other ID, at its next row_version, and the second carrier of the link its own" \
+    expect "pkg after the upgrade, the two imports that waited and tell each record by its HID, previewed by $previous_version with the old names, are applied by $version: the internet circuit has its other ID, at its next row_version, and the second carrier of the link its own" \
         "$made $(json '[[c["vendor"], c["carrier_circuit_id"]] for c in d["carriers"]]')" \
         '202 ["applied", 2, 0, 1, 1, 0] 202 ["applied", 1, 0, 1, 0, 0] ["UWT/0002/001/UWTL", 1] [["Upgrade Witness Exchange", "UWX-0002"]]'
+
+    # The local exchange of the link has the last mile at its A side too (P-347).
+    api GET "/circuits/$link"
+    exchange=$(json 'd["carriers"][0]["vendor_hid"]')
+    api POST "/circuits/$link/carriers" "{\"vendor_hid\": \"$exchange\", \"role\": \"last_mile\", \"side\": \"a\", \"carrier_circuit_id\": \"UWX-0003\"}"
+    made=$status
+    api GET "/circuits/$link"
+    expect "S71 after the upgrade, the second carrier of the link from before is given a second segment there, the last mile at the A side under an ID of its own, beside the one it had, which has no side" \
+        "$made $(json '[[c["vendor"], c["role"], c["side"], c["carrier_circuit_id"]] for c in d["carriers"]]')" \
+        '201 [["Upgrade Witness Exchange", "local_exchange", null, "UWX-0002"], ["Upgrade Witness Exchange", "last_mile", "a", "UWX-0003"]]'
+
+    api POST /registrations "{\"system_hid\": \"${systems_0021[cloud]}\", \"item_hid\": \"$witness_full\"}"
+    made="$status $(json '[e["field"] for e in d["errors"]]')"
+    api GET "/external-systems/${systems_0021[cloud]}"
+    api PATCH "/external-systems/${systems_0021[cloud]}" "{\"row_version\": $(json_field row_version), \"integration\": \"registered\"}"
+    made="$made $status $(json_field integration)"
+    api POST /registrations "{\"system_hid\": \"${systems_0021[cloud]}\", \"item_hid\": \"$witness_full\"}"
+    expect "S73 after the upgrade, the cloud service that had no registration takes none while it is general, a 422 at system_hid; made registered by a person, it takes the item from before" \
+        "$made $status" '422 ["system_hid"] 200 registered 201'
+
+    api GET '/exports/netops?audience=upgrade-witness-watch'
+    expect "S72 after the upgrade, the bundle for the monitor from before, asked for by the short name the migration gave it, holds the stack and the item registered with it before the upgrade, and no other device, each with the status and the ID it had" \
+        "$status $(json '[d["audience"], sorted([x["name"], x["form"], [[r["status"], r["id"]] for r in x["registrations"]]] for x in d["devices"])]')" \
+        '200 ["upgrade-witness-watch", [["Upgrade witness with every value", "single", [["pending", null]]], ["upgrade-stack", "stack", [["registered", "node-0001"]]]]]'
 }

@@ -112,7 +112,10 @@ locations, with its far end in the carrier's network and switched to count at it
 side, with carriers beside the primary one and their IDs, cost lines with dates and
 a credit, devices on each side, the contacts of a carrier and of a circuit, a circuit
 group, the weights of a region, a site and a location, and the six weights and the side
-a new circuit counts at, set by the Admin. After the upgrade
+a new circuit counts at, set by the Admin; and from 0.9.20 a linked system with the ID
+of a site in it, how a model is recognized, the time zone of a site, what was seen of
+the hardware of an item and of the members of a stack, and a second segment of one
+carrier and an interface on a circuit. After the upgrade
 each item, group, membership, address and choice must be as it was, field for field,
 at the `row_version` it had, each item with its history, and so must every record of
 the kinds that came later; what is worked out of them, a tree, a report, the earlier
@@ -212,8 +215,8 @@ what the release is:
   that brought it. That is for the upgrades to come, which then carry it: the upgrade
   to the release itself starts from a release that could not store it. The kinds of
   0.5.0 and of 0.6.0 are made by `witness_places` and `witness_money` there, which are
-  the ones to read first, those of 0.7.0 by `witness_renewals` and those of 0.8.0 by
-  `witness_circuits`. Such a function makes the records, and names three things:
+  the ones to read first, those of 0.7.0 by `witness_renewals`, those of 0.8.0 by
+  `witness_circuits` and those of 0.9.20 by `witness_tools`. Such a function makes the records, and names three things:
   each list to be kept and compared record for record, each answer that is worked out
   of the records, a tree or a report, with the expression that says what must stay,
   and each record in the order in which the upgrade pass takes it out again. The

@@ -1451,6 +1451,9 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
     assert "The list of carrier roles gains `transit`" in page
     assert "A system must be `registered` before anything is registered with it." in page
     assert "**Accounts for vakr and sunstone.**" in page
+    # A row of the carriers that waits with no HID may mean another segment now (P-347).
+    assert "may leave rows out as `stale`" in page
+    assert "job_0021 unnamed circuit_carriers" in hook
 
 
 def test_what_git_ignores_is_never_packed() -> None:
