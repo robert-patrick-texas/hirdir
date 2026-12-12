@@ -107,6 +107,11 @@ def install(app: FastAPI) -> None:
         seconds = str(max(1, round(error.retry_after)))
         return problem(429, "Too many attempts", str(error), headers={"Retry-After": seconds})
 
+    @app.exception_handler(errors.Occupied)
+    async def _occupied(_: Request, error: errors.Occupied) -> JSONResponse:
+        # Answered as a busy server answers, and without `busy`, which says its health.
+        return problem(503, "Busy", str(error), headers={"Retry-After": str(load.RETRY_SECONDS)})
+
     @app.exception_handler(errors.NotAllowed)
     async def _not_allowed(_: Request, error: errors.NotAllowed) -> JSONResponse:
         return problem(403, "Not allowed", str(error))

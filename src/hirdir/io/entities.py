@@ -72,6 +72,7 @@ from hirdir.domain import (
     contracts,
     countries,
     descent,
+    ended,
     external_ids,
     geography,
     groups,
@@ -3403,6 +3404,10 @@ class ItemReplacements(Entity):
         Column("reason", limit=40),
         Column("reference"),
         Column("replaced_on", "date"),
+        # Whether the item that left was put into service again since (P-352). It is told
+        # by the item's history, which no file holds, so a file says it of a replacement
+        # that was made before. To one that is there it changes nothing.
+        Column(replacements.BACK_IN_SERVICE, "boolean"),
         *BOOKKEEPING,
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -3452,6 +3457,13 @@ class ItemReplacements(Entity):
                 if not values.get(name):
                     raise Invalid("a replacement is of two items", {name: "must not be blank"})
             old = run.item(values["old_item"], "old_item")
+            if values.get(replacements.BACK_IN_SERVICE) is not None:
+                stays = groups.memberships_of(db, [old.hid])[old.hid]
+                if stays:
+                    run.notes.append(
+                        "back_in_service is given, so this is a replacement made before: "
+                        f"{items.shown_name(old)} stays in {stays[0][1].name}"
+                    )
             return replacements.replace(
                 db,
                 run.context,
@@ -3461,6 +3473,7 @@ class ItemReplacements(Entity):
                 new_item_hid=run.item(values["new_item"], "new_item").hid,
                 reference=given.get("reference"),
                 replaced_on=given.get("replaced_on"),
+                back_in_service=values.get(replacements.BACK_IN_SERVICE),
             )
         for name in ("old_item", "new_item"):
             if values.get(name):
@@ -3476,9 +3489,11 @@ class ItemReplacements(Entity):
             db, Item, {one.old_item_hid for one in found} | {one.new_item_hid for one in found}
         )
         named = items.reference_texts(db, list(held.values()))
+        back = ended.back_since(db, found)
         return [
             {
                 **_kept(one),
+                replacements.BACK_IN_SERVICE: one.hid in back,
                 "old_item": named[one.old_item_hid],
                 "new_item": named[one.new_item_hid],
                 "reason": one.reason,

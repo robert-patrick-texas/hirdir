@@ -3,6 +3,7 @@
 Every bundle asked for here is held to the contract by the contract's own checker."""
 
 from collections.abc import Iterator
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,7 @@ from hirdir.db.models import (
     AuditEvent,
     DeviceGroup,
     Item,
+    ItemReplacement,
     Site,
 )
 from hirdir.io import bundle as bundles
@@ -127,6 +129,43 @@ def test_a_site_with_no_code_is_named_and_left_out_and_its_devices_have_no_site(
     assert (found["sites"], found["locations"]) == ([], [])
     assert (found["devices"][0]["site_id"], found["devices"][0]["location_id"]) == (None, None)
     assert share.left_out() == [("sites", "Site-9", "it has no code")]
+    # A draft too, at which a device may be.
+    make.site("Site-8", make.region("West"), record_status="draft")
+    assert share.left_out() == [
+        ("sites", "Site-8", "it has no code"),
+        ("sites", "Site-9", "it has no code"),
+    ]
+
+
+@pytest.mark.parametrize("mark", ["\n", "\r", "\t", "\x1b", "\x7f", "\u2028"])
+def test_a_code_is_one_line_with_no_control_character(
+    share: Sharing, make: Maker, client: TestClient, inventory: dict[str, str], mark: str
+) -> None:
+    """The format takes no such code for a site, and one would make every bundle invalid."""
+    region = make.region("East")
+    site, _ = place(make, "S2")
+    said = "one line, with no line break, tab or other control character"
+    for path, body in (
+        ("/regions", {}),
+        ("/sites", {"region_hid": region["hid"]}),
+        ("/locations", {"site_hid": site["hid"]}),
+    ):
+        problem = make.post(path, {"name": "x", "code": f"a{mark}b", **body}, 422)
+        assert errors(problem) == {"code": said}, path
+    text = f'name,region,code\r\ny,East,"c{mark}d"\r\n'.encode()
+    preview = client.post(
+        f"{API}/imports/preview",
+        params={"entity": "sites"},
+        content=text,
+        headers={**inventory, "Content-Type": "text/csv"},
+    ).json()
+    assert preview["rows"][0]["outcome"] == "rejected"
+    # One that was taken before is left out and named, and spoils no bundle.
+    share.set(Site, site["hid"], code=f"a{mark}b")
+    assert share.bundle()["sites"] == []
+    assert share.left_out() == [
+        ("sites", "S2", "its code holds a line break or a control character")
+    ]
 
 
 def test_a_draft_place_is_sent_as_one_where_a_device_is_at_it(share: Sharing, make: Maker) -> None:
@@ -299,11 +338,16 @@ def test_whatever_is_registered_is_a_device_if_it_can_be_one(
     part = make.item(name="psu", parent_item_hid=boxed["hid"])
     planned = make.item(name="planned", record_status="draft")
     empty = make.stack("empty", [])
+    cleared = make.item(name="cleared", **hardware, lifecycle_state="Delivered")
     for holder in (boxed, part, planned, empty):
         share.register(vakr, holder)
+    # A registration that ended makes nothing a device for everybody.
+    share.register(vakr, cleared, status="removed")
     devices = by_name(share.bundle()["devices"])
     assert set(devices) == {"boxed", "empty"}
     assert devices["boxed"]["admin_state"] == "disabled"
+    mine = by_name(share.bundle("vakr")["devices"])
+    assert [one["status"] for one in mine["cleared"]["registrations"]] == ["removed"]
 
 
 # --- stacks and clusters ---------------------------------------------------------------
@@ -454,6 +498,130 @@ def test_a_stack_in_a_cluster_managed_as_one_is_a_part_of_the_cluster(
     assert len(found["devices"]) == make.totals()["managed_node_count"]
     # What lands on the stack lands on the device that it is a part of.
     assert found["circuits"][0]["a"]["device_id"] == cluster["hid"]
+
+
+def test_a_member_that_a_cluster_has_of_a_stack_is_a_unit_of_the_cluster_alone(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    """With one member of a stack in a cluster managed as one and not the others, both are
+    devices, as the summary counts them, and no unit is in two."""
+    stacked = make.switches(entry, "st", 2)
+    make.stack("stack-1", stacked)
+    make.group("pair", "cluster", [(stacked[0], "active")], managed_as="one")
+    found = share.bundle()
+    assert set(by_name(found["devices"])) == {"stack-1", "pair"}
+    assert len(found["devices"]) == make.totals()["managed_node_count"]
+    its_groups = by_name(found["device_groups"])
+    units = {name: [unit["id"] for unit in one["members"]] for name, one in its_groups.items()}
+    assert units == {"stack-1": [stacked[1]["hid"]], "pair": [stacked[0]["hid"]]}
+    # Without its master, the stack has the serial number of none.
+    assert by_name(found["devices"])["stack-1"]["serial_number"] is None
+
+
+def test_what_stops_being_a_device_is_told_of_and_named(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    """A stack that a cluster takes in, a cluster that is managed as its members, an item
+    installed in another: each would go missing with no word."""
+    vakr = share.system()
+    stacked = make.switches(entry, "st", 2)
+    stack = make.stack("stack-1", stacked)
+    pair = make.switches(entry, "fw", 2)
+    split = make.group("split", "cluster", [(one, "member") for one in pair], managed_as="one")
+    chassis, module = make.item(name="chassis"), make.item(name="module")
+    domain = make.group("domain", "controller_domain", [])
+    for holder in (stack, split, domain):
+        share.register(vakr, holder)
+    assert {"stack-1", "split", "module"} < set(by_name(share.bundle()["devices"]))
+    taker = make.group("taker", "cluster", [(one, "member") for one in stacked], managed_as="one")
+    make.patch(
+        f"/device-groups/{split['hid']}",
+        {"row_version": split["row_version"], "managed_as": "members"},
+    )
+    make.patch(
+        f"/items/{module['hid']}",
+        {"row_version": module["row_version"], "parent_item_hid": chassis["hid"]},
+    )
+    whole = share.bundle()
+    assert set(by_name(whole["devices"])) == {"taker", "fw-01", "fw-02", "chassis"}
+    assert ends(whole) == {
+        stack["hid"]: ("merged", taker["hid"]),
+        **{one["hid"]: ("merged", taker["hid"]) for one in stacked},
+        split["hid"]: ("not_shared", None),
+        module["hid"]: ("not_shared", None),
+    }
+    # The stack is a group still, and what it is made of are the units of the cluster.
+    its_groups = by_name(whole["device_groups"])
+    assert "members" not in its_groups["stack-1"]
+    assert len(its_groups["taker"]["members"]) == 2
+
+    mine = share.bundle("vakr")
+    assert mine["devices"] == []
+    assert ends(mine) == {
+        stack["hid"]: ("merged", taker["hid"]),
+        split["hid"]: ("not_shared", None),
+    }
+    # And each group that is registered and is no device is named, though it is sent as one.
+    assert set(by_name(mine["device_groups"])) == {"stack-1", "split", "domain"}
+    assert share.left_out("vakr") == [
+        (
+            "device_groups",
+            "domain",
+            "it is a controller domain, which is no device: each of its members is one by itself",
+        ),
+        ("device_groups", "split", "it is managed as its members, and each of them is a device"),
+        (
+            "device_groups",
+            "stack-1",
+            "its members are members of taker, which is the device",
+        ),
+    ]
+
+
+def test_what_was_a_device_and_counts_no_more_is_told_of(share: Sharing, make: Maker) -> None:
+    vakr = share.system()
+    planned, boxed, out = (make.item(name=name) for name in ("planned", "boxed", "out"))
+    registered = make.item(name="registered", lifecycle_state="Purchased")
+    hid = share.register(vakr, registered)
+    stack = make.stack("stack-1", [make.item(name="master"), out])
+    region = make.region("East")
+    assert len(share.bundle()["devices"]) == 4
+    make.patch(f"/items/{planned['hid']}", {"row_version": 1, "record_status": "draft"})
+    make.patch(f"/regions/{region['hid']}", {"row_version": 1, "record_status": "draft"})
+    share.move(boxed, "Delivered")
+    now = make.get(f"/registrations/{hid}")
+    make.patch(f"/registrations/{hid}", {"row_version": now["row_version"], "status": "removed"})
+    member = make.members(stack)[1]
+    share.move(out, "Delivered")
+    make.patch(
+        f"/device-groups/{stack['hid']}/members/{member['hid']}",
+        {"row_version": member["row_version"], "left_on": member["joined_on"]},
+    )
+    found = share.bundle()
+    assert [one["name"] for one in found["devices"]] == ["stack-1"]
+    gone = {hid for hid, why in ends(found).items() if why == ("not_shared", None)}
+    assert gone == {one["hid"] for one in (planned, boxed, registered, out)}
+    assert ends(found, "region") == {region["hid"]: ("not_shared", None)}
+
+
+def test_what_was_in_a_group_that_is_deleted_or_of_another_type_is_told_of(
+    share: Sharing, make: Maker, client: TestClient, admin: dict[str, str]
+) -> None:
+    vakr = share.system()
+    boxed = make.item(name="boxed", lifecycle_state="Delivered")
+    stack = make.stack("stack-1", [make.item(name="master"), boxed])
+    retyped = make.stack("retyped", [])
+    share.register(vakr, retyped)
+    assert ends(share.bundle())[boxed["hid"]] == ("merged", stack["hid"])
+    body = {"hids": [stack["hid"]], "reason": "a mistake"}
+    done = client.post(f"{API}/device-groups/delete", json=body, headers=admin).json()
+    assert len(done["deleted"]) == 1
+    make.patch(f"/device-groups/{retyped['hid']}", {"row_version": 1, "type": "custom"})
+    for audience in (None, "vakr"):
+        assert ends(share.bundle(audience))[retyped["hid"]] == ("not_shared", None)
+    found = share.bundle()
+    assert ends(found)[stack["hid"]] == ("deleted", None)
+    assert ends(found)[boxed["hid"]] == ("not_shared", None)
 
 
 @pytest.mark.parametrize(
@@ -670,7 +838,7 @@ def test_a_bundle_for_one_system_holds_what_is_registered_with_it_and_what_that_
     assert [one["code"] for one in found["sites"]] == ["s2", "s3"]
     assert found["sites"][0]["external_ids"] == [{"system": "vakr", "id": "vakr-site-2"}]
     assert [one["label"] for one in found["operators"]] == ["NET1"]
-    assert share.left_out("vakr") == []
+    assert [label for _, label, _ in share.left_out("vakr")] == ["domain"]
 
     # And for everybody, each system's, with the IDs of a system that is only linked.
     whole = share.bundle()
@@ -816,19 +984,21 @@ def test_a_switch_under_test_that_goes_into_service_is_a_device_again(
     assert ends(share.bundle()) == {}
 
 
-def test_a_switch_that_was_replaced_and_is_now_in_a_stack_is_still_replaced(
+def test_a_switch_that_was_replaced_and_joins_a_stack_ended_as_it_did_last(
     share: Sharing, make: Maker
 ) -> None:
-    vakr = share.system()
-    old = make.item(name="old", **PROD)
-    new = share.replace(old, name="new")
-    share.move(old, "Down")
-    share.move(old, "Prod", expected_online=True)
-    make.add(make.stack("stack-1", [make.item(name="master")]), [{"item_hid": old["hid"]}])
-    share.register(vakr, old)
-    # And not merged: what took its place is what a reader moves its history to.
-    for audience in (None, "vakr"):
-        assert ends(share.bundle(audience))[old["hid"]] == ("replaced", new["hid"])
+    """Still replaced where nobody put it into service meanwhile, and else merged: it was
+    a device again."""
+    still, back = (make.item(name=name, **PROD) for name in ("still", "back"))
+    new = share.replace(still, name="new")
+    share.replace(back, name="new too")
+    share.move(back, "Down")
+    share.move(back, "Prod", expected_online=True)
+    stack = make.stack("stack-1", [make.item(name="master")])
+    make.add(stack, [{"item_hid": one["hid"]} for one in (still, back)])
+    found = ends(share.bundle())
+    assert found[still["hid"]] == ("replaced", new["hid"])
+    assert found[back["hid"]] == ("merged", stack["hid"])
 
 
 def test_two_items_that_took_each_others_place_end_the_line(share: Sharing, make: Maker) -> None:
@@ -841,6 +1011,110 @@ def test_two_items_that_took_each_others_place_end_the_line(share: Sharing, make
     (device,) = found["devices"]
     assert (device["id"], device["replaces"]) == (one["hid"], [two["hid"]])
     assert ends(found) == {two["hid"]: ("replaced", one["hid"])}
+
+
+def test_a_switch_that_took_back_its_place_is_the_device_though_nobody_moved_it(
+    share: Sharing, make: Maker
+) -> None:
+    one = make.item(name="one", **PROD)
+    two = share.replace(one, name="two", **PROD)
+    share.replace(two, by=one)
+    found = share.bundle()
+    (device,) = found["devices"]
+    assert (device["id"], device["replaces"]) == (one["hid"], [two["hid"]])
+    assert ends(found) == {two["hid"]: ("replaced", one["hid"])}
+
+
+def test_a_replacement_entered_after_the_fact_is_read_by_its_day(
+    share: Sharing, make: Maker
+) -> None:
+    """In Prod since June, a switch is in service whatever is entered today of January; and
+    one that was in Prod before the day was replaced on it."""
+    since, before = make.item(name="since", **PROD), make.item(name="before", **PROD)
+    share.set(Item, since["hid"], state_changed_at=datetime(2026, 6, 1, 12, tzinfo=UTC))
+    share.set(Item, before["hid"], state_changed_at=datetime(2025, 6, 1, 12, tzinfo=UTC))
+    # One that is entered today with its state says nothing of when it got it.
+    today = make.item(name="today", **PROD)
+    new = {
+        one["hid"]: share.replace(one, on="2026-01-10", name=f"new {one['name']}", **PROD)
+        for one in (since, before, today)
+    }
+    found = share.bundle()
+    assert set(by_name(found["devices"])) == {"since", "new since", "new before", "new today"}
+    assert ends(found) == {
+        one["hid"]: ("replaced", new[one["hid"]]["hid"]) for one in (before, today)
+    }
+
+
+def test_what_is_to_go_stays_the_device_until_what_comes_is_one(
+    share: Sharing, make: Maker
+) -> None:
+    """While the new one is bought and not there, is a draft, or comes on a day ahead."""
+    old = [make.item(name=f"old-{number}", **PROD) for number in range(3)]
+    bought = share.replace(old[0], name="bought", lifecycle_state="Purchased")
+    draft = share.replace(old[1], name="draft", record_status="draft")
+    due = make.item(name="due", **PROD)
+    share.replace(old[2], by=due, on="2099-01-01")
+    found = share.bundle()
+    devices = by_name(found["devices"])
+    assert set(devices) == {"old-0", "old-1", "old-2", "due"}
+    assert "replaces" not in devices["due"]
+    assert ends(found) == {}
+    # Once each is there, it is the device, and says what it replaced.
+    share.move(bought, "Delivered")
+    share.move(bought, "Assigned")
+    make.patch(
+        f"/items/{draft['hid']}", {"row_version": share.version(draft), "record_status": "active"}
+    )
+    (last,) = [
+        one
+        for one in make.get("/reports/replacements")["items"]
+        if one["new_item"]["hid"] == due["hid"]
+    ]
+    share.set(ItemReplacement, last["hid"], replaced_on=date(2026, 1, 10))
+    found = share.bundle()
+    devices = by_name(found["devices"])
+    assert set(devices) == {"bought", "draft", "due"}
+    assert [devices[name]["replaces"] for name in ("bought", "draft", "due")] == [
+        [one["hid"]] for one in old
+    ]
+    assert set(ends(found)) == {one["hid"] for one in old}
+
+
+def test_nothing_is_replaced_by_what_is_not_there_yet(share: Sharing, make: Maker) -> None:
+    old = make.item(name="old", **PROD)
+    bought = share.replace(old, name="bought", lifecycle_state="Purchased")
+    make.post(f"/items/{old['hid']}/retire", {"row_version": share.version(old)}, 200)
+    assert ends(share.bundle()) == {old["hid"]: ("retired", None)}
+    share.move(bought, "Delivered")
+    share.move(bought, "Assigned")
+    found = share.bundle()
+    assert ends(found) == {old["hid"]: ("replaced", bought["hid"])}
+    assert found["devices"][0]["replaces"] == [old["hid"]]
+
+
+def test_what_was_bought_and_replaced_before_it_came_is_passed_over(
+    share: Sharing, make: Maker
+) -> None:
+    old = make.item(name="old", **PROD)
+    bought = share.replace(old, name="bought", lifecycle_state="Purchased")
+    new = share.replace(bought, name="new", **PROD)
+    found = share.bundle()
+    (device,) = found["devices"]
+    assert (device["id"], device["replaces"]) == (new["hid"], [bought["hid"], old["hid"]])
+    assert set(ends(found)) == {bought["hid"], old["hid"]}
+
+
+def test_a_box_cleared_before_the_replacement_hands_nothing_on(share: Sharing, make: Maker) -> None:
+    """The system is told that the box is cleared, and not of a switch that it is not asked
+    to take."""
+    vakr = share.system()
+    old = make.item(name="old", **PROD)
+    share.register(vakr, old, "v-1", status="removed")
+    new = share.replace(old, name="new", **PROD)
+    (device,) = share.bundle("vakr")["devices"]
+    assert (device["id"], device["registrations"][0]["status"]) == (old["hid"], "removed")
+    assert ends(share.bundle()) == {old["hid"]: ("replaced", new["hid"])}
 
 
 def test_a_registration_kept_where_it_was_keeps_the_switch_for_that_system(
@@ -1056,7 +1330,7 @@ def test_what_an_admin_deleted_is_said_to_be(
 
 
 def test_a_registration_removed_as_a_mistake_ends_the_record_for_that_system(
-    share: Sharing, make: Maker
+    share: Sharing, make: Maker, client: TestClient, admin: dict[str, str]
 ) -> None:
     vakr = share.system()
     _, room = place(make, "S2")
@@ -1075,8 +1349,16 @@ def test_a_registration_removed_as_a_mistake_ends_the_record_for_that_system(
     }
     assert ends(found, "device_group") == {stack["hid"]: ("not_shared", None)}
     assert ends(found, "circuit") == {circuit["hid"]: ("not_shared", None)}
-    # For everybody they are as they were.
-    assert ends(share.bundle()) == {}
+    # For everybody the switches are as they were, and the stack, which has no members, was
+    # a device only while it was registered.
+    assert ends(share.bundle()) == {stack["hid"]: ("not_shared", None)}
+    # Deleted later, it has still ended.
+    body = {"hids": [stack["hid"]], "reason": "a mistake"}
+    done = client.post(f"{API}/device-groups/delete", json=body, headers=admin).json()
+    assert len(done["deleted"]) == 1
+    found = share.bundle("vakr")
+    assert ends(found)[stack["hid"]] == ("deleted", None)
+    assert ends(found, "device_group") == {stack["hid"]: ("deleted", None)}
 
 
 def test_a_circuit_that_left_a_registered_switch_is_not_shared_with_its_system(
@@ -1106,11 +1388,43 @@ def test_a_circuit_that_left_a_registered_switch_is_not_shared_with_its_system(
     assert never["hid"] not in now
 
 
-def test_a_site_that_lost_its_code_is_not_shared(share: Sharing, make: Maker) -> None:
-    site, _ = place(make, "S2")
+def test_a_circuit_on_a_pair_is_ended_once_the_registered_switch_has_left_the_pair(
+    share: Sharing, make: Maker
+) -> None:
+    vakr = share.system()
+    _, room = place(make, "S2")
+    switch, other = make.item(name="sw-1"), make.item(name="sw-2")
+    share.register(vakr, switch)
+    pair = make.group("pair", "custom", [(switch, "member"), (other, "member")])
+    circuit = share.circuit("c1", (pair, "a"), a_location_hid=room["hid"])
+    assert [one["id"] for one in share.bundle("vakr")["circuits"]] == [circuit["hid"]]
+    member = make.members(pair)[0]
+    make.patch(
+        f"/device-groups/{pair['hid']}/members/{member['hid']}",
+        {"row_version": member["row_version"], "left_on": member["joined_on"]},
+    )
+    found = share.bundle("vakr")
+    assert (found["circuits"], ends(found, "circuit")) == (
+        [],
+        {circuit["hid"]: ("not_shared", None)},
+    )
+
+
+def test_a_site_that_lost_its_code_is_not_shared_nor_is_what_is_in_it(
+    share: Sharing, make: Maker
+) -> None:
+    site, room = place(make, "S2")
     make.site("never had one", make.region("East"))
     make.patch(f"/sites/{site['hid']}", {"row_version": site["row_version"], "code": None})
-    assert ends(share.bundle(), "site") == {site["hid"]: ("not_shared", None)}
+    found = share.bundle()
+    assert ends(found, "site") == {site["hid"]: ("not_shared", None)}
+    assert ends(found, "location") == {room["hid"]: ("not_shared", None)}
+    # Given a code again, both are back.
+    now = make.get(f"/sites/{site['hid']}")
+    make.patch(f"/sites/{site['hid']}", {"row_version": now["row_version"], "code": "s2"})
+    found = share.bundle()
+    assert (ends(found, "site"), ends(found, "location")) == ({}, {})
+    assert [one["id"] for one in found["locations"]] == [room["hid"]]
 
 
 # --- one reading -----------------------------------------------------------------------

@@ -144,12 +144,16 @@ class Sharing:
         *,
         by: dict[str, Any] | None = None,
         keep: bool = False,
+        on: str | None = None,
         **new: Any,
     ) -> dict[str, Any]:
-        """Replace an item by another, a new one unless it is named, and return that. Its
-        registrations are handed on, unless they are to be kept."""
+        """Replace an item by another, a new one unless it is named, on a day, today unless
+        it is given, and return that. Its registrations are handed on, unless they are to be
+        kept."""
         body: dict[str, Any] = {"new_item_hid": by["hid"]} if by is not None else {"new_item": new}
         body |= {"row_version": self.version(old), "reason": "rma", "keep_registrations": keep}
+        if on is not None:
+            body["replaced_on"] = on
         return self.make.post(f"/items/{old['hid']}/replace", body)["new_item"]
 
     def version(self, item: dict[str, Any]) -> int:

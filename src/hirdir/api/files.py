@@ -1,11 +1,12 @@
 """The routes of files: importing with a preview, and exporting a list."""
 
-from itertools import chain
+from collections.abc import Generator
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.types import Receive, Scope, Send
 
 from hirdir.api import records as r
 from hirdir.api import shapes
@@ -52,6 +53,38 @@ STILL_PREVIEWING: dict[int | str, dict[str, Any]] = {
         "previewed (P-325).",
     },
 }
+
+
+class Written(StreamingResponse):
+    """A file that is written as it is sent, a piece at a time, as an attachment.
+
+    What writes it holds a connection of the database, so it is closed as the answer
+    ends, at its last byte or with a reader that went away half-way, and not whenever
+    Python collects what is left of it.
+
+    The first piece is written before the answer begins, so that what cannot be written
+    is refused like any other request and not half-way through a file.
+    """
+
+    def __init__(self, pieces: Generator[bytes], media_type: str, name: str) -> None:
+        self._pieces = pieces
+        first = next(pieces)
+
+        def whole() -> Generator[bytes]:
+            yield first
+            yield from pieces
+
+        super().__init__(
+            whole(),
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._pieces.close()
 
 
 def _format(request: Request, file_name: str | None) -> str:
@@ -309,15 +342,10 @@ def export(body: r.ExportRequest, _: Viewer, request: Request, db: Db) -> Stream
         include_archived=body.include_archived,
         include_drafts=body.include_drafts,
     )
-    name = exports.file_name(db, wanted)
-    pieces = exports.stream(request.app.state.sessions, wanted)
-    # The rows are chosen before the answer begins, so that a filter that cannot be run
-    # is refused like any other and not half-way through a file.
-    first = next(pieces)
-    return StreamingResponse(
-        chain([first], pieces),
-        media_type=exports.MEDIA_TYPES[wanted.format],
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    return Written(
+        exports.stream(request.app.state.sessions, wanted),
+        exports.MEDIA_TYPES[wanted.format],
+        exports.file_name(db, wanted),
     )
 
 
@@ -345,11 +373,7 @@ def export_all(
     back, its stored values and its retired and drafts among them (P-286). The users are
     not in it. Audited: that the whole inventory was taken out, by whom and when."""
     wanted, name = exports.taken(db, context, body.format)
-    return StreamingResponse(
-        exports.stream_zip(request.app.state.sessions, wanted),
-        media_type=ZIP,
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
-    )
+    return Written(exports.stream_zip(request.app.state.sessions, wanted), ZIP, name)
 
 
 # --- what is shared with other tools (P-346, P-352) -----------------------------------
@@ -377,17 +401,13 @@ def export_bundle(
     share (P-346): the devices, with their groups, circuits, places, operators and carrier
     networks, and a tombstone for each record that has ended. For one system it holds what
     is registered with it, and what that is tied to. It is read as of one moment, and is
-    always a full one. It holds no contact, contract or cost. Not audited."""
+    always a full one. It holds no contact, contract or cost. Few are written at once: one
+    more is answered `503` with `Retry-After`. Not audited."""
     system = None if audience is None else bundle.audience(db, audience)
-    name = bundle.file_name(db, system)
-    pieces = bundle.stream(request.app.state.sessions, None if system is None else system.hid)
-    # What is shared is chosen before the answer begins, so that a failure is answered as
-    # any other and not half-way through a file.
-    first = next(pieces)
-    return StreamingResponse(
-        chain([first], pieces),
-        media_type=bundle.MEDIA_TYPE,
-        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    return Written(
+        bundle.stream(request.app.state.sessions, None if system is None else system.hid),
+        bundle.MEDIA_TYPE,
+        bundle.file_name(db, system),
     )
 
 

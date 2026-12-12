@@ -17,8 +17,9 @@ out where the format takes no null.
 """
 
 import json
+import threading
 import zoneinfo
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from functools import cache
@@ -54,6 +55,7 @@ from hirdir.domain import (
     circuits,
     descent,
     ended,
+    geography,
     groups,
     held,
     items,
@@ -64,7 +66,7 @@ from hirdir.domain import (
     settings,
     systems,
 )
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, Occupied
 from hirdir.domain.nodes import Layout, Nodes
 from hirdir.io.columns import moment_text
 
@@ -83,6 +85,19 @@ ADMIN_STATES = (ENABLED, MAINTENANCE, DISABLED)
 MODEL = ("vendor", "pid", "model_name", "catalog_entry_hid", "kind", "type", "function")
 NO_MODEL: dict[str, Any] = dict.fromkeys(MODEL)
 CODELESS = "it has no code"
+# One from before 0.9.20, when such a code was taken.
+BAD_CODE = "its code holds a line break or a control character"
+# The list of a bundle that holds what each entity of a tombstone names.
+LISTS = {
+    "region": "regions",
+    "site": "sites",
+    "location": "locations",
+    "operator": "operators",
+    "device_group": "device_groups",
+    "device": "devices",
+    "carrier_network": "carrier_networks",
+    "circuit": "circuits",
+}
 
 type Record = dict[str, Any]
 
@@ -189,6 +204,11 @@ def _managed(
     ]
 
 
+def _shares(site: Any) -> bool:
+    """Say whether a site can be shared: its code is what it is matched by at first."""
+    return bool(site.code) and not geography.breaks_a_line(site.code)
+
+
 # --- the places, and the rest that a record names --------------------------------------
 
 
@@ -232,7 +252,7 @@ class _Places:
         """Have the bundle hold a site, and say whether it can: one that has no code is
         not shared (P-346)."""
         site = self.sites.get(hid)
-        if site is None or not site.code:
+        if site is None or not _shares(site):
             if site is not None:
                 self.codeless.add(hid)
             return False
@@ -295,19 +315,12 @@ class Bundle:
         # Once something was read, so that nothing in the bundle is later.
         self.at = clock.now()
         self.held = nodes.registrations(db, system_hid)
-        found = nodes.registered(db, self.grouped, self.held)
-        if system_hid is None:
-            counted = nodes.counted(db, self.grouped)
-            found = Nodes(counted.items | found.items, counted.groups | found.groups)
-        self.taken = ended.places_taken(
-            db, self.grouped, found, None if system_hid is None else self.held
-        )
-        self.devices = Nodes(found.items - set(self.taken), found.groups)
-        self.replaces = ended.replaced_by(self.taken, self.devices)
+        self._choose()
         self.places = _Places.read(db)
         self.used: set[str] = set()
         self.groups = self._groups()
-        self.circuits: set[str] = set()
+        # The HIDs of the records of each list, as they are written.
+        self.sent: dict[str, set[str]] = {}
         self._read_names()
         self.carrier_networks = {
             row.hid: row
@@ -325,6 +338,24 @@ class Bundle:
                 .order_by(CircuitGroup.hid)
             )
         }
+
+    def _choose(self) -> None:
+        """Say which records are devices, and which item another took the place of."""
+        db, registrations = self.db, self.held
+        if self.system_hid is None:
+            # A registration that ended makes nothing a device for everybody.
+            found = nodes.registered(db, self.grouped, registrations.live())
+            counted = nodes.counted(db, self.grouped)
+            found = Nodes(counted.items | found.items, counted.groups | found.groups)
+            self.taken = ended.places_taken(db, self.grouped, found, None)
+            gone = ended.ended_by_another(self.taken, found.__contains__)
+        else:
+            found = nodes.registered(db, self.grouped, registrations)
+            self.taken = ended.places_taken(db, self.grouped, found, registrations)
+            # What came has the registration, which the item that went handed on to it.
+            gone = ended.ended_by_another(self.taken, registrations.__contains__)
+        self.devices = Nodes(found.items - gone, found.groups)
+        self.replaces = ended.replaces(self.taken, self.devices)
 
     def _read_names(self) -> None:
         """Read what many records name, each once: the models, the vendors, the networks
@@ -490,7 +521,7 @@ class Bundle:
         )
 
     def _members(self, hids: Sequence[str]) -> dict[str, list[tuple[DeviceGroupMember, Item]]]:
-        """Return the current members of each group, by position."""
+        """Return the current members of each group that are its own, by position."""
         found: dict[str, list[tuple[DeviceGroupMember, Item]]] = {hid: [] for hid in hids}
         for member, item in self.db.execute(
             select(DeviceGroupMember, Item)
@@ -502,7 +533,10 @@ class Bundle:
                 DeviceGroupMember.hid,
             )
         ):
-            found[member.group_hid].append((member, item))
+            # What a cluster managed as one has of a stack is a unit of the cluster alone.
+            elsewhere = self.grouped.part_of.get(item.hid) != member.group_hid
+            if not (elsewhere and member.group_hid in self.grouped.whole):
+                found[member.group_hid].append((member, item))
         return found
 
     def _where_groups_are(
@@ -585,7 +619,8 @@ class Bundle:
 
     def _device_groups(self, hids: Sequence[str]) -> list[Record]:
         """Return device groups, each stack and each cluster managed as one with its units."""
-        members = self._members([hid for hid in hids if hid in self.grouped.whole])
+        whole = self.grouped.whole - set(self.grouped.part_of)
+        members = self._members([hid for hid in hids if hid in whole])
         return [
             _keys(group)
             | {
@@ -636,7 +671,6 @@ class Bundle:
             z = self._ports([link for link in links[circuit.hid] if link.side == "z"], landing)
             if self.system_hid is not None and not (a or z):
                 continue
-            self.circuits.add(circuit.hid)
             network = circuit.z_group_hid if circuit.z_group_hid in self.carrier_networks else None
             if network is not None:
                 self.used.add(network)
@@ -781,15 +815,23 @@ class Bundle:
 
     def _tombstones(self) -> list[Record]:
         """Return what has ended, the oldest first."""
+        shared = ended.Shared(
+            self.devices, {entity: self.sent[name] for entity, name in LISTS.items()}
+        )
         found = ended.retired_others(self.db)
         if self.system_hid is None:
-            found += ended.sites_without_a_code(self.db)
-            found += ended.for_everybody(self.db, self.grouped, self.taken, self.devices)
+            found += ended.for_everybody(self.db, self.grouped, self.held, self.devices)
+            told = set(self.taken)
         else:
-            shared = ended.Shared(self.devices, self.groups, self.circuits)
-            found += ended.for_one_system(
-                self.db, self.system_hid, self.grouped, self.taken, self.held, shared
+            mine, told = ended.for_one_system(
+                self.db, self.system_hid, self.grouped, self.held, shared
             )
+            found += mine
+            # What such a record took the place of is told of, registered or not.
+            told |= ended.ended_by_another(self.taken, told.__contains__)
+        found = ended.settled(
+            found, self.taken, shared, told, for_everybody=self.system_hid is None
+        )
         return [
             {"entity": one.entity, "id": one.hid, "hid": one.hid, "retired_at": moment_text(one.at)}
             | {"reason": one.reason}
@@ -812,7 +854,13 @@ class Bundle:
 
     def lists(self) -> Iterator[tuple[str, list[Record]]]:
         """Yield the records, a piece of one list at a time, every list at least once. What
-        a list names comes in a later one, once it is known."""
+        a list names comes in a later one, once it is known, and what has ended last."""
+        for name, found in self._records():
+            self.sent.setdefault(name, set()).update(record["id"] for record in found)
+            yield name, found
+        yield "tombstones", self._tombstones()
+
+    def _records(self) -> Iterator[tuple[str, list[Record]]]:
         active = self.db.scalars(
             select(Circuit.hid).where(Circuit.record_status == nodes.ACTIVE)
         ).all()
@@ -828,7 +876,6 @@ class Bundle:
                 self.db.expunge_all()
                 yield name, found
         yield from self._others()
-        yield "tombstones", self._tombstones()
 
     def written(self) -> Iterator[str]:
         """Yield the bundle as the text of one JSON object, a record to a line. Each piece
@@ -848,13 +895,28 @@ class Bundle:
         yield "]}\n"
 
 
-def stream(sessions: sessionmaker[Session], system_hid: str | None) -> Iterator[bytes]:
+# How many bundles a server writes at once. A tool needs one, and reads it every few
+# minutes. Each holds a connection and a reading of the database until its reader has it
+# all, so that readers that stall would hold every connection there is.
+AT_ONCE = 4
+_places = threading.BoundedSemaphore(AT_ONCE)
+
+
+def stream(sessions: sessionmaker[Session], system_hid: str | None) -> Generator[bytes]:
     """Yield a bundle through a session of its own, which reads as of one moment and is
-    still open once the request's has been given back."""
-    with sessions() as db:
-        dialect.read_as_one(db)
-        for text in Bundle(db, system_hid).written():
-            yield text.encode("utf-8")
+    still open once the request's has been given back; or refuse it, where as many are
+    being written as are written at once. Close it where its reader does not take it all."""
+    if not _places.acquire(blocking=False):
+        raise Occupied(
+            f"{AT_ONCE} bundles are being written, as many as at once; try again shortly"
+        )
+    try:
+        with sessions() as db:
+            dialect.read_as_one(db)
+            for text in Bundle(db, system_hid).written():
+                yield text.encode("utf-8")
+    finally:
+        _places.release()
 
 
 # --- what a bundle leaves out ----------------------------------------------------------
@@ -877,7 +939,6 @@ def left_out(sessions: sessionmaker[Session], system_hid: str | None) -> list[Le
         dialect.read_as_one(db)
         bundle = Bundle(db, system_hid)
         if system_hid is None:
-            bundle.places.all()
             return _codeless(bundle)
         # Which sites its records are at is known once each has been read.
         for _ in bundle.lists():
@@ -886,16 +947,21 @@ def left_out(sessions: sessionmaker[Session], system_hid: str | None) -> list[Le
 
 
 def _codeless(bundle: Bundle) -> list[LeftOut]:
-    found = [bundle.places.sites[hid] for hid in bundle.places.codeless]
+    """Return the sites passed over for want of a code; for everybody, every one there is
+    that is not retired, a draft among them, since a device may be at it."""
+    places = bundle.places
+    if bundle.system_hid is None:
+        places.codeless.update(hid for hid, site in places.sites.items() if not _shares(site))
+    found = [places.sites[hid] for hid in places.codeless]
     return [
-        LeftOut("sites", site.hid, site.name, CODELESS)
+        LeftOut("sites", site.hid, site.name, BAD_CODE if site.code else CODELESS)
         for site in sorted(found, key=lambda site: (records.key(site.name), site.hid))
     ]
 
 
 def _no_device(bundle: Bundle) -> list[LeftOut]:
-    """Return what is registered, its registration not ended, and is neither a device nor
-    a group of the bundle, though it is still in hand."""
+    """Return what is registered, its registration not ended, and is no device of the
+    bundle, though it is still in hand: a group too that the bundle holds as a group."""
     db, grouped = bundle.db, bundle.grouped
     found = []
     for piece in nodes.pieces(
@@ -917,13 +983,31 @@ def _no_device(bundle: Bundle) -> list[LeftOut]:
                 reason = "it is a draft"
             found.append(LeftOut("items", item.hid, items.shown_name(item), reason))
     for piece in nodes.pieces(
-        [hid for hid in bundle.held.groups if bundle.held.is_live(hid) and hid not in bundle.groups]
+        [
+            hid
+            for hid in bundle.held.groups
+            if bundle.held.is_live(hid) and hid not in bundle.devices
+        ]
     ):
-        drafts = select(DeviceGroup).where(
-            DeviceGroup.hid.in_(piece), DeviceGroup.record_status == "draft"
-        )
         found += [
-            LeftOut("device_groups", group.hid, group.name, "it is a draft")
-            for group in db.scalars(drafts)
+            LeftOut("device_groups", group.hid, group.name, _why_no_device(bundle, group))
+            for group in db.scalars(
+                select(DeviceGroup).where(
+                    DeviceGroup.hid.in_(piece), DeviceGroup.record_status != "retired"
+                )
+            )
         ]
     return sorted(found, key=lambda one: (one.entity, records.key(one.label), one.hid))
+
+
+def _why_no_device(bundle: Bundle, group: DeviceGroup) -> str:
+    """Return why a group that is registered is no device of the bundle."""
+    if group.record_status != nodes.ACTIVE:
+        return "it is a draft"
+    if group.hid in bundle.grouped.part_of:
+        taker = bundle.db.get_one(DeviceGroup, bundle.grouped.part_of[group.hid])
+        return f"its members are members of {taker.name}, which is the device"
+    if group.type == nodes.CLUSTER:
+        return "it is managed as its members, and each of them is a device"
+    what = "controller domain" if group.type == "controller_domain" else "custom group"
+    return f"it is a {what}, which is no device: each of its members is one by itself"
