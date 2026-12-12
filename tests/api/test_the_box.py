@@ -664,6 +664,30 @@ def test_a_bulk_edit_is_applied_to_the_systems_as_they_stand_then(make: Maker) -
     assert (job["applied"], held(make, item)) == (0, {})
 
 
+def test_a_waiting_file_of_a_system_that_is_general_by_now_registers_nothing(
+    make: Maker, files: Files
+) -> None:
+    # As one that waits at the upgrade to 0.9.20, from a system with no registration yet.
+    watch, item = system_of(make), make.item(hostname="site2-sw-01")
+    text = "external_id,hostname\nnode-1,site2-sw-01\n"
+    preview = files.preview("items", text, system="NetWatch")
+    lowered = make.patch(
+        f"/external-systems/{watch['hid']}", {"row_version": 1, "integration": "general"}
+    )
+
+    job = files.apply(preview)
+
+    [row] = make.get(f"/imports/{job['hid']}/rows")["items"]
+    assert (job["applied"], row["applied_outcome"]) == (0, "rejected")
+    assert "set its integration to registered first" in row["applied_reasons"][0]["message"]
+    make.patch(
+        f"/external-systems/{watch['hid']}",
+        {"row_version": lowered["row_version"], "integration": "registered"},
+    )
+    files.load("items", text, system="NetWatch")
+    assert held(make, item) == {"NetWatch": "registered"}
+
+
 # --- the filters (P-350) -------------------------------------------------------------
 
 
