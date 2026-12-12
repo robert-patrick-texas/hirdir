@@ -202,6 +202,38 @@ def test_the_upgrade_to_0021_keeps_every_carriers_id_and_its_uniqueness(tmp_path
         assert _held(connection, OLD) == HELD
 
 
+def test_the_downgrade_leaves_the_carriers_that_the_release_before_takes(tmp_path: Path) -> None:
+    url = _before(tmp_path)
+    command.upgrade(migrate.alembic_config(url), "0021")
+    engine = make_engine(url)
+    with engine.begin() as connection:
+        for hid, circuit, vendor, side, priority in (
+            # The primary carrier's own segment, which 0.9.19 names on the circuit alone.
+            ("k-3", "c-1", "v-1", "a", 1),
+            # A second of the other carrier; and one of a circuit with no primary carrier.
+            ("k-4", "c-1", "v-2", "z", 2),
+            ("k-5", "c-4", "v-1", "z", 1),
+        ):
+            _insert(
+                connection,
+                "circuit_carriers",
+                hid=hid,
+                circuit_hid=circuit,
+                vendor_hid=vendor,
+                role="local_exchange",
+                side=side,
+                priority=priority,
+                **KEPT,
+            )
+    engine.dispose()
+
+    command.downgrade(migrate.alembic_config(url), "0020")
+
+    with make_engine(url).connect() as connection:
+        left = connection.execute(text("SELECT hid FROM circuit_carriers ORDER BY hid")).scalars()
+        assert list(left) == ["k-1", "k-2", "k-5"]
+
+
 def _job(
     connection: Connection, hid: str, entity: str, status: str, rows: list[dict[str, Any]]
 ) -> None:

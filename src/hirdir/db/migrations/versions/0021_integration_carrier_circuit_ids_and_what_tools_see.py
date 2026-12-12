@@ -34,8 +34,9 @@ item and of the members of a stack (P-336), the item a stack was made of, and ho
 rows of an import found no record (P-334).
 
 The downgrade gives every column, and every import that waits, its old name again. It
-loses what is new, and, of a carrier with several segments on one circuit, all but the
-first.
+loses what is new; of a carrier with several segments on one circuit, all but the first;
+and every segment of a circuit's primary carrier, which the release before names on the
+circuit alone.
 """
 
 import re
@@ -361,8 +362,9 @@ def downgrade() -> None:
 
 
 def _one_segment_each() -> None:
-    """Keep the first segment of each carrier on a circuit, and name a carrier once again.
-    A choice `transit` stays, since a segment may have it."""
+    """Keep the first segment of each carrier on a circuit, and none of its primary
+    carrier, which the release before names once, on the circuit itself. A choice
+    `transit` stays, since a segment may have it."""
     segments = sa.table(
         "circuit_carriers",
         sa.column("hid", sa.String),
@@ -370,8 +372,12 @@ def _one_segment_each() -> None:
         sa.column("vendor_hid", sa.String),
         sa.column("priority", sa.Integer),
     )
+    circuits = sa.table(
+        "circuits", sa.column("hid", sa.String), sa.column("carrier_hid", sa.String)
+    )
     bind = op.get_bind()
-    seen: set[tuple[str, str]] = set()
+    # The primary carrier of each circuit counts as named already.
+    seen = {(hid, carrier) for hid, carrier in bind.execute(sa.select(circuits)).all()}
     for row in bind.execute(
         sa.select(segments).order_by(segments.c.circuit_hid, segments.c.priority, segments.c.hid)
     ).all():
