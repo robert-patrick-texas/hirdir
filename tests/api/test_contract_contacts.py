@@ -86,6 +86,8 @@ def test_an_agreement_and_a_contract_name_contacts_each_once_in_a_role(desk: Des
     assert moved["row_version"] == second["row_version"] + 1
     names = [one["contact"]["name"] for one in desk.get(f"{path}/contacts")["items"]]
     assert names[:2] == ["Casey Lund", "Jordan Reyes"]
+    nowhere = {"row_version": second["row_version"] + 1, "priority": None}
+    assert "priority" in errors(desk.patch(f"{path}/contacts/{second['hid']}", nowhere, 422))
     stale = {"row_version": second["row_version"], "priority": 3}
     desk.patch(f"{path}/contacts/{second['hid']}", stale, 409)
     clash = {"row_version": moved["row_version"], "contact_hid": jordan["hid"]}

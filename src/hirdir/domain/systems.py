@@ -117,6 +117,10 @@ DEVICE_SITE = re.compile(rf"(?:\{{fqdn\}}|\{{hostname\}}(?:\.{_LABEL})*)(?::([0-
 # What a record may put in the site of an address: a host name and nothing else, with no
 # sign that a browser reads as the end of the site, as another host or as a port.
 HOST_NAME = re.compile(r"(?!-)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*(?<!-)")
+# How a site ends that a browser takes for another host than one of that name: in a number,
+# decimal or hexadecimal, which makes the whole an IP address, as `3232235777` is 192.168.1.1,
+# or in `localhost`, the computer the browser runs on.
+ANOTHER_HOST = re.compile(r"(?:^|\.)(?:[0-9]+|0x[0-9a-f]*|(localhost))\Z", re.IGNORECASE)
 REGISTRATION_FIELDS = (
     "system_hid",
     "item_hid",
@@ -350,7 +354,16 @@ def _is_site(site: str) -> bool:
     if "{" not in site:
         return site != "" and "@" not in site
     own = DEVICE_SITE.fullmatch(site)
-    return own is not None and (own[1] is None or 0 < int(own[1]) < 65536)
+    if own is None or (own[1] is not None and not 0 < int(own[1]) < 65536):
+        return False
+    # A domain that makes another host of every name before it is none.
+    return ANOTHER_HOST.search(host_of(site, "a-name")) is None
+
+
+def host_of(site: str, name: str) -> str:
+    """Return the host that the site of a link is with the name of a device in it, without
+    its port: the whole of what a browser judges."""
+    return PLACEHOLDER.sub(lambda _: name, site).partition(":")[0]
 
 
 def _checked_template(value: Any) -> str | None:

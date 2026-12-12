@@ -195,6 +195,9 @@ def test_a_vendor_names_its_account_team_and_support_desk_each_once_in_a_role(
     make.patch(f"{path}/contacts/{first['hid']}", {"row_version": 2, "priority": 2})
     names = [one["contact"]["name"] for one in make.get(f"{path}/contacts")["items"]]
     assert names[:2] == ["Morgan Ellis", "Riley Brandt"]
+    # It has a place in the list: none is no place, and is refused as of a segment.
+    nowhere = {"row_version": 3, "priority": None}
+    assert "priority" in errors(make.patch(f"{path}/contacts/{first['hid']}", nowhere, 422))
     # A naming may take another contact, or another role, where it is not named so.
     clash = {"row_version": second["row_version"], "contact_hid": morgan["hid"]}
     assert "contact_hid" in errors(make.patch(f"{path}/contacts/{second['hid']}", clash, 409))
@@ -313,6 +316,9 @@ def test_a_circuit_names_contacts_of_the_carrier_and_of_each_side_once_each(
     version = {"row_version": on_a["row_version"]}
     assert "role" in errors(
         make.patch(f"{path}/contacts/{on_a['hid']}", {**version, "side": None}, 422)
+    )
+    assert "priority" in errors(
+        make.patch(f"{path}/contacts/{on_a['hid']}", {**version, "priority": None}, 422)
     )
     to_z = make.patch(f"{path}/contacts/{on_a['hid']}", {**version, "side": "z"})
     assert (to_z["side"], to_z["role"]) == ("z", "technical")

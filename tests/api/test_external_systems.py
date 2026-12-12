@@ -333,6 +333,12 @@ def test_a_link_goes_to_the_system_or_to_the_device_itself_and_nowhere_else(make
         "https://{hostname}./",
         "https://{hostname}..example.net/",
         "https://{hostname}.-example.net/",
+        # What a browser reads as an IP address, or as the reader's own computer.
+        "https://{hostname}.1/",
+        "https://{hostname}.example.0x7F:8443/",
+        "https://{hostname}.0x/",
+        "https://{hostname}.localhost/",
+        "https://{hostname}.LOCALHOST:8443/",
         "https://tool.{hostname}/",
         "https://{fqdn}.example.net/",
         "https://{fqdn}:/",
@@ -365,6 +371,9 @@ def test_a_link_goes_to_the_system_or_to_the_device_itself_and_nowhere_else(make
         "http://{hostname}:65535#top",
         "https://{hostname}.mgmt.example.net",
         "https://{hostname}.mgmt-2.example.net:8443/ui/{serial_number}",
+        "https://{hostname}.1a.example.net/",
+        # What is written out is the site that whoever wrote it means.
+        "https://192.0.2.10:8443/{name}",
     ):
         made = make.post(SYSTEMS, {"name": template, "link_template": template})
         assert made["link_template"] == template

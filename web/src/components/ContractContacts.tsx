@@ -18,6 +18,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { Dash } from "./ContractParts";
 import { SelectField, TextField } from "./Field";
+import { PriorityForm } from "./PriorityForm";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 
@@ -92,6 +93,14 @@ export function ContractContacts(props: ContractContactsProps) {
           }),
     );
     if (result.ok) onChanged(`${who} is no longer named as ${roleOne(naming.role)} of ${name}.`);
+  }
+
+  function setPriority(naming: Naming, priority: number): Promise<unknown> {
+    const body = { row_version: naming.row_version, priority };
+    const path = { hid: record.hid, link_hid: naming.hid };
+    return of === "agreement"
+      ? api.request("patch", "/api/v1/agreements/{hid}/contacts/{link_hid}", { path, body })
+      : api.request("patch", "/api/v1/contracts/{hid}/contacts/{link_hid}", { path, body });
   }
 
   return (
@@ -205,12 +214,11 @@ export function ContractContacts(props: ContractContactsProps) {
                           <span className="muted">Changed on the agreement</span>
                         ) : (
                           <>
-                            <Priority
+                            <PriorityForm
                               key={`${naming.hid} ${naming.row_version}`}
-                              of={of}
-                              recordHid={record.hid}
-                              naming={naming}
                               what={`${contact.name} as ${roleOne(role)}`}
+                              priority={naming.priority}
+                              save={(priority) => setPriority(naming, priority)}
                               onChanged={onChanged}
                             />
                             <ConfirmButton
@@ -267,53 +275,6 @@ function SourceText({
     );
   }
   return <span>{count} named here</span>;
-}
-
-/** Change the priority of one naming: 1 is listed, and asked, first. */
-function Priority(props: {
-  of: "agreement" | "contract";
-  recordHid: string;
-  naming: Naming;
-  what: string;
-  onChanged: (text: string) => void;
-}) {
-  const { of, recordHid, naming, what, onChanged } = props;
-  const [typed, setTyped] = useState(String(naming.priority));
-  const action = useAction();
-  const wanted = /^\d{1,4}$/.test(typed.trim()) ? Number.parseInt(typed.trim(), 10) : null;
-  const refused = fieldErrors(action.error, ["priority"]).shown;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (wanted === null) return;
-    const body = { row_version: naming.row_version, priority: wanted };
-    const path = { hid: recordHid, link_hid: naming.hid };
-    const result = await action.run(() =>
-      of === "agreement"
-        ? api.request("patch", "/api/v1/agreements/{hid}/contacts/{link_hid}", { path, body })
-        : api.request("patch", "/api/v1/contracts/{hid}/contacts/{link_hid}", { path, body }),
-    );
-    if (result.ok) onChanged(`The priority of ${what} is now ${wanted}.`);
-  }
-
-  return (
-    <form onSubmit={submit} className="cell-form" noValidate>
-      <TextField
-        label={`Priority of ${what}`}
-        name="priority"
-        value={typed}
-        onChange={setTyped}
-        inputMode="numeric"
-        maxLength={4}
-        autoComplete="off"
-        disabled={action.busy}
-        error={refused.priority ?? action.error?.message}
-      />
-      <button type="submit" disabled={action.busy || wanted === null || wanted === naming.priority}>
-        Set priority
-      </button>
-    </form>
-  );
 }
 
 /** Name a contact record for the agreement or the contract, in a role, with a priority. */

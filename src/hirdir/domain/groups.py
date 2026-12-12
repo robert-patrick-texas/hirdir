@@ -18,10 +18,12 @@ from hirdir.db import dialect
 from hirdir.db.models import (
     DeviceGroup,
     DeviceGroupMember,
+    ExternalSystem,
     Item,
     Location,
     Operator,
     Owner,
+    Registration,
 )
 from hirdir.domain import (
     addresses,
@@ -364,21 +366,26 @@ def controllers(
 # --- the rules of a group ------------------------------------------------------------
 
 
-def reviews(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[host_rules.Mark]]:
+def reviews(
+    found: Sequence[DeviceGroup],
+    registered: Mapping[str, Sequence[tuple[Registration, ExternalSystem]]],
+    differing: Mapping[str, Sequence[observed.Difference] | None],
+) -> dict[str, list[host_rules.Mark]]:
     """Return the reasons each of the groups is to be looked at (P-350), as
     `hosting.reviews` returns an item's: worked out when it is read, in the order of
-    `REVIEW_REASONS`. A retired group has none."""
+    `REVIEW_REASONS`. A retired group has none. `registered` holds the registrations of
+    each, as `systems.of_holders` reads them, and `differing` where what was seen of each is
+    not its members, as `observed.members_differ` finds it."""
     marks: dict[str, list[host_rules.Mark]] = {group.hid: [] for group in found}
-    live = [group.hid for group in found if group.record_status != "retired"]
-    for hid, registered in systems.of_holders(db, "group_hid", live).items():
-        marks[hid] += [
-            host_rules.Mark(host_rules.NOT_REPORTED, "external_system", system.hid, system.name)
-            for registration, system in registered
-            if registration.status == systems.NOT_REPORTED
-        ]
-    for hid, differing in observed.members_differ(db, found).items():
-        if differing:
-            marks[hid].append(host_rules.Mark(host_rules.MEMBERS_DIFFER))
+    for group in found:
+        if group.record_status != "retired":
+            marks[group.hid] += [
+                host_rules.Mark(host_rules.NOT_REPORTED, "external_system", system.hid, system.name)
+                for registration, system in registered[group.hid]
+                if registration.status == systems.NOT_REPORTED
+            ]
+        if differing[group.hid]:
+            marks[group.hid].append(host_rules.Mark(host_rules.MEMBERS_DIFFER))
     return marks
 
 

@@ -240,6 +240,14 @@ class Run:
         # are looked up again as they stand (P-324). None outside a batch.
         self.batch_serials: dict[tuple[str | None, str | None], Item] | None = None
         self.touched_serials: set[str] = set()
+        # The rows whose items are looked for together by what they are called, every row
+        # while their order is worked out and those of a batch after it; the HIDs found for
+        # them, once a row has asked; and what an earlier row of the batch has called an
+        # item since, or calls one no more, which is looked for again (P-324). Each is a
+        # column, `name` or `hostname`, and a text as it is compared.
+        self.naming: Sequence[Mapping[str, Any]] | None = None
+        self.names: dict[tuple[str, str], list[str]] | None = None
+        self.touched_names: set[tuple[str, str]] = set()
         # The rows whose records wait to be read back together, to say what each row
         # changed, where the entity reads them so (P-324): see `hirdir.io.imports`. None
         # where each is read back after its own write.
@@ -288,9 +296,15 @@ class Run:
         self.db.expunge_all()
         self._held.clear()
         self.batch_serials, self.touched_serials = None, set()
+        self.name_together(None)
         holding = held.of(self.db)
         if holding is not None:
             holding.drop()
+
+    def name_together(self, rows: Sequence[Mapping[str, Any]] | None) -> None:
+        """Look for the items of these rows together by what they are called, once a row
+        asks; or with None, for each by itself."""
+        self.naming, self.names, self.touched_names = rows, None, set()
 
     def _get(self, model: Any, hid: str) -> Any:
         record = self._held.get(hid)
@@ -2372,26 +2386,12 @@ class Items(Reported):
         # for a row that gives only a host name, its host name. The item that answers
         # may have a serial number of its own: a site's file of host names finds the
         # switches it has.
-        called: Any = func.coalesce(Item.name, Item.hostname)
-        host: Any = Item.hostname
-        for given, column in (
-            (values.get("name"), called),
-            (values.get("hostname"), host),
-        ):
+        for field in self._CALLED_BY:
+            given = values.get(field)
             if not given:
                 continue
-            named = list(
-                db.scalars(
-                    select(Item)
-                    .where(
-                        dialect.equals_text(column, given.strip()),
-                        Item.record_status != "retired",
-                    )
-                    .limit(2)
-                )
-            )
+            named = self._called(run, field, given)
             if len(named) > 1:
-                field = "name" if column is called else "hostname"
                 raise Invalid(
                     f"more than one item is called {given}",
                     {field: "more than one item answers to this; give the HID of the one meant"},
@@ -2414,32 +2414,20 @@ class Items(Reported):
                 entry = run.db.get(CatalogEntry, named.catalog_entry_hid or "") if named else None
         return entry is not None and entry.kind == hosting.VIRTUAL_CONTEXT
 
-    @staticmethod
-    def _named(run: Run, values: Mapping[str, Any]) -> Item | None:
+    def _named(self, run: Run, values: Mapping[str, Any]) -> Item | None:
         """Return the one item, not retired, that a row names by its name or its host
         name, as rule 4 of "Identity and matching" compares them. Two of one name are an
         error where one of them is a virtual context, since the row may mean it; where
         none is, the row is no context's, and is matched as it was before 0.9.8."""
-        called: Any = func.coalesce(Item.name, Item.hostname)
-        host: Any = Item.hostname
-        for given, column in ((values.get("name"), called), (values.get("hostname"), host)):
+        for field in self._CALLED_BY:
+            given = values.get(field)
             if not given:
                 continue
-            named = list(
-                run.db.scalars(
-                    select(Item)
-                    .where(
-                        dialect.equals_text(column, str(given).strip()),
-                        Item.record_status != "retired",
-                    )
-                    .limit(20)
-                )
-            )
+            named = self._called(run, field, given)
             if len(named) > 1:
                 kinds = hosting.kinds_of(run.db, {one.catalog_entry_hid for one in named})
                 if hosting.VIRTUAL_CONTEXT not in kinds.values():
                     return None
-                field = "name" if column is called else "hostname"
                 raise Invalid(
                     f"more than one item is called {given}",
                     {field: "more than one item answers to this; give the HID of the one meant"},
@@ -2447,6 +2435,68 @@ class Items(Reported):
             if named:
                 return named[0]
         return None
+
+    # What an item is called by each column of a row: its name, or its host name where it
+    # has no name; and its host name.
+    _CALLED_BY: ClassVar[Mapping[str, Any]] = {
+        "name": func.coalesce(Item.name, Item.hostname),
+        "hostname": Item.hostname,
+    }
+    # The most items of one name that are read: more than one is too many for a row.
+    _NAMESAKES = 20
+
+    def _called(self, run: Run, field: str, text: Any) -> list[Item]:
+        """Return the items, not retired, that are called a text, by one column of a row,
+        without regard to case: `_NAMESAKES` at the most.
+
+        No index finds an item by its name, so a look reads every item. So the first look
+        of a batch looks for what any row of the batch gives, and while the order of the
+        rows is worked out, for what any row of the file gives (P-324).
+        """
+        db, key = run.db, (field, str(text).strip().lower())
+        if run.naming is None or key in run.touched_names:
+            return list(
+                db.scalars(
+                    select(Item)
+                    .where(
+                        dialect.equals_text(self._CALLED_BY[field], str(text).strip()),
+                        Item.record_status != "retired",
+                    )
+                    .limit(self._NAMESAKES)
+                )
+            )
+        if run.names is None:
+            run.names = self._names_of(db, run.naming)
+        return [db.get_one(Item, hid) for hid in run.names.get(key, ())]
+
+    def _names_of(
+        self, db: Session, rows: Sequence[Mapping[str, Any]]
+    ) -> dict[tuple[str, str], list[str]]:
+        """Return the HIDs of the items that are called what any of the rows gives, by the
+        column and the text."""
+        found: dict[tuple[str, str], list[str]] = {}
+        for field, column in self._CALLED_BY.items():
+            called = dialect.folded(column)
+            texts = sorted({str(row[field]).strip().lower() for row in rows if row.get(field)})
+            for start in range(0, len(texts), 500):
+                for hid, text in db.execute(
+                    select(Item.hid, called).where(
+                        called.in_(texts[start : start + 500]), Item.record_status != "retired"
+                    )
+                ):
+                    listed = found.setdefault((field, text), [])
+                    if len(listed) < self._NAMESAKES:
+                        listed.append(hid)
+        return found
+
+    @staticmethod
+    def _answers_to(record: Any | None) -> set[tuple[str, str]]:
+        """Return what an item that is not retired is called, by each column of a row."""
+        if record is None or record.record_status == records.RETIRED:
+            return set()
+        name = record.hostname if record.name is None else record.name
+        called = (("name", name), ("hostname", record.hostname))
+        return {(field, text.lower()) for field, text in called if text is not None}
 
     def _by_serial(
         self, run: Run, model: str, serial: str, values: Mapping[str, Any]
@@ -2622,6 +2672,7 @@ class Items(Reported):
         # Nothing is written while the rows are found: the items of their serial numbers
         # are read together, and not a statement for each row (P-324).
         run.by_serial = self._serials_of(db, rows)
+        run.name_together(rows)
         try:
             for number, row in zip(plain, rows, strict=True):
                 try:
@@ -2632,6 +2683,7 @@ class Items(Reported):
                     named[number] = None
         finally:
             run.by_serial = None
+            run.name_together(None)
         lines = items.lines_above(db, [item for item in named.values() if item is not None])
         depths: dict[int, int] = {}
         for number, row in zip(plain, rows, strict=True):
@@ -2770,8 +2822,10 @@ class Items(Reported):
             )
             if key
         }
+        called = self._answers_to(record)
         try:
             written = self._write(run, record, values)
+            run.touched_names |= called ^ self._answers_to(written)
             self._stack_noted(run, written, values)
             return written
         except Invalid as refused:
@@ -3038,9 +3092,11 @@ class Items(Reported):
         items makes or renames any of them but the models made for a reference, which are
         looked for again, and the items of the serial numbers that an earlier row of the
         batch gave or changed, which are looked for again too. Vendors, which are few,
-        are found as before."""
+        are found as before. What the rows call their items is looked for together too,
+        but only once a row asks (`_called`)."""
         db = run.db
         run.batch_serials, run.touched_serials = self._serials_of(db, rows), set()
+        run.name_together(rows)
         wanted: dict[str, set[str]] = {}
         for row in rows:
             vendor, pid = row.get("vendor"), row.get("pid")
@@ -5001,21 +5057,22 @@ class DeviceGroups(Reported):
         return Reported._newest(run, record, given)
 
     def read_for(self, run: Run, found: list[Any]) -> list[dict[str, Any]]:
-        return self._with_registrations(run, found, self.read(run.db, found))
+        # As a row is compared: what a row sets, and none of what is worked out (P-324).
+        return self._with_registrations(run, found, self.read(run.db, found, compared=True))
 
-    def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+    def read(
+        self, db: Session, found: list[Any], own: bool = True, compared: bool = False
+    ) -> list[dict[str, Any]]:
+        """Return groups as rows of a file. With `compared`, as a row of a file is compared
+        with them, the cells that no row sets are left out."""
         hids = [group.hid for group in found]
         its_owners = _by_hid(db, Owner, {group.owner_hid for group in found})
         parents = _by_hid(db, DeviceGroup, {group.parent_group_hid for group in found})
         labels = tags.labels_of(db, self.record_type, hids)
         primaries = _primaries(db, "group_hid", hids)
-        counts = groups.member_counts(db, hids)
-        masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
         seen = groups.observed_masters(db, found)
         seen_as = items.reference_texts(db, list(seen.values()))
-        healths = groups.health_of(db, found)
         members_seen = observed.seen_members(db, found)
-        marks_of = groups.reviews(db, found)
         atlas = geography.Atlas(db)
         atlas.read_locations(
             {group.location_hid for group in found}
@@ -5023,10 +5080,9 @@ class DeviceGroups(Reported):
         )
         marks = _by_hid(db, Operator, {group.operator_hid for group in found})
         called = {hid: items.name_or_hid(mark.label, hid) for hid, mark in marks.items()}
+        worked_out = {} if compared else self._worked_out(db, found, seen)
         rows = []
         for group in found:
-            master = seen.get(group.hid) or masters.get(group.hid)
-            its_health = healths[group.hid]
             rows.append(
                 {
                     **_kept(group),
@@ -5058,13 +5114,34 @@ class DeviceGroups(Reported):
                     **primaries.get(group.hid, NO_MGMT),
                     "record_status": group.record_status,
                     "tags": labels[group.hid],
-                    "serial_number": master.serial_number if master is not None else None,
-                    "members": counts[group.hid],
-                    "health": its_health.value if its_health is not None else None,
-                    "review": [mark.reason for mark in marks_of[group.hid]],
+                    **worked_out.get(group.hid, {}),
                 }
             )
         return rows
+
+    @staticmethod
+    def _worked_out(
+        db: Session, found: list[Any], seen: Mapping[str, Item]
+    ) -> dict[str, dict[str, Any]]:
+        """Return the cells of each group that no row sets, from its members and from what
+        knows it. `seen` is the master that each is seen to have."""
+        hids = [group.hid for group in found]
+        counts = groups.member_counts(db, hids)
+        masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
+        healths = groups.health_of(db, found)
+        registered = systems.of_holders(db, "group_hid", hids)
+        marks_of = groups.reviews(found, registered, observed.members_differ(db, found))
+        cells = {}
+        for hid in hids:
+            master = seen.get(hid) or masters.get(hid)
+            its_health = healths[hid]
+            cells[hid] = {
+                "serial_number": master.serial_number if master is not None else None,
+                "members": counts[hid],
+                "health": its_health.value if its_health is not None else None,
+                "review": [mark.reason for mark in marks_of[hid]],
+            }
+        return cells
 
 
 JOINING = (

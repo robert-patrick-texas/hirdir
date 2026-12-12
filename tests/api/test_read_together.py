@@ -118,6 +118,59 @@ def test_a_later_row_that_changes_what_an_earlier_one_reads_as_is_read_after_it(
     assert (job["status"], job["applied"], job["stale"]) == ("applied", first + 5, 0)
 
 
+def naming_file(make: Maker, first: int) -> str:
+    """A file whose rows from `first` on name items by what they are called, between rows
+    that call them otherwise: each is to find its item as the rows before it left it."""
+    model = make.entry(make.vendor("Cisco"), "N7K-C7010")
+
+    def item(number: int, **called: str) -> str:
+        serial = f"NAM000{number}"
+        return make.item(catalog_entry_hid=model["hid"], serial_number=serial, **called)["hid"]
+
+    one, two, five, seven = (item(n, name=f"site2-sw-0{n}") for n in (1, 2, 5, 7))
+    six = item(6, hostname="site2-sw-06")
+    assert one
+    rows = [f",Cisco,N7K-C7010,FILL{number:04d},,,filler" for number in range(1, first)]
+    rows += [
+        # The first that asks, after which the names of the batch are known.
+        ",,,,SITE2-sw-01,,found by its name in other letters",
+        f"{two},,,,site2-sw-02b,,renamed",
+        ",,,,site2-sw-02,,is nobody's name now and makes an item",
+        ",,,,site2-sw-02b,,is of the one renamed and named twice",
+        ",,,,site2-sw-02,,is of the one just made and named twice",
+        # Another is given the name of the fifth, so that the name is no longer one item's.
+        f"{seven},,,,site2-sw-05,,renamed",
+        ",,,,site2-sw-05,,is the name of two",
+        # One that is called by its host name is given a name: it answers to the name, and
+        # to its host name only where a row gives that as one.
+        f"{six},,,,site2-sw-06b,,named",
+        ",,,,site2-sw-06,,is nobody's name now and makes an item",
+        ",,,,,site2-sw-06,is still its host name and named twice",
+        # A row that renames and is refused leaves the name as it was.
+        f"{five},Cisco,N7K-C7010,NAM0001,site2-sw-05c,,has the serial number of another",
+        ",,,,site2-sw-05c,,is nobody's name and makes an item",
+    ]
+    return "\n".join(["hid,vendor,pid,serial_number,name,hostname,comments", *rows]) + "\n"
+
+
+@pytest.mark.parametrize("first", [1, 43, 50], ids=["first-rows", "over-an-edge", "last-of-one"])
+def test_a_row_that_names_its_item_finds_it_as_the_rows_before_it_left_it(
+    make: Maker, files: Files, monkeypatch: pytest.MonkeyPatch, first: int
+) -> None:
+    text = naming_file(make, first)
+    then = preview_one_at_a_time(files, text, monkeypatch)
+    now = files.preview("items", text)
+    said = rows_of(files, now)
+    assert as_said(said) == as_said(rows_of(files, then))
+    outcomes = [row["outcome"] for row in said[first - 1 :]]
+    assert outcomes == [
+        *("update", "update", "create", "rejected", "rejected", "update", "rejected"),
+        *("update", "create", "rejected", "rejected", "create"),
+    ]
+    job = files.apply(then, skip_rejected=True)
+    assert (job["status"], job["applied"], job["stale"]) == ("applied", first + 6, 0)
+
+
 def test_a_row_that_no_longer_does_what_was_previewed_is_left_out_before_the_rows_after_it(
     make: Maker, files: Files
 ) -> None:

@@ -1420,7 +1420,12 @@ written out, as `https://{hostname}.mgmt.example.net/`. Each may have a port wri
 `https://{fqdn}:8443/`. Anything else there is refused: another placeholder, two of them,
 an `@`, or nothing at all. So what a record holds sends nobody to a site but a host of that
 name. The value put there is a host name: letters, digits, hyphens and dots, with no hyphen
-or dot at either end and no two dots together. A record whose value is not one has no link.
+or dot at either end and no two dots together. One dot at the end of an FQDN is taken off.
+The whole site is then judged as a browser reads it: one that ends in a number, decimal or
+hexadecimal, is an IP address to it, and one that ends in `localhost` is the computer it
+runs on. So `40532` gives no link by itself, and one as `40532.mgmt.example.net`. A record
+whose value is refused has no link, and its page says why. A domain that would make every
+name such a site, `https://{hostname}.1/`, is refused in the template.
 Elsewhere in the address each value is encoded whole,
 so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
 placeholders has no link, never a broken one, and its page says what the link needs; nor
