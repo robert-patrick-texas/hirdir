@@ -142,8 +142,10 @@ def test_an_identifier_two_items_have_and_an_item_known_otherwise_are_errors_on_
     system = _system(make)
     one, two, known = (_vm(make, f"site2-vm-app0{number}") for number in (1, 2, 3))
     _register(make, system, one, "vm-201")
-    _register(make, system, two, "vm-201")
     _register(make, system, known, "vm-203")
+    # A person is refused the second (P-349): a file of registrations brings it.
+    rows = f"system,item,external_id\n{SYSTEM},{two['name']},vm-201\n"
+    files.apply(files.preview("registrations", rows))
 
     preview = files.preview(
         "items", _csv("vm-201,site2-vm-app01,", "vm-299,site2-vm-app03,"), system=SYSTEM

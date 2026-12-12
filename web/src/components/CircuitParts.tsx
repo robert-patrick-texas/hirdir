@@ -464,7 +464,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
         carrier gives it: a last mile, a transit provider&apos;s part, a cross-connect. Record those
         worth recording.
       </p>
-      {/* Why a segment is not removed is said whole above what its carrier is refused for. */}
+      {/* The sentence says why it is not removed: the field it names is none of this page. */}
       <Problem error={removing.error} shown={["vendor_hid"]} />
       {segments.length === 0 ? (
         <p className="muted" data-testid="no-segment">
