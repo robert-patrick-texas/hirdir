@@ -271,9 +271,7 @@ def _refuse_taken(
                 else f"{text} is the PID of {label}: to use it here, give that model another "
                 "PID, and retire it"
             )
-        raise Conflict(
-            f"{found}: {taken.hid}", {field: said}, Existing(RECORD_TYPE, taken.hid, label)
-        )
+        raise Conflict(found, {field: said}, Existing(RECORD_TYPE, taken.hid, label))
 
 
 def _checked_identifiers(given: Any) -> list[str]:
