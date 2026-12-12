@@ -2353,6 +2353,10 @@ class SeenOnRecord(Model):
     name: str | None = Field(description="Its name, or its hostname when it has no name.")
     member: bool = Field(description="It is a current member of this stack.")
     position: int | None = Field(description="Its member number on record, where it has one.")
+    stack: DeviceGroupRef | None = Field(
+        description="Another stack that it is a current member of. An item is in one stack at "
+        "a time: it joins this one once its membership of the other has ended."
+    )
 
 
 class MemberDifference(Model):

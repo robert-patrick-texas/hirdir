@@ -524,7 +524,10 @@ def _seen_on_record(item: dict[str, Any] | None) -> str:
         return ""
     name = item["name"] or item["hid"]
     if not item["member"]:
-        return f"what was seen is {name}, which is no member"
+        said = f"what was seen is {name}, no member of this stack"
+        if item["stack"] is None:
+            return said
+        return f"{said}: it is in the stack {item['stack']['name']}, so end it there first"
     number = "no number" if item["position"] is None else f"number {item['position']}"
     return f"what was seen is {name}, a member with {number}"
 

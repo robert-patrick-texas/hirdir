@@ -1530,6 +1530,7 @@ def _member_difference(
             name=known.item.name or known.item.hostname,
             member=known.is_member,
             position=known.position,
+            stack=None if known.stack is None else _group_ref(known.stack),
         ),
         model=None if known.model is None else _item_catalog(known.model, vendors),
     )

@@ -236,6 +236,10 @@ function itemPath(hid: string): string {
   return `/items/${encodeURIComponent(hid)}`;
 }
 
+function groupPath(hid: string): string {
+  return `/groups/${encodeURIComponent(hid)}`;
+}
+
 /** What was seen of an item, as it was seen. */
 function seenOf(item: Item) {
   return {
@@ -521,7 +525,8 @@ function OnRecord({ row }: { row: MemberRow }) {
   );
 }
 
-/** The item by itself that has the serial number seen at a number, as a link. */
+/** The item by itself that has the serial number seen at a number, as a link, and the other
+ * stack that it is in. */
 function SeenAsItem({ row }: { row: MemberRow }) {
   const item = row.difference?.item;
   if (!item || item.member) return null;
@@ -529,6 +534,12 @@ function SeenAsItem({ row }: { row: MemberRow }) {
     <span className="muted">
       {" "}
       · on record as <Link to={itemPath(item.hid)}>{item.name || "an item with no name"}</Link>
+      {item.stack && (
+        <>
+          {" "}
+          in the stack <Link to={groupPath(item.stack.hid)}>{item.stack.name}</Link>
+        </>
+      )}
     </span>
   );
 }

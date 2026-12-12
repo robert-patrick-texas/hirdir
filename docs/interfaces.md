@@ -1011,17 +1011,19 @@ says how the API carries them.
   is no stack, and a number given twice.
 - **What a group answers.** `observed_members`, by the number, empty where nothing was
   seen; `members_observed_at`; and `members_differ`, `null` or a list of `{position,
-  reason, member, seen, item, model}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
-  the item on record, `{hid, name, serial_number, pid}`, and `null` for `not_recorded`.
-  `seen` is what was seen, `{serial_number, vendor, pid, role}`, and `null` for
-  `not_seen`. `position` is `null` for a member with no position that was not seen.
-  `item` is the item on record that has the serial number seen there, `{hid, name, member,
-  position}`: with `member` true another current member of the stack, as where two changed
-  numbers, and otherwise an item by itself that is not retired. It is `null` where none has
-  it, or where several have and none alone is of the model seen. `model` is the catalog
-  entry that was seen there, as `observed_model` is for an item.
-  Where the list is not empty, the `review` of the group, a list as an item's is, has the
-  reason `members_differ`.
+  reason, member, seen, item, model}`. `reason` is `other`, `not_seen` or `not_recorded`.
+  `member` is the item on record, `{hid, name, serial_number, pid}`, and `null` for
+  `not_recorded`. `seen` is what was seen, `{serial_number, vendor, pid, role}`, and
+  `null` for `not_seen`. `position` is `null` for a member with no position that was not
+  seen. `item` is the item on record that has the serial number seen there, `{hid, name,
+  member, position, stack}`: with `member` true another current member of the stack, as
+  where two changed numbers, and otherwise an item by itself that is not retired, with
+  `stack` the other stack, `{hid, name, type}`, that it is a current member of, or `null`.
+  An item is in one stack at a time, so its membership there ends before it is added here.
+  `item` is `null` where none has it, or where several have and none alone is of the model
+  seen. `model` is the catalog entry that was seen there, as `observed_model` is for an
+  item. Where the list is not empty, the `review` of the group, a list as an item's is,
+  has the reason `members_differ`.
 
 ```json
 { "observed_members": [
@@ -3789,7 +3791,7 @@ refused leaves the others as they went.
 | Times | In a message or a table, the application's time with the name of the zone, as the web UI shows it. `--format json` and `csv` carry what the API sends, in UTC |
 | Exit codes | `0` done, `2` usage, `3` not signed in or not allowed, `4` validation or rejected rows, `5` conflict, a row left out as stale among them, `6` server or network, an apply that stopped, or a preview in the background that failed |
 | What is printed | A line for a person holds no control character: a line break or a tab in a name or a note is printed as a space, and every other one as `�`, since an escape sequence in what a device said of itself would be acted on by the terminal. JSON, and a file written to the terminal, hold each as it is |
-| `--output` | The file is written beside the one that is there and takes its place once it is whole, with its permissions: an export or a report that fails leaves the old file as it was. A link, and a device such as `/dev/stdout`, are kept |
+| `--output` | The file is written beside the one that is there and takes its place once it is whole, with its owner, its group and its permissions: an export or a report that fails, or is ended, leaves the old file as it was. A link is kept, and what it names is replaced. `/dev/stdout`, a pipe and a device are written to as they are. A file that none can take the place of, in a folder that may not be written or with an owner or a group that only root gives, is written in its place, and one that fails is then left half written |
 | Changes | Anything that changes more than one record previews first and needs `--apply` |
 | A preview | `hirdir import` and `hirdir items set` print each row that does something, with each field it changes, `phone: blank → +1 (555) 010-0124`, and, where an [input format](#input-formats) writes the value in another form than the file's, the file's after it, `(in the file: 1 555 010 0124)` (P-322). A preview of more than a hundred rows, which the server works in the background (P-325), is waited for, the command saying how far it has got, `previewing: 3200 of 10000 rows`, and is then printed as any preview is; one that failed exits `6` with why. In the mode `update` the counts say how many rows are `unmatched`, and a line names the first ten; they are no error, and the command exits `0` with them (P-334). `--no-wait` without `--apply` prints the job, `previewing`, and leaves the preview to the server, and `hirdir imports show HID --wait` waits for it later. Where nothing of a job it waits for has moved for ten seconds, a command asks `GET /about/load`, and where `worker` is `not_running` it says once that the background work is not running and the preview waits for it, or the apply, and waits on; stopping it leaves the job to the server, which works it once that process runs. With `--apply`, the preview is waited for all the same, since only a preview is applied, and `--no-wait` leaves the apply to the server |
 | An apply | `hirdir import --apply` and `hirdir items set` wait for the server to apply the change in the background, and say how far it has got, unless `--no-wait` is given. Stopping the command does not stop the apply. The rows the apply left out as stale are listed with why, and the command exits `5`; rows the rules refused at the apply exit `4`; a job that stopped exits `6` and says how to resume it. `hirdir imports show HID` prints a stored preview of an import or a bulk edit and how far its preview in the background or its apply has got, and with `--wait` waits for the end of either as an apply does. `hirdir imports apply HID` applies a stored preview, or resumes one that stopped, and waits likewise |
@@ -5040,14 +5042,15 @@ P-350):
   does Replace on the row of a member, with what was seen at its number.
 - **A stack's page: Members seen.** Within Members, where a tool has said what it saw: a
   row for each member number, with the member on record, what was seen and the difference:
-  `Other hardware seen`, `Not seen` or `No member on record`. Where the serial number seen is
-  another member's, the members changed numbers, and the difference is `Member 2 on record`,
-  or `Seen at 4` for a member seen at a free number. An item by itself that has the serial
-  number seen is named, as a link. A number where nothing differs says `The same`, and a
-  member with no number stands last. The page says what is done about each kind of difference
-  there is: two members that changed numbers are put right by clearing the position of one,
-  then setting both. The members are put right on their own rows. What was seen is entered by a file or the API, and cleared
-  here.
+  `Other hardware seen`, `Not seen` or `No member of this stack`. Where the serial number
+  seen is another member's, the members changed numbers, and the difference is `Member 2
+  on record`, or `Seen at 4` for a member seen at a free number. An item by itself that
+  has the serial number seen is named, as a link, with the other stack that it is in: the
+  page then says to press End on its row there first. A number where nothing differs says
+  `The same`, and a member with no number stands last. The page says what is done about
+  each kind of difference there is: two members that changed numbers are put right by
+  clearing the position of one, then setting both. The members are put right on their own
+  rows. What was seen is entered by a file or the API, and cleared here.
 - **The reasons.** The words for `hardware_differs` and `members_differ` are `Other
   hardware seen` and `Other members seen` in the column To be looked at, and the first
   page has a link for each.
