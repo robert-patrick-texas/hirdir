@@ -189,6 +189,7 @@ test("the form of a system asks for what its integration has, and its page shows
   await form.getByRole("button", { name: "Create system" }).click();
   await expect(page.getByRole("heading", { level: 1, name: desk })).toBeVisible();
   made.push(new URL(page.url()).pathname);
+  hids[desk] = new URL(page.url()).pathname.split("/").at(-1) ?? "";
   await expect(page.getByTestId("system-shows-on")).toHaveText("Sites");
   await expect(page.getByTestId("system-link")).toHaveText(/^None: it gives no link until/);
   const change = region(page, "Details");
@@ -497,6 +498,18 @@ test("two people tick one box: the second is told, and the section shows what is
   await page.keyboard.press("Enter");
   await expect(field).toHaveValue("node-2");
   await expect(field).toBeFocused();
+
+  // What is typed stays where the registration is changed beside the form: Confirmed now
+  // makes it Registered, and Save then changes the ID alone.
+  await field.fill("node-4");
+  await row.getByRole("button", { name: `${monitor} confirmed it now` }).click();
+  await expect(row).toHaveAttribute("data-status", "registered");
+  await expect(form.getByLabel("Status")).toHaveValue("registered");
+  await expect(field).toHaveValue("node-4");
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(row).toContainText("node-4");
+  await expect(row).toHaveAttribute("data-status", "registered");
   await expectClean(page, seen, ["409 POST", "409 PATCH", "409 PATCH"]);
 });
 
@@ -600,6 +613,76 @@ test("S66: the box on a switch and not on its power supply, pressed with the key
   ).toHaveAttribute("data-status", "removed");
   await expect(box(page, named("Old Poller"))).toHaveCount(0);
   await expectClean(page, seen, ["422 PATCH"]);
+});
+
+test("an ID that the links take no more can be removed, and the keyboard is then on the heading; a host name that a browser takes for an IP address gives no link (P-341, P-349)", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await records(request, account);
+  const [notes, own] = [named("Team Notes"), named("Own Page")];
+  for (const [name, link_template] of [
+    [notes, "https://notes.example/{name}"],
+    [own, "https://{hostname}/"],
+  ] as const) {
+    const system = { name, integration: "linked", shows_on: ["items"], link_template };
+    hids[name] = (await make(request, headers, "/external-systems", system)).hid;
+    made.push(hid(name));
+  }
+  const item = (
+    await make(request, headers, "/items", { name: `numbered-${id}`, hostname: "3232235777" })
+  ).hid;
+  await make(request, headers, "/external-ids", {
+    system_hid: hid(notes),
+    record_type: "item",
+    record_hid: item,
+    external_id: "N-1",
+  });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./items/${item}`);
+  // The browser would go to 192.168.1.1.
+  await expect(linkedRow(page, own)).toContainText(
+    "No link: a browser takes the host name for an IP address, since it ends in a number",
+  );
+  await expect(linkedRow(page, own).locator('a[href^="https://"]')).toHaveCount(0);
+
+  const row = linkedRow(page, notes);
+  await expect(row).toContainText("N-1");
+  await expect(row.getByRole("button", { name: /^(Add|Change)/ })).toHaveCount(0);
+  await row.getByRole("button", { name: /^Remove/ }).click();
+  await page.getByRole("button", { name: "Remove the ID", exact: true }).click();
+  await expect(row).not.toContainText("N-1");
+  await expect(row.getByRole("button")).toHaveCount(0);
+  await expect(
+    section(page).getByRole("heading", { name: "External systems", exact: true }),
+  ).toBeFocused();
+
+  // So on a page that has the section for itself, as a site's.
+  await make(request, headers, "/external-ids", {
+    system_hid: hid(desk),
+    record_type: "site",
+    record_hid: hid(siteB),
+    external_id: "B-9",
+  });
+  const read = await request.get(`./api/v1/external-systems/${hid(desk)}`, { headers });
+  const { row_version } = (await read.json()) as { row_version: number };
+  const changed = await request.patch(`./api/v1/external-systems/${hid(desk)}`, {
+    headers,
+    data: { row_version, link_template: "https://building.example/all/{name}" },
+  });
+  expect(changed.status(), await changed.text()).toBe(200);
+  await page.goto(`./geography/site/${hid(siteB)}`);
+  await linkedRow(page, desk)
+    .getByRole("button", { name: /^Remove/ })
+    .click();
+  await page.getByRole("button", { name: "Remove the ID", exact: true }).click();
+  await expect(linkedRow(page, desk)).not.toContainText("B-9");
+  await expect(
+    section(page).getByRole("heading", { name: "External systems", exact: true }),
+  ).toBeFocused();
+  await expectClean(page, seen);
 });
 
 test("a linked system made registered says how many IDs it holds, and each passes to its registration as the box is ticked (P-349)", async ({

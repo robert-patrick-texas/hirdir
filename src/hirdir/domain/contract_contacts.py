@@ -245,7 +245,7 @@ def update(
         values["role"] = _checked_role(fields["role"])
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
-    if fields.get("priority") is not None:
+    if "priority" in fields:
         values["priority"] = _checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)

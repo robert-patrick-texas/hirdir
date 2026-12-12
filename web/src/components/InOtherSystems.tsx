@@ -68,13 +68,16 @@ interface InOtherSystemsProps {
 /** The section of a place, a circuit, a circuit group or a vendor. */
 export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOtherSystemsProps) {
   const found = useSystemsOf(kind, hid);
+  const openers = useOpeners(found);
   const [done, setDone] = useState("");
   const rows = linked(found.data ?? [], mayEdit);
   if (rows.length === 0 && !found.error) return null;
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <section aria-labelledby="external-systems" data-testid="in-other-systems">
-      <Heading id="external-systems">External systems</Heading>
+      <Heading id="external-systems" ref={openers.opener("heading")} tabIndex={-1}>
+        External systems
+      </Heading>
       <Problem error={found.error} />
       <Notice text={done} />
       <LinkedSystems
@@ -88,6 +91,7 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
           setDone(text);
           found.reload();
         }}
+        onGone={() => openers.closed("heading", true)}
         onReload={found.reload}
       />
     </section>
@@ -104,12 +108,14 @@ interface LinkedSystemsProps {
   found: { loading: boolean; data: unknown };
   mayEdit: boolean;
   onChanged: (text: string) => void;
+  /** An ID was removed whose row asks for none: the keyboard is to go elsewhere. */
+  onGone: () => void;
   onReload: () => void;
 }
 
 /** The systems a record shows a link into, each with the record's ID there. */
 export function LinkedSystems(props: LinkedSystemsProps) {
-  const { kind, hid, whose, rows, found, mayEdit, onChanged, onReload } = props;
+  const { kind, hid, whose, rows, found, mayEdit, onChanged, onGone, onReload } = props;
   const [editing, setEditing] = useState<string | null>(null);
   const action = useAction();
   const openers = useOpeners(found);
@@ -118,9 +124,10 @@ export function LinkedSystems(props: LinkedSystemsProps) {
   const changes = mayEdit && rows.some((row) => row.takes_external_id || row.external_id);
 
   /** The ID was changed or removed: the keyboard goes back to the button of its row. */
-  function changed(system: string, text: string) {
+  function changed(row: RecordSystem, text: string) {
     setEditing(null);
-    openers.closed(system, true);
+    if (row.takes_external_id) openers.closed(row.system.hid, true);
+    else onGone();
     onChanged(text);
   }
 
@@ -130,7 +137,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/external-ids/{hid}", { path: { hid: held.hid } }),
     );
-    if (result.ok) changed(row.system.hid, `The ID of ${whose} in ${row.system.name} was removed.`);
+    if (result.ok) changed(row, `The ID of ${whose} in ${row.system.name} was removed.`);
   }
 
   return (
@@ -213,7 +220,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                         hid={hid}
                         whose={whose}
                         row={row}
-                        onSaved={(text) => changed(system.hid, text)}
+                        onSaved={(text) => changed(row, text)}
                         onCancel={() => {
                           setEditing(null);
                           openers.closed(system.hid);

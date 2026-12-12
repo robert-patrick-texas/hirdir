@@ -72,6 +72,7 @@ import {
   type To,
 } from "./PlaceInForce";
 import { MakeActive, PlannedHere, usePlanned } from "./PlacePlanned";
+import { PriorityForm } from "./PriorityForm";
 import { Notice, Problem } from "./Problem";
 import { CreateForm, EditForm } from "./RecordForm";
 import { References } from "./References";
@@ -760,10 +761,16 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                     <td data-testid="priority">{assignment.priority}</td>
                     {mayEdit && (
                       <td className="row-actions">
-                        <Priority
+                        <PriorityForm
                           key={`${assignment.hid} ${assignment.row_version}`}
-                          assignment={assignment}
                           what={`${name} as ${role.label}`}
+                          priority={assignment.priority}
+                          save={(priority) =>
+                            api.request("patch", "/api/v1/contact-assignments/{hid}", {
+                              path: { hid: assignment.hid },
+                              body: { row_version: assignment.row_version, priority },
+                            })
+                          }
                           onChanged={onChanged}
                         />
                         <ConfirmButton
@@ -794,53 +801,6 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
       )}
       {mayEdit && <Assign level={level} place={place} choices={choices} onChanged={onChanged} />}
     </section>
-  );
-}
-
-/** Change the priority of one assignment: 1 is the first to be asked. */
-function Priority(props: {
-  assignment: Assignment;
-  what: string;
-  onChanged: (text: string) => void;
-}) {
-  const { assignment, what, onChanged } = props;
-  const [typed, setTyped] = useState(String(assignment.priority));
-  const action = useAction();
-  const wanted = /^\d{1,4}$/.test(typed.trim()) ? Number.parseInt(typed.trim(), 10) : null;
-  const refused = fieldErrors(action.error, ["priority"]).shown;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (wanted === null) return;
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/contact-assignments/{hid}", {
-        path: { hid: assignment.hid },
-        body: { row_version: assignment.row_version, priority: wanted },
-      }),
-    );
-    if (result.ok) onChanged(`The priority of ${what} is now ${wanted}.`);
-  }
-
-  return (
-    <form onSubmit={submit} className="cell-form" noValidate>
-      <TextField
-        label={`Priority of ${what}`}
-        name="priority"
-        value={typed}
-        onChange={setTyped}
-        inputMode="numeric"
-        maxLength={4}
-        autoComplete="off"
-        disabled={action.busy}
-        error={refused.priority ?? action.error?.message}
-      />
-      <button
-        type="submit"
-        disabled={action.busy || wanted === null || wanted === assignment.priority}
-      >
-        Set priority
-      </button>
-    </form>
   );
 }
 
