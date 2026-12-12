@@ -1,0 +1,5 @@
+{"schema": "hirdir/1", "entity": "external_ids", "mode": "upsert", "records": [
+  {"system": "Building Desk", "record_type": "location", "record": "Americas > Central > Site-2 > Building 1", "external_id": "B-1042-1"},
+  {"system": "Building Desk", "record_type": "site", "record": "Americas > East > Site-1", "external_id": "B-1007"},
+  {"system": "Building Desk", "record_type": "site", "record": "Americas > Central > Site-2", "external_id": "B-1042"}
+]}

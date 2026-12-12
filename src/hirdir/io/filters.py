@@ -46,6 +46,7 @@ KINDS: dict[str, tuple[str, ...]] = {
     "reference": COMPARING,
     "mac": (*COMPARING, "contains", "prefix"),
     "address": (*COMPARING, "contains", "prefix"),
+    "interface": (*COMPARING, "contains", "prefix"),
     "number": (*COMPARING, *ORDERING),
     "integer": (*COMPARING, *ORDERING),
     "date": (*COMPARING, *ORDERING),
@@ -414,7 +415,7 @@ def _converted(field: Field, name: str, value: Any, zone: str) -> Any:
 
 
 def _is_text(field: Field) -> bool:
-    return field.kind in ("text", "choice", "reference", "mac", "address")
+    return field.kind in ("text", "choice", "reference", "mac", "address", "interface")
 
 
 def _equal(field: Field, value: Any) -> ColumnElement[bool]:

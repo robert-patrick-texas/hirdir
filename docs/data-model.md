@@ -13,9 +13,9 @@ to every interface, so it is made here first.
 | Identity | Every table has `hid`, a UUID version 7 in lower-case canonical text, assigned by the server. It is the primary key and the only thing other records reference. |
 | Bookkeeping | Every editable table has `created_at`, `updated_at` (UTC), `created_by`, `updated_by` (user HID) and `row_version` (integer, starts at 1, plus one per change). |
 | Stale edits | An update names the `row_version` it was made against. A mismatch is refused with `409`. The database makes the same check as it writes, so of two changes made against one version at the same moment only the first is applied. |
-| Removal | An item and a device group are retired, and are deleted only by an Admin, as a mistake that nothing else depends on: what belongs to the record alone goes with it, a record that another depends on is refused with what refers to it, and the audit event of the deletion holds the record as it was, what went with it and the reason, beside the events it had before, which stay (P-227, P-236). Regions, sites, locations, contacts, operators, owners, agreements, contracts, external systems, capacity lines, catalog entries, circuits and circuit groups are never deleted. All of these carry `record_status`. A membership of a group and a coverage under a contract are ended with a date. A registration is given the status `removed`, and a purchase request the status `cancelled`. An address, a contact assignment, a member of an owner, a contact of a contract, a coverage, a registration or a record of the capacity balance that was a mistake, a contact of a vendor or of a circuit, a carrier, a cost line or a device of a circuit, and a member of a circuit group, an attachment of a reference, and a network or a tag that nothing uses, is removed outright, and the audit event of the removal holds what it was. A reference is erased, with its content, when it is taken off the last record it is on or erased from all of them at once (P-160). |
+| Removal | An item and a device group are retired, and are deleted only by an Admin, as a mistake that nothing else depends on: what belongs to the record alone goes with it, a record that another depends on is refused with what refers to it, and the audit event of the deletion holds the record as it was, what went with it and the reason, beside the events it had before, which stay (P-227, P-236). Regions, sites, locations, contacts, operators, owners, agreements, contracts, external systems, capacity lines, catalog entries, circuits and circuit groups are never deleted. All of these carry `record_status`. A membership of a group and a coverage under a contract are ended with a date. A registration is given the status `removed`, and a purchase request the status `cancelled`. An address, a contact assignment, a member of an owner, a contact of a contract, a coverage, a registration, an ID in an external system or a record of the capacity balance that was a mistake, a contact of a vendor or of a circuit, a carrier, a cost line or a device of a circuit, and a member of a circuit group, an attachment of a reference, and a network or a tag that nothing uses, is removed outright, and the audit event of the removal holds what it was. A reference is erased, with its content, when it is taken off the last record it is on or erased from all of them at once (P-160). |
 | `record_status` | `draft`, `active` or `retired`. Draft and retired records are left out of counts and default views. |
-| Dates and times | Dates are `YYYY-MM-DD`. Timestamps are stored, and travel through the API and files, as ISO 8601 in UTC. One that comes in naming no zone, in a request, a file or a filter, is in the application's time zone. A person is shown the application's time with the name of the zone, `2026-01-31 14:05:09 EST`: the `time_zone` setting, the same for everybody whatever zone they are in. |
+| Dates and times | Dates are `YYYY-MM-DD`. Timestamps are stored, and travel through the API and files, as ISO 8601 in UTC. One that comes in naming no zone, in a request, a file or a filter, is in the application's time zone. A person is shown the application's time with the name of the zone, `2026-01-31 14:05:09 EST`: the `time_zone` setting, the same for everybody whatever zone they are in. A site's own `time_zone` changes none of that: see `sites`. |
 | Money | Decimal with two places, one currency for the installation, named in settings. |
 | Decimals | Two places: money, support weight and percentages alike. In JSON a decimal is written as text, `"18000.00"`, so that nothing is lost on the way to a browser. A number is accepted on the way in. |
 | Blank | A blank text field is stored as nothing at all, and is `null` in JSON. |
@@ -32,6 +32,7 @@ where it came from.**
 |---|---|
 | Item: `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew` | its catalog entry; for the `support_weight` of a major item, then the setting `default_item_weight` |
 | Site: `support_weight` | the setting `default_site_weight`. A region and a location have their own alone, and no place passes its weight down |
+| Site: `time_zone` | the setting `time_zone`. A location has its site's, and a region has none (P-339) |
 | Circuit: `support_weight` | the setting `default_circuit_weight` |
 | Circuit: `down_mbps`, `up_mbps`, each by itself | its own `port_mbps`, the full rate of its port |
 | Circuit: `z_installed_on`, `z_activated_on`, `z_disconnected_on`, each by itself | its own A side's date of the same name, `a_installed_on`, `a_activated_on` or `a_disconnected_on`, with the source `a_side` (P-320) |
@@ -153,6 +154,7 @@ A manufacturer, a support provider, or both. A name or alias belongs to one vend
 |---|---|---|
 | `name` | text, unique | "Cisco", "Juniper", "Canonical" |
 | `aliases` | list of text | Other spellings accepted on import: "Cisco Systems". An alias holds no semicolon, which separates aliases in a file |
+| `enterprise_number` | integer, unique | its IANA Private Enterprise Number, 9 for Cisco. Blank unless given. See "How a tool recognizes a model" |
 | `notes` | text | |
 | `review_status` | choice | `reviewed`, or `unreviewed` when an import created it |
 
@@ -167,6 +169,8 @@ What is true of every item of one model. Unique on (`vendor_hid`, `pid`).
 |---|---|---|
 | `vendor_hid` | reference | required |
 | `pid` | text | required. The product ID as the vendor writes it: `C9300-48P` |
+| `pid_aliases` | list of text | other spellings of the PID that a device or a file gives: `C9300-48P-A`. Each is had by one model of the vendor. An alias holds no semicolon, which separates aliases in a file |
+| `sys_object_ids` | list of text | the SNMP object identifiers a device of the model answers with, in dotted decimal. Each is had by one model of the catalog |
 | `model_name` | text | "Catalyst 9300 48-port PoE+" |
 | `kind` | choice | `hardware`, `virtual_machine`, `virtual_context`, `container`, `software`, `service`. Left out, `hardware`. A virtual context is a virtual device context of a switch, or the like of it in a firewall. The three in the middle run on a host: see "What runs on a host" under `items`. Not changed to a kind that has no host while an item of the model names one |
 | `type` | choice | switch, router, firewall, wireless-controller, access-point, phone, server, test-equipment, power-supply, module, application, and so on |
@@ -182,6 +186,29 @@ What is true of every item of one model. Unique on (`vendor_hid`, `pid`).
 | `links` | list | addresses to reach about the model, each with its text: see "Links" |
 | `review_status` | choice | `reviewed`, or `unreviewed` when an import created it |
 | `record_status` | choice | see Conventions |
+
+**How a tool recognizes a model** (P-337, P-351). A tool that looks at a device learns a
+name for its model, and perhaps its `sysObjectID`. Three fields turn those into a model of
+the catalog.
+
+`pid_aliases` holds the other spellings of the PID. A text that names a model, in a file,
+on a purchase line or as a tool saw it, is looked for among the PIDs first, and only
+where none is it among the aliases, of the vendor where one is named. A row that finds
+its model by an alias does not rename the model. Within one vendor a text is the PID or
+an alias of one model alone, whatever the model's status, and an alias that another model
+has is refused, naming that model. Where a file once made a model of the spelling, give
+that model another PID and retire it: the spelling is then free to be an alias.
+
+`enterprise_number` names the vendor: a `sysObjectID` begins with `1.3.6.1.4.1.` and the
+number of who made the device. `sys_object_ids` then name the model. Each lies beneath
+`1.3.6.1.4.1.`, and beneath the number of its vendor where that has one; a dot in front,
+as some tools print one, is taken off. A vendor's number is refused while a model of it
+has an identifier outside that number, naming the model.
+
+**An identifier that several models answer belongs on none of them.** The models of one
+family of stackable switches may all answer the same one. One entry holds an identifier at
+most, so a tool that finds it takes it for that model. Leave such an identifier off every
+model: the tool then goes by the name of the model that the device gives.
 
 ### `items`
 
@@ -705,7 +732,7 @@ that holds what was removed.
 | Record | Fields | Rules |
 |---|---|---|
 | `regions` | `code`, `name`, `parent_region_hid`, the shipping set, `operator_hid`, `support_weight`, `links`, `notes`, `record_status` | At most sixteen deep, no cycles. `name` unique among siblings. |
-| `sites` | `code`, `name`, `region_hid`, address fields, the shipping set, `operator_hid`, `latitude`, `longitude`, `support_weight`, `links`, `notes`, `record_status` | `name` unique within its region. A site is in exactly one region. |
+| `sites` | `code`, `name`, `region_hid`, address fields, the shipping set, `operator_hid`, `latitude`, `longitude`, `time_zone`, `support_weight`, `links`, `notes`, `record_status` | `name` unique within its region. A site is in exactly one region. |
 | `locations` | `code`, `name`, `site_hid`, `parent_location_hid`, `kind`, address fields, the shipping set, `operator_hid`, `latitude`, `longitude`, `support_weight`, `links`, `notes`, `record_status` | `name` unique among siblings. A parent location is in the same site. `kind` is a value of the `location_kind` list: building, floor, room, rack, warehouse or other. |
 
 Address fields are `address1`, `address2`, `city`, `state`, `postal_code`, `country`.
@@ -774,6 +801,14 @@ in: `site_hid` is not changed, and a location is moved within its site by giving
 another parent. A site is moved by giving it another region, and a region with
 everything in it by giving it another parent. Each move is one change of one record,
 and one audit event. No record is ever beneath itself.
+
+**The time zone of a site**, `time_zone`, is the name of a zone such as
+`America/Chicago`, from the list of time zones the server knows, without regard to case
+and kept as the list spells it. `localtime` and `Factory`, which name no zone, are
+refused. Blank, the site has the application's, the setting `time_zone`, which is held to
+the same check. A location has its site's zone, and a region has none. It is for the
+tools that share a site with hirdir: hirdir itself shows everybody the application's time,
+whatever the zone of a site is (P-339, P-351).
 
 **The support weight of a place**, `support_weight`, is the work that supporting the
 network there adds by itself, beside what its devices weigh: time zones and distance, a
@@ -1273,11 +1308,12 @@ listed with its request, takes no item, by a receipt, by hand or by a file, is i
 count, and is not waited for, so a request is `received` in full once every line that
 is tracked has arrived. A line is matched to a model at any time, which makes it
 tracked, and its model is taken off, making it untracked, only while nothing has
-arrived on it. In a file of lines the part number is matched to the catalog by the
-PID, without regard to case, surrounding space or the `=` that ends the part number of
-a spare, among the models of the row's vendor where it names one and among all models
-where it does not; none, or more than one, leaves the line untracked with a note that
-says why, and a file of lines makes no catalog entry (D-186).
+arrived on it. In a file of lines the part number is matched to the catalog, without
+regard to case or surrounding space, among the models of the row's vendor where it names
+one and among all models where it does not. The PIDs are tried first, then the aliases of
+the PIDs (P-337), and only where neither has it are both tried together without the `=`
+that ends the part number of a spare. No model, or more than one, leaves the line
+untracked with a note that says why, and a file of lines makes no catalog entry (D-186).
 
 **A line's model corrected.** The model of a line is corrected at any time by an
 operator with the Inventory role. Where items have arrived on it, the correction says
@@ -1318,8 +1354,14 @@ taken back by lowering its quantity to what was received.
 | Field | Type | Notes |
 |---|---|---|
 | `external_systems.name` | text, unique | required: the installation's own name for it |
+| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none or one that is taken. A change of the name leaves it. A registered system has one |
 | `external_systems.kind` | choice | a value of the `system_kind` list: `monitoring`, `config_backup`, `access_control`, `sdn_controller`, `cloud_service`, `dns`, `discovery` or `other` unless a site changes it. Left out, `other` while it is an active value of the list, and otherwise refused (P-170) |
-| `external_systems.url`, `notes` | text | |
+| `external_systems.integration` | choice | how far `hirdir` works with it: `general`, `linked` or `registered`. Left out, `general`. See below |
+| `external_systems.identifies` | choice | what the system knows a thing by, the `node` or the `hardware` (P-332). Left out, `hardware` for the kinds `cloud_service` and `sdn_controller` and `node` for the others; an Admin changes it, and a later change of the kind leaves it |
+| `external_systems.shows_on` | list | the kinds of record it shows on: `items`, `device_groups`, `regions`, `sites`, `locations`, `circuits`, `circuit_groups` and `vendors`, in that order. A registered system always has the first two |
+| `external_systems.vendor_hid` | reference | the vendor whose system it is, where it is one's. It then shows on that vendor's records alone |
+| `external_systems.link_template` | text | the address of its link on a record, with placeholders: see below. Held to the rules of a link (D-189) |
+| `external_systems.url`, `notes` | text | `url` is the system's home, and the address of its links where it has no template |
 | `external_systems.record_status` | choice | see Conventions |
 | `registrations.system_hid` | reference | a system whose `integration` is `registered` (P-349), and not changed afterwards |
 | `registrations.item_hid` or `registrations.group_hid` | reference | exactly one, and not changed afterwards |
@@ -1327,13 +1369,44 @@ taken back by lowering its quantity to what was received.
 | `registrations.status` | choice | `registered`, `pending`, `removed`, `not_reported`. Left out, `registered`. `not_reported` is given by an import that is everything its system reports, to what it does not name (P-248) |
 | `registrations.confirmed_at` | timestamp | when the other system last agreed. Blank until somebody says. A file of the system that only confirms a registration moves it alone, with no event and no new version: see "What a tool reports" |
 
+**How far `hirdir` works with a system** (P-341). Each level has all that the one before
+it has.
+
+- **`general`**: a system the team uses, kept with its kind, its address and its notes.
+  Another record may name it, as an import names the system its file was read from. It
+  shows on no other page.
+- **`linked`**: it shows as a link on each record of the kinds in `shows_on` that it
+  relates to.
+- **`registered`**: items and device groups are registered with it.
+
+A registered system is not made linked or general while it holds a registration that is
+not `removed`: the change is refused at `integration`, with how many there are. A kind
+taken out of `shows_on` takes nothing off record.
+
+**What a template takes.** A placeholder is the name of a value in braces. The value is
+the record's own:
+
+| Placeholder | Of |
+|---|---|
+| `{hid}`, `{name}`, `{external_id}` | any record: its HID, the name it is shown by, and its ID in that system |
+| `{hostname}`, `{fqdn}` | an item or a device group |
+| `{serial_number}`, `{asset_tag}`, `{pid}` | an item; `{pid}` is its model's |
+| `{code}` | a region, a site or a location |
+| `{enterprise_circuit_id}`, `{carrier_circuit_id}` | a circuit |
+
+Another placeholder is refused, and so is a brace left open. Each value is encoded whole,
+so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
+placeholders has no link, never a broken one. `https://vakr.example.net/devices?hid={hid}`
+serves a tool that keeps `hirdir`'s keys, and
+`https://building.example/detail/{external_id}` one that does not.
+
 An item or a group is registered with one system once. A registration that ends is
 given the status `removed` and stays on record; when it begins again it is the same
 record, registered once more. It is then not confirmed, its `confirmed_at` blank, and
 keeps its `external_id` unless another registration with the system that has not ended has
 that by now, which leaves it blank. One that was a mistake is removed outright by
 `DELETE`, with an audit event that holds what it was. A retired system takes no new
-registration, and none that begins again, and so does one that is `general` or `linked`:
+registration, and none that begins again. Neither does one that is `general` or `linked`:
 the request, the row of a file, and a file that gives `external_id` or `complete` for the
 system it was read from, are refused, saying to set `integration` to `registered` first.
 A file takes a row that gives the status `removed` whatever the system is now, so that an
@@ -1440,6 +1513,48 @@ does.
 `confirmed_at` is a moment as `observed_at` of an item is: one that names no zone is
 in the application's time zone, and one more than a day ahead is refused.
 
+**What shows on a record** (P-341, P-349). An external system that is active, and linked
+or registered, shows on a record of a kind in its `shows_on`. One that has a
+`vendor_hid` shows on that vendor's records alone:
+
+| Record | It is the vendor's where |
+|---|---|
+| Item | its model is |
+| Device group | a current member's model is |
+| Circuit | the vendor is its primary carrier, or the carrier of a segment |
+| Circuit group | it is a network, and the vendor its carrier |
+| Vendor | it is that vendor |
+| Region, site, location | never |
+
+The link is the system's template with the record's values in it, or its `url`. For a
+vendor's system, `{carrier_circuit_id}` is the ID that vendor gives the circuit: there is
+a link for the circuit's own ID and one for each segment's, `Last mile, Z side`, and two
+that are one address are one link. Another system takes the primary carrier's ID. A
+registered system has a link for an item or a group only while the registration is
+`registered` or `not_reported`. A registration is listed on its record whatever its
+system shows on now.
+
+### `external_ids`
+
+The ID of a record in an external system, as a person entered it: the ID a building
+system gives a building, which `hirdir` knows from nowhere else (P-341).
+
+| Field | Type | Notes |
+|---|---|---|
+| `system_hid` | reference | a linked or registered system that shows on records of this kind. Not changed afterwards |
+| `record_type` | choice | `item`, `device_group`, `region`, `site`, `location`, `circuit`, `circuit_group` or `vendor`. Not changed afterwards |
+| `record_hid` | reference | the record. Not changed afterwards |
+| `external_id` | text | required. Unique within the system among the records of one kind |
+
+A record has one ID in a system. It is of that record alone: a location has none from its
+site, as a place's links are its own (D-189). An item or a device group in a registered
+system has its ID on its registration, and takes none here. A retired system and a
+retired record take no new one.
+
+An ID is removed outright, with an audit event that holds what it was, and goes with an
+item or a device group that an Admin deletes. Where its system no longer shows on its
+kind, it stays on record and is not shown.
+
 ### `capacity_lines`
 
 A source of resource units, or a call on them other than the infrastructure.
@@ -1517,7 +1632,7 @@ between two of the enterprise's places, or from one of them into a carrier's net
 a cloud service. A circuit shares what the inventory holds: its ends are locations,
 its carriers vendors, its contacts contact records, its owner an owner, the carrier
 network its Z side reaches a circuit group, and its devices items and device groups
-(D-157, D-158, P-145 to P-154, P-317, P-319, P-320).
+(D-157, D-158, P-145 to P-154, P-317, P-319, P-320, P-347).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -1526,12 +1641,12 @@ network its Z side reaches a circuit group, and its devices items and device gro
 | `description`, `notes` | text | |
 | `circuit_type` | choice | a value of the `circuit_type` list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other`. Optional |
 | `port_mbps` | decimal | the speed of the physical interface, in Mbps, more than zero |
-| `down_mbps`, `up_mbps` | decimal | the rates the circuit is limited to, download and upload, in Mbps, more than zero and not more than `port_mbps`, which they need. Blank is the full rate of the port |
+| `down_mbps`, `up_mbps` | decimal | the rates the circuit is limited to, download and upload, in Mbps, more than zero and not more than `port_mbps`, which they need. `down_mbps` is the rate toward the A side, and `up_mbps` the rate away from it (P-330). Blank is the full rate of the port |
 | `a_location_hid`, `z_location_hid` | reference | the A side, the source, and the Z side, the destination: each a location, or blank where that end is not one of the enterprise's places. At least one is given |
 | `z_group_hid` | reference | the carrier network the Z side reaches: a circuit group of the kind `network`, not retired when it is named, and never one of the kind `collection`. Optional, and never beside `z_location_hid`: a Z side names a location, a network, or neither. Named so since `networks` are the address ranges of the inventory |
 | `a_note`, `z_note` | text | where a side ends: "carrier network", "cloud on-ramp", "demarc in the basement". Required for a side with no location and, on the Z side, no network; a Z side that names a network may have one too |
 | `cost_side` | choice | `a` or `z`: the side whose site the circuit's cost and support weight count at. Given to a new circuit from the setting `circuit_cost_side` |
-| `carrier_hid` | reference | the primary carrier, or the other party that provides the circuit: a vendor. Optional |
+| `carrier_hid` | reference | the primary carrier, or the other party that provides the circuit: a vendor. It answers for most of the transport and for the agreement with the enterprise. Optional |
 | `carrier_circuit_id` | text | the ID the primary carrier gives the circuit, as the carrier writes it. Optional, and needs `carrier_hid`. Called `carrier_circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
 | `billing_account` | text | the billing account number |
 | `billing_contract` | text | the reference of the billing contract |
@@ -1549,7 +1664,9 @@ field of a billing code. An owner outside the team marks the circuit as an excep
 
 **The speed** is shown short, `speed`: `1G` for a port of 1,000 at its full rate,
 `1G / 200M` for one limited to 200 both ways, `1G / 200M / 20M` for 200 down and 20
-up; a multiple of 1,000 is written in G and a speed below 1 in k. `effective.down_mbps`
+up; a multiple of 1,000 is written in G and a speed below 1 in k. Down is toward the A
+side: a device on the A side receives at the download rate, and one on the Z side at the
+upload rate. A circuit with no rate of its own runs at the port's speed both ways. `effective.down_mbps`
 and `effective.up_mbps` are the rates in force, with the source `own`, or `port` where
 the rate is blank and is the port speed, and a list filters and sorts by them (P-146).
 
@@ -1603,23 +1720,40 @@ will cost.
 
 ### `circuit_carriers`
 
-The carriers of a circuit beside its primary one, any number of them (P-148).
+The segments of a circuit: the parts that make its path from its A side to its Z side,
+each with its carrier (P-347). A segment is a local carrier's last mile that the primary
+carrier arranged, a transit provider's part, or a cross-connect that the enterprise ordered
+from a data center. Any number of them are recorded, those worth recording. A circuit with
+none runs on its primary carrier from end to end.
 
 | Field | Type | Notes |
 |---|---|---|
 | `circuit_hid` | reference | not changed afterwards |
-| `vendor_hid` | reference | the carrier, a vendor |
-| `role` | choice | its part: a value of the `carrier_role` list, `local_exchange`, `cross_connect`, `last_mile`, `other` |
-| `carrier_circuit_id` | text | the ID this carrier gives the circuit, where it gives one. Called `circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
+| `vendor_hid` | reference | the carrier of the segment, a vendor. Left out when a segment is made, the circuit's primary carrier |
+| `role` | choice | a value of the `carrier_role` list: `local_exchange`, `cross_connect`, `last_mile`, `transit`, `other` |
+| `side` | choice | `a` or `z`, the side it is at. Blank is neither |
+| `carrier_circuit_id` | text | the ID this carrier gives the segment, where it gives one. Called `circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
 | `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest |
 | `notes` | text | |
 
-A vendor is named once on a circuit, the primary carrier among them. A carrier's
-ID is unique with that carrier, without regard to case, across every circuit and in
-both places, as its primary and as another, as a contract's number is with its vendor.
-A business partner that provides dark fiber is entered as a vendor too. An additional
-carrier is removed outright, with an audit event that holds what it was; one that a cost
-line names is neither removed nor given another vendor while the line names it.
+**One carrier may have several segments**: the last mile at both ends, or two
+cross-connects, and the primary carrier may have segments of its own. Until 0.9.20 a vendor
+was named once on a circuit. What is refused is a twin, a segment that nothing tells from
+another: two segments of one circuit with the same carrier, role and side each need an ID.
+
+**A carrier's ID is one circuit's**, without regard to case, as the circuit's own or as a
+segment's, as a contract's number is one contract's with its vendor. Two segments never
+share an ID. A segment of the primary carrier may have the circuit's own ID, since it is the
+same circuit.
+
+A business partner that provides dark fiber is entered as a vendor too. A segment is
+removed outright, with an audit event that holds what it was. Where a cost line names its
+carrier, and the circuit has that carrier by this segment alone, the segment is neither
+removed nor given another carrier while the line names it. The contacts a circuit has from
+its carrier are the primary carrier's, and never a segment's.
+
+The table, the routes and the file keep the name `circuit_carriers` until the segments have
+an order along the path (P-348).
 
 ### `circuit_costs`
 
@@ -1630,7 +1764,7 @@ The monthly recurring cost of a circuit, as the lines the carrier bills (P-150).
 | `circuit_hid` | reference | not changed afterwards |
 | `description` | text | required, and unique within its circuit without regard to case: "Port", "Local loop", "Access", "Promotional credit" |
 | `monthly_cost` | money | required; below zero for a credit |
-| `vendor_hid` | reference | the carrier that bills the line: the circuit's primary carrier or one of its other carriers. Blank is the primary carrier, and a vendor that is neither is refused |
+| `vendor_hid` | reference | the carrier that bills the line: the circuit's primary carrier or the carrier of one of its segments. Blank is the primary carrier, and a vendor that is neither is refused |
 | `starts_on`, `ends_on` | date | the days the line is billed. Optional, a blank being open: a new rate is a line that ends and one that begins |
 | `notes` | text | |
 
@@ -1639,27 +1773,35 @@ A line that was a mistake is removed outright, with an audit event that holds wh
 was; one that was billed for a time is given an end. The primary carrier of a circuit is
 not replaced while a line names it by name: the line is given another carrier, or a
 blank one, first, so that no line is billed by a vendor that is no carrier of its
-circuit.
+circuit. It may be replaced where a segment has that carrier too.
 
 ### `circuit_devices`
 
-The devices a circuit connects (P-147).
+The devices a circuit connects, and the port it lands on at each (P-147, P-330).
 
 | Field | Type | Notes |
 |---|---|---|
 | `circuit_hid` | reference | not changed afterwards |
 | `item_hid` or `group_hid` | reference | exactly one: an item, or a device group such as a pair of routers that share the circuit. Not changed afterwards |
 | `side` | choice | `a` or `z` |
+| `interface` | text | the interface the circuit lands on, as the device names it: `GigabitEthernet0/0/1`, `Gi0/0/1`, or a subinterface, `Gi0/0/1.100`. At most 100 characters. Optional |
 | `notes` | text | |
+
+An `interface` is kept as it is typed and compared in one form (P-331): with no white space,
+in lower case, and a short type written out in full, so that `Gi0/0/1`, `gi 0/0/1` and
+`GigabitEthernet0/0/1` are one port. hirdir, vakr and sunstone compare by one table, as the
+[Integrations](integrations.md#interface-names) page says. An interface is not unique, since
+two circuits may land on subinterfaces of one port.
 
 A device is connected to one circuit once. The record of an item and of a device group
 lists, in `circuits` and to be read only, the circuits it is connected to, each with
-its side. A connection that was a mistake, or whose device was taken out, is removed
-outright, with an audit event that holds what it was. A replacement hands the
+its side and its interface. A connection that was a mistake, or whose device was taken
+out, is removed outright, with an audit event that holds what it was. A replacement hands the
 connections of the item that left to the item that took its place, in the same change,
-as it hands over its memberships, on every circuit that is not retired: a retired
-circuit keeps the device it connected while it ran. A retired item stays listed where it
-was connected, marked so, and is connected to nothing new.
+as it hands over its memberships, each with its side and its interface as they are, on
+every circuit that is not retired: a retired circuit keeps the device it connected while
+it ran. A retired item stays listed where it was connected, marked so, and is connected to
+nothing new.
 
 ### `vendor_contacts` and `circuit_contacts`
 
@@ -1819,7 +1961,8 @@ lists are `catalog_type`, `catalog_function`, `state_reason`, `item_condition`,
 `contact_role`, `location_kind`, `replacement_reason`, `capacity_category`,
 `circuit_type`, `carrier_role`, `reference_kind` and `system_kind`. `contact_role` and
 `location_kind` are loaded with their defaults by release 0.5.0, the first to use them,
-`capacity_category` by 0.6.0, `circuit_type` and `carrier_role` by 0.8.0,
+`capacity_category` by 0.6.0, `circuit_type` and `carrier_role` by 0.8.0, and the role
+`transit` by 0.9.20 (P-347),
 `reference_kind` by 0.9.0, with `photograph`, `map`, `sketch`, `floor_plan`, `diagram`,
 `administration_guide`, `installation_guide`, `data_sheet`, `release_notes`,
 `letter_of_authorization`, `test_results` and `other`, and `system_kind` by 0.9.3, with
@@ -1840,7 +1983,7 @@ and is refused, not rounded, when it has more.
 |---|---|---|
 | `stack_discount_pct` | 50 | applied to stack members whose model sets none |
 | `currency` | USD | label only |
-| `time_zone` | America/New_York | the application's time zone: every time is shown in it, to everybody |
+| `time_zone` | America/New_York | the application's time zone: every time is shown in it, to everybody. A zone of the list the server knows, without regard to case. A site with none of its own has it |
 | `fiscal_year_start_month` | 1 | for reports grouped by fiscal year |
 | `count_states` | Assigned, Test, Prod, Down, Pending-Removal | states that count toward the component count |
 | `weight_states` | Test, Prod, Down | states that carry support weight |
@@ -1975,8 +2118,9 @@ addresses: what follows from a move of the item is audited without it.
 An Admin's deletion of an item or a device group (P-227, P-236) is the event `delete`
 of that record. Its `changes` hold every field of the record as it was, each with
 `new` blank, its `tags`, `reason`, the reason the Admin gave, as `new`, and what went
-with it, each as `old`: `addresses`, `memberships` and `registrations`, a list of what
-each was. Each address, membership and registration that went with it has an event
+with it, each as `old`: `addresses`, `memberships`, `registrations` and `external_ids`, a
+list of what each was. Each address, membership, registration and ID in an external system
+that went with it has an event
 `delete` of its own beside, with what it was and `deleted_with`, the HID of the record,
 as `new`; a stack whose seen master it was, or that was made of it, has an `update`
 that clears it. The events the record had before stay, and are found by its HID: a
@@ -2029,7 +2173,7 @@ A preview of a change to many records, kept so that what is applied is what was 
 | Field | Type | Notes |
 |---|---|---|
 | `source` | choice | `file` for an import, `bulk` for a bulk edit |
-| `entity` | choice | `countries`, `states`, `tags`, `vendors`, `catalog_entries`, `contacts`, `operators`, `regions`, `sites`, `locations`, `contact_assignments`, `owners`, `owner_members`, `networks`, `external_systems`, `agreements`, `contracts`, `purchase_requests`, `purchase_lines`, `items`, `device_groups`, `device_group_members`, `item_replacements`, `addresses`, `contract_coverage`, `registrations` and `capacity_lines` |
+| `entity` | choice | `countries`, `states`, `tags`, `vendors`, `catalog_entries`, `contacts`, `operators`, `regions`, `sites`, `locations`, `contact_assignments`, `owners`, `owner_members`, `networks`, `external_systems`, `agreements`, `contracts`, `purchase_requests`, `purchase_lines`, `items`, `device_groups`, `device_group_members`, `item_replacements`, `addresses`, `contract_coverage`, `registrations`, `capacity_lines`, the tables of circuits, and `external_ids` |
 | `mode` | choice | `create` or `upsert` for a file. A bulk edit is `update`: every row names a record that exists |
 | `file_name`, `file_sha256` | text | of the file as it was sent; blank for a bulk edit |
 | `status` | choice | `previewing` while a preview of more than a hundred rows is worked in the background (P-325), and `previewed` once every row is; `queued` and `applying` while it is being applied in the background; `applied` once every row has been worked; `stopped` when it stopped partway, to be resumed; and `failed`, a preview that an error nobody foresaw or a role that was lost ended, or a job of a release before 0.7.0, applied as one transaction and undone because a record had changed: neither is applied |
@@ -2252,11 +2396,12 @@ first rule that applies decides, and no later rule is tried:
    Then, for a row of a file that names the system it was read from and gives
    `external_id`: the item registered with that system under that identifier, where
    there is one (P-248; see `external_systems`). Where there is none, the rules below.
-2. Vendor, PID and serial number are given: the item with that triple. A row that
-   gives a serial number and `purchase_line` and no vendor or PID is of the line's
-   model, and its serial number finds the item of that model, or else the item on that
-   line with that serial number, of whatever model 0.6.0 let onto it; where that finds
-   none, the rules that follow are tried, as for any row with no model. A row of a
+2. Vendor, PID and serial number are given: the item with that triple. The model is the
+   one with that PID or, where the vendor has none, the one with that alias (P-337).
+   A row that gives a serial number and `purchase_line` and no vendor or PID is of the
+   line's model, and its serial number finds the item of that model, or else the item on
+   that line with that serial number, of whatever model 0.6.0 let onto it; where that
+   finds none, the rules that follow are tried, as for any row with no model. A row of a
    model of the kind `virtual_context` is never matched by this rule: its serial
    number names its host (P-251), and the row is matched by the rules that follow as
    a row that gives no serial number is. So is a row that gives a serial number and no
@@ -2420,6 +2565,6 @@ address and of a membership, contract number, enterprise circuit ID, the IDs tha
 carriers give circuits, the locations of both sides of a circuit, the circuit and the
 device of a connection, the members of a circuit group, the checksum of a reference's
 content, each record of an attachment, each end-of-life date, `updated_at`, and
-the tag links by record. Region and location
+the tag links and the IDs in external systems by record. Region and location
 ancestry is answered with recursive queries; a stored closure is added only if a
 measurement asks for it.

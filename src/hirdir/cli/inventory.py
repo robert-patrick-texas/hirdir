@@ -66,8 +66,9 @@ SHOWN = {
     "agreements": "name,number,vendor,starts_on,ends_on,status,next_starts_on,record_status",
     "contracts": "number,vendor,agreement,starts_on,ends_on,status,covered_items,record_status",
     "purchase_requests": "reference,requested_on,status,notes",
-    "external_systems": "name,kind,url,record_status",
+    "external_systems": "name,kind,integration,short_name,vendor,url,record_status",
     "registrations": "system,item,group,external_id,status,confirmed_at",
+    "external_ids": "system,record_type,record,external_id",
     "capacity_lines": "side,category,name,effect,quantity,units_each,units,vendor,record_status",
     # Circuits and circuit groups (P-154).
     "circuits": (
@@ -209,6 +210,7 @@ contracts = _lists("contracts", "contracts")
 purchases = _lists("purchase_requests", "purchase requests")
 systems = _lists("external_systems", "external systems")
 registrations = _lists("registrations", "registrations")
+external_ids = _lists("external_ids", "IDs of records in external systems")
 capacity = _lists("capacity_lines", "capacity lines")
 circuits = _lists("circuits", "circuits")
 circuit_groups = _lists("circuit_groups", "circuit groups")
@@ -236,6 +238,7 @@ GROUPS = {
     "purchases": purchases,
     "systems": systems,
     "registrations": registrations,
+    "external-ids": external_ids,
     "capacity": capacity,
     "circuits": circuits,
     "circuit-groups": circuit_groups,
@@ -348,6 +351,26 @@ def _zone(target: Target) -> str:
     return _setting(target, "time_zone", clock.DEFAULT_ZONE)
 
 
+def _systems_of(target: Target, path: str) -> list[dict[str, Any]]:
+    """Return the external systems that show on the record at path (P-341)."""
+    return client.call(target, "GET", f"{path}/systems")["items"]
+
+
+def _system_lines(found: list[dict[str, Any]]) -> list[tuple[str, Any]]:
+    """Return a line for each external system that has the record, with the status of its
+    registration and its ID there, and one for each link into a system."""
+    lines: list[tuple[str, Any]] = []
+    for one in found:
+        name, held = one["system"]["name"], one["registration"] or one["external_id"]
+        if held:
+            parts = (held.get("status"), held["external_id"])
+            lines.append(("system", f"{name}: {', '.join(part for part in parts if part)}"))
+        for link in one["links"]:
+            text = f"{name}, {link['label']}" if link["label"] else name
+            lines.append(("link", _link({"text": text, "url": link["url"]})))
+    return lines
+
+
 @items.command("show")
 def show(
     item: Annotated[str, typer.Argument(help="An HID, serial number, asset tag or name.")],
@@ -358,8 +381,9 @@ def show(
     """Show one item, with the values in force of what it inherits and where they come from."""
     target = client.load_target(url, token)
     found = find_item(target, item)
+    its_systems = _systems_of(target, f"/items/{found['hid']}")
     if format_ == "json":
-        typer.echo(json.dumps(found, indent=2))
+        typer.echo(json.dumps({**found, "systems": its_systems}, indent=2))
         return
     zone = _zone(target)
     model = found["catalog"]
@@ -410,6 +434,7 @@ def show(
             lines.append((name, f"{effective['value']} ({came})"))
     # The links of its model.
     lines += [("link", _link(link)) for link in (model["links"] if model else [])]
+    lines += _system_lines(its_systems)
     for name in ("state_changed_at", "created_at", "updated_at"):
         if found[name]:
             lines.append((name, clock.shown(datetime.fromisoformat(found[name]), zone)))
@@ -582,8 +607,10 @@ def show_group(
         members += page["items"]
         if not page["items"] or len(members) >= page["total"]:
             break
+    its_systems = _systems_of(target, f"/device-groups/{found['hid']}")
     if format_ == "json":
-        typer.echo(json.dumps({**found, "members": members}, indent=2))
+        shown = {**found, "members": members, "systems": its_systems}
+        typer.echo(json.dumps(shown, indent=2))
         return
     owner = found["owner"]["label"] if found["owner"] else None
     if owner and "owner_hid" in found["members_disagree"]:
@@ -624,6 +651,7 @@ def show_group(
         ("members", found["member_count"]),
         # A stack: the position a member added with none takes (P-219).
         ("next_position", found["next_position"]),
+        *_system_lines(its_systems),
         ("row_version", found["row_version"]),
     ]
     for name, value in lines:
@@ -1788,8 +1816,12 @@ def _show_place(level: str) -> Any:
         node = find_place(target, place, level)
         record = client.call(target, "GET", f"/{LEVELS[level]}/{node['hid']}")
         in_force = client.call(target, "GET", f"/{LEVELS[level]}/{node['hid']}/effective")
+        its_systems = _systems_of(target, f"/{LEVELS[level]}/{node['hid']}")
         if format_ == "json":
-            typer.echo(json.dumps({**record, "effective": in_force}, indent=2))
+            # What the record answers in force itself, beside what its route for that does.
+            in_force = {**record.get("effective", {}), **in_force}
+            shown = {**record, "effective": in_force, "systems": its_systems}
+            typer.echo(json.dumps(shown, indent=2))
             return
         lines: list[tuple[str, Any]] = [
             ("hid", record["hid"]),
@@ -1802,6 +1834,7 @@ def _show_place(level: str) -> Any:
             ("record_status", record["record_status"]),
         ]
         lines.append(("address", _address_shown(record)))
+        lines.append(("time_zone", _zone_shown(record)))
         lines.append(("support_weight", _weight_shown(record)))
         for role in in_force["contacts"]:
             where = _from(role)
@@ -1820,6 +1853,7 @@ def _show_place(level: str) -> Any:
         if said["value"] is not None:
             lines.append(("ship_instructions", said["value"] + _from(said)))
         lines += [("link", _link(link)) for link in record["links"]]
+        lines += _system_lines(its_systems)
         lines.append(("row_version", record["row_version"]))
         for name, value in lines:
             if value is not None:
@@ -1847,6 +1881,16 @@ def _address_shown(held: dict[str, Any], prefix: str = "") -> str | None:
         for name in ADDRESS
     ]
     return ", ".join(part for part in parts if part) or None
+
+
+def _zone_shown(record: dict[str, Any]) -> str | None:
+    """Return the time zone in force of a site or a location as a person reads it, with
+    where it is from (P-339). A region has none."""
+    found = record.get("effective", {}).get("time_zone")
+    if found is None:
+        return None
+    where = {"own": "", "site": " (from its site)", "setting": " (the setting time_zone)"}
+    return found["value"] + where[found["source"]]
 
 
 def _weight_shown(record: dict[str, Any]) -> str | None:
@@ -2156,8 +2200,10 @@ def _one_named(
 
 
 def find_system(target: Target, text: str) -> dict[str, Any]:
-    """Return the external system text names: by its HID or its name."""
-    return _one_named(target, "/external-systems", "name", text, "external system")
+    """Return the external system text names: by its HID, its name or its short name."""
+    return _one_named(
+        target, "/external-systems", "name", text, "external system", also="short_name"
+    )
 
 
 def find_contract(target: Target, text: str) -> dict[str, Any]:
@@ -3844,13 +3890,15 @@ def show_circuit(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Show one circuit: its sides and their site contacts, its carriers and the IDs
-    they give it, the account team and the support desk in force, its devices, its cost
-    lines with the monthly and annual totals, and its groups."""
+    """Show one circuit: its sides and their site contacts, its primary carrier and its
+    segments with the IDs their carriers give, the account team and the support desk in
+    force, its devices and the interfaces it lands on, its cost lines with the monthly and
+    annual totals, and its groups."""
     target = client.load_target(url, token)
     found = find_circuit(target, circuit)
+    its_systems = _systems_of(target, f"/circuits/{found['hid']}")
     if format_ == "json":
-        typer.echo(json.dumps(found, indent=2))
+        typer.echo(json.dumps({**found, "systems": its_systems}, indent=2))
         return
     zone = _zone(target)
     carrier = found["carrier"]["name"] if found["carrier"] else None
@@ -3871,8 +3919,9 @@ def show_circuit(
         ("carrier", carrier),
     ]
     for one in found["carriers"] or []:
-        parts = (one["vendor"], f"({one['role']})", one["carrier_circuit_id"])
-        lines.append(("carrier", " ".join(part for part in parts if part)))
+        at = f", {one['side'].upper()} side" if one["side"] else ""
+        parts = (one["vendor"], f"({one['role']}{at})", one["carrier_circuit_id"])
+        lines.append(("segment", " ".join(part for part in parts if part)))
     lines += [
         ("billing_account", found["billing_account"]),
         ("billing_contract", found["billing_contract"]),
@@ -3886,7 +3935,10 @@ def show_circuit(
     ]
     for device in found["devices"] or []:
         retired = " (retired)" if device["record_status"] == "retired" else ""
-        lines.append(("device", f"{device['name']} on the {device['side'].upper()} side{retired}"))
+        lands = f", {device['interface']}" if device["interface"] else ""
+        lines.append(
+            ("device", f"{device['name']} on the {device['side'].upper()} side{lands}{retired}")
+        )
     lines += [("cost", _cost_line(line)) for line in found["costs"] or []]
     lines += [("monthly_cost", found["monthly_cost"]), ("annual_cost", found["annual_cost"])]
     for group in found["groups"] or []:
@@ -3894,6 +3946,7 @@ def show_circuit(
         reached = " (Z side)" if group.get("z_side") else ""
         lines.append(("group", group["name"] + reached + retired))
     lines += [
+        *_system_lines(its_systems),
         ("notes", found["notes"]),
         ("tags", ", ".join(found["tags"]) or None),
         ("record_status", found["record_status"]),

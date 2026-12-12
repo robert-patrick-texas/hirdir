@@ -189,6 +189,11 @@ describe("the circuit grid", () => {
     expect(byId("monthly_cost").value(circuit)).toBe("12,450.00");
     expect(byId("annual_cost").value(circuit)).toBe("149,400.00");
     expect(carrierCircuitIds(circuit)).toBe("EXT/12345/000/EXTL, LEC-778-0001");
+    // A segment of the primary carrier may have the circuit's own ID (P-347).
+    const own = { carrier_circuit_id: circuit.carrier_circuit_id };
+    expect(
+      carrierCircuitIds({ ...circuit, carriers: [own, ...(circuit.carriers ?? [])] } as Circuit),
+    ).toBe("EXT/12345/000/EXTL, LEC-778-0001");
     expect(byId("circuit_type").value(circuit)).toBe("Internet");
     expect(byId("groups.name").value(circuit)).toBe("Internet access");
   });

@@ -303,15 +303,16 @@ def test_an_import_that_waits_at_the_upgrade_to_0021_is_applied_after_it(tmp_pat
     carriers = [
         {
             "outcome": "update",
-            "record_hid": "k-1",
+            "record_hid": "k-2",
             "row_version": 3,
-            "key": "EC-c-1 Example Local Exchange",
+            "key": "EC-c-2 Example Local Exchange",
             "values": {
-                "circuit": "EC-c-1",
+                "circuit": "EC-c-2",
                 "vendor": "Example Local Exchange",
+                "role": "local_exchange",
                 "circuit_number": "LEC-0002",
             },
-            "changes": [{"field": "circuit_number", "old": "LEC-0001", "new": "LEC-0002"}],
+            "changes": [{"field": "circuit_number", "old": None, "new": "LEC-0002"}],
         },
         {
             "outcome": "create",
@@ -329,6 +330,21 @@ def test_an_import_that_waits_at_the_upgrade_to_0021_is_applied_after_it(tmp_pat
                 circuit_number="LEC-0003",
                 priority=1,
             ),
+        },
+        # A row that gave a carrier another ID means another segment now (P-347): it would
+        # no longer do what was previewed, and is left out.
+        {
+            "outcome": "update",
+            "record_hid": "k-1",
+            "row_version": 3,
+            "key": "EC-c-1 Example Local Exchange",
+            "values": {
+                "circuit": "EC-c-1",
+                "vendor": "Example Local Exchange",
+                "role": "local_exchange",
+                "circuit_number": "LEC-0004",
+            },
+            "changes": [{"field": "circuit_number", "old": "LEC-0001", "new": "LEC-0004"}],
         },
     ]
     with engine.begin() as connection:
@@ -348,7 +364,7 @@ def test_an_import_that_waits_at_the_upgrade_to_0021_is_applied_after_it(tmp_pat
         outcomes = connection.execute(
             text("SELECT applied_outcome FROM import_rows ORDER BY job_hid, row")
         ).scalars()
-        assert list(outcomes) == ["update", "create", "rejected", "update", "create"]
+        assert list(outcomes) == ["update", "create", "rejected", "update", "create", "stale"]
         held = connection.execute(
             text("SELECT carrier_circuit_id FROM circuits ORDER BY enterprise_circuit_id")
         ).scalars()
@@ -356,7 +372,7 @@ def test_an_import_that_waits_at_the_upgrade_to_0021_is_applied_after_it(tmp_pat
         others = connection.execute(
             text("SELECT carrier_circuit_id FROM circuit_carriers ORDER BY circuit_hid")
         ).scalars()
-        assert list(others) == ["LEC-0002", None, "LEC-0003"]
+        assert list(others) == ["LEC-0001", "LEC-0002", "LEC-0003"]
         refused = connection.execute(
             text("SELECT applied_reasons FROM import_rows WHERE applied_outcome = 'rejected'")
         ).scalar_one()

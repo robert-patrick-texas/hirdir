@@ -1,5 +1,6 @@
-"""Circuits and their parts: the carriers beside the primary one, the lines of what a
-carrier bills each month, and the devices a circuit connects (P-145 to P-148, P-150).
+"""Circuits and their parts: the segments of its path, each with its carrier (P-347), the
+lines of what a carrier bills each month, and the devices a circuit connects (P-145 to
+P-148, P-150).
 
 A circuit shares what the inventory holds: its sides are locations, the carrier network
 its Z side reaches a circuit group (P-319), its carriers vendors, its owner an owner, its
@@ -9,11 +10,11 @@ worked out when the circuit is read. The rules that every part reads, which side
 circuit counts at, the dates of each side and when it is in service, are in
 `hirdir.domain.circuits`.
 
-A part, a carrier, a cost line or a device, has a version of its own and is removed
+A part, a segment, a cost line or a device, has a version of its own and is removed
 outright when it was a mistake, the audit event of the removal holding what it was.
 """
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
@@ -37,7 +38,7 @@ from hirdir.db.models import (
     Scaled,
     Vendor,
 )
-from hirdir.domain import audit, choices, circuits, items, records, settings, tags
+from hirdir.domain import audit, choices, circuits, interfaces, items, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 from hirdir.domain.inheritance import NOTHING, Effective
@@ -79,7 +80,15 @@ FIELDS = (
     "notes",
     "record_status",
 )
-CARRIER_FIELDS = ("circuit_hid", "vendor_hid", "role", "carrier_circuit_id", "priority", "notes")
+CARRIER_FIELDS = (
+    "circuit_hid",
+    "vendor_hid",
+    "role",
+    "side",
+    "carrier_circuit_id",
+    "priority",
+    "notes",
+)
 COST_FIELDS = (
     "circuit_hid",
     "description",
@@ -89,7 +98,7 @@ COST_FIELDS = (
     "ends_on",
     "notes",
 )
-DEVICE_FIELDS = ("circuit_hid", "item_hid", "group_hid", "side", "notes")
+DEVICE_FIELDS = ("circuit_hid", "item_hid", "group_hid", "side", "interface", "notes")
 DEVICE_HOLDERS: dict[str, tuple[Any, str]] = {
     "item_hid": (Item, "item"),
     "group_hid": (DeviceGroup, "device group"),
@@ -186,7 +195,7 @@ def reference_texts(db: Session, found: Sequence[Circuit]) -> dict[str, str]:
 
 
 def by_carrier_circuit_id(db: Session, vendor_hid: str, given: str) -> list[Circuit]:
-    """Return the circuits a carrier gives an ID, as their primary or as another."""
+    """Return the circuits a carrier gives an ID, as their primary or for a segment."""
     wanted = records.key(given)
     listed = select(CircuitCarrier.circuit_hid).where(
         CircuitCarrier.vendor_hid == vendor_hid, CircuitCarrier.carrier_circuit_id_key == wanted
@@ -330,7 +339,7 @@ def lines_of(db: Session, hids: Collection[str]) -> dict[str, list[CircuitCost]]
 
 
 def carriers_of(db: Session, hids: Collection[str]) -> dict[str, list[CircuitCarrier]]:
-    """Return the carriers of each circuit beside its primary one, by priority."""
+    """Return the segments of each circuit, each with its carrier, by priority."""
     found: dict[str, list[CircuitCarrier]] = {hid: [] for hid in hids}
     wanted = sorted(set(hids))
     for start in range(0, len(wanted), 500):
@@ -385,8 +394,9 @@ def connections_listed(
 ) -> dict[str, list[dict[str, Any]]]:
     """Return what a page lists of the circuits each item, or each device group, is
     connected to, in the order of `connections_of`: the circuit's HID, name, enterprise
-    circuit ID and status, and the side and HID of the connection. Only those are read,
-    and no record is made of each, where a page names some hundreds of them (P-326)."""
+    circuit ID and status, and the side, the interface and the HID of the connection. Only
+    those are read, and no record is made of each, where a page names some hundreds of
+    them (P-326)."""
     found: dict[str, list[dict[str, Any]]] = {hid: [] for hid in hids}
     wanted = sorted(set(hids))
     column = getattr(CircuitDevice, field)
@@ -398,6 +408,7 @@ def connections_listed(
                 Circuit.name,
                 Circuit.enterprise_circuit_id,
                 CircuitDevice.side,
+                CircuitDevice.interface,
                 CircuitDevice.hid,
                 Circuit.record_status,
             )
@@ -406,13 +417,14 @@ def connections_listed(
             .where(column.in_(wanted[start : start + 500]))
             .order_by(Circuit.name_key, Circuit.hid, CircuitDevice.hid)
         )
-        for holder, hid, name, enterprise_id, side, link_hid, status in rows:
+        for holder, hid, name, enterprise_id, side, interface, link_hid, status in rows:
             found[holder].append(
                 {
                     "hid": hid,
                     "name": name,
                     "enterprise_circuit_id": enterprise_id,
                     "side": side,
+                    "interface": interface,
                     "link_hid": link_hid,
                     "record_status": status,
                 }
@@ -503,32 +515,28 @@ def _twin_enterprise_id(db: Session, key: str, own: str | None) -> None:
 
 
 def check_carrier_circuit_id(
-    db: Session,
-    vendor_hid: str,
-    key: str,
-    field: str,
-    circuit_hid: str | None = None,
-    link_hid: str | None = None,
+    db: Session, vendor_hid: str, key: str, circuit_hid: str | None = None
 ) -> None:
     """Refuse a carrier's ID that the carrier gives another circuit, as its primary or
-    as another, without regard to case (P-148).
+    for a segment of it, without regard to case (P-148).
 
-    `circuit_hid` is the circuit whose primary carrier gives it this ID, and `link_hid`
-    the carrier of a circuit whose ID this is: neither is a twin of itself. The caller
-    holds the one writer's place, so that nobody gives the ID away meanwhile.
+    `circuit_hid` is the circuit the ID is for, as its own or as a segment's: the two may
+    be one ID, since it is the same circuit (P-347). The caller holds the one writer's
+    place, so that nobody gives the ID away meanwhile.
     """
+    own = circuit_hid or ""
     primary = db.scalar(
         select(Circuit).where(
             Circuit.carrier_hid == vendor_hid,
             Circuit.carrier_circuit_id_key == key,
-            Circuit.hid != (circuit_hid or ""),
+            Circuit.hid != own,
         )
     )
     listed = db.scalar(
         select(CircuitCarrier).where(
             CircuitCarrier.vendor_hid == vendor_hid,
             CircuitCarrier.carrier_circuit_id_key == key,
-            CircuitCarrier.hid != (link_hid or ""),
+            CircuitCarrier.circuit_hid != own,
         )
     )
     other = primary.hid if primary is not None else listed.circuit_hid if listed else None
@@ -537,13 +545,13 @@ def check_carrier_circuit_id(
         label = (twin.enterprise_circuit_id or twin.name) if twin is not None else other
         raise Conflict(
             f"this carrier gives circuit {other} this ID already",
-            {field: "the carrier gives another circuit this ID"},
+            {"carrier_circuit_id": "the carrier gives another circuit this ID"},
             Existing(RECORD_TYPE, other, label),
         )
 
 
 def _vendors_named(db: Session, circuit_hid: str, but: str | None = None) -> set[str]:
-    """Return the vendors a circuit names as its other carriers."""
+    """Return the vendors that the segments of a circuit name, each once."""
     return set(
         db.scalars(
             select(CircuitCarrier.vendor_hid).where(
@@ -697,24 +705,25 @@ def _check_whole(db: Session, values: dict[str, Any], circuit: Circuit | None, f
     changed_carrier = "carrier_hid" in values and (
         circuit is None or circuit.carrier_hid != values["carrier_hid"]
     )
-    if circuit is not None and changed_carrier:
-        if carrier is not None and carrier in _vendors_named(db, circuit.hid):
-            raise Conflict(
-                "this vendor is a carrier of the circuit already",
-                {"carrier_hid": "a vendor is named once on a circuit, the primary among them"},
-            )
-        if circuit.carrier_hid is not None and _lines_naming(db, circuit.hid, circuit.carrier_hid):
-            raise Invalid(
-                "a cost line names the carrier that would be replaced",
-                {
-                    "carrier_hid": "a cost line is billed by the primary carrier by name; "
-                    "give it another carrier, or a blank one, first"
-                },
-            )
+    if (
+        circuit is not None
+        and changed_carrier
+        and circuit.carrier_hid is not None
+        # A carrier that a segment names stays one of the circuit's.
+        and circuit.carrier_hid not in _vendors_named(db, circuit.hid)
+        and _lines_naming(db, circuit.hid, circuit.carrier_hid)
+    ):
+        raise Invalid(
+            "a cost line names the carrier that would be replaced",
+            {
+                "carrier_hid": "a cost line is billed by the primary carrier by name; "
+                "give it another carrier, or a blank one, first"
+            },
+        )
     key = final("carrier_circuit_id_key")
     if key and carrier and (changed_carrier or "carrier_circuit_id_key" in values):
         dialect.hold_other_writers(db)
-        check_carrier_circuit_id(db, carrier, key, "carrier_circuit_id", circuit_hid=own)
+        check_carrier_circuit_id(db, carrier, key, own)
     brought_back = (
         circuit is not None
         and circuit.record_status == "retired"
@@ -873,49 +882,115 @@ def _removed(db: Session, context: AuditContext, record_type: str, part: Any, na
     db.flush()
 
 
-# --- carriers ------------------------------------------------------------------------
+# --- carriers: the segments of a circuit's path (P-347) ------------------------------
 
 
 def get_carrier(db: Session, circuit_hid: str, link_hid: str) -> CircuitCarrier:
-    """Return one carrier of one circuit."""
+    """Return one segment of one circuit."""
     get_circuit(db, circuit_hid)
     link = db.get(CircuitCarrier, link_hid)
     if link is None or link.circuit_hid != circuit_hid:
-        raise NotFound(f"there is no carrier {link_hid} of this circuit")
+        raise NotFound(f"there is no segment {link_hid} of this circuit")
     return link
 
 
-def _carrier_vendor(db: Session, circuit: Circuit, value: Any, but: str | None) -> str:
-    """Return the vendor a carrier of a circuit is to be: one there is, named once on
-    the circuit, its primary among them."""
-    hid = records.linked(db, Vendor, "vendor_hid", value, None, "vendor")
-    if hid is None:
-        raise Invalid("a carrier is a vendor", {"vendor_hid": "must not be blank"})
-    if hid == circuit.carrier_hid or hid in _vendors_named(db, circuit.hid, but):
-        raise Conflict(
-            "this vendor is a carrier of the circuit already",
-            {"vendor_hid": "a vendor is named once on a circuit, the primary among them"},
+def find_carrier(
+    db: Session, circuit_hid: str | None, vendor_hid: str, row: Mapping[str, Any]
+) -> CircuitCarrier | None:
+    """Return the segment that a row of a file means, by its `carrier_circuit_id`, `role`
+    and `side`: the one its carrier gives that ID, and then the one segment of the circuit
+    that has this carrier, role and side, where either that one or the row has no ID.
+
+    An ID finds no segment of another circuit than the one that is named.
+    """
+    given, role = row.get("carrier_circuit_id"), row.get("role")
+    if given:
+        found = db.scalar(
+            select(CircuitCarrier).where(
+                CircuitCarrier.vendor_hid == vendor_hid,
+                CircuitCarrier.carrier_circuit_id_key == records.key(given),
+            )
         )
-    return hid
+        if found is not None and circuit_hid in (None, found.circuit_hid):
+            return found
+    if circuit_hid is None or role is None:
+        return None
+    wanted = (vendor_hid, records.key(role), records.key(row.get("side") or ""))
+    alike = [
+        link
+        for link in carriers_of(db, [circuit_hid])[circuit_hid]
+        if (link.vendor_hid, records.key(link.role), link.side or "") == wanted
+    ]
+    if len(alike) == 1 and (not given or alike[0].carrier_circuit_id is None):
+        return alike[0]
+    return None
+
+
+def _segment_side(value: Any) -> str | None:
+    """Return the side a segment is at, blank being neither."""
+    side = records.clean(value)
+    return None if side is None else records.checked_choice(side, SIDES, "side")
+
+
+def _check_segment(
+    db: Session, circuit_hid: str, values: dict[str, Any], beside: Sequence[CircuitCarrier]
+) -> None:
+    """Refuse a segment as it will be where nothing tells it from another of its circuit,
+    `beside` being the others (P-347), and an ID that its carrier gives another segment or
+    another circuit."""
+    vendor_hid, key = values["vendor_hid"], values["carrier_circuit_id_key"]
+    for other in beside:
+        if other.vendor_hid != vendor_hid:
+            continue
+        theirs = other.carrier_circuit_id_key
+        if key is not None and key == theirs:
+            raise Conflict(
+                "this carrier gives another segment of the circuit this ID already",
+                {"carrier_circuit_id": "another segment of the circuit has this ID"},
+            )
+        alike = (other.role, other.side) == (values["role"], values["side"])
+        if alike and (key is None or theirs is None):
+            raise Conflict(
+                "the circuit has a segment of this carrier, role and side already",
+                {
+                    "carrier_circuit_id": "give the ID that tells this segment from the other"
+                    if key is None
+                    else "the other segment has no ID to tell it by; give it one first"
+                },
+            )
+    if key is not None:
+        check_carrier_circuit_id(db, vendor_hid, key, circuit_hid)
 
 
 def add_carrier(
     db: Session, context: AuditContext, circuit_hid: str, fields: dict[str, Any]
 ) -> CircuitCarrier:
-    """Name a carrier of a circuit beside its primary one, in its part, with the ID it
-    gives the circuit. Left out, its priority is one more than the highest."""
-    # Checked against the carriers of every circuit, so nobody may be changing them.
+    """Record a segment of a circuit's path: its carrier, the circuit's primary one where
+    none is named, its role, the side it is at and the ID the carrier gives it. Left out,
+    its priority is one more than the highest."""
+    # Checked against the segments of every circuit, so nobody may be changing them.
     dialect.hold_other_writers(db)
     circuit = _open(db, circuit_hid)
-    vendor_hid = _carrier_vendor(db, circuit, fields.get("vendor_hid"), None)
+    named = fields.get("vendor_hid") or circuit.carrier_hid
+    vendor_hid = records.linked(db, Vendor, "vendor_hid", named, None, "vendor")
+    if vendor_hid is None:
+        raise Invalid(
+            "a segment has a carrier",
+            {"vendor_hid": "must not be blank, as the circuit has no primary carrier"},
+        )
     role = _choice(db, ROLE_LIST, fields.get("role"), "role", None)
     if role is None:
-        raise Invalid("a carrier has a part", {"role": f"a value of the {ROLE_LIST} list"})
+        raise Invalid("a segment has a role", {"role": f"a value of the {ROLE_LIST} list"})
     given = records.clean(fields.get("carrier_circuit_id"))
-    key = records.key(given) if given else None
-    if key:
-        check_carrier_circuit_id(db, vendor_hid, key, "carrier_circuit_id")
+    values = {
+        "vendor_hid": vendor_hid,
+        "role": role,
+        "side": _segment_side(fields.get("side")),
+        "carrier_circuit_id": given,
+        "carrier_circuit_id_key": records.key(given) if given else None,
+    }
     beside = carriers_of(db, [circuit.hid])[circuit.hid]
+    _check_segment(db, circuit.hid, values, beside)
     priority = (
         _priority(fields["priority"])
         if fields.get("priority") is not None
@@ -923,15 +998,20 @@ def add_carrier(
     )
     link = CircuitCarrier(
         circuit_hid=circuit.hid,
-        vendor_hid=vendor_hid,
-        role=role,
-        carrier_circuit_id=given,
-        carrier_circuit_id_key=key,
+        **values,
         priority=priority,
         notes=records.clean(fields.get("notes")),
     )
     records.created(db, context, CARRIER_TYPE, link, CARRIER_FIELDS)
     return link
+
+
+def _lines_left(db: Session, link: CircuitCarrier) -> int:
+    """Return how many cost lines name the carrier of a segment that the circuit would not
+    have without it, as its primary one or as another segment's."""
+    circuit = get_circuit(db, link.circuit_hid)
+    kept = {circuit.carrier_hid, *_vendors_named(db, circuit.hid, link.hid)}
+    return 0 if link.vendor_hid in kept else _lines_naming(db, circuit.hid, link.vendor_hid)
 
 
 def update_carrier(
@@ -942,25 +1022,29 @@ def update_carrier(
     row_version: int | None,
     fields: dict[str, Any],
 ) -> CircuitCarrier:
-    """Change a carrier of a circuit: the vendor, its part, its ID, its place in the
-    list or its notes. It stays with its circuit."""
+    """Change a segment of a circuit: its carrier, its role, its side, its ID, its place
+    in the list or its notes. It stays with its circuit."""
     dialect.hold_other_writers(db)
     link = get_carrier(db, circuit_hid, link_hid)
-    circuit = get_circuit(db, circuit_hid)
-    _stays(link, fields, ("circuit_hid",), "carrier")
+    _stays(link, fields, ("circuit_hid",), "segment")
     values: dict[str, Any] = {}
     if "vendor_hid" in fields and fields["vendor_hid"] != link.vendor_hid:
-        if _lines_naming(db, circuit.hid, link.vendor_hid):
+        vendor_hid = records.linked(db, Vendor, "vendor_hid", fields["vendor_hid"], None, "vendor")
+        if vendor_hid is None:
+            raise Invalid("a segment has a carrier", {"vendor_hid": "must not be blank"})
+        if _lines_left(db, link):
             raise Invalid(
                 "a cost line names this carrier",
                 {"vendor_hid": "a cost line is billed by this carrier; give it another first"},
             )
-        values["vendor_hid"] = _carrier_vendor(db, circuit, fields["vendor_hid"], link.hid)
+        values["vendor_hid"] = vendor_hid
     if "role" in fields:
         role = _choice(db, ROLE_LIST, fields["role"], "role", link.role)
         if role is None:
-            raise Invalid("a carrier has a part", {"role": f"a value of the {ROLE_LIST} list"})
+            raise Invalid("a segment has a role", {"role": f"a value of the {ROLE_LIST} list"})
         values["role"] = role
+    if "side" in fields:
+        values["side"] = _segment_side(fields["side"])
     if "carrier_circuit_id" in fields:
         given = records.clean(fields["carrier_circuit_id"])
         values["carrier_circuit_id"] = given
@@ -969,20 +1053,21 @@ def update_carrier(
         values["priority"] = _priority(fields["priority"])
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])
-    vendor_hid = values.get("vendor_hid", link.vendor_hid)
-    key = values.get("carrier_circuit_id_key", link.carrier_circuit_id_key)
-    if key and (vendor_hid != link.vendor_hid or key != link.carrier_circuit_id_key):
-        check_carrier_circuit_id(db, vendor_hid, key, "carrier_circuit_id", link_hid=link.hid)
+    told_by = ("vendor_hid", "role", "side", "carrier_circuit_id_key")
+    final = {name: values.get(name, getattr(link, name)) for name in told_by}
+    if any(final[name] != getattr(link, name) for name in told_by):
+        listed = carriers_of(db, [circuit_hid])[circuit_hid]
+        _check_segment(db, circuit_hid, final, [one for one in listed if one is not link])
     records.apply(db, context, CARRIER_TYPE, link, row_version, values)
     return link
 
 
 def remove_carrier(db: Session, context: AuditContext, circuit_hid: str, link_hid: str) -> None:
-    """Remove a carrier of a circuit that was a mistake. One that a cost line names is
-    not removed while the line names it."""
+    """Remove a segment of a circuit that was a mistake. One whose carrier a cost line
+    names is not removed while the circuit has that carrier by this segment alone."""
     dialect.hold_other_writers(db)
     link = get_carrier(db, circuit_hid, link_hid)
-    named = _lines_naming(db, circuit_hid, link.vendor_hid)
+    named = _lines_left(db, link)
     if named:
         raise Conflict(
             f"{named} cost {'line names' if named == 1 else 'lines name'} this carrier; "
@@ -1125,13 +1210,21 @@ def _holder(given: dict[str, Any]) -> tuple[str, Any, str]:
     return named[0], model, what
 
 
+def _interface(value: Any) -> dict[str, str | None]:
+    """Return the name of an interface as it is typed, and the form it is compared in
+    (P-331)."""
+    name = records.clean(value)
+    return {"interface": name, "interface_key": interfaces.key(name) if name else None}
+
+
 def add_devices(
     db: Session, context: AuditContext, circuit_hid: str, devices: Sequence[dict[str, Any]]
 ) -> list[CircuitDevice]:
-    """Connect items and device groups to a circuit, each on a side, all together.
+    """Connect items and device groups to a circuit, each on a side and, where it is
+    given, at the interface the circuit lands on, all together.
 
     A device is connected to a circuit once, and a retired one is connected to nothing
-    new.
+    new. Two circuits may land on one interface.
     """
     dialect.hold_other_writers(db)
     circuit = _open(db, circuit_hid)
@@ -1163,6 +1256,7 @@ def add_devices(
             circuit_hid=circuit.hid,
             **{field: hid},
             side=records.checked_choice(given.get("side"), SIDES, "side"),
+            **_interface(given.get("interface")),
             notes=records.clean(given.get("notes")),
         )
         records.created(db, context, DEVICE_TYPE, link, DEVICE_FIELDS)
@@ -1178,12 +1272,15 @@ def update_device(
     row_version: int | None,
     fields: dict[str, Any],
 ) -> CircuitDevice:
-    """Change the side of a device of a circuit, or its notes. The device stays."""
+    """Change the side of a device of a circuit, its interface or its notes. The device
+    stays."""
     link = get_device(db, circuit_hid, link_hid)
     _stays(link, fields, ("circuit_hid", *DEVICE_HOLDERS), "device")
     values: dict[str, Any] = {}
     if "side" in fields:
         values["side"] = records.checked_choice(fields["side"], SIDES, "side")
+    if "interface" in fields:
+        values.update(_interface(fields["interface"]))
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])
     records.apply(db, context, DEVICE_TYPE, link, row_version, values)
@@ -1197,7 +1294,7 @@ def remove_device(db: Session, context: AuditContext, circuit_hid: str, link_hid
 
 def hand_over(db: Session, context: AuditContext, old_hid: str, new_hid: str) -> None:
     """Give the item that took another's place the circuits that item was connected to,
-    on the same side, in the change that replaces it (P-147).
+    on the same side and at the same interface, in the change that replaces it (P-147).
 
     The connections of a retired circuit stay as they were: such a circuit takes no new
     part. Where the new item is connected to the circuit already, the old item's

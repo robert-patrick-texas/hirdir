@@ -1,25 +1,37 @@
 """External systems, and the registrations of items and device groups with them.
 
 An external system is another tool that knows what the inventory holds: a monitoring
-system, an SDN controller, a cloud service. A registration says that one item or one
+system, an SDN controller, a cloud service. Its `integration` says how far hirdir works
+with it (P-341): a `general` one is named and no more, a `linked` one shows as a link on
+the records it relates to (`hirdir.domain.links_out`), and items and device groups are
+registered with a `registered` one. A registration says that one item or one
 group is known there, and by what key. It is on the record it was made for: a stack
 that is registered as one device is registered as the stack, and not as its members.
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
 from hirdir import clock, ids
+from hirdir.auth.roles import Role
 from hirdir.db import dialect
-from hirdir.db.models import DeviceGroup, DeviceGroupMember, ExternalSystem, Item, Registration
+from hirdir.db.models import (
+    DeviceGroup,
+    DeviceGroupMember,
+    ExternalSystem,
+    Item,
+    Registration,
+    Vendor,
+)
 from hirdir.domain import audit, boxes, choices, health, records, settings
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed, NotFound
 
 RECORD_TYPE = "external_system"
 REGISTRATION_TYPE = "registration"
@@ -31,9 +43,60 @@ OTHER = "other"
 # does not name (P-248); a person sets it back to either of the others as any status.
 STATUSES = ("registered", "pending", "removed", "not_reported")
 REGISTERED, PENDING, REMOVED, NOT_REPORTED = STATUSES
-FIELDS = ("name", "kind", "integration", "url", "notes", "record_status")
-# How far hirdir works with a system (P-341): each has all that the one before it has.
+FIELDS = (
+    "name",
+    "short_name",
+    "kind",
+    "integration",
+    "identifies",
+    "shows_on",
+    "vendor_hid",
+    "link_template",
+    "url",
+    "notes",
+    "record_status",
+)
+# How far hirdir works with a system, each with all that the one before it has (P-341).
 INTEGRATIONS = ("general", "linked", "registered")
+GENERAL, LINKED, WITH_REGISTRATIONS = INTEGRATIONS
+# What a system knows a thing by, and the kinds that know the hardware unless an Admin
+# says otherwise: the others know the node (P-332).
+IDENTIFIES = ("node", "hardware")
+NODE, HARDWARE = IDENTIFIES
+KNOW_HARDWARE = ("cloud_service", "sdn_controller")
+# The kinds of record a system may show on, as `shows_on` names them, each with the
+# `record_type` that the audit trail and an external ID have for it.
+SHOWS_ON = {
+    "items": "item",
+    "device_groups": "device_group",
+    "regions": "region",
+    "sites": "site",
+    "locations": "location",
+    "circuits": "circuit",
+    "circuit_groups": "circuit_group",
+    "vendors": "vendor",
+}
+# What is registered with a system, which a registered one always shows on.
+REGISTERED_KINDS = ("items", "device_groups")
+SHORT_NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
+SHORT_NAME_LENGTH = 40
+SHORT_NAME_IS = "2 to 40 lower-case letters, digits and hyphens that begin with a letter"
+# What the address of a link may take from the record it is on (P-341). A record that has
+# none of one, as a site has no serial number, shows no link.
+PLACEHOLDERS = (
+    "hid",
+    "name",
+    "external_id",
+    "hostname",
+    "fqdn",
+    "serial_number",
+    "asset_tag",
+    "pid",
+    "code",
+    "enterprise_circuit_id",
+    "carrier_circuit_id",
+)
+PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
 REGISTRATION_FIELDS = (
     "system_hid",
     "item_hid",
@@ -59,13 +122,18 @@ def get_system(db: Session, hid: str) -> ExternalSystem:
 
 
 def find_system(db: Session, text: str) -> ExternalSystem | None:
-    """Return the system that text names: by its HID or by its name."""
+    """Return the system that text names: by its HID, by its name, or by its short name
+    where no system has the text as its name."""
     text = text.strip()
     if ids.is_hid(text):
         found = db.get(ExternalSystem, text)
         if found is not None:
             return found
-    return db.scalar(select(ExternalSystem).where(ExternalSystem.name_key == records.key(text)))
+    wanted = records.key(text)
+    named = db.scalar(select(ExternalSystem).where(ExternalSystem.name_key == wanted))
+    if named is not None:
+        return named
+    return db.scalar(select(ExternalSystem).where(ExternalSystem.short_name == wanted))
 
 
 def the_one(db: Session, text: str, field: str) -> ExternalSystem:
@@ -78,7 +146,9 @@ def the_one(db: Session, text: str, field: str) -> ExternalSystem:
     return found
 
 
-def _checked(db: Session, fields: dict[str, Any], system: ExternalSystem | None) -> dict[str, Any]:
+def _checked(
+    db: Session, fields: dict[str, Any], system: ExternalSystem | None, role: Role | None
+) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "name" in fields:
         name = records.clean(fields["name"])
@@ -99,17 +169,147 @@ def _checked(db: Session, fields: dict[str, Any], system: ExternalSystem | None)
         values["name_key"] = records.key(name)
     if "kind" in fields or system is None:
         values["kind"] = _checked_kind(db, fields.get("kind"), system)
-    if "integration" in fields:
-        values["integration"] = records.checked_choice(
-            fields["integration"] or INTEGRATIONS[0], INTEGRATIONS, "integration"
+    if "vendor_hid" in fields:
+        values["vendor_hid"] = records.linked(
+            db, Vendor, "vendor_hid", fields["vendor_hid"], system, "vendor"
         )
+    if "link_template" in fields:
+        values["link_template"] = _checked_template(fields["link_template"])
     if "url" in fields:
         values["url"] = records.checked_url("url", fields["url"])
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
+    _check_integration(db, fields, values, system)
+    if "identifies" in fields or system is None:
+        kind = values.get("kind") or (system.kind if system is not None else OTHER)
+        values["identifies"] = _checked_identifies(fields.get("identifies"), kind, system, role)
     return values
+
+
+def _check_integration(
+    db: Session, fields: dict[str, Any], values: dict[str, Any], system: ExternalSystem | None
+) -> None:
+    """Check how far hirdir is to work with a system, and what a registered one has: the
+    kinds that are registered with it among those it shows on, and a short name."""
+    if "integration" in fields:
+        values["integration"] = records.checked_choice(
+            fields["integration"], INTEGRATIONS, "integration"
+        )
+    if "shows_on" in fields:
+        values["shows_on"] = _checked_kinds(fields["shows_on"] or [])
+    if "short_name" in fields:
+        values["short_name"] = _checked_short_name(db, fields["short_name"], system)
+
+    def final(name: str, otherwise: Any) -> Any:
+        return values.get(name, getattr(system, name) if system is not None else otherwise)
+
+    if final("integration", GENERAL) == WITH_REGISTRATIONS:
+        values["shows_on"] = _checked_kinds([*REGISTERED_KINDS, *final("shows_on", [])])
+        if final("short_name", None) is None:
+            raise Invalid(
+                "a registered system has a short name",
+                {"short_name": f"{SHORT_NAME_IS}, by which a bundle names the system"},
+            )
+    elif system is not None and system.integration == WITH_REGISTRATIONS:
+        _refuse_if_held(db, system)
+
+
+def _refuse_if_held(db: Session, system: ExternalSystem) -> None:
+    """Refuse to lower a system that records are registered with (P-349)."""
+    # Nobody registers one with it meanwhile.
+    dialect.hold_other_writers(db)
+    count = db.scalar(
+        select(func.count())
+        .select_from(Registration)
+        .where(Registration.system_hid == system.hid, Registration.status != REMOVED)
+    )
+    if count:
+        are = "1 record is" if count == 1 else f"{count:,} records are"
+        raise Invalid(
+            f"{are} registered with {system.name}",
+            {
+                "integration": f"stays registered while {are} registered with it: give "
+                f"{'its registration' if count == 1 else 'each registration'} the status "
+                "removed first"
+            },
+        )
+
+
+def _checked_kinds(value: Any) -> list[str]:
+    """Return the kinds of record a system shows on, each once and in one order."""
+    if not isinstance(value, list):
+        raise Invalid("shows_on is not acceptable", {"shows_on": "a list of kinds of record"})
+    wanted = {records.checked_choice(one, tuple(SHOWS_ON), "shows_on") for one in value}
+    return [kind for kind in SHOWS_ON if kind in wanted]
+
+
+def _checked_short_name(db: Session, value: Any, system: ExternalSystem | None) -> str | None:
+    short = records.clean(value)
+    if short is None:
+        return None
+    if not isinstance(short, str) or not SHORT_NAME.fullmatch(short):
+        raise Invalid("the short name is not acceptable", {"short_name": SHORT_NAME_IS})
+    dialect.hold_other_writers(db)
+    taken = db.scalar(select(ExternalSystem).where(ExternalSystem.short_name == short))
+    if taken is not None and (system is None or taken.hid != system.hid):
+        raise Conflict(
+            f"{taken.name} has the short name {short}",
+            {"short_name": f"another external system has it, {taken.name}"},
+            Existing(RECORD_TYPE, taken.hid, taken.name),
+        )
+    return short
+
+
+def _short_name_of(db: Session, name: str) -> str | None:
+    """Return the short name worked out from the name of a new system: `config-vault` of
+    Config Vault. None where the name gives none, or one that another system has."""
+    parts = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
+    short = parts[:SHORT_NAME_LENGTH].strip("-")
+    if not SHORT_NAME.fullmatch(short):
+        return None
+    dialect.hold_other_writers(db)
+    taken = select(ExternalSystem.hid).where(ExternalSystem.short_name == short)
+    return short if db.scalar(taken) is None else None
+
+
+def _checked_template(value: Any) -> str | None:
+    """Return the address of a system's links, held to the rules of a link (D-189), with
+    the placeholders there are and no other."""
+    template = records.checked_url("link_template", value)
+    if template is None:
+        return None
+    if any(mark in template for mark in records.LINK_MARKS):
+        raise Invalid(
+            "link_template is not acceptable", {"link_template": "an address with no < or >"}
+        )
+    unknown = [name for name in PLACEHOLDER.findall(template) if name not in PLACEHOLDERS]
+    if unknown or re.search(r"[{}]", PLACEHOLDER.sub("", template)):
+        found = f"{{{unknown[0]}}} is no placeholder" if unknown else "a { or } is left open"
+        raise Invalid(
+            "link_template is not acceptable",
+            {
+                "link_template": f"{found}; the placeholders are "
+                f"{', '.join(f'{{{name}}}' for name in PLACEHOLDERS)}"
+            },
+        )
+    return template
+
+
+def _checked_identifies(
+    value: Any, kind: str, system: ExternalSystem | None, role: Role | None
+) -> str:
+    """Return what a system knows a thing by: what its kind gives where nothing is said.
+    Anything else than a new system is given so, or than one has already, is an Admin's
+    to say (P-332, P-349)."""
+    given = HARDWARE if kind in KNOW_HARDWARE else NODE
+    wanted = records.checked_choice(value, IDENTIFIES, "identifies") if value else given
+    if wanted != (system.identifies if system is not None else given) and role is not Role.ADMIN:
+        raise NotAllowed(
+            "an Admin changes what a system identifies: `identifies` needs the admin role"
+        )
+    return wanted
 
 
 def _checked_kind(db: Session, kind: Any, system: ExternalSystem | None) -> str:
@@ -130,19 +330,33 @@ def _checked_kind(db: Session, kind: Any, system: ExternalSystem | None) -> str:
     )
 
 
-def create_system(db: Session, context: AuditContext, fields: dict[str, Any]) -> ExternalSystem:
-    """Create an external system."""
-    system = ExternalSystem(**_checked(db, {"name": None, **fields}, None))
+def create_system(
+    db: Session, context: AuditContext, fields: dict[str, Any], role: Role | None = None
+) -> ExternalSystem:
+    """Create an external system: a general one unless it is said to be more, with a
+    short name worked out from its name where none is given (P-341, P-349)."""
+    given = {"name": None, **fields}
+    if given.get("integration") is None:
+        given["integration"] = GENERAL
+    if given.get("short_name") is None:
+        given["short_name"] = _short_name_of(db, str(given["name"] or ""))
+    system = ExternalSystem(**_checked(db, given, None, role))
     records.created(db, context, RECORD_TYPE, system, FIELDS)
     return system
 
 
 def update_system(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    role: Role | None = None,
 ) -> ExternalSystem:
-    """Change an external system."""
+    """Change an external system. What it identifies is an Admin's to change (P-349)."""
     system = get_system(db, hid)
-    records.apply(db, context, RECORD_TYPE, system, row_version, _checked(db, fields, system))
+    values = _checked(db, fields, system, role)
+    records.apply(db, context, RECORD_TYPE, system, row_version, values)
     return system
 
 
@@ -153,6 +367,53 @@ def retire_system(db: Session, context: AuditContext, hid: str, row_version: int
         db, context, RECORD_TYPE, system, row_version, {"record_status": "retired"}, action="retire"
     )
     return system
+
+
+# --- where a system shows ------------------------------------------------------------
+
+
+def shows_on(system: ExternalSystem, record_type: str, *, whoever: bool = False) -> bool:
+    """Say whether a system shows on records of a kind, by the `record_type` of the trail:
+    a linked or registered one on those its `shows_on` names, and a vendor's on no place,
+    since no place is a vendor's, unless `whoever` leaves out whose system it is."""
+    if system.integration == GENERAL:
+        return False
+    if system.vendor_hid and not whoever and record_type in ("region", "site", "location"):
+        return False
+    return any(SHOWS_ON[kind] == record_type for kind in system.shows_on)
+
+
+def is_registered_with(system: ExternalSystem, record_type: str) -> bool:
+    """Say whether records of a kind are registered with a system, where others link to it."""
+    return system.integration == WITH_REGISTRATIONS and record_type in (
+        SHOWS_ON[kind] for kind in REGISTERED_KINDS
+    )
+
+
+@dataclass(frozen=True)
+class NoBox:
+    """Why a record has no box for a registered system, and the stack or the cluster that
+    the system takes in place of a member of it."""
+
+    reason: str
+    message: str
+    group: DeviceGroup | None = None
+
+
+@dataclass(frozen=True)
+class Box:
+    """Whether a record has the box by which a person registers it with a system, and
+    why not where the system is one that records are registered with."""
+
+    shows: bool
+    why_not: NoBox | None = None
+
+
+def box_of(
+    db: Session, record_type: str, record: Any, found: Sequence[ExternalSystem]
+) -> dict[str, Box]:
+    """Return, for each of some systems by its HID, whether a record has its box."""
+    return {system.hid: Box(shows=False) for system in found}
 
 
 # --- registrations -------------------------------------------------------------------
@@ -198,7 +459,7 @@ def _checked_registration(
 def refuse_unregistered(system: ExternalSystem, field: str) -> None:
     """Refuse to register a record with a system that is general or linked: an item or a
     group is registered with a `registered` system alone (P-349)."""
-    if system.integration != INTEGRATIONS[2]:
+    if system.integration != WITH_REGISTRATIONS:
         raise Invalid(
             f"nothing is registered with {system.name}",
             {

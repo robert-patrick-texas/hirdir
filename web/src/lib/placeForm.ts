@@ -203,7 +203,7 @@ export function placeSpecs(
       places: 2,
       hint: [
         "The work supporting the network here adds by itself, beside what its devices weigh: distance, a language the team does not speak, a campus spread across a city, a restricted site. The places beneath do not take it.",
-        current && "effective" in current
+        current && "effective" in current && "support_weight" in current.effective
           ? siteWeightHint(current.support_weight, current.effective.support_weight)
           : level === "site"
             ? siteWeightHint(null, null)

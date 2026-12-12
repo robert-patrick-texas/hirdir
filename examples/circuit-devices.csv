@@ -1,4 +1,4 @@
-hid,circuit,side,item,group,notes
-,Site-1 to Site-2,z,AT-000141,,
-,EC-0101,a,,site2-fw-edge,
-,EC-0103,a,AT-000142,,
+hid,circuit,side,item,group,interface,notes
+,Site-1 to Site-2,z,AT-000141,,GigabitEthernet0/0/1,
+,EC-0101,a,,site2-fw-edge,ethernet1/1,
+,EC-0103,a,AT-000142,,Gi0/0/2,

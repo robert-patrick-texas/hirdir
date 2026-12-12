@@ -33,7 +33,7 @@ def test_every_table_is_listed_in_the_order_of_loading_with_its_count_and_column
         "label": "Vendors",
         "file": "vendors",
         "count": 2,
-        "columns": ["hid", "name", "aliases", "notes", "review_status"],
+        "columns": ["hid", "name", "aliases", "enterprise_number", "notes", "review_status"],
     }
     assert by_entity["catalog_entries"]["file"] == "catalog-entries"
     assert by_entity["items"]["count"] == 0
