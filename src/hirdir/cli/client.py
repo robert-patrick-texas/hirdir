@@ -2,12 +2,15 @@
 
 import json
 import os
+import re
+import secrets
+import stat
 import tomllib
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import httpx2
 import typer
@@ -55,10 +58,65 @@ def save_target(target: Target) -> Path:
     return path
 
 
-def fail(message: str, code: int) -> typer.Exit:
-    """Print message to stderr and return the exit to raise."""
-    typer.echo(f"hirdir: {message}", err=True)
+# --- what is printed and written ---------------------------------------------------------
+
+_BREAKS = re.compile(r"\r\n|[\t\n\v\f\r\x85]")
+_CONTROLS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def shown(text: str) -> str:
+    """Return a text as a terminal may be given it. A name, or what a device said of itself,
+    may hold an escape sequence, which a terminal acts on, or a line break, which passes for
+    a line of the command's own. A break and a tab become a space, and every other control
+    character the mark of a character that is not shown."""
+    return _CONTROLS.sub("\N{REPLACEMENT CHARACTER}", _BREAKS.sub(" ", text))
+
+
+def say(text: str, *, err: bool = False) -> None:
+    """Print one line for a person to read: every line the CLI prints but for JSON, whose
+    own form escapes a control character, and for a file, which is written as it is."""
+    typer.echo(shown(text), err=err)
+
+
+def fail(message: str, code: int, more: Iterable[str] = ()) -> typer.Exit:
+    """Print message to stderr, and each line of `more` after it, and return the exit to
+    raise."""
+    say(f"hirdir: {message}", err=True)
+    for line in more:
+        say(line, err=True)
     return typer.Exit(code)
+
+
+@contextmanager
+def written_whole(path: Path, *, binary: bool = False) -> Generator[IO[Any]]:
+    """Open a file to write in the place of path, which stays as it is until all of the new
+    one is written: it is written beside it, with the permissions of the one that is there,
+    and takes its name at the end. Where that fails, nothing of it is left.
+
+    A link is kept, and what it names is replaced. What is no file, a pipe or a device such
+    as /dev/stdout, has nothing to keep and is written to as it is.
+    """
+    how: dict[str, Any] = {} if binary else {"encoding": "utf-8", "newline": ""}
+    kind = "b" if binary else ""
+    try:
+        if path.exists() and not path.is_file():
+            with path.open(f"w{kind}", **how) as handle:
+                yield handle
+            return
+        place = path.resolve()
+        part = place.with_name(f".hirdir-{secrets.token_hex(8)}.part")
+        try:
+            with part.open(f"x{kind}", **how) as handle:
+                if place.exists():
+                    # One that may not be written is refused, as it is where it is opened.
+                    place.open("ab").close()
+                    part.chmod(stat.S_IMODE(place.stat().st_mode))
+                yield handle
+            part.replace(place)
+        finally:
+            part.unlink(missing_ok=True)
+    except OSError as error:
+        raise fail(f"{path} cannot be written: {error}", EXIT_INVALID) from error
 
 
 def _headers(target: Target, more: dict[str, str] | None = None) -> dict[str, str]:
@@ -72,6 +130,7 @@ def _headers(target: Target, more: dict[str, str] | None = None) -> dict[str, st
 
 def _refusal(response: httpx2.Response) -> typer.Exit:
     """Print the problem a refused request was answered with, and return the exit for it."""
+    more: list[str] = []
     try:
         problem = response.json()
         detail = problem.get("detail") or problem.get("title") or response.reason_phrase
@@ -79,18 +138,17 @@ def _refusal(response: httpx2.Response) -> typer.Exit:
         reason = (problem.get("deleted") or {}).get("reason")
         if reason:
             detail += f": {reason}"
-        for entry in problem.get("errors", []):
-            detail += f"\n  {entry['field']}: {entry['message']}"
+        more += [f"  {entry['field']}: {entry['message']}" for entry in problem.get("errors", [])]
         # Whom to ask, as the server gives it to an account that holds no role (P-299).
         named = [value for value in (problem.get("help") or {}).values() if value]
         if named:
-            detail += "\nwhom to ask: " + ", ".join(named)
+            more.append("whom to ask: " + ", ".join(named))
     except ValueError:
         detail = response.reason_phrase
     code = {401: EXIT_ACCESS, 403: EXIT_ACCESS, 404: EXIT_INVALID, 409: EXIT_CONFLICT}.get(
         response.status_code, EXIT_INVALID if response.status_code < 500 else EXIT_SERVER
     )
-    return fail(detail, code)
+    return fail(detail, code, more)
 
 
 def call(
@@ -131,12 +189,12 @@ def call(
         )
     except httpx2.HTTPError as error:
         if done_before:
-            typer.echo(done_before, err=True)
+            say(done_before, err=True)
         raise fail(f"cannot reach {target.url}: {error}", EXIT_SERVER) from error
     if response.is_success:
         return response.json() if response.content else None
     if done_before:
-        typer.echo(done_before, err=True)
+        say(done_before, err=True)
     raise _refusal(response)
 
 

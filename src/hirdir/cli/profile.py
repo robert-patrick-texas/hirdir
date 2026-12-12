@@ -50,10 +50,10 @@ def lines(me: dict[str, Any]) -> list[str]:
 
 
 def _show(me: dict[str, Any]) -> None:
-    typer.echo(f"{'username':<14}{me['username']}")
-    typer.echo(f"{'role':<14}{me['role'] or '-'}")
+    client.say(f"{'username':<14}{me['username']}")
+    client.say(f"{'role':<14}{me['role'] or '-'}")
     for line in lines(me):
-        typer.echo(line)
+        client.say(line)
 
 
 @group.command("show")
@@ -126,7 +126,7 @@ def same_name_line(contact: dict[str, Any]) -> str | None:
 def _same_name(contact: dict[str, Any]) -> None:
     line = same_name_line(contact)
     if line is not None:
-        typer.echo(line, err=True)
+        client.say(line, err=True)
 
 
 @group.command("set")
@@ -225,15 +225,15 @@ def access_code(
     target.token = session["token"]
     path = client.save_target(target)
     until = clock.shown(datetime.fromisoformat(session["expires_at"]), zone(target))
-    typer.echo(
+    client.say(
         f"the access code of {session['user']['username']} is changed; every other "
         f"session has ended, and this one goes on until {until}"
     )
     if generate:
-        typer.echo(f"new access code, shown this once: {new}")
-    typer.echo(f"session kept in {path}", err=True)
+        client.say(f"new access code, shown this once: {new}")
+    client.say(f"session kept in {path}", err=True)
     if token or os.environ.get("HIRDIR_TOKEN"):
-        typer.echo(
+        client.say(
             "the token given by --token or HIRDIR_TOKEN has ended: use the one kept",
             err=True,
         )
