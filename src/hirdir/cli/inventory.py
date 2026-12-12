@@ -91,13 +91,15 @@ def _names(given: str | None) -> list[str] | None:
 
 def _table(rows: list[list[str]]) -> None:
     """Print rows as a table: the first is the header, and a long cell is cut short."""
+    # Each cell as it is shown, before it is measured.
+    plain = [[client.shown(cell) for cell in row] for row in rows]
     cut = [
-        [cell if len(cell) <= WIDEST else cell[: WIDEST - 1] + "…" for cell in row] for row in rows
+        [cell if len(cell) <= WIDEST else cell[: WIDEST - 1] + "…" for cell in row] for row in plain
     ]
     widths = [max(len(row[at]) for row in cut) for at in range(len(cut[0]))]
     for number, row in enumerate(cut):
         cells = [cell.upper() if number == 0 else cell for cell in row]
-        typer.echo(
+        client.say(
             "  ".join(cell.ljust(width) for cell, width in zip(cells, widths, strict=True)).rstrip()
         )
 
@@ -131,7 +133,7 @@ def _export(
             rows = []
             for row in csv.reader(answer.iter_lines()):
                 if limit is not None and len(rows) > limit:
-                    typer.echo(f"the first {limit} are shown; --limit shows more", err=True)
+                    client.say(f"the first {limit} are shown; --limit shows more", err=True)
                     break
                 # A table is read by a person, not opened by a spreadsheet.
                 rows.append([unguarded(cell) for cell in row])
@@ -146,10 +148,10 @@ def _write_out(answer: Any, output: Path | None) -> None:
         for text in answer.iter_text():
             sys.stdout.write(text)
         return
-    with output.open("w", encoding="utf-8", newline="") as handle:
+    with client.written_whole(output) as handle:
         for text in answer.iter_text():
             handle.write(text)
-    typer.echo(f"wrote {output}", err=True)
+    client.say(f"wrote {output}", err=True)
 
 
 def _export_bundle(target: Target, audience: str | None, output: Path | None) -> None:
@@ -160,7 +162,7 @@ def _export_bundle(target: Target, audience: str | None, output: Path | None) ->
     left_out = client.call(target, "GET", "/exports/netops/left-out", params=params, timeout=SLOW)
     for one in left_out["items"]:
         what = one["entity"].removesuffix("s").replace("_", " ")
-        typer.echo(f"left out: {what} {one['label']}: {one['reason']}", err=True)
+        client.say(f"left out: {what} {one['label']}: {one['reason']}", err=True)
 
 
 def _export_all(target: Target, format_: str, output: Path | None) -> None:
@@ -168,10 +170,10 @@ def _export_all(target: Target, format_: str, output: Path | None) -> None:
     with client.download(target, "/exports/all", {"format": format_}) as answer:
         named = answer.headers.get("content-disposition", "").partition('filename="')[2]
         path = output or Path(Path(named.rstrip('"')).name or f"hirdir-all-{format_}.zip")
-        with path.open("wb") as handle:
+        with client.written_whole(path, binary=True) as handle:
             for piece in answer.iter_bytes():
                 handle.write(piece)
-    typer.echo(f"wrote {path}", err=True)
+    client.say(f"wrote {path}", err=True)
 
 
 def _lists(entity: str, plural: str) -> typer.Typer:
@@ -298,7 +300,7 @@ def find_item(target: Target, text: str) -> dict[str, Any]:
     if not found:
         raise client.fail(f"there is no item {text}", client.EXIT_INVALID)
     for item in found:
-        typer.echo(f"  {item['hid']}  {_shown_name(item)}", err=True)
+        client.say(f"  {item['hid']}  {_shown_name(item)}", err=True)
     raise client.fail(
         f"more than one item answers to {text}: name the one meant by its HID", client.EXIT_INVALID
     )
@@ -458,7 +460,7 @@ def show(
     lines.append(("row_version", found["row_version"]))
     for name, value in lines:
         if value is not None:
-            typer.echo(
+            client.say(
                 f"{name + ':':<21}{str(value).lower() if isinstance(value, bool) else value}"
             )
 
@@ -571,7 +573,7 @@ def hosted(
         typer.echo(json.dumps(listed, indent=2))
         return
     if not listed["items"]:
-        typer.echo(f"nothing runs on {_shown_name(found)}")
+        client.say(f"nothing runs on {_shown_name(found)}")
         return
     rows = [["name", "kind", "state", "address", "hid"]]
     for one in listed["items"]:
@@ -634,7 +636,7 @@ def transition(
         now = (
             f"{moved['effective']['lifecycle_state']['value'] or 'no state'}, as the item it is in"
         )
-    typer.echo(f"{_shown_name(moved)}: {was} → {now}")
+    client.say(f"{_shown_name(moved)}: {was} → {now}")
 
 
 # --- groups --------------------------------------------------------------------------
@@ -731,9 +733,9 @@ def show_group(
     ]
     for name, value in lines:
         if value is not None:
-            typer.echo(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<21}{value}")
     if members:
-        typer.echo("")
+        client.say("")
         head = ["position", "role", "name", "pid", "serial_number", "joined_on", "left_on"]
         _table(
             [
@@ -766,13 +768,12 @@ def _rows(format_: str, output: Path | None, rows: list[list[str]]) -> None:
     if format_ == "table":
         _table(rows)
         return
-    handle = output.open("w", encoding="utf-8", newline="") if output is not None else sys.stdout
-    try:
+    if output is None:
+        csv.writer(sys.stdout, lineterminator="\n").writerows(rows)
+        return
+    with client.written_whole(output) as handle:
         csv.writer(handle, lineterminator="\n").writerows(rows)
-    finally:
-        if output is not None:
-            handle.close()
-            typer.echo(f"wrote {output}", err=True)
+    client.say(f"wrote {output}", err=True)
 
 
 def _checked_format(format_: str) -> None:
@@ -846,9 +847,9 @@ def summary(
             _rows(format_, output, [head, cells(totals)])
             return
         for name, value in zip(head, cells(totals), strict=True):
-            typer.echo(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<21}{value}")
         for kind in totals["by_kind"]:
-            typer.echo(
+            client.say(
                 f"{kind['key'] + ':':<21}{kind['items']} items, {kind['component_count']} in hand"
             )
         return
@@ -936,7 +937,7 @@ def duplicates(
         typer.echo(json.dumps(found, indent=2))
         return
     if not found and format_ == "table":
-        typer.echo("no address is held more than once under one network", err=True)
+        client.say("no address is held more than once under one network", err=True)
         return
     rows = [["address", "network", "held_by", "role"]]
     for one in found:
@@ -971,7 +972,7 @@ def _say_unmatched(preview: dict[str, Any]) -> None:
     named = ", ".join(one["key"] or f"row {one['row']}" for one in first)
     more = f" and {count - len(first)} more" if count > len(first) else ""
     said = "row finds no record here and is" if count == 1 else "rows find no record here and are"
-    typer.echo(f"{count} {said} left out: {named}{more}", err=True)
+    client.say(f"{count} {said} left out: {named}{more}", err=True)
 
 
 def _value(value: Any) -> str:
@@ -990,21 +991,21 @@ def _show_rows(rows: list[dict[str, Any]], row_count: int) -> None:
     for row in rows:
         if row["outcome"] == "unchanged":
             continue
-        typer.echo(f"row {row['row']}  {row['outcome']}  {row['key']}")
+        client.say(f"row {row['row']}  {row['outcome']}  {row['key']}")
         for change in row["changes"]:
             # Where an input format writes the value in another form, the file's (P-322).
             in_file = change.get("as_in_file")
             said = f" (in the file: {in_file})" if in_file is not None else ""
-            typer.echo(
+            client.say(
                 f"    {change['field']}: {_value(change['old'])} → {_value(change['new'])}{said}"
             )
         for reason in row["reasons"]:
             where = f"{reason['field']}: " if reason["field"] else ""
-            typer.echo(f"    {where}{reason['message']}")
+            client.say(f"    {where}{reason['message']}")
         for note in row["notes"]:
-            typer.echo(f"    {note}")
+            client.say(f"    {note}")
     if row_count > len(rows):
-        typer.echo(f"the first {len(rows)} of {row_count} rows are shown", err=True)
+        client.say(f"the first {len(rows)} of {row_count} rows are shown", err=True)
 
 
 def _finish(
@@ -1027,7 +1028,7 @@ def _finish(
         if not wait and not apply:
             if as_json:
                 typer.echo(json.dumps(preview, indent=2))
-            typer.echo(
+            client.say(
                 f"previewing: the server previews its {job['row_count']} rows; "
                 f"`hirdir imports show {job['hid']} --wait` waits for it, and "
                 f"`hirdir imports apply {job['hid']}` applies it once it is previewed",
@@ -1041,7 +1042,7 @@ def _finish(
             typer.echo(json.dumps(preview, indent=2))
         else:
             _show_rows(preview["rows"], job["row_count"])
-            typer.echo(
+            client.say(
                 f"preview: {_counts(job)}. Nothing was changed; --apply applies it.", err=True
             )
             _say_unmatched(preview)
@@ -1094,14 +1095,14 @@ def _say_not_reported(preview: dict[str, Any]) -> None:
     count = job["not_reported"]
     if not count:
         why = HELD_WORDS.get(job.get("not_reported_held") or "")
-        typer.echo(
+        client.say(
             f"it marks nothing as not reported by {system}" + (f": {why}" if why else ""),
             err=True,
         )
         return
     first = ", ".join(one["label"] for one in preview["not_reported_first"])
     more = f" and {count - len(preview['not_reported_first'])} more" if count > 10 else ""
-    typer.echo(f"it marks {count} as not reported by {system}: {first}{more}", err=True)
+    client.say(f"it marks {count} as not reported by {system}: {first}{more}", err=True)
 
 
 # --- a preview and an apply in the background (P-325, D-185) ---
@@ -1163,7 +1164,7 @@ def _wait(target: Target, job: dict[str, Any], *, quiet: bool = False) -> dict[s
     while job["status"] in BEING_WORKED:
         now = (job["status"], job["rows_previewed"], job["rows_done"])
         if not quiet and now != said:
-            typer.echo(_how_far(job), err=True)
+            client.say(_how_far(job), err=True)
             said = now
         if now != seen:
             seen, still_since = now, time.monotonic()
@@ -1174,7 +1175,7 @@ def _wait(target: Target, job: dict[str, Any], *, quiet: bool = False) -> dict[s
             if _not_worked(target):
                 warned = True
                 what = "preview" if job["status"] == PREVIEWING else "apply"
-                typer.echo(
+                client.say(
                     f"the background work is not running: the {what} waits for it, and is "
                     "worked once it runs; stopping this command leaves it to the server",
                     err=True,
@@ -1209,10 +1210,10 @@ def _previewed(target: Target, job: dict[str, Any], *, quiet: bool) -> dict[str,
 def _show_applied(rows: list[dict[str, Any]]) -> None:
     """Print the rows that an apply left out, each with why."""
     for row in rows:
-        typer.echo(f"row {row['row']}  {row['applied_outcome']}  {row['key']}")
+        client.say(f"row {row['row']}  {row['applied_outcome']}  {row['key']}")
         for reason in row["applied_reasons"]:
             where = f"{reason['field']}: " if reason["field"] else ""
-            typer.echo(f"    {where}{reason['message']}")
+            client.say(f"    {where}{reason['message']}")
 
 
 def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
@@ -1222,7 +1223,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
     if as_json:
         typer.echo(json.dumps(job, indent=2))
     if job["status"] == "previewed":
-        typer.echo(
+        client.say(
             f"preview: {_counts(job)}. Nothing was changed; `hirdir imports apply {hid}` "
             "applies it.",
             err=True,
@@ -1231,14 +1232,14 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     if job["status"] == PREVIEWING:
-        typer.echo(
+        client.say(
             f"previewing: the server previews it; `hirdir imports show {hid} --wait` "
             "waits for its end",
             err=True,
         )
         return
     if job["status"] in BEING_APPLIED:
-        typer.echo(
+        client.say(
             f"{job['status']}: the server applies it; `hirdir imports show {hid} --wait` "
             "waits for its end",
             err=True,
@@ -1255,7 +1256,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
     if not job["stale"] and not refused:
         left = f", {job['unmatched']} unmatched" if _only_there(job) else ""
         left += f", {job['rejected']} rejected and left out" if left_out else ""
-        typer.echo(
+        client.say(
             f"applied: {job['created']} created, {job['updated']} updated, "
             f"{job['unchanged']} unchanged{left}{_marked(job)}",
             err=True,
@@ -1331,8 +1332,8 @@ def show_import(
     )
     for name in (*shown, "stale", "failure"):
         if job[name] is not None:
-            typer.echo(f"{name}: {job[name]}")
-    typer.echo(f"preview: {_counts(job)}")
+            client.say(f"{name}: {job[name]}")
+    client.say(f"preview: {_counts(job)}")
 
 
 @imports_.command("apply")
@@ -1382,10 +1383,10 @@ def created(
         ]
         _table(rows)
     else:
-        typer.echo("the import made no record", err=True)
+        client.say("the import made no record", err=True)
     if page["also"]:
-        typer.echo("")
-        typer.echo("made because a row named them:")
+        client.say("")
+        client.say("made because a row named them:")
         rows = [["kind", "name", "state", "hid"]]
         rows += [
             [one["record_type"], one["label"], one["state"], one["record_hid"]]
@@ -1711,7 +1712,7 @@ def _sent(target: Target, path: str, hids: list[str], **body: Any) -> dict[str, 
 
 def _said(found: list[dict[str, Any]], what: str) -> None:
     for one in found:
-        typer.echo(f"{what}: {one['label']}  {one['hid']}")
+        client.say(f"{what}: {one['label']}  {one['hid']}")
 
 
 def _depends(one: dict[str, Any]) -> str:
@@ -1748,9 +1749,9 @@ def _retire_many(path: str, find: Any, plural: str, metavar: str) -> Any:
             _said(done["already"], "retired already")
             for one in done["refused"]:
                 what = f" ({_depends(one)})" if one["depends_on"] else ""
-                typer.echo(f"{would}refused: {one['label']}  {one['hid']}: {one['detail']}{what}")
+                client.say(f"{would}refused: {one['label']}  {one['hid']}: {one['detail']}{what}")
             for hid in done["missing"]:
-                typer.echo(f"not found: {hid}")
+                client.say(f"not found: {hid}")
         counts = [
             f"{len(done['retired'])} {would}retired",
             f"{len(done['already'])} retired already",
@@ -1762,7 +1763,7 @@ def _retire_many(path: str, find: Any, plural: str, metavar: str) -> Any:
             counts.append("nothing was changed")
         if done["refused"] or done["missing"]:
             raise client.fail(", ".join(counts), client.EXIT_INVALID)
-        typer.echo(", ".join(counts), err=True)
+        client.say(", ".join(counts), err=True)
 
     retire.__doc__ = (
         f"Retire several {plural} at once, each as its own page retires it. One retired "
@@ -1800,9 +1801,9 @@ def _delete_many(path: str, find: Any, plural: str, metavar: str) -> Any:
             else:
                 _said(tried["deleted"], "to be deleted" if not dry_run else "would be deleted")
                 for one in tried["refused"]:
-                    typer.echo(f"refused: {one['label']}  {one['hid']}, depends on {_depends(one)}")
+                    client.say(f"refused: {one['label']}  {one['hid']}, depends on {_depends(one)}")
                 for hid in tried["missing"]:
-                    typer.echo(f"not found: {hid}")
+                    client.say(f"not found: {hid}")
         left_out = len(tried["refused"]) + len(tried["missing"])
         if dry_run:
             if left_out:
@@ -1823,12 +1824,12 @@ def _delete_many(path: str, find: Any, plural: str, metavar: str) -> Any:
         else:
             _said(done["deleted"], "deleted")
             for one in done["refused"]:
-                typer.echo(f"refused: {one['label']}  {one['hid']}, depends on {_depends(one)}")
+                client.say(f"refused: {one['label']}  {one['hid']}, depends on {_depends(one)}")
         left_out += len(done["refused"]) + len(done["missing"])
         said = f"{len(done['deleted'])} deleted" + (f", {left_out} not" if left_out else "")
         if left_out:
             raise client.fail(said, client.EXIT_INVALID)
-        typer.echo(said, err=True)
+        client.say(said, err=True)
 
     delete.__doc__ = (
         f"Delete {plural} that were a mistake, for an Admin: says what it would do, and "
@@ -1871,11 +1872,11 @@ def remove_replacement(
         f"{_named(one['old_item'])} replaced by {_named(one['new_item'])} "
         f"on {one['replaced_on']} ({one['reason_label']})"
     )
-    typer.echo(said)
+    client.say(said)
     if not yes:
         typer.confirm("Remove this replacement? The audit trail keeps it as it was.", abort=True)
     client.call(target, "POST", f"/item-replacements/{hid}/remove", {"reason": reason})
-    typer.echo(f"removed: {said}")
+    client.say(f"removed: {said}")
 
 
 @items.command("make-stack")
@@ -1911,9 +1912,9 @@ def make_stack(
             {"item_hid": find_item(target, text)["hid"], "drop_identity": True} for text in member
         ]
     stack = client.call(target, "POST", f"/items/{found['hid']}/make-stack", body)
-    typer.echo(f"made the stack {stack['name']}  {stack['hid']}")
+    client.say(f"made the stack {stack['name']}  {stack['hid']}")
     for one in client.call(target, "GET", f"/device-groups/{stack['hid']}/members")["items"]:
-        typer.echo(f"  {one['position']}: {_named(one['item'])}")
+        client.say(f"  {one['position']}: {_named(one['item'])}")
 
 
 # --- places --------------------------------------------------------------------------
@@ -1995,7 +1996,7 @@ def _show_place(level: str) -> Any:
         lines.append(("row_version", record["row_version"]))
         for name, value in lines:
             if value is not None:
-                typer.echo(f"{name + ':':<21}{value}")
+                client.say(f"{name + ':':<21}{value}")
 
     show.__doc__ = (
         f"Show one {level} with the contacts and the shipping address it has in force, "
@@ -2084,7 +2085,7 @@ def _move(level: str, field: str, into: str) -> Any:
             f"/{LEVELS[level]}/{node['hid']}",
             {"row_version": record["row_version"], field: new},
         )
-        typer.echo(f"{record['path']} is now {changed['path']}")
+        client.say(f"{record['path']} is now {changed['path']}")
 
     move.__doc__ = (
         f"Move a {level} to another {into}: one change, after which the paths and the "
@@ -2214,7 +2215,7 @@ def assign_operator(
     behind = changed["contact"]["name"] if changed["contact"] else "nobody: it is open"
     if changed.get("scope"):
         behind += f", {changed['scope']}"
-    typer.echo(f"{changed['label']} is {behind}; it is on {changed['uses']} records of its own")
+    client.say(f"{changed['label']} is {behind}; it is on {changed['uses']} records of its own")
 
 
 @operators.command("release")
@@ -2333,7 +2334,7 @@ def _one_named(
         # A contract by its vendor; any other, which names its vendor or none, by its name.
         vendor = one.get("vendor")
         said = vendor["name"] if isinstance(vendor, dict) else one.get("name", "")
-        typer.echo(f"  {one['hid']}  {said}", err=True)
+        client.say(f"  {one['hid']}  {said}", err=True)
     raise client.fail(
         f"more than one {what} answers to {text}: name the one meant by its HID",
         client.EXIT_INVALID,
@@ -2457,16 +2458,16 @@ def show_contract(
     ]
     for name, value in lines:
         if value not in (None, ""):
-            typer.echo(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<21}{value}")
     for term in terms:
-        typer.echo(
+        client.say(
             f"{'earlier term:':<21}{term['number']}, {_term_period(term)}"
             + (f", {term['purchase_reference']}" if term["purchase_reference"] else "")
             + f"; {term['began_on']} to {term['ended_on']}, began by {term['began_by']}"
             + (", in an agreement" if term["agreement_hid"] else ", by itself")
         )
     if covered["items"]:
-        typer.echo("")
+        client.say("")
         rows = [["item", "pid", "serial_number", "starts_on", "ends_on", "in_force"]]
         for one in covered["items"]:
             rows.append(
@@ -2481,7 +2482,7 @@ def show_contract(
             )
         _table(rows)
         if covered["total"] > len(covered["items"]):
-            typer.echo(
+            client.say(
                 f"the first {len(covered['items'])} of {covered['total']} are shown; "
                 "--limit shows more",
                 err=True,
@@ -2528,7 +2529,7 @@ def set_contract(
             raise client.fail(f"{name} is not a field of a contract: one of {known}", 2)
     changed = client.call(target, "PATCH", f"/contracts/{found['hid']}", body)
     within = f" in {changed['agreement']['name']}" if changed["agreement"] else ""
-    typer.echo(
+    client.say(
         f"{changed['number']}{within}: "
         f"{_in_force_period(changed)}, "
         f"{changed['items_in_scope']} items in scope"
@@ -2540,7 +2541,7 @@ def _renewed(found: dict[str, Any], renewed: dict[str, Any], called: str, follow
     waiting = renewed["next_term"]
     if waiting is not None:
         number = f" as {waiting['number']}" if waiting["number"] else ""
-        typer.echo(
+        client.say(
             f"{called} renews{number} on {waiting['starts_on']}, to "
             f"{waiting['ends_on'] or 'further notice'}; until then it runs on as it is, "
             f"{follow}"
@@ -2548,11 +2549,11 @@ def _renewed(found: dict[str, Any], renewed: dict[str, Any], called: str, follow
     elif found["next_term"] is not None and all(
         renewed.get(name) == found.get(name) for name in ("number", "starts_on", "ends_on")
     ):
-        typer.echo(f"{called}: the term that was to begin is withdrawn")
+        client.say(f"{called}: the term that was to begin is withdrawn")
     else:
-        typer.echo(f"{called} is now {renewed.get('number') or called}, {follow}")
+        client.say(f"{called} is now {renewed.get('number') or called}, {follow}")
         if found["next_term"] is not None:
-            typer.echo("the term that was to begin is superseded by it", err=True)
+            client.say("the term that was to begin is superseded by it", err=True)
 
 
 def _renewal(
@@ -2659,9 +2660,9 @@ def show_agreement(
     ]
     for name, value in lines:
         if value not in (None, ""):
-            typer.echo(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<21}{value}")
     for term in terms:
-        typer.echo(
+        client.say(
             f"{'earlier term:':<21}{term['number'] or '(no number)'}, "
             f"{_period(term['starts_on'], term['ends_on'])}"
             + (f", {term['purchase_reference']}" if term["purchase_reference"] else "")
@@ -2742,7 +2743,7 @@ def renew_agreement(
         if one["renewal"] != "same" or one["left_behind"]:
             said = {"new_number": f"takes {one['number']}", "ends": "ends with this term"}
             left = f", {one['left_behind']} left behind" if one["left_behind"] else ""
-            typer.echo(f"  {one['number']}: {said.get(one['renewal'], 'keeps its number')}{left}")
+            client.say(f"  {one['number']}: {said.get(one['renewal'], 'keeps its number')}{left}")
     follow = (
         f"{_period(renewed['starts_on'], renewed['ends_on'])}; "
         f"{renewed['contracts']} "
@@ -2806,7 +2807,7 @@ def _naming(
         if priority is not None:
             body["priority"] = priority
         named = client.call(target, "POST", f"{path}/{found['hid']}/contacts", body)
-        typer.echo(
+        client.say(
             f"{found[called]} names {named['contact']['name']} as {named['role']}, "
             f"number {named['priority']} of the list"
         )
@@ -2833,7 +2834,7 @@ def _naming(
                 f"{found[called]} does not name {person['name']} as {role}", client.EXIT_INVALID
             )
         client.call(target, "DELETE", f"{path}/{found['hid']}/contacts/{named[0]['hid']}")
-        typer.echo(f"{found[called]} no longer names {person['name']} as {role}")
+        client.say(f"{found[called]} no longer names {person['name']} as {role}")
 
     add.__doc__ = (
         f"Name a contact record for a {what} as an account manager or a support contact. "
@@ -2924,7 +2925,7 @@ def add_circuit_contact(
     if priority is not None:
         body["priority"] = priority
     named = client.call(target, "POST", f"/circuits/{found['hid']}/contacts", body)
-    typer.echo(
+    client.say(
         f"{found['name']} names {named['contact']['name']} as {named['role']}"
         f"{_on_side(named['side'])}, number {named['priority']} of the list"
     )
@@ -2963,7 +2964,7 @@ def remove_circuit_contact(
             client.EXIT_INVALID,
         )
     client.call(target, "DELETE", f"/circuits/{found['hid']}/contacts/{named[0]['hid']}")
-    typer.echo(f"{found['name']} no longer names {person['name']} as {role}{_on_side(side)}")
+    client.say(f"{found['name']} no longer names {person['name']} as {role}{_on_side(side)}")
 
 
 @contracts.command("cover")
@@ -3020,8 +3021,8 @@ def cover(
     if not hids:
         raise client.fail("no item matches", client.EXIT_INVALID)
     if not apply:
-        typer.echo(f"{len(hids)} items would be covered by {found['number']}, {period}")
-        typer.echo("nothing was changed; add --apply to cover them", err=True)
+        client.say(f"{len(hids)} items would be covered by {found['number']}, {period}")
+        client.say("nothing was changed; add --apply to cover them", err=True)
         return
     dates = {name: value for name, value in (("starts_on", from_), ("ends_on", to)) if value}
     covered = 0
@@ -3040,7 +3041,7 @@ def cover(
             )
         except typer.Exit:
             if covered:
-                typer.echo(
+                client.say(
                     f"{covered} of {len(hids)} items are covered by {found['number']}, and the "
                     f"other {len(hids) - covered} are not: put right what was refused, and "
                     f"cover the rest with --filter 'contract.hid:ne:{found['hid']}' added",
@@ -3048,7 +3049,7 @@ def cover(
                 )
             raise
         covered += len(made)
-    typer.echo(f"{covered} items are covered by {found['number']}, {period}")
+    client.say(f"{covered} items are covered by {found['number']}, {period}")
 
 
 # --- purchases -----------------------------------------------------------------------
@@ -3097,10 +3098,10 @@ def show_purchase(
         return
     for name in ("hid", "reference", "requested_on", "status", "notes"):
         if found[name] not in (None, ""):
-            typer.echo(f"{name + ':':<21}{found[name]}")
-    typer.echo(f"{'still to come:':<21}{found['pending_quantity']} of {found['quantity']}")
+            client.say(f"{name + ':':<21}{found[name]}")
+    client.say(f"{'still to come:':<21}{found['pending_quantity']} of {found['quantity']}")
     if found["lines"]:
-        typer.echo("")
+        client.say("")
         rows = [
             [
                 "line",
@@ -3183,7 +3184,7 @@ def receive(
     if location is not None:
         body["location_hid"] = find_place(target, location, "location")["hid"]
     received = client.call(target, "POST", f"/purchase-lines/{found['hid']}/receive", body)
-    typer.echo(
+    client.say(
         f"{len(received['items'])} items received on {received['name']}; "
         f"{received['pending_quantity']} of {received['quantity']} are still to come"
     )
@@ -3229,29 +3230,29 @@ def portfolio(
         )
         return
     totals = held["totals"]
-    typer.echo(f"{'vendor:':<21}{held['vendor']['name']}")
+    client.say(f"{'vendor:':<21}{held['vendor']['name']}")
     for name in HELD:
-        typer.echo(f"{name + ':':<21}{totals[name]}")
-    typer.echo(f"{'covered:':<21}{totals['covered']} of {totals['covered'] + totals['uncovered']}")
+        client.say(f"{name + ':':<21}{totals[name]}")
+    client.say(f"{'covered:':<21}{totals['covered']} of {totals['covered'] + totals['uncovered']}")
     for agreement in held["agreements"]:
-        typer.echo(
+        client.say(
             f"{'agreement:':<21}{agreement['name']}, "
             f"{_period(agreement['starts_on'], agreement['ends_on'])}, "
             f"{agreement['contracts']} contracts"
         )
     for contract in held["contracts"]:
-        typer.echo(
+        client.say(
             f"{'contract:':<21}{contract['number']}, "
             f"{_in_force_period(contract)}, "
             f"{contract['covered_items']} items"
         )
-    typer.echo("")
+    client.say("")
     rows = [["kind", *HELD, "covered"]]
     for kind in held["kinds"]:
         rows.append([kind["kind"], *(str(kind[name]) for name in HELD), str(kind["covered"])])
     _table(rows)
     if held["models"]:
-        typer.echo("")
+        client.say("")
         rows = [["pid", "kind", "items", "covered", "covered_until", "ldos", "annual_support_cost"]]
         for model in held["models"]:
             rows.append(
@@ -3352,11 +3353,11 @@ def coverage_report(
     if format_ == "csv":
         _rows(format_, output, [list(names), [str(found["totals"][name]) for name in names]])
         return
-    typer.echo(f"{'as of:':<21}{found['as_of']}")
+    client.say(f"{'as of:':<21}{found['as_of']}")
     for name in names:
         note = f" (within {found['within_days']} days)" if name == "expiring" else ""
-        typer.echo(f"{name + ':':<21}{found['totals'][name]}{note}")
-    typer.echo(f"{'lapsed contracts:':<21}{found['lapsed_contracts']['count']}")
+        client.say(f"{name + ':':<21}{found['totals'][name]}{note}")
+    client.say(f"{'lapsed contracts:':<21}{found['lapsed_contracts']['count']}")
 
 
 RENEWAL_LISTS = (
@@ -3449,7 +3450,7 @@ def renewals_worklist(
         )
     rows.append(["all", "", *(str(found["totals"][name]) for name in RENEWAL_LISTS)])
     if format_ == "table":
-        typer.echo(
+        client.say(
             f"as of {found['as_of']}: ending within {found['within_days']} days, "
             f"overdue after {found['overdue_after']} days pending"
         )
@@ -3512,7 +3513,7 @@ def end_of_life_report(
         )
     _rows(format_, output, rows)
     if format_ == "table" and found["by_fiscal_year"]:
-        typer.echo("")
+        client.say("")
         years = [["fiscal_year", "starts_on", "ends_on", "items", "component_count"]]
         for year in found["by_fiscal_year"]:
             years.append(
@@ -3567,7 +3568,7 @@ def circuit_cost_report(
             ]
         )
     if format_ == "table":
-        typer.echo(
+        client.say(
             f"Fiscal year {found['fiscal_year']}, {found['starts_on']} to {found['ends_on']}; "
             f"the monthly figure of {found['as_of']}, in {found['currency']}"
         )
@@ -3602,7 +3603,7 @@ def replacements_report(
         typer.echo(json.dumps(found, indent=2))
         return
     if not found["items"] and format_ == "table":
-        typer.echo("no item has been replaced", err=True)
+        client.say("no item has been replaced", err=True)
         return
     rows = [["replaced_on", "old_item", "new_item", "reason", "reference"]]
     for one in found["items"]:
@@ -3619,7 +3620,8 @@ def replacements_report(
     if format_ == "table":
         counted = ", ".join(f"{one['label']} {one['count']}" for one in found["by_reason"])
         noun = "replacement" if found["total"] == 1 else "replacements"
-        typer.echo(f"\n{found['total']} {noun}: {counted}")
+        client.say("")
+        client.say(f"{found['total']} {noun}: {counted}")
 
 
 BALANCE = (
@@ -3860,10 +3862,10 @@ def record_capacity(
     if format_ == "json":
         typer.echo(json.dumps(made, indent=2))
         return
-    typer.echo(f"recorded the week of {made['week_of']}")
+    client.say(f"recorded the week of {made['week_of']}")
     for view in ("active", "with_drafts"):
         figures = ", ".join(f"{name} {made[view][name]}" for name in RECORD_FIGURES[:3])
-        typer.echo(f"{view + ':':<13}{figures}")
+        client.say(f"{view + ':':<13}{figures}")
 
 
 @capacity.command("records")
@@ -3954,7 +3956,7 @@ def find_circuit(target: Target, text: str) -> dict[str, Any]:
     if not found:
         raise client.fail(f"there is no circuit {text}", client.EXIT_INVALID)
     for one in found:
-        typer.echo(f"  {one['hid']}  {one['name']}", err=True)
+        client.say(f"  {one['hid']}  {one['name']}", err=True)
     raise client.fail(
         f"more than one circuit answers to {text}: name the one meant by its HID",
         client.EXIT_INVALID,
@@ -4097,7 +4099,7 @@ def show_circuit(
     for name, value in lines:
         if value is not None:
             shown = str(value).lower() if isinstance(value, bool) else value
-            typer.echo(f"{name + ':':<21}{shown}")
+            client.say(f"{name + ':':<21}{shown}")
 
 
 @circuits.command("set")
@@ -4144,7 +4146,7 @@ def set_circuit(
             known = ", ".join((*CIRCUIT_FIELDS, *CIRCUIT_REFERENCES))
             raise client.fail(f"{name} is not a field of a circuit: one of {known}", 2)
     changed = client.call(target, "PATCH", f"/circuits/{found['hid']}", body)
-    typer.echo(
+    client.say(
         f"{changed['name']}: {changed['speed'] or 'no speed'}, counted at "
         f"{changed['cost_site_path']} (the {changed['cost_side'].upper()} side), "
         f"{changed['monthly_cost']} a month"
@@ -4163,7 +4165,7 @@ def retire_circuit(
     retired = client.call(
         target, "POST", f"/circuits/{found['hid']}/retire", {"row_version": found["row_version"]}
     )
-    typer.echo(f"{retired['name']}: retired")
+    client.say(f"{retired['name']}: retired")
 
 
 def find_circuit_group(target: Target, text: str) -> dict[str, Any]:
@@ -4217,9 +4219,9 @@ def show_circuit_group(
     ]
     for name, value in lines:
         if value is not None:
-            typer.echo(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<21}{value}")
     if members:
-        typer.echo("")
+        client.say("")
         head = ["name", "enterprise_circuit_id", "circuit_type", "speed", "in_service"]
         rows = [[*head, "monthly_cost", "z_side", "record_status"]]
         for member in members:
@@ -4258,7 +4260,7 @@ def add_to_circuit_group(
     hids = list(dict.fromkeys(find_circuit(target, text)["hid"] for text in named))
     client.call(target, "POST", f"/circuit-groups/{found['hid']}/members", {"circuit_hids": hids})
     now = find_circuit_group(target, found["hid"])
-    typer.echo(f"{now['name']}: {len(hids)} added, {now['circuits']} circuits in all")
+    client.say(f"{now['name']}: {len(hids)} added, {now['circuits']} circuits in all")
 
 
 @circuit_groups.command("remove")
@@ -4289,4 +4291,4 @@ def remove_from_circuit_group(
     for member in taken:
         client.call(target, "DELETE", f"/circuit-groups/{found['hid']}/members/{member['hid']}")
     now = find_circuit_group(target, found["hid"])
-    typer.echo(f"{now['name']}: {len(taken)} taken out, {now['circuits']} circuits in all")
+    client.say(f"{now['name']}: {len(taken)} taken out, {now['circuits']} circuits in all")

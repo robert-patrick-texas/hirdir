@@ -38,7 +38,7 @@ Format = Annotated[str, typer.Option("--format", help="table or json")]
 @app.command()
 def version() -> None:
     """Print the version of this command."""
-    typer.echo(hirdir.__version__)
+    client.say(hirdir.__version__)
 
 
 @app.command("sign-in")
@@ -58,10 +58,10 @@ def sign_in(
     target.token = session["token"]
     path = client.save_target(target)
     until = clock.shown(datetime.fromisoformat(session["expires_at"]), profile.zone(target))
-    typer.echo(
+    client.say(
         f"signed in as {session['user']['username']} ({session['user']['role']}) until {until}"
     )
-    typer.echo(f"session kept in {path}", err=True)
+    client.say(f"session kept in {path}", err=True)
 
 
 @app.command("sign-out")
@@ -70,7 +70,7 @@ def sign_out() -> None:
     target = client.load_target()
     target.token = ""
     client.save_target(target)
-    typer.echo("signed out")
+    client.say("signed out")
 
 
 @app.command()
@@ -82,7 +82,7 @@ def whoami(url: Url = None, token: Token = None, output: Format = "table") -> No
         typer.echo(json.dumps(me, indent=2))
         return
     groups = ", ".join(group["name"] for group in me["groups"]) or "-"
-    typer.echo(f"{me['username']}  role: {me['role'] or '-'}  groups: {groups}")
+    client.say(f"{me['username']}  role: {me['role'] or '-'}  groups: {groups}")
     if me["kind"] != "person":
         # A service account and an agent are no person: they have no contact and no
         # operator. An agent is answerable to a person, who holds its role (P-316).
@@ -91,10 +91,10 @@ def whoami(url: Url = None, token: Token = None, output: Format = "table") -> No
             line += f", for {me['answerable']['username']}"
             if me["role_in_force"] != me["role"]:
                 line += f", held to {me['role_in_force'] or 'no role'}"
-        typer.echo(line)
+        client.say(line)
         return
     for line in profile.lines(me):
-        typer.echo(line)
+        client.say(line)
 
 
 @users.command("list")
@@ -125,7 +125,7 @@ def users_list(
     if output == "json":
         typer.echo(json.dumps(page["items"], indent=2))
         return
-    typer.echo(f"{'USERNAME':<24}{'ROLE':<11}{'KIND':<9}{'STATE':<10}GROUPS")
+    client.say(f"{'USERNAME':<24}{'ROLE':<11}{'KIND':<9}{'STATE':<10}GROUPS")
     for user in page["items"]:
         kind = user["kind"]
         state = "disabled" if user["disabled"] else "active"
@@ -137,7 +137,7 @@ def users_list(
             line += f"  for {user['answerable']['username']}"
             if user["role_in_force"] != user["role"]:
                 line += f", held to {user['role_in_force'] or 'no role'}"
-        typer.echo(line.rstrip())
+        client.say(line.rstrip())
 
 
 @users.command("retire")

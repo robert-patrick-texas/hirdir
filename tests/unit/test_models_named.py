@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from hirdir.db import migrate
 from hirdir.db.engine import make_engine, make_sessions
 from hirdir.domain import audit, catalog
+from hirdir.domain.errors import Conflict
 
 
 @pytest.fixture
@@ -28,7 +29,7 @@ def test_the_pid_is_tried_before_an_alias_and_without_regard_to_case(db: Session
         )
         for vendor, pid in ((one, "SW-48P"), (one, "SW-48P-A"), (other, "RTR-1"))
     }
-    entries["Vendor A", "SW-48P"].pid_aliases = ["SW-48P-E"]
+    entries["Vendor A", "SW-48P"].pid_aliases = ["SW-48P-E", "MAß-1"]
     entries["Vendor B", "RTR-1"].pid_aliases = ["sw-48p-a", "RTR-1-K9"]
     db.flush()
 
@@ -43,3 +44,9 @@ def test_the_pid_is_tried_before_an_alias_and_without_regard_to_case(db: Session
     assert named("rtr-1-k9") == ["RTR-1"]
     assert named("rtr-1-k9", one.hid) == []
     assert named("SW-48") == []
+    # A letter that lower case leaves as it is, and that is compared as two.
+    assert named("MAß-1") == named("mass-1") == named("MASS-1") == ["SW-48P"]
+    # So no other model of the vendor takes it, however it is written.
+    for taken in ({"pid": "Maß-1"}, {"pid": "X-1", "pid_aliases": ["MASS-1"]}):
+        with pytest.raises(Conflict):
+            catalog.create_entry(db, context, {"vendor_hid": one.hid, **taken})

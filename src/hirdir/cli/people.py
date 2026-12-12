@@ -219,17 +219,17 @@ def retire(
         "operators": _operators(target, person, operators, find_contact),
         "agents": _agents(target, person, agents),
     }
-    typer.echo(f"{kind} {known_as}, and what is linked to it:")
+    client.say(f"{kind} {known_as}, and what is linked to it:")
     for line in _lines(person, kind, record["hid"], linked, "retire"):
-        typer.echo(line)
+        client.say(line)
     if dry_run:
-        typer.echo("nothing was sent: this is what would be done")
+        client.say("nothing was sent: this is what would be done")
         return
     body: dict[str, Any] = {"row_version": record["row_version"]}
     if _sent(linked):
         body["linked"] = _sent(linked)
     client.call(target, "POST", f"{path}/{record['hid']}/retire", body)
-    typer.echo(done or f"{known_as} is retired")
+    client.say(done or f"{known_as} is retired")
 
 
 def bring_back(
@@ -257,15 +257,15 @@ def bring_back(
         linked["operators"].append(
             {"hid": known[0]["hid"] if known else label, "action": "bring_back"}
         )
-    typer.echo(f"user {user['username']}, and what is linked to it:")
+    client.say(f"user {user['username']}, and what is linked to it:")
     by_hid = {one["hid"] for one in linked["operators"]}
     for one in person["operators"]:
         what = "bring back" if one["hid"] in by_hid else one["record_status"]
-        typer.echo(f"  operator  {one['label']:<24}{what}")
+        client.say(f"  operator  {one['label']:<24}{what}")
     if person["contact"] is not None:
         what = "bring back" if contact else person["contact"]["record_status"]
-        typer.echo(f"  contact   {person['contact']['name']:<24}{what}")
-    typer.echo(
+        client.say(f"  contact   {person['contact']['name']:<24}{what}")
+    client.say(
         f"  user      {user['username']:<24}bring back"
         + (f", with the {role} role" if role else "")
         + (f", answerable to {answerable}" if answerable else "")
@@ -279,7 +279,7 @@ def bring_back(
             client.EXIT_INVALID,
         )
     if dry_run:
-        typer.echo("nothing was sent: this is what would be done")
+        client.say("nothing was sent: this is what would be done")
         return
     body: dict[str, Any] = {"row_version": user["row_version"]}
     if _sent(linked):
@@ -290,10 +290,10 @@ def bring_back(
         body["answerable_hid"] = person_hid
     back = client.call(target, "POST", f"/users/{user['hid']}/bring-back", body)
     held = back["user"]["role"]
-    typer.echo(
+    client.say(
         f"{back['user']['username']} is active again, with "
         + (f"the {held} role" if held else "no role")
         + " and no group"
     )
     if back["access_code"]:
-        typer.echo(f"access code, shown this once: {back['access_code']}")
+        client.say(f"access code, shown this once: {back['access_code']}")
