@@ -425,6 +425,15 @@ export interface Built<T> {
 }
 
 /**
+ * 0.9.20: whether a form holds anything the person changed, to save or to undo: a field
+ * that cannot be sent as it was typed too, so that a press of Save says what is wrong
+ * with it, where a button that cannot be pressed says nothing.
+ */
+export function holdsChange(built: Pick<Built<unknown>, "changed" | "errors">): boolean {
+  return built.changed.length > 0 || Object.keys(built.errors).length > 0;
+}
+
+/**
  * The body of a `PATCH`: the version the record was read at and the fields that differ
  * from it, and nothing else. A field left as it was is left out, so that it is left alone.
  */
