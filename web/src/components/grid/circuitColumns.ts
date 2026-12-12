@@ -213,7 +213,7 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       // The ID any of its carriers gives it, the primary one's among them: found by any,
       // and sorted by the first. No export has the column: each ID is in its own file.
       id: "carriers.carrier_circuit_id",
-      header: "Carrier circuit IDs",
+      header: "IDs of all its carriers",
       kind: "text",
       column: null,
       value: carrierCircuitIds,

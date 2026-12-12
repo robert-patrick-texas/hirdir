@@ -9,6 +9,10 @@
 //   each on its side, one with its interface and one without, which is then given in the
 //   form beneath its row; the page of each router shows the circuit with its side and its
 //   interface. The interface given again in another spelling, in a file, changes nothing.
+//   What is typed into a device's form stays when the device is moved to the other side, and
+//   when somebody else changed it meanwhile and it is read again. A priority that is no whole
+//   number is said so as Save is pressed, and a blank one is refused. The filter box of the
+//   list of circuits finds a circuit by the ID of a segment.
 //   After each change the focus is where the next one begins: a form closed gives it back
 //   to the button that opened it, and a row removed to the heading of its part. A View-only
 //   person reads all of it and has no control.
@@ -17,6 +21,7 @@
 // its own, and nothing changed that another file reads.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { queried } from "./answers";
 import { make, session } from "./referenceSteps";
 import { count, openItem, region } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
@@ -155,14 +160,49 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   await back.getByRole("button", { name: "Save" }).click();
   await expect(change(crossed)).toBeFocused();
 
-  await expectClean(page, seen, ["409 POST"]);
+  // A priority that is no whole number: Save can be pressed, and says what is wrong.
+  await change(crossed).click();
+  const order = region(page, `Change the segment ${crossed}`);
+  const save = order.getByRole("button", { name: "Save" });
+  const undo = order.getByRole("button", { name: "Undo changes" });
+  const priority = order.getByLabel("Priority");
+  await expect(save).toBeDisabled();
+  for (const typed of ["abc", "1.5", "-1"]) {
+    await priority.fill(typed);
+    await save.click();
+    await expect(order.getByText("A whole number, with digits only.")).toBeVisible();
+    await expect(priority).toBeFocused();
+    await undo.click();
+    await expect(priority).toHaveValue("3");
+    await expect(priority).not.toHaveAttribute("aria-invalid", "true");
+    await expect(save).toBeDisabled();
+  }
+  // A blank one is refused at the field, and the segment keeps its place.
+  await priority.fill("");
+  await save.click();
+  await expect(order.getByText("a whole number from 1", { exact: false })).toBeVisible();
+  await expect(priority).toHaveAttribute("aria-invalid", "true");
+  await order.getByRole("button", { name: "Close" }).click();
+
+  // The filter box of the list finds the circuit by a segment's ID, as a search does.
+  await page.goto("./circuits");
+  await page.getByLabel("Filter", { exact: true }).fill(lecZ);
+  const found = queried(page, "/circuits/query", lecZ);
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await found;
+  await expect(page.getByTestId("grid-total")).toHaveText("1 circuit");
+  await expect(page.getByTestId("grid-circuits").getByRole("link", { name: link })).toBeVisible();
+
+  await expectClean(page, seen, ["409 POST", "422 PATCH"]);
 });
 
 test("S71: each device has the interface the circuit lands on, whichever way it is spelled", async ({
   page,
   account,
+  request,
 }) => {
   test.setTimeout(180_000);
+  const headers = await session(request, account);
   const seen = await watch(page.context());
   await signIn(page, account);
   await page.goto(made.circuit);
@@ -212,6 +252,37 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
     await expect(mover).toBeFocused();
   }
 
+  // Moved while its form is open, what was typed there stays, and is saved.
+  await change.click();
+  await form.getByLabel("Interface").fill("Te1/1/2");
+  await mover.click();
+  await expect(page.getByText(`${west} is now on the A side of ${link}.`)).toBeVisible();
+  await expect(form.getByLabel("Interface")).toHaveValue("Te1/1/2");
+  // So it does when somebody else changed the notes meanwhile: refused as stale, it is read
+  // again, and the word to reload it goes.
+  const at = `./api/v1/circuits/${made.circuit.split("/").at(-1)}`;
+  const circuit = (await (await request.get(at, { headers })).json()) as {
+    devices: Array<{ hid: string; name: string; row_version: number }>;
+  };
+  const held = circuit.devices.find((device) => device.name === west);
+  const theirs = await request.patch(`${at}/devices/${held?.hid}`, {
+    headers,
+    data: { row_version: held?.row_version, notes: "Patched again" },
+  });
+  expect(theirs.status()).toBe(200);
+  await form.getByRole("button", { name: "Save" }).click();
+  const stale = form.getByText("This record has changed.");
+  await expect(stale).toBeVisible();
+  await form.getByRole("button", { name: "Reload" }).click();
+  await expect(form.getByLabel("Notes")).toHaveValue("Patched again");
+  await expect(stale).toHaveCount(0);
+  await expect(form.getByLabel("Interface")).toHaveValue("Te1/1/2");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(`The connection of ${west} was saved.`)).toBeVisible();
+  await expect(interfaceOf(west)).toHaveText("Te1/1/2");
+  await mover.click();
+  await expect(page.getByText(`${west} is now on the Z side of ${link}.`)).toBeVisible();
+
   // Another spelling of the same port, in a file, changes nothing.
   await page.goto("./import");
   await page.getByLabel("File", { exact: true }).setInputFiles({
@@ -234,7 +305,7 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   // Each router shows the circuit, with its side and its interface.
   for (const [hostname, side, name] of [
     [east, "A side", "Gi0/0/1"],
-    [west, "Z side", "TenGigabitEthernet1/1/1"],
+    [west, "Z side", "Te1/1/2"],
   ] as const) {
     await openItem(page, hostname);
     const row = page.getByTestId("connected-circuits").locator(`tr[data-circuit="${link}"]`);
@@ -242,7 +313,7 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
     await expect(row.getByTestId("circuit-interface")).toHaveText(name);
   }
 
-  await expectClean(page, seen);
+  await expectClean(page, seen, ["409 PATCH"]);
 });
 
 test("S71: a View-only person reads the segments and the interfaces, and changes nothing", async ({
@@ -257,7 +328,7 @@ test("S71: a View-only person reads the segments and the interfaces, and changes
   for (const name of [lastMile("A", lecA), lastMile("Z", lecZ), crossed]) {
     await expect(segments(page).locator(`tr[data-segment="${name}"]`)).toBeVisible();
   }
-  await expect(page.getByTestId("devices")).toContainText("TenGigabitEthernet1/1/1");
+  await expect(page.getByTestId("devices")).toContainText("Te1/1/2");
   // The headers sort, for everybody: no other button is in either part.
   for (const part of ["segments", "devices"]) {
     await expect(page.getByTestId(part).locator("button:not(.sort-header)")).toHaveCount(0);

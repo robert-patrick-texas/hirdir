@@ -1265,7 +1265,6 @@ function ChangeDevice({ circuit, device, onSaved, onClose, onReload }: ChangeDev
     <section className="panel" aria-labelledby="change-device">
       <h3 id="change-device">The connection of {device.name}</h3>
       <EditForm<Device, Schemas["CircuitDevicePatch"]>
-        key={`${device.hid} ${device.row_version}`}
         specs={DEVICE_SPECS}
         record={device}
         save={(body) =>

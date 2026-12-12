@@ -71,7 +71,7 @@ const TABLES: ReadonlyArray<readonly [string, string]> = [
   ["Capacity lines", "capacity-lines"],
   ["Circuit groups", "circuit-groups"],
   ["Circuits", "circuits"],
-  ["Carriers of circuits", "circuit-carriers"],
+  ["Segments of circuits", "circuit-carriers"],
   ["Cost lines of circuits", "circuit-costs"],
   ["Contacts of circuits", "circuit-contacts"],
   ["Devices of circuits", "circuit-devices"],

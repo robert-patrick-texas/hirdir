@@ -87,17 +87,22 @@ export function circuitsInGroup(groupHid: string): FilterNode {
   return { field: "groups.hid", op: "eq", value: groupHid };
 }
 
+/**
+ * What a circuit is known by, in a search and in the filter box of the grid of circuits:
+ * its name, its enterprise ID, and the ID any of its carriers gives it, the primary one's
+ * and those of its segments.
+ */
+export const CIRCUIT_WORDS: readonly string[] = [
+  "name",
+  "enterprise_circuit_id",
+  "carriers.carrier_circuit_id",
+];
+
 /** The circuits found by what was typed: a part of the name, the enterprise ID or a carrier's ID. */
 export function circuitSearch(typed: string): FilterNode | null {
   const value = typed.trim().slice(0, 200);
   if (value === "") return null;
-  return {
-    or: [
-      { field: "name", op: "contains", value },
-      { field: "enterprise_circuit_id", op: "contains", value },
-      { field: "carriers.carrier_circuit_id", op: "contains", value },
-    ],
-  };
+  return { or: CIRCUIT_WORDS.map((field) => ({ field, op: "contains", value })) };
 }
 
 /** A circuit as a search offers it, or a list names it: its name, and its enterprise ID. */

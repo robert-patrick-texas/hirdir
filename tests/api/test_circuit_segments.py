@@ -111,6 +111,14 @@ def test_one_carrier_has_the_last_mile_at_both_ends_and_a_twin_with_no_id_is_ref
     assert "side" in _refused(desk, circuit, local, "last_mile", 422, side="b")
 
 
+def test_a_blank_priority_of_a_segment_is_refused_and_not_passed_over(
+    desk: Desk, circuit: dict[str, Any], carriers: dict[str, str]
+) -> None:
+    segment = _segment(desk, circuit, carriers["local"], "last_mile", side="a")
+    assert "priority" in errors(_change(desk, segment, 422, priority=None))
+    assert _change(desk, segment, priority=4)["priority"] == 4
+
+
 def test_a_change_makes_no_twin_and_what_it_was_is_on_record(
     desk: Desk, circuit: dict[str, Any], carriers: dict[str, str]
 ) -> None:

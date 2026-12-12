@@ -477,7 +477,7 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
     "Capacity lines",
     "Circuit groups",
     "Circuits",
-    "Carriers of circuits",
+    "Segments of circuits",
     "Cost lines of circuits",
     "Contacts of circuits",
     "Devices of circuits",
