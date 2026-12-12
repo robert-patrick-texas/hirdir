@@ -709,6 +709,9 @@ class Entity:
     # still told as changed where a row changes it: the status of an item's registration
     # with the system a file was read from (P-248).
     told: ClassVar[tuple[str, ...]] = ()
+    # What the rows of a bulk edit alone may hold beside the columns: no file has it, and
+    # no export writes it (P-349).
+    in_bulk: ClassVar[Mapping[str, Column]] = {}
     # A row whose HID no record of the table has is matched by its key where a record has
     # it, and makes its record with the HID only where none has: a list that every
     # inventory starts with, each with HIDs of its own, so that a file of another
@@ -2254,6 +2257,11 @@ class Items(Reported):
     }
     by_the_clock = frozenset({"observed_at", "host_observed_at"})
     restated = frozenset({"mgmt_address"})
+    told = ("registration", "registrations")
+    # The external systems whose boxes a bulk edit ticks and clears, by their HIDs.
+    in_bulk: ClassVar[Mapping[str, Column]] = {
+        name: Column(name, "list", limit=36) for name in ("register_with", "unregister_from")
+    }
     renamed: ClassVar[Mapping[str, str]] = {
         "catalog_entry_hid": "pid",
         "owner_hid": "owner",
@@ -2929,7 +2937,22 @@ class Items(Reported):
             )
         _management(run, "item_hid", record.hid, values)
         self._registered(run, record, values)
+        self._boxes(run, record, values)
         return record
+
+    @staticmethod
+    def _boxes(run: Run, record: Item, values: Mapping[str, Any]) -> None:
+        """Tick and clear the boxes a bulk edit asks for (P-349), on the item as the rest
+        of its row leaves it. A row where a system shows no box is rejected, with why."""
+        for hid in values.get("register_with") or ():
+            system = systems.get_system(run.db, hid)
+            try:
+                systems.tick(run.db, run.context, system, "item_hid", record)
+            except Invalid as refused:
+                why = "; ".join(refused.fields.values())
+                raise Invalid(str(refused), {"register_with": f"{system.name}: {why}"}) from None
+        for hid in values.get("unregister_from") or ():
+            systems.clear(run.db, run.context, hid, "item_hid", record.hid)
 
     # --- read back a batch at a time (P-324) ---
 
@@ -3056,7 +3079,17 @@ class Items(Reported):
 
     def read_for(self, run: Run, found: list[Any]) -> list[dict[str, Any]]:
         # As a row is compared: what a row sets, and none of what is in force (P-324).
-        return self._with_registrations(run, found, self.read(run.db, found, compared=True))
+        rows = self._with_registrations(run, found, self.read(run.db, found, compared=True))
+        if run.context.via != "import":
+            # What a bulk edit may tick and clear: the systems it is registered with.
+            held_by = systems.of_holders(run.db, "item_hid", [item.hid for item in found])
+            for item, row in zip(found, rows, strict=True):
+                row["registrations"] = [
+                    system.name
+                    for registration, system in held_by[item.hid]
+                    if registration.status != systems.REMOVED
+                ]
+        return rows
 
     def read(
         self, db: Session, found: list[Any], own: bool = True, compared: bool = False

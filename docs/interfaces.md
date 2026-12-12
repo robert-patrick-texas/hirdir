@@ -38,7 +38,7 @@ and CLI's types are generated from it.
 | Accounts (Admin) | `/users`, `/user-groups`, `/role-grants`, `/users/{hid}/access-code`, `/users/{hid}/service-tokens` |
 | Catalog | `/vendors`, `/catalog-entries`, `GET /vendors/{hid}/portfolio`; `GET` and `POST /vendors/{hid}/contacts`, `PATCH` and `DELETE /vendors/{hid}/contacts/{link_hid}` |
 | Items | `/items`, `GET /items/{hid}/children`, `GET /items/{hid}/hosted`, `GET /items/{hid}/history`, `GET /items/{hid}/resolution`, `POST /items/{hid}/transition`, `POST /items/{hid}/replace`, `POST /items/{hid}/make-stack`; `POST /items/retire` and, for an Admin, `POST /items/delete`, of several at once; for an Admin, `POST /item-replacements/{hid}/remove` |
-| Groups | `/device-groups`, `POST /device-groups/{hid}/retire`, `GET /device-groups/{hid}/hosted`, `GET /device-groups/{hid}/resolution`, `GET` and `POST /device-groups/{hid}/members`, `PATCH /device-groups/{hid}/members/{member_hid}`; `POST /device-groups/retire` and, for an Admin, `POST /device-groups/delete`, of several at once |
+| Groups | `/device-groups`, `POST /device-groups/{hid}/retire`, `GET /device-groups/{hid}/hosted`, `GET /device-groups/{hid}/resolution`, `GET` and `POST /device-groups/{hid}/members`, `PATCH /device-groups/{hid}/members/{member_hid}`; `POST /device-groups/retire` and, for an Admin, `POST /device-groups/delete`, of several at once; `POST /device-groups/registrations`, the boxes of external systems ticked and cleared on several (P-349) |
 | Addresses | `/networks`, `/addresses` |
 | Geography | `/regions`, `/sites`, `/locations`, each with `POST .../{hid}/retire`; `GET /geography/tree`; `GET /regions/{hid}/effective`, `GET /sites/{hid}/effective`, `GET /locations/{hid}/effective`; `GET /regions/{hid}/opening`, `GET /sites/{hid}/opening`, `GET /locations/{hid}/opening`; `GET /countries` and `GET /states`, and for an Admin `POST`, and `PATCH` and `DELETE /{hid}`, of each; `GET /places/unlisted-addresses` (P-321) |
 | People | `/contacts`, `POST /contacts/{hid}/retire`, `GET /contacts/{hid}/uses`, `/operators`, `GET /operators/{hid}/assignments`, `POST /operators/{hid}/retire`, `/contact-assignments`, `/owners`, `GET` and `POST /owners/{hid}/members`, `PATCH` and `DELETE /owners/{hid}/members/{member_hid}` |
@@ -1286,6 +1286,14 @@ that show on the record, by name (P-341, P-349). Every role reads it.
   record: the system shows on its kind, and the record is not retired. It is false for an
   item or a group in a registered system, whose ID is on its `registration`.
 - **`external_id`** is the ID entered for the record, with what it is changed by.
+- **`box`** is true where a person may register the record with the system: a registered
+  system that is not retired, on an item or a device group that it takes. Where it is false
+  for such a system, `no_box` says why (P-349): `reason`, a `message` for a person to read,
+  and `group`, the stack or the cluster that the system takes in place of its member, else
+  `null`. The reason is `minor_item`, `member`, `not_a_device`, `other_vendor`, where the
+  system is a vendor's and the record is not of that vendor, or `retired`, of the record or
+  of the system. For every other system `no_box` is `null`. The same words answer `POST
+  /registrations` where there is no box.
 
 `/external-ids` holds the IDs themselves. `POST` takes `system_hid`, `record_type`,
 `record_hid` and `external_id`, `PATCH /external-ids/{hid}` the `row_version` and another
@@ -1635,7 +1643,13 @@ for an item that has neither; the list of catalog entries has `do_not_renew` too
 `registration.system` finds an item by
 the name of an external system that knows it, by a registration of its own or of a
 stack or a cluster it is a member of, and on the list of device groups a group by its
-own. On the lists of contracts and of agreements, `number`, `starts_on`, `ends_on`,
+own, one that is `removed` not counting. `registration.status` finds either by the status
+of a registration, `removed` among them. Where one AND joins the two, one registration
+meets both (P-350): `registration.system:eq:NetWatch registration.status:eq:pending` finds
+what waits for NetWatch, and not what NetWatch has and another system does not yet. Two
+conditions on the system are two registrations, each with the status that is named.
+Conditions that all say `ne`, and `empty:true`, ask it of every registration, as each does
+by itself. On the lists of contracts and of agreements, `number`, `starts_on`, `ends_on`,
 `annual_cost`, `purchase_reference` and `status` are those of the term in force,
 `next_number` and `next_starts_on` those of a term that is still to begin, and
 `lapsed` is true where the period has ended and the status still says active. The lists of device groups and
@@ -1967,7 +1981,7 @@ its side, its role and its contact. For items, the order on the data model page.
 | Contracts and coverage | `contract` in a file of coverage is the number of a contract, and `vendor` beside it says which where two vendors use one number. A row covers one item, named as any column names an item. A row with no dates takes the contract's. An import does not remove a coverage: it is ended by a row that gives it `ends_on`. Under one contract an item has one coverage at most with no start of its own, so a row with no `starts_on` is that one; a row that finds one which has ended, and gives it nothing new, says so in its notes, since covering the item again takes a row with the day the new coverage starts. A file of contracts or of agreements holds the record as it is stored: the present term in `number`, `starts_on` and the rest, and a term that is still to begin in the `next_` columns |
 | Purchases | `request` of a line is the reference of its request, and `line` its number there: left out, a new line takes the next. `part_number` and `description` are kept as procurement gave them. A row is matched to a model by its part number, `pid` where the row gives one and `part_number` where it does not, against the PIDs of the catalog, then against their aliases, and then against both without the `=` that ends the part number of a spare, on either side: `PWR-C1-715WAC-P=` finds `PWR-C1-715WAC-P`. Case and surrounding space never count. It is matched among the models of `vendor` where the row names one, and among all models where it does not. One model that answers is the line's. None, a vendor there is not, or two models or more, such as one PID of two vendors, leave a new line not tracked, and its notes in the preview say why, naming the models where there are several. A file of lines makes no vendor and no catalog entry. A row whose part number answers to no one model leaves a line the model it has, and a row that names `pid` and no part number gives a line that it cannot match that PID as its part number. A row that would give a line on which items have arrived another model is rejected: that is corrected by hand, where what becomes of the items is said. A line has a model or a part number, and a row that leaves it neither is rejected. `purchase_line` on an item names the line it arrived on, as `RITM0012345/2`, or by the HID of the line. A file of items with that column is how the serial numbers of a delivery are loaded: each new item is in whatever state its row says, and counts as received on its line. A row that would put more items on a line than its quantity is rejected, and so is one for a line of a request that is a draft or cancelled. A row with no `vendor` and `pid` that names a line takes the line's model, and one that names another model than its line's is rejected. What was received as a count is named for its line, `RITM0012345/2-003`, and a file that names it so gives it its serial number |
 | External systems | A column that names a system, as `system` of a registration does, takes its HID, its name or its short name. `shows_on` holds the kinds of record joined with `;`. `vendor` is a vendor there is. A row that gives a new system no `short_name` has one worked out from its name; the rows that give one are worked first, so that none of theirs is taken. A row that gives `identifies` another value than the system has, or than its kind gives a new one, is an Admin's to apply |
-| Registrations | A row names a `system` and one of `item` and `group`. A registration is not removed by an import: a row gives it the status `removed` |
+| Registrations | A row names a `system` and one of `item` and `group`. The system is `registered`: a row with another is rejected on `system`, unless it gives the status `removed` (P-349). A row is not held to where the box shows. A registration is not removed by an import: a row gives it the status `removed` |
 | IDs in external systems | `record_type` of a row is `item`, `device_group`, `region`, `site`, `location`, `circuit`, `circuit_group` or `vendor`, and `record` names the record as a file names one of that kind: a place by its path, an item by its asset tag, serial number or name, a circuit by its enterprise circuit ID or name. An ID is not removed by an import. A row that makes an ID in a system that does not show on the kind is taken, and says in its notes that the ID is kept and not shown, so that the file of an inventory loads into another as it is; the API refuses it |
 | Links | `links` of a region, a site, a location and a catalog entry holds the links of the record in their order, each written `text <url>`, or `<url>` where it has no text, and joined with `;`: `Data sheet <https://www.example.com/c9300.pdf>; <https://www.example.com/c9300-install.html>`. The text of a link runs to its `<`, so it may hold a `;`, and each link ends with its `>`. A JSON file holds the same text. The cell is the whole list: a row that names it changes the links whole, and `!clear` leaves the record none. An export writes them so, and a file carries them out and back unchanged. A link that is not written so, or whose address is not a web address, rejects the row, naming the link |
 | Capacity lines | `effect` is `add`, as it is when left blank, or `multiply`. `applies_to` of a line that multiplies names the staff lines it works on, each by its name, joined with `;`: a line whose name holds a `;` cannot be named there, and is named on its own page or through the API instead. A line that multiplies leaves `quantity` and `units_each` blank, and is worked after the lines of the same file it may apply to, wherever it stands |
@@ -2112,7 +2126,8 @@ nothing, and lists none. A bulk edit makes no item, so its `items` are none, and
 
 `POST /items/bulk-update` takes the rows, as a filter or as a list of at most 10,000
 HIDs, and the change: `set`, which names columns of an import and their new values,
-with `null` to clear one, and `add_tags` and `remove_tags`. The fields that tell one
+with `null` to clear one, and `add_tags` and `remove_tags`, and `register_with` and
+`unregister_from`, the external systems whose box is ticked and cleared. The fields that tell one
 item from another cannot be set on more than one item at once: `serial_number`,
 `asset_tag`, `mac_address`, `name`, `hostname`, `fqdn` and `mgmt_address`. `location`
 and `owner` are set on many at once like any other column. A change that names a single
@@ -2131,12 +2146,49 @@ cannot be made is refused at once, with nothing stored. The tags it adds and tak
 are put to each item's tags as they stand when it is previewed, in the request or in
 the background, so that a tag somebody put on or took off while it waited is left as
 they left it, and the preview shows the item's tags as they are then.
+
+`register_with` and `unregister_from` each name at most 100 external systems by their HIDs
+(P-349). A system that is not there, one to register with that is retired or is not
+`registered`, and one named in both are refused at once, a `422` on the field. An item
+that has no registration with the system, or one that has ended, becomes `pending`; one
+that is registered already is left as it is, whatever its status. A row where a system
+shows no box is rejected, on `register_with`, with why: a minor item, a member of a stack.
+Clearing is never rejected. A row says what it changes as `registrations`, the names of
+the systems the item is registered with, before and after.
 `POST /items/bulk-update/{hid}/apply` applies it under the same rules: in the
 background, 50 items at a time, once, by anybody who holds the Inventory role, with
 `202` at once and the job, which `GET /imports/{hid}` follows. An item that has been changed since the preview is left as it is, and its row
 is `stale`. A second person who bulk-edits rows that the first has just changed is told
 which, and nothing of their change overwrites the first; the items nobody changed are
 changed.
+
+### Registering several device groups
+
+`POST /device-groups/registrations` ticks and clears the boxes of external systems on
+several device groups in one request, with no preview (P-349):
+
+```json
+{ "groups": [ { "hid": "0193a1f4-..." }, { "hid": "0193a1f5-..." } ],
+  "register_with": [ "0193a200-..." ], "unregister_from": [] }
+```
+
+It takes up to 1,000 groups, and needs the Inventory role. Each group goes by itself, as
+`POST /device-groups/retire` retires each: one that is refused leaves the others as they
+went. The answer, a `200`, names every group:
+
+```json
+{ "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core" } ],
+  "already": [ { "hid": "0193a1f5-...", "label": "site3-sw-core" } ],
+  "refused": [ { "hid": "0193a1f6-...", "label": "site2-gateways",
+                 "detail": "a custom group is no device of its own: register its members" } ],
+  "missing": [] }
+```
+
+`changed` are the groups it registered with a system or took from one, `already` those
+that stood so before it, `refused` those that a system shows no box on, or that are
+retired, each with why and with nothing of it changed, and `missing` each HID that names
+no group. The systems are checked as a bulk edit checks them. Each registration
+that is made or changed has an audit event of its own.
 
 ### Fixing a wrong import
 
@@ -2203,7 +2255,9 @@ page says the rules, and this says how a file carries them.
 
 - **`system`**, on `POST /imports/preview` beside `entity` and `mode`, names the external
   system the file was read from, by its HID or its name; one that is not there, or is
-  retired, is refused, a `422` on `system`. Only a file of `items` and one of
+  retired, is refused, a `422` on `system`, and so is one that is not `registered` where
+  the file registers what it names, by an `external_id` in a row or by `complete` (P-349).
+  Only a file of `items` and one of
   `device_groups` take it, and what is said here of an item is so of a group. The job
   answers `system_hid`, `system`, as a registration names it, `complete` and
   `not_reported`.
@@ -3492,6 +3546,8 @@ hirdir purchases receive RITM0012345/1 --serial FCW0000X101 --serial FCW0000X102
 hirdir purchases receive RITM0012345/1 --count 4 # arrived, with nothing to know them by yet
 hirdir systems list                              # the external systems
 hirdir registrations list --filter 'system.name:eq:NetWatch'
+hirdir items set site2-sw-01 --register NetWatch   # ask NetWatch to take it
+hirdir items set --filter 'catalog.type:eq:switch' --register NetWatch --unregister 'Config Vault' --apply
 hirdir external-ids list --filter 'record_type:eq:site'   # the IDs entered for records
 hirdir capacity list                             # the lines of supply and of other work
 hirdir capacity record --note 'a contractor started'   # this week's balance, recorded again now
@@ -3560,6 +3616,7 @@ refused leaves the others as they went.
 | A purchase | `hirdir purchases show` takes the HID or the reference of a request, and prints each line with its model, or as not tracked, and the part number procurement gave it. `hirdir purchases receive LINE` takes a line as `RITM0012345/2` and one `--serial`, `--asset-tag` or `--name` for each item that arrived, and `--count` for those that nothing is known of yet, with `--location` and `--on` for where and when |
 | A vendor | `hirdir vendors portfolio VENDOR` prints the totals, the kinds and the models. With `--format csv` or `json` and `--output` it writes the items of the vendor, one row each, with their coverage |
 | A value | `field=value` sets, `field=` clears. A field is named as a column of an import |
+| The box of a system | `hirdir items set ITEM --register SYSTEM` asks an external system to take the item, and `--unregister SYSTEM` takes the item from it, each by the system's name or HID and as often as needed; with `--filter` or `--all` and `--apply` they do so for many (P-349) |
 | The external systems of a record | `show` of an item, a group, a place and a circuit prints a line `system` for each external system that has the record, with the status of its registration and its ID there, and a line `link` for each link into one (P-341). A system that has nothing of the record, and no link to it, is left out. With `--format json` the answer of `GET /{kind}/{hid}/systems` is in `systems`. `hirdir external-ids list` lists the IDs entered for records; they are entered on a record's page, through the API or by a file |
 | A circuit | `hirdir circuits show` takes the HID, the enterprise circuit ID or a name that one circuit alone has, and prints the circuit with its sides and their site contacts, each with the level it came from, its primary carrier and its segments, each with its role, its side and the ID its carrier gives it, the account team and the support desk in force, marked `(vendor)` where they are the carrier's, its devices with the interface it lands on at each, its cost lines with the monthly and annual totals, and its groups, the network its Z side names marked `(Z side)`; the dates of each side, the Z side's in force marked `(A side)` where they are the A side's. `hirdir circuits set CIRCUIT field=value` changes the fields of one circuit, each named as a column of its file names it (`carrier`, `owner`, `a_location`, `z_group`, `z_activated_on`), as a change on its page does: a value given is the circuit's own, also one that is the default it has or a Z side's date the same as the A side's, and its groups are changed with `hirdir circuit-groups`. `hirdir circuits retire` retires it. `hirdir circuits add-contact CIRCUIT CONTACT --role ROLE`, with `--side a` or `--side z` for a site contact, names a contact, and `remove-contact` removes one; `hirdir vendors add-contact` and `remove-contact` do the same for a carrier. Segments, cost lines and devices are given by a file or on the circuit's page |
 | Circuit groups | `hirdir circuit-groups list` and `show GROUP`, by HID or name, the group with its kind, a network's carrier, and its circuits and their cost, each circuit whose Z side names it marked `z_side`; `hirdir circuit-groups add GROUP CIRCUIT...` and `remove GROUP CIRCUIT...`, which change the group's memberships at once, with no preview, as members are added to a device group by one request: what changes is named on the command line. A circuit that is in a network by its Z side alone is not taken out by `remove`, which says so and changes nothing: its Z side is changed with `hirdir circuits set` |

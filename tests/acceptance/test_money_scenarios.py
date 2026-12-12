@@ -297,8 +297,13 @@ def test_s33_a_stack_is_registered_and_its_members_are_not(money: Money) -> None
             ],
         },
     )
-    watch = money.post("/external-systems", {"name": "NetWatch", "kind": "monitoring"})
-    fabric = money.post("/external-systems", {"name": "Fabric Director", "kind": "sdn_controller"})
+    watch = money.post(
+        "/external-systems", {"name": "NetWatch", "kind": "monitoring", "integration": "registered"}
+    )
+    fabric = money.post(
+        "/external-systems",
+        {"name": "Fabric Director", "kind": "sdn_controller", "integration": "registered"},
+    )
     for system, key in ((watch, "node-4411"), (fabric, "site2-sw-stack1")):
         made = money.post(
             "/registrations",

@@ -11,7 +11,7 @@ from hirdir.api.idempotent import IdempotentRoute
 from hirdir.api.lists import DEFAULT_LIMIT, Limit, Listed, Offset
 from hirdir.api.schemas import Page, Problem
 from hirdir.db.models import Item
-from hirdir.domain import groups, hosting, removal, resolution
+from hirdir.domain import groups, hosting, removal, resolution, systems
 from hirdir.io import fields, tables
 
 router = APIRouter(prefix="/device-groups", tags=["Groups"], route_class=IdempotentRoute)
@@ -74,6 +74,24 @@ def retire_groups(body: r.RetireMany, _: Inventory, context: Audit, db: Db) -> r
     With `dry_run` nothing is changed, and the answer is the same."""
     done = removal.retire_many(db, context, removal.DEVICE_GROUP, body.hids, dry_run=body.dry_run)
     return shapes.retired_out(done)
+
+
+@router.post("/registrations")
+def register_groups(
+    body: r.RegisterGroups, _: Inventory, context: Audit, db: Db
+) -> r.GroupsRegistered:
+    """Tick and clear the boxes of external systems on several device groups, each as its
+    own page does, with an audit event for each registration (P-349). A group that a
+    system shows no box on, or that is retired, is refused with why, and leaves the others
+    as they went. One that stood so already is counted, not refused."""
+    done = systems.register_groups(
+        db,
+        context,
+        [group.hid for group in body.groups],
+        body.register_with,
+        body.unregister_from,
+    )
+    return shapes.registered_out(done)
 
 
 @router.post("/delete")

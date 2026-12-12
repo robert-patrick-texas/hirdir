@@ -1465,7 +1465,9 @@ def build(db: Session) -> None:
         for name in members:
             owners.add_member(db, SEED, its_owners[label].hid, {"contact_hid": people[name].hid})
     its_systems = {
-        name: systems.create_system(db, SEED, {"name": name, "kind": kind, "url": url})
+        name: systems.create_system(
+            db, SEED, {"name": name, "kind": kind, "integration": "registered", "url": url}
+        )
         for name, kind, url in EXTERNAL_SYSTEMS
     }
     its_agreements = {}

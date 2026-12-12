@@ -1488,12 +1488,12 @@ def export(
 @items.command("set")
 def set_(
     arguments: Annotated[
-        list[str],
+        list[str] | None,
         typer.Argument(
             help="An item, then field=value to set and field= to clear. With --filter or "
             "--all, the fields alone."
         ),
-    ],
+    ] = None,
     filter_: Filter = None,
     all_rows: Annotated[bool, typer.Option("--all", help="Every item.")] = False,
     add_tag: Annotated[
@@ -1501,6 +1501,20 @@ def set_(
     ] = None,
     remove_tag: Annotated[
         list[str] | None, typer.Option(help="A tag to take off. May be repeated.")
+    ] = None,
+    register: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="SYSTEM",
+            help="An external system to register with, by its name or HID: it is asked to "
+            "take the item. May be repeated.",
+        ),
+    ] = None,
+    unregister: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="SYSTEM", help="An external system to take the item from. May be repeated."
+        ),
     ] = None,
     apply: Annotated[
         bool, typer.Option("--apply", help="Apply a change to more than one item.")
@@ -1522,9 +1536,10 @@ def set_(
     """
     target = client.load_target(url, token)
     many = filter_ is not None or all_rows
-    named = [] if many else arguments[:1]
+    given = arguments or []
+    named = [] if many else given[:1]
     changes: dict[str, Any] = {}
-    for argument in arguments[len(named) :]:
+    for argument in given[len(named) :]:
         name, equals, value = argument.partition("=")
         if not equals or not name.strip():
             raise client.fail(f"{argument!r} is not field=value", 2)
@@ -1533,6 +1548,8 @@ def set_(
         "set": changes,
         "add_tags": add_tag or [],
         "remove_tags": remove_tag or [],
+        "register_with": [find_system(target, text)["hid"] for text in register or []],
+        "unregister_from": [find_system(target, text)["hid"] for text in unregister or []],
     }
     if many:
         body.update(
@@ -2219,6 +2236,13 @@ def _one_named(
     raise client.fail(
         f"more than one {what} answers to {text}: name the one meant by its HID",
         client.EXIT_INVALID,
+    )
+
+
+def find_system(target: Target, text: str) -> dict[str, Any]:
+    """Return the external system text names: by its HID, its name or its short name."""
+    return _one_named(
+        target, "/external-systems", "name", text, "external system", also="short_name"
     )
 
 

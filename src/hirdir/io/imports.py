@@ -187,7 +187,7 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
 def _typed(which: Entity, values: dict[str, Any]) -> dict[str, Any]:
     typed = {}
     for name, value in values.items():
-        column = which.column(name)
+        column = which.column(name) or which.in_bulk.get(name)
         assert column is not None  # noqa: S101 - reading the file checked every name
         typed[name] = cells.typed(column, value)
     return typed
@@ -841,6 +841,9 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
     found = systems.the_one(db, system, "system")
     if found.record_status == "retired":
         raise Invalid("the system is retired", {"system": f"{found.name} is retired"})
+    if complete or any(row.values.get("external_id") for row in parsed.rows):
+        # Such a file registers what it names, and any system may be named by another.
+        systems.refuse_unregistered(found, "system")
     return found.hid
 
 

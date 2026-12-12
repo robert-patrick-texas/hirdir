@@ -133,6 +133,7 @@ async function records(request: APIRequestContext, account: Account): Promise<vo
   made.hids[system] = await make(request, headers, "/external-systems", {
     name: system,
     kind: "other",
+    integration: "registered",
   });
   made.viewer = await createAccount(request, `e2e-${id}-viewer`, "viewer");
   made.done = true;
