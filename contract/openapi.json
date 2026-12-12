@@ -2643,6 +2643,17 @@
             "title": "Include Drafts",
             "type": "boolean"
           },
+          "register_with": {
+            "default": [],
+            "description": "The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why (P-349).",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Register With",
+            "type": "array"
+          },
           "remove_tags": {
             "default": [],
             "items": {
@@ -2659,6 +2670,17 @@
             "description": "Columns of an import and their new values. Null clears a field.",
             "title": "Set",
             "type": "object"
+          },
+          "unregister_from": {
+            "default": [],
+            "description": "The external systems whose box is cleared, by HID.",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Unregister From",
+            "type": "array"
           }
         },
         "title": "BulkUpdate",
@@ -16026,6 +16048,22 @@
         "title": "GroupReviewReason",
         "type": "object"
       },
+      "GroupToRegister": {
+        "additionalProperties": false,
+        "description": "A device group of a request that registers several.",
+        "properties": {
+          "hid": {
+            "maxLength": 36,
+            "title": "Hid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hid"
+        ],
+        "title": "GroupToRegister",
+        "type": "object"
+      },
       "GroupsBeneath": {
         "additionalProperties": false,
         "description": "The groups nested in a group that have the operator from it, at most 20 named.",
@@ -16052,6 +16090,51 @@
           "shown"
         ],
         "title": "GroupsBeneath",
+        "type": "object"
+      },
+      "GroupsRegistered": {
+        "additionalProperties": false,
+        "description": "What a request that registers several device groups did with each.",
+        "properties": {
+          "already": {
+            "description": "What stood so before it: not refused.",
+            "items": {
+              "$ref": "#/components/schemas/RecordLabel"
+            },
+            "title": "Already",
+            "type": "array"
+          },
+          "changed": {
+            "description": "What this request registered with a system, or took from one.",
+            "items": {
+              "$ref": "#/components/schemas/RecordLabel"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "missing": {
+            "description": "Each HID that names no device group.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "refused": {
+            "items": {
+              "$ref": "#/components/schemas/RegisterRefused"
+            },
+            "title": "Refused",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed",
+          "already",
+          "refused",
+          "missing"
+        ],
+        "title": "GroupsRegistered",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -24343,6 +24426,7 @@
               "minor_item",
               "member",
               "not_a_device",
+              "other_vendor",
               "retired"
             ],
             "title": "Reason",
@@ -30507,6 +30591,76 @@
           "row_version"
         ],
         "title": "RegionPatch",
+        "type": "object"
+      },
+      "RegisterGroups": {
+        "additionalProperties": false,
+        "description": "Device groups to register with external systems, or to take from them, at once.",
+        "properties": {
+          "groups": {
+            "description": "The groups a person ticked. One named twice counts once.",
+            "items": {
+              "$ref": "#/components/schemas/GroupToRegister"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Groups",
+            "type": "array"
+          },
+          "register_with": {
+            "default": [],
+            "description": "The systems whose box is ticked, by HID.",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Register With",
+            "type": "array"
+          },
+          "unregister_from": {
+            "default": [],
+            "description": "The systems whose box is cleared, by HID.",
+            "items": {
+              "maxLength": 36,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Unregister From",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "RegisterGroups",
+        "type": "object"
+      },
+      "RegisterRefused": {
+        "additionalProperties": false,
+        "description": "A device group that a system shows no box on: nothing of it is changed.",
+        "properties": {
+          "detail": {
+            "description": "Why.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "hid": {
+            "title": "Hid",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it is known by: an item by its name, host name, serial number or asset tag, the first it has, and a device group by its name.",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hid",
+          "label",
+          "detail"
+        ],
+        "title": "RegisterRefused",
         "type": "object"
       },
       "RegistrationCreate": {
@@ -43640,6 +43794,69 @@
         ]
       }
     },
+    "/api/v1/device-groups/registrations": {
+      "post": {
+        "description": "Tick and clear the boxes of external systems on several device groups, each as its\nown page does, with an audit event for each registration (P-349). A group that a\nsystem shows no box on, or that is retired, is refused with why, and leaves the others\nas they went. One that stood so already is counted, not refused.",
+        "operationId": "register_groups_api_v1_device_groups_registrations_post",
+        "parameters": [
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterGroups"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupsRegistered"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Groups",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
     "/api/v1/device-groups/retire": {
       "post": {
         "description": "Retire several device groups at once, each as its own retire route does, with an\naudit event each (P-228). One retired already is counted, not refused. A stack or a\ncluster that items run on is refused, with those items in `depends_on` (P-247).\nWith `dry_run` nothing is changed, and the answer is the same.",
@@ -51656,7 +51873,7 @@
         ]
       },
       "post": {
-        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.",
+        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.\n\nWith the status `pending` it is the box of the system ticked on the record. It is\nrefused with a system that is not `registered`, a `422` on `system_hid`, and where the\nsystem shows no box on the record, on `item_hid` or `group_hid`, which says why\n(P-349).",
         "operationId": "create_registration_api_v1_registrations_post",
         "parameters": [
           {
@@ -51794,7 +52011,7 @@
         ]
       },
       "patch": {
-        "description": "Change a registration. One that ends is given the status `removed`.",
+        "description": "Change a registration. One that ends is given the status `removed`, which is its\nbox cleared, and one that begins again `pending`, its box ticked: it is then not\nconfirmed yet, keeps its ID unless another has taken that, and is refused where a new\none is (P-349).",
         "operationId": "update_registration_api_v1_registrations__hid__patch",
         "parameters": [
           {

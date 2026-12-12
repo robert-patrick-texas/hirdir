@@ -88,7 +88,10 @@ def test_a_host_that_is_retired_or_has_left_the_teams_hands_is_gone(
 def test_an_item_a_system_reports_no_more_is_to_be_looked_at(lab: Lab, config: Config) -> None:
     make = lab.make
     vm = lab.vm(host_item_hid=lab.esx["hid"])
-    system = make.post("/external-systems", {"name": "Example vCenter", "kind": "monitoring"})
+    system = make.post(
+        "/external-systems",
+        {"name": "Example vCenter", "kind": "monitoring", "integration": "registered"},
+    )
     registration = make.post(
         "/registrations",
         {"system_hid": system["hid"], "item_hid": vm["hid"], "external_id": "vm-1001"},

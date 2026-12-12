@@ -25,7 +25,9 @@ def files(client: TestClient, inventory: dict[str, str]) -> Files:
 
 
 def _system(make: Maker, name: str = SYSTEM) -> dict[str, Any]:
-    return make.post("/external-systems", {"name": name, "kind": "other"})
+    return make.post(
+        "/external-systems", {"name": name, "kind": "other", "integration": "registered"}
+    )
 
 
 def _vm(make: Maker, name: str) -> dict[str, Any]:

@@ -3784,6 +3784,45 @@ class RegistrationPatch(Model):
     confirmed_at: datetime | None = None
 
 
+class GroupToRegister(Model):
+    """A device group of a request that registers several."""
+
+    hid: Hid
+
+
+class RegisterGroups(Model):
+    """Device groups to register with external systems, or to take from them, at once."""
+
+    groups: list[GroupToRegister] = Field(
+        min_length=1,
+        max_length=removal.MOST_AT_ONCE,
+        description="The groups a person ticked. One named twice counts once.",
+    )
+    register_with: list[Hid] = Field(
+        default=[], max_length=100, description="The systems whose box is ticked, by HID."
+    )
+    unregister_from: list[Hid] = Field(
+        default=[], max_length=100, description="The systems whose box is cleared, by HID."
+    )
+
+
+class RegisterRefused(RecordLabel):
+    """A device group that a system shows no box on: nothing of it is changed."""
+
+    detail: str = Field(description="Why.")
+
+
+class GroupsRegistered(Model):
+    """What a request that registers several device groups did with each."""
+
+    changed: list[RecordLabel] = Field(
+        description="What this request registered with a system, or took from one."
+    )
+    already: list[RecordLabel] = Field(description="What stood so before it: not refused.")
+    refused: list[RegisterRefused]
+    missing: list[str] = Field(description="Each HID that names no device group.")
+
+
 # --- IDs in external systems, and the systems of a record (P-341) --------------------
 
 ShownRecordType = Literal[
@@ -3854,7 +3893,7 @@ class SystemLink(Model):
 class NoBoxOut(Model):
     """Why a record has no box for a registered system."""
 
-    reason: Literal["minor_item", "member", "not_a_device", "retired"]
+    reason: Literal["minor_item", "member", "not_a_device", "other_vendor", "retired"]
     message: str
     group: DeviceGroupRef | None = Field(
         description="The stack or the cluster that the system takes in place of its member."
@@ -5470,6 +5509,17 @@ class BulkUpdate(Model):
     )
     add_tags: list[ShortText] = Field(default=[], max_length=100)
     remove_tags: list[ShortText] = Field(default=[], max_length=100)
+    register_with: list[Hid] = Field(
+        default=[],
+        max_length=100,
+        description="The external systems to register each item with, by HID: their box is "
+        "ticked, and a row where one shows no box is rejected, with why (P-349).",
+    )
+    unregister_from: list[Hid] = Field(
+        default=[],
+        max_length=100,
+        description="The external systems whose box is cleared, by HID.",
+    )
 
 
 # --- what an operator is on (P-177) ---------------------------------------------------

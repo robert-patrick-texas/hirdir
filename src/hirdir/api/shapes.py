@@ -53,6 +53,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import (
     addresses,
+    boxes,
     capacity,
     carrier_contacts,
     choices,
@@ -2284,6 +2285,19 @@ def registrations_out(db: Session, found: list[Registration]) -> list[shapes.Reg
     ]
 
 
+def registered_out(done: systems.Registering) -> shapes.GroupsRegistered:
+    """Return what a request that registers several device groups did with each."""
+    return shapes.GroupsRegistered(
+        changed=_labelled(done.changed),
+        already=_labelled(done.already),
+        refused=[
+            shapes.RegisterRefused(hid=hid, label=label, detail=detail)
+            for hid, label, detail in done.refused
+        ],
+        missing=done.missing,
+    )
+
+
 def external_ids_out(db: Session, found: list[ExternalId]) -> list[shapes.ExternalIdOut]:
     """Return IDs of records in external systems, each with its system and its record."""
     held = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
@@ -2320,7 +2334,7 @@ def record_systems_out(found: list[links_out.Shown]) -> shapes.RecordSystems:
     )
 
 
-def _no_box(why: systems.NoBox) -> shapes.NoBoxOut:
+def _no_box(why: boxes.NoBox) -> shapes.NoBoxOut:
     return shapes.NoBoxOut.model_validate(
         {
             "reason": why.reason,

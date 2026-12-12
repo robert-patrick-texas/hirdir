@@ -3828,6 +3828,43 @@ export interface paths {
       };
     };
   };
+  "/api/v1/device-groups/registrations": {
+    /**
+     * Tick and clear the boxes of external systems on several device groups, each as its
+     * own page does, with an audit event for each registration (P-349). A group that a
+     * system shows no box on, or that is retired, is refused with why, and leaves the others
+     * as they went. One that stood so already is counted, not refused.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path?: never;
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["RegisterGroups"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["GroupsRegistered"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/device-groups/retire": {
     /**
      * Retire several device groups at once, each as its own retire route does, with an
@@ -7740,6 +7777,11 @@ export interface paths {
      * A stack that the system knows as one device is registered as the stack: the
      * registration is then on the stack, and each of its members says what its stack is
      * registered with.
+     *
+     * With the status `pending` it is the box of the system ticked on the record. It is
+     * refused with a system that is not `registered`, a `422` on `system_hid`, and where the
+     * system shows no box on the record, on `item_hid` or `group_hid`, which says why
+     * (P-349).
      */
     post: {
       parameters: {
@@ -7823,7 +7865,12 @@ export interface paths {
         };
       };
     };
-    /** Change a registration. One that ends is given the status `removed`. */
+    /**
+     * Change a registration. One that ends is given the status `removed`, which is its
+     * box cleared, and one that begins again `pending`, its box ticked: it is then not
+     * confirmed yet, keeps its ID unless another has taken that, and is refused where a new
+     * one is (P-349).
+     */
     patch: {
       parameters: {
         query?: never;
@@ -10280,11 +10327,15 @@ export interface components {
       hids?: string[] | null;
       include_archived?: boolean;
       include_drafts?: boolean;
+      /** The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why (P-349). */
+      register_with?: string[];
       remove_tags?: string[];
       /** Columns of an import and their new values. Null clears a field. */
       set?: {
         [key: string]: unknown;
       };
+      /** The external systems whose box is cleared, by HID. */
+      unregister_from?: string[];
     };
     /** The supply of one category. */
     CapacityCategory: {
@@ -12366,11 +12417,25 @@ export interface components {
       /** `not_reported`: a system the group is registered with reports it no more; `members_differ`: the members that were seen of a stack are not those on record. */
       reason: "not_reported" | "members_differ";
     };
+    /** A device group of a request that registers several. */
+    GroupToRegister: {
+      hid: string;
+    };
     /** The groups nested in a group that have the operator from it, at most 20 named. */
     GroupsBeneath: {
       count: number;
       more: number;
       shown: components["schemas"]["GroupBeneath"][];
+    };
+    /** What a request that registers several device groups did with each. */
+    GroupsRegistered: {
+      /** What stood so before it: not refused. */
+      already: components["schemas"]["RecordLabel"][];
+      /** What this request registered with a system, or took from one. */
+      changed: components["schemas"]["RecordLabel"][];
+      /** Each HID that names no device group. */
+      missing: string[];
+      refused: components["schemas"]["RegisterRefused"][];
     };
     HTTPValidationError: {
       detail?: components["schemas"]["ValidationError"][];
@@ -13790,7 +13855,7 @@ export interface components {
       /** The stack or the cluster that the system takes in place of its member. */
       group: components["schemas"]["DeviceGroupRef"] | null;
       message: string;
-      reason: "minor_item" | "member" | "not_a_device" | "retired";
+      reason: "minor_item" | "member" | "not_a_device" | "other_vendor" | "retired";
     };
     /** The items of one model that are not to be renewed and that no contract covers. */
     NotRenewedModel: {
@@ -14861,6 +14926,23 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight?: string | null;
       tags?: string[] | null;
+    };
+    /** Device groups to register with external systems, or to take from them, at once. */
+    RegisterGroups: {
+      /** The groups a person ticked. One named twice counts once. */
+      groups: components["schemas"]["GroupToRegister"][];
+      /** The systems whose box is ticked, by HID. */
+      register_with?: string[];
+      /** The systems whose box is cleared, by HID. */
+      unregister_from?: string[];
+    };
+    /** A device group that a system shows no box on: nothing of it is changed. */
+    RegisterRefused: {
+      /** Why. */
+      detail: string;
+      hid: string;
+      /** What it is known by: an item by its name, host name, serial number or asset tag, the first it has, and a device group by its name. */
+      label: string;
     };
     /** A new registration: of one item, or of one device group. */
     RegistrationCreate: {

@@ -106,8 +106,15 @@ def create_registration(
     A stack that the system knows as one device is registered as the stack: the
     registration is then on the stack, and each of its members says what its stack is
     registered with.
+
+    With the status `pending` it is the box of the system ticked on the record. It is
+    refused with a system that is not `registered`, a `422` on `system_hid`, and where the
+    system shows no box on the record, on `item_hid` or `group_hid`, which says why
+    (P-349).
     """
-    made = systems.create_registration(db, context, body.model_dump(exclude_unset=True))
+    made = systems.create_registration(
+        db, context, body.model_dump(exclude_unset=True), by_hand=True
+    )
     return shapes.registrations_out(db, [made])[0]
 
 
@@ -121,8 +128,13 @@ def get_registration(hid: str, _: Viewer, db: Db) -> r.RegistrationOut:
 def update_registration(
     hid: str, body: r.RegistrationPatch, _: Inventory, context: Audit, db: Db
 ) -> r.RegistrationOut:
-    """Change a registration. One that ends is given the status `removed`."""
-    changed = systems.update_registration(db, context, hid, body.row_version, _changes(body))
+    """Change a registration. One that ends is given the status `removed`, which is its
+    box cleared, and one that begins again `pending`, its box ticked: it is then not
+    confirmed yet, keeps its ID unless another has taken that, and is refused where a new
+    one is (P-349)."""
+    changed = systems.update_registration(
+        db, context, hid, body.row_version, _changes(body), by_hand=True
+    )
     return shapes.registrations_out(db, [changed])[0]
 
 
