@@ -12,7 +12,7 @@ import { Time } from "../components/Time";
 import { formatTime, plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useLoad, useTitle } from "../lib/hooks";
-import { useChoices } from "../lib/lists";
+import { useChoices, useVendorOptions, withCurrent } from "../lib/lists";
 import {
   choiceFilterOptions,
   choiceLabel,
@@ -21,18 +21,28 @@ import {
   RECORD_STATUSES,
   SETTABLE_STATUSES,
 } from "../lib/options";
-import type { FieldSpec } from "../lib/patch";
+import type { FieldSpec, FormValues, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import {
   type ExternalSystem,
+  GENERAL,
+  IDENTIFIES,
+  INTEGRATIONS,
   leftOutHint,
+  linkHint,
+  REGISTERED,
   REGISTRATION_STATUSES,
   type Registration,
   registeredPath,
   registeredRecord,
+  registrationStatus,
+  SHOWS_ON,
   SYSTEM_KIND_LIST,
+  showsOnHint,
+  showsOnText,
   startingKind,
   systemPath,
+  withRegisteredKinds,
 } from "../lib/systems";
 import { oneLink, page } from "../lib/valueLinks";
 
@@ -61,6 +71,25 @@ const systemColumns = (choices: readonly Choice[] | undefined): GridColumn<Exter
     width: 190,
   },
   {
+    // 0.9.20: how far hirdir works with it (P-341).
+    id: "integration",
+    header: "Integration",
+    kind: "choice",
+    value: (system) => optionLabel(INTEGRATIONS, system.integration),
+    choices: INTEGRATIONS,
+    width: 130,
+  },
+  {
+    // The vendor whose system it is, as a carrier's portal.
+    id: "vendor.name",
+    header: "Vendor",
+    kind: "text",
+    column: "vendor",
+    value: (system) => system.vendor,
+    links: (system) => oneLink(system.vendor, page("vendor", system.vendor_hid)),
+    width: 180,
+  },
+  {
     // How many records are registered with it, those removed not counted.
     id: "registrations",
     header: "Registrations",
@@ -74,6 +103,25 @@ const systemColumns = (choices: readonly Choice[] | undefined): GridColumn<Exter
   },
   { id: "url", header: "URL", kind: "text", value: (system) => system.url, width: 280 },
   { id: "notes", header: "Notes", kind: "text", value: (system) => system.notes, width: 320 },
+  {
+    id: "short_name",
+    header: "Short name",
+    kind: "text",
+    value: (system) => system.short_name,
+    hide: true,
+    width: 160,
+  },
+  {
+    // The kinds of record it shows on: sorted by the first of them.
+    id: "shows_on",
+    header: "Shows on",
+    kind: "text",
+    field: null,
+    sortField: "shows_on",
+    value: (system) => showsOnText(system.shows_on),
+    hide: true,
+    width: 220,
+  },
   {
     id: "record_status",
     header: "Record status",
@@ -99,14 +147,31 @@ const systemColumns = (choices: readonly Choice[] | undefined): GridColumn<Exter
   },
 ];
 
+/** What a form holds of a field of text. */
+const held = (values: FormValues, name: string): string => {
+  const value = values[name];
+  return typeof value === "string" ? value : "";
+};
+const kindsTicked = (values: FormValues): string[] =>
+  Array.isArray(values.shows_on) ? values.shows_on : [];
+/** Whether the form is of a system that shows on records: a general one shows on none. */
+const shows = (values: FormValues) =>
+  held(values, "integration") !== "" && held(values, "integration") !== GENERAL;
+
 /**
  * The fields of a system. The kinds offered are the active values of the list, with
  * their labels; a system that holds one no longer offered is offered it too, marked as
  * inactive, so that a change of anything else keeps it. A new system may be given none.
+ *
+ * 0.9.20: how far hirdir works with it, and for a system that is more than general what it
+ * shows on, whose it is and the address of its links; for a registered one what it knows
+ * a thing by, which an Admin alone changes from what its kind gives (P-341, P-349).
  */
 function systemSpecs(
   choices: readonly Choice[] | undefined,
+  vendors: readonly Option[] | undefined,
   record: ExternalSystem | null,
+  admin: boolean,
 ): FieldSpec[] {
   const kind: FieldSpec = record
     ? {
@@ -123,6 +188,27 @@ function systemSpecs(
         options: choiceOptions(choices, SYSTEM_KIND_LIST),
         hint: leftOutHint(choices),
       };
+  const identifies: FieldSpec = {
+    name: "identifies",
+    label: "It knows an item by",
+    kind: "choice",
+    options: IDENTIFIES,
+    when: (values) => held(values, "integration") === REGISTERED,
+    ...(record
+      ? {}
+      : {
+          blank: "As its kind has it",
+          hint: "Left so: its hardware for a cloud service and an SDN controller, its name and address for any other.",
+        }),
+  };
+  // What another role may not change is shown to be read, and nothing of it is sent.
+  if (!admin) {
+    identifies.hint = undefined;
+    identifies.shownAs = (values) =>
+      held(values, "integration") === REGISTERED
+        ? `${record ? optionLabel(IDENTIFIES, record.identifies) : "As its kind has it"}. An Admin changes it.`
+        : undefined;
+  }
   return [
     {
       name: "name",
@@ -132,6 +218,15 @@ function systemSpecs(
       maxLength: 200,
       hint: "The installation's own name for it. Records are found by it: registration.system:eq:<name>",
     },
+    {
+      name: "short_name",
+      label: "Short name",
+      kind: "text",
+      maxLength: 40,
+      hint: record
+        ? "What a file written for it calls it: lower-case letters, digits and hyphens. A registered system has one."
+        : "What a file written for it calls it: lower-case letters, digits and hyphens. Left blank, it is made from the name.",
+    },
     kind,
     {
       name: "url",
@@ -140,14 +235,56 @@ function systemSpecs(
       maxLength: 2000,
       hint: "Where the system is reached.",
     },
+    {
+      name: "integration",
+      label: "Integration",
+      kind: "choice",
+      options: INTEGRATIONS,
+      fills: (value, before) => ({
+        shows_on: withRegisteredKinds(String(value), kindsTicked(before)),
+      }),
+    },
+    {
+      name: "shows_on",
+      label: "Shows on",
+      kind: "set",
+      options: SHOWS_ON,
+      when: shows,
+      hint: "The pages it shows on.",
+      hintFrom: (values) =>
+        showsOnHint(held(values, "integration"), held(values, "vendor_hid"), kindsTicked(values)),
+    },
+    {
+      name: "vendor_hid",
+      label: "Vendor",
+      kind: "choice",
+      blank: "No vendor's",
+      options: withCurrent(
+        vendors,
+        record?.vendor_hid ? { value: record.vendor_hid, label: record.vendor ?? "" } : null,
+      ),
+      when: shows,
+      hint: "Whose system it is, as a carrier's portal: it then shows on that vendor's records alone.",
+    },
+    {
+      name: "link_template",
+      label: "Link to a record",
+      kind: "text",
+      maxLength: 2000,
+      when: shows,
+      hint: "The address of a record's page there, as https://monitor.example.com/devices?hid={hid}. Left blank, each link leads to the URL.",
+      hintFrom: (values) => linkHint(kindsTicked(values)),
+    },
+    identifies,
     { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
     { name: "record_status", label: "Record status", kind: "choice", options: SETTABLE_STATUSES },
   ];
 }
 
 /**
- * External systems: the monitoring tools, SDN controllers, cloud services and the like
- * that items and device groups are registered with, each with how many records it knows.
+ * External systems: the monitoring tools, SDN controllers, cloud services, portals and the
+ * like that the team uses, each with how far hirdir works with it and how many records
+ * are registered with it.
  */
 export function Systems() {
   useTitle("External systems");
@@ -157,22 +294,27 @@ export function Systems() {
   const startFilter = params.get("filter");
   const [adding, setAdding] = useState(false);
   const choices = useChoices();
+  const vendors = useVendorOptions();
   const columns = useMemo(() => systemColumns(choices.data), [choices.data]);
 
   return (
     <>
       <h1>External systems</h1>
       <p>
-        The other systems that know the inventory: a monitoring tool, an SDN controller, a cloud
-        service. An item or a device group is registered with a system on its own page, and a stack
-        that a system knows as one device is registered as the stack.
+        The other systems the team uses: a monitoring tool, an SDN controller, a carrier's portal. A
+        general system is only named here. A linked one shows a link on the records it relates to. A
+        registered one is also asked to take an item or a device group, by a box on its page.
       </p>
-      <Problem error={choices.error} />
-      {adding && choices.data && (
+      <Problem error={choices.error ?? vendors.error} />
+      {adding && choices.data && vendors.data && (
         <CreateForm<Schemas["ExternalSystemCreate"], ExternalSystem>
           title="New external system"
-          specs={systemSpecs(choices.data, null)}
-          start={{ kind: startingKind(choices.data), record_status: "active" }}
+          specs={systemSpecs(choices.data, vendors.data, null, allows(user.role, "admin"))}
+          start={{
+            kind: startingKind(choices.data),
+            integration: GENERAL,
+            record_status: "active",
+          }}
           create={(body) => api.request("post", "/api/v1/external-systems", { body })}
           onCreated={(system) => navigate(systemPath(system.hid))}
           onCancel={() => setAdding(false)}
@@ -243,7 +385,7 @@ const REGISTRATION_COLUMNS: GridColumn<Registration>[] = [
   },
   {
     id: "external_id",
-    header: "Its key there",
+    header: "Its ID there",
     kind: "text",
     value: (registration) => registration.external_id,
     mono: true,
@@ -254,6 +396,7 @@ const REGISTRATION_COLUMNS: GridColumn<Registration>[] = [
     header: "Status",
     kind: "choice",
     value: (registration) => optionLabel(REGISTRATION_STATUSES, registration.status),
+    hint: (registration) => registrationStatus(registration.status, registration.system.name),
     choices: REGISTRATION_STATUSES,
     width: 130,
   },
@@ -291,9 +434,12 @@ export function SystemDetail() {
     api.request("get", "/api/v1/external-systems/{hid}", { path: { hid }, signal }),
   );
   const choices = useChoices();
+  const vendors = useVendorOptions();
   const [done, setDone] = useState("");
   const record = system.data;
   useTitle(record ? record.name : "External system");
+  // Records are registered with a registered system alone (P-349).
+  const registers = record?.integration === REGISTERED;
   // 0.9.3: the kind by its label in the list, which a site may have changed (P-170).
   const kind = record ? choiceLabel(choices.data, SYSTEM_KIND_LIST, record.kind) : "";
 
@@ -318,7 +464,7 @@ export function SystemDetail() {
           <span className="badge">{optionLabel(RECORD_STATUSES, record.record_status)}</span>
         )}
       </h1>
-      <Problem error={system.error ?? choices.error} />
+      <Problem error={system.error ?? choices.error ?? vendors.error} />
       <Notice text={done} />
       {system.loading && !record && <p role="status">Loading…</p>}
       {record && (
@@ -326,6 +472,8 @@ export function SystemDetail() {
           <dl className="facts" data-testid="system-facts">
             <dt>Name</dt>
             <dd>{record.name}</dd>
+            <dt>Short name</dt>
+            <dd>{record.short_name || <span className="muted">—</span>}</dd>
             <dt>Kind</dt>
             <dd data-testid="system-kind-fact">{kind}</dd>
             <dt>URL</dt>
@@ -338,15 +486,36 @@ export function SystemDetail() {
                 record.url || <span className="muted">—</span>
               )}
             </dd>
-            <dt>Registered with it</dt>
-            <dd data-testid="system-registrations">
-              {plural(record.registrations, "record")}
-              <span className="muted"> · registrations that are removed are not counted: </span>
-              <Link to={registeredPath("items", record.name)}>the items</Link>
-              <span className="muted"> and </span>
-              <Link to={registeredPath("groups", record.name)}>the device groups</Link>
-              <span className="muted"> in their grids</span>
+            <dt>Integration</dt>
+            <dd data-testid="system-integration">
+              {optionLabel(INTEGRATIONS, record.integration)}
+              <span className="muted">
+                {" · "}
+                {INTEGRATIONS.find((one) => one.value === record.integration)?.note}
+              </span>
             </dd>
+            {record.integration !== GENERAL && <ShownFacts system={record} />}
+            {registers && (
+              <>
+                <dt>It knows an item by</dt>
+                <dd data-testid="system-identifies">
+                  {optionLabel(IDENTIFIES, record.identifies)}
+                  <span className="muted">
+                    {" · "}
+                    {IDENTIFIES.find((one) => one.value === record.identifies)?.note}
+                  </span>
+                </dd>
+                <dt>Registered with it</dt>
+                <dd data-testid="system-registrations">
+                  {plural(record.registrations, "record")}
+                  <span className="muted"> · registrations that are removed are not counted: </span>
+                  <Link to={registeredPath("items", record.name)}>the items</Link>
+                  <span className="muted"> and </span>
+                  <Link to={registeredPath("groups", record.name)}>the device groups</Link>
+                  <span className="muted"> in their grids</span>
+                </dd>
+              </>
+            )}
             <dt>Notes</dt>
             <dd>{record.notes || <span className="muted">—</span>}</dd>
             <dt>Record status</dt>
@@ -358,13 +527,15 @@ export function SystemDetail() {
             <dt>HID</dt>
             <dd className="mono">{record.hid}</dd>
           </dl>
-          <SystemRegistrations system={record} mayEdit={mayEdit} onChanged={changed} />
-          {mayEdit && record.record_status !== "retired" && choices.data && (
+          {registers && (
+            <SystemRegistrations system={record} mayEdit={mayEdit} onChanged={changed} />
+          )}
+          {mayEdit && record.record_status !== "retired" && choices.data && vendors.data && (
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<ExternalSystem, Schemas["ExternalSystemPatch"]>
                 key={`${record.hid} ${record.row_version}`}
-                specs={systemSpecs(choices.data, record)}
+                specs={systemSpecs(choices.data, vendors.data, record, allows(user.role, "admin"))}
                 record={record}
                 save={(body) =>
                   api.request("patch", "/api/v1/external-systems/{hid}", {
@@ -407,6 +578,30 @@ export function SystemDetail() {
   );
 }
 
+/** Of a system that shows on records: on which, whose it is, and what its links lead to. */
+function ShownFacts({ system }: { system: ExternalSystem }) {
+  return (
+    <>
+      <dt>Shows on</dt>
+      <dd data-testid="system-shows-on">
+        {showsOnText(system.shows_on) || <span className="muted">Nothing yet</span>}
+      </dd>
+      <dt>Vendor</dt>
+      <dd>
+        {system.vendor_hid ? (
+          <Link to={`/vendors/${encodeURIComponent(system.vendor_hid)}`}>{system.vendor}</Link>
+        ) : (
+          <span className="muted">—</span>
+        )}
+      </dd>
+      <dt>Link to a record</dt>
+      <dd className={system.link_template ? "mono link-template" : undefined}>
+        {system.link_template || <span className="muted">The URL</span>}
+      </dd>
+    </>
+  );
+}
+
 interface SystemRegistrationsProps {
   system: ExternalSystem;
   mayEdit: boolean;
@@ -430,7 +625,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
       <h2 id="system-registrations">Registrations</h2>
       <p>
         The items and the device groups registered with {system.name}, those removed among them. A
-        record is registered with a system from its own page, under Registered with.
+        person registers a record on its own page, by the box of the system under External systems.
       </p>
       {mayEdit && editing && (
         <ChangeRegistration

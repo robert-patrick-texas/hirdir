@@ -170,6 +170,12 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${countText(count)} ${count === 1 ? one : many}`;
 }
 
+/** Words joined as a list is said: "a, b and c". */
+export function listed(words: readonly string[]): string {
+  if (words.length <= 1) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
 /** A MAC address as people write it: twelve stored hex digits as `00:00:5e:00:53:02`. */
 export function formatMac(digits: string | null | undefined): string {
   if (!digits) return "";

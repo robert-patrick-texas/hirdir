@@ -1,0 +1,318 @@
+// 0.9.20: the external systems that show on a record (P-341): a link into each, filled from
+// the record by the server, and the record's ID there, which a person enters where hirdir
+// knows it from nowhere else, as the ID a building system gives a building. A place, a
+// circuit, a carrier network and a vendor have the section for themselves; an item and a
+// device group have its table beneath what they are registered with (Registrations.tsx).
+// Where no system shows, nothing is shown.
+
+import { type FormEvent, Fragment, useState } from "react";
+import { Link } from "react-router";
+import { api } from "../api";
+import { useAction } from "../lib/hooks";
+import { isWebAddress } from "../lib/links";
+import { useSystemsOf } from "../lib/lists";
+import { fieldErrors } from "../lib/problems";
+import { linked, RECORD_TYPE, type RecordSystem, type SystemsOf, systemPath } from "../lib/systems";
+import { ConfirmButton } from "./ConfirmButton";
+import { TextField } from "./Field";
+import { Notice, Problem } from "./Problem";
+import { FormRow, useOpeners } from "./RowForm";
+
+interface SystemLinksProps {
+  links: RecordSystem["links"];
+  /** What the record is called, and the system, for a screen reader. */
+  whose: string;
+  system: string;
+  /** What to say where there is none. */
+  none: string;
+}
+
+/** The links of a record into one system, each opening in a new tab. */
+export function SystemLinks({ links, whose, system, none }: SystemLinksProps) {
+  if (links.length === 0) return <span className="muted">{none}</span>;
+  return (
+    <ul className="system-links">
+      {links.map(({ url, label }) => (
+        <li key={url}>
+          {isWebAddress(url) ? (
+            <a href={url} target="_blank" rel="noopener noreferrer">
+              {label ?? `Open in ${system}`}
+              <span className="visually-hidden">
+                {label ? ` in ${system} for ${whose}` : ` for ${whose}`}
+              </span>
+            </a>
+          ) : (
+            <span>{url}</span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface InOtherSystemsProps {
+  /** The kind of the record, as the address of its list names it. */
+  kind: SystemsOf;
+  hid: string;
+  /** What the record is called. */
+  whose: string;
+  /** Whether the reader may enter an ID. The server checks every change again. */
+  mayEdit: boolean;
+  /** The level of the section's heading among those of the page. */
+  level?: 2 | 3;
+}
+
+/** The section of a place, a circuit, a circuit group or a vendor. */
+export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOtherSystemsProps) {
+  const found = useSystemsOf(kind, hid);
+  const [done, setDone] = useState("");
+  const rows = linked(found.data ?? [], mayEdit);
+  if (rows.length === 0 && !found.error) return null;
+  const Heading = level === 2 ? "h2" : "h3";
+  return (
+    <section aria-labelledby="external-systems" data-testid="in-other-systems">
+      <Heading id="external-systems">External systems</Heading>
+      <Problem error={found.error} />
+      <Notice text={done} />
+      <LinkedSystems
+        kind={kind}
+        hid={hid}
+        whose={whose}
+        rows={rows}
+        found={found}
+        mayEdit={mayEdit}
+        onChanged={(text) => {
+          setDone(text);
+          found.reload();
+        }}
+        onReload={found.reload}
+      />
+    </section>
+  );
+}
+
+interface LinkedSystemsProps {
+  kind: SystemsOf;
+  hid: string;
+  whose: string;
+  /** The systems to list, as `linked` finds them. */
+  rows: readonly RecordSystem[];
+  /** What they were read as: the keyboard goes back to a button once they are read again. */
+  found: { loading: boolean; data: unknown };
+  mayEdit: boolean;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+}
+
+/** The systems a record shows a link into, each with the record's ID there. */
+export function LinkedSystems(props: LinkedSystemsProps) {
+  const { kind, hid, whose, rows, found, mayEdit, onChanged, onReload } = props;
+  const [editing, setEditing] = useState<string | null>(null);
+  const action = useAction();
+  const openers = useOpeners(found);
+  if (rows.length === 0) return null;
+  const changes = mayEdit && rows.some((row) => row.takes_external_id);
+
+  /** The ID was changed or removed: the keyboard goes back to the button of its row. */
+  function changed(system: string, text: string) {
+    setEditing(null);
+    openers.closed(system, true);
+    onChanged(text);
+  }
+
+  async function remove(row: RecordSystem) {
+    const held = row.external_id;
+    if (!held) return;
+    const result = await action.run(() =>
+      api.request("delete", "/api/v1/external-ids/{hid}", { path: { hid: held.hid } }),
+    );
+    if (result.ok) changed(row.system.hid, `The ID of ${whose} in ${row.system.name} was removed.`);
+  }
+
+  return (
+    <>
+      <Problem error={action.error} onReload={onReload} />
+      <div className="scroll">
+        <table className="linked-systems" data-testid="linked-systems">
+          <caption className="visually-hidden">
+            The external systems {whose} has a page in, by name
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">System</th>
+              <th scope="col">Link</th>
+              <th scope="col">Its ID there</th>
+              {changes && (
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const { system, external_id: held } = row;
+              return (
+                <Fragment key={system.hid}>
+                  <tr data-system={system.name}>
+                    <th scope="row">
+                      <Link to={systemPath(system.hid)}>{system.name}</Link>
+                    </th>
+                    <td>
+                      <SystemLinks
+                        links={row.links}
+                        whose={whose}
+                        system={system.name}
+                        none="No link yet"
+                      />
+                    </td>
+                    <td className="mono">
+                      {held ? held.external_id : <span className="muted">—</span>}
+                    </td>
+                    {changes && (
+                      <td className="row-actions">
+                        {row.takes_external_id && (
+                          <button
+                            type="button"
+                            ref={openers.opener(system.hid)}
+                            aria-label={`${held ? "Change" : "Add"} the ID of ${whose} in ${system.name}`}
+                            onClick={() => {
+                              action.clear();
+                              openers.forget();
+                              setEditing((was) => (was === system.hid ? null : system.hid));
+                            }}
+                          >
+                            {held ? "Change" : "Add its ID"}
+                          </button>
+                        )}
+                        {row.takes_external_id && held && (
+                          <ConfirmButton
+                            label="Remove"
+                            hiddenLabel={`the ID of ${whose} in ${system.name}`}
+                            title={`Remove the ID of ${whose} in ${system.name}?`}
+                            confirmLabel="Remove the ID"
+                            onConfirm={() => remove(row)}
+                          >
+                            <p>
+                              The ID {held.external_id} is taken off the record, and a link made of
+                              it goes. The audit trail holds what it was.
+                            </p>
+                          </ConfirmButton>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                  {changes && editing === system.hid && (
+                    <FormRow of={system.name} columns={4}>
+                      <ExternalIdForm
+                        key={`${held?.hid} ${held?.row_version}`}
+                        kind={kind}
+                        hid={hid}
+                        whose={whose}
+                        row={row}
+                        onSaved={(text) => changed(system.hid, text)}
+                        onCancel={() => {
+                          setEditing(null);
+                          openers.closed(system.hid);
+                        }}
+                        onReload={onReload}
+                      />
+                    </FormRow>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+interface ExternalIdFormProps {
+  kind: SystemsOf;
+  hid: string;
+  whose: string;
+  row: RecordSystem;
+  onSaved: (text: string) => void;
+  onCancel: () => void;
+  onReload: () => void;
+}
+
+/** The ID of a record in one system, entered or changed. */
+function ExternalIdForm(props: ExternalIdFormProps) {
+  const { kind, hid, whose, row, onSaved, onCancel, onReload } = props;
+  const { system, external_id: held } = row;
+  const [typed, setTyped] = useState(held?.external_id ?? "");
+  const action = useAction();
+  const known = ["external_id"];
+  const refused = fieldErrors(action.error, known).shown;
+  const id = typed.trim();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = await action.run(() =>
+      held
+        ? api.request("patch", "/api/v1/external-ids/{hid}", {
+            path: { hid: held.hid },
+            body: { row_version: held.row_version, external_id: id },
+          })
+        : api.request("post", "/api/v1/external-ids", {
+            body: {
+              system_hid: system.hid,
+              record_type: RECORD_TYPE[kind],
+              record_hid: hid,
+              external_id: id,
+            },
+          }),
+    );
+    if (result.ok) onSaved(`${system.name} knows ${whose} as ${id}.`);
+  }
+
+  return (
+    <section className="panel" aria-labelledby="external-id" data-testid="external-id">
+      <h3 id="external-id">
+        The ID of {whose} in {system.name}
+      </h3>
+      <form onSubmit={submit} className="stack" noValidate>
+        <Problem
+          error={action.error}
+          shown={known}
+          labels={{ system_hid: "", record_type: "", record_hid: "" }}
+          onReload={onReload}
+          // Entered by someone else meanwhile: it is the ID, and not another record, that is
+          // in the way.
+          {...(action.error?.existing?.record_type === "external_id"
+            ? { existingLead: "Its ID there:" }
+            : {})}
+        />
+        <div className="fields">
+          <TextField
+            label="Its ID there"
+            name="external_id"
+            value={typed}
+            onChange={setTyped}
+            disabled={action.busy}
+            required
+            maxLength={200}
+            autoComplete="off"
+            error={refused.external_id}
+            hint={`What ${system.name} calls it.`}
+          />
+        </div>
+        <p className="actions">
+          <button
+            type="submit"
+            className="primary"
+            disabled={action.busy || id === "" || id === held?.external_id}
+          >
+            Save
+          </button>
+          <button type="button" onClick={onCancel} disabled={action.busy}>
+            Cancel
+          </button>
+        </p>
+      </form>
+    </section>
+  );
+}

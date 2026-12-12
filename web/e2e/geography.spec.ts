@@ -440,9 +440,9 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
   await expect(page.getByTestId("place")).toHaveAttribute("data-level", "location");
 
   // The six kinds of record that 0.5.0 brought, the nine that 0.6.0 brought, the
-  // contacts of agreements and contracts of 0.7.0, the seven of circuits of 0.8.0 and the
-  // lists of countries and states of 0.9.18, first, are among what a file may hold, in the
-  // order they are loaded.
+  // contacts of agreements and contracts of 0.7.0, the seven of circuits of 0.8.0, the
+  // lists of countries and states of 0.9.18, first, and the IDs in external systems of
+  // 0.9.20, last, are among what a file may hold, in the order they are loaded.
   await page.goto("./import");
   await expect(page.getByLabel("Records").locator("option")).toHaveText([
     "As the file says",
@@ -481,6 +481,7 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
     "Cost lines of circuits",
     "Contacts of circuits",
     "Devices of circuits",
+    "IDs in external systems",
   ]);
 
   await expectClean(page, seen, ["409 POST"]);

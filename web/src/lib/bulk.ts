@@ -47,6 +47,9 @@ export interface BulkDraft {
   reason: string;
   addTags: readonly string[];
   removeTags: readonly string[];
+  /** 0.9.20: the external systems to register each item with, and to take it from (P-349). */
+  registerWith?: readonly string[];
+  unregisterFrom?: readonly string[];
 }
 
 /** A catalog entry as a file names it: its vendor, here by HID, and its PID. */
@@ -136,6 +139,9 @@ export function buildBulk(
 
   const addTags = [...new Set(draft.addTags)];
   const removeTags = [...new Set(draft.removeTags)];
+  // A system in both is refused by the server, which names it.
+  const registerWith = [...(draft.registerWith ?? [])];
+  const unregisterFrom = [...(draft.unregisterFrom ?? [])];
   const both = removeTags.filter((label) => addTags.includes(label));
   if (both.length > 0) {
     errors.remove_tags = `Also among the tags to add: ${both.join(", ")}.`;
@@ -145,8 +151,15 @@ export function buildBulk(
     ...(Object.keys(set).length > 0 ? { set } : {}),
     ...(addTags.length > 0 ? { add_tags: addTags } : {}),
     ...(removeTags.length > 0 ? { remove_tags: removeTags } : {}),
+    ...(registerWith.length > 0 ? { register_with: registerWith } : {}),
+    ...(unregisterFrom.length > 0 ? { unregister_from: unregisterFrom } : {}),
   };
-  const empty = draft.lines.length === 0 && addTags.length === 0 && removeTags.length === 0;
+  const empty =
+    draft.lines.length === 0 &&
+    addTags.length === 0 &&
+    removeTags.length === 0 &&
+    registerWith.length === 0 &&
+    unregisterFrom.length === 0;
   return { body, errors, empty };
 }
 

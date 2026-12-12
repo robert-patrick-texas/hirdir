@@ -2708,7 +2708,7 @@ Look also at the scripts that register things, and at the files of what a tool r
 reads a bundle, one JSON file of what hirdir shares, in the format that the three
 projects share (P-346, P-352). To set them up after the upgrade:
 
-1. Make an external system for vakr, of the kind Monitoring and the level Registered, or
+1. Make an external system for vakr, of the kind Monitoring and the integration Registered, or
    use the one you have. Give it the short name `vakr`, by which its bundle is asked for.
 2. Give vakr a service account with View-only, and a token, to read its bundle,
    `GET /exports/netops?audience=vakr`.

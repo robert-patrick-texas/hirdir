@@ -1,6 +1,7 @@
 // 0.9.8: the form of Replace (P-242, P-243). What the item that comes is known by, as the
 // box of a member that joins a stack reads it; the server holds every rule.
 
+import { ApiError } from "../api/client";
 import { type Joining, knownByHostAlone } from "./stacks";
 
 /** A value of the form, as text with its spaces taken off; blank where it is none. */
@@ -33,4 +34,23 @@ export function replaceWaits(
   coming: { drop?: boolean; joining?: Joining } | null,
 ): boolean {
   return inStack && coming?.drop === true && knownByHostAlone(coming.joining ?? {});
+}
+
+/**
+ * 0.9.20: a refusal of Replace as the form is to say it. Where it is about the registrations
+ * of the item that leaves, the server names the field of its request that leaves them where
+ * they are, for which a person has a box (P-332, P-349). Any other is as the server said it.
+ */
+export function inFormWords(error: ApiError | null): ApiError | null {
+  if (!error?.detail.includes("keep_registrations")) return error;
+  const way = "or untick the box of the registrations, and each stays where it is";
+  return new ApiError({
+    status: error.status,
+    title: error.title,
+    fields: error.fields,
+    detail:
+      "new_item_hid" in error.fields
+        ? `Both items are registered with the same system: remove one of the registrations, ${way}.`
+        : `A registration goes to the new one on a day that has come: choose today or before, ${way}.`,
+  });
 }

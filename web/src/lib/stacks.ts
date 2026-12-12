@@ -3,7 +3,9 @@
 
 import type { ExistingRecord } from "../api/client";
 import { any, type FilterNode, isCondition } from "./filter";
+import { listed } from "./format";
 import { existingPath } from "./problems";
+import { registrationsWith } from "./systems";
 
 // The most device groups the line above the items names.
 export const MOST_NAMED = 3;
@@ -174,12 +176,6 @@ export function knownByHostAlone(item: Joining): boolean {
 /** What is said of an item known by its host name alone, which a stack would take. */
 export function hostAloneText(name: string): string {
   return `${name} is known by its host name alone, which the stack takes: it is given a name, a serial number with its model or an asset tag first, or keeps its own name.`;
-}
-
-/** Words joined as a list is said: "a, b and c". */
-export function listed(words: readonly string[]): string {
-  if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 /**
@@ -507,11 +503,36 @@ export function makeStackGoes(item: StandsAlone): string[] {
   ];
 }
 
+/**
+ * The systems a switch made into a stack is registered with, by their names (P-349): those
+ * that know the node have the stack from then on, and those that know the hardware it.
+ */
+export interface Registrations {
+  goes: readonly string[];
+  stays: readonly string[];
+}
+
 /** The sentence of the form of Make it a stack: what goes to the stack, and what stays. */
-export function makeStackText(name: string, item: StandsAlone): string {
-  const goes = makeStackGoes(item);
-  const stays =
-    "Its serial number, model, asset tag, state, tags, coverage, registrations and circuits stay its own.";
+export function makeStackText(
+  name: string,
+  item: StandsAlone,
+  registered: Registrations = { goes: [], stays: [] },
+): string {
+  const goes = [
+    ...makeStackGoes(item),
+    ...(registered.goes.length > 0 ? [`the ${registrationsWith(registered.goes)}`] : []),
+  ];
+  const own = [
+    "serial number",
+    "model",
+    "asset tag",
+    "state",
+    "tags",
+    "coverage",
+    "circuits",
+    ...(registered.stays.length > 0 ? [registrationsWith(registered.stays)] : []),
+  ];
+  const stays = `Its ${listed(own)} stay its own.`;
   if (goes.length === 0) {
     return `${name} has no host name, FQDN, address, place, owner or operator of its own: the stack starts with none. ${stays}`;
   }
