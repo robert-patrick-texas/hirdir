@@ -211,6 +211,7 @@ lifecycle fields included.
 | `condition` | choice | the state of the hardware as a person knows it; see "Condition, observation and health" |
 | `observed_status` | choice | `online`, `degraded`, `unreachable` or `present`: what is seen of it. Blank until somebody says |
 | `observed_at` | timestamp | when that was seen. Set with `observed_status`, to now unless another moment is given |
+| `observed_vendor`, `observed_pid`, `observed_serial_number`, `hardware_observed_at` | text, timestamp | the hardware that was seen of it, and when, beside what the record says. See "The hardware that is seen" |
 | `owner_hid`, `location_hid` | reference | |
 | `planned_location_hid` | reference | where the item is going: a location that is not in use yet. See "A planned location" |
 | `operator_hid` | reference | an operator: the label of the person of the team who looks after the item. Blank inherits; see "The operator" |
@@ -381,10 +382,15 @@ none:
 | `no_host` | the item is of a kind that runs on a host, and names none | naming its host |
 | `host_gone` | the host it names is retired, or is an item that has left the team's hands | naming another host, or retiring the item |
 | `not_reported` | an external system it is registered with reports it no more: a registration of the item has that status (see `external_systems`) | finding out what became of it: it is retired by a person, or the next report names it again |
+| `hardware_differs` | the serial number or the model that was seen is not the record's (see "The hardware that is seen") | taking what was seen into the record, or recording the replacement |
 
 A reason is a mark. It refuses no change and moves nothing, and is worked out when the
 record is read. A retired item has none. `review` filters and shows on the item list:
 `review:eq:no_host`, and `review:empty:false` for every item with a reason.
+
+A device group has a `review` of its own (P-350), worked out, filtered and shown on its
+list in the same way. Its reason `members_differ` says that the members that were seen of
+a stack are not those on record; it is put right by recording who is in the stack.
 
 Taking a minor item out of its parent, by clearing `parent_item_hid` or naming another
 parent, keeps its record and its history. With no parent it is a major item, with
@@ -560,6 +566,7 @@ and asks for the day.
 | `expected_members` | integer | optional: how many members the group is meant to have |
 | `observed_master_hid` | reference | a stack only: the current member that is seen to be master now. Set with `observed_at` of its own, `master_observed_at` |
 | `observed_status`, `observed_at` | choice, timestamp | what is seen of the group as one device, as on an item |
+| `observed_members`, `members_observed_at` | list, timestamp | a stack only: what was seen at each member number, and when, beside the members on record. See "The hardware that is seen" |
 | `record_status` | choice | see Conventions |
 
 | Member field | Type | Notes |
@@ -2174,6 +2181,47 @@ whose failed switch has been taken out for an RMA still shows as short of one.
 A page shows health as a colour: green for `good`, amber for `degraded`, red for
 `failed`, grey for `unknown`. LATER, a monitoring tool writes `observed_status`, and
 the same colours then follow what it reports.
+
+**The hardware that is seen** (P-336, P-350). A tool that reads a device knows its serial
+number and its model, and that is how a swap nobody recorded is found. What it saw is
+kept beside what the record says. Nothing of the record changes by it, nothing is added
+to the catalog, and no row of a file is matched by it.
+
+- **Of an item**: `observed_vendor`, `observed_pid` and `observed_serial_number`, as they
+  were seen, and `hardware_observed_at`, the moment. They are given by hand or by a file,
+  and together: one given alone clears the other two, and all three cleared clear the
+  moment. The moment follows the rules of `observed_at`.
+- **`hardware_differs`** is true where the serial number or the model that was seen is
+  not the record's. A blank on either side is no difference. The model is the same where
+  the PID that was seen is the PID of the item's model or an alias of it and, where a
+  vendor was seen, that vendor is the model's: by its name, an alias or its
+  `enterprise_number`. A vendor alone names no model. It is null where nothing was seen;
+  for an item that is retired, or in Released or Archived, which nobody is to look at any
+  more; and for a virtual context, whose hardware is its host's.
+- **`observed_model`** is the catalog entry that was seen: the item's own, where that is
+  what was seen, and otherwise the one entry that has the PID, or else the alias, of the
+  vendor where one was seen. It is null where the catalog has none, or where several
+  vendors have one.
+- **Of a stack**: `observed_members`, what was seen at each member number, as
+  `position`, `serial_number`, `vendor`, `pid` and `role`, which is `master`, `active`,
+  `standby` or `member`; and `members_observed_at`. Each number is in the list once, and
+  all but the number may be blank. The list is written whole and audited as one field;
+  an empty one clears the moment. A group that is made another type has none.
+- **`members_differ`** lists where that is not the current members of the stack. Each
+  entry has the `position`, the member on record, what was seen there, and the reason:
+  `other`, the serial number or the model seen at the number of a member is not that
+  member's, as for `hardware_differs`; `not_seen`, nothing was seen of a member;
+  `not_recorded`, what was seen is no current member. A member with no position is found
+  by its serial number. The list is empty where nothing differs, and null for a stack
+  never observed or retired, and for a group of another type. `members_disagree` is
+  another thing: the fields of the group that a member contradicts.
+
+All of these are worked out when the record is read. A person takes what was seen into
+the record, or records the replacement, as any change, and the mark is gone when the two
+agree. What was seen stays until it is seen anew or cleared. So a replacement leaves it on
+the item that left, whose mark goes when it is cleared, or when that item is retired or
+leaves the team's hands. Retiring a record keeps what was seen of it, and deleting a
+stack takes what was seen of its members with it.
 
 ## Identity and matching
 

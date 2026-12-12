@@ -1507,7 +1507,7 @@ class CircuitConnection(Model):
 
 # --- what runs on a host (P-246, P-249) -----------------------------------------------
 
-ReviewReasonName = Literal["no_host", "host_gone", "not_reported"]
+ReviewReasonName = Literal["no_host", "host_gone", "not_reported", "hardware_differs"]
 
 
 class HostRef(Model):
@@ -1538,11 +1538,15 @@ class ReviewReason(Model):
         description=(
             "`no_host`: of a kind that runs on a host, and names none; `host_gone`: the host "
             "it names is retired, or has left the team's hands; `not_reported`: a system it "
-            "is registered with reports it no more."
+            "is registered with reports it no more; `hardware_differs`: the hardware that was "
+            "seen is not what the record says (P-336)."
         )
     )
     about: ReviewAbout | None = Field(
-        description="The host or the system the reason is about. Null for `no_host`."
+        description=(
+            "The host or the system the reason is about. Null for `hardware_differs`, and for "
+            "`no_host` unless one item alone has the serial number."
+        )
     )
 
 
@@ -1612,6 +1616,26 @@ class ItemOut(Model):
         description="What is seen of it: on the network, or `present`, by a person."
     )
     observed_at: datetime | None
+    # The hardware that was seen, beside what the record says (P-336).
+    observed_vendor: str | None = Field(
+        description="The vendor that was seen: its name, an alias or its enterprise number."
+    )
+    observed_pid: str | None = Field(description="The PID that was seen, as it was seen.")
+    observed_serial_number: str | None = Field(description="The serial number that was seen.")
+    hardware_observed_at: datetime | None = Field(description="When the hardware was seen.")
+    observed_model: ItemCatalog | None = Field(
+        description=(
+            "The model of the catalog that was seen, found by its PID or an alias. Null where "
+            "none was seen, the catalog has not got it, or several vendors have one."
+        )
+    )
+    hardware_differs: bool | None = Field(
+        description=(
+            "The serial number or the model that was seen is not the record's. A blank on "
+            "either side is no difference. Null where nothing was seen, where the item is "
+            "retired or has left the team's hands, and for a virtual context."
+        )
+    )
     health: HealthOut
     owner_hid: str | None
     owner: OwnerRef | None
@@ -1780,6 +1804,16 @@ class ItemCreate(Model):
     observed_at: datetime | None = Field(
         default=None, description="Left out, now. Given with observed_status only."
     )
+    observed_vendor: Name | None = Field(
+        default=None, description="The vendor that was seen, beside what the record says."
+    )
+    observed_pid: ShortText | None = Field(default=None, description="The PID that was seen.")
+    observed_serial_number: ShortText | None = Field(
+        default=None, description="The serial number that was seen."
+    )
+    hardware_observed_at: datetime | None = Field(
+        default=None, description="When they were seen. Left out, now. Given with one of them."
+    )
     owner_hid: Hid | None = None
     location_hid: Hid | None = None
     planned_location_hid: Hid | None = Field(
@@ -1850,6 +1884,20 @@ class ItemPatch(Model):
         default=None, description="Null clears it, and the moment with it."
     )
     observed_at: datetime | None = None
+    observed_vendor: Name | None = Field(
+        default=None,
+        description=(
+            "The vendor that was seen. The vendor, the PID and the serial number are given "
+            "together: one given alone clears the other two."
+        ),
+    )
+    observed_pid: ShortText | None = Field(default=None, description="The PID that was seen.")
+    observed_serial_number: ShortText | None = Field(
+        default=None, description="The serial number that was seen."
+    )
+    hardware_observed_at: datetime | None = Field(
+        default=None, description="When they were seen. Left out, now. Cleared with all three."
+    )
     owner_hid: Hid | None = None
     location_hid: Hid | None = Field(
         default=None, description="Null: a minor item is where the item above it is."
@@ -2154,6 +2202,66 @@ class MemberOut(Model):
 
 
 ManagedAs = Literal["one", "members", "members_and_cluster"]
+ObservedRole = Literal["master", "active", "standby", "member"]
+
+
+class ObservedMemberIn(Model):
+    """What was seen at one member number of a stack (P-336)."""
+
+    position: int = Field(ge=0, le=10_000, description="The member number, once in the list.")
+    serial_number: ShortText | None = None
+    vendor: Name | None = Field(
+        default=None, description="The vendor: its name, an alias or its enterprise number."
+    )
+    pid: ShortText | None = None
+    role: ObservedRole | None = None
+
+
+class ObservedMemberOut(Model):
+    """What was seen at one member number of a stack, as it was seen (P-336)."""
+
+    position: int
+    serial_number: str | None
+    vendor: str | None
+    pid: str | None
+    role: ObservedRole | None
+
+
+class MemberOnRecord(Model):
+    """A current member of a stack, as it is named where what was seen differs."""
+
+    hid: str = Field(description="The HID of the item.")
+    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    serial_number: str | None
+    pid: str | None
+
+
+class MemberSeen(Model):
+    """What was seen at a member number, as it is named where it differs."""
+
+    serial_number: str | None
+    vendor: str | None
+    pid: str | None
+    role: ObservedRole | None
+
+
+class MemberDifference(Model):
+    """One place where what was seen of a stack is not its current members."""
+
+    position: int | None = Field(
+        description="The member number. Null for a member with none that was not seen."
+    )
+    reason: Literal["other", "not_seen", "not_recorded"] = Field(
+        description=(
+            "`other`: another serial number or model was seen at the number of this member; "
+            "`not_seen`: nothing was seen of this member; `not_recorded`: no current member "
+            "is what was seen here."
+        )
+    )
+    member: MemberOnRecord | None = Field(
+        description="The member on record. Null for `not_recorded`."
+    )
+    seen: MemberSeen | None = Field(description="What was seen there. Null for `not_seen`.")
 
 
 class GroupEffective(Model):
@@ -2163,6 +2271,23 @@ class GroupEffective(Model):
     operator_hid: EffectiveOperator
     location_hid: EffectiveLocation
     planned_location_hid: EffectiveLocation
+
+
+# Why a device group is to be looked at (P-350).
+GroupReviewReasonName = Literal["not_reported", "members_differ"]
+
+
+class GroupReviewReason(Model):
+    """One reason a person should look at a device group (P-350). A mark: it refuses
+    nothing."""
+
+    reason: GroupReviewReasonName = Field(
+        description="`not_reported`: a system the group is registered with reports it no more; "
+        "`members_differ`: the members that were seen of a stack are not those on record."
+    )
+    about: ReviewAbout | None = Field(
+        description="The system the reason is about. Null for `members_differ`."
+    )
 
 
 class DeviceGroupOut(Model):
@@ -2217,9 +2342,26 @@ class DeviceGroupOut(Model):
     master_as_intended: bool | None = Field(
         description="False when the master that is seen is not the one intended. Not a fault."
     )
+    # The members that were seen, beside those on record (P-336, P-350).
+    observed_members: list[ObservedMemberOut] = Field(
+        description="A stack: what was seen at each member number, by the number."
+    )
+    members_observed_at: datetime | None = Field(description="When the members were seen.")
+    members_differ: list[MemberDifference] | None = Field(
+        description=(
+            "Where the members that were seen are not the current ones, by the number. Empty "
+            "where nothing differs. Null for a stack never observed, or retired, and for a "
+            "group of another type. `members_disagree` is another thing: the fields of the "
+            "group that a member contradicts."
+        )
+    )
     member_count: int = Field(description="How many current members it has.")
     hosted_count: int = Field(
         description="How many items not retired name it as their host (P-246)."
+    )
+    review: list[GroupReviewReason] = Field(
+        description="Why a person should look at it (P-350). Empty where there is nothing, and "
+        "for a retired group."
     )
     next_position: int | None = Field(
         description=(
@@ -2262,6 +2404,12 @@ class DeviceGroupCreate(Model):
         default=None, description="A stack only: one of the members given here."
     )
     master_observed_at: datetime | None = None
+    observed_members: list[ObservedMemberIn] | None = Field(
+        default=None, max_length=100, description="A stack only: what was seen at each number."
+    )
+    members_observed_at: datetime | None = Field(
+        default=None, description="When they were seen. Left out, now. With observed_members."
+    )
     record_status: Literal["draft", "active"] = "active"
     tags: list[ShortText] = Field(default=[], max_length=100)
     members: list[MemberAdd] = Field(
@@ -2292,6 +2440,17 @@ class DeviceGroupPatch(Model):
         default=None, description="A current member of the stack. Null clears it."
     )
     master_observed_at: datetime | None = None
+    observed_members: list[ObservedMemberIn] | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "A stack only: what was seen at each number, in place of what was there. Null or "
+            "an empty list clears it, and the moment with it."
+        ),
+    )
+    members_observed_at: datetime | None = Field(
+        default=None, description="When they were seen. Left out, now. With observed_members."
+    )
     record_status: Literal["draft", "active"] | None = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 

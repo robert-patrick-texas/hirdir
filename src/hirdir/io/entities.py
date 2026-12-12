@@ -81,6 +81,7 @@ from hirdir.domain import (
     lifecycle,
     moves,
     not_renewed,
+    observed,
     operators,
     owners,
     purchases,
@@ -615,6 +616,14 @@ MANAGEMENT = (
     Column("mgmt_network", limit=100, listed=False),
 )
 OBSERVATION = (Column("observed_status", limit=12), Column("observed_at", "timestamp"))
+# The hardware a tool saw of an item, and what it saw of the members of a stack (P-336).
+HARDWARE = (
+    Column("observed_vendor"),
+    Column("observed_pid", limit=100),
+    Column("observed_serial_number", limit=100),
+    Column(observed.HARDWARE_AT, "timestamp"),
+)
+MEMBERS_SEEN = (Column(observed.MEMBERS, "members"), Column(observed.MEMBERS_AT, "timestamp"))
 
 
 def _status(values: Mapping[str, Any], record: Any) -> dict[str, Any]:
@@ -2042,6 +2051,7 @@ class Items(Entity):
         Column("state_reason", limit=40),
         Column("condition", limit=40),
         *OBSERVATION,
+        *HARDWARE,
         _OWNER,
         _OPERATOR,
         _LOCATION,
@@ -2078,6 +2088,7 @@ class Items(Entity):
         # What it is to be looked at for, and how many run on it (P-249, P-246).
         Column("review", "list", settable=False),
         Column("hosted_count", "integer", settable=False),
+        Column("hardware_differs", "boolean", settable=False),
         *_sources(
             (_OWNER, _OPERATOR, _LOCATION, _PLANNED, *_STANDING, *AMOUNTS, *DATES, NOT_RENEWED)
         ),
@@ -2111,7 +2122,7 @@ class Items(Entity):
         **{f"effective.{name}": name for name in inheritance.STANDING},
         **MGMT_SPELLINGS,
     }
-    by_the_clock = frozenset({"observed_at", "host_observed_at"})
+    by_the_clock = frozenset({"observed_at", "host_observed_at", observed.HARDWARE_AT})
     restated = frozenset({"mgmt_address"})
     told = ("registration",)
     renamed: ClassVar[Mapping[str, str]] = {
@@ -2141,6 +2152,8 @@ class Items(Entity):
             "fqdn",
             "external_id",
             *MGMT,
+            # What was seen is of one device.
+            *observed.FIELDS,
         }
     )
     _direct = (
@@ -2152,6 +2165,7 @@ class Items(Entity):
         "observed_status",
         "observed_at",
         "host_observed_at",
+        *observed.FIELDS,
         *items.DAYS,
         "tags",
     )
@@ -3166,7 +3180,8 @@ def _hosting_cells(
         }
     hosts = hosting.hosts_of(db, found)
     kinds = hosting.kinds_of(db, {item.catalog_entry_hid for item in found})
-    marks = hosting.reviews(db, found, kinds, hosts)
+    differing = observed.differs(db, found)
+    marks = hosting.reviews(db, found, kinds, hosts, differing)
     counts = hosting.hosted_counts(db, Item.host_item_hid, [item.hid for item in found])
     cells: dict[str, dict[str, Any]] = {}
     for item in found:
@@ -3178,6 +3193,7 @@ def _hosting_cells(
             "host_observed_at": item.host_observed_at,
             "review": [mark.reason for mark in marks[item.hid]],
             "hosted_count": counts[item.hid],
+            "hardware_differs": differing[item.hid],
         }
     return cells
 
@@ -4599,15 +4615,18 @@ class DeviceGroups(Entity):
         Column("managed_as", limit=20),
         Column("expected_members", "integer"),
         *OBSERVATION,
+        *MEMBERS_SEEN,
         *MANAGEMENT,
         STATUS,
         TAGS,
         Column("serial_number", settable=False),
         Column("members", "integer", settable=False),
         Column("health", limit=12, settable=False),
+        # What it is to be looked at for (P-350).
+        Column("review", "list", settable=False),
         *BOOKKEEPING,
     )
-    by_the_clock = frozenset({"observed_at"})
+    by_the_clock = frozenset({"observed_at", observed.MEMBERS_AT})
     restated = frozenset({"mgmt_address"})
     _direct = (
         "name",
@@ -4618,6 +4637,8 @@ class DeviceGroups(Entity):
         "expected_members",
         "observed_status",
         "observed_at",
+        observed.MEMBERS,
+        observed.MEMBERS_AT,
         "tags",
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -4710,6 +4731,8 @@ class DeviceGroups(Entity):
         masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
         seen = groups.observed_masters(db, found)
         healths = groups.health_of(db, found)
+        members_seen = observed.seen_members(db, found)
+        marks_of = groups.reviews(db, found)
         atlas = geography.Atlas(db)
         atlas.read_locations(
             {group.location_hid for group in found}
@@ -4743,9 +4766,12 @@ class DeviceGroups(Entity):
                     "expected_members": group.expected_members,
                     "observed_status": group.observed_status,
                     "observed_at": group.observed_at,
+                    observed.MEMBERS: members_seen[group.hid],
+                    observed.MEMBERS_AT: group.members_observed_at,
                     **primaries.get(group.hid, NO_MGMT),
                     "record_status": group.record_status,
                     "tags": labels[group.hid],
+                    "review": [mark.reason for mark in marks_of[group.hid]],
                     "serial_number": master.serial_number if master is not None else None,
                     "members": counts[group.hid],
                     "health": its_health.value if its_health is not None else None,

@@ -16,12 +16,14 @@ from sqlalchemy import (
     Date,
     Integer,
     Select,
+    String,
     and_,
     case,
     false,
     func,
     inspect,
     literal,
+    not_,
     or_,
     select,
     type_coerce,
@@ -58,6 +60,7 @@ from hirdir.db.models import (
     ItemReplacement,
     Location,
     Network,
+    ObservedMember,
     Operator,
     Owner,
     OwnerMember,
@@ -87,6 +90,7 @@ from hirdir.domain import (
     inheritance,
     lifecycle,
     not_renewed,
+    observed,
     operators,
     owners,
     purchases,
@@ -1053,6 +1057,71 @@ HOSTED_COUNT: ColumnElement[Any] = (
 )
 
 
+# --- the hardware that was seen (P-336, P-350) -----------------------------------------
+
+
+def _is_other(
+    item: Any, entry: Any, vendor: Any, seen: tuple[Any, Any, Any]
+) -> ColumnElement[bool]:
+    """Return the test that what was seen, its vendor, the key of its PID and the key of
+    its serial number, is other hardware than an item of a model of a vendor, as
+    `hirdir.domain.observed` tells it: a blank on either side is no difference."""
+    its_vendor, its_pid, its_serial = seen
+    wanted = dialect.folded(its_vendor)
+
+    def among(listed: Any, text: Any) -> ColumnElement[bool]:
+        # The text stands outside the statement over the list, which then names no table
+        # of the record, however deep in a statement it is put.
+        values = dialect.list_values(listed).table_valued("value")
+        return text.in_(select(dialect.folded(values.c.value)))
+
+    of_vendor = or_(
+        its_vendor.is_(None),
+        vendor.name_key == wanted,
+        among(vendor.aliases, wanted),
+        func.coalesce(vendor.enterprise_number.cast(String) == wanted, false()),
+    )
+    of_model = or_(entry.pid_key == its_pid, among(entry.pid_aliases, its_pid))
+    return or_(
+        item.serial_key != its_serial,
+        and_(its_pid.is_not(None), entry.hid.is_not(None), not_(and_(of_model, of_vendor))),
+    )
+
+
+# None where nothing was seen, where nobody is to look at the item any more, and for a
+# virtual context, whose hardware is its host's.
+HARDWARE_DIFFERS: ColumnElement[Any] = case(
+    (
+        or_(
+            Item.hardware_observed_at.is_(None),
+            Item.record_status == "retired",
+            STATE_IN_FORCE.in_(hosting.OUT_OF_HANDS),
+            CatalogEntry.kind == hosting.VIRTUAL_CONTEXT,
+        ),
+        None,
+    ),
+    (
+        _is_other(
+            Item,
+            CatalogEntry,
+            Vendor,
+            (Item.observed_vendor, Item.observed_pid_key, Item.observed_serial_key),
+        ),
+        True,
+    ),
+    else_=False,
+)
+
+
+def _hardware_fields() -> dict[str, Field]:
+    """Return the fields of the item list of the hardware that was seen."""
+    return {
+        **_columns(Item, "text", *observed.HARDWARE),
+        observed.HARDWARE_AT: Field("timestamp", Item.hardware_observed_at),
+        "hardware_differs": Field("boolean", HARDWARE_DIFFERS),
+    }
+
+
 def _review_reasons() -> dict[str, ColumnElement[bool]]:
     """Return, for each reason an item is to be looked at, the test that it has it, as
     `hirdir.domain.hosting.reviews` works them out. A retired item has none."""
@@ -1094,26 +1163,27 @@ def _review_reasons() -> dict[str, ColumnElement[bool]]:
         hosting.NO_HOST: and_(live, no_host),
         hosting.HOST_GONE: and_(live, host_gone),
         hosting.NOT_REPORTED: and_(live, not_reported),
+        hosting.HARDWARE_DIFFERS: HARDWARE_DIFFERS.is_(True),
     }
 
 
 REVIEW_REASONS: Mapping[str, ColumnElement[bool]] = _review_reasons()
-# The reasons, as a table of three rows, which a filter of `review` tests one by one.
-_REASONS: Any = union_all(
-    *(select(literal(reason).label("reason")) for reason in hosting.REASONS)
-).subquery("review_reason")
 
 
-def _among_reasons(condition: ColumnElement[bool]) -> ColumnElement[bool]:
-    """Return the test that one of the reasons an item has meets a condition."""
-    has = or_(*(and_(_REASONS.c.reason == reason, test) for reason, test in REVIEW_REASONS.items()))
-    return select(_REASONS.c.reason).where(condition, has).exists()
+def _review(reasons: Mapping[str, ColumnElement[bool]]) -> Field:
+    """Return the field of why a record is to be looked at, from each reason and the test
+    that the record has it, in the order the record lists them, which it is sorted by."""
+    # The reasons, as a table of a row to each, which a filter tests one by one.
+    table: Any = union_all(
+        *(select(literal(reason).label("reason")) for reason in reasons)
+    ).subquery("review_reason")
 
+    def among(condition: ColumnElement[bool]) -> ColumnElement[bool]:
+        has = or_(*(and_(table.c.reason == reason, test) for reason, test in reasons.items()))
+        return select(table.c.reason).where(condition, has).exists()
 
-# Sorted by its first reason, in the order the record lists them.
-_FIRST_REASON: ColumnElement[Any] = case(
-    *((test, literal(reason)) for reason, test in REVIEW_REASONS.items()), else_=None
-)
+    first = case(*((test, literal(reason)) for reason, test in reasons.items()), else_=None)
+    return Field("choice", table.c.reason, among=among, ordered_by=first)
 
 
 def _hosting_fields() -> dict[str, Field]:
@@ -1126,9 +1196,7 @@ def _hosting_fields() -> dict[str, Field]:
         "observed_host.name": Field("text", _named_item(_SEEN_ON, Item.observed_host_hid)),
         "host_differs": Field("boolean", HOST_DIFFERS),
         "hosted_count": Field("integer", HOSTED_COUNT),
-        "review": Field(
-            "choice", _REASONS.c.reason, among=_among_reasons, ordered_by=_FIRST_REASON
-        ),
+        "review": _review(REVIEW_REASONS),
     }
 
 
@@ -1389,6 +1457,7 @@ ITEMS = Listing(
             or_(Registration.item_hid == Item.hid, Registration.group_hid.in_(_ONE_DEVICE)), Item
         ),
         **_hosting_fields(),
+        **_hardware_fields(),
     },
     joined=_item_joined_reading,
     default_sort=("name",),
@@ -1544,6 +1613,75 @@ def _group_health(said: Mapping[str, Any]) -> ColumnElement[Any]:
 GROUP_HEALTH: ColumnElement[Any] = _group_health({value: value for value in health.HEALTHS})
 GROUP_HEALTH_RANK: ColumnElement[Any] = _group_health(HEALTH_RANKS)
 
+
+# --- the members that were seen, and what is to be looked at (P-336, P-350) ---------------
+
+_WATCHED: Any = aliased(ObservedMember, name="observed_member")
+_RECORDED: Any = aliased(DeviceGroupMember, name="recorded_member")
+_RECORDED_ITEM: Any = aliased(Item, name="recorded_item")
+_RECORDED_MODEL: Any = aliased(CatalogEntry, name="recorded_model")
+_RECORDED_VENDOR: Any = aliased(Vendor, name="recorded_vendor")
+
+
+def _members_differ() -> ColumnElement[Any]:
+    """Return whether what was seen of a stack is not its current members, as
+    `hirdir.domain.observed.members_differ` tells it: a member that was not seen, one seen
+    that is not recorded, or another at the number of a member. None where nothing was
+    seen, for a stack that is retired and for a group of another type."""
+    # A member is held against what was seen at its number, and one with no number
+    # against what was seen with its serial number.
+    is_seen_as = or_(
+        _RECORDED.position == _WATCHED.position,
+        and_(_RECORDED.position.is_(None), _RECORDED_ITEM.serial_key == _WATCHED.serial_key),
+    )
+    its_members = and_(_RECORDED.group_hid == DeviceGroup.hid, _RECORDED.left_on.is_(None))
+    was_seen = _WATCHED.group_hid == DeviceGroup.hid
+    recorded = (
+        select(_RECORDED.hid)
+        .join(_RECORDED_ITEM, _RECORDED_ITEM.hid == _RECORDED.item_hid)
+        .where(its_members)
+    )
+    seen = select(_WATCHED.position).where(was_seen)
+    not_seen = recorded.where(
+        ~seen.where(is_seen_as).correlate(DeviceGroup, _RECORDED, _RECORDED_ITEM).exists()
+    )
+    not_recorded = seen.where(~recorded.where(is_seen_as).correlate(DeviceGroup, _WATCHED).exists())
+    other = (
+        recorded.join(_WATCHED, and_(was_seen, is_seen_as))
+        .outerjoin(_RECORDED_MODEL, _RECORDED_MODEL.hid == _RECORDED_ITEM.catalog_entry_hid)
+        .outerjoin(_RECORDED_VENDOR, _RECORDED_VENDOR.hid == _RECORDED_MODEL.vendor_hid)
+        .where(
+            _is_other(
+                _RECORDED_ITEM,
+                _RECORDED_MODEL,
+                _RECORDED_VENDOR,
+                (_WATCHED.vendor, _WATCHED.pid_key, _WATCHED.serial_key),
+            )
+        )
+    )
+    return case(
+        (
+            or_(
+                DeviceGroup.members_observed_at.is_(None),
+                DeviceGroup.type != "stack",
+                DeviceGroup.record_status == "retired",
+            ),
+            None,
+        ),
+        else_=or_(
+            *(one.correlate(DeviceGroup).exists() for one in (not_seen, not_recorded, other))
+        ),
+    )
+
+
+MEMBERS_DIFFER: ColumnElement[Any] = _members_differ()
+# Why a device group is to be looked at, as `hirdir.domain.groups.reviews` works it out
+# (P-350). A retired group has none.
+GROUP_REVIEW_REASONS: Mapping[str, ColumnElement[bool]] = {
+    hosting.MEMBERS_DIFFER: MEMBERS_DIFFER.is_(True),
+}
+
+
 DEVICE_GROUPS = Listing(
     model=DeviceGroup,
     fields={
@@ -1581,6 +1719,9 @@ DEVICE_GROUPS = Listing(
         **_columns(DeviceGroup, "choice", "type", "record_status", "managed_as", "observed_status"),
         "expected_members": Field("integer", DeviceGroup.expected_members),
         "observed_at": Field("timestamp", DeviceGroup.observed_at),
+        "review": _review(GROUP_REVIEW_REASONS),
+        # The members that were seen are not those on record (P-336).
+        "members_differ": Field("boolean", MEMBERS_DIFFER),
         # A stack answers to the serial number of any of its current members.
         "member.serial_number": Field(
             "text",

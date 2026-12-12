@@ -347,8 +347,28 @@ GROUPS: tuple[tuple[str, str, dict[str, Any], tuple[tuple[Any, ...], ...]], ...]
     (
         "site2-sw-floor",
         "stack",
-        # Meant to have three members: it is one short since the third was taken out.
-        {"hostname": "site2-sw-floor", "fqdn": f"site2-sw-floor.{DOMAIN}", "expected_members": 3},
+        # Meant to have three members: it is one short since the third was taken out. The
+        # monitoring tool sees another switch in its place, which nobody has recorded.
+        {
+            "hostname": "site2-sw-floor",
+            "fqdn": f"site2-sw-floor.{DOMAIN}",
+            "expected_members": 3,
+            "observed_members": [
+                {
+                    "position": position,
+                    "serial_number": serial,
+                    "vendor": "Cisco",
+                    "pid": "C9200L-48P-4G",
+                    "role": role,
+                }
+                for position, serial, role in (
+                    (1, "JAE0000X001", "master"),
+                    (2, "JAE0000X002", "member"),
+                    (3, "JAE0000X903", "member"),
+                )
+            ],
+            "members_observed_at": SEEN,
+        },
         (
             ("site2-sw-floor-01", "master", 1, "2021-06-14", None),
             ("site2-sw-floor-02", "member", 2, "2021-06-14", None),
@@ -453,6 +473,14 @@ DOING: tuple[tuple[str, str | None, str | None], ...] = (
     ("LIT0000X004", "failed", None),
     # Test equipment is never on the network: what is observed of it is that it is there.
     ("LQ0000X001", "good", "present"),
+)
+
+# The hardware the monitoring tool saw of some items: vendor, PID and serial number. The
+# second is not the switch on record: somebody swapped it and told nobody, so the item is
+# to be looked at.
+SEEN_HARDWARE: tuple[tuple[str, str, str, str], ...] = (
+    ("site2-sw-access-01", "Cisco", "C9300-48P", "FCW0000X001"),
+    ("site2-sw-access-06", "Cisco", "C9300-48P", "FCW0000X906"),
 )
 
 OWNERS = (
@@ -1526,6 +1554,15 @@ def build(db: Session) -> None:
         if observed is not None:
             doing.update(observed_status=observed, observed_at=SEEN)
         items.update_item(db, SEED, one.hid, one.row_version, doing)
+    for known_as, vendor, pid, serial in SEEN_HARDWARE:
+        one = item(known_as)
+        hardware = {
+            "observed_vendor": vendor,
+            "observed_pid": pid,
+            "observed_serial_number": serial,
+            "hardware_observed_at": SEEN,
+        }
+        items.update_item(db, SEED, one.hid, one.row_version, hardware)
     networks = {
         label: addresses.create_network(db, SEED, {"label": label, "kind": kind})
         for label, kind in NETWORKS

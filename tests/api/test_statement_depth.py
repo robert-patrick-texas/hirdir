@@ -129,7 +129,12 @@ def test_the_heaviest_lists_and_reports_are_answered_with_half_the_depth_allowed
     assert listed["total"] == 4
     assert make.get(f"/items/{made['chassis']}/children")["total"] == 1
     assert make.get(f"/items/{made['vm']}/hosted")
-    assert make.get("/device-groups")["total"] == 2
+    # The list of groups, with what was seen of a stack held against its members.
+    stacks = [
+        name for name, field in fields.DEVICE_GROUPS.fields.items() if filters.sorted_by(field)
+    ]
+    for found in ("members_differ:empty:true", "review:empty:true"):
+        assert make.get("/device-groups", sort=",".join(stacks), filter=found)["total"] == 2
     make.get("/reports/duplicates")
 
     # Every field at once, each way: nothing a page asks for, and what grows when a
