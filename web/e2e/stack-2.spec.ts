@@ -641,6 +641,9 @@ test("a switch with a container on it is made a stack: the form says the 1 thing
     `To the stack from ${withContainer}: the host name ${withContainer} and the 1 thing that runs on it.`,
   );
   await form.getByRole("button", { name: "Make the stack" }).click();
+  // The stack takes the switch's name and what runs on it: the page of the switch says both
+  // before the stack is made, and only the address tells the two pages apart.
+  await expect(page).toHaveURL(/\/device-groups\//);
   await expect(page.getByRole("heading", { level: 1, name: withContainer })).toBeVisible();
   const hosted = page.getByTestId("hosted");
   await expect(hosted.getByRole("heading", { name: "What runs on it (1)" })).toBeVisible();
