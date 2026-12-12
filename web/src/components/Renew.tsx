@@ -40,6 +40,8 @@ export type RenewBody = ContractRenew & { members?: Schemas["MemberRenewal"][] }
  * members of an agreement, each with what the renewal does with it (D-180).
  */
 export interface RenewMore {
+  /** Whether what it asks about has been read: nothing is sent before it is on show. */
+  ready: boolean;
   /** Shown in the form, beneath the fields of the new term. */
   form: ReactNode;
   /** What it adds to the body, or what is wrong with what the form holds. */
@@ -254,7 +256,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
             <button
               type="submit"
               className="primary"
-              disabled={action.busy || built.changed.length === 0}
+              disabled={action.busy || built.changed.length === 0 || more?.ready === false}
             >
               {submitLabel}
             </button>
