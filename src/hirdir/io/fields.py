@@ -1217,14 +1217,18 @@ REVIEW_REASONS: Mapping[str, ColumnElement[bool]] = _review_reasons()
 def _review(reasons: Mapping[str, ColumnElement[bool]]) -> Field:
     """Return the field of why a record is to be looked at, from each reason and the test
     that the record has it, in the order the record lists them, which it is sorted by."""
-    # The reasons, as a table of a row to each, which a filter tests one by one.
+    # The reasons, as a table of a row to each.
     table: Any = union_all(
         *(select(literal(reason).label("reason")) for reason in reasons)
     ).subquery("review_reason")
 
     def among(condition: ColumnElement[bool]) -> ColumnElement[bool]:
-        has = or_(*(and_(table.c.reason == reason, test) for reason, test in reasons.items()))
-        return select(table.c.reason).where(condition, has).exists()
+        # Which reasons meet the condition is nothing of a record, so the database asks it
+        # once, and then tests each record for those alone.
+        def meets(reason: str) -> ColumnElement[bool]:
+            return select(table.c.reason).where(condition, table.c.reason == reason).exists()
+
+        return or_(*(and_(meets(reason), test) for reason, test in reasons.items()))
 
     first = case(*((test, literal(reason)) for reason, test in reasons.items()), else_=None)
     return Field("choice", table.c.reason, among=among, ordered_by=first)

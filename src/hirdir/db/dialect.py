@@ -17,7 +17,7 @@ import json
 import re
 import socket
 import time
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -34,11 +34,13 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    and_,
     cast,
     event,
     func,
     literal,
     literal_column,
+    or_,
     select,
     text,
 )
@@ -541,6 +543,41 @@ def _list_values_sqlite(element: list_values, compiler: Any, **kw: Any) -> str:
 @compiles(list_values, "postgresql")
 def _list_values_postgresql(element: list_values, compiler: Any, **kw: Any) -> str:
     return f"json_array_elements_text({compiler.process(element.clauses, **kw)})"
+
+
+class may_list(FunctionElement):
+    """Whether a list of text that is kept as JSON may have a text among its values,
+    whatever its case, from a look at the whole list: the text stands in it in quotes, or
+    it has a letter that JSON writes as an escape. Taking a list apart costs several times
+    as much, and a search of every model takes almost none of them apart so."""
+
+    type = Boolean()
+    name = "may_list"
+    inherit_cache = True
+
+
+@compiles(may_list, "sqlite")
+def _may_list_sqlite(element: may_list, compiler: Any, **kw: Any) -> str:
+    column, text = (compiler.process(clause, **kw) for clause in element.clauses)
+    # SQLite's own lower() folds the letters A to Z, which are all that JSON leaves as
+    # they are.
+    return f"(instr(lower({column}), {text}) > 0 OR instr({column}, '\\u') > 0)"
+
+
+@compiles(may_list)
+@compiles(may_list, "postgresql")
+def _may_list_postgresql(element: may_list, compiler: Any, **kw: Any) -> str:
+    return "true"
+
+
+def lists_text(column: Any, texts: Sequence[str]) -> ColumnElement[bool]:
+    """Return the test that a column that holds a list of text has one of some texts among
+    its values. The texts are in lower case, and the case of the values does not count."""
+    values = list_values(column).table_valued("value")
+    return and_(
+        or_(*(may_list(column, literal(json.dumps(text))) for text in texts)),
+        select(values.c.value).where(folded(values.c.value).in_(texts)).exists(),
+    )
 
 
 class json_number(FunctionElement):

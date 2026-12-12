@@ -10,12 +10,12 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, false, or_, select, true
 from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Vendor
-from hirdir.domain import choices, hosting, not_renewed, records, settings, tags
+from hirdir.domain import choices, held, hosting, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
@@ -206,15 +206,35 @@ def models_named(db: Session, text: str, vendor_hid: str | None = None) -> list[
     """Return the models that text names, of one vendor where one is given: those with it
     as their PID, or where there is none, those with it among their aliases (P-337)."""
     wanted = records.key(text)
-    return models_where(db, CatalogEntry.pid_key == wanted, vendor_hid) or models_where(
-        db, has_alias([wanted]), vendor_hid
-    )
+    found = models_where(db, CatalogEntry.pid_key == wanted, vendor_hid)
+    if found or (held.of(db) is not None and wanted not in _aliased(db)):
+        return found
+    return models_where(db, has_alias(db, [wanted]), vendor_hid)
 
 
-def has_alias(keys: Sequence[str]) -> ColumnElement[bool]:
+def has_alias(db: Session, keys: Sequence[str]) -> ColumnElement[bool]:
     """Return the test that a model has one of keys among the aliases of its PID."""
-    aliases = dialect.list_values(CatalogEntry.pid_aliases).table_valued("value")
-    return select(aliases.c.value).where(dialect.folded(aliases.c.value).in_(keys)).exists()
+    if held.of(db) is None:
+        return dialect.lists_text(CatalogEntry.pid_aliases, keys)
+    aliased = _aliased(db)
+    found = {hid for key in keys for hid in aliased.get(key, ())}
+    return CatalogEntry.hid.in_(found) if found else false()
+
+
+def _aliased(db: Session) -> dict[str, list[str]]:
+    """Return the HIDs of the models that have each alias, as it is compared: read once
+    while a file of items is worked or a page is shaped, neither of which changes one, so
+    that the lists of every model are not searched for each PID that none has."""
+
+    def read() -> dict[str, list[str]]:
+        one = dialect.list_values(CatalogEntry.pid_aliases).table_valued("value")
+        listed = select(dialect.folded(one.c.value), CatalogEntry.hid).join(one, true())
+        found: dict[str, list[str]] = {}
+        for alias, hid in db.execute(listed):
+            found.setdefault(alias, []).append(hid)
+        return found
+
+    return held.kept(db, "pid_aliases", read)
 
 
 def models_where(
@@ -252,26 +272,35 @@ def _checked_aliases(given: Any, own_key: str) -> list[str]:
 
 
 def _refuse_taken(
-    db: Session, field: str, text: str, vendor_hid: str, entry: CatalogEntry | None
+    db: Session, field: str, texts: Sequence[str], vendor_hid: str, entry: CatalogEntry | None
 ) -> None:
-    """Refuse a PID or an alias that another model of the vendor has, as its PID or as an
-    alias, saying which model and the way on."""
-    for taken in models_named(db, text, vendor_hid):
-        if entry is not None and taken.hid == entry.hid:
-            continue
-        label = _label(db, taken)
-        if taken.pid_key != records.key(text):
-            found = f"{text} is an alias of {label}"
-            said = f"{found}: to use it here, take it off that model first"
-        else:
-            found = f"this vendor already has the PID {taken.pid}"
-            said = (
-                "this vendor already has an entry with this PID"
-                if field == "pid"
-                else f"{text} is the PID of {label}: to use it here, give that model another "
-                "PID, and retire it"
-            )
-        raise Conflict(found, {field: said}, Existing(RECORD_TYPE, taken.hid, label))
+    """Refuse a PID, or the first of several aliases, that another model of the vendor has,
+    as its PID or as an alias, saying which model and the way on. Whether another model has
+    any of them is asked once for all, and most often none has."""
+    own = entry.hid if entry is not None else None
+    keys = [records.key(text) for text in texts]
+    if not keys:
+        return
+    has_one = or_(CatalogEntry.pid_key.in_(keys), has_alias(db, keys))
+    if all(taken.hid == own for taken in models_where(db, has_one, vendor_hid)):
+        return
+    for text in texts:
+        for taken in models_named(db, text, vendor_hid):
+            if taken.hid == own:
+                continue
+            label = _label(db, taken)
+            if taken.pid_key != records.key(text):
+                found = f"{text} is an alias of {label}"
+                said = f"{found}: to use it here, take it off that model first"
+            else:
+                found = f"this vendor already has the PID {taken.pid}"
+                said = (
+                    "this vendor already has an entry with this PID"
+                    if field == "pid"
+                    else f"{text} is the PID of {label}: to use it here, give that model another "
+                    "PID, and retire it"
+                )
+            raise Conflict(found, {field: said}, Existing(RECORD_TYPE, taken.hid, label))
 
 
 def _checked_identifiers(given: Any) -> list[str]:
@@ -314,8 +343,7 @@ def _refuse_identifiers(
                     f"{vendor.name}"
                 },
             )
-        held = dialect.list_values(CatalogEntry.sys_object_ids).table_valued("value")
-        has_it = select(held.c.value).where(held.c.value == identifier).exists()
+        has_it = dialect.lists_text(CatalogEntry.sys_object_ids, [identifier])
         for taken in models_where(db, has_it):
             if entry is not None and taken.hid == entry.hid:
                 continue
@@ -347,12 +375,11 @@ def _recognized(
 
     vendor_hid, moved = final("vendor_hid"), "vendor_hid" in values
     if moved or "pid" in values:
-        _refuse_taken(db, "pid", final("pid"), vendor_hid, entry)
+        _refuse_taken(db, "pid", [final("pid")], vendor_hid, entry)
     if moved or "pid" in values or "pid_aliases" in fields:
         given = fields.get("pid_aliases", getattr(entry, "pid_aliases", None))
         aliases = _checked_aliases(given, final("pid_key"))
-        for alias in aliases:
-            _refuse_taken(db, "pid_aliases", alias, vendor_hid, entry)
+        _refuse_taken(db, "pid_aliases", aliases, vendor_hid, entry)
         values["pid_aliases"] = aliases
     if moved or "sys_object_ids" in fields:
         given = fields.get("sys_object_ids", getattr(entry, "sys_object_ids", None))

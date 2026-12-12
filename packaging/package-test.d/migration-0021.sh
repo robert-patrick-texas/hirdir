@@ -35,7 +35,8 @@
 # has that one. So an import of items that waits and was read from a system with no
 # registration registers nothing until a person makes that system registered.
 # external_ids and observed_members are created, empty, and the columns of
-# the rest, named below, are added blank. No record is at another row_version, and no
+# the rest, named below, are added blank. registrations is given an index of the ID that
+# each system knows its records by. No record is at another row_version, and no
 # audit event is written. Going back is by the backup the upgrade took.
 # docs/install.md says all of it under "From 0.9.19 to 0.9.20", and what is said there is
 # what is looked for here.
@@ -69,6 +70,8 @@ link_template VARCHAR(2000) NULL -'
 also new_keys external_systems 'foreign key vendor_hid to vendors.hid
 index - on short_name unique=1 origin=u partial=0
 index ix_external_systems_vendor_hid on vendor_hid unique=0 origin=c partial=0'
+# What a tool reports is found by the tool's own ID, by an index and not system by system.
+also new_keys registrations 'index registrations_external_id on system_hid,external_id unique=0 origin=c partial=0'
 also new_columns circuit_devices 'interface VARCHAR(100) NULL -
 interface_key VARCHAR(120) NULL -'
 also new_columns vendors 'enterprise_number INTEGER NULL -'

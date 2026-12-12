@@ -964,6 +964,8 @@ class Registration(Bookkeeping, Base):
         ),
         UniqueConstraint("system_hid", "item_hid", name="registrations_system_item"),
         UniqueConstraint("system_hid", "group_hid", name="registrations_system_group"),
+        # What a tool reports finds its record by the tool's own ID for it.
+        Index("registrations_external_id", "system_hid", "external_id"),
     )
 
     hid: Mapped[str] = _hid()

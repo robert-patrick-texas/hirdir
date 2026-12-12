@@ -371,7 +371,8 @@ upload, by its extension and by its first bytes.
   item is read as, to be compared, is the columns a row sets, read as they are stored,
   which are all a row's changes are made of: what is worked out in force or beside
   them, the sources, the coverage, the health, the review and the count of what runs
-  on it, is left out of that read, and is the export's alone. What a
+  on it, is left out of that read, and is the export's alone. A device group is read so
+  too since 0.9.20, without its members, its health and its review. What a
   file of items cannot change is looked up once for it and not for each row
   (`domain/held.py`): the places and their paths, the operators the places give and
   those retired, the settings, the time zone and the weights in force, the lifecycle
@@ -384,7 +385,12 @@ upload, by its extension and by its first bytes.
   a reference, which is looked for again. So are the items that have the serial
   numbers its rows give: an item a row finds by its model and serial number is the one
   read so, unless a row before it in the batch gave that number or took it from an
-  item, and then it is looked for as it stands. A value a row leaves blank is not
+  item, and then it is looked for as it stands. So are the items that its rows name by a
+  name or a host name, since 0.9.20, once a row asks: no index finds an item by its
+  name, so a look reads every item, and one look serves the batch. An item that a row
+  before it in the batch renamed is looked for as it stands. Which models have which
+  other spellings of a PID is read once too (P-337), for a batch, for every 500 rows of a
+  preview and for a page. A value a row leaves blank is not
   looked up; the items that have the serial numbers of a file are read together when
   the order of its rows is worked out, which writes nothing; and a transaction that
   took the writer's place outside a savepoint holds it until it ends, and is not given
@@ -3085,6 +3091,122 @@ more events in its audit trail, 1,000 replacements and 300 deletions, the whole 
 3.7 s in the process alone, 1.5 s of it for what has ended, and the one for a system 0.5 to
 0.6 s. What was deleted is found from the index of the trail, as the HIDs it names that are
 not there, and of the rest only the events that name the field in question are read.
+
+**Measured at 0.9.20: what the round of integration costs.** 0.9.19 and 0.9.20 were
+asked the same requests turn about, on the fixture of 0.9.19 with the monitoring system
+and the 1,500 registrations that 0.9.20 adds, the copy of 0.9.20 at its own schema. Other
+work shared the host, a load average of 17 to 37 on 64 cores, so the columns are to be
+read against each other, and S36 is still to be run with the host to itself. The item
+list, the requests of `make time-filters`, median and 95th percentile in milliseconds of
+15 runs after 2 warm-ups:
+
+| Request | 0.9.19 | 0.9.20 |
+|---|--:|--:|
+| no filter, by name | 123 / 149 | 126 / 149 |
+| is_major:eq:true, by name (the grid's first page) | 103 / 120 | 104 / 116 |
+| covered:eq:true, by name | 132 / 149 | 134 / 150 |
+| covered:eq:true, by covered_until | 172 / 194 | 177 / 207 |
+| covered:eq:false, by name | 154 / 173 | 160 / 182 |
+| covered:eq:false, by covered_until | 204 / 242 | 214 / 236 |
+| no filter, by -contract_count | 180 / 196 | 179 / 236 |
+| no filter, by contract.number | 195 / 234 | 189 / 239 |
+| contract.status:eq:renewal_pending, by name | 84 / 119 | 92 / 117 |
+| effective.do_not_renew:eq:true, by name | 103 / 120 | 107 / 135 |
+| contracts, no filter | 88 / 104 | 89 / 106 |
+| `GET /reports/coverage`, worked out anew | 604 / 664 | 611 / 646 |
+| `GET /reports/renewals`, worked out anew | 98 / 142 | 95 / 138 |
+| `GET /reports/capacity`, worked out anew | 573 / 643 | 566 / 640 |
+| `GET /reports/summary` | 1129 / 1242 | 1154 / 1316 |
+| `GET /reports/summary` by region | 1701 / 1826 | 1688 / 1723 |
+
+Each moves by less than one run does from the next, a tenth either way, and every page
+meets D-165. A page of 100 items is 3 per cent larger, for the fields that 0.9.20 adds. An import of 10,000 new items, two
+runs of each turn about, the load from 125 down to 32, previews in 21.8 and 18.0 s at
+0.9.19 and in 19.2 and 20.5 s at 0.9.20, and applies in 28.3 and 25.6 s and in 24.3 and
+25.0 s.
+
+What 0.9.20 adds was timed on a copy where 15,000 devices and 360 stacks have had their
+hardware seen, one in twenty of them another than the record's. A column that is hidden
+costs what one that is shown does, since a page holds the whole records.
+
+| Request | 0.9.19 | 0.9.20 |
+|---|--:|--:|
+| The item grid's first page | 119 / 162 | 123 / 148 |
+| by `review` | 142 / 181 | 170 / 215 |
+| by `registration.status`; by `hardware_differs` | | 134 / 157; 127 / 137 |
+| The device group grid's first page | 70 / 76 | 86 / 104 |
+| the same, where nothing has been seen | 74 / 134 | 74 / 125 |
+| An item's record, with 0, 3 and 20 systems | 11, 12, 13 | 12, 13, 14 |
+| its systems, `GET /items/{hid}/systems` | | 6, 7, 8 |
+| A stack's record, with 0, 3 and 20 systems | 29, 31, 30 | 30, 32, 34 |
+| its systems, `GET /device-groups/{hid}/systems` | | 6, 7, 8 |
+| What is to be looked at on the first page: items; groups | 112 / 157; | 136 / 161; 47 / 58 |
+
+Files and bulk changes, in milliseconds of processor time for a row, and the whole in
+seconds:
+
+| File or change | Preview | Apply |
+|---|--:|--:|
+| A tool's 2,000 items, only the moment moved, 0.9.19 | 6.5, 13.0 s | 4.0, 7.9 s |
+| the same at 0.9.20, in the mode `update` | 6.2, 12.3 s | 3.8, 7.5 s |
+| the same, every row changed, 0.9.19 | 5.9, 11.8 s | 3.5, 7.1 s |
+| the same at 0.9.20 | 6.1, 12.1 s | 4.1, 8.2 s |
+| Hardware seen of 2,000 items, only the moment; every one changed | 5.1; 6.1 | 3.3; 4.4 |
+| 2,000 things that are not here, by host name | 1.6, 3.2 s | none applied |
+| 360 stacks with the members seen, only the moment; every one changed | 8.8; 10.0 | 8.2; 9.7 |
+| A bulk edit that ticks or clears 1,000 boxes | 2.9, 3.0 s | 2.6, 2.6 s |
+| 200 stacks registered, or taken out, in one request | | 0.14 to 0.35 s |
+
+The bundle is written while people work: with 8 people who each read a list about once a
+second and one who writes twice a second, a tool that asks for the whole bundle without
+end has it in 13 s, and the bundle for one system in 2 to 3 s, in place of 3.6 and 0.6 s.
+One process does both, so a list takes two to three times as long meanwhile, 1.2 s at the
+median for the item grid in place of 0.2 to 0.4 s, and a write 32 ms in place of 20. A
+tool asks every few minutes, and not without end.
+
+**What was put right for it**, each with every answer as it was: the bytes of 89 lists,
+records, reports, bundles and exports, and what seven files say and do row for row.
+
+- **The registrations have an index of the ID that a system knows its records by**, in
+  migration `0021`. A row of what a tool reports asks for that ID up to three times, and
+  each look read every registration of the system. With 12,000 registered, 2,000 rows took
+  10.4 ms each to preview and 8.4 to apply, 13.4 and 10.7 at 0.9.19, and take 5.4 and 3.4.
+- **Items named by a name or a host name are looked for together.** No index finds an
+  item by its name, and each row looked through every item four times: 40 to 43 ms a row,
+  as at 0.9.19, so that a list of 2,000 host names took some 80 s to preview. One look
+  serves 50 rows: 4.7 ms for a row that finds its item and 2.1 for one that does not.
+- **A model is found by another spelling of its PID without reading every list of them.**
+  With 10,000 models of two aliases each, a row of items that names one by its alias took
+  10.0 ms to preview and takes 2.9; one that names a model the catalog has not took 45.8,
+  where 0.9.19 took 3.8, and takes 4.4. Named by its PID a model costs 2.3 to 2.5, as
+  before. The catalog itself, 10,000 rows, took 124 s to preview, and takes 78 s, where
+  0.9.19, which holds no aliases, took 29 s. A new model is made in 11 ms, with two aliases
+  and an SNMP identifier in 21.
+- **A page of device groups reads its registrations once, and works out once what differs
+  of each stack**: 108 ms with the members of every stack seen, and 86 now.
+- **A row of a file of device groups is compared with what a row sets**, and no longer
+  with the members, the health and the reasons of its group: 11.1 ms to preview and 9.7
+  to apply, and 6.5 and 5.8 now, where 0.9.19 took 7.5 and 6.9.
+- **A filter by a reason to look at a record asks once which reasons it means.** The
+  fourth reason made the counts of the first page a tenth to a third slower, 79 to 106 ms
+  where 0.9.19 took 72 to 86, and they take 64 to 91 now.
+- **A page of items reads the models of its items once** for what was seen of them: 131 ms
+  with the hardware of every one seen, and 123 now, beside 119 at 0.9.19.
+
+What was looked at and left:
+
+- A file of 10,000 models takes nearly three times what it did. Each spelling is looked
+  for among those of every model of its vendor, which no index serves, since they are a
+  list in a column. A table of the spellings would have one.
+- A file that names items by a text in another table than theirs, as a file of
+  registrations does, looks through every item for each row: 17 to 34 ms for a row that
+  gives an HID and 65 for one as an export writes it, at 0.9.19 and now.
+- A preview of what a tool reports reads each record before its row by itself, where an
+  apply, which knows the records from the preview, reads 50 together: 2.4 ms of a row.
+- The record of a device group takes 30 ms whatever it holds, as before, half of it one
+  statement that asks what the members of every group disagree on.
+- The item list sorted by `review` works out of each item seen whether its hardware
+  differs, and pays some 30 ms for it over 15,000 of them.
 
 ## Configuration
 

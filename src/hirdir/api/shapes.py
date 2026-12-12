@@ -954,12 +954,13 @@ def _registration_ref(registration: Registration, system: ExternalSystem) -> sha
 
 
 def _registration_refs(
-    db: Session, field: str, hids: list[str]
+    held: dict[str, list[tuple[Registration, ExternalSystem]]],
 ) -> dict[str, list[shapes.RegistrationRef]]:
-    """Return the registrations of each item, or of each group, as its record lists them."""
+    """Return the registrations of each item, or of each group, as `systems.of_holders`
+    reads them, as its record lists them."""
     return {
         hid: [_registration_ref(registration, system) for registration, system in found]
-        for hid, found in systems.of_holders(db, field, hids).items()
+        for hid, found in held.items()
     }
 
 
@@ -1076,7 +1077,7 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
     replaced_by, replaces, replaced_entries = _replacement_refs(db, hids)
     today = contracts.today(db)
     cover = _cover(db, hids, today)
-    registered = _registration_refs(db, "item_hid", hids)
+    registered = _registration_refs(systems.of_holders(db, "item_hid", hids))
     through_groups = _group_registration_refs(db, hids)
     # The circuits each is connected to (P-147).
     connected = circuit_shapes.connections_out(db, "item_hid", hids)
@@ -1386,7 +1387,8 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     # How many items run on each (P-246).
     hosting_counts = hosting.hosted_counts(db, Item.host_group_hid, hids)
     numbered = groups.next_positions(db, found)
-    registered = _registration_refs(db, "group_hid", hids)
+    its_systems = systems.of_holders(db, "group_hid", hids)
+    registered = _registration_refs(its_systems)
     # The circuits each is connected to (P-147).
     connected = circuit_shapes.connections_out(db, "group_hid", hids)
     masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
@@ -1405,7 +1407,7 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
         db, list({item.hid: item for item in (*masters.values(), *seen.values())}.values())
     )
     healths = groups.health_of(db, found)
-    to_review = groups.reviews(db, found)
+    to_review = groups.reviews(found, its_systems, differing)
     labels = tags.labels_of(db, groups.RECORD_TYPE, hids)
     its_addresses = _address_refs(db, "group_hid", hids)
     disagree = fields.members_disagree(db, found)
