@@ -29,6 +29,7 @@ from hirdir.db.models import (
 from hirdir.domain import catalog, health, hosting, records
 from hirdir.domain.audit import change
 from hirdir.domain.errors import Invalid
+from hirdir.domain.held import kept_many_while_reading
 
 # What is seen of an item, given together, and the moment it was seen.
 HARDWARE = ("observed_vendor", "observed_pid", "observed_serial_number")
@@ -260,16 +261,19 @@ def _is_vendor(vendor: Vendor, seen: str) -> bool:
 
 
 def _models(db: Session, found: Sequence[Item]) -> dict[str, _Model]:
-    """Return the model of each of the items that has one, by its HID."""
+    """Return the model of each of the items that has one, by its HID: read once for a
+    page, which asks what was seen of its items and what differs of each."""
+
+    def read(wanted: set[str]) -> dict[str, _Model]:
+        rows = db.execute(
+            select(CatalogEntry, Vendor)
+            .join(Vendor, Vendor.hid == CatalogEntry.vendor_hid)
+            .where(CatalogEntry.hid.in_(wanted))
+        )
+        return {entry.hid: _Model(entry, vendor) for entry, vendor in rows}
+
     wanted = {item.catalog_entry_hid for item in found if item.catalog_entry_hid}
-    if not wanted:
-        return {}
-    rows = db.execute(
-        select(CatalogEntry, Vendor)
-        .join(Vendor, Vendor.hid == CatalogEntry.vendor_hid)
-        .where(CatalogEntry.hid.in_(wanted))
-    )
-    return {entry.hid: _Model(entry, vendor) for entry, vendor in rows}
+    return kept_many_while_reading(db, "models", wanted, read) if wanted else {}
 
 
 def _is_other(
