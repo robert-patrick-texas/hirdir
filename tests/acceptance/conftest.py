@@ -8,6 +8,7 @@ One thing is not as there: the server starts with no ceiling on its load, as
 """
 
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -63,9 +64,17 @@ class Server:
 
 
 def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+    """Return a port that nothing listens on, below those the system gives out by itself
+    (from 32768): one of those may be a connection of another run before the server
+    starts on it."""
+    while True:
+        port = 20000 + secrets.randbelow(12000)
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+        return port
 
 
 @pytest.fixture
