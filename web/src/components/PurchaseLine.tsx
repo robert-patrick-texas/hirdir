@@ -5,13 +5,12 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import { all, any, type FilterNode } from "../lib/filter";
 import { itemName } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useAction, useLoad } from "../lib/hooks";
 import { PICK_LIMIT } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
-import { arrivedPath, lineModel, requestPath } from "../lib/purchases";
+import { arrivedPath, lineModel, lineSearch, requestPath } from "../lib/purchases";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 import { Problem } from "./Problem";
 
@@ -19,25 +18,11 @@ type Item = Schemas["ItemOut"];
 
 /** The first few purchase lines that match what was typed: by request, or by model. */
 async function findLines(typed: string, signal: AbortSignal): Promise<Found | null> {
-  const value = typed.trim().slice(0, 200);
-  if (value === "") return null;
-  // A line is typed as it is named, RITM0012345/2: the request is what is searched for.
-  const [reference = "", number = ""] = value.split("/");
-  const matched: FilterNode | null = /^\d+$/.test(number.trim())
-    ? {
-        and: [
-          { field: "request.reference", op: "contains", value: reference.trim() },
-          { field: "line", op: "eq", value: Number.parseInt(number.trim(), 10) },
-        ],
-      }
-    : any(
-        { field: "request.reference", op: "contains", value: reference.trim() || value },
-        { field: "catalog.pid", op: "contains", value },
-      );
+  const filter = lineSearch(typed);
+  if (filter === null) return null;
   const page = await api.request("get", "/api/v1/purchase-lines", {
     query: queryParams({
-      // A line that is not tracked takes no item, so it is not offered to one.
-      filter: all(matched, { field: "tracked", op: "eq", value: true }),
+      filter,
       sort: ["request.reference", "line"],
       limit: PICK_LIMIT,
       offset: 0,
@@ -61,7 +46,7 @@ export function PurchaseLineField(props: PickFieldProps) {
     <PickField
       {...props}
       noun={["line", "lines"]}
-      how="To choose one, type the reference of its request, as in RITM0012345 or RITM0012345/2, or a part of the PID."
+      how="To choose one, type the reference of its request, as in RITM0012345 or RITM0012345/2, or a part of the PID or of another spelling of it."
       find={findLines}
     />
   );

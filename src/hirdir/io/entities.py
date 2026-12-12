@@ -6293,7 +6293,7 @@ LABELS = {
     "capacity_lines": "Capacity lines",
     "circuit_groups": "Circuit groups",
     "circuits": "Circuits",
-    "circuit_carriers": "Carriers of circuits",
+    "circuit_carriers": "Segments of circuits",
     "circuit_costs": "Cost lines of circuits",
     "circuit_contacts": "Contacts of circuits",
     "circuit_devices": "Devices of circuits",

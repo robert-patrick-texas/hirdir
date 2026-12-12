@@ -24,6 +24,7 @@ import { References } from "../components/References";
 import { Retire } from "../components/Retire";
 import {
   CIRCUIT_TYPE_LIST,
+  CIRCUIT_WORDS,
   type Circuit,
   circuitPath,
   letsGoOf,
@@ -456,7 +457,7 @@ export function Circuits() {
         key={`${startFilter ?? ""} ${withArchived} ${withDrafts}`}
         id="circuits"
         shortFilter="circuit_type:eq:internet effective.down_mbps:lt:100"
-        quickFields={["name", "enterprise_circuit_id", "carrier_circuit_id"]}
+        quickFields={CIRCUIT_WORDS}
         startFilter={startFilter}
         startSwitches={
           withArchived || withDrafts

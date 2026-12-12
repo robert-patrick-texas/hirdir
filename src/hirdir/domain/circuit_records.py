@@ -1049,7 +1049,7 @@ def update_carrier(
         given = records.clean(fields["carrier_circuit_id"])
         values["carrier_circuit_id"] = given
         values["carrier_circuit_id_key"] = records.key(given) if given else None
-    if fields.get("priority") is not None:
+    if "priority" in fields:
         values["priority"] = _priority(fields["priority"])
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])

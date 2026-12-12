@@ -22,6 +22,7 @@ import {
   type FormValue,
   type FormValues,
   formOf,
+  holdsChange,
   sentNames,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -131,6 +132,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const now = `${hid} ${record.row_version}`;
   if (now !== given) {
     setGiven(now);
+    // 0.9.20: the record as someone else changed it is here: a word to reload it has gone.
+    if (action.error?.stale) action.clear();
     if ((base.record as { hid?: unknown }).hid !== hid) {
       setBase({ record, taken: formOf(specs, stored) });
       setValues(formOf(specs, stored));
@@ -215,16 +218,12 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       />
       {/* 0.9.5: at the foot of the window while the form runs on below it (P-190). */}
       <p className="actions form-foot">
-        <button
-          type="submit"
-          className="primary"
-          disabled={action.busy || built.changed.length === 0}
-        >
+        <button type="submit" className="primary" disabled={action.busy || !holdsChange(built)}>
           {submitLabel}
         </button>
         <button
           type="button"
-          disabled={action.busy || built.changed.length === 0}
+          disabled={action.busy || !holdsChange(built)}
           onClick={() => {
             setValues(base.taken);
             setFound({});

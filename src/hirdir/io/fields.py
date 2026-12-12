@@ -2501,6 +2501,8 @@ PURCHASE_LINES = Listing(
         "request.reference": Field("text", PurchaseRequest.reference),
         "request.status": Field("choice", PurchaseRequest.status),
         "catalog.pid": Field("text", _LINE_ENTRY.pid),
+        # What the name on the box that arrived may be (P-337).
+        "catalog.pid_aliases": _of_list(_LINE_ENTRY.pid_aliases),
         "catalog.model_name": Field("text", _LINE_ENTRY.model_name),
         "catalog.vendor": Field("text", _LINE_VENDOR.name),
         "site": Field("text", _LINE_SITE.name),

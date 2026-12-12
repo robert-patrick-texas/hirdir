@@ -7,6 +7,7 @@ import {
   asksWhatFollows,
   isArrivedBy,
   lineModel,
+  lineSearch,
   lineWhat,
   mismatchedPath,
   modelStays,
@@ -262,5 +263,35 @@ describe("correcting the model of a line", () => {
     expect(modelStays({ ...line, received_quantity: 1 })).toContain("An item has arrived");
     expect(modelStays({ ...line, received_quantity: 0 })).toBe("");
     expect(modelStays({ catalog_entry_hid: null, received_quantity: 0 })).toBe("");
+  });
+});
+
+describe("searching for the line an item arrived on", () => {
+  const tracked = { field: "tracked", op: "eq", value: true };
+
+  it("looks in the request, the PID and the other spellings of it (P-337)", () => {
+    expect(lineSearch("  ")).toBeNull();
+    expect(lineSearch(" EN48P-A ")).toEqual({
+      and: [
+        {
+          or: [
+            { field: "request.reference", op: "contains", value: "EN48P-A" },
+            { field: "catalog.pid", op: "contains", value: "EN48P-A" },
+            { field: "catalog.pid_aliases", op: "contains", value: "EN48P-A" },
+          ],
+        },
+        tracked,
+      ],
+    });
+  });
+
+  it("takes a line as it is named, by its request and its number there", () => {
+    expect(lineSearch("RITM0012345/2")).toEqual({
+      and: [
+        { field: "request.reference", op: "contains", value: "RITM0012345" },
+        { field: "line", op: "eq", value: 2 },
+        tracked,
+      ],
+    });
   });
 });
