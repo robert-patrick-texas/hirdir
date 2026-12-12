@@ -7,7 +7,12 @@ carrier networks and the vendor itself.
 
 The address of a link is the system's template with the record's own values in it, each
 encoded whole. A record that has no value for a placeholder has no link, never a broken
-one. A system with no template links to its own address.
+one, and it is said what the link needs. Where the site of the address is the device's own,
+its FQDN or its host name, that is a host name and nothing else, or there is no link. A
+system with no template links to its own address.
+
+A person is asked for the record's ID in a system only where that is of use: where the
+template takes it, or where there is none, and the ID is kept to be read.
 """
 
 from collections.abc import Callable
@@ -58,6 +63,19 @@ HOLDER_OF = {"item": "item_hid", "device_group": "group_hid"}
 # The statuses in which a registered system has the record, and so has a page of it.
 HAS_IT = (systems.REGISTERED, systems.NOT_REPORTED)
 CARRIER_CIRCUIT_ID = "carrier_circuit_id"
+# What a person calls each value that a link may be made of and a record may lack.
+CALLED = {
+    "name": "the name",
+    "external_id": "its ID there",
+    "hostname": "the host name",
+    "fqdn": "the FQDN",
+    "serial_number": "the serial number",
+    "asset_tag": "the asset tag",
+    "pid": "the PID of its model",
+    "code": "the code",
+    "enterprise_circuit_id": "the enterprise circuit ID",
+    CARRIER_CIRCUIT_ID: "the carrier circuit ID",
+}
 # What names a folder in an address, the one it is in or the one above, and no value.
 STEPS = (".", "..")
 # The fields of a record that a template may take as they are.
@@ -87,7 +105,9 @@ class Shown:
 
     system: ExternalSystem
     links: list[Link]
-    # Whether a person may enter the record's ID in it.
+    # Why there is none where the record would have one, in words for a person.
+    no_link: str | None
+    # Whether a person is asked for the record's ID in it.
     takes_external_id: bool
     external_id: ExternalId | None
     registration: Registration | None
@@ -104,7 +124,7 @@ def of_record(db: Session, record_type: str, hid: str) -> list[Shown]:
             ExternalSystem.integration != systems.GENERAL,
         )
     )
-    related = _Related(db, record)
+    related = _Related(db, record_type, record)
     showing = {
         system.hid: system
         for system in active
@@ -136,11 +156,14 @@ def of_record(db: Session, record_type: str, hid: str) -> list[Shown]:
             own_id = entered.get(system.hid) if system.hid in showing else None
             known_as = own_id.external_id if own_id is not None else None
             links_to = system.hid in showing
+        links, no_link = related.links(system, known_as) if links_to else ([], None)
         shown.append(
             Shown(
                 system=system,
-                links=related.links(system, known_as) if links_to else [],
+                links=links,
+                no_link=no_link,
                 takes_external_id=system.hid in showing
+                and _takes_id(system)
                 and external_ids.refusal(system, record_type) is None
                 and getattr(record, "record_status", None) != "retired",
                 external_id=own_id,
@@ -151,11 +174,23 @@ def of_record(db: Session, record_type: str, hid: str) -> list[Shown]:
     return shown
 
 
+def _takes_id(system: ExternalSystem) -> bool:
+    """Say whether the ID of a record is of use: the links of the system take it, or there
+    is no template, and it is kept to be read."""
+    return system.link_template is None or "external_id" in _placeholders(system.link_template)
+
+
+def _placeholders(template: str) -> list[str]:
+    """Return what a template takes from the record, each once."""
+    return list(dict.fromkeys(systems.PLACEHOLDER.findall(template)))
+
+
 class _Related:
     """What the links of one record read of it and beside it, each read once."""
 
-    def __init__(self, db: Session, record: Any) -> None:
+    def __init__(self, db: Session, record_type: str, record: Any) -> None:
         self.db = db
+        self.record_type = record_type
         self.record = record
         self.values = {name: getattr(record, name, None) for name in PLAIN}
         self.values["name"] = items.shown_name(record) if isinstance(record, Item) else record.name
@@ -195,14 +230,20 @@ class _Related:
         carriers = {segment.vendor_hid for segment in segments}
         return carriers | ({circuit.carrier_hid} if circuit.carrier_hid else set())
 
-    def links(self, system: ExternalSystem, external_id: str | None) -> list[Link]:
-        """Return the links of the record into a system that knows it as `external_id`."""
+    def links(
+        self, system: ExternalSystem, external_id: str | None
+    ) -> tuple[list[Link], str | None]:
+        """Return the links of the record into a system that knows it as `external_id`, and
+        where there is none, why, in words for a person."""
         template = system.link_template
         if template is None:
-            return [Link(system.url)] if system.url else []
+            if system.url:
+                return [Link(system.url)], None
+            return [], "the system has no address"
         values = {**self.values, "external_id": external_id}
-        if f"{{{CARRIER_CIRCUIT_ID}}}" not in template or system.vendor_hid is None:
-            return _filled(template, values)
+        if CARRIER_CIRCUIT_ID not in _placeholders(template) or system.vendor_hid is None:
+            filled = _filled(template, values)
+            return filled, None if filled else self._lacking(template, values)
         # A carrier's own system has the circuit under each ID that carrier gives it, the
         # circuit's and its segments' (P-349).
         links: dict[str, Link] = {}
@@ -211,18 +252,58 @@ class _Related:
             if getattr(self.record, "carrier_hid", None) == system.vendor_hid
             else []
         )
-        for text, label in [*own, *self.segments.get(system.vendor_hid, [])]:
+        given = [*own, *self.segments.get(system.vendor_hid, [])]
+        for text, label in given:
             for link in _filled(template, {**values, CARRIER_CIRCUIT_ID: text}, label):
                 links.setdefault(link.url, link)
-        return list(links.values())
+        if links:
+            return list(links.values()), None
+        first = next((text for text, _ in given if text), None)
+        return [], self._lacking(template, {**values, CARRIER_CIRCUIT_ID: first})
+
+    def _lacking(self, template: str, values: dict[str, Any]) -> str:
+        """Return what the link is made of that the record has not got: what no record of
+        its kind has, or else what it may be given."""
+        lacking = [name for name in _placeholders(template) if not _usable(template, name, values)]
+        unfit = [name for name in lacking if values.get(name) and name in _of_site(template)]
+        if unfit:
+            return (
+                f"{CALLED[unfit[0]]} is not one that an address takes: letters, digits, hyphens "
+                "and dots"
+            )
+        never = [
+            name
+            for name in lacking
+            if self.record_type
+            not in [systems.SHOWS_ON[kind] for kind in systems.PLACEHOLDERS[name]]
+        ]
+        said = " and ".join(CALLED[name] for name in never or lacking)
+        if never:
+            return f"it is made of {said}, which {external_ids.one_of(self.record_type)} has not"
+        return f"it needs {said}"
+
+
+def _of_site(template: str) -> list[str]:
+    """Return what the site of a link takes from the record: the FQDN or the host name of a
+    device that has a page of its own, or nothing."""
+    site = systems.SITE.search(template)
+    return systems.PLACEHOLDER.findall(site[1]) if site is not None else []
+
+
+def _usable(template: str, name: str, values: dict[str, Any]) -> bool:
+    """Say whether a link may take a value: there is one, a browser would not take it for a
+    step of the path, and it is a host name where it is the site of the link."""
+    value = values.get(name)
+    if not value or value in STEPS:
+        return False
+    return name not in _of_site(template) or systems.HOST_NAME.fullmatch(value) is not None
 
 
 def _filled(template: str, values: dict[str, Any], label: str | None = None) -> list[Link]:
     """Return the link a template gives with the values of a record, each encoded whole, or
     none where the record has no value for one of its placeholders, or one that a browser
     would take for a step of the path."""
-    taken = [values.get(name) for name in systems.PLACEHOLDER.findall(template)]
-    if not all(value and value not in STEPS for value in taken):
+    if not all(_usable(template, name, values) for name in _placeholders(template)):
         return []
     url = systems.PLACEHOLDER.sub(lambda found: quote(values[found[1]], safe=""), template)
     return [Link(url, label)]

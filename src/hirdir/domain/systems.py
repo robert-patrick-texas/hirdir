@@ -86,27 +86,37 @@ SHOWS_ON = {
 }
 # What is registered with a system, which a registered one always shows on.
 REGISTERED_KINDS = ("items", "device_groups")
+# What no vendor's system shows on, since no place is a vendor's.
+PLACES = ("regions", "sites", "locations")
 SHORT_NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
 SHORT_NAME_LENGTH = 40
 SHORT_NAME_IS = "2 to 40 lower-case letters, digits and hyphens that begin with a letter"
-# What the address of a link may take from the record it is on (P-341). A record that has
-# none of one, as a site has no serial number, shows no link.
-PLACEHOLDERS = (
-    "hid",
-    "name",
-    "external_id",
-    "hostname",
-    "fqdn",
-    "serial_number",
-    "asset_tag",
-    "pid",
-    "code",
-    "enterprise_circuit_id",
-    "carrier_circuit_id",
-)
+# What the address of a link may take from the record it is on (P-341), each with the kinds
+# of record that have it. A record that has none of one, as a site has no serial number,
+# shows no link.
+PLACEHOLDERS: dict[str, tuple[str, ...]] = {
+    "hid": tuple(SHOWS_ON),
+    "name": tuple(SHOWS_ON),
+    "external_id": tuple(SHOWS_ON),
+    "hostname": REGISTERED_KINDS,
+    "fqdn": REGISTERED_KINDS,
+    "serial_number": ("items",),
+    "asset_tag": ("items",),
+    "pid": ("items",),
+    "code": PLACES,
+    "enterprise_circuit_id": ("circuits",),
+    "carrier_circuit_id": ("circuits",),
+}
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
-# The part of an address that says whose it is: what follows `//`, up to the path.
-WHOSE = re.compile(r"//([^/?#]*)")
+# The site of an address, which says whose it is: what follows `//`, up to the path.
+SITE = re.compile(r"//([^/?#]*)")
+# A site that is the device's own: its FQDN, or its host name alone or with a domain that is
+# written out, each with a port that is written out or none.
+_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+DEVICE_SITE = re.compile(rf"(?:\{{fqdn\}}|\{{hostname\}}(?:\.{_LABEL})*)(?::([0-9]{{1,5}}))?")
+# What a record may put in the site of an address: a host name and nothing else, with no
+# sign that a browser reads as the end of the site, as another host or as a port.
+HOST_NAME = re.compile(r"(?!-)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*(?<!-)")
 REGISTRATION_FIELDS = (
     "system_hid",
     "item_hid",
@@ -246,6 +256,34 @@ def _check_integration(
             )
     elif system is not None and system.integration == WITH_REGISTRATIONS:
         _refuse_if_held(db, system)
+    if {"integration", "shows_on", "vendor_hid", "link_template"} & fields.keys():
+        kinds = [] if final("integration", GENERAL) == GENERAL else final("shows_on", [])
+        if final("vendor_hid", None):
+            kinds = [kind for kind in kinds if kind not in PLACES]
+        _refuse_unmet(final("link_template", None), kinds)
+
+
+def _refuse_unmet(template: str | None, kinds: Sequence[str]) -> None:
+    """Refuse a link made of what no kind of record the system shows on has: it would show
+    on none of them. One that shows on nothing yet is not held to it."""
+    if template is None or not kinds:
+        return
+    for name in PLACEHOLDER.findall(template):
+        having = PLACEHOLDERS[name]
+        if not set(having) & set(kinds):
+            whose = _listed([kind.replace("_", " ") for kind in having])
+            raise Invalid(
+                "the link is not acceptable",
+                {
+                    "link_template": f"{{{name}}} is a value of {whose}, which the system does "
+                    "not show on: take it out, or change what the system shows on"
+                },
+            )
+
+
+def _listed(words: Sequence[str]) -> str:
+    """Return words as they are said: `regions, sites and locations`."""
+    return " and ".join([", ".join(words[:-1]), words[-1]] if len(words) > 1 else words)
 
 
 def _refuse_if_held(db: Session, system: ExternalSystem) -> None:
@@ -306,31 +344,40 @@ def _short_name_of(db: Session, name: str) -> str | None:
     return short if db.scalar(taken) is None else None
 
 
+def _is_site(site: str) -> bool:
+    """Say whether a link may lead to a site: one that is written out, with no sign-in in
+    it, or the device's own."""
+    if "{" not in site:
+        return site != "" and "@" not in site
+    own = DEVICE_SITE.fullmatch(site)
+    return own is not None and (own[1] is None or 0 < int(own[1]) < 65536)
+
+
 def _checked_template(value: Any) -> str | None:
     """Return the address of a system's links, held to the rules of a link (D-189), with
-    the placeholders there are and no other, and none in the address of the system itself:
-    what a record holds sends nobody to another place than the system."""
-    template = records.checked_url("link_template", value)
+    the placeholders there are and no other. Its site is written out, or is that of the
+    device whose record it is: nothing else that a record holds sends anybody to a site."""
+    template = records.checked_url("link_template", value, "the link")
     if template is None:
         return None
     if any(mark in template for mark in records.LINK_MARKS):
+        raise Invalid("the link is not acceptable", {"link_template": "an address with no < or >"})
+    site = SITE.search(template)
+    if site is None or not _is_site(site[1]):
         raise Invalid(
-            "link_template is not acceptable", {"link_template": "an address with no < or >"}
-        )
-    whose = WHOSE.search(template)
-    if whose is None or not whose[1] or any(mark in whose[1] for mark in "{@"):
-        raise Invalid(
-            "link_template is not acceptable",
+            "the link is not acceptable",
             {
-                "link_template": "the address of the system itself, between // and the next /, "
-                "is given and holds no placeholder and no @"
+                "link_template": "the site, between // and the next /, is written out, or is "
+                "the device's own: {fqdn}, {hostname}, or {hostname} and a domain, as "
+                "{hostname}.mgmt.example.net, with a port after it or none. It holds nothing "
+                "else of the record, and no @"
             },
         )
     unknown = [name for name in PLACEHOLDER.findall(template) if name not in PLACEHOLDERS]
     if unknown or re.search(r"[{}]", PLACEHOLDER.sub("", template)):
         found = f"{{{unknown[0]}}} is no placeholder" if unknown else "a { or } is left open"
         raise Invalid(
-            "link_template is not acceptable",
+            "the link is not acceptable",
             {
                 "link_template": f"{found}; the placeholders are "
                 f"{', '.join(f'{{{name}}}' for name in PLACEHOLDERS)}"
@@ -420,9 +467,8 @@ def shows_on(system: ExternalSystem, record_type: str, *, whoever: bool = False)
     since no place is a vendor's, unless `whoever` leaves out whose system it is."""
     if system.integration == GENERAL:
         return False
-    if system.vendor_hid and not whoever and record_type in ("region", "site", "location"):
-        return False
-    return any(SHOWS_ON[kind] == record_type for kind in system.shows_on)
+    kinds = [kind for kind in system.shows_on if SHOWS_ON[kind] == record_type]
+    return any(whoever or not system.vendor_hid or kind not in PLACES for kind in kinds)
 
 
 def is_registered_with(system: ExternalSystem, record_type: str) -> bool:
@@ -534,20 +580,40 @@ def _entered_before(db: Session, system: ExternalSystem, holder: Item | DeviceGr
     )
 
 
-def _of_another(db: Session, registration: Registration) -> bool:
-    """Say whether another registration that has not ended has the ID of one that has."""
-    return registration.external_id is not None and (
-        db.scalar(
-            select(Registration.hid)
-            .where(
-                Registration.system_hid == registration.system_hid,
-                Registration.external_id == registration.external_id,
-                Registration.status != REMOVED,
-                Registration.hid != registration.hid,
-            )
-            .limit(1)
+def _live_under(
+    db: Session, system_hid: str, external_id: str | None, besides: str = ""
+) -> Registration | None:
+    """Return a registration that has not ended, other than `besides`, which a system knows
+    by an ID, of an item or a device group alike."""
+    if external_id is None:
+        return None
+    return db.scalar(
+        select(Registration)
+        .where(
+            Registration.system_hid == system_hid,
+            Registration.external_id == external_id,
+            Registration.status != REMOVED,
+            Registration.hid != besides,
         )
-        is not None
+        .limit(1)
+    )
+
+
+def _refuse_taken(db: Session, system_hid: str, external_id: str | None, besides: str = "") -> None:
+    """Refuse the ID a person gives a registration where another that has not ended has it
+    (P-349): with two under one ID, the system's next report names neither for certain."""
+    taken = _live_under(db, system_hid, external_id, besides)
+    if taken is None:
+        return
+    field = "item_hid" if taken.item_hid else "group_hid"
+    model, what = HOLDERS[field]
+    holder = db.get_one(model, getattr(taken, field))
+    label = holder_name(holder)
+    name = get_system(db, system_hid).name
+    raise Conflict(
+        f"{label} is registered with {name} as {taken.external_id}",
+        {"external_id": f"another {what} has it in {name}, {label}"},
+        Existing(what.replace(" ", "_"), holder.hid, label),
     )
 
 
@@ -557,8 +623,8 @@ def create_registration(
     """Register one item or one device group with an external system.
 
     `by_hand` says that a person asks for it on the record itself, which is refused where
-    the system shows no box (P-349). A row of a file, what a tool reports and what a
-    replacement hands on are not held to that.
+    the system shows no box, and under an ID that another is registered under (P-349). A
+    row of a file, what a tool reports and what a replacement hands on are not held to that.
     """
     # Checked against the registrations there are: one to a system and a record.
     dialect.hold_other_writers(db)
@@ -600,6 +666,8 @@ def create_registration(
             f"it is already registered with {system.name}",
             {field: "a record is registered with one system once; change that registration"},
         )
+    if by_hand and values["status"] != REMOVED:
+        _refuse_taken(db, system.hid, values.get("external_id"))
     registration = Registration(
         system_hid=system.hid,
         **{field: holder.hid},
@@ -622,7 +690,7 @@ def update_registration(
     confirmed. One that ends is given the status `removed`.
 
     One that begins again is the same record, not confirmed yet, with its ID unless
-    another has taken that (P-349). `by_hand` is as `create_registration` has it, and
+    another has taken that (P-349). `by_hand` is as `create_registration` has it. The box
     holds the one that begins again: one that stands is changed, and ended, anywhere.
     """
     # Whether another has its ID by now is asked of the registrations there are.
@@ -650,16 +718,19 @@ def update_registration(
             holder = db.get_one(HOLDERS[holding][0], getattr(registration, holding))
             _hold_to_box(db, system, holder, holding)
         fields = {"confirmed_at": None, **fields}
-        if "external_id" not in fields and _of_another(db, registration):
+        if "external_id" not in fields and _live_under(
+            db, registration.system_hid, registration.external_id, registration.hid
+        ):
             fields["external_id"] = None
-    records.apply(
-        db,
-        context,
-        REGISTRATION_TYPE,
-        registration,
-        row_version,
-        _checked_registration(db, fields, registration),
-    )
+    values = _checked_registration(db, fields, registration)
+    given = values.get("external_id")
+    if (
+        by_hand
+        and values.get("status", registration.status) != REMOVED
+        and (begins_again or given != registration.external_id)
+    ):
+        _refuse_taken(db, registration.system_hid, given, registration.hid)
+    records.apply(db, context, REGISTRATION_TYPE, registration, row_version, values)
     return registration
 
 

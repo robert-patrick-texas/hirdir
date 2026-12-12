@@ -50,7 +50,8 @@ def _what(record_type: str) -> str:
     return record_type.replace("_", " ")
 
 
-def _one(record_type: str) -> str:
+def one_of(record_type: str) -> str:
+    """Return a kind of record as one of it is called: `an item`, `a circuit group`."""
     return f"{'an' if record_type == 'item' else 'a'} {_what(record_type)}"
 
 
@@ -148,10 +149,10 @@ def refusal(system: ExternalSystem, record_type: str) -> Invalid | None:
             if systems.shows_on(system, record_type, whoever=True)
             else "add the kind to its shows_on first"
         )
-        said = f"{system.name} does not show on {_one(record_type)}"
+        said = f"{system.name} does not show on {one_of(record_type)}"
         return Invalid(said, {"record_type": f"{said}: {why}"})
     if systems.is_registered_with(system, record_type):
-        said = f"the ID of {_one(record_type)} in {system.name} is on its registration"
+        said = f"the ID of {one_of(record_type)} in {system.name} is on its registration"
         return Invalid(said, {"record_type": f"{said}, and is not entered by itself"})
     return None
 

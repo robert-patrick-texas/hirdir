@@ -977,13 +977,14 @@ def test_a_vendors_system_shows_no_box_on_another_vendors_record(lab: Lab) -> No
     "template",
     [
         "https://{name}.example.net/",
-        "https://{hostname}/status",
+        "https://{serial_number}/status",
         "https://{external_id}@portal.example.net/",
+        "https://{hostname}@portal.example.net/",
         "https://portal.example.net:{external_id}/",
         "{external_id}",
     ],
 )
-def test_a_record_never_says_where_a_link_leads(lab: Lab, template: str) -> None:
+def test_a_link_leads_to_the_system_or_to_the_device_itself_alone(lab: Lab, template: str) -> None:
     body = {
         "name": "Example Portal",
         "integration": "linked",

@@ -2319,6 +2319,7 @@ def record_systems_out(found: list[links_out.Shown]) -> shapes.RecordSystems:
             shapes.RecordSystemOut(
                 system=_system_ref(one.system),
                 links=[shapes.SystemLink.model_validate(link) for link in one.links],
+                no_link=one.no_link,
                 takes_external_id=one.takes_external_id,
                 external_id=shapes.ExternalIdRef.model_validate(one.external_id)
                 if one.external_id is not None

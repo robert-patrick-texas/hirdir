@@ -413,8 +413,9 @@ def linked(
 MAX_URL = 2000
 
 
-def checked_url(name: str, value: Any) -> str | None:
-    """Return an address on the web that a change gives, or refuse what is not one."""
+def checked_url(name: str, value: Any, called: str = "") -> str | None:
+    """Return an address on the web that a change gives, or refuse what is not one, by
+    what a person calls the field where its name would not say."""
     url = clean(value)
     if url is not None and (
         not isinstance(url, str)
@@ -423,7 +424,7 @@ def checked_url(name: str, value: Any) -> str | None:
         or any(character.isspace() for character in url)
     ):
         raise Invalid(
-            f"{name} is not acceptable",
+            f"{called or name} is not acceptable",
             {name: "an address that begins with https:// or http://, with no space"},
         )
     return url
