@@ -1816,6 +1816,33 @@ export interface paths {
       };
     };
   };
+  "/api/v1/circuit-groups/{hid}/systems": {
+    /** List the external systems that show on a circuit group, by name: each linked or registered one that relates to it, with its links and the record's ID in it. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/circuits": {
     /**
      * List circuits, by name unless a sort says otherwise.
@@ -1978,7 +2005,7 @@ export interface paths {
     };
   };
   "/api/v1/circuits/{hid}/carriers": {
-    /** List the carriers of a circuit beside its primary one, by priority. */
+    /** List the segments of a circuit, each with its carrier, by priority. */
     get: {
       parameters: {
         query?: {
@@ -2007,8 +2034,10 @@ export interface paths {
       };
     };
     /**
-     * Name a carrier of a circuit beside its primary one: a local exchange carrier, the
-     * provider of a cross-connect. A vendor is named once on a circuit.
+     * Record a segment of a circuit's path: a local carrier's last mile, a transit
+     * provider's part, a cross-connect. Its carrier is the circuit's primary one unless
+     * another is named, and a carrier may have several segments, each told by its role, its
+     * side or its ID.
      */
     post: {
       parameters: {
@@ -2044,8 +2073,9 @@ export interface paths {
   };
   "/api/v1/circuits/{hid}/carriers/{link_hid}": {
     /**
-     * Remove a carrier of a circuit that was a mistake. One that a cost line names is
-     * not removed. The audit event of the removal holds what it was.
+     * Remove a segment of a circuit that was a mistake. One whose carrier a cost line
+     * names is not removed while the circuit has that carrier by it alone. The audit event of
+     * the removal holds what it was.
      */
     delete: {
       parameters: {
@@ -2070,7 +2100,7 @@ export interface paths {
         };
       };
     };
-    /** Change a carrier of a circuit. */
+    /** Change a segment of a circuit. */
     patch: {
       parameters: {
         query?: never;
@@ -2384,8 +2414,8 @@ export interface paths {
       };
     };
     /**
-     * Connect items and device groups to a circuit, each on a side, all together. A
-     * device is connected to a circuit once.
+     * Connect items and device groups to a circuit, each on a side, at the interface it
+     * lands on where that is given, all together. A device is connected to a circuit once.
      */
     post: {
       parameters: {
@@ -2447,7 +2477,7 @@ export interface paths {
         };
       };
     };
-    /** Change the side of a device of a circuit, or its notes. */
+    /** Change the side of a device of a circuit, its interface or its notes. */
     patch: {
       parameters: {
         query?: never;
@@ -2531,6 +2561,33 @@ export interface paths {
         200: {
           content: {
             "application/json": components["schemas"]["CircuitOut"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/circuits/{hid}/systems": {
+    /** List the external systems that show on a circuit, by name: each linked or registered one that relates to it, with its links and the record's ID in it. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
           };
         };
         /** Validation Error */
@@ -4085,6 +4142,33 @@ export interface paths {
       };
     };
   };
+  "/api/v1/device-groups/{hid}/systems": {
+    /** List the external systems that show on a device group, by name: each linked or registered one that relates to it, with its links and the record's ID in it, and each it has a registration with. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/exports": {
     /** Export a list as CSV or JSON, with the filter and the sort that the list takes. */
     post: {
@@ -4174,6 +4258,163 @@ export interface paths {
       };
     };
   };
+  "/api/v1/external-ids": {
+    /**
+     * List the IDs of records in external systems, by system, kind of record and ID
+     * unless a sort says otherwise.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** The short form, `field:op:value` conditions separated by spaces, or a filter tree as JSON. */
+          filter?: string;
+          /** Field names, `-` in front for descending. Repeat or separate by commas. */
+          sort?: string[] | null;
+          limit?: number;
+          offset?: number;
+          /** Show retired records and items in Archived as well. */
+          include_archived?: boolean;
+          /** Show draft records as well. */
+          include_drafts?: boolean;
+          /** Only these fields of each record, such as `name,catalog.pid`. Repeat or separate by commas. `hid` and `row_version` always come. */
+          fields?: string[] | null;
+        };
+        path?: never;
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["Page_ExternalIdOut_"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+    /**
+     * Give a record its ID in a system that shows on its kind: the ID a building system
+     * gives a building. It is of that record alone, and of nothing beneath it. The ID of an
+     * item or a device group in a registered system is on its registration.
+     */
+    post: {
+      parameters: {
+        query?: never;
+        path?: never;
+        header?: {
+          /** A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again. */
+          "Idempotency-Key"?: string | null;
+        };
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ExternalIdCreate"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        201: {
+          content: {
+            "application/json": components["schemas"]["ExternalIdOut"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/external-ids/{hid}": {
+    /** Return the ID of one record in one system. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["ExternalIdOut"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+    /**
+     * Remove the ID of a record in a system. The audit event of the removal holds what
+     * it was.
+     */
+    delete: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        204: {
+          content?: never;
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+    /** Change the ID of a record in a system. */
+    patch: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": components["schemas"]["ExternalIdPatch"];
+        };
+      };
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["ExternalIdOut"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/external-systems": {
     /** List external systems, by name unless a sort says otherwise. */
     get: {
@@ -4211,7 +4452,11 @@ export interface paths {
         };
       };
     };
-    /** Create an external system: a monitoring tool, an SDN controller, a cloud service. */
+    /**
+     * Create an external system: a monitoring tool, an SDN controller, a cloud service.
+     *
+     * One that identifies anything else than its kind gives is an Admin's to make.
+     */
     post: {
       parameters: {
         query?: never;
@@ -4268,7 +4513,7 @@ export interface paths {
         };
       };
     };
-    /** Change an external system. */
+    /** Change an external system. What it `identifies` is an Admin's to change. */
     patch: {
       parameters: {
         query?: never;
@@ -4466,7 +4711,7 @@ export interface paths {
       parameters: {
         query?: {
           /** The records the file holds. A JSON file may name it instead. */
-          entity?: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | null;
+          entity?: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids" | null;
           /** Left out, `upsert`, or what a JSON file says. */
           mode?: "create" | "upsert" | null;
           file_name?: string | null;
@@ -4484,7 +4729,7 @@ export interface paths {
       requestBody: {
         content: {
           "application/json": {
-            entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices";
+            entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids";
             mode?: "create" | "upsert";
             records: {
               [key: string]: unknown;
@@ -5319,6 +5564,33 @@ export interface paths {
       };
     };
   };
+  "/api/v1/items/{hid}/systems": {
+    /** List the external systems that show on an item, by name: each linked or registered one that relates to it, with its links and the record's ID in it, and each it has a registration with. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/items/{hid}/transition": {
     /**
      * Move an item to another lifecycle state, recording who, when, from, to and why.
@@ -5723,6 +5995,33 @@ export interface paths {
         200: {
           content: {
             "application/json": components["schemas"]["LocationOut"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/locations/{hid}/systems": {
+    /** List the external systems that show on a location, by name: each linked or registered one that relates to it, with its links and the record's ID in it. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
           };
         };
         /** Validation Error */
@@ -7367,6 +7666,33 @@ export interface paths {
       };
     };
   };
+  "/api/v1/regions/{hid}/systems": {
+    /** List the external systems that show on a region, by name: each linked or registered one that relates to it, with its links and the record's ID in it. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/registrations": {
     /**
      * List registrations: those of one system with `system_hid` in the filter, those
@@ -8371,6 +8697,33 @@ export interface paths {
         200: {
           content: {
             "application/json": components["schemas"]["SiteOut"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/sites/{hid}/systems": {
+    /** List the external systems that show on a site, by name: each linked or registered one that relates to it, with its links and the record's ID in it. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
           };
         };
         /** Validation Error */
@@ -9493,6 +9846,33 @@ export interface paths {
       };
     };
   };
+  "/api/v1/vendors/{hid}/systems": {
+    /** List the external systems that show on a vendor, by name: each linked or registered one that relates to it, with its links and the record's ID in it. */
+    get: {
+      parameters: {
+        query?: never;
+        path: {
+          hid: string;
+        };
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["RecordSystems"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
 }
 
 /** Every record the routes take and return. */
@@ -10184,11 +10564,15 @@ export interface components {
       links?: components["schemas"]["LinkIn"][];
       model_name?: string | null;
       pid: string;
+      /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
+      pid_aliases?: string[];
       record_status?: "draft" | "active";
       review_status?: string;
       stack_discount_pct?: string | null;
       successor_hid?: string | null;
       support_weight?: string | null;
+      /** The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none. */
+      sys_object_ids?: string[];
       tags?: string[];
       type?: string | null;
       vendor_hid: string;
@@ -10215,12 +10599,16 @@ export interface components {
       links: components["schemas"]["Link"][];
       model_name: string | null;
       pid: string;
+      /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
+      pid_aliases: string[];
       record_status: "draft" | "active" | "retired";
       review_status: string;
       row_version: number;
       stack_discount_pct: string | null;
       successor_hid: string | null;
       support_weight: string | null;
+      /** The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none. */
+      sys_object_ids: string[];
       tags: string[];
       type: string | null;
       updated_at: string;
@@ -10244,12 +10632,16 @@ export interface components {
       links?: components["schemas"]["LinkIn"][] | null;
       model_name?: string | null;
       pid?: string | null;
+      /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
+      pid_aliases?: string[] | null;
       record_status?: "draft" | "active" | null;
       review_status?: string | null;
       row_version: number;
       stack_discount_pct?: string | null;
       successor_hid?: string | null;
       support_weight?: string | null;
+      /** The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none. */
+      sys_object_ids?: string[] | null;
       tags?: string[] | null;
       type?: string | null;
       vendor_hid?: string | null;
@@ -10292,20 +10684,25 @@ export interface components {
       row_version: number;
       sort?: number | null;
     };
-    /** A carrier to name for a circuit. Left out, its priority puts it last. */
+    /**
+     * A segment to record for a circuit. Left out, its priority puts it last. A second one
+     * of the same carrier, role and side needs an ID to tell the two apart.
+     */
     CircuitCarrierAdd: {
       carrier_circuit_id?: string | null;
       notes?: string | null;
       priority?: number | null;
       role: string;
-      vendor_hid: string;
+      side?: "a" | "z" | null;
+      /** Left out, the circuit's primary carrier. */
+      vendor_hid?: string | null;
     };
     /**
-     * A carrier of a circuit beside its primary one, in its part, with the ID it gives the
-     * circuit.
+     * A segment of a circuit's path from its A side to its Z side, with its carrier
+     * (P-347). A carrier may have several.
      */
     CircuitCarrierOut: {
-      /** The ID this carrier gives the circuit. */
+      /** The ID this carrier gives the segment. */
       carrier_circuit_id: string | null;
       circuit_hid: string;
       created_at: string;
@@ -10313,21 +10710,25 @@ export interface components {
       notes: string | null;
       /** The order in which they are listed, from 1. */
       priority: number;
-      /** Its part: a value of the carrier_role list. */
+      /** A value of the carrier_role list. */
       role: string;
       row_version: number;
+      /** The side it is at. Null is neither. */
+      side: "a" | "z" | null;
       updated_at: string;
       /** The name of the vendor. */
       vendor: string;
+      /** The carrier of the segment. */
       vendor_hid: string;
     };
-    /** Fields of a carrier of a circuit to change, and the version they were read at. */
+    /** Fields of a segment of a circuit to change, and the version they were read at. */
     CircuitCarrierPatch: {
       carrier_circuit_id?: string | null;
       notes?: string | null;
       priority?: number | null;
       role?: string | null;
       row_version: number;
+      side?: "a" | "z" | null;
       vendor_hid?: string | null;
     };
     /** A circuit, as the item or the device group it connects lists it. */
@@ -10335,6 +10736,8 @@ export interface components {
       enterprise_circuit_id: string | null;
       /** The HID of the circuit. */
       hid: string;
+      /** The interface the circuit lands on, as the device names it (P-330). */
+      interface: string | null;
       /** The HID of the connection, a device of the circuit. */
       link_hid: string;
       name: string;
@@ -10493,16 +10896,22 @@ export interface components {
     /** A device to connect: one item or one device group, on a side. */
     CircuitDeviceAdd: {
       group_hid?: string | null;
+      interface?: string | null;
       item_hid?: string | null;
       notes?: string | null;
       side: "a" | "z";
     };
-    /** An item or a device group that a circuit connects, on one of its sides. */
+    /**
+     * An item or a device group that a circuit connects, on one of its sides. One on the
+     * A side receives at the download rate, and one on the Z side at the upload rate.
+     */
     CircuitDeviceOut: {
       circuit_hid: string;
       created_at: string;
       group_hid: string | null;
       hid: string;
+      /** The interface the circuit lands on, as the device names it (P-330). */
+      interface: string | null;
       item_hid: string | null;
       /** What the device is called: an item's name, a group's name. */
       name: string;
@@ -10515,6 +10924,7 @@ export interface components {
     };
     /** Fields of a device of a circuit to change, and the version they were read at. */
     CircuitDevicePatch: {
+      interface?: string | null;
       notes?: string | null;
       row_version: number;
       side?: "a" | "z" | null;
@@ -10527,7 +10937,7 @@ export interface components {
     CircuitEffective: {
       /** The carrier's account team in force (P-149): its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it. */
       account_managers?: components["schemas"]["CarrierContacts"] | null;
-      /** The rate in force down: its own, or the full rate of the port, `port`. */
+      /** The rate in force toward the A side: its own, or the full rate of the port, `port`. */
       down_mbps: components["schemas"]["EffectiveValue"];
       /** The site contacts of each side, its own or its location's with the level they came from (P-149). Null in a list unless `fields` asks for it. */
       site_contacts?: components["schemas"]["SiteContacts"] | null;
@@ -10535,7 +10945,7 @@ export interface components {
       support_contacts?: components["schemas"]["CarrierContacts"] | null;
       /** Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155). */
       support_weight: components["schemas"]["EffectiveWeight"];
-      /** The rate in force up: its own, or the full rate of the port, `port`. */
+      /** The rate in force away from the A side: its own, or the full rate of the port, `port`. */
       up_mbps: components["schemas"]["EffectiveValue"];
       /** The Z side's activation in force, as `z_installed_on`. */
       z_activated_on: components["schemas"]["EffectiveValue"];
@@ -10656,7 +11066,7 @@ export interface components {
       carrier: components["schemas"]["VendorRef"] | null;
       carrier_circuit_id: string | null;
       carrier_hid: string | null;
-      /** Its carriers beside the primary one, by priority. */
+      /** The segments of its path, each with its carrier, by priority (P-347). */
       carriers: components["schemas"]["CircuitCarrierOut"][] | null;
       circuit_type: string | null;
       /** The contacts it names of its own (P-149). */
@@ -10673,7 +11083,7 @@ export interface components {
       description: string | null;
       /** The devices it connects. */
       devices: components["schemas"]["CircuitDeviceOut"][] | null;
-      /** Its own rate down. Blank is the port's. */
+      /** The rate it is limited to toward the A side. Blank is the port's speed. */
       down_mbps: string | null;
       effective: components["schemas"]["CircuitEffective"];
       enterprise_circuit_id: string | null;
@@ -10700,7 +11110,7 @@ export interface components {
       speed: string | null;
       support_weight: string | null;
       tags: string[];
-      /** Its own rate up. Blank is the port's. */
+      /** The rate it is limited to away from the A side. Blank is the port's speed. */
       up_mbps: string | null;
       updated_at: string;
       updated_by: string | null;
@@ -11620,6 +12030,12 @@ export interface components {
       source_path: string | null;
       value: components["schemas"]["ShipAddress"] | null;
     };
+    /** The time zone in force of a site or a location, and where it came from. */
+    EffectiveTimeZone: {
+      /** `own` for a site that has one, `site` for a location of such a site, `setting` where it is the application's. */
+      source: "own" | "site" | "setting";
+      value: string;
+    };
     /**
      * A value in force, and where it came from.
      *
@@ -11669,7 +12085,7 @@ export interface components {
     ExportRequest: {
       /** Left out, the columns that can be set. `hid` is always first. */
       columns?: string[] | null;
-      entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices";
+      entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids";
       /** A filter tree, or the short form. */
       filter?: {
         [key: string]: unknown;
@@ -11696,44 +12112,117 @@ export interface components {
       /** How many records it holds, the retired and the drafts among them. */
       count: number;
       /** The name an import and an export know it by. */
-      entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices";
+      entity: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids";
       /** The name its file has in `examples/` and in the zip of every table, without the extension. */
       file: string;
       /** What it is called for people. */
       label: string;
     };
+    /**
+     * The ID of a record in a system that shows on its kind. A record has one in a system,
+     * and an ID is one record's among those of its kind.
+     */
+    ExternalIdCreate: {
+      external_id: string;
+      record_hid: string;
+      record_type: "item" | "device_group" | "region" | "site" | "location" | "circuit" | "circuit_group" | "vendor";
+      system_hid: string;
+    };
+    /** The ID of one record in an external system, as a person entered it. */
+    ExternalIdOut: {
+      created_at: string;
+      external_id: string;
+      hid: string;
+      /** How the record is named: a place by its path, a circuit by its enterprise circuit ID or name, and any other by the name it is shown by. */
+      label: string;
+      record_hid: string;
+      record_type: "item" | "device_group" | "region" | "site" | "location" | "circuit" | "circuit_group" | "vendor";
+      row_version: number;
+      system: components["schemas"]["SystemRef"];
+      system_hid: string;
+      updated_at: string;
+    };
+    /** The ID to give in place of the one held, and the version that was read at. */
+    ExternalIdPatch: {
+      external_id: string;
+      row_version: number;
+    };
+    /** The ID of a record in a system, as that record lists it. */
+    ExternalIdRef: {
+      external_id: string;
+      hid: string;
+      row_version: number;
+    };
     /** A new external system. */
     ExternalSystemCreate: {
+      /** What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. Left out, `hardware` for the kinds `cloud_service` and `sdn_controller`, and `node` for the others. */
+      identifies?: "node" | "hardware" | null;
+      /** How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held. Left out, `general`. */
+      integration?: "general" | "linked" | "registered" | null;
       /** Left out, other, where the list offers other. */
       kind?: string | null;
+      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`. */
+      link_template?: string | null;
       name: string;
       notes?: string | null;
       record_status?: "draft" | "active";
+      /** What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one. Left out, it is worked out from the name, and is blank where that gives none or one that is taken. */
+      short_name?: string | null;
+      /** The kinds of record it shows on, where it is linked or registered. A registered system always shows on `items` and `device_groups`. */
+      shows_on?: ("items" | "device_groups" | "regions" | "sites" | "locations" | "circuits" | "circuit_groups" | "vendors")[] | null;
       url?: string | null;
+      /** The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows on the circuits it carries, its carrier networks and the vendor, a maker's on the items of its models and the groups they are in, and neither on a place. */
+      vendor_hid?: string | null;
     };
-    /** Another system that knows items or groups. */
+    /** Another system that the team uses, or that knows items or groups. */
     ExternalSystemOut: {
       created_at: string;
       hid: string;
+      /** What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. */
+      identifies: "node" | "hardware";
+      /** How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held. */
+      integration: "general" | "linked" | "registered";
       /** A value of the system_kind list, which GET /choices?list=system_kind gives. */
       kind: string;
+      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`. */
+      link_template: string | null;
       name: string;
       notes: string | null;
       record_status: "draft" | "active" | "retired";
       /** How many records are registered with it, those removed not counted. */
       registrations: number;
       row_version: number;
+      /** What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one. */
+      short_name: string | null;
+      /** The kinds of record it shows on, where it is linked or registered. A registered system always shows on `items` and `device_groups`. */
+      shows_on: ("items" | "device_groups" | "regions" | "sites" | "locations" | "circuits" | "circuit_groups" | "vendors")[];
       updated_at: string;
       url: string | null;
+      /** The name of that vendor. */
+      vendor: string | null;
+      /** The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows on the circuits it carries, its carrier networks and the vendor, a maker's on the items of its models and the groups they are in, and neither on a place. */
+      vendor_hid: string | null;
     };
     /** Fields of an external system to change, and the version they were read at. */
     ExternalSystemPatch: {
+      /** What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. Null, it is what its kind gives. */
+      identifies?: "node" | "hardware" | null;
+      /** How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held. */
+      integration?: "general" | "linked" | "registered" | null;
       kind?: string | null;
+      /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`. */
+      link_template?: string | null;
       name?: string | null;
       notes?: string | null;
       record_status?: "draft" | "active" | null;
       row_version: number;
+      /** What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one. */
+      short_name?: string | null;
+      /** The kinds of record it shows on, where it is linked or registered. A registered system always shows on `items` and `device_groups`. Null is none. */
+      shows_on?: ("items" | "device_groups" | "regions" | "sites" | "locations" | "circuits" | "circuit_groups" | "vendors")[] | null;
       url?: string | null;
+      /** The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows on the circuits it carries, its carrier networks and the vendor, a maker's on the items of its models and the groups they are in, and neither on a place. */
+      vendor_hid?: string | null;
     };
     /** The items whose date falls in one fiscal year. */
     FiscalYearCount: {
@@ -12773,6 +13262,10 @@ export interface components {
       support_weight?: string | null;
       tags?: string[];
     };
+    /** What a location has in force of what its site and the settings say. */
+    LocationEffective: {
+      time_zone: components["schemas"]["EffectiveTimeZone"];
+    };
     /** A place within a site: a building, a floor, a room, a rack. */
     LocationOut: {
       address1: string | null;
@@ -12786,6 +13279,7 @@ export interface components {
       created_at: string;
       /** 0 for a location directly in its site. */
       depth: number;
+      effective: components["schemas"]["LocationEffective"];
       hid: string;
       /** How many items have it as their own location. */
       items: number;
@@ -13203,6 +13697,13 @@ export interface components {
       /** A new number that waits on the agreement's next term and has no dates of its own: `starts_on` and `ends_on` are the agreement's, as they stand. */
       with_agreement?: boolean;
     };
+    /** Why a record has no box for a registered system. */
+    NoBoxOut: {
+      /** The stack or the cluster that the system takes in place of its member. */
+      group: components["schemas"]["DeviceGroupRef"] | null;
+      message: string;
+      reason: "minor_item" | "member" | "not_a_device" | "retired";
+    };
     /** The items of one model that are not to be renewed and that no contract covers. */
     NotRenewedModel: {
       /** Blank for the items that have no model. */
@@ -13583,6 +14084,12 @@ export interface components {
     };
     Page_DuplicateOut_: {
       items: components["schemas"]["DuplicateOut"][];
+      limit: number;
+      offset: number;
+      total: number;
+    };
+    Page_ExternalIdOut_: {
+      items: components["schemas"]["ExternalIdOut"][];
       limit: number;
       offset: number;
       total: number;
@@ -14063,6 +14570,25 @@ export interface components {
       hid: string;
       /** What it is known by: an item by its name, host name, serial number or asset tag, the first it has, and a device group by its name. */
       label: string;
+    };
+    /** An external system as it shows on one record. */
+    RecordSystemOut: {
+      /** Registering the record with the system does something, so a page shows a box for it. */
+      box: boolean;
+      external_id: components["schemas"]["ExternalIdRef"] | null;
+      /** The links into the system: one, or for a carrier's system on a circuit one for each ID that carrier gives it. None while the record has no value for what the address takes, or a registered system has not got the record. */
+      links: components["schemas"]["SystemLink"][];
+      /** Why there is no box, where the system is one that records are registered with. */
+      no_box: components["schemas"]["NoBoxOut"] | null;
+      /** The registration of an item or a device group with the system. */
+      registration: components["schemas"]["RegistrationRef"] | null;
+      system: components["schemas"]["SystemRef"];
+      /** The record's ID in the system can be entered, with `POST /external-ids`. It is false for an item or a group with a registered system, whose ID is on the registration. */
+      takes_external_id: boolean;
+    };
+    /** The external systems that show on one record, by name. */
+    RecordSystems: {
+      items: components["schemas"]["RecordSystemOut"][];
     };
     /** More records to put a reference on. */
     ReferenceAttach: {
@@ -14712,11 +15238,14 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight?: string | null;
       tags?: string[];
+      /** The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is. */
+      time_zone?: string | null;
     };
     /** What a site has in force of what it takes from the settings. */
     SiteEffective: {
       /** Its own, or else the setting `default_site_weight`, raised to `minimum_site_weight` where it is below it. */
       support_weight: components["schemas"]["EffectiveWeight"];
+      time_zone: components["schemas"]["EffectiveTimeZone"];
     };
     /** A place the team works at. */
     SiteOut: {
@@ -14772,6 +15301,8 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight: string | null;
       tags: string[];
+      /** The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is. */
+      time_zone: string | null;
       updated_at: string;
     };
     /** Fields of a site to change, and the version they were read at. */
@@ -14805,6 +15336,8 @@ export interface components {
       /** The work that supporting the network there adds by itself, beside what its devices weigh: its own, blank unless given. It is not passed down to the places beneath. */
       support_weight?: string | null;
       tags?: string[] | null;
+      /** The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is. */
+      time_zone?: string | null;
     };
     /**
      * The site contacts of one side of a circuit in force for one role, and the level
@@ -14953,11 +15486,20 @@ export interface components {
       managed_node_count: number;
       support_weight: string;
     };
-    /** An external system, as named on a registration. */
+    /** An address in an external system that is about the record. */
+    SystemLink: {
+      /** What the link is of, where the record has several: `Last mile, Z side` for the ID of a segment of a circuit. */
+      label: string | null;
+      url: string;
+    };
+    /** An external system, as named on another record. */
     SystemRef: {
       hid: string;
+      identifies: "node" | "hardware";
+      integration: "general" | "linked" | "registered";
       kind: string;
       name: string;
+      short_name: string | null;
     };
     /** A new tag. */
     TagCreate: {
@@ -15173,6 +15715,8 @@ export interface components {
     /** A new vendor. */
     VendorCreate: {
       aliases?: string[];
+      /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
+      enterprise_number?: number | null;
       name: string;
       notes?: string | null;
       review_status?: string;
@@ -15183,6 +15727,8 @@ export interface components {
       /** The account team and the support desk it names, by role and then by priority. Each circuit of the carrier that names nobody of its own in a role has these. */
       contacts: components["schemas"]["VendorContactOut"][];
       created_at: string;
+      /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
+      enterprise_number: number | null;
       hid: string;
       name: string;
       notes: string | null;
@@ -15193,6 +15739,8 @@ export interface components {
     /** Fields of a vendor to change, and the version they were read at. */
     VendorPatch: {
       aliases?: string[] | null;
+      /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
+      enterprise_number?: number | null;
       name?: string | null;
       notes?: string | null;
       review_status?: string | null;

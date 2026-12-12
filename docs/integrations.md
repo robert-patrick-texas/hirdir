@@ -204,7 +204,8 @@ D-17).
 ENTITY-MIB (`entPhysicalModelName`) and looks for a catalog entry of that vendor with
 that PID or one of its aliases. Failing that, it looks for the device's `sysObjectID`
 among the entries' `sys_object_ids`. The vendor is found from the enterprise arc of the
-`sysObjectID`: `1.3.6.1.4.1.`, then the vendor's `enterprise_number`.
+`sysObjectID`: `1.3.6.1.4.1.`, then the vendor's `enterprise_number`. An identifier that
+several models answer is on none of the entries (P-351).
 
 A model that matches neither is reported to hirdir as the vendor and PID that were
 seen. hirdir shows them beside the record. The catalog gains the model only when a
@@ -316,6 +317,10 @@ The table is a starting point, written from Cisco IOS XE and NX-OS. A new form i
 to that file first, marked as proposed. `Et` for `Ethernet` and the long form
 `HundredGigabitEthernet` are two that wait there. A project uses a proposed form only
 after it is checked against the names that real devices give.
+
+hirdir compares `circuit_devices.interface` by this rule. Its copy of the file is
+`src/hirdir/domain/interface_names.json`, word for word, and the proposed forms are left
+out by name in `src/hirdir/domain/interfaces.py` (P-351).
 
 ## What is seen, and what is not known
 

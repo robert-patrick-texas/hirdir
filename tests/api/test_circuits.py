@@ -307,7 +307,7 @@ def test_an_owner_outside_the_team_marks_the_circuit(
     assert desk.names(filter="owner.label:eq:example partner") == ["Partner fiber"]
 
 
-def test_carriers_beside_the_primary_one_each_once_with_an_id_unique_with_its_carrier(
+def test_segments_each_with_its_carrier_and_an_id_unique_with_that_carrier(
     desk: Desk, places: dict[str, dict[str, Any]]
 ) -> None:
     telecom, exchange = desk.vendor("Example Telecom"), desk.vendor("Example Local Exchange")
@@ -335,13 +335,6 @@ def test_carriers_beside_the_primary_one_each_once_with_an_id_unique_with_its_ca
     )
     colo = desk.part(made, "carriers", {"vendor_hid": xconnect["hid"], "role": "cross_connect"})
     assert colo["priority"] == 2
-    # A vendor is named once on a circuit, the primary among them.
-    assert "vendor_hid" in errors(
-        desk.part(made, "carriers", {"vendor_hid": telecom["hid"], "role": "other"}, 409)
-    )
-    assert "vendor_hid" in errors(
-        desk.part(made, "carriers", {"vendor_hid": exchange["hid"], "role": "other"}, 409)
-    )
     assert "role" in errors(
         desk.part(
             made, "carriers", {"vendor_hid": desk.vendor("Spare")["hid"], "role": "boss"}, 422
@@ -380,16 +373,7 @@ def test_carriers_beside_the_primary_one_each_once_with_an_id_unique_with_its_ca
             409,
         )
     )
-    # Nor is the primary carrier one of the others.
-    again = desk.again(made)
-    assert "carrier_hid" in errors(
-        desk.patch(
-            f"/circuits/{made['hid']}",
-            {"row_version": again["row_version"], "carrier_hid": exchange["hid"]},
-            409,
-        )
-    )
-    assert [one["vendor"] for one in again["carriers"]] == [
+    assert [one["vendor"] for one in desk.again(made)["carriers"]] == [
         "Example Local Exchange",
         "Example Colocation",
     ]
@@ -550,6 +534,7 @@ def test_the_devices_of_a_circuit_and_the_circuits_of_a_device(
             "name": "Site-2 to Site-3",
             "enterprise_circuit_id": None,
             "side": "a",
+            "interface": None,
             "link_hid": connected[0]["hid"],
             "record_status": "active",
         }

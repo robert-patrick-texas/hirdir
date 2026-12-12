@@ -504,7 +504,7 @@ def test_every_list_is_built_before_the_first_request() -> None:
     so that the first requests, answered side by side, find them ready."""
     from hirdir.io import fields, tables
 
-    assert fields.warm() == len(fields.LISTINGS) == 33
+    assert fields.warm() == len(fields.LISTINGS) == 34
     # And those of the tables that are paged and are no list, with every sort they take.
     assert tables.warm() == len(tables.TABLES) == 10
 

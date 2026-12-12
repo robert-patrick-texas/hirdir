@@ -4597,6 +4597,17 @@
             "title": "Pid",
             "type": "string"
           },
+          "pid_aliases": {
+            "default": [],
+            "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Pid Aliases",
+            "type": "array"
+          },
           "record_status": {
             "default": "active",
             "enum": [
@@ -4653,6 +4664,17 @@
               }
             ],
             "title": "Support Weight"
+          },
+          "sys_object_ids": {
+            "default": [],
+            "description": "The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none.",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Sys Object Ids",
+            "type": "array"
           },
           "tags": {
             "default": [],
@@ -4842,6 +4864,14 @@
             "title": "Pid",
             "type": "string"
           },
+          "pid_aliases": {
+            "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pid Aliases",
+            "type": "array"
+          },
           "record_status": {
             "enum": [
               "draft",
@@ -4900,6 +4930,14 @@
             ],
             "title": "Support Weight"
           },
+          "sys_object_ids": {
+            "description": "The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sys Object Ids",
+            "type": "array"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -4936,6 +4974,8 @@
           "vendor_hid",
           "vendor",
           "pid",
+          "pid_aliases",
+          "sys_object_ids",
           "model_name",
           "kind",
           "type",
@@ -5134,6 +5174,23 @@
             ],
             "title": "Pid"
           },
+          "pid_aliases": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
+            "title": "Pid Aliases"
+          },
           "record_status": {
             "anyOf": [
               {
@@ -5206,6 +5263,23 @@
               }
             ],
             "title": "Support Weight"
+          },
+          "sys_object_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The SNMP object identifiers that a device of the model answers with, in dotted decimal beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has one. Each is held by one model alone, so one that several models answer belongs on none of them. Changed whole: an empty list has none.",
+            "title": "Sys Object Ids"
           },
           "tags": {
             "anyOf": [
@@ -5475,7 +5549,7 @@
       },
       "CircuitCarrierAdd": {
         "additionalProperties": false,
-        "description": "A carrier to name for a circuit. Left out, its priority puts it last.",
+        "description": "A segment to record for a circuit. Left out, its priority puts it last. A second one\nof the same carrier, role and side needs an ID to tell the two apart.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5519,14 +5593,36 @@
             "title": "Role",
             "type": "string"
           },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
           "vendor_hid": {
-            "maxLength": 36,
-            "title": "Vendor Hid",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, the circuit's primary carrier.",
+            "title": "Vendor Hid"
           }
         },
         "required": [
-          "vendor_hid",
           "role"
         ],
         "title": "CircuitCarrierAdd",
@@ -5534,7 +5630,7 @@
       },
       "CircuitCarrierOut": {
         "additionalProperties": false,
-        "description": "A carrier of a circuit beside its primary one, in its part, with the ID it gives the\ncircuit.",
+        "description": "A segment of a circuit's path from its A side to its Z side, with its carrier\n(P-347). A carrier may have several.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5545,7 +5641,7 @@
                 "type": "null"
               }
             ],
-            "description": "The ID this carrier gives the circuit.",
+            "description": "The ID this carrier gives the segment.",
             "title": "Carrier Circuit Id"
           },
           "circuit_hid": {
@@ -5578,13 +5674,29 @@
             "type": "integer"
           },
           "role": {
-            "description": "Its part: a value of the carrier_role list.",
+            "description": "A value of the carrier_role list.",
             "title": "Role",
             "type": "string"
           },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side it is at. Null is neither.",
+            "title": "Side"
           },
           "updated_at": {
             "format": "date-time",
@@ -5597,6 +5709,7 @@
             "type": "string"
           },
           "vendor_hid": {
+            "description": "The carrier of the segment.",
             "title": "Vendor Hid",
             "type": "string"
           }
@@ -5607,6 +5720,7 @@
           "vendor_hid",
           "vendor",
           "role",
+          "side",
           "carrier_circuit_id",
           "priority",
           "notes",
@@ -5619,7 +5733,7 @@
       },
       "CircuitCarrierPatch": {
         "additionalProperties": false,
-        "description": "Fields of a carrier of a circuit to change, and the version they were read at.",
+        "description": "Fields of a segment of a circuit to change, and the version they were read at.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5674,6 +5788,21 @@
             "title": "Row Version",
             "type": "integer"
           },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
           "vendor_hid": {
             "anyOf": [
               {
@@ -5713,6 +5842,18 @@
             "title": "Hid",
             "type": "string"
           },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interface the circuit lands on, as the device names it (P-330).",
+            "title": "Interface"
+          },
           "link_hid": {
             "description": "The HID of the connection, a device of the circuit.",
             "title": "Link Hid",
@@ -5747,6 +5888,7 @@
           "name",
           "enterprise_circuit_id",
           "side",
+          "interface",
           "link_hid",
           "record_status"
         ],
@@ -6764,6 +6906,18 @@
             ],
             "title": "Group Hid"
           },
+          "interface": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interface"
+          },
           "item_hid": {
             "anyOf": [
               {
@@ -6805,7 +6959,7 @@
       },
       "CircuitDeviceOut": {
         "additionalProperties": false,
-        "description": "An item or a device group that a circuit connects, on one of its sides.",
+        "description": "An item or a device group that a circuit connects, on one of its sides. One on the\nA side receives at the download rate, and one on the Z side at the upload rate.",
         "properties": {
           "circuit_hid": {
             "title": "Circuit Hid",
@@ -6830,6 +6984,18 @@
           "hid": {
             "title": "Hid",
             "type": "string"
+          },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interface the circuit lands on, as the device names it (P-330).",
+            "title": "Interface"
           },
           "item_hid": {
             "anyOf": [
@@ -6890,6 +7056,7 @@
           "hid",
           "circuit_hid",
           "side",
+          "interface",
           "item_hid",
           "group_hid",
           "name",
@@ -6906,6 +7073,18 @@
         "additionalProperties": false,
         "description": "Fields of a device of a circuit to change, and the version they were read at.",
         "properties": {
+          "interface": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interface"
+          },
           "notes": {
             "anyOf": [
               {
@@ -6981,7 +7160,7 @@
           },
           "down_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The rate in force down: its own, or the full rate of the port, `port`."
+            "description": "The rate in force toward the A side: its own, or the full rate of the port, `port`."
           },
           "site_contacts": {
             "anyOf": [
@@ -7011,7 +7190,7 @@
           },
           "up_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The rate in force up: its own, or the full rate of the port, `port`."
+            "description": "The rate in force away from the A side: its own, or the full rate of the port, `port`."
           },
           "z_activated_on": {
             "$ref": "#/components/schemas/EffectiveValue",
@@ -7722,7 +7901,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its carriers beside the primary one, by priority.",
+            "description": "The segments of its path, each with its carrier, by priority (P-347).",
             "title": "Carriers"
           },
           "circuit_type": {
@@ -7853,7 +8032,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its own rate down. Blank is the port's.",
+            "description": "The rate it is limited to toward the A side. Blank is the port's speed.",
             "title": "Down Mbps"
           },
           "effective": {
@@ -8035,7 +8214,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its own rate up. Blank is the port's.",
+            "description": "The rate it is limited to away from the A side. Blank is the port's speed.",
             "title": "Up Mbps"
           },
           "updated_at": {
@@ -13947,6 +14126,32 @@
         "title": "EffectiveShipAddress",
         "type": "object"
       },
+      "EffectiveTimeZone": {
+        "additionalProperties": false,
+        "description": "The time zone in force of a site or a location, and where it came from.",
+        "properties": {
+          "source": {
+            "description": "`own` for a site that has one, `site` for a location of such a site, `setting` where it is the application's.",
+            "enum": [
+              "own",
+              "site",
+              "setting"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "source"
+        ],
+        "title": "EffectiveTimeZone",
+        "type": "object"
+      },
       "EffectiveValue": {
         "additionalProperties": false,
         "description": "A value in force, and where it came from.\n\nA decimal and a date are text, and a truth value is true or false.",
@@ -14244,7 +14449,8 @@
               "circuit_carriers",
               "circuit_costs",
               "circuit_contacts",
-              "circuit_devices"
+              "circuit_devices",
+              "external_ids"
             ],
             "title": "Entity",
             "type": "string"
@@ -14395,7 +14601,8 @@
               "circuit_carriers",
               "circuit_costs",
               "circuit_contacts",
-              "circuit_devices"
+              "circuit_devices",
+              "external_ids"
             ],
             "title": "Entity",
             "type": "string"
@@ -14421,10 +14628,204 @@
         "title": "ExportTable",
         "type": "object"
       },
+      "ExternalIdCreate": {
+        "additionalProperties": false,
+        "description": "The ID of a record in a system that shows on its kind. A record has one in a system,\nand an ID is one record's among those of its kind.",
+        "properties": {
+          "external_id": {
+            "maxLength": 200,
+            "title": "External Id",
+            "type": "string"
+          },
+          "record_hid": {
+            "maxLength": 36,
+            "title": "Record Hid",
+            "type": "string"
+          },
+          "record_type": {
+            "enum": [
+              "item",
+              "device_group",
+              "region",
+              "site",
+              "location",
+              "circuit",
+              "circuit_group",
+              "vendor"
+            ],
+            "title": "Record Type",
+            "type": "string"
+          },
+          "system_hid": {
+            "maxLength": 36,
+            "title": "System Hid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system_hid",
+          "record_type",
+          "record_hid",
+          "external_id"
+        ],
+        "title": "ExternalIdCreate",
+        "type": "object"
+      },
+      "ExternalIdOut": {
+        "additionalProperties": false,
+        "description": "The ID of one record in an external system, as a person entered it.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "hid": {
+            "title": "Hid",
+            "type": "string"
+          },
+          "label": {
+            "description": "How the record is named: a place by its path, a circuit by its enterprise circuit ID or name, and any other by the name it is shown by.",
+            "title": "Label",
+            "type": "string"
+          },
+          "record_hid": {
+            "title": "Record Hid",
+            "type": "string"
+          },
+          "record_type": {
+            "enum": [
+              "item",
+              "device_group",
+              "region",
+              "site",
+              "location",
+              "circuit",
+              "circuit_group",
+              "vendor"
+            ],
+            "title": "Record Type",
+            "type": "string"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          },
+          "system": {
+            "$ref": "#/components/schemas/SystemRef"
+          },
+          "system_hid": {
+            "title": "System Hid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hid",
+          "system_hid",
+          "system",
+          "record_type",
+          "record_hid",
+          "label",
+          "external_id",
+          "row_version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ExternalIdOut",
+        "type": "object"
+      },
+      "ExternalIdPatch": {
+        "additionalProperties": false,
+        "description": "The ID to give in place of the one held, and the version that was read at.",
+        "properties": {
+          "external_id": {
+            "maxLength": 200,
+            "title": "External Id",
+            "type": "string"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row_version",
+          "external_id"
+        ],
+        "title": "ExternalIdPatch",
+        "type": "object"
+      },
+      "ExternalIdRef": {
+        "additionalProperties": false,
+        "description": "The ID of a record in a system, as that record lists it.",
+        "properties": {
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "hid": {
+            "title": "Hid",
+            "type": "string"
+          },
+          "row_version": {
+            "title": "Row Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hid",
+          "row_version",
+          "external_id"
+        ],
+        "title": "ExternalIdRef",
+        "type": "object"
+      },
       "ExternalSystemCreate": {
         "additionalProperties": false,
         "description": "A new external system.",
         "properties": {
+          "identifies": {
+            "anyOf": [
+              {
+                "enum": [
+                  "node",
+                  "hardware"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. Left out, `hardware` for the kinds `cloud_service` and `sdn_controller`, and `node` for the others.",
+            "title": "Identifies"
+          },
+          "integration": {
+            "anyOf": [
+              {
+                "enum": [
+                  "general",
+                  "linked",
+                  "registered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held. Left out, `general`.",
+            "title": "Integration"
+          },
           "kind": {
             "anyOf": [
               {
@@ -14438,6 +14839,19 @@
             ],
             "description": "Left out, other, where the list offers other.",
             "title": "Kind"
+          },
+          "link_template": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`.",
+            "title": "Link Template"
           },
           "name": {
             "maxLength": 200,
@@ -14466,6 +14880,45 @@
             "title": "Record Status",
             "type": "string"
           },
+          "short_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one. Left out, it is worked out from the name, and is blank where that gives none or one that is taken.",
+            "title": "Short Name"
+          },
+          "shows_on": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "items",
+                    "device_groups",
+                    "regions",
+                    "sites",
+                    "locations",
+                    "circuits",
+                    "circuit_groups",
+                    "vendors"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kinds of record it shows on, where it is linked or registered. A registered system always shows on `items` and `device_groups`.",
+            "title": "Shows On"
+          },
           "url": {
             "anyOf": [
               {
@@ -14477,6 +14930,19 @@
               }
             ],
             "title": "Url"
+          },
+          "vendor_hid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows on the circuits it carries, its carrier networks and the vendor, a maker's on the items of its models and the groups they are in, and neither on a place.",
+            "title": "Vendor Hid"
           }
         },
         "required": [
@@ -14487,7 +14953,7 @@
       },
       "ExternalSystemOut": {
         "additionalProperties": false,
-        "description": "Another system that knows items or groups.",
+        "description": "Another system that the team uses, or that knows items or groups.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -14498,11 +14964,42 @@
             "title": "Hid",
             "type": "string"
           },
+          "identifies": {
+            "description": "What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it.",
+            "enum": [
+              "node",
+              "hardware"
+            ],
+            "title": "Identifies",
+            "type": "string"
+          },
+          "integration": {
+            "description": "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held.",
+            "enum": [
+              "general",
+              "linked",
+              "registered"
+            ],
+            "title": "Integration",
+            "type": "string"
+          },
           "kind": {
             "description": "A value of the system_kind list, which GET /choices?list=system_kind gives.",
             "maxLength": 40,
             "title": "Kind",
             "type": "string"
+          },
+          "link_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`.",
+            "title": "Link Template"
           },
           "name": {
             "title": "Name",
@@ -14537,6 +15034,36 @@
             "title": "Row Version",
             "type": "integer"
           },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one.",
+            "title": "Short Name"
+          },
+          "shows_on": {
+            "description": "The kinds of record it shows on, where it is linked or registered. A registered system always shows on `items` and `device_groups`.",
+            "items": {
+              "enum": [
+                "items",
+                "device_groups",
+                "regions",
+                "sites",
+                "locations",
+                "circuits",
+                "circuit_groups",
+                "vendors"
+              ],
+              "type": "string"
+            },
+            "title": "Shows On",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -14552,12 +15079,43 @@
               }
             ],
             "title": "Url"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of that vendor.",
+            "title": "Vendor"
+          },
+          "vendor_hid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows on the circuits it carries, its carrier networks and the vendor, a maker's on the items of its models and the groups they are in, and neither on a place.",
+            "title": "Vendor Hid"
           }
         },
         "required": [
           "hid",
           "name",
+          "short_name",
           "kind",
+          "integration",
+          "identifies",
+          "shows_on",
+          "vendor_hid",
+          "vendor",
+          "link_template",
           "url",
           "notes",
           "record_status",
@@ -14573,6 +15131,39 @@
         "additionalProperties": false,
         "description": "Fields of an external system to change, and the version they were read at.",
         "properties": {
+          "identifies": {
+            "anyOf": [
+              {
+                "enum": [
+                  "node",
+                  "hardware"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. Null, it is what its kind gives.",
+            "title": "Identifies"
+          },
+          "integration": {
+            "anyOf": [
+              {
+                "enum": [
+                  "general",
+                  "linked",
+                  "registered"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held.",
+            "title": "Integration"
+          },
           "kind": {
             "anyOf": [
               {
@@ -14585,6 +15176,19 @@
               }
             ],
             "title": "Kind"
+          },
+          "link_template": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link. Blank, the link is `url`.",
+            "title": "Link Template"
           },
           "name": {
             "anyOf": [
@@ -14629,6 +15233,45 @@
             "title": "Row Version",
             "type": "integer"
           },
+          "short_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one.",
+            "title": "Short Name"
+          },
+          "shows_on": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "items",
+                    "device_groups",
+                    "regions",
+                    "sites",
+                    "locations",
+                    "circuits",
+                    "circuit_groups",
+                    "vendors"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kinds of record it shows on, where it is linked or registered. A registered system always shows on `items` and `device_groups`. Null is none.",
+            "title": "Shows On"
+          },
           "url": {
             "anyOf": [
               {
@@ -14640,6 +15283,19 @@
               }
             ],
             "title": "Url"
+          },
+          "vendor_hid": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows on the circuits it carries, its carrier networks and the vendor, a maker's on the items of its models and the groups they are in, and neither on a place.",
+            "title": "Vendor Hid"
           }
         },
         "required": [
@@ -20564,6 +21220,20 @@
         "title": "LocationCreate",
         "type": "object"
       },
+      "LocationEffective": {
+        "additionalProperties": false,
+        "description": "What a location has in force of what its site and the settings say.",
+        "properties": {
+          "time_zone": {
+            "$ref": "#/components/schemas/EffectiveTimeZone"
+          }
+        },
+        "required": [
+          "time_zone"
+        ],
+        "title": "LocationEffective",
+        "type": "object"
+      },
       "LocationOut": {
         "additionalProperties": false,
         "description": "A place within a site: a building, a floor, a room, a rack.",
@@ -20645,6 +21315,9 @@
             "description": "0 for a location directly in its site.",
             "title": "Depth",
             "type": "integer"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/LocationEffective"
           },
           "hid": {
             "title": "Hid",
@@ -21020,6 +21693,7 @@
           "longitude",
           "map_url",
           "support_weight",
+          "effective",
           "links",
           "notes",
           "record_status",
@@ -23121,6 +23795,44 @@
           "purchase_reference"
         ],
         "title": "NextTerm",
+        "type": "object"
+      },
+      "NoBoxOut": {
+        "additionalProperties": false,
+        "description": "Why a record has no box for a registered system.",
+        "properties": {
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceGroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stack or the cluster that the system takes in place of its member."
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "minor_item",
+              "member",
+              "not_a_device",
+              "retired"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message",
+          "group"
+        ],
+        "title": "NoBoxOut",
         "type": "object"
       },
       "NotRenewedModel": {
@@ -25256,6 +25968,38 @@
           "offset"
         ],
         "title": "Page[DuplicateOut]",
+        "type": "object"
+      },
+      "Page_ExternalIdOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExternalIdOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[ExternalIdOut]",
         "type": "object"
       },
       "Page_ExternalSystemOut_": {
@@ -27847,6 +28591,94 @@
           "label"
         ],
         "title": "RecordLabel",
+        "type": "object"
+      },
+      "RecordSystemOut": {
+        "additionalProperties": false,
+        "description": "An external system as it shows on one record.",
+        "properties": {
+          "box": {
+            "description": "Registering the record with the system does something, so a page shows a box for it.",
+            "title": "Box",
+            "type": "boolean"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalIdRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "links": {
+            "description": "The links into the system: one, or for a carrier's system on a circuit one for each ID that carrier gives it. None while the record has no value for what the address takes, or a registered system has not got the record.",
+            "items": {
+              "$ref": "#/components/schemas/SystemLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "no_box": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoBoxOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no box, where the system is one that records are registered with."
+          },
+          "registration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegistrationRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The registration of an item or a device group with the system."
+          },
+          "system": {
+            "$ref": "#/components/schemas/SystemRef"
+          },
+          "takes_external_id": {
+            "description": "The record's ID in the system can be entered, with `POST /external-ids`. It is false for an item or a group with a registered system, whose ID is on the registration.",
+            "title": "Takes External Id",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "system",
+          "links",
+          "takes_external_id",
+          "external_id",
+          "registration",
+          "box",
+          "no_box"
+        ],
+        "title": "RecordSystemOut",
+        "type": "object"
+      },
+      "RecordSystems": {
+        "additionalProperties": false,
+        "description": "The external systems that show on one record, by name.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSystemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RecordSystems",
         "type": "object"
       },
       "ReferenceAttach": {
@@ -31598,6 +32430,19 @@
             "maxItems": 100,
             "title": "Tags",
             "type": "array"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is.",
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -31614,10 +32459,14 @@
           "support_weight": {
             "$ref": "#/components/schemas/EffectiveWeight",
             "description": "Its own, or else the setting `default_site_weight`, raised to `minimum_site_weight` where it is below it."
+          },
+          "time_zone": {
+            "$ref": "#/components/schemas/EffectiveTimeZone"
           }
         },
         "required": [
-          "support_weight"
+          "support_weight",
+          "time_zone"
         ],
         "title": "SiteEffective",
         "type": "object"
@@ -31988,6 +32837,18 @@
             "title": "Tags",
             "type": "array"
           },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is.",
+            "title": "Time Zone"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -32024,6 +32885,7 @@
           "latitude",
           "longitude",
           "map_url",
+          "time_zone",
           "support_weight",
           "effective",
           "links",
@@ -32366,6 +33228,19 @@
               }
             ],
             "title": "Tags"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of a time zone from the list the server knows, such as America/Chicago, given without regard to case and kept as the list spells it. Blank: the setting `time_zone`. hirdir shows every time in the application's zone, whatever a site's is.",
+            "title": "Time Zone"
           }
         },
         "required": [
@@ -33140,12 +34015,57 @@
         "title": "SummaryTotals",
         "type": "object"
       },
+      "SystemLink": {
+        "additionalProperties": false,
+        "description": "An address in an external system that is about the record.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the link is of, where the record has several: `Last mile, Z side` for the ID of a segment of a circuit.",
+            "title": "Label"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "label"
+        ],
+        "title": "SystemLink",
+        "type": "object"
+      },
       "SystemRef": {
         "additionalProperties": false,
-        "description": "An external system, as named on a registration.",
+        "description": "An external system, as named on another record.",
         "properties": {
           "hid": {
             "title": "Hid",
+            "type": "string"
+          },
+          "identifies": {
+            "enum": [
+              "node",
+              "hardware"
+            ],
+            "title": "Identifies",
+            "type": "string"
+          },
+          "integration": {
+            "enum": [
+              "general",
+              "linked",
+              "registered"
+            ],
+            "title": "Integration",
             "type": "string"
           },
           "kind": {
@@ -33155,12 +34075,26 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Short Name"
           }
         },
         "required": [
           "hid",
           "name",
-          "kind"
+          "short_name",
+          "kind",
+          "integration",
+          "identifies"
         ],
         "title": "SystemRef",
         "type": "object"
@@ -34265,6 +35199,18 @@
             "title": "Aliases",
             "type": "array"
           },
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`.",
+            "title": "Enterprise Number"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -34320,6 +35266,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`.",
+            "title": "Enterprise Number"
+          },
           "hid": {
             "title": "Hid",
             "type": "string"
@@ -34357,6 +35315,7 @@
           "hid",
           "name",
           "aliases",
+          "enterprise_number",
           "notes",
           "review_status",
           "contacts",
@@ -34386,6 +35345,18 @@
               }
             ],
             "title": "Aliases"
+          },
+          "enterprise_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`.",
+            "title": "Enterprise Number"
           },
           "name": {
             "anyOf": [
@@ -37970,6 +38941,49 @@
         ]
       }
     },
+    "/api/v1/circuit-groups/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a circuit group, by name: each linked or registered one that relates to it, with its links and the record's ID in it.",
+        "operationId": "list_systems_of_circuit_group_api_v1_circuit_groups__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Circuit Group",
+        "tags": [
+          "Circuits"
+        ]
+      }
+    },
     "/api/v1/circuits": {
       "get": {
         "description": "List circuits, by name unless a sort says otherwise.\n\nDrafts and retired circuits are left out unless asked for. The carriers, cost\nlines, devices and groups of each are null unless `fields` names them.",
@@ -38306,7 +39320,7 @@
     },
     "/api/v1/circuits/{hid}/carriers": {
       "get": {
-        "description": "List the carriers of a circuit beside its primary one, by priority.",
+        "description": "List the segments of a circuit, each with its carrier, by priority.",
         "operationId": "list_carriers_api_v1_circuits__hid__carriers_get",
         "parameters": [
           {
@@ -38371,7 +39385,7 @@
         ]
       },
       "post": {
-        "description": "Name a carrier of a circuit beside its primary one: a local exchange carrier, the\nprovider of a cross-connect. A vendor is named once on a circuit.",
+        "description": "Record a segment of a circuit's path: a local carrier's last mile, a transit\nprovider's part, a cross-connect. Its carrier is the circuit's primary one unless\nanother is named, and a carrier may have several segments, each told by its role, its\nside or its ID.",
         "operationId": "add_carrier_api_v1_circuits__hid__carriers_post",
         "parameters": [
           {
@@ -38443,7 +39457,7 @@
     },
     "/api/v1/circuits/{hid}/carriers/{link_hid}": {
       "delete": {
-        "description": "Remove a carrier of a circuit that was a mistake. One that a cost line names is\nnot removed. The audit event of the removal holds what it was.",
+        "description": "Remove a segment of a circuit that was a mistake. One whose carrier a cost line\nnames is not removed while the circuit has that carrier by it alone. The audit event of\nthe removal holds what it was.",
         "operationId": "remove_carrier_api_v1_circuits__hid__carriers__link_hid__delete",
         "parameters": [
           {
@@ -38486,7 +39500,7 @@
         ]
       },
       "patch": {
-        "description": "Change a carrier of a circuit.",
+        "description": "Change a segment of a circuit.",
         "operationId": "update_carrier_api_v1_circuits__hid__carriers__link_hid__patch",
         "parameters": [
           {
@@ -39097,7 +40111,7 @@
         ]
       },
       "post": {
-        "description": "Connect items and device groups to a circuit, each on a side, all together. A\ndevice is connected to a circuit once.",
+        "description": "Connect items and device groups to a circuit, each on a side, at the interface it\nlands on where that is given, all together. A device is connected to a circuit once.",
         "operationId": "add_devices_api_v1_circuits__hid__devices_post",
         "parameters": [
           {
@@ -39216,7 +40230,7 @@
         ]
       },
       "patch": {
-        "description": "Change the side of a device of a circuit, or its notes.",
+        "description": "Change the side of a device of a circuit, its interface or its notes.",
         "operationId": "update_device_api_v1_circuits__hid__devices__link_hid__patch",
         "parameters": [
           {
@@ -39410,6 +40424,49 @@
           }
         },
         "summary": "Retire Circuit",
+        "tags": [
+          "Circuits"
+        ]
+      }
+    },
+    "/api/v1/circuits/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a circuit, by name: each linked or registered one that relates to it, with its links and the record's ID in it.",
+        "operationId": "list_systems_of_circuit_api_v1_circuits__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Circuit",
         "tags": [
           "Circuits"
         ]
@@ -42470,6 +43527,49 @@
         ]
       }
     },
+    "/api/v1/device-groups/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a device group, by name: each linked or registered one that relates to it, with its links and the record's ID in it, and each it has a registration with.",
+        "operationId": "list_systems_of_device_group_api_v1_device_groups__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Device Group",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
     "/api/v1/exports": {
       "post": {
         "description": "Export a list as CSV or JSON, with the filter and the sort that the list takes.",
@@ -42570,6 +43670,332 @@
         "summary": "Export Tables",
         "tags": [
           "Files"
+        ]
+      }
+    },
+    "/api/v1/external-ids": {
+      "get": {
+        "description": "List the IDs of records in external systems, by system, kind of record and ID\nunless a sort says otherwise.",
+        "operationId": "list_external_ids_api_v1_external_ids_get",
+        "parameters": [
+          {
+            "description": "The short form, `field:op:value` conditions separated by spaces, or a filter tree as JSON.",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "The short form, `field:op:value` conditions separated by spaces, or a filter tree as JSON.",
+              "maxLength": 8000,
+              "title": "Filter",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Field names, `-` in front for descending. Repeat or separate by commas.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Field names, `-` in front for descending. Repeat or separate by commas.",
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Show retired records and items in Archived as well.",
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Show retired records and items in Archived as well.",
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Show draft records as well.",
+            "in": "query",
+            "name": "include_drafts",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Show draft records as well.",
+              "title": "Include Drafts",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only these fields of each record, such as `name,catalog.pid`. Repeat or separate by commas. `hid` and `row_version` always come.",
+            "in": "query",
+            "name": "fields",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these fields of each record, such as `name,catalog.pid`. Repeat or separate by commas. `hid` and `row_version` always come.",
+              "title": "Fields"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ExternalIdOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List External Ids",
+        "tags": [
+          "External systems"
+        ]
+      },
+      "post": {
+        "description": "Give a record its ID in a system that shows on its kind: the ID a building system\ngives a building. It is of that record alone, and of nothing beneath it. The ID of an\nitem or a device group in a registered system is on its registration.",
+        "operationId": "create_external_id_api_v1_external_ids_post",
+        "parameters": [
+          {
+            "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A value of the caller's choosing. The same request sent again with the same key within 24 hours is answered with the first answer and not carried out again.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalIdCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalIdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create External Id",
+        "tags": [
+          "External systems"
+        ]
+      }
+    },
+    "/api/v1/external-ids/{hid}": {
+      "delete": {
+        "description": "Remove the ID of a record in a system. The audit event of the removal holds what\nit was.",
+        "operationId": "remove_external_id_api_v1_external_ids__hid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove External Id",
+        "tags": [
+          "External systems"
+        ]
+      },
+      "get": {
+        "description": "Return the ID of one record in one system.",
+        "operationId": "get_external_id_api_v1_external_ids__hid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalIdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get External Id",
+        "tags": [
+          "External systems"
+        ]
+      },
+      "patch": {
+        "description": "Change the ID of a record in a system.",
+        "operationId": "update_external_id_api_v1_external_ids__hid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalIdPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalIdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update External Id",
+        "tags": [
+          "External systems"
         ]
       }
     },
@@ -42710,7 +44136,7 @@
         ]
       },
       "post": {
-        "description": "Create an external system: a monitoring tool, an SDN controller, a cloud service.",
+        "description": "Create an external system: a monitoring tool, an SDN controller, a cloud service.\n\nOne that identifies anything else than its kind gives is an Admin's to make.",
         "operationId": "create_system_api_v1_external_systems_post",
         "parameters": [
           {
@@ -42814,7 +44240,7 @@
         ]
       },
       "patch": {
-        "description": "Change an external system.",
+        "description": "Change an external system. What it `identifies` is an Admin's to change.",
         "operationId": "update_system_api_v1_external_systems__hid__patch",
         "parameters": [
           {
@@ -43236,7 +44662,8 @@
                     "circuit_carriers",
                     "circuit_costs",
                     "circuit_contacts",
-                    "circuit_devices"
+                    "circuit_devices",
+                    "external_ids"
                   ],
                   "type": "string"
                 },
@@ -43381,7 +44808,8 @@
                       "circuit_carriers",
                       "circuit_costs",
                       "circuit_contacts",
-                      "circuit_devices"
+                      "circuit_devices",
+                      "external_ids"
                     ],
                     "title": "Entity",
                     "type": "string"
@@ -45047,6 +46475,49 @@
         ]
       }
     },
+    "/api/v1/items/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on an item, by name: each linked or registered one that relates to it, with its links and the record's ID in it, and each it has a registration with.",
+        "operationId": "list_systems_of_item_api_v1_items__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Item",
+        "tags": [
+          "Items"
+        ]
+      }
+    },
     "/api/v1/items/{hid}/transition": {
       "post": {
         "description": "Move an item to another lifecycle state, recording who, when, from, to and why.\n\nWith `to` as null a minor item is returned to the standing of the item it is in.",
@@ -45800,6 +47271,49 @@
           }
         },
         "summary": "Retire Location",
+        "tags": [
+          "Geography"
+        ]
+      }
+    },
+    "/api/v1/locations/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a location, by name: each linked or registered one that relates to it, with its links and the record's ID in it.",
+        "operationId": "list_systems_of_location_api_v1_locations__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Location",
         "tags": [
           "Geography"
         ]
@@ -49272,6 +50786,49 @@
         ]
       }
     },
+    "/api/v1/regions/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a region, by name: each linked or registered one that relates to it, with its links and the record's ID in it.",
+        "operationId": "list_systems_of_region_api_v1_regions__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Region",
+        "tags": [
+          "Geography"
+        ]
+      }
+    },
     "/api/v1/registrations": {
       "get": {
         "description": "List registrations: those of one system with `system_hid` in the filter, those\nof one item or group with `item_hid` or `group_hid`.",
@@ -51489,6 +53046,49 @@
         ]
       }
     },
+    "/api/v1/sites/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a site, by name: each linked or registered one that relates to it, with its links and the record's ID in it.",
+        "operationId": "list_systems_of_site_api_v1_sites__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Site",
+        "tags": [
+          "Geography"
+        ]
+      }
+    },
     "/api/v1/states": {
       "get": {
         "description": "List the states of a country by name, or of every country.",
@@ -53460,6 +55060,49 @@
           }
         },
         "summary": "Vendor Portfolio",
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/api/v1/vendors/{hid}/systems": {
+      "get": {
+        "description": "List the external systems that show on a vendor, by name: each linked or registered one that relates to it, with its links and the record's ID in it.",
+        "operationId": "list_systems_of_vendor_api_v1_vendors__hid__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hid",
+            "required": true,
+            "schema": {
+              "title": "Hid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordSystems"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems Of Vendor",
         "tags": [
           "Catalog"
         ]

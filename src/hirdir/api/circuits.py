@@ -117,7 +117,7 @@ def retire_circuit(
 def list_carriers(
     hid: str, _: Viewer, db: Db, limit: Limit = DEFAULT_LIMIT, offset: Offset = 0
 ) -> Page[c.CircuitCarrierOut]:
-    """List the carriers of a circuit beside its primary one, by priority."""
+    """List the segments of a circuit, each with its carrier, by priority."""
     circuit_records.get_circuit(db, hid)
     found = circuit_records.carriers_of(db, [hid])[hid]
     return _page_of(circuit_shapes.carriers_out(db, found), limit, offset)
@@ -127,8 +127,10 @@ def list_carriers(
 def add_carrier(
     hid: str, body: c.CircuitCarrierAdd, _: Inventory, context: Audit, db: Db
 ) -> c.CircuitCarrierOut:
-    """Name a carrier of a circuit beside its primary one: a local exchange carrier, the
-    provider of a cross-connect. A vendor is named once on a circuit."""
+    """Record a segment of a circuit's path: a local carrier's last mile, a transit
+    provider's part, a cross-connect. Its carrier is the circuit's primary one unless
+    another is named, and a carrier may have several segments, each told by its role, its
+    side or its ID."""
     made = circuit_records.add_carrier(db, context, hid, body.model_dump())
     return circuit_shapes.carriers_out(db, [made])[0]
 
@@ -137,7 +139,7 @@ def add_carrier(
 def update_carrier(
     hid: str, link_hid: str, body: c.CircuitCarrierPatch, _: Inventory, context: Audit, db: Db
 ) -> c.CircuitCarrierOut:
-    """Change a carrier of a circuit."""
+    """Change a segment of a circuit."""
     changed = circuit_records.update_carrier(
         db, context, hid, link_hid, body.row_version, _changes(body)
     )
@@ -146,8 +148,9 @@ def update_carrier(
 
 @circuit_routes.delete("/{hid}/carriers/{link_hid}", status_code=204)
 def remove_carrier(hid: str, link_hid: str, _: Inventory, context: Audit, db: Db) -> None:
-    """Remove a carrier of a circuit that was a mistake. One that a cost line names is
-    not removed. The audit event of the removal holds what it was."""
+    """Remove a segment of a circuit that was a mistake. One whose carrier a cost line
+    names is not removed while the circuit has that carrier by it alone. The audit event of
+    the removal holds what it was."""
     circuit_records.remove_carrier(db, context, hid, link_hid)
 
 
@@ -208,8 +211,8 @@ def list_devices(
 def add_devices(
     hid: str, body: c.CircuitDevicesAdd, _: Inventory, context: Audit, db: Db
 ) -> list[c.CircuitDeviceOut]:
-    """Connect items and device groups to a circuit, each on a side, all together. A
-    device is connected to a circuit once."""
+    """Connect items and device groups to a circuit, each on a side, at the interface it
+    lands on where that is given, all together. A device is connected to a circuit once."""
     made = circuit_records.add_devices(
         db, context, hid, [device.model_dump() for device in body.devices]
     )
@@ -220,7 +223,7 @@ def add_devices(
 def update_device(
     hid: str, link_hid: str, body: c.CircuitDevicePatch, _: Inventory, context: Audit, db: Db
 ) -> c.CircuitDeviceOut:
-    """Change the side of a device of a circuit, or its notes."""
+    """Change the side of a device of a circuit, its interface or its notes."""
     changed = circuit_records.update_device(
         db, context, hid, link_hid, body.row_version, _changes(body)
     )

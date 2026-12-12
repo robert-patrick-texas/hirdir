@@ -60,6 +60,7 @@ LOAD_ORDER = (
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    "external_ids",
 )
 # The lists of countries and states: every inventory has them from its install, a reset
 # keeps them, and `hirdir admin load-examples` leaves them out (P-321).
@@ -91,6 +92,7 @@ ROUTES = {
     "capacity_lines": "/capacity-lines",
     "circuit_groups": "/circuit-groups",
     "circuits": "/circuits",
+    "external_ids": "/external-ids",
 }
 # The parts of circuits, each listed a circuit at a time.
 CIRCUIT_PARTS = {

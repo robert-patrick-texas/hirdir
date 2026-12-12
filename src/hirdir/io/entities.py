@@ -40,6 +40,7 @@ from hirdir.db.models import (
     Country,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     ItemReplacement,
@@ -71,12 +72,14 @@ from hirdir.domain import (
     contracts,
     countries,
     descent,
+    external_ids,
     geography,
     groups,
     health,
     held,
     hosting,
     inheritance,
+    interfaces,
     items,
     lifecycle,
     moves,
@@ -139,6 +142,9 @@ PLACE_WEIGHT = Column("support_weight", "number")
 SITE_WEIGHT = Column("support_weight", "number", inherits=True)
 
 # --- end of the support weight of a place ---
+
+# The time zone of a site: blank, it has the application's (P-339).
+TIME_ZONE = Column("time_zone", limit=64, inherits=True)
 
 
 def _sources(columns: tuple[Column, ...]) -> tuple[Column, ...]:
@@ -343,19 +349,18 @@ class Run:
         return vendor
 
     def entry(self, vendor_text: str, pid: str, create: bool = False) -> CatalogEntry | None:
-        """Return the catalog entry a row names by vendor and PID. With create, make it."""
+        """Return the catalog entry a row names by vendor and PID, or by an alias of its
+        PID. With create, make it."""
         vendor = self.vendor(vendor_text, create)
         if vendor is None:
             return None
         key = (vendor.hid, records.key(pid))
         known = self._entries.get(key)
         if known is None:
-            known = self.db.scalar(
-                select(CatalogEntry.hid).where(
-                    CatalogEntry.vendor_hid == vendor.hid, CatalogEntry.pid_key == key[1]
-                )
-            )
-            if known is not None:
+            # By its PID, and only where no model has that, by another spelling (P-337).
+            found = catalog.models_named(self.db, pid, vendor.hid)
+            if found:
+                known = found[0].hid
                 self._learn(self._entries, key, known)
         if known is not None:
             return self._get(CatalogEntry, known)
@@ -433,7 +438,7 @@ class Run:
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
-        """Return the external system a row names, by its HID or its name."""
+        """Return the external system a row names, by its HID, its name or its short name."""
         return systems.the_one(self.db, text, field)
 
     def network(self, text: str, field: str = "network") -> Network:
@@ -938,6 +943,7 @@ class Vendors(Entity):
         HID,
         Column("name"),
         Column("aliases", "list"),
+        Column("enterprise_number", "integer"),
         Column("notes", limit=LONG),
         REVIEW,
         *BOOKKEEPING,
@@ -951,7 +957,9 @@ class Vendors(Entity):
         return values.get("name") or (record.name if record is not None else "")
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("name", "aliases", "notes", "review_status"))
+        given = _plain_fields(
+            values, ("name", "aliases", "enterprise_number", "notes", "review_status")
+        )
         if given.get("aliases", _MISSING) is None:
             given["aliases"] = []
         run.renamed()
@@ -969,6 +977,7 @@ class Vendors(Entity):
                 **_kept(vendor),
                 "name": vendor.name,
                 "aliases": list(vendor.aliases),
+                "enterprise_number": vendor.enterprise_number,
                 "notes": vendor.notes,
                 "review_status": vendor.review_status,
             }
@@ -1201,13 +1210,14 @@ class Sites(_Places):
         SAME_AS_ADDRESS,
         OPERATOR,
         *COORDINATES,
+        TIME_ZONE,
         SITE_WEIGHT,
         LINKS,
         NOTES,
         STATUS,
         TAGS,
         PATH,
-        *_sources((SITE_WEIGHT,)),
+        *_sources((TIME_ZONE, SITE_WEIGHT)),
         *BOOKKEEPING,
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -1246,7 +1256,17 @@ class Sites(_Places):
         self._operator(run, values, given)
         if "support_weight" in values and not self._in_force(run, record, values):
             given["support_weight"] = values["support_weight"]
+        if "time_zone" in values and not self._same_zone(run, record, values["time_zone"]):
+            given["time_zone"] = values["time_zone"]
         return self._store(run, record, given)
+
+    @staticmethod
+    def _same_zone(run: Run, record: Any | None, name: str | None) -> bool:
+        """Say whether a row holds the very time zone a site with none of its own has in
+        force, the application's, and so says nothing new of it (D-65)."""
+        if name is None or (record is not None and record.time_zone is not None):
+            return False
+        return records.key(name) == records.key(settings.time_zone(run.db))
 
     @staticmethod
     def _in_force(run: Run, record: Any | None, values: Mapping[str, Any]) -> bool:
@@ -1270,9 +1290,11 @@ class Sites(_Places):
         labels = tags.labels_of(db, self.record_type, [site.hid for site in found])
         marks = self._labels(db, found)
         figures = weights.in_force(db)
+        setting = settings.time_zone(db)
         rows = []
         for site in found:
             weight = weights.of_site(site, figures)
+            zone = geography.zone_in_force(site, setting)
             rows.append(
                 {
                     **self._row(site, labels, atlas.site_path(site.hid)),
@@ -1281,6 +1303,9 @@ class Sites(_Places):
                     # Its own, or with values in force the one it counts at (P-155).
                     "support_weight": site.support_weight if own else weight.value,
                     "support_weight_source": weight.source,
+                    # Its own, or with values in force the one it has (P-339).
+                    "time_zone": site.time_zone if own else zone.value,
+                    "time_zone_source": zone.source,
                 }
             )
         return rows
@@ -1785,6 +1810,8 @@ class CatalogEntries(Entity):
         HID,
         Column("vendor"),
         Column("pid", limit=100),
+        Column("pid_aliases", "list", limit=100),
+        Column("sys_object_ids", "list", limit=100),
         Column("model_name"),
         Column("kind", limit=20),
         Column("type", limit=40),
@@ -1811,6 +1838,8 @@ class CatalogEntries(Entity):
     }
     _direct = (
         "pid",
+        "pid_aliases",
+        "sys_object_ids",
         "model_name",
         "kind",
         "type",
@@ -1846,6 +1875,12 @@ class CatalogEntries(Entity):
             known = model(row.get("vendor"), row.get("pid"))
             if known is not None:
                 at.setdefault(known, number)
+        for number, row in enumerate(rows, start=1):
+            # A successor is named by an alias too, and by a PID before any alias (P-337).
+            for alias in row.get("pid_aliases") or ():
+                known = model(row.get("vendor"), alias)
+                if known is not None:
+                    at.setdefault(known, number)
 
         def depth(number: int) -> int:
             """How many successors the file describes beyond this row's, one after another."""
@@ -1908,10 +1943,9 @@ class CatalogEntries(Entity):
         elif "vendor" in values:
             given["vendor_hid"] = None
         given.update(self._successor(run, record, values, vendor))
-        if given.get("tags", _MISSING) is None:
-            given["tags"] = []
-        if given.get(records.LINKS, _MISSING) is None:
-            given[records.LINKS] = []
+        for name in ("tags", records.LINKS, "pid_aliases", "sys_object_ids"):
+            if given.get(name, _MISSING) is None:
+                given[name] = []
         discount = given.get("stack_discount_pct")
         if (
             discount is not None
@@ -1924,6 +1958,9 @@ class CatalogEntries(Entity):
         run.renamed()
         if record is None:
             return catalog.create_entry(run.db, run.context, _new(given))
+        if not values.get("hid") and records.key(values.get("pid") or "") != record.pid_key:
+            # Found by an alias of its PID, and not renamed by it (P-351).
+            given.pop("pid", None)
         if new and "review_status" not in given:
             # An earlier row made this entry for a reference, to be reviewed. This row
             # describes it, so it is as reviewed as any entry a file creates.
@@ -3345,13 +3382,31 @@ class ExternalSystems(Entity):
     columns = (
         HID,
         Column("name"),
+        Column("short_name", limit=40),
         Column("kind", limit=40),
+        Column("integration", limit=12),
+        Column("identifies", limit=10),
+        Column("shows_on", "list", limit=20),
+        Column("vendor"),
+        Column("link_template", limit=2000),
         Column("url", limit=2000),
         NOTES,
         STATUS,
         *BOOKKEEPING,
     )
-    _direct = ("name", "kind", "url", "notes")
+    aliases: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor", "vendor.name": "vendor"}
+    renamed: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor"}
+    _direct = (
+        "name",
+        "short_name",
+        "kind",
+        "integration",
+        "identifies",
+        "shows_on",
+        "link_template",
+        "url",
+        "notes",
+    )
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         name = values.get("name")
@@ -3366,15 +3421,31 @@ class ExternalSystems(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = {**_plain_fields(values, self._direct), **_status(values, record)}
+        if "vendor" in values:
+            named = values["vendor"]
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         if record is None:
-            return systems.create_system(run.db, run.context, _new(given))
-        return systems.update_system(run.db, run.context, record.hid, record.row_version, given)
+            return systems.create_system(run.db, run.context, _new(given), run.role)
+        return systems.update_system(
+            run.db, run.context, record.hid, record.row_version, given, run.role
+        )
+
+    def order(self, run: Run, rows: Sequence[Mapping[str, Any]]) -> list[int]:
+        """The rows that give a short name come first, so that one worked out from the name
+        of another row does not take it (P-349)."""
+        return sorted(
+            range(1, len(rows) + 1), key=lambda number: not rows[number - 1].get("short_name")
+        )
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
         return [
             {
                 **_kept(system),
                 **{name: getattr(system, name) for name in self._direct},
+                "vendor": items.name_or_hid(vendors[system.vendor_hid].name, system.vendor_hid)
+                if system.vendor_hid
+                else None,
                 "record_status": system.record_status,
             }
             for system in found
@@ -5378,13 +5449,14 @@ class Circuits(Entity):
             vendor = run.vendor(carrier)
             if vendor is None:
                 return None
-            # The columns are the primary carrier's: an ID that carrier gives the circuit
-            # as another of its carriers is no match, and the row, a new circuit, is
-            # refused for the ID another circuit has.
+            # The columns are the circuit's own: an ID that a carrier, the primary one
+            # among them, gives a segment of it is no match (P-347), and the row, a new
+            # circuit, is refused for the ID another circuit has.
+            own = (vendor.hid, records.key(given))
             found = [
                 one
                 for one in circuit_records.by_carrier_circuit_id(db, vendor.hid, given)
-                if one.carrier_hid == vendor.hid
+                if (one.carrier_hid, one.carrier_circuit_id_key) == own
             ]
             if len(found) > 1:
                 raise Invalid(
@@ -5554,7 +5626,7 @@ class Circuits(Entity):
 
 
 class CircuitCarriers(Entity):
-    """The carriers of circuits beside their primary ones."""
+    """The segments of circuits, each with its carrier (P-347)."""
 
     name = "circuit_carriers"
     record_type = circuit_records.CARRIER_TYPE
@@ -5565,6 +5637,7 @@ class CircuitCarriers(Entity):
         CIRCUIT,
         Column("vendor"),
         Column("role", limit=40),
+        Column("side", limit=1),
         Column("carrier_circuit_id", limit=100),
         Column("priority", "integer"),
         NOTES,
@@ -5579,36 +5652,36 @@ class CircuitCarriers(Entity):
     renamed: ClassVar[Mapping[str, str]] = {"circuit_hid": "circuit", "vendor_hid": "vendor"}
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to a carrier by its circuit and its vendor."""
-        if not values.get("circuit") or not values.get("vendor"):
+        """Match a row to a segment: by its carrier and the ID that carrier gives it, and
+        then by its circuit, its carrier, its role and its side, where one segment alone
+        has them and either it or the row has no ID. A row that names no carrier is of the
+        circuit's primary one."""
+        circuit = _circuit_named(run, values) if values.get("circuit") else None
+        if values.get("vendor"):
+            vendor = run.vendor(values["vendor"])
+            vendor_hid = vendor.hid if vendor is not None else None
+        else:
+            vendor_hid = circuit.carrier_hid if circuit is not None else None
+        if vendor_hid is None:
             return None
-        circuit = _circuit_named(run, values)
-        vendor = run.vendor(values["vendor"])
-        if vendor is None:
-            return None
-        return run.db.scalar(
-            select(CircuitCarrier).where(
-                CircuitCarrier.circuit_hid == circuit.hid, CircuitCarrier.vendor_hid == vendor.hid
-            )
-        )
+        circuit_hid = circuit.hid if circuit is not None else None
+        return circuit_records.find_carrier(run.db, circuit_hid, vendor_hid, values)
 
     def key(self, values: Mapping[str, Any], record: Any | None) -> str:
-        named = [values.get(name) for name in ("circuit", "vendor")]
-        return " ".join(str(part) for part in named if part)
+        told_by = ("circuit", "vendor", "role", "side", "carrier_circuit_id")
+        return " ".join(str(values[name]) for name in told_by if values.get(name))
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("role", "carrier_circuit_id", "priority", "notes"))
+        given = _plain_fields(values, ("role", "side", "carrier_circuit_id", "priority", "notes"))
+        if "vendor" in values:
+            named = values["vendor"]
+            vendor = run.vendor(named, create=True) if named is not None else None
+            given["vendor_hid"] = vendor.hid if vendor is not None else None
         if record is not None:
             return circuit_records.update_carrier(
                 run.db, run.context, record.circuit_hid, record.hid, record.row_version, given
             )
         circuit = _circuit_named(run, values)
-        if not values.get("vendor"):
-            raise Invalid("a carrier is a vendor", {"vendor": "must not be blank"})
-        vendor = run.vendor(values["vendor"], create=True)
-        if vendor is None:
-            raise Invalid("a carrier is a vendor", {"vendor": "must not be blank"})
-        given["vendor_hid"] = vendor.hid
         return circuit_records.add_carrier(run.db, run.context, circuit.hid, _new(given))
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
@@ -5620,6 +5693,7 @@ class CircuitCarriers(Entity):
                 "circuit": called[link.circuit_hid],
                 "vendor": items.name_or_hid(vendors[link.vendor_hid].name, link.vendor_hid),
                 "role": link.role,
+                "side": link.side,
                 "carrier_circuit_id": link.carrier_circuit_id,
                 "priority": link.priority,
                 "notes": link.notes,
@@ -5711,6 +5785,7 @@ class CircuitDevices(Entity):
         Column("side", limit=1),
         Column("item"),
         Column("group"),
+        Column("interface", limit=100),
         NOTES,
         *BOOKKEEPING,
     )
@@ -5751,8 +5826,13 @@ class CircuitDevices(Entity):
         return " ".join(str(part) for part in named if part)
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("side", "notes"))
+        given = _plain_fields(values, ("side", "interface", "notes"))
         if record is not None:
+            # The same port spelt another way is no change (P-351).
+            if given.get("interface") and interfaces.key(given["interface"]) == (
+                record.interface_key
+            ):
+                del given["interface"]
             if values.get("item") or values.get("group"):
                 field, hid = self._device(run, values)
                 given[field] = hid
@@ -5780,9 +5860,106 @@ class CircuitDevices(Entity):
                 "group": items.name_or_hid(its_groups[link.group_hid].name, link.group_hid)
                 if link.group_hid
                 else None,
+                "interface": link.interface,
                 "notes": link.notes,
             }
             for link in found
+        ]
+
+
+class ExternalIds(Entity):
+    """The IDs of records in external systems, as a person entered them (P-341)."""
+
+    name = "external_ids"
+    record_type = external_ids.RECORD_TYPE
+    model = ExternalId
+    listing = fields.EXTERNAL_IDS
+    columns = (
+        HID,
+        Column("system"),
+        Column("record_type", limit=40),
+        Column("record", limit=LONG),
+        Column("external_id"),
+        *BOOKKEEPING,
+    )
+    aliases: ClassVar[Mapping[str, str]] = {
+        "system_hid": "system",
+        "system.name": "system",
+        "record_hid": "record",
+    }
+    renamed: ClassVar[Mapping[str, str]] = {"system_hid": "system", "record_hid": "record"}
+
+    def _given(self, run: Run, values: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the system and the record a row names, the record as a file of its own
+        kind names it."""
+        given = _plain_fields(values, ("external_id",))
+        if values.get("system"):
+            given["system_hid"] = run.system(values["system"]).hid
+        if values.get("record_type"):
+            given["record_type"] = records.checked_choice(
+                values["record_type"], tuple(external_ids.MODELS), "record_type"
+            )
+        if values.get("record"):
+            if "record_type" not in given:
+                raise Invalid("a record is named with its kind", {"record_type": "not blank"})
+            given["record_hid"] = self._record(run, given["record_type"], values["record"]).hid
+        return given
+
+    @staticmethod
+    def _record(run: Run, record_type: str, text: str) -> Any:
+        if record_type == "item":
+            return run.item(text, "record")
+        if record_type == "device_group":
+            return run.group(text, "record")
+        if record_type == "circuit":
+            return circuit_records.the_one(run.db, text, "record")
+        if record_type == "circuit_group":
+            return circuit_groups.the_one(run.db, text, "record")
+        if record_type == "vendor":
+            return run.db.get_one(Vendor, _vendor_named(run, text, "record"))
+        return run.place(text, "record", record_type)
+
+    def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
+        """Match a row to an ID by its system and its record."""
+        given = self._given(run, values)
+        if not all(given.get(name) for name in ("system_hid", "record_type", "record_hid")):
+            return None
+        return external_ids.find(
+            run.db, given["system_hid"], given["record_type"], given["record_hid"]
+        )
+
+    def key(self, values: Mapping[str, Any], record: Any | None) -> str:
+        named = [values.get(name) for name in ("system", "record_type", "record")]
+        return " ".join(str(part) for part in named if part)
+
+    def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
+        given = self._given(run, values)
+        if record is None:
+            for name, field in (("system_hid", "system"), ("record_hid", "record")):
+                if name not in given:
+                    raise Invalid("an ID is of a record in a system", {field: "must not be blank"})
+            return external_ids.create(run.db, run.context, given)
+        return external_ids.update(run.db, run.context, record.hid, record.row_version, given)
+
+    def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        its_systems = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+        named = external_ids.place_paths(db, found)
+        for record_type, its in external_ids.records_of(db, found).items():
+            if record_type == "item":
+                named.update(items.reference_texts(db, its))
+            elif record_type == "circuit":
+                named.update(circuit_records.reference_texts(db, its))
+            elif record_type in ("device_group", "circuit_group", "vendor"):
+                named.update({one.hid: items.name_or_hid(one.name, one.hid) for one in its})
+        return [
+            {
+                **_kept(one),
+                "system": items.name_or_hid(its_systems[one.system_hid].name, one.system_hid),
+                "record_type": one.record_type,
+                "record": named[one.record_hid],
+                "external_id": one.external_id,
+            }
+            for one in found
         ]
 
 
@@ -5825,6 +6002,7 @@ ENTITIES: Mapping[str, Entity] = {
         CircuitCosts(),
         CircuitContacts(),
         CircuitDevices(),
+        ExternalIds(),
     )
 }
 # The order in which files are loaded into an empty database: a record after the ones it
@@ -5870,6 +6048,8 @@ LOAD_ORDER = (
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    # The IDs of records in external systems come last, after every kind of record (P-341).
+    "external_ids",
 )
 # What each table is called for people, as the Import page lists them (P-286).
 LABELS = {
@@ -5908,6 +6088,7 @@ LABELS = {
     "circuit_costs": "Cost lines of circuits",
     "circuit_contacts": "Contacts of circuits",
     "circuit_devices": "Devices of circuits",
+    "external_ids": "IDs in external systems",
 }
 
 

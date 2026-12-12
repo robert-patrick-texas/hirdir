@@ -1362,6 +1362,21 @@ brought as well, in `witness_circuits`:
 It is tried, before there is a release after 0.8.0, by upgrading the package of 0.8.0
 to itself under a later version number, as for 0.7.0.
 
+A previous release at revision `0021`, which is 0.9.20, is given what that revision
+brought as well, in `witness_tools`:
+
+- a linked external system, and the ID of the site from before in it;
+- the number of the first model's vendor, another spelling of its PID and an SNMP
+  identifier, and the time zone of the site;
+- what was seen of the hardware of the item with every value, and of the members of the
+  first stack, each of which differs from the record; and
+- on the circuit between the places, a second segment of one carrier at its Z side, and
+  the interface it lands on at its A side.
+
+The external systems that things are registered with are made `registered` there, and the
+one that a member of the stack is registered with identifies the hardware. It is tried,
+before there is a release after 0.9.20, as that of 0.8.0 was.
+
 Afterwards every item, group, membership, network, address, owner and choice must be
 as it was, field for field and at the `row_version` it had, every item with its history
 event for event, and no choice may be added. So must every record of what came after
@@ -1390,7 +1405,9 @@ with those of the contracts, the purchases, the external systems and the capacit
 lines, thirty with the contacts of contracts, the targets of capacity lines, the
 records of the capacity balance and the renewal alerts that were seen, and thirty-eight
 with the circuits, their carriers, cost lines, devices and contacts, the contacts of
-vendors, and circuit groups and their members. A table that
+vendors, and circuit groups and their members, and forty-two with the references and
+what they are on, the IDs of records in other systems and the members seen of a stack. A
+table that
 has no `hid`, as the targets have none, is read by its primary key. Where there is no
 migration, each must have the columns, the indexes, uniquenesses and foreign keys, and
 the rows it had, the schema must be the same statement for statement, and the audit
@@ -1787,7 +1804,7 @@ before makes an agent whose token is refused, and refuses the retired one and a 
 account as the person; and the person from before is retired with the agent handed to
 the one who holds View-only through the group, to whose role it is then held.
 
-`migration-0019.sh` is the one that 0.9.18 brings, and what it looks for is what
+`migration-0019.sh` is the one that 0.9.18 brought, and what it looks for is what
 [install.md](install.md#from-0917-to-0918) tells an operator of that upgrade, and P-317
 to P-322 of [decisions.md](decisions.md). Under P-306 the upgrade to 0.9.18 is tested
 from 0.9.17 alone, so the file talks to that release in its own API, where a circuit's
@@ -1826,6 +1843,56 @@ changed in its notes and keeps its country until the United States is chosen; an
 pattern of a number set by an Admin tidies nothing held, until the contacts exported
 and loaded back change the one contact, its email address and its number each beside
 the value in the file.
+
+`migration-0020.sh` is the one that 0.9.19 brought, and what it looks for is what
+[install.md](install.md#from-0918-to-0919) tells an operator of that upgrade, and P-325
+of [decisions.md](decisions.md). The migration adds `rows_previewed` to `import_jobs` and
+sets it to the `row_count` of every job; it creates no table and writes no event. With
+the previous release the file makes two import jobs, each a file of the states that
+every inventory holds, so that no row of either changes a record: one of 101 rows,
+one more than 0.9.19 previews in a request, which waits to be applied, and one of two
+rows that is applied. It names `import_jobs` and `import_rows` as tables beside the
+inventory. After the upgrade every job has the new column at its `row_count`, and the
+job that waits answers its rows. Last, that job is applied; and the same file sent again
+is answered `202` and previewed by the second process, where one of a hundred rows is
+previewed in its request.
+
+`migration-0021.sh` is the one that 0.9.20 brings, and what it looks for is what
+[install.md](install.md#from-0919-to-0920) tells an operator of that upgrade, and P-340,
+P-341, P-347 and P-349 of [decisions.md](decisions.md). Under P-306 the upgrade to 0.9.20
+is tested from 0.9.19 alone, so the file talks to that release in its own API, where a
+circuit has `carrier_circuit_number`, each other carrier of it `circuit_number`, and an
+external system no level. The migration renames the two and their keys, with the index
+and the uniqueness of each; drops the uniqueness that named a carrier once on a circuit
+and adds `side`; gives each external system its level, what it identifies, what it shows
+on and its short name; adds `transit` to the roles of a carrier; creates `external_ids`
+and `observed_members`, empty; adds the other columns of the release, blank; and renames
+the column in the rows of the imports that wait. It writes no event. With the previous
+release the file makes, beside the two systems with registrations and the retired one
+without that the inventory has, a cloud service with no registration, an SDN controller
+whose one registration was removed, and two systems whose names give one short name.
+It saves a file of the circuits, the link with its second carrier among them, and one of
+their carriers. And it makes five imports with the old names: two that wait and change an
+ID each, told by the HID of its record, one that waits to change the ID of a carrier
+with no HID on its row, one that waits with its row rejected for the ID it gives, and
+one that was applied. It names every column and key that the migration adds, drops and renames,
+`import_jobs` and `import_rows` as tables beside the inventory, the rows of the imports
+that wait as rows meant to change, and the choices as a table that it may add to.
+
+After the upgrade the backup holds the old names and no level. Each circuit and each
+carrier answers its ID under the new name. The systems with a registration, the removed
+one too, are `registered` and the rest `general`, the cloud service and the SDN
+controller identify the hardware, and the second of the two names has `-2` after its
+short name. Everything new is blank. The imports that wait name the ID as it is named
+now, in what their rows hold, change and were refused for, and the one that was applied
+as it was named then (S73). Last, each saved file is refused whole for its old column,
+and changes nothing once that column is renamed; an old name is refused in a request and
+in a filter; the ID that a carrier gave one circuit is refused to another; the two
+imports that waited and tell their records by HID are applied, and the row with no HID
+is left out as `stale`, since it would make another segment. The link takes a second
+segment of one carrier (S71); the cloud service takes no registration until a person
+makes it `registered`; and the monitor from before reads its bundle by the short name
+that the migration gave it (S72).
 
 **A migration that fails**, in a release that has one, is made to fail in the database,
 never by changing the package, and how is read from the package as well. Where the new
@@ -1867,6 +1934,11 @@ writes the addresses of the places, so its file asks for the trigger: it fails w
 addresses written with their audit events, and the pass looks for the tables with the
 columns, the keys and the rows they had, no list among them, and an audit trail with
 no event more.
+Migration `0021` creates `observed_members`, the last of its tables, before it changes
+`import_jobs`, so its file asks for the trigger too: it fails when the IDs are renamed,
+`external_systems`, `circuit_carriers` and the other tables changed, the systems given
+their levels and the rows of the imports that wait written again, and the pass looks for
+all of them as they were.
 The
 trigger disturbs nothing else: the previous release serves with it in place, and the
 backup that the upgrade takes holds it. The file of a migration may ask for the trigger
@@ -2126,6 +2198,24 @@ system, registration, capacity line and replacement is exported and imported bac
 unchanged, as CSV and as JSON, and an export of the items that arrived names the line
 of each.
 
+**How hirdir works with the team's other tools**, from 0.9.20, follows, as scenarios S66,
+S67, S69 and S72 have it, each in small. An external system of each level is made. The
+general one shows on nothing and takes no registration. The linked one gives a site its
+link, with the ID that was entered for the site encoded for an address. The box of the
+registered one is ticked on two switches that stand alone and on a stack of two, and a
+member of the stack has no box and names its stack. A service account that holds View-only
+then reads the bundle for that system through nginx: the three records and no other, each
+with the status of its registration, and the switch in a site with no code with no site,
+which `GET /exports/netops/left-out` names. `hirdir export --format netops` writes the
+same bundle with `--audience`, names the site on its error output, and writes the whole
+bundle to a file without it. The contract's own checker is not in the package:
+`make check` runs it on the bundles of the examples. Then the tool reports, in the mode
+`update`: a file of items with a host that hirdir has not got, which is `unmatched` and
+makes no item, and a file of device groups with the members it saw, one of them another
+switch than the one on record. The same file an hour later changes no version, and a
+box that was cleared stays cleared. What is made leaves a row in `external_ids` and in
+`observed_members` for the reset to clear.
+
 The examples are imported into an inventory that does not hold them, and the checks
 that follow make records of the same names by hand. So the pass takes a backup before
 the import and restores it afterwards, with `hirdir admin backup` and `hirdir admin
@@ -2135,9 +2225,9 @@ runs, change nothing without the word `reset`, and then clear every table of the
 inventory, those of the replacements, groups, members, networks and addresses, of the
 regions, sites, locations, contacts, assignments and members of owners, of the
 agreements, contracts, coverage, purchase requests and lines, external systems,
-registrations and capacity lines, and of the contacts of contracts, the targets of
-capacity lines, the records of the capacity balance and the renewal alerts that were
-seen among them, each of which holds rows before and none after, and keep the
+registrations, capacity lines, the IDs of records in other systems and the members seen
+of a stack, and of the contacts of contracts, the targets of capacity lines, the records
+of the capacity balance and the renewal alerts that were seen among them, each of which holds rows before and none after, and keep the
 accounts and, from 0.9.18, the lists of countries and states, every row as it was;
 `hirdir admin load-examples` then loads every file of the examples but those two
 lists. The examples hold no line that multiplies and nobody has seen the alert, so

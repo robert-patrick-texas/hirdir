@@ -53,6 +53,7 @@ from hirdir.db.models import (
     Country,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     ItemReplacement,
@@ -85,6 +86,7 @@ from hirdir.domain import (
     health,
     hosting,
     inheritance,
+    interfaces,
     lifecycle,
     not_renewed,
     operators,
@@ -747,6 +749,18 @@ def _one_of(
         return start.where(*where, condition).exists()
 
     return among
+
+
+def _of_list(column: Any) -> Field:
+    """Return the field of a column that holds a list of text: one of the list meets a
+    condition, and it is sorted by the least of them."""
+    one = dialect.list_values(column).table_valued("value")
+    return Field(
+        "text",
+        one.c.value,
+        among=_one_of(select(one.c.value)),
+        ordered_by=dialect.least_of_list(column),
+    )
 
 
 # The groups an item is in: the ones it is a current member of, that are not retired.
@@ -1718,6 +1732,10 @@ CATALOG_ENTRIES = Listing(
         **_columns(CatalogEntry, "reference", "vendor_hid", "successor_hid"),
         "vendor": Field("text", Vendor.name),
         **_columns(CatalogEntry, "text", "pid", "model_name", "description"),
+        # How a tool recognizes the model (P-337): any one of each list, and sorted by the
+        # least of them.
+        "pid_aliases": _of_list(CatalogEntry.pid_aliases),
+        "sys_object_ids": _of_list(CatalogEntry.sys_object_ids),
         **_columns(
             CatalogEntry, "choice", "kind", "type", "function", "review_status", "record_status"
         ),
@@ -1739,6 +1757,7 @@ VENDORS = Listing(
         **_columns(Vendor, "text", "name", "notes"),
         # The other spellings of the name: sorted by the least of them.
         "aliases": Field("text", ordered_by=dialect.least_of_list(Vendor.aliases)),
+        "enterprise_number": Field("integer", Vendor.enterprise_number),
         "review_status": Field("choice", Vendor.review_status),
     },
     joined=lambda query: query,
@@ -1834,6 +1853,8 @@ SITES = Listing(
         "operator_hid": Field("reference", Site.operator_hid),
         **_columns(Site, "text", "name", "code", "notes", *ADDRESS_FIELDS, *_SHIPPING),
         **_columns(Site, "number", "latitude", "longitude"),
+        # Its own time zone, blank where it has the application's (P-339).
+        "time_zone": Field("text", Site.time_zone),
         # Its own support weight, and the one in force: the default, raised (P-155).
         "support_weight": Field("number", Site.support_weight),
         "effective.support_weight": Field("number", weights.site_weight_column()),
@@ -2329,6 +2350,7 @@ PURCHASE_LINES = Listing(
 _REGISTERED_ITEM: Any = aliased(Item, name="registered_item")
 _REGISTERED_GROUP: Any = aliased(DeviceGroup, name="registered_group")
 _OF_SYSTEM: Any = aliased(Registration, name="registration_of_system")
+_SYSTEM_VENDOR: Any = aliased(Vendor, name="system_vendor")
 # How many records are registered with a system: the items and the groups that a list
 # shows unless asked otherwise, a registration that is removed not counting.
 REGISTERED: ColumnElement[Any] = (
@@ -2371,12 +2393,18 @@ EXTERNAL_SYSTEMS = Listing(
     model=ExternalSystem,
     fields={
         **_bookkeeping(ExternalSystem),
-        **_columns(ExternalSystem, "text", "name", "url", "notes"),
-        **_columns(ExternalSystem, "choice", "kind", "record_status"),
+        **_columns(ExternalSystem, "text", "name", "url", "notes", "short_name", "link_template"),
+        **_columns(ExternalSystem, "choice", "kind", "record_status", "integration", "identifies"),
+        "vendor_hid": Field("reference", ExternalSystem.vendor_hid),
+        "vendor.name": Field("text", _SYSTEM_VENDOR.name),
+        # The kinds of record it shows on: sorted by the least of them.
+        "shows_on": Field("text", ordered_by=dialect.least_of_list(ExternalSystem.shows_on)),
         # How many records are registered with it, those removed not counted.
         "registrations": Field("integer", ordered_by=REGISTERED),
     },
-    joined=lambda query: query,
+    joined=lambda query: query.outerjoin(
+        _SYSTEM_VENDOR, _SYSTEM_VENDOR.hid == ExternalSystem.vendor_hid
+    ),
     default_sort=("name",),
 )
 
@@ -2411,6 +2439,22 @@ REGISTRATIONS = Listing(
         .outerjoin(_REGISTERED_GROUP, _REGISTERED_GROUP.hid == Registration.group_hid)
     ),
     default_sort=("system.name", "holder"),
+    has_status=False,
+)
+
+EXTERNAL_IDS = Listing(
+    model=ExternalId,
+    fields={
+        **_bookkeeping(ExternalId),
+        **_columns(ExternalId, "reference", "system_hid", "record_hid"),
+        "record_type": Field("choice", ExternalId.record_type),
+        "external_id": Field("text", ExternalId.external_id),
+        # The name of the system, as a file names the column and as a registration does.
+        "system": Field("text", ExternalSystem.name),
+        "system.name": Field("text", ExternalSystem.name),
+    },
+    joined=lambda query: query.join(ExternalSystem, ExternalSystem.hid == ExternalId.system_hid),
+    default_sort=("system.name", "record_type", "external_id"),
     has_status=False,
 )
 
@@ -2566,7 +2610,8 @@ def _either_side(db: Session, text: str) -> ColumnElement[bool]:
     return or_(a_side, z_side)
 
 
-# Every carrier of a circuit, its primary one among them, with the ID each gives it.
+# Every carrier of a circuit, its primary one and those of its segments, with the ID each
+# gives it: a carrier with several segments has a row for each.
 _EVERY_CARRIER: Any = union_all(
     select(
         _SELF.hid.label("circuit_hid"),
@@ -2585,6 +2630,10 @@ _FIRST_CARRIER_ID = (
     .where(_EVERY_CARRIER.c.circuit_hid == Circuit.hid)
     .correlate(Circuit)
     .scalar_subquery()
+)
+_ITS_SEGMENTS = (CircuitCarrier.circuit_hid == Circuit.hid,)
+_FIRST_SEGMENT_SIDE = (
+    select(func.min(CircuitCarrier.side)).where(*_ITS_SEGMENTS).correlate(Circuit).scalar_subquery()
 )
 # The groups a circuit is in, retired ones too, since retiring a group ends no
 # membership: those it was added to, and the network its Z side names (P-320).
@@ -2706,7 +2755,8 @@ CIRCUITS = Listing(
         "a_site.name": Field("text", _A_SITE.name),
         "z_site.name": Field("text", _Z_SITE.name),
         "carrier.name": Field("text", _PRIMARY_CARRIER.name),
-        # Any of its carriers, the primary one among them, and the ID any gives it.
+        # Any of its carriers, the primary one among them, and the ID any gives it; and the
+        # side of any of its segments, which the primary carrier by itself has none of.
         "carriers.vendor_hid": Field("reference", _EVERY_CARRIER.c.vendor_hid, among=_ANY_CARRIER),
         "billed_by": Field("reference", _BILLED_BY.c.vendor_hid, among=_ANY_BILLER),
         "carriers.carrier_circuit_id": Field(
@@ -2714,6 +2764,12 @@ CIRCUITS = Listing(
             _EVERY_CARRIER.c.carrier_circuit_id,
             among=_ANY_CARRIER,
             ordered_by=_FIRST_CARRIER_ID,
+        ),
+        "carriers.side": Field(
+            "choice",
+            CircuitCarrier.side,
+            among=_one_of(select(CircuitCarrier.hid), *_ITS_SEGMENTS),
+            ordered_by=_FIRST_SEGMENT_SIDE,
         ),
         "groups.hid": Field("reference", CircuitGroup.hid, among=_CIRCUIT_GROUPS),
         "groups.name": Field(
@@ -2835,7 +2891,7 @@ CIRCUIT_CARRIERS = Listing(
     fields={
         **_bookkeeping(CircuitCarrier),
         **_columns(CircuitCarrier, "reference", "circuit_hid", "vendor_hid"),
-        "role": Field("choice", CircuitCarrier.role),
+        **_columns(CircuitCarrier, "choice", "role", "side"),
         **_columns(CircuitCarrier, "text", "carrier_circuit_id", "notes"),
         "priority": Field("integer", CircuitCarrier.priority),
         "circuit.name": Field("text", _PART_CIRCUIT.name),
@@ -2873,6 +2929,8 @@ CIRCUIT_DEVICES = Listing(
         **_bookkeeping(CircuitDevice),
         **_columns(CircuitDevice, "reference", "circuit_hid", "item_hid", "group_hid"),
         "side": Field("choice", CircuitDevice.side),
+        # Compared in the one form (P-331): `Gi0/0/1` finds `GigabitEthernet0/0/1`.
+        "interface": Field("interface", CircuitDevice.interface_key, convert=interfaces.key),
         "notes": Field("text", CircuitDevice.notes),
         "circuit.name": Field("text", _PART_CIRCUIT.name),
         # The device, by the name it is shown by: a group's, or an item's.
@@ -2939,6 +2997,7 @@ LISTINGS: tuple[Listing, ...] = (
     PURCHASE_LINES,
     EXTERNAL_SYSTEMS,
     REGISTRATIONS,
+    EXTERNAL_IDS,
     CAPACITY_LINES,
     REPLACEMENTS,
     TAGS,
