@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  completeHint,
   fewNames,
   handedOverText,
   handOverLabel,
   hostsNothingHint,
   notReportedText,
+  registrationStatusHint,
+  registrationStatusText,
   reviewReasonParts,
   TO_REVIEW,
   toReviewPath,
@@ -42,6 +45,7 @@ describe("the box of Replace for what runs on the item that leaves (P-247)", () 
 
 describe("what a tool's report marks as not reported (P-248)", () => {
   const job = {
+    entity: "items",
     complete: true,
     status: "previewed",
     not_reported: 1,
@@ -86,6 +90,41 @@ describe("what a tool's report marks as not reported (P-248)", () => {
     );
   });
 
+  it("says that no row found a record, and asks after the system, where that holds it (P-350)", () => {
+    const none = { ...job, not_reported: 0, not_reported_held: "none_found" as const };
+    expect(notReportedText(none)).toBe(
+      "Nothing will be marked as not reported: no row finds an item that is here. Check that the file is from Example vCenter.",
+    );
+    expect(notReportedText({ ...none, status: "applied" })).toBe(
+      "Nothing was marked as not reported: no row found an item that was here. Check that the file is from Example vCenter.",
+    );
+  });
+
+  it("says it of device groups, where the file is of them (P-333)", () => {
+    const groups = { ...job, entity: "device_groups" };
+    expect(notReportedText(groups, true)).toBe(
+      "1 device group registered with Example vCenter is not named by the file, and will be marked as not reported once it is applied whole:",
+    );
+    expect(notReportedText({ ...groups, not_reported: 0 })).toBe(
+      "Every device group registered with Example vCenter is named by the file: none will be marked as not reported.",
+    );
+    expect(notReportedText({ ...groups, status: "applied", not_reported: 2 })).toBe(
+      "2 device groups were marked as not reported by Example vCenter, each to be looked at.",
+    );
+    expect(notReportedText({ ...groups, status: "applied", not_reported: 0 })).toBe(
+      "No device group was marked as not reported by Example vCenter.",
+    );
+    expect(
+      notReportedText({ ...groups, not_reported: 0, not_reported_held: "none_found" }),
+    ).toContain("no row finds a device group that is here");
+  });
+
+  it("says beneath the box which records it marks, by what the file holds (P-333)", () => {
+    expect(completeHint("items")).toMatch(/^Every item registered with the system/);
+    expect(completeHint("device_groups")).toMatch(/^Every device group registered with the system/);
+    expect(completeHint("")).toMatch(/^Every item, or device group, registered with the system/);
+  });
+
   it("says nothing of a file that is not everything a system reports", () => {
     expect(notReportedText({ ...job, complete: false })).toBe("");
     expect(notReportedText({ ...job, complete: null, system: null })).toBe("");
@@ -114,5 +153,42 @@ describe("the first page's count of what is to be looked at (P-249)", () => {
   it("says how many", () => {
     expect(toReviewText(1).link).toBe("1 item is");
     expect(toReviewText(1200).link).toBe("1,200 items are");
+  });
+
+  it("says the groups on a line of their own, each link to the list of groups (P-350)", () => {
+    expect(toReviewText(2, "groups").link).toBe("2 groups are");
+    const all = new URL(toReviewPath("groups"), "http://localhost");
+    expect(all.pathname).toBe("/groups");
+    expect(all.searchParams.get("filter")).toBe(TO_REVIEW);
+    const parts = reviewReasonParts({ not_reported: 2 }, "groups");
+    expect(parts.map((part) => part.text)).toEqual(["2 are reported no more by a tool"]);
+    const one = new URL(parts[0]?.path ?? "", "http://localhost");
+    expect(one.pathname).toBe("/groups");
+    expect(one.searchParams.get("filter")).toBe("review:eq:not_reported");
+  });
+});
+
+describe("the status of a registration in a grid (P-341, P-350)", () => {
+  const one = (name: string, status: "registered" | "pending" | "removed" | "not_reported") => ({
+    status,
+    system: { name },
+  });
+
+  it("names each status once, by the alphabet as the list sorts them, and each system in the hint", () => {
+    const rows = [one("Example vCenter", "registered"), one("Example NMS", "pending")];
+    expect(registrationStatusText(rows)).toBe("Pending, Registered");
+    expect(registrationStatusHint(rows)).toBe("Example vCenter: Registered; Example NMS: Pending");
+    expect(registrationStatusText([...rows, one("Example CMDB", "not_reported")])).toBe(
+      "Not reported, Pending, Registered",
+    );
+    expect(registrationStatusText([...rows, one("Example CMDB", "pending")])).toBe(
+      "Pending, Registered",
+    );
+  });
+
+  it("says a removed one too, since the filter finds it, and nothing of a record with none", () => {
+    expect(registrationStatusText([one("Example NMS", "removed")])).toBe("Removed");
+    expect(registrationStatusText([])).toBe("");
+    expect(registrationStatusHint([])).toBe("");
   });
 });

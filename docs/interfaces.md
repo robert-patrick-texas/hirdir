@@ -4666,6 +4666,38 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   kind Network whose carrier it is, as the list of circuit groups shows them, each a
   link.
 
+What 0.9.20 changes of what a tool reports (P-333, P-334, P-350):
+
+- **Import: the mode Update only.** Mode offers it beside Create and update and Create
+  only, and says beneath that it adds nothing. A row whose record is not here is `Not
+  found here`: a count of its own among those of the preview and of the apply, a choice
+  of Show over the rows, and in words, `2 to update, 0 unchanged, 1 not found here, 0
+  rejected`. An import in another mode, and a bulk edit, say no such count. The first
+  ten are listed before the apply and after it, by what the file called each and the
+  number of its row, as text, since there is no record to lead to; where there are more,
+  the list says how to see every one. They are never counted as refused, nor in the
+  colour of a fault. Apply counts the rows it works, those that found their record;
+  where none did there is no button, and the page says that there is nothing to apply.
+  What it made is left out, since the mode makes nothing.
+- **Import: a file of device groups that a tool reports.** Read from, and This file is
+  everything it reports, are offered for a file of device groups as for one of items, and
+  what is said of the marks names what the file holds, `1 device group registered with
+  Example NMS is not named by the file`, each a link to its page. Where no row finds a
+  record, the page says that nothing is marked as not reported, and to check that the file
+  is from the system chosen.
+- **A group to be looked at.** A group's page marks a registration that its system reports
+  no more, with the two ways on, as an item's page does. The list of groups has the
+  column To be looked at, hidden until it is asked for, filtered and sorted by `review`.
+  The first page says how many groups are to be looked at on a line of its own, beneath
+  that of the items, a link to the list and a link for each reason; nothing is said where
+  there is none.
+- **Registration status.** The lists of items and of groups have this column, hidden until
+  it is asked for: the status of each registration, by the alphabet, a removed one among
+  them, with the system of each on hover. Filtered together with Registered with, it is
+  about one registration.
+- **The list of groups: External systems.** The rows ticked, up to 1,000, are registered
+  with external systems, or taken from them, by the Inventory role.
+
 ### The grid
 
 One grid component is used on every list page.

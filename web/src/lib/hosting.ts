@@ -13,6 +13,7 @@ import { type FieldSpec, type FormValues, localMoment, type Option } from "./pat
 
 export type HostRef = Schemas["HostRef"];
 export type ReviewReason = Schemas["ReviewReason"];
+export type GroupReviewReason = Schemas["GroupReviewReason"];
 export type HostedItem = Schemas["HostedItem"];
 
 /** The kinds of model whose items run on a host. */
@@ -224,14 +225,19 @@ export const REVIEW_REASONS: readonly Option[] = [
   { value: "not_reported", label: "Not reported" },
 ];
 
+/** 0.9.20: the reasons a device group is to be looked at, in the same words (P-350). */
+export const GROUP_REVIEW_REASONS: readonly Option[] = REVIEW_REASONS.filter(
+  (one) => one.value === "not_reported",
+);
+
 /** One reason in words, with what it is about. */
-export function reviewText(reason: ReviewReason): string {
+export function reviewText(reason: ReviewReason | GroupReviewReason): string {
   const word = REVIEW_REASONS.find((one) => one.value === reason.reason)?.label ?? reason.reason;
   return reason.about ? `${word}: ${reason.about.label}` : word;
 }
 
 /** Every reason of a record in words, parted by semicolons. Blank for none. */
-export function reviewsText(review: readonly ReviewReason[]): string {
+export function reviewsText(review: readonly (ReviewReason | GroupReviewReason)[]): string {
   return review.map(reviewText).join("; ");
 }
 

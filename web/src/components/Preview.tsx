@@ -49,8 +49,11 @@ import {
   recordPath,
   refusedAtApply,
   rowsQuery,
+  rowsToApply,
   STOPPED_LEAD,
+  saysUnmatched,
   stoppedText,
+  unmatchedText,
   waitsItsTurn,
   workerNote,
 } from "../lib/preview";
@@ -86,7 +89,8 @@ function inOrder(job: Job): string {
 /**
  * How many rows of a job the preview found to create, to update, unchanged and rejected.
  * 0.9.6: a bulk edit creates nothing, and does not say it would (P-204). 0.9.19: nothing
- * while it is being previewed, or when its preview failed (P-325).
+ * while it is being previewed, or when its preview failed (P-325). 0.9.20: the rows that
+ * found no record apart, where the job says how many (P-334).
  */
 export function JobCounts({ job }: { job: Job }) {
   if (!hasPreview(job)) return null;
@@ -94,6 +98,9 @@ export function JobCounts({ job }: { job: Job }) {
     ["created", "To create", job.created],
     ["updated", "To update", job.updated],
     ["unchanged", "Unchanged", job.unchanged],
+    ...(saysUnmatched(job)
+      ? [["unmatched", "Not found here", job.unmatched] as [string, string, number]]
+      : []),
     ["rejected", "Rejected", job.rejected],
   ];
   const counts = job.source === "bulk" ? all.filter(([name]) => name !== "created") : all;
@@ -120,6 +127,9 @@ export function ApplyCounts({ job }: { job: Job }) {
   if (!applyBegun(job)) return null;
   const counts: Array<[name: string, label: string, count: number]> = [
     ["applied", "Applied", job.applied],
+    ...(saysUnmatched(job)
+      ? [["unmatched", "Not found here", job.unmatched] as [string, string, number]]
+      : []),
     ["stale", "Changed since the preview", job.stale],
     ["refused", "Refused", refusedAtApply(job)],
   ];
@@ -138,6 +148,36 @@ export function ApplyCounts({ job }: { job: Job }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * 0.9.20: what the rows that found no record named, the first ten of them (P-334): there
+ * is no record to lead to, so each is the words of the file, with the number of its row.
+ * The gap between what a tool sees and what is recorded, before the apply and after it.
+ */
+export function Unmatched({ job }: { job: Job }) {
+  if (!hasPreview(job) || job.unmatched === 0) return null;
+  const more = job.unmatched - job.unmatched_first.length;
+  return (
+    <div className="unmatched-preview" data-testid="import-unmatched" data-count={job.unmatched}>
+      <p>{unmatchedText(job)}</p>
+      <ul>
+        {job.unmatched_first.map((one) => (
+          <li key={one.row} data-row={one.row}>
+            {one.key && <strong>{one.key}</strong>}{" "}
+            <span className="muted">
+              {one.key ? "· " : ""}row {countText(one.row)}
+            </span>
+          </li>
+        ))}
+        {more > 0 && (
+          <li className="muted">
+            and {countText(more)} more: choose Not found here under Rows to see every one
+          </li>
+        )}
+      </ul>
+    </div>
   );
 }
 
@@ -586,7 +626,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const working = busy || props.busy === true;
-  const rest = job.row_count - job.rejected;
+  const rest = rowsToApply(job);
   const mayApply = allows(user.role, "inventory");
   const note = workerNote(job, useWorker(waitsItsTurn(job)));
   const said = useSaid([jobSaid(job, noun), note].filter(Boolean).join(" "), isUnderWay(job));
@@ -779,6 +819,11 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               </button>
             </p>
           </div>
+        ) : rest === 0 && job.unmatched > 0 ? (
+          // 0.9.20: no row finds a record: there is nothing to apply (P-334).
+          <p className="muted" data-testid="nothing-to-apply">
+            No row finds a record here, so there is nothing to apply.
+          </p>
         ) : (
           <p className="actions">
             <button
@@ -787,7 +832,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               onClick={() => apply(false)}
               disabled={working}
             >
-              Apply {plural(job.row_count, noun[0], noun[1])}
+              Apply {plural(rest, noun[0], noun[1])}
             </button>
           </p>
         ))}

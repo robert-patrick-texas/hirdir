@@ -25,6 +25,7 @@ import {
   observedLabel,
   reasonsText,
 } from "../../lib/health";
+import { registrationStatusHint, registrationStatusText } from "../../lib/hostFollows";
 import { hostHint, hostPath, REVIEW_REASONS, reviewsText } from "../../lib/hosting";
 import { DISPOSITIONS } from "../../lib/lifecycle";
 import { markOf, operatorHint, operatorPath } from "../../lib/operators";
@@ -38,7 +39,7 @@ import type { Option } from "../../lib/patch";
 import { nameOf } from "../../lib/places";
 import { MISMATCH_NOTE } from "../../lib/purchases";
 import { memberText, stackOf } from "../../lib/stacks";
-import { registeredWith } from "../../lib/systems";
+import { REGISTRATION_STATUSES, registeredWith } from "../../lib/systems";
 import { contractLinks, oneLink, page, systemLinks } from "../../lib/valueLinks";
 import type { GridColumn } from "./columns";
 
@@ -707,6 +708,19 @@ export function itemColumns(
           : "",
       hide: true,
       width: 180,
+    },
+    {
+      // 0.9.20: how far each of those systems has it: Pending until it takes it (P-341). A
+      // filter of both columns is about one registration (P-350).
+      id: "registration.status",
+      header: "Registration status",
+      kind: "choice",
+      column: null,
+      value: (item) => registrationStatusText([...item.registrations, ...item.group_registrations]),
+      hint: (item) => registrationStatusHint([...item.registrations, ...item.group_registrations]),
+      choices: REGISTRATION_STATUSES,
+      hide: true,
+      width: 170,
     },
     {
       // The line of a purchase request it arrived on, shown by the name of the line,

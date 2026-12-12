@@ -4,6 +4,7 @@ import { knownAbove, ownerSource } from "./descent";
 import {
   bulkHost,
   contextSerial,
+  GROUP_REVIEW_REASONS,
   type HostRef,
   hostClearedHint,
   hostedRows,
@@ -398,6 +399,18 @@ describe("what is to be looked at", () => {
         },
       ]),
     ).toBe("Names no host; Not reported: Example vCenter");
+  });
+
+  it("is said of a device group in the same words, with the reasons it may have (P-350)", () => {
+    expect(GROUP_REVIEW_REASONS.map((one) => one.value)).toEqual(["not_reported"]);
+    expect(
+      reviewsText([
+        {
+          reason: "not_reported",
+          about: { hid: "sys", record_type: "external_system", label: "Example NMS" },
+        },
+      ]),
+    ).toBe("Not reported: Example NMS");
   });
 });
 

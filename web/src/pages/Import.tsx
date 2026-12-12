@@ -11,6 +11,7 @@ import {
   JobCounts,
   LeftOutOf,
   PreviewRows,
+  Unmatched,
 } from "../components/Preview";
 import { Problem } from "../components/Problem";
 import { SortTh } from "../components/SortTh";
@@ -18,7 +19,7 @@ import { TableExports } from "../components/TableExports";
 import { Time } from "../components/Time";
 import { countText, plural } from "../lib/format";
 import { toApiError, useLoad, useReloadOn, useTitle } from "../lib/hooks";
-import { COMPLETE_HINT, notReportedText } from "../lib/hostFollows";
+import { completeHint, notReportedText } from "../lib/hostFollows";
 import { Keys, withKey } from "../lib/idempotency";
 import {
   ENTITIES,
@@ -28,6 +29,7 @@ import {
   fileType,
   guessEntity,
   isEntity,
+  isMode,
   MODES,
   type Mode,
   modeLabel,
@@ -48,6 +50,7 @@ import {
   previewFailed,
   previewingText,
   progressText,
+  recordPath,
   statusLabel,
 } from "../lib/preview";
 import { fieldErrors } from "../lib/problems";
@@ -195,7 +198,8 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
   const [entity, setEntity] = useState<Entity | "">("");
   const [mode, setMode] = useState<Mode | "">("");
   // 0.9.8: the external system a file of items was read from, and whether it is everything
-  // that system reports (P-248). Only the systems that are not retired are offered.
+  // that system reports (P-248); 0.9.20: or one of device groups (P-333). Only the systems
+  // that are not retired are offered.
   const [from, setFrom] = useState<ReadFrom>(FROM_NONE);
   const systems = useSystems();
   const offered = (systems.data ?? []).filter((system) => system.record_status !== "retired");
@@ -265,10 +269,10 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
             label="Mode"
             name="mode"
             value={mode}
-            onChange={(next) => setMode(next === "create" || next === "upsert" ? next : "")}
+            onChange={(next) => setMode(isMode(next) ? next : "")}
             disabled={busy}
             error={refused.mode}
-            hint="Create only refuses a row whose record exists already. Nothing is ever deleted."
+            hint="Create only refuses a row whose record exists already. Update only adds nothing: a row whose record is not here is left out, and listed. Nothing is ever deleted."
           >
             <option value="">Create and update, or as a JSON file says</option>
             {MODES.map((option) => (
@@ -287,7 +291,7 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
               }
               disabled={busy}
               error={refused.system}
-              hint="A file of items that an external system reported: its rows are found first by that system's own identifier, external_id."
+              hint="A file of items or of device groups that an external system reported: its rows are found first by that system's own identifier, external_id."
             >
               <option value="">No external system</option>
               {offered.map((system) => (
@@ -306,7 +310,7 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
             onChange={(complete) => setFrom((was) => ({ ...was, complete }))}
             disabled={busy}
             error={refused.complete}
-            hint={COMPLETE_HINT}
+            hint={completeHint(entity)}
           />
         )}
         <Problem error={systems.error} />
@@ -422,6 +426,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, again }: OneJobProps) {
           </dl>
           <JobCounts job={job} />
           <ApplyCounts job={job} />
+          <Unmatched job={job} />
           <NotReported job={job} />
           <ApplyPreview
             job={job}
@@ -438,10 +443,13 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, again }: OneJobProps) {
             }
           />
           <LeftOutOf job={job} turn={turn} />
-          {/* 0.9.7: what an import of a file made, and what is done with it (P-234). */}
-          {!bulk && (job.status === "applied" || job.status === "stopped") && (
-            <ImportCreated hid={job.hid} entity={job.entity} turn={turn} />
-          )}
+          {/* 0.9.7: what an import of a file made, and what is done with it (P-234): nothing
+              in the mode Update only, which adds no record (P-334). */}
+          {!bulk &&
+            job.mode !== "update" &&
+            (job.status === "applied" || job.status === "stopped") && (
+              <ImportCreated hid={job.hid} entity={job.entity} turn={turn} />
+            )}
           <PreviewRows job={job} preview={sent?.preview} turn={turn} />
         </>
       )}
@@ -475,7 +483,8 @@ function NotReported({ job }: { job: Job }) {
         <ul>
           {named.map((one) => (
             <li key={one.hid}>
-              <Link to={`/items/${encodeURIComponent(one.hid)}`}>{one.label}</Link>
+              {/* 0.9.20: an item, or a device group (P-333). */}
+              <Link to={recordPath(job.entity, one.hid) ?? ""}>{one.label}</Link>
             </li>
           ))}
           {job.not_reported > named.length && (

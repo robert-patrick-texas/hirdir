@@ -888,6 +888,23 @@ describe("coverage, registrations and the purchase line in the item grid", () =>
     expect(column("registration.system").value(bare)).toBe("");
   });
 
+  it("says the status of each registration, its stack's too, a removed one among them (P-341, P-350)", () => {
+    // The filter finds each where its status is named, so the cell shows it.
+    expect(column("registration.status").value(covered)).toBe("Registered, Removed");
+    expect(cellHint(column("registration.status"), covered)).toBe(
+      "NetWatch: Registered; ConfigVault: Removed",
+    );
+    expect(column("registration.status").value(member)).toBe("Registered, Removed");
+    expect(column("registration.status").value(bare)).toBe("");
+    expect(column("registration.status").hide).toBe(true);
+    expect(asked("registration.status")).toMatchObject({
+      field: "registration.status",
+      sortField: "registration.status",
+      kind: "choice",
+    });
+    expect(column("registration.status").choices?.map((one) => one.value)).toContain("pending");
+  });
+
   it("shows the purchase line by its name, and says its HID as the hint of the cell", () => {
     expect(column("purchase_line_hid").value(covered)).toBe("RITM0012345/2");
     expect(cellHint(column("purchase_line_hid"), covered)).toContain(LINE);

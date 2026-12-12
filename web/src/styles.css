@@ -3765,3 +3765,19 @@ dialog.person-dialog {
 .role-source {
   margin: 0.15rem 0;
 }
+
+/* 0.9.20, lane W3: what a tool reports, and what it sees (P-333, P-334, P-336) */
+
+/* What the rows of a file named that is not here, in its preview: the words of the file. */
+.unmatched-preview ul {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+/* A row that found no record is no error: it is not in the colour of one. */
+.outcome-unmatched {
+  color: var(--muted);
+}
+
+/* 0.9.20, lane W3: end */

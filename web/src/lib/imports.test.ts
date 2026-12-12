@@ -6,6 +6,8 @@ import {
   fileType,
   guessEntity,
   isEntity,
+  isMode,
+  MODES,
   modeLabel,
   previewQuery,
   readsFromSystem,
@@ -57,6 +59,8 @@ describe("entities", () => {
       "circuit_costs",
       "circuit_contacts",
       "circuit_devices",
+      // 0.9.20: the IDs in external systems after every record they may name (P-341).
+      "external_ids",
     ]);
   });
 
@@ -110,6 +114,12 @@ describe("entities", () => {
     expect(guessEntity("agreements.csv")).toBe("agreements");
   });
 
+  it("know the IDs in external systems, and tell their file from that of the systems (P-341)", () => {
+    expect(entityLabel("external_ids")).toBe("IDs in external systems");
+    expect(guessEntity("external-ids.csv")).toBe("external_ids");
+    expect(guessEntity("external-systems.csv")).toBe("external_systems");
+  });
+
   it("know the contacts of agreements and contracts, and guess them from their file", () => {
     expect(isEntity("contract_contacts")).toBe(true);
     expect(entityLabel("contract_contacts")).toBe("Contacts of agreements and contracts");
@@ -151,6 +161,13 @@ describe("modeLabel", () => {
     expect(modeLabel("upsert")).toBe("Create and update");
     expect(modeLabel("create")).toBe("Create only");
     expect(modeLabel("update")).toBe("Update only");
+  });
+
+  it("offers a file that changes only what is there beside the two there were (P-334)", () => {
+    expect(MODES.map((mode) => mode.value)).toEqual(["upsert", "create", "update"]);
+    expect(isMode("update")).toBe(true);
+    expect(isMode("")).toBe(false);
+    expect(isMode("delete")).toBe(false);
   });
 });
 
@@ -291,6 +308,19 @@ describe("previewQuery", () => {
     });
     expect(readsFromSystem("")).toBe(true);
     expect(readsFromSystem("vendors")).toBe(false);
+  });
+
+  it("puts the system beside a file of device groups too, and not of their members (P-333)", () => {
+    const from = { system: "0193a1f4-0301", complete: true };
+    expect(previewQuery("device_groups", "update", "stacks.csv", from)).toEqual({
+      entity: "device_groups",
+      mode: "update",
+      file_name: "stacks.csv",
+      system: "0193a1f4-0301",
+      complete: true,
+    });
+    expect(readsFromSystem("device_groups")).toBe(true);
+    expect(readsFromSystem("device_group_members")).toBe(false);
   });
 
   it("keeps a name within what the server takes, and its ending with it", () => {

@@ -9,6 +9,7 @@ import { plural } from "../lib/format";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
 import {
   REVIEW_ORDER,
+  type Reviewed,
   reviewReasonParts,
   TO_REVIEW,
   toReviewPath,
@@ -78,49 +79,51 @@ function Assigned() {
   );
 }
 
+/** How many records of a list a filter keeps, as the list itself counts them. */
+async function counted(of: Reviewed, filter: string, signal: AbortSignal): Promise<number> {
+  const options = { query: { filter, limit: 1, fields: ["hid"] }, signal };
+  const page =
+    of === "items"
+      ? await api.request("get", "/api/v1/items", options)
+      : await api.request("get", "/api/v1/device-groups", options);
+  return page.total;
+}
+
 /**
  * 0.9.8: how many items are to be looked at (P-249), as the item list counts them with the
  * filter that lists them, which the line is a link to. Nothing is said where there is none.
+ * 0.9.20: and how many groups, on a line of their own (P-350).
  */
-function ToLookAt() {
-  const found = useLoad("home-review", (signal) =>
-    api.request("get", "/api/v1/items", {
-      query: { filter: TO_REVIEW, limit: 1, fields: ["hid"] },
-      signal,
-    }),
-  );
-  const count = found.data?.total ?? 0;
+function ToLookAt({ of }: { of: Reviewed }) {
+  const found = useLoad(`home-review ${of}`, (signal) => counted(of, TO_REVIEW, signal));
+  const count = found.data ?? 0;
   if (count === 0) return <Problem error={found.error} />;
-  const { link, after } = toReviewText(count);
+  const { link, after } = toReviewText(count, of);
   return (
-    <p data-testid="home-review" data-count={count}>
-      <Link to={toReviewPath()}>{link}</Link>
+    <p data-testid={of === "items" ? "home-review" : "home-review-groups"} data-count={count}>
+      <Link to={toReviewPath(of)}>{link}</Link>
       {after}
-      <ReviewReasons />
+      <ReviewReasons of={of} />
     </p>
   );
 }
 
 /**
- * Why they are to be looked at, a link for each reason to the item list filtered by it,
+ * Why they are to be looked at, a link for each reason to the list filtered by it,
  * whose filter then says the reason: the list needs no column for it (review). Each count
  * is the list's own total, asked once the line is there.
  */
-function ReviewReasons() {
-  const counted = useLoad("home-review-reasons", async (signal) => {
+function ReviewReasons({ of }: { of: Reviewed }) {
+  const order = REVIEW_ORDER[of];
+  const found = useLoad(`home-review-reasons ${of}`, async (signal) => {
     const totals = await Promise.all(
-      REVIEW_ORDER.map((reason) =>
-        api.request("get", "/api/v1/items", {
-          query: { filter: `review:eq:${reason}`, limit: 1, fields: ["hid"] },
-          signal,
-        }),
-      ),
+      order.map((reason) => counted(of, `review:eq:${reason}`, signal)),
     );
-    return Object.fromEntries(REVIEW_ORDER.map((reason, at) => [reason, totals[at]?.total ?? 0]));
+    return Object.fromEntries(order.map((reason, at) => [reason, totals[at] ?? 0]));
   });
   // Until they are counted the line says how many, and why once it knows.
-  if (!counted.data) return null;
-  const parts = reviewReasonParts(counted.data);
+  if (!found.data) return null;
+  const parts = reviewReasonParts(found.data, of);
   if (parts.length === 0) return <>.</>;
   return (
     <span data-testid="home-review-reasons">
@@ -166,7 +169,8 @@ function Headline() {
         />
       )}
       {!summary.loading && <Assigned />}
-      {!summary.loading && <ToLookAt />}
+      {!summary.loading && <ToLookAt of="items" />}
+      {!summary.loading && <ToLookAt of="groups" />}
       <p>
         <Link to="/reports/scoreboard" data-testid="scoreboard-link">
           The scoreboard
