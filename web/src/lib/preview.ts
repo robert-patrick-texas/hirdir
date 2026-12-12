@@ -24,6 +24,7 @@ const COUNT_OF = {
   create: "created",
   update: "updated",
   unchanged: "unchanged",
+  unmatched: "unmatched",
   rejected: "rejected",
 } as const satisfies Record<Outcome, keyof Job>;
 
@@ -31,6 +32,7 @@ const OUTCOME_LABELS: Readonly<Record<Outcome, string>> = {
   create: "Create",
   update: "Update",
   unchanged: "Unchanged",
+  unmatched: "Not found here",
   rejected: "Rejected",
 };
 
@@ -448,6 +450,7 @@ const APPLIED_LABELS: Readonly<Record<AppliedOutcome, string>> = {
   create: "Created",
   update: "Updated",
   unchanged: "Unchanged",
+  unmatched: "Not found here",
   stale: "Changed since the preview",
   rejected: "Refused",
 };

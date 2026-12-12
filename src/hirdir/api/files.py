@@ -14,7 +14,7 @@ from hirdir.api.idempotent import IdempotentRoute, limited_body, refused
 from hirdir.api.lists import DEFAULT_LIMIT, Limit, Offset, sort_of
 from hirdir.api.schemas import Page, Problem
 from hirdir.domain.errors import Invalid
-from hirdir.io import background, exports, imports, made, tables, users_file
+from hirdir.io import background, bundle, exports, imports, made, tables, users_file
 
 imports_ = APIRouter(prefix="/imports", tags=["Files"], route_class=IdempotentRoute)
 exports_ = APIRouter(prefix="/exports", tags=["Files"])
@@ -116,32 +116,36 @@ async def preview_import(
         Query(description="The records the file holds. A JSON file may name it instead."),
     ] = None,
     mode: Annotated[
-        Literal["create", "upsert"] | None,
-        Query(description="Left out, `upsert`, or what a JSON file says."),
+        Literal["create", "upsert", "update"] | None,
+        Query(
+            description="Left out, `upsert`, or what a JSON file says. `update` changes only "
+            "the records that are there: a row that finds none is `unmatched` (P-334)."
+        ),
     ] = None,
     file_name: Annotated[str | None, Query(max_length=255)] = None,
     system: Annotated[
         str | None,
         Query(
             max_length=200,
-            description="A file of items: the external system it was read from, by its HID "
-            "or its name. Its rows are then matched first by `external_id`, that system's "
-            "identifier of each (P-248).",
+            description="A file of items or of device groups: the external system it was read "
+            "from, by its HID or its name. Its rows are then matched first by `external_id`, "
+            "that system's identifier of each (P-248, P-333).",
         ),
     ] = None,
     complete: Annotated[
         bool,
         Query(
             description="With `system`: the file is everything that system reports, so that "
-            "each item registered with it that no row names is marked `not_reported` once "
-            "the file is applied whole."
+            "each item registered with it that no row names, or each device group for a file "
+            "of device groups, is marked `not_reported` once the file is applied whole."
         ),
     ] = False,
 ) -> r.ImportPreview:
     """Work out what importing a file would do, and store that as a preview.
 
     Nothing is changed. Each row comes back as `create`, `update` with the fields it
-    changes, `unchanged`, or `rejected` with the reasons. A file of more than a hundred
+    changes, `unchanged`, `unmatched` where it finds no record in the mode `update`
+    (P-334), or `rejected` with the reasons. A file of more than a hundred
     rows is read and checked, stored, and answered `202` at once: the background work
     previews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).
     """
@@ -346,6 +350,57 @@ def export_all(
         media_type=ZIP,
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+# --- what is shared with other tools (P-346, P-352) -----------------------------------
+
+Audience = Annotated[
+    str | None,
+    Query(
+        description="The external system the bundle is for, one that records are registered "
+        "with, by its HID, its name or its short name. Left out: a bundle for everybody."
+    ),
+]
+
+
+@exports_.get(
+    "/netops",
+    response_class=StreamingResponse,
+    responses={
+        200: {"description": "The bundle, as an attachment.", "content": {bundle.MEDIA_TYPE: {}}}
+    },
+)
+def export_bundle(
+    _: Viewer, request: Request, db: Db, audience: Audience = None
+) -> StreamingResponse:
+    """Write what hirdir shares with other tools as a bundle, in the format the projects
+    share (P-346): the devices, with their groups, circuits, places, operators and carrier
+    networks, and a tombstone for each record that has ended. For one system it holds what
+    is registered with it, and what that is tied to. It is read as of one moment, and is
+    always a full one. It holds no contact, contract or cost. Not audited."""
+    system = None if audience is None else bundle.audience(db, audience)
+    name = bundle.file_name(db, system)
+    pieces = bundle.stream(request.app.state.sessions, None if system is None else system.hid)
+    # What is shared is chosen before the answer begins, so that a failure is answered as
+    # any other and not half-way through a file.
+    first = next(pieces)
+    return StreamingResponse(
+        chain([first], pieces),
+        media_type=bundle.MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@exports_.get("/netops/left-out")
+def left_out_of_the_bundle(
+    _: Viewer, request: Request, db: Db, audience: Audience = None
+) -> r.LeftOutList:
+    """List what the bundle leaves out, and why, since the format has no place for it: a
+    site with no code, and for one system a record that is registered with it and is no
+    device, such as a part, a member of a stack or a draft (P-352)."""
+    system = None if audience is None else bundle.audience(db, audience)
+    found = bundle.left_out(request.app.state.sessions, None if system is None else system.hid)
+    return r.LeftOutList(items=[r.LeftOut.model_validate(one) for one in found])
 
 
 @users_file_.post(

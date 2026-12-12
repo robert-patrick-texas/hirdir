@@ -109,6 +109,17 @@ function addressPart(
 }
 
 /**
+ * 0.9.20: what a site with no time zone of its own has: the application's, by its name
+ * where the server has answered it as the one in force.
+ */
+function blankZone(current: Place | null): string {
+  const zone = current && "effective" in current ? current.effective.time_zone : null;
+  return zone?.source === "setting"
+    ? `Blank: the application's, ${zone.value}.`
+    : "Blank: the application's.";
+}
+
+/**
  * The fields of a place that a form sets. A region has the shipping set and no street
  * address; a location also has a kind. What a place is in is not among them: a place is
  * moved by the form of its own under Move.
@@ -177,6 +188,18 @@ export function placeSpecs(
           } satisfies FieldSpec,
         ]
       : []),
+    // 0.9.20: a site's alone. A location has its site's, and a region none (P-339).
+    ...(level === "site"
+      ? [
+          {
+            name: "time_zone",
+            label: "Time zone",
+            kind: "text",
+            maxLength: 64,
+            hint: `Its name, such as America/Chicago. ${blankZone(current)} Other tools use it for this site; these pages show every time in the application's.`,
+          } satisfies FieldSpec,
+        ]
+      : []),
     {
       name: "record_status",
       label: "Record status",
@@ -203,7 +226,7 @@ export function placeSpecs(
       places: 2,
       hint: [
         "The work supporting the network here adds by itself, beside what its devices weigh: distance, a language the team does not speak, a campus spread across a city, a restricted site. The places beneath do not take it.",
-        current && "effective" in current
+        current && "effective" in current && "support_weight" in current.effective
           ? siteWeightHint(current.support_weight, current.effective.support_weight)
           : level === "site"
             ? siteWeightHint(null, null)

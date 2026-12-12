@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.auth.roles import Role
 from hirdir.db.models import ImportJob, Item
-from hirdir.domain import records, settings, tags
+from hirdir.domain import records, settings, systems, tags
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import Invalid
 from hirdir.io import columns as cells
@@ -109,6 +109,8 @@ def preview(
     set_: dict[str, Any] | None = None,
     add_tags: Sequence[str] = (),
     remove_tags: Sequence[str] = (),
+    register_with: Sequence[str] = (),
+    unregister_from: Sequence[str] = (),
     in_background: bool = False,
 ) -> ImportJob:
     """Work out what a bulk edit would do to each item it names, and store that.
@@ -124,8 +126,11 @@ def preview(
         raise Invalid(
             "a tag is both added and removed", {"remove_tags": "also among the tags to add"}
         )
-    if not change and not adding and not removing:
-        raise Invalid("there is nothing to change", {"set": "name at least one field or tag"})
+    ticking, clearing = systems.asked_for(db, register_with, unregister_from)
+    if not (change or adding or removing or ticking or clearing):
+        raise Invalid(
+            "there is nothing to change", {"set": "name at least one field, tag or system"}
+        )
     condition = filters.parse(filter_)
     if condition is None and hids is None and not all_rows:
         raise Invalid(
@@ -158,11 +163,16 @@ def preview(
             {"hids": f"{len(set(hids)) - len(found)} of the HIDs are not items the filter keeps"},
         )
     # The tags are held as asked, and put to each item's labels when it is previewed.
-    asked = (
+    asked: dict[str, Any] = (
         {TAGS: {"add": list(adding.values()), "remove": list(removing.values())}}
         if adding or removing
         else {}
     )
+    # The boxes are held as asked too: each is ticked or cleared as the item stands when
+    # its row is worked (P-349).
+    for name, found_systems in (("register_with", ticking), ("unregister_from", clearing)):
+        if found_systems:
+            asked[name] = [system.hid for system in found_systems]
     rows = [Row(values={"hid": hid, **change, **asked}) for hid in found]
     return imports.preview_rows(
         db,

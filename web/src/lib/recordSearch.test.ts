@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { entrySearch, interleaved, offerNote, regionSearch, siteSearch } from "./recordSearch";
 
 describe("searching for a record to put a reference on", () => {
-  it("finds a catalog entry by each word in its vendor, PID or model name", () => {
+  it("finds a catalog entry by each word in its vendor, PID, another spelling of it or model name", () => {
     expect(entrySearch("  ")).toBeNull();
     expect(entrySearch("C9300")).toEqual({
       or: [
         { field: "vendor", op: "contains", value: "C9300" },
         { field: "pid", op: "contains", value: "C9300" },
+        { field: "pid_aliases", op: "contains", value: "C9300" },
         { field: "model_name", op: "contains", value: "C9300" },
       ],
     });

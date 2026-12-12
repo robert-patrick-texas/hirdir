@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 from hirdir.auth.roles import Role
 from hirdir.config import Config
 from hirdir.db.engine import make_engine, make_sessions
-from hirdir.db.models import Location, Vendor
+from hirdir.db.models import Item, Location, Registration, Vendor
 from hirdir.domain import (
     addresses,
     audit,
@@ -45,7 +45,9 @@ from hirdir.domain import (
     operators,
     owners,
     people,
+    replacements,
     reset,
+    systems,
 )
 from hirdir.ids import new_hid
 from hirdir.io import examples
@@ -113,6 +115,36 @@ def _hosted(db: Session) -> None:
         items.create_item(
             db, context, {"catalog_entry_hid": vm, "name": name, "host_group_hid": group.hid}
         )
+
+
+def _handed_on(db: Session) -> None:
+    """A switch that a system knows as a node, replaced; the new one made into a stack, and
+    then replaced in it: the stack has the registration, each switch one that ended under
+    the same ID, and the stack knows the one it was made of, which has left it (P-349)."""
+    context = audit.SYSTEM
+    system = systems.create_system(
+        db, context, {"name": "Ex Monitor", "kind": "monitoring", "integration": "registered"}
+    )
+    first, second, third = (
+        items.create_item(db, context, {"name": name}) for name in ("ex-sw7", "ex-sw8", "ex-sw9")
+    )
+    systems.create_registration(
+        db, context, {"system_hid": system.hid, "item_hid": first.hid, "external_id": "node-7"}
+    )
+
+    def replace_by(old: Item, new: Item) -> None:
+        replacements.replace(
+            db, context, old.hid, old.row_version, reason="rma", new_item_hid=new.hid
+        )
+
+    replace_by(first, second)
+    stack = groups.make_stack(db, context, second.hid, second.row_version, name="ex-st7")
+    replace_by(second, third)
+    assert stack.made_of_item_hid == second.hid
+    assert {
+        (one.item_hid or one.group_hid, one.status)
+        for one in db.scalars(select(Registration).where(Registration.external_id == "node-7"))
+    } == {(first.hid, "removed"), (second.hid, "removed"), (stack.hid, "registered")}
 
 
 def _retired_shapes(db: Session) -> None:
@@ -241,6 +273,66 @@ def _retired_shapes(db: Session) -> None:
     catalog.retire_entry(db, context, old_model.hid, now(old_model))
 
 
+def _segments(db: Session) -> None:
+    """A circuit whose path has segments alike (P-347): two of one carrier, role and side,
+    each with its ID, the last listed first, and one of the primary carrier with the
+    circuit's own ID; and devices with the interfaces it lands on, as typed (P-330)."""
+    context = audit.SYSTEM
+    box, _ = _models(db)
+    site = db.scalars(select(Location.site_hid).where(Location.site_hid.is_not(None))).first()
+    room = geography.create_place(
+        db, context, geography.LOCATION, {"name": "Room-S", "site_hid": site}
+    )
+    telecom, local = (
+        catalog.create_vendor(db, context, {"name": name}).hid
+        for name in ("Example Telecom Nine", "Example Local Nine")
+    )
+    circuit = circuit_records.create_circuit(
+        db,
+        context,
+        {
+            "name": "ex-path",
+            "a_location_hid": room.hid,
+            "z_note": "carrier network",
+            "carrier_hid": telecom,
+            "carrier_circuit_id": "T-9",
+        },
+    )
+    for vendor, side, given, priority in (
+        (local, "a", "L-9", 2),
+        (local, "a", "L-8", 1),
+        (local, "z", None, 3),
+        (telecom, None, "T-9", 4),
+    ):
+        circuit_records.add_carrier(
+            db,
+            context,
+            circuit.hid,
+            {
+                "vendor_hid": vendor,
+                "role": "last_mile",
+                "side": side,
+                "carrier_circuit_id": given,
+                "priority": priority,
+            },
+        )
+    for number, interface in enumerate(("Gi0/0/1.100", "gigabitEthernet 0/0/1", None)):
+        device = items.create_item(
+            db, context, {"catalog_entry_hid": box, "name": f"ex-rtr{number}"}
+        )
+        circuit_records.add_devices(
+            db,
+            context,
+            circuit.hid,
+            [{"item_hid": device.hid, "side": "a", "interface": interface}],
+        )
+
+
+@pytest.fixture(scope="module")
+def segments_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
+    return _built(tmp_path_factory, examples_db, "segments", _segments)
+
+
 @pytest.fixture(scope="module")
 def hosted_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
     return _built(tmp_path_factory, examples_db, "hosted", _hosted)
@@ -249,6 +341,11 @@ def hosted_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Pa
 @pytest.fixture(scope="module")
 def retired_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
     return _built(tmp_path_factory, examples_db, "retired", _retired_shapes)
+
+
+@pytest.fixture(scope="module")
+def handed_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
+    return _built(tmp_path_factory, examples_db, "handed", _handed_on)
 
 
 def _zip(client: TestClient, headers: dict[str, str], format_: str) -> zipfile.ZipFile:
@@ -284,7 +381,9 @@ def _rejected(client: TestClient, headers: dict[str, str], job: dict[str, Any]) 
 
 
 @pytest.mark.parametrize(
-    "config", ["examples_db", "richer_db", "hosted_db", "retired_db"], indirect=True
+    "config",
+    ["examples_db", "richer_db", "hosted_db", "retired_db", "handed_db", "segments_db"],
+    indirect=True,
 )
 @pytest.mark.parametrize("format_", FORMATS)
 def test_the_zip_of_every_table_loads_into_an_empty_inventory_as_it_was(

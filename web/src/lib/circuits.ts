@@ -8,7 +8,8 @@
 
 import type { Schemas } from "../api/client";
 import type { FilterNode } from "./filter";
-import type { FormValue, FormValues, Option } from "./patch";
+import { choiceLabel, choiceOptions } from "./options";
+import type { FieldSpec, FormValue, FormValues, Option } from "./patch";
 import { placePath } from "./places";
 import { amountText } from "./summary";
 
@@ -19,6 +20,9 @@ export type Connection = Schemas["CircuitConnection"];
 export type CarrierContacts = Schemas["CarrierContacts"];
 export type SiteRoleContacts = Schemas["SiteRoleContacts"];
 export type NamedContact = Schemas["NamedContact"];
+/** 0.9.20: a segment of a circuit's path, with its carrier (P-347). */
+export type Segment = Schemas["CircuitCarrierOut"];
+type Choice = Schemas["ChoiceOut"];
 export type Side = "a" | "z";
 
 /** The editable lists of circuits (P-146, P-148). */
@@ -70,7 +74,7 @@ export function circuitsWithin(placeHid: string): FilterNode {
   return { field: "location", op: "within", value: placeHid };
 }
 
-/** The circuits a vendor is a carrier of, as the primary one or another. */
+/** The circuits a vendor is a carrier of, as the primary one or of a segment. */
 export function circuitsOfCarrier(vendorHid: string): FilterNode {
   return { field: "carriers.vendor_hid", op: "eq", value: vendorHid };
 }
@@ -109,7 +113,7 @@ export function circuitLabel(circuit: {
 /**
  * The fields a page of the circuit grid asks for: every field of a circuit but its cost
  * lines, its devices and the contacts, which the grid does not show. Its groups and its
- * other carriers are left out of a list unless they are asked for.
+ * segments are left out of a list unless they are asked for.
  */
 export const GRID_FIELDS: readonly string[] = [
   "name",
@@ -349,6 +353,83 @@ export function weightHint(weight: Weight): string {
   return [from, raised].filter(Boolean).join(", ");
 }
 
+// --- the segments of a circuit (P-347) ---------------------------------------------------
+
+/**
+ * A segment as it is told from the others of its circuit, one carrier having several:
+ * its carrier, its role, its side and its ID, "Example Local Exchange, Last mile, Z side,
+ * LEC-778-0001".
+ */
+export function segmentName(
+  segment: Pick<Segment, "vendor" | "role" | "side" | "carrier_circuit_id">,
+  choices: readonly Choice[] | undefined,
+): string {
+  return [
+    segment.vendor,
+    choiceLabel(choices, CARRIER_ROLE_LIST, segment.role),
+    segment.side ? sideLabel(segment.side) : "",
+    segment.carrier_circuit_id,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * The fields of a segment, for the form that adds one and for the one that changes it.
+ * Any vendor may be its carrier, one that has another segment too; the primary carrier is
+ * offered first, marked so.
+ */
+export function segmentSpecs(
+  circuit: Pick<Circuit, "carrier">,
+  lists: { vendors: readonly Option[]; choices: readonly Choice[] | undefined },
+  segment: Segment | null,
+): FieldSpec[] {
+  const { carrier } = circuit;
+  const primary = carrier ? [{ value: carrier.hid, label: `${carrier.name} (primary)` }] : [];
+  return [
+    {
+      name: "vendor_hid",
+      label: "Carrier",
+      kind: "choice",
+      required: true,
+      options: [...primary, ...lists.vendors.filter((vendor) => vendor.value !== carrier?.hid)],
+      ...(segment ? {} : { blank: "Choose a vendor" }),
+      hint: "A vendor. One carrier may have several segments.",
+    },
+    {
+      name: "role",
+      label: "Role",
+      kind: "choice",
+      required: true,
+      options: choiceOptions(lists.choices, CARRIER_ROLE_LIST, segment?.role ?? null),
+      ...(segment ? {} : { blank: "Choose a role" }),
+    },
+    {
+      name: "side",
+      label: "Side",
+      kind: "choice",
+      blank: "Neither",
+      options: SIDES,
+      hint: "The side of the circuit it is at.",
+    },
+    {
+      name: "carrier_circuit_id",
+      label: "Carrier circuit ID",
+      kind: "text",
+      maxLength: 100,
+      hint: "The ID this carrier gives it. Two segments with the same carrier, role and side each need one.",
+    },
+    {
+      name: "priority",
+      label: "Priority",
+      kind: "integer",
+      maxLength: 4,
+      hint: `The order in which they are listed.${segment ? "" : " Left blank, after the last."}`,
+    },
+    { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
+  ];
+}
+
 // --- the devices of a circuit -----------------------------------------------------------
 
 /** A device chosen to be connected, not yet sent. */
@@ -357,16 +438,21 @@ export interface PendingDevice {
   hid: string;
   name: string;
   side: Side;
+  /** 0.9.20: the interface the circuit lands on, as it is typed, or blank (P-330). */
+  interface: string;
 }
 
-/** The body that connects the devices chosen, all together, each on its side. */
+/**
+ * The body that connects the devices chosen, all together, each on its side and at its
+ * interface where one was typed.
+ */
 export function devicesBody(pending: readonly PendingDevice[]): Schemas["CircuitDevicesAdd"] {
   return {
-    devices: pending.map((device) =>
-      device.kind === "item"
-        ? { item_hid: device.hid, side: device.side }
-        : { group_hid: device.hid, side: device.side },
-    ),
+    devices: pending.map((device) => ({
+      ...(device.kind === "item" ? { item_hid: device.hid } : { group_hid: device.hid }),
+      side: device.side,
+      ...(device.interface.trim() === "" ? {} : { interface: device.interface.trim() }),
+    })),
   };
 }
 
@@ -631,6 +717,24 @@ export function lineCarrier(
 ): string {
   if (line.vendor_hid) return line.vendor ?? line.vendor_hid;
   return primary ? `${primary} (the primary carrier)` : "The primary carrier";
+}
+
+/**
+ * The carriers a cost line may name: blank for the primary one, and each carrier of a
+ * segment once, also one that has several (P-347).
+ */
+export function lineCarriers(
+  circuit: Pick<Circuit, "carrier" | "carrier_hid" | "carriers">,
+): Array<{ value: string; label: string }> {
+  const others = new Map((circuit.carriers ?? []).map((link) => [link.vendor_hid, link.vendor]));
+  others.delete(circuit.carrier_hid ?? "");
+  return [
+    {
+      value: "",
+      label: lineCarrier({ vendor: null, vendor_hid: null }, circuit.carrier?.name ?? null),
+    },
+    ...[...others].map(([value, label]) => ({ value, label })),
+  ];
 }
 
 // --- in a list of circuits --------------------------------------------------------------

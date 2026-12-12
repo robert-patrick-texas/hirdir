@@ -63,6 +63,25 @@ function entryColumns(choices: readonly Choice[] | undefined): GridColumn<Entry>
     },
     { id: "pid", header: "PID", kind: "text", value: (entry) => entry.pid, link: true, width: 170 },
     {
+      // 0.9.20: the other spellings of its PID, and the SNMP identifiers a device of the
+      // model answers with (P-337): found by any one of them, and sorted by the first.
+      id: "pid_aliases",
+      header: "Also known as",
+      kind: "text",
+      value: (entry) => entry.pid_aliases.join(", "),
+      hide: true,
+      width: 200,
+    },
+    {
+      id: "sys_object_ids",
+      header: "SNMP identifiers",
+      kind: "text",
+      value: (entry) => entry.sys_object_ids.join(", "),
+      mono: true,
+      hide: true,
+      width: 220,
+    },
+    {
       id: "model_name",
       header: "Model",
       kind: "text",
@@ -214,6 +233,19 @@ function entrySpecs(lists: {
       maxLength: 100,
       hint: "The product ID as the vendor writes it",
     },
+    // 0.9.20: how a file or a tool that looks at a device finds the model (P-337).
+    {
+      name: "pid_aliases",
+      label: "Also known as",
+      kind: "lines",
+      hint: "Other spellings of its PID, as a device or a file gives them, one to a line. Each finds this model.",
+    },
+    {
+      name: "sys_object_ids",
+      label: "SNMP identifiers",
+      kind: "lines",
+      hint: "The sysObjectID a device of this model answers with, one to a line. One that several models answer belongs on none of them.",
+    },
     { name: "model_name", label: "Model name", kind: "text", maxLength: 200 },
     {
       name: "kind",
@@ -344,7 +376,7 @@ export function Catalog() {
           rowLink={(entry) => `/catalog/${encodeURIComponent(entry.hid)}`}
           dimmed={(entry) => entry.record_status !== "active"}
           shortFilter="vendor:eq:Cisco pid:glob:C93*"
-          quickFields={["pid", "model_name"]}
+          quickFields={["pid", "pid_aliases", "model_name"]}
           startFilter={startFilter}
           switches={{ archived: "Include retired", drafts: "Include drafts" }}
         >
@@ -510,6 +542,11 @@ function EntryFacts({ entry, choices }: { entry: Entry; choices: readonly Choice
         </dd>
         <dt>PID</dt>
         <dd>{entry.pid}</dd>
+        <FactRow label="Also known as" value={entry.pid_aliases.join(", ")} />
+        <dt>SNMP identifiers</dt>
+        <dd className="identifiers">
+          {entry.sys_object_ids.join("\n") || <span className="muted">—</span>}
+        </dd>
         {facts.map(([label, value]) => (
           <FactRow key={label} label={label} value={value} />
         ))}

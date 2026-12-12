@@ -29,6 +29,7 @@ from hirdir.db.models import (
     ContractCoverage,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     ImportJob,
     ImportRow,
@@ -52,6 +53,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import (
     addresses,
+    boxes,
     capacity,
     carrier_contacts,
     choices,
@@ -60,11 +62,13 @@ from hirdir.domain import (
     contracts,
     countries,
     descent,
+    external_ids,
     geography,
     groups,
     health,
     hosting,
     inheritance,
+    links_out,
     operators,
     purchases,
     records,
@@ -77,6 +81,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain import items as item_rules
+from hirdir.domain import observed as observed_rules
 from hirdir.domain import owners as owner_rules
 from hirdir.domain.errors import Existing
 from hirdir.domain.held import reading
@@ -519,6 +524,11 @@ def regions_out(db: Session, found: list[Region]) -> list[shapes.RegionOut]:
     return out
 
 
+def _zone_out(found: inheritance.Effective) -> shapes.EffectiveTimeZone:
+    """Return a time zone in force, with where it came from (P-339)."""
+    return shapes.EffectiveTimeZone.model_validate(found)
+
+
 def sites_out(db: Session, found: list[Site]) -> list[shapes.SiteOut]:
     """Return sites, each with its region, its path and its number of locations."""
     atlas = geography.Atlas(db)
@@ -528,6 +538,7 @@ def sites_out(db: Session, found: list[Site]) -> list[shapes.SiteOut]:
     locations = _live_counts(db, Location, Location.site_hid, hids)
     marks = _Labels(db, {site.operator_hid for site in found})
     figures = weights.in_force(db)
+    zone = settings.time_zone(db)
     link = geography.map_link(db)
     lists = countries.Lists.read(db)
     return [
@@ -549,7 +560,8 @@ def sites_out(db: Session, found: list[Site]) -> list[shapes.SiteOut]:
             **lists.of(site, geography.SITE),
             map_url=geography.map_url(link, site),
             effective=shapes.SiteEffective(
-                support_weight=weight_out(weights.of_site(site, figures))
+                support_weight=weight_out(weights.of_site(site, figures)),
+                time_zone=_zone_out(geography.zone_in_force(site, zone)),
             ),
             operator=marks.ref(site.operator_hid),
             region=shapes.PlaceRef(
@@ -578,6 +590,7 @@ def locations_out(db: Session, found: list[Location]) -> list[shapes.LocationOut
     planned = _live_counts(db, Item, Item.planned_location_hid, hids)
     planned_groups = _live_counts(db, DeviceGroup, DeviceGroup.planned_location_hid, hids)
     marks = _Labels(db, {location.operator_hid for location in found})
+    zone = settings.time_zone(db)
     link = geography.map_link(db)
     lists = countries.Lists.read(db)
     out = []
@@ -602,11 +615,15 @@ def locations_out(db: Session, found: list[Location]) -> list[shapes.LocationOut
                         "planned_items",
                         "planned_groups",
                         "operator",
+                        "effective",
                         "map_url",
                         *countries.NAMES,
                     ),
                 ),
                 **lists.of(location, geography.LOCATION),
+                effective=shapes.LocationEffective(
+                    time_zone=_zone_out(geography.zone_in_force(site, zone, geography.LOCATION))
+                ),
                 map_url=geography.map_url(link, location),
                 planned_items=planned[location.hid],
                 planned_groups=planned_groups[location.hid],
@@ -919,7 +936,21 @@ def _cover(
 
 
 def _system_ref(system: ExternalSystem) -> shapes.SystemRef:
-    return shapes.SystemRef(hid=system.hid, name=system.name, kind=system.kind)
+    return shapes.SystemRef.model_validate(system)
+
+
+def _registration_ref(registration: Registration, system: ExternalSystem) -> shapes.RegistrationRef:
+    """Return a registration as the record it is of lists it."""
+    return shapes.RegistrationRef.model_validate(
+        {
+            "hid": registration.hid,
+            "system_hid": system.hid,
+            "system": _system_ref(system),
+            "external_id": registration.external_id,
+            "status": registration.status,
+            "confirmed_at": registration.confirmed_at,
+        }
+    )
 
 
 def _registration_refs(
@@ -927,19 +958,7 @@ def _registration_refs(
 ) -> dict[str, list[shapes.RegistrationRef]]:
     """Return the registrations of each item, or of each group, as its record lists them."""
     return {
-        hid: [
-            shapes.RegistrationRef.model_validate(
-                {
-                    "hid": registration.hid,
-                    "system_hid": system.hid,
-                    "system": _system_ref(system),
-                    "external_id": registration.external_id,
-                    "status": registration.status,
-                    "confirmed_at": registration.confirmed_at,
-                }
-            )
-            for registration, system in found
-        ]
+        hid: [_registration_ref(registration, system) for registration, system in found]
         for hid, found in systems.of_holders(db, field, hids).items()
     }
 
@@ -1007,7 +1026,11 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
         if isinstance(step.record, Item)
     }
     entries = _by_hid(db, CatalogEntry, {item.catalog_entry_hid for item in items})
-    vendors = _by_hid(db, Vendor, {entry.vendor_hid for entry in entries.values()})
+    # The models that were seen, where the catalog has them (P-336).
+    models_seen = observed_rules.models_seen(db, items)
+    vendors = _by_hid(
+        db, Vendor, {entry.vendor_hid for entry in (*entries.values(), *models_seen.values())}
+    )
     owned = descent.of_items(db, items, lines, "owner_hid")
     owners = _by_hid(
         db,
@@ -1085,20 +1108,10 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
         out.append(
             shapes.ItemOut(
                 **{name: getattr(item, name) for name in _ITEM_OWN},
-                catalog=None
-                if entry is None
-                else shapes.ItemCatalog(
-                    hid=entry.hid,
-                    vendor_hid=entry.vendor_hid,
-                    vendor=vendors[entry.vendor_hid].name,
-                    pid=entry.pid,
-                    model_name=entry.model_name,
-                    kind=entry.kind,
-                    type=entry.type,
-                    function=entry.function,
-                    # The links of its model: an item has none of its own.
-                    links=entry.links,
-                ),
+                catalog=None if entry is None else _item_catalog(entry, vendors),
+                observed_model=None
+                if (model := models_seen.get(item.hid)) is None
+                else _item_catalog(model, vendors),
                 owner=None if owner is None else _owner_ref(owner),
                 **_exception(owner_in_force),
                 location=places.get(item.location_hid) if item.location_hid else None,
@@ -1171,12 +1184,30 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
     return out
 
 
+def _item_catalog(entry: CatalogEntry, vendors: dict[str, Vendor]) -> shapes.ItemCatalog:
+    """Return a model as an item names it: its own, or the one that was seen of it."""
+    return shapes.ItemCatalog(
+        hid=entry.hid,
+        vendor_hid=entry.vendor_hid,
+        vendor=vendors[entry.vendor_hid].name,
+        pid=entry.pid,
+        model_name=entry.model_name,
+        kind=entry.kind,
+        type=entry.type,
+        function=entry.function,
+        # The links of its model: an item has none of its own.
+        links=entry.links,
+    )
+
+
 _ITEM_SHAPED = (
     "host",
     "observed_host",
     "host_differs",
     "hosted_count",
     "review",
+    "hardware_differs",
+    "observed_model",
     "health",
     "catalog",
     "owner",
@@ -1221,6 +1252,15 @@ def item_out(db: Session, item: Item) -> shapes.ItemOut:
 # --- what runs on a host (P-246, P-249) -----------------------------------------------
 
 
+def _review_about(mark: hosting.Mark) -> shapes.ReviewAbout | None:
+    """Return the record that a reason to look at an item or a group is about."""
+    if mark.about_hid is None or mark.about_type is None:
+        return None
+    return shapes.ReviewAbout(
+        hid=mark.about_hid, record_type=mark.about_type, label=mark.about_label or mark.about_hid
+    )
+
+
 class _Hosting:
     """What a page of items runs on, was seen on, has running on it, and is to be looked
     at for, read once for the page."""
@@ -1233,7 +1273,8 @@ class _Hosting:
         self.counts = hosting.hosted_counts(db, Item.host_item_hid, [item.hid for item in items])
         kinds = {hid: entry.kind for hid, entry in entries.items()}
         self.kinds = {item.hid: kinds.get(item.catalog_entry_hid or "") for item in items}
-        self.marks = hosting.reviews(db, items, kinds, self.hosts)
+        self.differing = observed_rules.differs(db, items)
+        self.marks = hosting.reviews(db, items, kinds, self.hosts, self.differing)
 
     def host(self, item: Item) -> shapes.HostRef | None:
         if item.host_item_hid is not None and item.host_item_hid in self.hosts.items:
@@ -1271,16 +1312,10 @@ class _Hosting:
             "observed_host": self.refs.get(seen) if seen else None,
             "host_differs": hosting.differs(item, self.hosts),
             "hosted_count": self.counts[item.hid],
+            "hardware_differs": self.differing[item.hid],
             "review": [
-                shapes.ReviewReason(
-                    reason=mark.reason,
-                    about=None
-                    if mark.about_hid is None or mark.about_type is None
-                    else shapes.ReviewAbout(
-                        hid=mark.about_hid,
-                        record_type=mark.about_type,
-                        label=mark.about_label or mark.about_hid,
-                    ),
+                shapes.ReviewReason.model_validate(
+                    {"reason": mark.reason, "about": _review_about(mark)}
                 )
                 for mark in self.marks[item.hid]
             ],
@@ -1356,10 +1391,14 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     connected = circuit_shapes.connections_out(db, "group_hid", hids)
     masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
     seen = groups.observed_masters(db, found)
+    # The members that were seen against those on record (P-336).
+    members_seen = observed_rules.seen_members(db, found)
+    differing = observed_rules.members_differ(db, found)
     master_refs = item_refs(
         db, list({item.hid: item for item in (*masters.values(), *seen.values())}.values())
     )
     healths = groups.health_of(db, found)
+    to_review = groups.reviews(db, found)
     labels = tags.labels_of(db, groups.RECORD_TYPE, hids)
     its_addresses = _address_refs(db, "group_hid", hids)
     disagree = fields.members_disagree(db, found)
@@ -1428,8 +1467,18 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
                 master_as_intended=None
                 if observed is None or master is None
                 else observed.hid == master.hid,
+                observed_members=members_seen[group.hid],
+                members_differ=None
+                if (places_differing := differing[group.hid]) is None
+                else [_member_difference(one) for one in places_differing],
                 member_count=counts[group.hid],
                 hosted_count=hosting_counts[group.hid],
+                review=[
+                    shapes.GroupReviewReason.model_validate(
+                        {"reason": mark.reason, "about": _review_about(mark)}
+                    )
+                    for mark in to_review[group.hid]
+                ],
                 next_position=numbered[group.hid],
                 addresses=its_addresses[group.hid],
                 registrations=registered[group.hid],
@@ -1440,7 +1489,31 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     return out
 
 
+def _member_difference(one: observed_rules.Difference) -> shapes.MemberDifference:
+    """Return one place where what was seen of a stack is not its current members."""
+    item, model = one.member, one.model
+    return shapes.MemberDifference(
+        position=one.position,
+        reason=one.reason,
+        member=None
+        if item is None
+        else shapes.MemberOnRecord(
+            hid=item.hid,
+            name=item.name or item.hostname,
+            serial_number=item.serial_number,
+            pid=model.pid if model is not None else None,
+        ),
+        seen=None
+        if one.seen is None
+        else shapes.MemberSeen(
+            **{name: value for name, value in one.seen.items() if name != "position"}
+        ),
+    )
+
+
 _GROUP_SHAPED = (
+    "observed_members",
+    "members_differ",
     "health",
     "owner_exception",
     "owner_exception_reason",
@@ -1459,6 +1532,7 @@ _GROUP_SHAPED = (
     "master",
     "member_count",
     "hosted_count",
+    "review",
     "next_position",
     "addresses",
     "registrations",
@@ -1580,14 +1654,20 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
             name: getattr(job, name)
             for name in shapes.ImportJobOut.model_fields
             if not name.endswith("_by_name")
-            and name not in ("system", "not_reported_held", "not_reported_first")
+            and name not in ("system", "not_reported_held", "not_reported_first", "unmatched_first")
         },
         system=_system_ref(system) if system is not None else None,
         not_reported_held=imports.not_reported_held(job),
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
+        unmatched_first=_unmatched(db, job),
         created_by_name=maker.username if maker else None,
         applied_by_name=applier.username if applier else None,
     )
+
+
+def _unmatched(db: Session, job: ImportJob) -> list[shapes.UnmatchedRow]:
+    """Return the first rows of a job that found no record (P-334)."""
+    return [shapes.UnmatchedRow(row=row, key=key) for row, key in imports.unmatched_first(db, job)]
 
 
 def row_out(row: ImportRow) -> shapes.ImportRowOut:
@@ -1604,6 +1684,7 @@ def preview_out(db: Session, job: ImportJob) -> shapes.ImportPreview:
         job=job_out(db, job),
         rows=[row_out(row) for row in rows],
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
+        unmatched_first=_unmatched(db, job),
     )
 
 
@@ -2170,11 +2251,14 @@ def requests_out(db: Session, found: list[PurchaseRequest]) -> list[shapes.Purch
 
 
 def systems_out(db: Session, found: list[ExternalSystem]) -> list[shapes.ExternalSystemOut]:
-    """Return external systems, each with how many records are registered with it."""
+    """Return external systems, each with its vendor and how many records are registered
+    with it."""
     counts = fields.registered(db, [system.hid for system in found])
+    vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
     return [
         shapes.ExternalSystemOut(
-            **_own(system, shapes.ExternalSystemOut, ("registrations",)),
+            **_own(system, shapes.ExternalSystemOut, ("vendor", "registrations")),
+            vendor=vendors[system.vendor_hid].name if system.vendor_hid else None,
             registrations=counts[system.hid],
         )
         for system in found
@@ -2199,6 +2283,65 @@ def registrations_out(db: Session, found: list[Registration]) -> list[shapes.Reg
         )
         for registration in found
     ]
+
+
+def registered_out(done: systems.Registering) -> shapes.GroupsRegistered:
+    """Return what a request that registers several device groups did with each."""
+    return shapes.GroupsRegistered(
+        changed=_labelled(done.changed),
+        already=_labelled(done.already),
+        refused=[
+            shapes.RegisterRefused(hid=hid, label=label, detail=detail)
+            for hid, label, detail in done.refused
+        ],
+        missing=done.missing,
+    )
+
+
+def external_ids_out(db: Session, found: list[ExternalId]) -> list[shapes.ExternalIdOut]:
+    """Return IDs of records in external systems, each with its system and its record."""
+    held = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+    labels = external_ids.labels(db, found)
+    return [
+        shapes.ExternalIdOut(
+            **_own(one, shapes.ExternalIdOut, ("system", "label")),
+            system=_system_ref(held[one.system_hid]),
+            label=labels[one.record_hid],
+        )
+        for one in found
+    ]
+
+
+def record_systems_out(found: list[links_out.Shown]) -> shapes.RecordSystems:
+    """Return the external systems that show on a record."""
+    return shapes.RecordSystems(
+        items=[
+            shapes.RecordSystemOut(
+                system=_system_ref(one.system),
+                links=[shapes.SystemLink.model_validate(link) for link in one.links],
+                takes_external_id=one.takes_external_id,
+                external_id=shapes.ExternalIdRef.model_validate(one.external_id)
+                if one.external_id is not None
+                else None,
+                registration=_registration_ref(one.registration, one.system)
+                if one.registration is not None
+                else None,
+                box=one.box.shows,
+                no_box=_no_box(one.box.why_not) if one.box.why_not is not None else None,
+            )
+            for one in found
+        ]
+    )
+
+
+def _no_box(why: boxes.NoBox) -> shapes.NoBoxOut:
+    return shapes.NoBoxOut.model_validate(
+        {
+            "reason": why.reason,
+            "message": why.message,
+            "group": _group_ref(why.group) if why.group is not None else None,
+        }
+    )
 
 
 # --- capacity ------------------------------------------------------------------------

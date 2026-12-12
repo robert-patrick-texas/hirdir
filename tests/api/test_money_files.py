@@ -324,9 +324,9 @@ def test_systems_registrations_capacity_and_replacements_load_from_files(
 ) -> None:
     stack = make.stack("site2-sw-stack1", base["switches"][:2])
     systems = (
-        "name,kind,url\n"
-        "NetWatch,monitoring,https://netwatch.example.net\n"
-        "Config Vault,config_backup,\n"
+        "name,kind,integration,url\n"
+        "NetWatch,monitoring,registered,https://netwatch.example.net\n"
+        "Config Vault,config_backup,registered,\n"
     )
     assert counts(files.load("external_systems", systems)) == (2, 0, 0, 0)
     registrations = (

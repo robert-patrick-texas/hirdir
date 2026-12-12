@@ -11,7 +11,7 @@ from hirdir.api.deps import Audit, Db, Inventory, Viewer
 from hirdir.api.idempotent import IdempotentRoute
 from hirdir.api.lists import Limit, Listed, Offset, sort_of
 from hirdir.api.schemas import Page
-from hirdir.domain import capacity, systems
+from hirdir.domain import capacity, external_ids, links_out, systems
 from hirdir.io import balance, fields, tables
 
 system_routes = APIRouter(
@@ -20,6 +20,10 @@ system_routes = APIRouter(
 registrations = APIRouter(
     prefix="/registrations", tags=["External systems"], route_class=IdempotentRoute
 )
+external_id_routes = APIRouter(
+    prefix="/external-ids", tags=["External systems"], route_class=IdempotentRoute
+)
+of_records = APIRouter()
 capacity_lines = APIRouter(prefix="/capacity-lines", tags=["Capacity"], route_class=IdempotentRoute)
 capacity_records = APIRouter(
     prefix="/capacity-records", tags=["Capacity"], route_class=IdempotentRoute
@@ -48,10 +52,14 @@ def list_systems(_: Viewer, db: Db, listed: Listed) -> Page[r.ExternalSystemOut]
 
 @system_routes.post("", status_code=201)
 def create_system(
-    body: r.ExternalSystemCreate, _: Inventory, context: Audit, db: Db
+    body: r.ExternalSystemCreate, caller: Inventory, context: Audit, db: Db
 ) -> r.ExternalSystemOut:
-    """Create an external system: a monitoring tool, an SDN controller, a cloud service."""
-    return shapes.systems_out(db, [systems.create_system(db, context, body.model_dump())])[0]
+    """Create an external system: a monitoring tool, an SDN controller, a cloud service.
+
+    One that identifies anything else than its kind gives is an Admin's to make.
+    """
+    made = systems.create_system(db, context, body.model_dump(), caller.role)
+    return shapes.systems_out(db, [made])[0]
 
 
 @system_routes.get("/{hid}")
@@ -62,10 +70,10 @@ def get_system(hid: str, _: Viewer, db: Db) -> r.ExternalSystemOut:
 
 @system_routes.patch("/{hid}")
 def update_system(
-    hid: str, body: r.ExternalSystemPatch, _: Inventory, context: Audit, db: Db
+    hid: str, body: r.ExternalSystemPatch, caller: Inventory, context: Audit, db: Db
 ) -> r.ExternalSystemOut:
-    """Change an external system."""
-    changed = systems.update_system(db, context, hid, body.row_version, _changes(body))
+    """Change an external system. What it `identifies` is an Admin's to change."""
+    changed = systems.update_system(db, context, hid, body.row_version, _changes(body), caller.role)
     return shapes.systems_out(db, [changed])[0]
 
 
@@ -98,8 +106,15 @@ def create_registration(
     A stack that the system knows as one device is registered as the stack: the
     registration is then on the stack, and each of its members says what its stack is
     registered with.
+
+    With the status `pending` it is the box of the system ticked on the record. It is
+    refused with a system that is not `registered`, a `422` on `system_hid`, and where the
+    system shows no box on the record, on `item_hid` or `group_hid`, which says why
+    (P-349).
     """
-    made = systems.create_registration(db, context, body.model_dump(exclude_unset=True))
+    made = systems.create_registration(
+        db, context, body.model_dump(exclude_unset=True), by_hand=True
+    )
     return shapes.registrations_out(db, [made])[0]
 
 
@@ -113,8 +128,13 @@ def get_registration(hid: str, _: Viewer, db: Db) -> r.RegistrationOut:
 def update_registration(
     hid: str, body: r.RegistrationPatch, _: Inventory, context: Audit, db: Db
 ) -> r.RegistrationOut:
-    """Change a registration. One that ends is given the status `removed`."""
-    changed = systems.update_registration(db, context, hid, body.row_version, _changes(body))
+    """Change a registration. One that ends is given the status `removed`, which is its
+    box cleared, and one that begins again `pending`, its box ticked: it is then not
+    confirmed yet, keeps its ID unless another has taken that, and is refused where a new
+    one is (P-349)."""
+    changed = systems.update_registration(
+        db, context, hid, body.row_version, _changes(body), by_hand=True
+    )
     return shapes.registrations_out(db, [changed])[0]
 
 
@@ -123,6 +143,89 @@ def remove_registration(hid: str, _: Inventory, context: Audit, db: Db) -> None:
     """Remove a registration that was a mistake. The audit event of the removal holds
     what it was. One that was true for a time is given the status `removed` instead."""
     systems.remove_registration(db, context, hid)
+
+
+# --- the IDs of records in external systems (P-341) ----------------------------------
+
+
+@external_id_routes.get("")
+def list_external_ids(_: Viewer, db: Db, listed: Listed) -> Page[r.ExternalIdOut]:
+    """List the IDs of records in external systems, by system, kind of record and ID
+    unless a sort says otherwise."""
+    page, total = lists.read(db, fields.EXTERNAL_IDS, listed)
+    return _page(shapes.external_ids_out(db, page), total, listed, r.ExternalIdOut)
+
+
+@external_id_routes.post("", status_code=201)
+def create_external_id(
+    body: r.ExternalIdCreate, _: Inventory, context: Audit, db: Db
+) -> r.ExternalIdOut:
+    """Give a record its ID in a system that shows on its kind: the ID a building system
+    gives a building. It is of that record alone, and of nothing beneath it. The ID of an
+    item or a device group in a registered system is on its registration."""
+    made = external_ids.create(db, context, body.model_dump())
+    return shapes.external_ids_out(db, [made])[0]
+
+
+@external_id_routes.get("/{hid}")
+def get_external_id(hid: str, _: Viewer, db: Db) -> r.ExternalIdOut:
+    """Return the ID of one record in one system."""
+    return shapes.external_ids_out(db, [external_ids.get(db, hid)])[0]
+
+
+@external_id_routes.patch("/{hid}")
+def update_external_id(
+    hid: str, body: r.ExternalIdPatch, _: Inventory, context: Audit, db: Db
+) -> r.ExternalIdOut:
+    """Change the ID of a record in a system."""
+    changed = external_ids.update(db, context, hid, body.row_version, _changes(body))
+    return shapes.external_ids_out(db, [changed])[0]
+
+
+@external_id_routes.delete("/{hid}", status_code=204)
+def remove_external_id(hid: str, _: Inventory, context: Audit, db: Db) -> None:
+    """Remove the ID of a record in a system. The audit event of the removal holds what
+    it was."""
+    external_ids.remove(db, context, hid)
+
+
+# --- the external systems of a record (P-349) ----------------------------------------
+
+SHOWN_ON = (
+    ("/items", "item", "Items"),
+    ("/device-groups", "device_group", "Groups"),
+    ("/regions", "region", "Geography"),
+    ("/sites", "site", "Geography"),
+    ("/locations", "location", "Geography"),
+    ("/circuits", "circuit", "Circuits"),
+    ("/circuit-groups", "circuit_group", "Circuits"),
+    ("/vendors", "vendor", "Catalog"),
+)
+
+
+def _systems_of(record_type: str) -> Any:
+    def systems_of_record(hid: str, _: Viewer, db: Db) -> r.RecordSystems:
+        return shapes.record_systems_out(links_out.of_record(db, record_type, hid))
+
+    what = record_type.replace("_", " ")
+    systems_of_record.__doc__ = (
+        f"List the external systems that show on {'an' if what == 'item' else 'a'} {what}, by "
+        "name: each linked or registered one that relates to it, with its links and the "
+        "record's ID in it"
+        + (", and each it has a registration with." if record_type in links_out.HOLDER_OF else ".")
+    )
+    systems_of_record.__name__ = f"list_systems_of_{record_type}"
+    return systems_of_record
+
+
+for prefix, kind, tag in SHOWN_ON:
+    of_records.add_api_route(
+        f"{prefix}/{{hid}}/systems",
+        _systems_of(kind),
+        methods=["GET"],
+        tags=[tag],
+        response_model=r.RecordSystems,
+    )
 
 
 # --- capacity lines ------------------------------------------------------------------
@@ -227,4 +330,11 @@ def remove_capacity_record(hid: str, _: Inventory, context: Audit, db: Db) -> No
     capacity.remove_record(db, context, hid)
 
 
-ROUTERS = (system_routes, registrations, capacity_lines, capacity_records)
+ROUTERS = (
+    system_routes,
+    registrations,
+    external_id_routes,
+    of_records,
+    capacity_lines,
+    capacity_records,
+)

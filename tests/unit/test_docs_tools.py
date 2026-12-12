@@ -536,6 +536,14 @@ def test_what_a_browser_run_leaves_is_no_page(docs: ModuleType, tmp_path: Path) 
     assert [str(path) for path in docs.discover(tmp_path)] == ["docs/page.md"]
 
 
+def test_the_copy_of_another_projects_files_is_no_page(docs: ModuleType, tmp_path: Path) -> None:
+    """The shared format is documented in its own repository (P-346): its licence is no page."""
+    for page in ("docs/page.md", "contract/netops/LICENSE.md", "netops/page.md"):
+        (tmp_path / page).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / page).write_text("# Page\n", encoding="utf-8")
+    assert [str(path) for path in docs.discover(tmp_path)] == ["docs/page.md", "netops/page.md"]
+
+
 # The files a developer keeps beside the tree, which .gitignore lists.
 LOCAL_FILES = ("STATUS.md", "CLAUDE.local.md", "local-notes/state.md", "docs/draft.local.md")
 

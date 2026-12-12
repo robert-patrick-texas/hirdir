@@ -25,7 +25,9 @@ def files(client: TestClient, inventory: dict[str, str]) -> Files:
 
 
 def _system(make: Maker, name: str = SYSTEM) -> dict[str, Any]:
-    return make.post("/external-systems", {"name": name, "kind": "other"})
+    return make.post(
+        "/external-systems", {"name": name, "kind": "other", "integration": "registered"}
+    )
 
 
 def _vm(make: Maker, name: str) -> dict[str, Any]:
@@ -243,6 +245,146 @@ def test_a_row_that_names_its_item_by_hid_is_held_to_the_identifier_as_any_row(
     # The identifier stays one item's: a row that gives it finds that one.
     again = files.preview("items", _csv("vm-103,site2-vm-app02,"), system=SYSTEM)
     assert [row["outcome"] for row in again["rows"]] == ["unchanged"]
+
+
+# --- a registration that is removed (P-349) -----------------------------------------
+
+
+def _reports(*rows: str) -> str:
+    """A file of a monitor: what it knows each thing by, and what it saw of it."""
+    return "\n".join(["hid,external_id,observed_status", *rows]) + "\n"
+
+
+def _handed_on(
+    make: Maker, system: dict[str, Any], external_id: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Two switches as a replacement leaves them: the one that left has its registration
+    removed, and the one that came has one under the same identifier, not confirmed."""
+    left, came = _vm(make, "site2-sw-old"), _vm(make, "site2-sw-new")
+    _register(make, system, left, external_id, status="removed")
+    _register(make, system, came, external_id)
+    return left, came
+
+
+def test_an_identifier_finds_the_live_registration_and_not_the_one_that_is_removed(
+    make: Maker, files: Files
+) -> None:
+    system = _system(make)
+    left, came = _handed_on(make, system, "node-1")
+    before = _registration(make, system, left)
+
+    preview = files.preview("items", _reports(",node-1,online"), system=SYSTEM)
+
+    [row] = preview["rows"]
+    assert (row["outcome"], row["record_hid"], row["notes"]) == ("update", came["hid"], [])
+    files.apply(preview)
+    assert make.get(f"/items/{came['hid']}")["observed_status"] == "online"
+    assert _registration(make, system, came)["confirmed_at"] is not None
+    assert make.get(f"/items/{left['hid']}")["observed_status"] is None
+    assert _registration(make, system, left) == before
+
+
+def test_a_removed_registration_refuses_no_row_and_a_live_one_does(
+    make: Maker, files: Files
+) -> None:
+    system = _system(make)
+    left, came = _handed_on(make, system, "node-1")
+
+    # The item that came, named by its HID: that the other had the identifier is no matter.
+    named = files.preview("items", _reports(f"{came['hid']},node-1,online"), system=SYSTEM)
+    assert counts(named["job"]) == (0, 1, 0, 0)
+    # The one that left, named by its HID: the identifier is another item's now.
+    stale = files.preview("items", _reports(f"{left['hid']},node-1,online"), system=SYSTEM)
+    [row] = stale["rows"]
+    assert row["outcome"] == "rejected"
+    assert "site2-sw-new" in row["reasons"][0]["message"]
+
+
+def test_a_report_leaves_a_removed_registration_removed_and_keeps_what_was_seen(
+    make: Maker, files: Files
+) -> None:
+    system = _system(make)
+    cleared, other = _vm(make, "site2-sw-01"), _vm(make, "site2-sw-02")
+    _register(make, system, cleared, "node-1", status="removed")
+    _register(make, system, other, "node-2")
+    before = _registration(make, system, cleared)
+    text = _reports(",node-1,unreachable", ",node-2,online")
+
+    preview = files.preview("items", text, system=SYSTEM, complete="true")
+
+    first, second = preview["rows"]
+    assert (first["outcome"], first["record_hid"]) == ("update", cleared["hid"])
+    assert changes(first) == {"observed_status": (None, "unreachable")}
+    assert first["notes"] == [
+        f"its registration with {SYSTEM} is removed, and stays so until a person registers it again"
+    ]
+    assert second["notes"] == []
+    job = files.apply(preview)
+    assert (job["status"], job["applied"], job["not_reported"]) == ("applied", 2, 0)
+    assert make.get(f"/items/{cleared['hid']}")["observed_status"] == "unreachable"
+    assert _registration(make, system, cleared) == before
+    # The import's event counts what it confirmed: the other one alone.
+    [applied] = make.audit(record_type="import_job", record_hid=job["hid"], action="apply")
+    assert {"field": "confirmed", "old": None, "new": 1} in applied["changes"]
+
+
+def test_a_removed_registration_under_another_identifier_refuses_no_row(
+    make: Maker, files: Files
+) -> None:
+    system = _system(make)
+    spare = _vm(make, "site2-sw-01")
+    _register(make, system, spare, "node-1", status="removed")
+    before = _registration(make, system, spare)
+
+    for text in (_csv("node-9,site2-sw-01,a spare"), _reports(f"{spare['hid']},node-9,online")):
+        preview = files.preview("items", text, system=SYSTEM)
+        [row] = preview["rows"]
+        assert (row["outcome"], row["record_hid"]) == ("update", spare["hid"])
+        assert len(row["notes"]) == 1
+        files.apply(preview)
+        assert _registration(make, system, spare) == before
+
+
+def test_of_several_removed_registrations_the_one_changed_last_is_found(
+    make: Maker, files: Files
+) -> None:
+    system = _system(make)
+    first, second = _vm(make, "site2-sw-01"), _vm(make, "site2-sw-02")
+    changed = _register(make, system, first, "node-1")
+    _register(make, system, second, "node-1", status="removed")
+    make.patch(
+        f"/registrations/{changed['hid']}",
+        {"row_version": changed["row_version"], "status": "removed"},
+    )
+
+    preview = files.preview("items", _reports(",node-1,online"), system=SYSTEM)
+
+    assert preview["rows"][0]["record_hid"] == first["hid"]
+
+
+def test_a_removed_registration_finds_no_retired_item(make: Maker, files: Files) -> None:
+    system = _system(make)
+    gone = _vm(make, "site2-sw-01")
+    _register(make, system, gone, "node-1", status="removed")
+    now = make.get(f"/items/{gone['hid']}")
+    make.post(f"/items/{gone['hid']}/retire", {"row_version": now["row_version"]}, 200)
+
+    preview = files.preview("items", _csv("node-1,site2-sw-01,"), system=SYSTEM)
+
+    [row] = preview["rows"]
+    assert (row["outcome"], row["record_hid"]) == ("create", None)
+
+
+def test_a_report_makes_a_pending_registration_registered(make: Maker, files: Files) -> None:
+    system = _system(make)
+    asked = _vm(make, "site2-sw-01")
+    _register(make, system, asked, None, status="pending")
+
+    files.load("items", _csv("node-1,site2-sw-01,"), system=SYSTEM)
+
+    taken = _registration(make, system, asked)
+    assert (taken["status"], taken["external_id"]) == ("registered", "node-1")
+    assert taken["confirmed_at"] is not None
 
 
 def test_what_a_file_read_from_a_system_needs(make: Maker, files: Files) -> None:

@@ -50,10 +50,10 @@ const DAYS: ReadonlyArray<[side: Side, name: SideDate, header: string]> = [
 export const NOT_IN_SERVICE =
   "Not in service today, so 0.00: an ordered draft, or one disconnected. Its lines keep their amounts.";
 
-/** The IDs its carriers give a circuit: the primary carrier's first, then the others'. */
+/** The IDs its carriers give a circuit, each once: its own first, then its segments'. */
 export function carrierCircuitIds(circuit: Circuit): string {
   const others = (circuit.carriers ?? []).map((carrier) => carrier.carrier_circuit_id);
-  return [circuit.carrier_circuit_id, ...others].filter(Boolean).join(", ");
+  return [...new Set([circuit.carrier_circuit_id, ...others])].filter(Boolean).join(", ");
 }
 
 /** The speed on hover: the port and the rate in force each way, with where it came from. */

@@ -1,0 +1,1164 @@
+"""What hirdir shares with the other tools, as a bundle (P-346, P-352).
+
+Every bundle asked for here is held to the contract by the contract's own checker."""
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from hirdir import __version__
+from hirdir.config import Config
+from hirdir.db.engine import make_engine, make_sessions
+from hirdir.db.models import (
+    AuditEvent,
+    DeviceGroup,
+    Item,
+    Site,
+)
+from hirdir.io import bundle as bundles
+from tests.api.inventory import API, Maker, errors
+from tests.api.sharing import SEEN, Sharing, by_name, check, ends
+
+PROD: dict[str, Any] = {
+    "lifecycle_state": "Prod",
+    "disposition": "Production",
+    "expected_online": True,
+}
+
+
+@pytest.fixture
+def share(
+    client: TestClient, viewer: dict[str, str], make: Maker, db: Session, tmp_path: Path
+) -> Sharing:
+    return Sharing(client, viewer, make, db, tmp_path)
+
+
+@pytest.fixture
+def entry(make: Maker) -> dict[str, Any]:
+    return make.entry(
+        make.vendor(), model_name="Catalyst 9300 48-port", type="switch", function="access"
+    )
+
+
+def place(make: Maker, name: str, **site: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Make a site with a code, in a region of its own, and a room at it."""
+    region = make.region(f"Region of {name}")
+    made = make.site(name, region, **{"code": name.lower(), **site})
+    return made, make.location("Room 1", made)
+
+
+# --- what it says of itself, and the places --------------------------------------------
+
+
+def test_a_bundle_of_nothing_is_a_bundle(share: Sharing) -> None:
+    response = share.get()
+    assert response.headers["content-type"].startswith("application/json")
+    name = response.headers["content-disposition"]
+    assert name.startswith('attachment; filename="hirdir-netops-20')
+    assert name.endswith('.json"')
+    empty = check(response.content, share.folder)
+    assert empty["producer"] == {
+        "system": "hirdir",
+        "version": __version__,
+        "time_zone": "America/New_York",
+    }
+    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.0.0")
+    assert empty["mode"] == "full"
+    assert {"audience", "since", "cursor"}.isdisjoint(empty)
+    assert {name for name, value in empty.items() if value == []} == {
+        "regions",
+        "sites",
+        "locations",
+        "operators",
+        "device_groups",
+        "devices",
+        "carrier_networks",
+        "circuits",
+        "tombstones",
+    }
+
+
+def test_the_places_come_with_what_is_above_them_and_their_own_coordinates(
+    share: Sharing, make: Maker
+) -> None:
+    americas = make.region("Americas", code="AM")
+    central = make.region("Central", americas)
+    site = make.site("Site-2", central, code="S2", latitude="35.4676", longitude="-97.516400")
+    share.set(Site, site["hid"], time_zone="America/Chicago")
+    building = make.location("Building 1", site, code="b1")
+    room = make.location("Room 102", parent=building, latitude="35", longitude="-97.5")
+    found = share.bundle()
+    assert [one["id"] for one in found["regions"]] == [americas["hid"], central["hid"]]
+    assert found["regions"][0] == {
+        "id": americas["hid"],
+        "hid": americas["hid"],
+        "name": "Americas",
+        "code": "AM",
+        "parent_id": None,
+        "external_ids": [],
+        "updated_at": americas["updated_at"],
+        "record_status": "active",
+    }
+    assert found["regions"][1]["parent_id"] == americas["hid"]
+    (shared,) = found["sites"]
+    assert (shared["code"], shared["name"], shared["region_id"]) == ("S2", "Site-2", central["hid"])
+    assert (shared["latitude"], shared["longitude"]) == (35.4676, -97.5164)
+    assert shared["time_zone"] == "America/Chicago"
+    by = by_name(found["locations"])
+    assert (by["Building 1"]["site_id"], by["Building 1"]["parent_id"]) == (site["hid"], None)
+    # A place with no coordinates of its own says nothing of any: those of its site are
+    # not copied down.
+    assert "latitude" not in by["Building 1"]
+    assert (by["Room 102"]["parent_id"], by["Room 102"]["latitude"]) == (building["hid"], 35)
+    assert by["Room 102"]["id"] == room["hid"]
+
+
+def test_a_site_with_no_code_is_named_and_left_out_and_its_devices_have_no_site(
+    share: Sharing, make: Maker
+) -> None:
+    site = make.site("Site-9", make.region("East"))
+    room = make.location("Room 1", site)
+    make.item(name="site9-sw-01", location_hid=room["hid"])
+    found = share.bundle()
+    assert (found["sites"], found["locations"]) == ([], [])
+    assert (found["devices"][0]["site_id"], found["devices"][0]["location_id"]) == (None, None)
+    assert share.left_out() == [("sites", "Site-9", "it has no code")]
+
+
+def test_a_draft_place_is_sent_as_one_where_a_device_is_at_it(share: Sharing, make: Maker) -> None:
+    site, room = place(make, "S2", record_status="draft")
+    unused = make.location("Room 2", site, record_status="draft")
+    make.item(name="sw-1", location_hid=room["hid"])
+    found = share.bundle()
+    assert [one["record_status"] for one in found["sites"]] == ["draft"]
+    assert unused["hid"] not in {one["id"] for one in found["locations"]}
+
+
+# --- a device --------------------------------------------------------------------------
+
+
+def test_a_device_has_what_is_in_force_for_it(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    operator = make.post("/operators", {"label": "NET1"})
+    site, room = place(make, "S2", operator_hid=operator["hid"])
+    item = make.item(
+        hostname="Site2-RTR-01",
+        fqdn="Site2-RTR-01.Example.NET.",
+        catalog_entry_hid=entry["hid"],
+        serial_number="FCW0000X001",
+        asset_tag="A-1",
+        location_hid=room["hid"],
+        **PROD,
+    )
+    vrf = make.network("OOB")
+    make.address(item, "2001:db8::10", is_primary=True)
+    make.address(item, "192.0.2.10", vrf, is_primary=True)
+    make.address(item, "192.0.2.11")
+    make.address(item, "198.51.100.1", role="interface")
+    (device,) = share.bundle()["devices"]
+    assert device == {
+        "id": item["hid"],
+        "hid": item["hid"],
+        "name": "Site2-RTR-01",
+        "hostname": "Site2-RTR-01",
+        "fqdn": "site2-rtr-01.example.net",
+        "site_id": site["hid"],
+        "location_id": room["hid"],
+        "operator_id": operator["hid"],
+        "group_id": None,
+        "form": "single",
+        # One is marked, the IPv4 one, though hirdir has a primary of each family.
+        "management_addresses": [
+            {"address": "192.0.2.10", "primary": True, "network": "OOB"},
+            {"address": "2001:db8::10", "primary": False, "network": None},
+            {"address": "192.0.2.11", "primary": False, "network": None},
+        ],
+        "serial_number": "FCW0000X001",
+        "asset_tag": "A-1",
+        "vendor": "Cisco",
+        "pid": "C9300-48P",
+        "model_name": "Catalyst 9300 48-port",
+        "catalog_entry_hid": entry["hid"],
+        "kind": "hardware",
+        "type": "switch",
+        "function": "access",
+        "admin_state": "enabled",
+        "external_ids": [],
+        "registrations": [],
+        "updated_at": make.get(f"/items/{item['hid']}")["updated_at"],
+        "record_status": "active",
+    }
+
+
+def test_what_is_not_known_of_a_device_is_null_or_left_out(share: Sharing, make: Maker) -> None:
+    make.item(asset_tag="A-1")
+    (device,) = share.bundle()["devices"]
+    # With neither a name nor a host name, it is called as every page calls it.
+    assert device["name"] == "A-1"
+    for name in ("hostname", "fqdn", "site_id", "location_id", "operator_id", "vendor", "kind"):
+        assert device[name] is None, name
+    assert device["management_addresses"] == []
+    # A lifecycle nobody gave says nothing, and never that the device is off.
+    assert {"admin_state", "replaces"}.isdisjoint(device)
+
+
+@pytest.mark.parametrize(
+    ("standing", "says"),
+    [
+        ({"expected_online": True, "state_reason": "maintenance"}, "enabled"),
+        ({"expected_online": False, "state_reason": "Maintenance"}, "maintenance"),
+        ({"expected_online": False, "state_reason": "failed"}, "disabled"),
+        ({"expected_online": False, "state_reason": None}, "disabled"),
+    ],
+)
+def test_whether_a_device_is_to_be_watched(
+    share: Sharing, make: Maker, standing: dict[str, Any], says: str
+) -> None:
+    item = make.item(name="sw-1", **PROD)
+    share.set(Item, item["hid"], **standing)
+    assert share.bundle()["devices"][0]["admin_state"] == says
+
+
+def test_a_virtual_context_answers_with_the_serial_number_of_its_host(
+    share: Sharing, make: Maker
+) -> None:
+    vendor = make.vendor()
+    chassis = make.item(
+        name="fw-1", serial_number="FCW0000X001", catalog_entry_hid=make.entry(vendor)["hid"]
+    )
+    context = make.entry(vendor, "VDC", kind="virtual_context")
+    make.item(name="fw-1-a", catalog_entry_hid=context["hid"], host_item_hid=chassis["hid"])
+    devices = by_name(share.bundle()["devices"])
+    assert devices["fw-1-a"]["serial_number"] == "FCW0000X001"
+    assert (devices["fw-1-a"]["kind"], devices["fw-1-a"]["form"]) == ("virtual_context", "single")
+
+
+# --- which records are devices ---------------------------------------------------------
+
+
+def test_the_devices_are_what_the_summary_counts_as_managed_nodes(
+    share: Sharing, make: Maker, entry: dict[str, Any], client: TestClient, admin: dict[str, str]
+) -> None:
+    software = make.entry(make.vendor("Example Software"), "NMS", kind="software")
+    hardware = {"catalog_entry_hid": entry["hid"]}
+    alone = make.item(name="sw-alone", **hardware, **PROD)
+    make.item(name="spare", **hardware, lifecycle_state="Assigned", disposition="Spare")
+    make.item(name="no model")
+    make.item(name="boxed", **hardware, lifecycle_state="Delivered")
+    make.item(name="licence", catalog_entry_hid=software["hid"])
+    make.item(name="planned", **hardware, record_status="draft")
+    make.item(name="psu", parent_item_hid=alone["hid"])
+    stacked = make.switches(entry, "stacked", 3)
+    make.stack("stack-1", stacked)
+    make.stack("stack-draft", make.switches(entry, "draft", 2), record_status="draft")
+    for kind in ("one", "members", "members_and_cluster"):
+        pair = make.switches(entry, kind.replace("_", "-"), 2)
+        roles = [(pair[0], "active"), (pair[1], "standby")]
+        make.group(f"cluster {kind}", "cluster", roles, managed_as=kind)
+    make.stack("empty", [])
+
+    names = set(by_name(share.bundle()["devices"]))
+    assert names == {
+        "sw-alone",
+        "spare",
+        "no model",
+        "stack-1",
+        "draft-01",
+        "draft-02",
+        "cluster one",
+        "members-01",
+        "members-02",
+        "members-and-cluster-01",
+        "members-and-cluster-02",
+        "cluster members_and_cluster",
+    }
+    assert len(names) == make.totals()["managed_node_count"]
+    # An Admin who changes what is counted changes what is shared.
+    for key, value in (("count_kinds", ["software"]), ("count_states", ["Delivered"])):
+        now = {one["key"]: one for one in client.get(f"{API}/settings", headers=admin).json()}[key]
+        client.put(
+            f"{API}/settings/{key}",
+            json={"row_version": now["row_version"], "value": value},
+            headers=admin,
+        ).raise_for_status()
+    assert set(by_name(share.bundle()["devices"])) == {"licence"}
+    assert make.totals()["managed_node_count"] == 1
+
+
+def test_whatever_is_registered_is_a_device_if_it_can_be_one(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    vakr = share.system()
+    hardware = {"catalog_entry_hid": entry["hid"]}
+    boxed = make.item(name="boxed", **hardware, lifecycle_state="Delivered", expected_online=False)
+    part = make.item(name="psu", parent_item_hid=boxed["hid"])
+    planned = make.item(name="planned", record_status="draft")
+    empty = make.stack("empty", [])
+    for holder in (boxed, part, planned, empty):
+        share.register(vakr, holder)
+    devices = by_name(share.bundle()["devices"])
+    assert set(devices) == {"boxed", "empty"}
+    assert devices["boxed"]["admin_state"] == "disabled"
+
+
+# --- stacks and clusters ---------------------------------------------------------------
+
+
+def test_a_stack_is_one_device_and_its_members_are_the_units_of_its_group(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    other = make.entry(make.vendor("Juniper"), "EX4300")
+    _, room = place(make, "S2")
+    first = make.item(name="own name", serial_number="S-1", catalog_entry_hid=entry["hid"], **PROD)
+    second = make.item(serial_number="S-2", catalog_entry_hid=other["hid"], **PROD)
+    stack = make.stack("stack-1", [first, second], expected_members=3, location_hid=room["hid"])
+    make.address(stack, "192.0.2.20", is_primary=True)
+    share.set(DeviceGroup, stack["hid"], observed_master_hid=second["hid"], hostname="stack-1")
+
+    found = share.bundle()
+    (device,) = found["devices"]
+    (group,) = found["device_groups"]
+    assert device["id"] == group["id"] == stack["hid"]
+    assert (device["form"], device["group_id"], device["location_id"]) == (
+        "stack",
+        None,
+        room["hid"],
+    )
+    # What a stack has no field for is that of the master that is seen.
+    assert (device["serial_number"], device["pid"], device["vendor"]) == (
+        "S-2",
+        "EX4300",
+        "Juniper",
+    )
+    assert (device["admin_state"], device["asset_tag"]) == ("enabled", None)
+    assert device["management_addresses"][0]["address"] == "192.0.2.20"
+    assert (group["type"], group["managed_as"], group["expected_members"]) == ("stack", None, 3)
+    assert group["members"] == [
+        {
+            "id": first["hid"],
+            "hid": first["hid"],
+            "name": "own name",
+            "role": "master",
+            "position": 1,
+            "serial_number": "S-1",
+            "pid": "C9300-48P",
+        },
+        {
+            "id": second["hid"],
+            "hid": second["hid"],
+            "name": None,
+            "role": "member",
+            "position": 2,
+            "serial_number": "S-2",
+            "pid": "EX4300",
+        },
+    ]
+    # With none seen, it is the master that is meant.
+    share.set(DeviceGroup, stack["hid"], observed_master_hid=None)
+    assert share.bundle()["devices"][0]["serial_number"] == "S-1"
+
+
+def test_a_group_with_no_place_is_where_all_its_members_are(share: Sharing, make: Maker) -> None:
+    operator = make.post("/operators", {"label": "NET1"})
+    site, room = place(make, "S2", operator_hid=operator["hid"])
+    room_2 = make.location("Room 2", site)
+    _, elsewhere = place(make, "S3")
+
+    def pair(name: str, *rooms: dict[str, Any]) -> None:
+        its = [
+            make.item(name=f"{name}-{n}", location_hid=one["hid"]) for n, one in enumerate(rooms)
+        ]
+        make.group(name, "cluster", [(one, "member") for one in its], managed_as="one")
+
+    pair("together", room, room)
+    pair("apart", room, room_2)
+    pair("far", room, elsewhere)
+    devices = by_name(share.bundle()["devices"])
+    where = {name: (one["site_id"], one["location_id"]) for name, one in devices.items()}
+    assert where == {
+        "together": (site["hid"], room["hid"]),
+        "apart": (site["hid"], None),
+        "far": (None, None),
+    }
+    # And looked after by whoever looks after that place.
+    assert devices["together"]["operator_id"] == operator["hid"]
+
+
+def test_a_cluster_is_a_device_as_it_is_managed(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    def cluster(name: str, managed_as: str) -> dict[str, Any]:
+        pair = make.switches(entry, name, 2, **PROD)
+        roles = [(pair[0], "standby"), (pair[1], "active")]
+        return make.group(name, "cluster", roles, managed_as=managed_as)
+
+    one, members, both = (
+        cluster("one", "one"),
+        cluster("mem", "members"),
+        cluster("both", "members_and_cluster"),
+    )
+    # A cluster managed at the address its members share, with none of its own.
+    make.address(both, "2001:db8::1", role="virtual")
+    make.address(both, "192.0.2.1", role="virtual")
+    found = share.bundle()
+    devices, its_groups = by_name(found["devices"]), by_name(found["device_groups"])
+    assert (devices["one"]["form"], devices["one"]["serial_number"]) == ("cluster", "ONE-002")
+    assert [unit["role"] for unit in its_groups["one"]["members"]] == ["standby", "active"]
+    assert "mem" not in devices
+    assert "members" not in its_groups["mem"]
+    assert its_groups["mem"]["managed_as"] == "members"
+    assert (devices["mem-01"]["form"], devices["mem-01"]["group_id"]) == (
+        "cluster_member",
+        members["hid"],
+    )
+    assert (devices["both"]["form"], devices["both"]["group_id"]) == ("cluster", None)
+    assert devices["both-02"]["group_id"] == both["hid"]
+    assert "members" not in its_groups["both"]
+    assert [
+        (address["address"], address["primary"])
+        for address in devices["both"]["management_addresses"]
+    ] == [("192.0.2.1", True), ("2001:db8::1", False)]
+    assert devices["one"]["id"] == one["hid"]
+
+
+def test_a_stack_in_a_cluster_names_the_cluster(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    stacked = make.switches(entry, "st", 2)
+    single = make.item(name="other half")
+    stack = make.stack("stack-1", stacked)
+    cluster = make.group(
+        "pair", "cluster", [(one, "member") for one in (*stacked, single)], managed_as="members"
+    )
+    devices = by_name(share.bundle()["devices"])
+    assert set(devices) == {"stack-1", "other half"}
+    assert devices["stack-1"]["id"] == stack["hid"]
+    assert {one["group_id"] for one in devices.values()} == {cluster["hid"]}
+
+
+def test_a_stack_in_a_cluster_managed_as_one_is_a_part_of_the_cluster(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    _, room = place(make, "S2")
+    stacked = make.switches(entry, "st", 2)
+    stack = make.stack("stack-1", stacked)
+    cluster = make.group("pair", "cluster", [(one, "member") for one in stacked], managed_as="one")
+    share.circuit("c1", (stack, "a", "Gi1/0/1"), a_location_hid=room["hid"])
+    found = share.bundle()
+    assert [one["id"] for one in found["devices"]] == [cluster["hid"]]
+    assert len(found["devices"]) == make.totals()["managed_node_count"]
+    # What lands on the stack lands on the device that it is a part of.
+    assert found["circuits"][0]["a"]["device_id"] == cluster["hid"]
+
+
+@pytest.mark.parametrize(
+    ("its", "says"),
+    [
+        ((("disabled"), ("enabled")), "enabled"),
+        ((("disabled"), ("maintenance")), "maintenance"),
+        ((("disabled"), None), "disabled"),
+        ((None, None), None),
+    ],
+)
+def test_a_group_is_watched_as_the_most_watched_of_its_members(
+    share: Sharing, make: Maker, its: tuple[str | None, ...], says: str | None
+) -> None:
+    given = {
+        "enabled": {"expected_online": True},
+        "disabled": {"expected_online": False},
+        "maintenance": {"expected_online": False, "state_reason": "maintenance"},
+        None: {"expected_online": None},
+    }
+    members = [make.item(name=f"sw-{number}") for number in range(len(its))]
+    for member, standing in zip(members, its, strict=True):
+        share.set(Item, member["hid"], **given[standing])
+    make.stack("stack-1", members)
+    assert share.bundle()["devices"][0].get("admin_state") == says
+
+
+# --- circuits --------------------------------------------------------------------------
+
+
+def test_a_circuit_names_its_primary_carrier_and_what_each_side_reaches(
+    share: Sharing, make: Maker
+) -> None:
+    site, room = place(make, "S2")
+    carrier = make.vendor("Example Telecom")
+    local = make.vendor("Example Local Exchange")
+    network = make.post(
+        "/circuit-groups",
+        {"name": "Example Telecom MPLS", "kind": "network", "carrier_hid": carrier["hid"]},
+    )
+    make.post("/circuit-groups", {"name": "Inter-site links", "kind": "collection"})
+    routers = [make.item(name=f"rtr-{number}") for number in (1, 2)]
+    circuit = share.circuit(
+        "Site-2 MPLS",
+        (routers[0], "a", "Gi0/0/1"),
+        (routers[1], "a"),
+        enterprise_circuit_id="EC-0104",
+        circuit_type="mpls",
+        carrier_hid=carrier["hid"],
+        carrier_circuit_id="EXT/10004/000/EXTL",
+        port_mbps="1000",
+        down_mbps="44.74",
+        a_location_hid=room["hid"],
+        a_note="in the basement",
+        z_group_hid=network["hid"],
+    )
+    make.post(
+        f"/circuits/{circuit['hid']}/carriers",
+        {"vendor_hid": local["hid"], "role": "local_exchange", "carrier_circuit_id": "LEC-1"},
+    )
+    found = share.bundle()
+    (shared,) = found["circuits"]
+    assert shared == {
+        "id": circuit["hid"],
+        "hid": circuit["hid"],
+        "name": "Site-2 MPLS",
+        "enterprise_circuit_id": "EC-0104",
+        "circuit_type": "mpls",
+        "carrier": "Example Telecom",
+        "carrier_hid": carrier["hid"],
+        "carrier_circuit_id": "EXT/10004/000/EXTL",
+        # A number, and a whole one with no fraction. A rate that nobody gave is blank,
+        # which is the speed of the port, and never the port's copied.
+        "port_mbps": 1000,
+        "down_mbps": 44.74,
+        "up_mbps": None,
+        "a": {
+            "site_id": site["hid"],
+            "location_id": room["hid"],
+            "note": "in the basement",
+            "device_id": routers[0]["hid"],
+            "interface": "Gi0/0/1",
+            "other_devices": [{"device_id": routers[1]["hid"]}],
+        },
+        "z": {"carrier_network_id": network["hid"]},
+        "external_ids": [],
+        "updated_at": make.get(f"/circuits/{circuit['hid']}")["updated_at"],
+        "record_status": "active",
+    }
+    assert [(one["name"], one["carrier"]) for one in found["carrier_networks"]] == [
+        ("Example Telecom MPLS", "Example Telecom")
+    ]
+
+
+def test_a_side_with_nothing_on_record_is_empty(share: Sharing, make: Maker) -> None:
+    site = make.site("Site-9", make.region("East"))
+    room = make.location("Room 1", site)
+    boxed = make.item(name="boxed", lifecycle_state="Delivered", expected_online=False)
+    share.circuit(
+        "to a site with no code",
+        (boxed, "a"),
+        a_location_hid=room["hid"],
+        z_location_hid=room["hid"],
+    )
+    (shared,) = share.bundle()["circuits"]
+    assert (shared["a"], shared["z"]) == ({}, None)
+
+
+def test_a_circuit_lands_on_the_device_that_a_part_or_a_member_belongs_to(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    _, room = place(make, "S2")
+    chassis = make.item(name="chassis")
+    module = make.item(name="module", parent_item_hid=chassis["hid"])
+    optic = make.item(name="optic", parent_item_hid=module["hid"])
+    members = make.switches(entry, "st", 2)
+    stack = make.stack("stack-1", members)
+    routers = make.switches(entry, "rtr", 2)
+    pair = make.group("pair", "custom", [(one, "member") for one in routers])
+    share.circuit(
+        "c1",
+        (optic, "a", "Te0/1/0"),
+        # Two members of one stack are one device on the side, with the port that is known.
+        (members[0], "z"),
+        (members[1], "z", "Gi2/0/1"),
+        a_location_hid=room["hid"],
+    )
+    # A pair of routers is sent as its members, and which of them has the port is not known.
+    share.circuit("c2", (pair, "a", "Gi0/0/1"), a_location_hid=room["hid"])
+    shared = by_name(share.bundle()["circuits"])
+    assert shared["c1"]["a"]["device_id"] == chassis["hid"]
+    assert shared["c1"]["a"]["interface"] == "Te0/1/0"
+    assert shared["c1"]["z"] == {
+        "device_id": stack["hid"],
+        "interface": "Gi2/0/1",
+        "note": "outside",
+    }
+    assert {name: shared["c2"]["a"].get(name) for name in ("device_id", "interface")} == {
+        "device_id": routers[0]["hid"],
+        "interface": None,
+    }
+    assert shared["c2"]["a"]["other_devices"] == [{"device_id": routers[1]["hid"]}]
+
+
+# --- for one system --------------------------------------------------------------------
+
+
+def test_a_bundle_for_one_system_holds_what_is_registered_with_it_and_what_that_names(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    operator = make.post("/operators", {"label": "NET1"})
+    make.post("/operators", {"label": "NET2"})
+    site, room = place(make, "S2")
+    _, far = place(make, "S3")
+    place(make, "S4")
+    vakr = share.system(shows_on=("sites",))
+    vault = share.system("Config Vault", ("sites",))
+    building = share.make.post(
+        "/external-systems",
+        {"name": "Building Desk", "integration": "linked", "shows_on": ["sites", "locations"]},
+    )["hid"]
+    polled = make.item(name="polled", location_hid=room["hid"], operator_hid=operator["hid"])
+    cleared = make.item(name="cleared")
+    half = make.item(name="half of a pair")
+    other = make.item(name="other half", location_hid=far["hid"])
+    make.item(name="nobody's")
+    pair = make.group(
+        "pair", "cluster", [(half, "member"), (other, "member")], managed_as="members"
+    )
+    domain = make.group("domain", "controller_domain", [])
+    share.register(vakr, polled, "vakr-1", confirmed_at=SEEN)
+    share.register(vault, polled, "vault-1")
+    share.register(vakr, cleared, "vakr-2", status="removed")
+    share.register(vakr, half, status="pending")
+    share.register(vakr, domain, "vakr-3")
+    share.known_as(vakr, "site", site["hid"], "vakr-site-2")
+    share.known_as(vault, "site", site["hid"], "vault-site-2")
+    share.known_as(building, "site", site["hid"], "B-1042")
+    share.known_as(building, "location", room["hid"], "B-1042-1")
+    share.circuit(
+        "between",
+        (polled, "a", "Gi0/0/1"),
+        (other, "z", "Gi0/0/2"),
+        a_location_hid=room["hid"],
+        z_location_hid=far["hid"],
+    )
+    share.circuit("not its own", (other, "a"), a_location_hid=far["hid"])
+
+    found = share.bundle("vakr")
+    assert found["audience"] == "vakr"
+    devices = by_name(found["devices"])
+    assert set(devices) == {"polled", "cleared", "half of a pair"}
+    assert devices["polled"]["registrations"] == [
+        {
+            "system": "vakr",
+            "status": "registered",
+            "id": "vakr-1",
+            "confirmed_at": "2026-12-01T15:00:00Z",
+        }
+    ]
+    assert devices["polled"]["external_ids"] == [{"system": "vakr", "id": "vakr-1"}]
+    assert [one["status"] for one in devices["cleared"]["registrations"]] == ["removed"]
+    assert devices["half of a pair"]["registrations"][0]["id"] is None
+    # The cluster a device names comes with it, though it is not registered itself.
+    its_groups = by_name(found["device_groups"])
+    assert set(its_groups) == {"pair", "domain"}
+    assert its_groups["pair"]["id"] == pair["hid"]
+    assert its_groups["pair"]["registrations"] == []
+    assert its_groups["domain"]["registrations"][0]["id"] == "vakr-3"
+    # The far side has its place, and not a device that the system is not told of.
+    (between,) = found["circuits"]
+    assert between["a"]["interface"] == "Gi0/0/1"
+    assert set(between["z"]) == {"site_id", "location_id"}
+    assert [one["code"] for one in found["sites"]] == ["s2", "s3"]
+    assert found["sites"][0]["external_ids"] == [{"system": "vakr", "id": "vakr-site-2"}]
+    assert [one["label"] for one in found["operators"]] == ["NET1"]
+    assert share.left_out("vakr") == []
+
+    # And for everybody, each system's, with the IDs of a system that is only linked.
+    whole = share.bundle()
+    assert [one["system"] for one in by_name(whole["devices"])["polled"]["registrations"]] == [
+        "config-vault",
+        "vakr",
+    ]
+    assert by_name(whole["sites"])["S2"]["external_ids"] == [
+        {"system": "building-desk", "id": "B-1042"},
+        {"system": "config-vault", "id": "vault-site-2"},
+        {"system": "vakr", "id": "vakr-site-2"},
+    ]
+    its_places = {one["id"]: one["external_ids"] for one in whole["locations"]}
+    assert its_places[room["hid"]] == [{"system": "building-desk", "id": "B-1042-1"}]
+    # What one system is told of is never a device that everybody is not told of.
+    assert set(devices) <= set(by_name(whole["devices"]))
+
+
+def test_a_system_is_found_by_its_hid_its_name_or_its_short_name(share: Sharing) -> None:
+    hid = share.system("Config Vault")
+    for text in (hid, "config vault", "Config-Vault", " config-vault "):
+        response = share.get(audience=text)
+        assert "-netops-config-vault-20" in response.headers["content-disposition"]
+        assert response.json()["audience"] == "config-vault"
+
+
+def test_a_bundle_is_for_a_system_that_things_are_registered_with(
+    share: Sharing, make: Maker
+) -> None:
+    def refused(text: str) -> str:
+        for path in ("", "/left-out"):
+            problem = share.get(path, 422, audience=text).json()
+        return errors(problem)["audience"]
+
+    share.system("linked", integration="linked")
+    share.system("gone", record_status="retired")
+    share.system("nameless", short_name=None)
+    assert refused("nobody") == "there is no external system nobody"
+    assert refused("linked") == "set the integration of linked to registered first"
+    assert refused("gone") == "gone is retired"
+    assert refused("nameless").startswith("give nameless a short name first")
+
+
+def test_what_is_registered_and_is_no_device_is_named(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    site = make.site("Site-9", make.region("East"))
+    make.site("Site-8", make.region("West"))
+    room = make.location("Room 1", site)
+    vakr = share.system()
+    chassis = make.item(name="chassis", location_hid=room["hid"])
+    part = make.item(name="psu", parent_item_hid=chassis["hid"])
+    planned = make.item(name="planned", record_status="draft")
+    members = make.switches(entry, "st", 2)
+    stack = make.stack("stack-1", members)
+    drafted = make.stack("drafted", [], record_status="draft")
+    for holder in (chassis, part, planned, members[0], drafted):
+        share.register(vakr, holder)
+    # One whose box is cleared is not looked for.
+    share.register(vakr, members[1], status="removed")
+    assert share.left_out("vakr") == [
+        ("sites", "Site-9", "it has no code"),
+        ("device_groups", "drafted", "it is a draft"),
+        ("items", "planned", "it is a draft"),
+        ("items", "psu", "it is a part of chassis"),
+        ("items", "st-01", "it is a member of stack-1, which is the device"),
+    ]
+    # Each is ended for the system, which may have had it when it was a device.
+    assert ends(share.bundle("vakr")) == {
+        part["hid"]: ("not_shared", None),
+        planned["hid"]: ("not_shared", None),
+        drafted["hid"]: ("not_shared", None),
+        **{one["hid"]: ("merged", stack["hid"]) for one in members},
+    }
+
+
+# --- what took the place of what -------------------------------------------------------
+
+
+def test_what_replaced_a_switch_names_every_one_before_it_the_newest_first(
+    share: Sharing, make: Maker
+) -> None:
+    vakr = share.system()
+    first = make.item(name="sw-1", **PROD)
+    share.register(vakr, first, "v-1", confirmed_at=SEEN)
+    second = share.replace(first, name="sw-1")
+    third = share.replace(second, name="sw-1")
+    for audience in (None, "vakr"):
+        found = share.bundle(audience)
+        (device,) = found["devices"]
+        assert (device["id"], device["replaces"]) == (
+            third["hid"],
+            [second["hid"], first["hid"]],
+        )
+        # Though each is still in Prod: it ended when the replacement was entered.
+        assert ends(found) == {
+            first["hid"]: ("replaced", second["hid"]),
+            second["hid"]: ("replaced", third["hid"]),
+        }
+        # No two devices have the tool's one ID, which is not confirmed for the new one.
+        assert device["registrations"] == [
+            {"system": "vakr", "status": "registered", "id": "v-1", "confirmed_at": None}
+        ]
+    # Retired or released later, it is still said to have been replaced.
+    share.move(first, "Pending-Removal", disposition="Excess")
+    share.move(first, "Released")
+    assert ends(share.bundle())[first["hid"]] == ("replaced", second["hid"])
+
+
+def test_a_switch_put_back_into_service_is_a_device_again(share: Sharing, make: Maker) -> None:
+    vakr = share.system()
+    old = make.item(name="old", **PROD)
+    share.register(vakr, old, "v-1")
+    new = share.replace(old, name="new", **PROD)
+    share.move(old, "Down")
+    assert ends(share.bundle()) == {old["hid"]: ("replaced", new["hid"])}
+    share.move(old, "Prod", expected_online=True)
+    # And stays one whatever becomes of it next, such as a maintenance.
+    for state in ("Prod", "Down"):
+        if state == "Down":
+            share.move(old, "Down")
+        found = share.bundle()
+        devices = by_name(found["devices"])
+        assert (set(devices), ends(found)) == ({"old", "new"}, {})
+        assert "replaces" not in devices["new"]
+        # The registration that the replacement ended is not sent: the ID is the new one's.
+        assert devices["old"]["registrations"] == []
+        assert devices["old"]["external_ids"] == []
+    # For the tool nothing has changed: it was never asked to take the old one again.
+    found = share.bundle("vakr")
+    assert [one["name"] for one in found["devices"]] == ["new"]
+    assert ends(found) == {old["hid"]: ("replaced", new["hid"])}
+
+
+def test_a_switch_under_test_that_goes_into_service_is_a_device_again(
+    share: Sharing, make: Maker
+) -> None:
+    """It was expected online all the while, so that its move alone says that it is back."""
+    old = make.item(name="old", lifecycle_state="Test", disposition="Staging", expected_online=True)
+    new = share.replace(old, name="new")
+    assert ends(share.bundle()) == {old["hid"]: ("replaced", new["hid"])}
+    share.move(old, "Prod", expected_online=True)
+    assert ends(share.bundle()) == {}
+
+
+def test_a_switch_that_was_replaced_and_is_now_in_a_stack_is_still_replaced(
+    share: Sharing, make: Maker
+) -> None:
+    vakr = share.system()
+    old = make.item(name="old", **PROD)
+    new = share.replace(old, name="new")
+    share.move(old, "Down")
+    share.move(old, "Prod", expected_online=True)
+    make.add(make.stack("stack-1", [make.item(name="master")]), [{"item_hid": old["hid"]}])
+    share.register(vakr, old)
+    # And not merged: what took its place is what a reader moves its history to.
+    for audience in (None, "vakr"):
+        assert ends(share.bundle(audience))[old["hid"]] == ("replaced", new["hid"])
+
+
+def test_two_items_that_took_each_others_place_end_the_line(share: Sharing, make: Maker) -> None:
+    one = make.item(name="one", **PROD)
+    two = share.replace(one, name="two", **PROD)
+    share.replace(two, by=one)
+    share.move(one, "Down")
+    share.move(one, "Prod", expected_online=True)
+    found = share.bundle()
+    (device,) = found["devices"]
+    assert (device["id"], device["replaces"]) == (one["hid"], [two["hid"]])
+    assert ends(found) == {two["hid"]: ("replaced", one["hid"])}
+
+
+def test_a_registration_kept_where_it_was_keeps_the_switch_for_that_system(
+    share: Sharing, make: Maker
+) -> None:
+    """A system that knows the hardware, or a replacement that was told to leave the
+    registrations: the switch that left is still that system's (P-332)."""
+    cloud = share.system("cloud", identifies="hardware")
+    vakr = share.system()
+    old = make.item(name="old", **PROD)
+    share.register(cloud, old, "serial-1")
+    share.register(vakr, old, "v-1")
+    new = share.replace(old, keep=True, name="new")
+    share.register(cloud, new, "serial-2")
+    devices = by_name(share.bundle("cloud")["devices"])
+    assert set(devices) == {"old", "new"}
+    assert "replaces" not in devices["new"]
+    assert set(by_name(share.bundle("vakr")["devices"])) == {"old"}
+    # For everybody it was replaced, whichever systems still hold it.
+    whole = share.bundle()
+    assert ends(whole) == {old["hid"]: ("replaced", new["hid"])}
+    assert by_name(whole["devices"])["new"]["replaces"] == [old["hid"]]
+
+
+def test_a_member_replaced_in_a_stack_replaces_no_device(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    members = make.switches(entry, "st", 2)
+    stack = make.stack("stack-1", members)
+    new = share.replace(members[0], asset_tag="A-NEW")
+    found = share.bundle()
+    devices = by_name(found["devices"])
+    # What left the stack stands alone, and is what hirdir counts until it is moved.
+    assert set(devices) == {"stack-1", "st-01"}
+    assert "replaces" not in devices["stack-1"]
+    assert new["hid"] in {one["id"] for one in found["device_groups"][0]["members"]}
+    # Its members are parts of it, and the one that left is not.
+    parts = {one["hid"]: ("merged", stack["hid"]) for one in (members[1], new)}
+    assert ends(found) == parts
+    share.make.post(
+        f"/items/{members[0]['hid']}/retire", {"row_version": share.version(members[0])}, 200
+    )
+    assert ends(share.bundle()) == {members[0]["hid"]: ("retired", None), **parts}
+    assert devices["stack-1"]["id"] == stack["hid"]
+
+
+def test_a_stack_takes_the_place_of_the_switch_it_was_made_of(share: Sharing, make: Maker) -> None:
+    vakr = share.system()
+    before = make.item(name="before")
+    share.register(vakr, before, "v-1", status="pending")
+    switch = share.replace(before, name="sw-1")
+    stack = share.make_stack(switch, "sw-1")
+    for audience in (None, "vakr"):
+        found = share.bundle(audience)
+        (device,) = found["devices"]
+        assert (device["id"], device["form"]) == (stack["hid"], "stack")
+        assert device["replaces"] == [switch["hid"], before["hid"]]
+        assert ends(found) == {
+            switch["hid"]: ("replaced", stack["hid"]),
+            before["hid"]: ("replaced", switch["hid"]),
+        }
+        assert [(one["status"], one["id"]) for one in device["registrations"]] == [
+            ("pending", "v-1")
+        ]
+        assert found["device_groups"][0]["registrations"] == device["registrations"]
+    # The switch is replaced in its stack, and then leaves the team's hands: the stack is
+    # the device it was before, and still took the first switch's place.
+    share.replace(switch, asset_tag="A-NEW")
+    # Until it is moved it stands alone for everybody, as hirdir counts it, and no device
+    # is said to have replaced it meanwhile.
+    whole = {one["id"]: one for one in share.bundle()["devices"]}
+    assert set(whole) == {stack["hid"], switch["hid"]}
+    assert "replaces" not in whole[stack["hid"]]
+    assert whole[switch["hid"]]["replaces"] == [before["hid"]]
+    mine = share.bundle("vakr")
+    assert [one["id"] for one in mine["devices"]] == [stack["hid"]]
+    assert mine["devices"][0]["replaces"] == [switch["hid"], before["hid"]]
+    share.make.post(f"/items/{switch['hid']}/retire", {"row_version": share.version(switch)}, 200)
+    for audience in (None, "vakr"):
+        found = share.bundle(audience)
+        assert ends(found)[switch["hid"]] == ("replaced", stack["hid"])
+        assert found["devices"][0]["replaces"] == [switch["hid"], before["hid"]]
+
+
+def test_a_switch_that_joined_a_stack_is_merged_into_it(share: Sharing, make: Maker) -> None:
+    """For everybody as for a system: without a word it would only go missing, which ends
+    nothing for a reader."""
+    vakr = share.system()
+    switch, half, other, apart = (make.item(name=name) for name in ("sw-1", "a", "b", "c"))
+    master = make.item(name="master")
+    stack = make.stack("stack-1", [master])
+    cluster = make.group("pair", "cluster", [(half, "active")], managed_as="one")
+    split = make.group("split", "cluster", [(other, "active")], managed_as="members")
+    draft = make.stack("planned", [apart], record_status="draft")
+    share.register(vakr, switch, "v-1")
+    assert [one["name"] for one in share.bundle("vakr")["devices"]] == ["sw-1"]
+    make.add(stack, [{"item_hid": switch["hid"]}])
+    mine = share.bundle("vakr")
+    assert (mine["devices"], ends(mine)) == ([], {switch["hid"]: ("merged", stack["hid"])})
+    whole = share.bundle()
+    assert ends(whole) == {
+        master["hid"]: ("merged", stack["hid"]),
+        switch["hid"]: ("merged", stack["hid"]),
+        half["hid"]: ("merged", cluster["hid"]),
+    }
+    # It ended as it joined, and not when its record was changed last.
+    (joined,) = [one for one in make.members(stack) if one["item_hid"] == switch["hid"]]
+    at = {one["id"]: one["retired_at"] for one in whole["tombstones"]}
+    assert at[switch["hid"]] == joined["created_at"]
+    # A member of a cluster managed as its members, or of a draft stack, is a device.
+    assert {one["id"] for one in whole["devices"]} == {
+        one["hid"] for one in (stack, cluster, other, apart)
+    }
+    assert {split["hid"], draft["hid"]}.isdisjoint(one["id"] for one in whole["devices"])
+    # Out of the stack again, it is a device and has not ended.
+    member = make.get(f"/device-groups/{stack['hid']}/members")["items"][-1]
+    make.patch(
+        f"/device-groups/{stack['hid']}/members/{member['hid']}",
+        {"row_version": member["row_version"], "left_on": member["joined_on"]},
+    )
+    again = share.bundle()
+    assert switch["hid"] in {one["id"] for one in again["devices"]}
+    assert switch["hid"] not in ends(again)
+
+
+# --- what has ended --------------------------------------------------------------------
+
+
+def test_what_is_retired_or_out_of_hand_is_a_tombstone_dated_when_it_was(
+    share: Sharing, make: Maker, client: TestClient, admin: dict[str, str]
+) -> None:
+    site, room = place(make, "S2")
+    released = make.item(name="released", **PROD)
+    share.move(released, "Pending-Removal", disposition="Excess")
+    share.move(released, "Released")
+    gone = make.item(name="gone")
+    part = make.item(name="part", parent_item_hid=released["hid"])
+    stack = make.stack("stack-1", [])
+    domain = make.group("domain", "controller_domain", [])
+    circuit = share.circuit("c1", a_location_hid=room["hid"])
+    network = make.post("/circuit-groups", {"name": "MPLS", "kind": "network"})
+    links = make.post("/circuit-groups", {"name": "Links", "kind": "collection"})
+    operator = make.post("/operators", {"label": "NET1"})
+    when = {}
+    for path, one in (
+        ("items", gone),
+        ("items", part),
+        ("device-groups", stack),
+        ("device-groups", domain),
+        ("circuits", circuit),
+        ("circuit-groups", network),
+        ("circuit-groups", links),
+        ("locations", room),
+        ("sites", site),
+    ):
+        now = make.get(f"/{path}/{one['hid']}")
+        when[one["hid"]] = make.post(
+            f"/{path}/{one['hid']}/retire", {"row_version": now["row_version"]}, 200
+        )["updated_at"]
+    make.release(operator)
+    found = share.bundle()
+    assert found["devices"] == []
+    assert ends(found) == {
+        released["hid"]: ("retired", None),
+        gone["hid"]: ("retired", None),
+        stack["hid"]: ("retired", None),
+    }
+    assert set(ends(found, "device_group")) == {stack["hid"], domain["hid"]}
+    for entity, one in (
+        ("circuit", circuit),
+        ("carrier_network", network),
+        ("location", room),
+        ("site", site),
+        ("operator", operator),
+    ):
+        assert ends(found, entity) == {one["hid"]: ("retired", None)}, entity
+    # The day a switch was retired is not moved by a note written on it since.
+    at = {one["id"]: one["retired_at"] for one in found["tombstones"]}
+    make.patch(f"/items/{gone['hid']}", {"row_version": share.version(gone), "comments": "x"})
+    now = make.get(f"/sites/{site['hid']}")
+    make.patch(f"/sites/{site['hid']}", {"row_version": now["row_version"], "notes": "x"})
+    again = {one["id"]: one["retired_at"] for one in share.bundle()["tombstones"]}
+    assert at[gone["hid"]][:19] == when[gone["hid"]][:19]
+    assert again == at
+    # For one system: the places and the like, and no device that was never its own.
+    share.system()
+    mine = share.bundle("vakr")
+    assert (ends(mine), set(ends(mine, "site"))) == ({}, {site["hid"]})
+
+
+def test_what_an_admin_deleted_is_said_to_be(
+    share: Sharing, make: Maker, client: TestClient, admin: dict[str, str]
+) -> None:
+    vakr = share.system()
+    mine, other = make.item(name="mine"), make.item(name="other")
+    chassis = make.item(name="chassis")
+    part = make.item(name="part", parent_item_hid=chassis["hid"])
+    stack = make.stack("stack-1", [])
+    share.register(vakr, mine)
+    share.register(vakr, stack)
+    for path, hids in (
+        ("items", [mine["hid"], other["hid"], part["hid"]]),
+        ("device-groups", [stack["hid"]]),
+    ):
+        response = client.post(
+            f"{API}/{path}/delete", json={"hids": hids, "reason": "a mistake"}, headers=admin
+        )
+        assert response.status_code == 200, response.text
+    for audience, its in ((None, (mine, other, stack)), ("vakr", (mine, stack))):
+        found = share.bundle(audience)
+        assert ends(found) == {one["hid"]: ("deleted", None) for one in its}
+        assert ends(found, "device_group") == {stack["hid"]: ("deleted", None)}
+
+
+def test_a_registration_removed_as_a_mistake_ends_the_record_for_that_system(
+    share: Sharing, make: Maker
+) -> None:
+    vakr = share.system()
+    _, room = place(make, "S2")
+    switch = make.item(name="sw-1")
+    again = make.item(name="sw-2")
+    stack = make.stack("stack-1", [])
+    circuit = share.circuit("c1", (switch, "a"), a_location_hid=room["hid"])
+    for holder in (switch, again, stack):
+        make.delete(f"/registrations/{share.register(vakr, holder)}")
+    share.register(vakr, again)
+    found = share.bundle("vakr")
+    assert [one["name"] for one in found["devices"]] == ["sw-2"]
+    assert ends(found) == {
+        switch["hid"]: ("not_shared", None),
+        stack["hid"]: ("not_shared", None),
+    }
+    assert ends(found, "device_group") == {stack["hid"]: ("not_shared", None)}
+    assert ends(found, "circuit") == {circuit["hid"]: ("not_shared", None)}
+    # For everybody they are as they were.
+    assert ends(share.bundle()) == {}
+
+
+def test_a_circuit_that_left_a_registered_switch_is_not_shared_with_its_system(
+    share: Sharing, make: Maker
+) -> None:
+    vakr = share.system()
+    _, room = place(make, "S2")
+    switch, other, new = (make.item(name=name) for name in ("sw-1", "sw-2", "sw-3"))
+    share.register(vakr, switch)
+    moved = share.circuit("moved", a_location_hid=room["hid"])
+    link = share.connect(moved, switch, "a")
+    stays = share.circuit("stays", (switch, "a"), a_location_hid=room["hid"])
+    never = share.circuit("never", (other, "a"), a_location_hid=room["hid"])
+    make.delete(f"/circuits/{moved['hid']}/devices/{link}")
+    share.connect(moved, other, "a")
+    found = share.bundle("vakr")
+    assert [one["id"] for one in found["circuits"]] == [stays["hid"]]
+    assert ends(found, "circuit") == {moved["hid"]: ("not_shared", None)}
+    assert ends(share.bundle(), "circuit") == {}
+    # One that a replacement handed on to a switch that the system is not told of.
+    handed = make.item(name="handed on")
+    share.register(vakr, handed)
+    with_it = share.circuit("with it", (handed, "a"), a_location_hid=room["hid"])
+    share.replace(handed, by=new, keep=True)
+    now = ends(share.bundle("vakr"), "circuit")
+    assert now == {one["hid"]: ("not_shared", None) for one in (moved, with_it)}
+    assert never["hid"] not in now
+
+
+def test_a_site_that_lost_its_code_is_not_shared(share: Sharing, make: Maker) -> None:
+    site, _ = place(make, "S2")
+    make.site("never had one", make.region("East"))
+    make.patch(f"/sites/{site['hid']}", {"row_version": site["row_version"], "code": None})
+    assert ends(share.bundle(), "site") == {site["hid"]: ("not_shared", None)}
+
+
+# --- one reading -----------------------------------------------------------------------
+
+
+def test_a_bundle_is_read_as_of_one_moment(
+    share: Sharing, make: Maker, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A place retired and a switch made while a bundle goes out are in the next one."""
+    from hirdir.domain import nodes
+
+    monkeypatch.setattr(nodes, "PIECE", 1)
+    _, room = place(make, "S2")
+    items = [make.item(name=f"sw-{n}", location_hid=room["hid"]) for n in range(3)]
+    engine = make_engine(config.database_url)
+    written: Iterator[bytes] = bundles.stream(make_sessions(engine), None)
+    text = next(written) + next(written)
+    for item in items:
+        make.post(f"/items/{item['hid']}/retire", {"row_version": share.version(item)}, 200)
+    make.post(f"/locations/{room['hid']}/retire", {"row_version": room["row_version"]}, 200)
+    text += b"".join(written)
+    engine.dispose()
+    found = check(text, share.folder)
+    assert len(found["devices"]) == 3
+    assert (len(found["locations"]), found["tombstones"]) == (1, [])
+    assert share.bundle()["devices"] == []
+
+
+def test_a_bundle_is_for_anybody_who_is_signed_in_and_is_not_audited(
+    share: Sharing, client: TestClient, db: Session
+) -> None:
+    for path in ("", "/left-out"):
+        assert client.get(f"{API}/exports/netops{path}").status_code == 401
+    count = db.query(AuditEvent).count()
+    share.bundle()
+    db.expire_all()
+    assert db.query(AuditEvent).count() == count
+
+
+def test_a_contract_and_a_vendor_with_no_part_in_it_are_not_named(
+    share: Sharing, make: Maker
+) -> None:
+    make.vendor("Example Reseller")
+    person = make.contact("Kim Lee")
+    make.owner("Network Engineering")
+    item = make.item(name="sw-1", description="a secret of the shelf", est_value="18000.00")
+    text = share.get().text
+    for word in ("Example Reseller", "Kim Lee", "Network Engineering", "secret", "18000"):
+        assert word not in text
+    assert person["hid"] not in text
+    assert item["hid"] in text

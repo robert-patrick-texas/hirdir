@@ -24,7 +24,8 @@ cost, by carrier, site, region and group, for the present fiscal year, whole and
 narrowed to a region; the capacity report anew and kept, with none of the six weights of
 the settings and with all six set, and a Try; the item grid and the summary with the
 default and the minimum weight of an item set, against the same without; and the check
-of what is kept, with the four long reports kept.
+of what is kept, with the four long reports kept. And the bundle of 0.9.20, whole and
+for the one system of the fixture, read to its last byte.
 
 A request that is timed with settings set has them set by the fixture's Admin before
 its warm-ups, through `PUT /settings/{key}` as a person sets them, and returned to
@@ -160,6 +161,8 @@ ITEM_WEIGHTS = {key: WEIGHTS[key] for key in ("default_item_weight", "minimum_it
 TRIED = {"default_item_weight": "0.5", "minimum_circuit_weight": "0.25"}
 # The long reports that are kept, each for the view its page opens with (P-157).
 LONG_REPORTS = ("/reports/coverage", "/reports/renewals", "/renewals/alert", "/reports/capacity")
+# The external system of the fixture, with which a part of its devices are registered.
+SYSTEM = "watch"
 
 
 @dataclass(frozen=True)
@@ -293,6 +296,9 @@ def cases(picked: Picked) -> list[Case]:
             )
         ),
         *cases_of_0_8_0(picked),
+        # 0.9.20: the bundle for the other tools (P-352).
+        Case("GET /exports/netops, whole", f"{API}/exports/netops", {}),
+        Case("GET /exports/netops, for one system", f"{API}/exports/netops", {"audience": SYSTEM}),
     ]
 
 
@@ -476,9 +482,12 @@ def total_of(case: Case, answer: dict[str, Any]) -> Any:
     """Return what an answer counted: a page's total, or a section's; the totals of a
     report; the counts of the alert; the demand and supply of the capacity balance, and
     of a Try beside it; the parts of a circuit; what a group of circuits costs; or how
-    many kept answers a check checked and how many differed."""
+    many kept answers a check checked and how many differed; or how many devices, circuits
+    and tombstones a bundle holds."""
     if "section" in case.params:
         return answer["total"]
+    if "contract" in answer:
+        return {name: len(answer[name]) for name in ("devices", "circuits", "tombstones")}
     if "checked" in answer:
         return {"checked": answer["checked"], "differed": len(answer["differed"])}
     if "tried" in answer:

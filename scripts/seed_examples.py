@@ -39,6 +39,7 @@ from hirdir.domain import (
     contacts,
     contract_contacts,
     contracts,
+    external_ids,
     geography,
     groups,
     items,
@@ -70,6 +71,7 @@ VENDORS = (
     ("Canonical", [], "Ubuntu support"),
     ("Cisco", ["Cisco Systems"], None),
     ("Example Cloud", [], "A fictional provider of hosted services"),
+    ("Example Colocation", [], "A fictional data center that cross-connects circuits"),
     ("Example Local Exchange", [], "A fictional local exchange carrier"),
     ("Example Reseller", [], "A fictional reseller of hardware and support"),
     ("Example Software", [], "A fictional maker of network management software"),
@@ -79,6 +81,9 @@ VENDORS = (
     ("Northwind Fiber", [], "A fictional business partner that lends its dark fiber"),
     ("Palo Alto Networks", ["PAN"], None),
 )
+# The enterprise numbers of two of them, by which a tool tells whose an SNMP identifier is
+# (P-337): Cisco's, and the number kept for examples in documents (RFC 5612).
+ENTERPRISE_NUMBERS = {"Cisco": 9, "Example Software": 32473}
 
 # vendor, PID, model name, kind, type, function, value, weight, cost, LDoS, and the rest
 ENTRIES: tuple[tuple[Any, ...], ...] = (
@@ -93,11 +98,13 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "1",
         "1450",
         "2034-04-30",
-        # Every item of the model reaches its data sheet.
+        # Every item of the model reaches its data sheet, and a file or a device that gives
+        # its PID with the licence it came with finds it (P-337).
         {
+            "pid_aliases": ["C9300-48P-A", "C9300-48P-E"],
             "links": [
                 {"url": "https://www.example.com/catalyst-9300/datasheet.pdf", "text": "Data sheet"}
-            ]
+            ],
         },
     ),
     (
@@ -260,7 +267,8 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "2",
         "12000",
         None,
-        {},
+        # What its SNMP agent answers with, beneath the number of its maker.
+        {"sys_object_ids": ["1.3.6.1.4.1.32473.1.1"]},
     ),
     (
         "Example Cloud",
@@ -347,8 +355,30 @@ GROUPS: tuple[tuple[str, str, dict[str, Any], tuple[tuple[Any, ...], ...]], ...]
     (
         "site2-sw-floor",
         "stack",
-        # Meant to have three members: it is one short since the third was taken out.
-        {"hostname": "site2-sw-floor", "fqdn": f"site2-sw-floor.{DOMAIN}", "expected_members": 3},
+        # Meant to have three members: it is one short since the third was taken out. The
+        # monitoring tool sees another switch in its place, which nobody has recorded.
+        {
+            "hostname": "site2-sw-floor",
+            "fqdn": f"site2-sw-floor.{DOMAIN}",
+            "expected_members": 3,
+            # Made of the first switch, which stood alone.
+            "made_of": "site2-sw-floor-01",
+            "observed_members": [
+                {
+                    "position": position,
+                    "serial_number": serial,
+                    "vendor": "Cisco",
+                    "pid": "C9200L-48P-4G",
+                    "role": role,
+                }
+                for position, serial, role in (
+                    (1, "JAE0000X001", "master"),
+                    (2, "JAE0000X002", "member"),
+                    (3, "JAE0000X903", "member"),
+                )
+            ],
+            "members_observed_at": SEEN,
+        },
         (
             ("site2-sw-floor-01", "master", 1, "2021-06-14", None),
             ("site2-sw-floor-02", "member", 2, "2021-06-14", None),
@@ -455,6 +485,14 @@ DOING: tuple[tuple[str, str | None, str | None], ...] = (
     ("LQ0000X001", "good", "present"),
 )
 
+# The hardware the monitoring tool saw of some items: vendor, PID and serial number. The
+# second is not the switch on record: somebody swapped it and told nobody, so the item is
+# to be looked at.
+SEEN_HARDWARE: tuple[tuple[str, str, str, str], ...] = (
+    ("site2-sw-access-01", "Cisco", "C9300-48P", "FCW0000X001"),
+    ("site2-sw-access-06", "Cisco", "C9300-48P", "FCW0000X906"),
+)
+
 OWNERS = (
     ("Network Engineering", "Infrastructure Operations", False, None),
     ("Security Operations", "Infrastructure Operations", False, None),
@@ -530,6 +568,8 @@ SITES: tuple[tuple[str, str, str, dict[str, Any]], ...] = (
             "ship_instructions": "Dock B, weekdays 08:00 to 15:00",
             "latitude": Decimal("40.000000"),
             "longitude": Decimal("-89.000000"),
+            # The other sites have the application's.
+            "time_zone": "America/Chicago",
             "links": [{"url": "https://intranet.example.net/sites/site-2", "text": "Site page"}],
             "tags": ["critical"],
         },
@@ -694,6 +734,33 @@ REGISTRATIONS = (
     ("Config Vault", "site2-rtr-wan-01", "site2-rtr-wan-01", "registered", False),
     ("Config Vault", "site2-fw-edge-01", None, "pending", False),
     ("NetWatch", "site2-sw-floor-03", "node-0977", "removed", False),
+)
+# The other systems that nothing is registered with (P-341): one that is named and no
+# more, one that has an ID of its own for a building, and the portal of a carrier, which
+# shows on that carrier's circuits. The vendor, where it is one's, is named.
+LINKED_SYSTEMS: tuple[dict[str, Any], ...] = (
+    {"name": "Team Wiki", "url": f"https://wiki.{DOMAIN}"},
+    {
+        "name": "Building Desk",
+        "integration": "linked",
+        "shows_on": ["sites", "locations"],
+        "url": f"https://building.{DOMAIN}",
+        "link_template": f"https://building.{DOMAIN}/detail/{{external_id}}",
+    },
+    {
+        "name": "Example Telecom Portal",
+        "short_name": "telecom-portal",
+        "integration": "linked",
+        "shows_on": ["circuits", "circuit_groups", "vendors"],
+        "vendor": "Example Telecom",
+        "link_template": "https://portal.example.com/circuits/{carrier_circuit_id}",
+    },
+)
+# The ID the second of them has for a place: a site by its name, a location by its path.
+PLACE_IDS = (
+    ("site", "Site-2", "B-1042"),
+    ("location", "Americas > Central > Site-2 > Building 1", "B-1042-1"),
+    ("site", "Site-1", "B-1007"),
 )
 # The support agreements with vendors. The telephone numbers are from the range kept
 # for fiction, and the addresses are in a domain kept for examples.
@@ -884,9 +951,9 @@ REPLACED = ("site2-sw-floor-03", "site2-sw-access-07", "refresh", "CHG0031877", 
 
 ROOM_102 = "Americas > Central > Site-2 > Building 1 > Floor 1 > Room 102"
 COMMS_ROOM = "Americas > East > Site-1 > Comms Room"
-# The circuits (P-145 to P-153): name and fields, its other carriers (vendor, part,
-# number), its cost lines (description, monthly cost, and the rest), and its devices
-# (an item's hostname or a group's name, and the side).
+# The circuits (P-145 to P-153): name and fields, its segments (carrier, role, side and
+# ID, P-347), its cost lines (description, monthly cost, and the rest), and its devices
+# (an item's hostname or a group's name, the side, and the interface, P-330).
 CIRCUITS: tuple[tuple[Any, ...], ...] = (
     (
         # Its far end is in the carrier's network, and has no location.
@@ -915,10 +982,11 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             # A credit for the first months, which has ended.
             ("Promotional credit", "-50.00", {"ends_on": "2025-12-31"}),
         ),
-        (("site2-fw-edge", "a"),),
+        (("site2-fw-edge", "a", "ethernet1/1"),),
     ),
     (
-        # Between two buildings, with the local exchange carrier's part and number.
+        # Between two sites: one local carrier has the last mile at each end, each with its
+        # ID, and a cross-connect brings the circuit to the Z side.
         "Site-1 to Site-2",
         {
             "circuit_type": "point_to_point",
@@ -931,12 +999,16 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             "a_activated_on": "2024-11-01",
             "owner": "Network Engineering",
         },
-        (("Example Local Exchange", "local_exchange", "LEC-778-0001"),),
+        (
+            ("Example Local Exchange", "last_mile", "a", "LEC-778-0001"),
+            ("Example Local Exchange", "last_mile", "z", "LEC-778-0002"),
+            ("Example Colocation", "cross_connect", "z", "XC-2041"),
+        ),
         (
             ("Port", "400.00", {}),
             ("Local loop", "120.00", {"vendor": "Example Local Exchange"}),
         ),
-        (("site2-rtr-wan-01", "z"),),
+        (("site2-rtr-wan-01", "z", "GigabitEthernet0/0/1"),),
     ),
     (
         # Lent by a business partner: an enterprise circuit ID, and no carrier's ID.
@@ -957,7 +1029,7 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
         },
         (),
         (("Fiber lease", "300.00", {"starts_on": "2026-01-01"}),),
-        (("site2-rtr-wan-02", "a"),),
+        (("site2-rtr-wan-02", "a", "Gi0/0/2"),),
     ),
     (
         # Into the carrier's private network, a circuit group of the kind network, named
@@ -1287,7 +1359,14 @@ def build(db: Session) -> None:
     vendors = {}
     for name, aliases, notes in VENDORS:
         vendors[name] = catalog.create_vendor(
-            db, SEED, {"name": name, "aliases": aliases, "notes": notes}
+            db,
+            SEED,
+            {
+                "name": name,
+                "aliases": aliases,
+                "enterprise_number": ENTERPRISE_NUMBERS.get(name),
+                "notes": notes,
+            },
         )
     entries: dict[tuple[str, str], Any] = {}
     for vendor, pid, model, kind, type_, function, value, weight, cost, ldos, more in ENTRIES:
@@ -1410,7 +1489,9 @@ def build(db: Session) -> None:
         for name in members:
             owners.add_member(db, SEED, its_owners[label].hid, {"contact_hid": people[name].hid})
     its_systems = {
-        name: systems.create_system(db, SEED, {"name": name, "kind": kind, "url": url})
+        name: systems.create_system(
+            db, SEED, {"name": name, "kind": kind, "integration": "registered", "url": url}
+        )
         for name, kind, url in EXTERNAL_SYSTEMS
     }
     its_agreements = {}
@@ -1504,6 +1585,7 @@ def build(db: Session) -> None:
         if "seen_master" in fields:
             fields["observed_master_hid"] = item(fields.pop("seen_master")).hid
             fields["master_observed_at"] = SEEN
+        made_of = item(fields.pop("made_of")) if "made_of" in fields else None
         where = _placed({"hostname": name}) if type_ != "controller_domain" else None
         if where is not None:
             fields["location_hid"] = places[where].hid
@@ -1519,13 +1601,22 @@ def build(db: Session) -> None:
             }
             for hostname, role, position, joined, left in members
         ]
-        made[name] = groups.create_group(db, SEED, fields)
+        made[name] = groups.create_group(db, SEED, fields, made_of)
     for known_as, condition, observed in DOING:
         one = item(known_as)
         doing: dict[str, Any] = {"condition": condition}
         if observed is not None:
             doing.update(observed_status=observed, observed_at=SEEN)
         items.update_item(db, SEED, one.hid, one.row_version, doing)
+    for known_as, vendor, pid, serial in SEEN_HARDWARE:
+        one = item(known_as)
+        hardware = {
+            "observed_vendor": vendor,
+            "observed_pid": pid,
+            "observed_serial_number": serial,
+            "hardware_observed_at": SEEN,
+        }
+        items.update_item(db, SEED, one.hid, one.row_version, hardware)
     networks = {
         label: addresses.create_network(db, SEED, {"label": label, "kind": kind})
         for label, kind in NETWORKS
@@ -1615,7 +1706,7 @@ def build(db: Session) -> None:
             },
         )
     its_circuits = {}
-    for name, given, carriers, lines, devices in CIRCUITS:
+    for name, given, segments, lines, devices in CIRCUITS:
         fields = dict(given)
         for day in circuit_records.DATES:
             if day in fields:
@@ -1632,12 +1723,17 @@ def build(db: Session) -> None:
         fields["owner_hid"] = its_owners[fields.pop("owner")].hid
         circuit = circuit_records.create_circuit(db, SEED, {"name": name, **fields})
         its_circuits[name] = circuit
-        for vendor, role, number in carriers:
+        for vendor, role, side, its_id in segments:
             circuit_records.add_carrier(
                 db,
                 SEED,
                 circuit.hid,
-                {"vendor_hid": vendors[vendor].hid, "role": role, "carrier_circuit_id": number},
+                {
+                    "vendor_hid": vendors[vendor].hid,
+                    "role": role,
+                    "side": side,
+                    "carrier_circuit_id": its_id,
+                },
             )
         for description, cost, more in lines:
             line = _dated(more)
@@ -1656,10 +1752,10 @@ def build(db: Session) -> None:
             SEED,
             circuit.hid,
             [
-                {"group_hid": made[holder].hid, "side": side}
+                {"group_hid": made[holder].hid, "side": side, "interface": interface}
                 if holder in made
-                else {"item_hid": item(holder).hid, "side": side}
-                for holder, side in devices
+                else {"item_hid": item(holder).hid, "side": side, "interface": interface}
+                for holder, side, interface in devices
             ],
         )
     for name, side, role, person in CIRCUIT_CONTACTS:
@@ -1674,6 +1770,23 @@ def build(db: Session) -> None:
             circuit_groups.add_members(
                 db, SEED, its_groups[name].hid, [its_circuits[one].hid for one in members]
             )
+    # The other external systems, and the IDs of places in them (P-341).
+    for given in LINKED_SYSTEMS:
+        fields = dict(given)
+        if "vendor" in fields:
+            fields["vendor_hid"] = vendors[fields.pop("vendor")].hid
+        its_systems[fields["name"]] = systems.create_system(db, SEED, fields)
+    for level, named, external_id in PLACE_IDS:
+        external_ids.create(
+            db,
+            SEED,
+            {
+                "system_hid": its_systems["Building Desk"].hid,
+                "record_type": level,
+                "record_hid": (sites if level == "site" else places)[named].hid,
+                "external_id": external_id,
+            },
+        )
     db.flush()
 
 

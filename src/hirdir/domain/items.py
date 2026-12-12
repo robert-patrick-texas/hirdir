@@ -38,12 +38,13 @@ from hirdir.domain import (
     hosting,
     lifecycle,
     not_renewed,
+    observed,
     records,
     settings,
     tags,
 )
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord
 from hirdir.domain.lifecycle import UNSET
 
 RECORD_TYPE = "item"
@@ -60,6 +61,8 @@ FIELDS = (
     "condition",
     "observed_status",
     "observed_at",
+    # The hardware a tool saw, beside what the record says (P-336).
+    *observed.FIELDS,
     "owner_hid",
     "location_hid",
     "planned_location_hid",
@@ -282,7 +285,7 @@ def the_one(db: Session, text: str, field: str) -> Item:
     """Return the one item known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise Invalid("there is no such item", {field: f"there is no item {text}"})
+        raise NoSuchRecord("there is no such item", {field: f"there is no item {text}"})
     if len(found) > 1:
         raise Invalid(
             f"more than one item answers to {text}",
@@ -504,6 +507,7 @@ def _checked(
             else None
         )
     values.update(health.observation(fields, item, settings.time_zone(db), looked_again))
+    values.update(observed.hardware(fields, item, settings.time_zone(db), looked_again))
     if "quantity" in fields:
         quantity = 1 if fields["quantity"] is None else fields["quantity"]
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
@@ -878,11 +882,17 @@ def create_item(db: Session, context: AuditContext, fields: dict[str, Any]) -> I
 
 
 def update_item(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    reported: bool = False,
 ) -> Item:
     """Change an item. A value overrides, and None returns a field to blank or inheriting.
 
-    The lifecycle state is not changed here: see `transition`.
+    The lifecycle state is not changed here: see `transition`. `reported` says that an
+    external system reports it, as `records.apply` takes it.
     """
     item = get_item(db, hid)
     has_tags = "tags" in fields
@@ -904,7 +914,9 @@ def update_item(
     # An item brought back says what it is known by on a network again (P-310).
     back = addresses.standing_still(db, item, values, "item_hid")
     on_line = item.purchase_line_hid
-    records.apply(db, context, RECORD_TYPE, item, row_version, values, tag_change + back)
+    records.apply(
+        db, context, RECORD_TYPE, item, row_version, values, tag_change + back, reported=reported
+    )
     if item.purchase_line_hid != on_line:
         _settle_line(db, context, item.purchase_line_hid)
     return item

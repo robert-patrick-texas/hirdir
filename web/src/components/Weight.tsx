@@ -59,7 +59,7 @@ export function WeightInForce({ weight, kind }: { weight: EffectiveWeight; kind:
 interface Weighed {
   support_weight: string | null;
   /** A site's weight in force: a region and a location count their own alone. */
-  effective?: { support_weight: EffectiveWeight };
+  effective?: { support_weight?: EffectiveWeight; time_zone?: unknown };
 }
 
 /**

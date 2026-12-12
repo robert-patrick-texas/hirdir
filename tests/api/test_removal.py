@@ -171,15 +171,18 @@ def test_an_admin_deletes_items_a_wrong_file_made_with_what_belongs_to_them_alon
         f"/items/{one['hid']}", {"row_version": one["row_version"], "tags": ["wrong-file"]}
     )
     address = make.address(one, "192.0.2.10", is_primary=True)
+    # Registered before it joined the stack, which has the system's box from then on.
+    watch = make.post(
+        "/external-systems", {"name": "NetWatch", "kind": "monitoring", "integration": "registered"}
+    )
+    known = make.post(
+        "/registrations",
+        {"system_hid": watch["hid"], "item_hid": one["hid"], "external_id": "node-1"},
+    )
     stack = make.stack("site9-stack-wrong", [one, two])
     make.patch(
         f"/device-groups/{stack['hid']}",
         {"row_version": stack["row_version"], "observed_master_hid": one["hid"]},
-    )
-    watch = make.post("/external-systems", {"name": "NetWatch", "kind": "monitoring"})
-    known = make.post(
-        "/registrations",
-        {"system_hid": watch["hid"], "item_hid": one["hid"], "external_id": "node-1"},
     )
     hids = [one["hid"], two["hid"]]
 

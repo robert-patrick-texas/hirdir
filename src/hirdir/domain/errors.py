@@ -78,6 +78,11 @@ class Invalid(DomainError):
         self.fields = fields or {}
 
 
+class NoSuchRecord(Invalid):
+    """The input names a record that is not there. Two that answer to one name are no
+    such error: a file in the mode `update` tells the two apart (P-334)."""
+
+
 class NotAllowed(DomainError):
     """The caller's role does not permit this."""
 

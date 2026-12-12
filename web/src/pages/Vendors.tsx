@@ -46,6 +46,16 @@ const COLUMNS: GridColumn<Vendor>[] = [
     value: (vendor) => vendor.aliases.join(", "),
     width: 280,
   },
+  {
+    // 0.9.20: what the SNMP identifiers of its models begin with (P-337).
+    id: "enterprise_number",
+    header: "Enterprise number",
+    kind: "integer",
+    value: (vendor) => vendor.enterprise_number?.toString(),
+    numeric: true,
+    hide: true,
+    width: 160,
+  },
   { id: "notes", header: "Notes", kind: "text", value: (vendor) => vendor.notes, width: 360 },
   {
     // An import that had to create a vendor leaves it unreviewed, for somebody to look at.
@@ -80,6 +90,13 @@ const SPECS: FieldSpec[] = [
     label: "Also known as",
     kind: "lines",
     hint: "Other spellings accepted on import, one to a line",
+  },
+  // 0.9.20: so that a tool knows whose device answers it (P-337).
+  {
+    name: "enterprise_number",
+    label: "Enterprise number",
+    kind: "integer",
+    hint: "Its IANA Private Enterprise Number: 9 for Cisco. No two vendors have the same one.",
   },
   { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
   { name: "review_status", label: "Review status", kind: "choice", options: REVIEW_STATUSES },
@@ -176,6 +193,10 @@ export function VendorDetail() {
             <dd>{record.name}</dd>
             <dt>Also known as</dt>
             <dd>{record.aliases.join(", ") || <span className="muted">—</span>}</dd>
+            <dt>Enterprise number</dt>
+            <dd data-testid="enterprise-number">
+              {record.enterprise_number ?? <span className="muted">—</span>}
+            </dd>
             <dt>Notes</dt>
             <dd>{record.notes || <span className="muted">—</span>}</dd>
             <dt>Review status</dt>
@@ -203,7 +224,7 @@ export function VendorDetail() {
           <section aria-labelledby="vendor-circuits">
             <h2 id="vendor-circuits">Circuits</h2>
             <p className="hint">
-              The circuits {record.name} is a carrier of, as the primary carrier or another.
+              The circuits {record.name} is a carrier of, as the primary carrier or of a segment.
             </p>
             <CircuitsGrid
               id="vendor-circuits"

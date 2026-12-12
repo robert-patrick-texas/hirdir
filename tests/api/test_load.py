@@ -117,6 +117,7 @@ def test_no_route_is_left_as_what_nobody_decided() -> None:
     gets = {route.path for route in routes if "GET" in busy.methods_of(route)}
     assert posts >= busy.LONG_POSTS
     assert posts >= busy.READ_POSTS
+    assert gets >= busy.LONG_GETS
     assert busy.LONG_POSTS.isdisjoint(busy.READ_POSTS)
     assert gets >= busy.AUDITED_READS
     assert gets >= busy.APART_ROUTES
@@ -156,6 +157,9 @@ def test_what_each_route_is_by_what_it_declares() -> None:
         ("POST", "/reports/capacity/try"),
         ("POST", "/exports"),
         ("POST", "/exports/all"),
+        # The bundle for other tools, and what it leaves out, which is found by writing it.
+        ("GET", "/exports/netops"),
+        ("GET", "/exports/netops/left-out"),
         ("POST", "/users/export"),
         ("POST", "/imports/preview"),
         ("POST", "/items/bulk-update"),

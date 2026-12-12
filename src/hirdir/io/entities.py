@@ -40,6 +40,7 @@ from hirdir.db.models import (
     Country,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     ItemReplacement,
@@ -71,16 +72,19 @@ from hirdir.domain import (
     contracts,
     countries,
     descent,
+    external_ids,
     geography,
     groups,
     health,
     held,
     hosting,
     inheritance,
+    interfaces,
     items,
     lifecycle,
     moves,
     not_renewed,
+    observed,
     operators,
     owners,
     purchases,
@@ -92,7 +96,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import DomainError, Invalid
+from hirdir.domain.errors import DomainError, Invalid, NoSuchRecord
 from hirdir.domain.lifecycle import UNSET
 from hirdir.io import fields
 from hirdir.io.columns import Column
@@ -140,6 +144,9 @@ SITE_WEIGHT = Column("support_weight", "number", inherits=True)
 
 # --- end of the support weight of a place ---
 
+# The time zone of a site: blank, it has the application's (P-339).
+TIME_ZONE = Column("time_zone", limit=64, inherits=True)
+
 
 def _sources(columns: tuple[Column, ...]) -> tuple[Column, ...]:
     return tuple(
@@ -181,6 +188,9 @@ class Run:
         self.context = context
         self.role = role
         self.mode = mode
+        # A file in the mode `update` changes only what is there (P-334). A bulk edit holds
+        # the same word, and is held to its own rules.
+        self.only_there = mode == "update" and context.via == "import"
         # The row that already named each record, by the record's HID.
         self.seen: dict[str, int] = {}
         # The records the rows of this file made, of those it names: a row whose HID no
@@ -216,8 +226,9 @@ class Run:
         # account asked for (`hirdir admin load-examples`). None, as the worker of the
         # server has it, asks for the role of whoever asked, batch by batch.
         self.given_role: Role | None = None
-        # The external system a file of items was read from, whose identifier of each
-        # row, `external_id`, finds its item first (P-248). None for any other file.
+        # The external system a file of items or of device groups was read from, whose
+        # identifier of each row, `external_id`, finds its record first (P-248, P-333).
+        # None for any other file.
         self.system_hid: str | None = None
         # While the order of the rows is worked out, which writes nothing: the items that
         # have a serial number a row gives, read together, by their model and the key of
@@ -315,8 +326,9 @@ class Run:
         self.stubs.discard(hid)
         self._undo.append(lambda: self.stubs.add(hid))
 
-    def vendor(self, text: str, create: bool = False) -> Vendor | None:
-        """Return the vendor a row names, by HID, name or alias. With create, make it."""
+    def vendor(self, text: str, create: bool = False, field: str = "vendor") -> Vendor | None:
+        """Return the vendor a row names, by HID, name or alias. With create, make it, but
+        in a file that changes only what is there, which is refused at `field` (P-334)."""
         if ids.is_hid(text):
             vendor = self.db.get(Vendor, text)
             if vendor is not None:
@@ -334,6 +346,8 @@ class Run:
             return self._get(Vendor, known)
         if not create:
             return None
+        if self.only_there:
+            raise Invalid("there is no such vendor", {field: f"there is no vendor {text}"})
         with ids.withheld():
             vendor = catalog.create_vendor(
                 self.db, self.context, {"name": text, "review_status": MADE_BY_A_FILE}
@@ -342,25 +356,31 @@ class Run:
         self._stub(vendor.hid, f"creates the vendor {vendor.name}, to be reviewed")
         return vendor
 
-    def entry(self, vendor_text: str, pid: str, create: bool = False) -> CatalogEntry | None:
-        """Return the catalog entry a row names by vendor and PID. With create, make it."""
-        vendor = self.vendor(vendor_text, create)
+    def entry(
+        self, vendor_text: str, pid: str, create: bool = False, field: str = "pid"
+    ) -> CatalogEntry | None:
+        """Return the catalog entry a row names by vendor and PID, or by an alias of its
+        PID. With create, make it, as `vendor` does."""
+        vendor = self.vendor(vendor_text, create, field.replace("pid", "vendor"))
         if vendor is None:
             return None
         key = (vendor.hid, records.key(pid))
         known = self._entries.get(key)
         if known is None:
-            known = self.db.scalar(
-                select(CatalogEntry.hid).where(
-                    CatalogEntry.vendor_hid == vendor.hid, CatalogEntry.pid_key == key[1]
-                )
-            )
-            if known is not None:
+            # By its PID, and only where no model has that, by another spelling (P-337).
+            found = catalog.models_named(self.db, pid, vendor.hid)
+            if found:
+                known = found[0].hid
                 self._learn(self._entries, key, known)
         if known is not None:
             return self._get(CatalogEntry, known)
         if not create:
             return None
+        if self.only_there:
+            raise Invalid(
+                "there is no such model",
+                {field: f"there is no model {pid} of {vendor.name} in the catalog"},
+            )
         with ids.withheld():
             entry = catalog.create_entry(
                 self.db,
@@ -384,7 +404,7 @@ class Run:
         if known is None:
             known = self.db.scalar(select(Owner.hid).where(Owner.label_key == key))
             if known is None:
-                raise Invalid("there is no such owner", {"owner": f"there is no owner {text}"})
+                raise NoSuchRecord("there is no such owner", {"owner": f"there is no owner {text}"})
             self._learn(self._owners, key, known)
         return self._get(Owner, known)
 
@@ -429,18 +449,20 @@ class Run:
         use one number, the vendor the row names says which."""
         maker = self.vendor(vendor) if vendor else None
         if vendor and maker is None:
-            raise Invalid("there is no such vendor", {"vendor": f"there is no vendor {vendor}"})
+            raise NoSuchRecord(
+                "there is no such vendor", {"vendor": f"there is no vendor {vendor}"}
+            )
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
-        """Return the external system a row names, by its HID or its name."""
+        """Return the external system a row names, by its HID, its name or its short name."""
         return systems.the_one(self.db, text, field)
 
     def network(self, text: str, field: str = "network") -> Network:
         """Return the network a row names, by HID or label. A network is never made here."""
         found = addresses.find_network(self.db, text)
         if found is None:
-            raise Invalid("there is no such network", {field: f"there is no network {text}"})
+            raise NoSuchRecord("there is no such network", {field: f"there is no network {text}"})
         return found
 
     def group(self, text: str, field: str = "group") -> DeviceGroup:
@@ -448,7 +470,9 @@ class Run:
         found = self.db.get(DeviceGroup, text) if ids.is_hid(text) else None
         found = found or groups.find_group(self.db, text)
         if found is None:
-            raise Invalid("there is no such group", {field: f"there is no device group {text}"})
+            raise NoSuchRecord(
+                "there is no such group", {field: f"there is no device group {text}"}
+            )
         return found
 
 
@@ -615,6 +639,14 @@ MANAGEMENT = (
     Column("mgmt_network", limit=100, listed=False),
 )
 OBSERVATION = (Column("observed_status", limit=12), Column("observed_at", "timestamp"))
+# The hardware a tool saw of an item, and what it saw of the members of a stack (P-336).
+HARDWARE = (
+    Column("observed_vendor"),
+    Column("observed_pid", limit=100),
+    Column("observed_serial_number", limit=100),
+    Column(observed.HARDWARE_AT, "timestamp"),
+)
+MEMBERS_SEEN = (Column(observed.MEMBERS, "members"), Column(observed.MEMBERS_AT, "timestamp"))
 
 
 def _status(values: Mapping[str, Any], record: Any) -> dict[str, Any]:
@@ -686,6 +718,9 @@ class Entity:
     # still told as changed where a row changes it: the status of an item's registration
     # with the system a file was read from (P-248).
     told: ClassVar[tuple[str, ...]] = ()
+    # What the rows of a bulk edit alone may hold beside the columns: no file has it, and
+    # no export writes it (P-349).
+    in_bulk: ClassVar[Mapping[str, Column]] = {}
     # A row whose HID no record of the table has is matched by its key where a record has
     # it, and makes its record with the HID only where none has: a list that every
     # inventory starts with, each with HIDs of its own, so that a file of another
@@ -795,6 +830,93 @@ def _kept(record: Any) -> dict[str, Any]:
         "created_at": record.created_at,
         "updated_at": record.updated_at,
     }
+
+
+class Reported(Entity):
+    """A record that a file of what a tool reports may hold: an item, or a device group
+    (P-248, P-333)."""
+
+    # The field of a registration that names the record.
+    holder: ClassVar[str]
+    # So that a row that brings a registration back, or makes one, says so.
+    told = ("registration",)
+
+    def _find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
+        """Match a row to a record by what any file of the entity names it by."""
+        raise NotImplementedError
+
+    def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
+        """Match a row to a record. The first rule that applies decides.
+
+        A row of a file read from an external system that gives `external_id` is first
+        the record registered with that system under it, whatever it is called now
+        (P-248); one whose registration is `removed` is found so only where no other has
+        the identifier (P-349). Otherwise the order is on the data model page under
+        "Identity and matching". A record found so that the system knows under another
+        identifier, and an identifier two records have, are errors on the row, never a
+        guess.
+        """
+        given = values.get("external_id")
+        if run.system_hid is None or not given:
+            return self._find(run, values)
+        registered = systems.registered_as(run.db, run.system_hid, self.holder, given)
+        if len(registered) > 1:
+            what = systems.HOLDERS[self.holder][1]
+            raise Invalid(
+                f"more than one {what} is registered as {given}",
+                {"external_id": f"more than one {what} is registered with the system under this"},
+            )
+        if registered:
+            record = run.db.get_one(self.model, getattr(registered[0], self.holder))
+            # A retired record is not changed by what a tool reports (P-248).
+            systems.refuse_retired(record, given)
+            return record
+        found = self._find(run, values)
+        if found is not None:
+            known = systems.find_registration(run.db, run.system_hid, self.holder, found.hid)
+            systems.refuse_known_otherwise(known, self.holder, given)
+        return found
+
+    def _registered(self, run: Run, record: Any, values: Mapping[str, Any]) -> None:
+        """Say that the file's system reports the record now, under the row's identifier:
+        its registration, made where it has none, is `registered` and confirmed at this
+        moment (P-248). One that is `removed` stays so, and the row says it (P-349). A row
+        with no identifier registers nothing."""
+        given = values.get("external_id")
+        if run.system_hid is not None and given:
+            stays = systems.reported(
+                run.db, run.context, run.system_hid, self.holder, record.hid, given
+            )
+            if stays is not None:
+                run.notes.append(stays)
+
+    @staticmethod
+    def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
+        """Return what a row gives its record, in a file read from a system without what
+        was seen before what is on record, which the row's notes say (P-350)."""
+        if run.system_hid is None:
+            return given
+        left, notes = health.without_older(given, record, settings.time_zone(run.db))
+        run.notes.extend(notes)
+        return left
+
+    def _with_registrations(
+        self, run: Run, found: Sequence[Any], rows: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Return what was read of the records with what the file's system knows of each."""
+        if run.system_hid is not None:
+            hids = [record.hid for record in found]
+            known = systems.of_system(run.db, run.system_hid, self.holder, hids)
+            for record, row in zip(found, rows, strict=True):
+                registration = known.get(record.hid)
+                row["external_id"] = registration.external_id if registration else None
+                row["registration"] = registration.status if registration else None
+        return rows
+
+
+# The identifier of a record in the system the file was read from (P-248): read only with
+# that system, and written by an export only where asked for by name.
+EXTERNAL_ID = Column("external_id", limit=200, listed=False)
 
 
 class Countries(Entity):
@@ -938,6 +1060,7 @@ class Vendors(Entity):
         HID,
         Column("name"),
         Column("aliases", "list"),
+        Column("enterprise_number", "integer"),
         Column("notes", limit=LONG),
         REVIEW,
         *BOOKKEEPING,
@@ -951,7 +1074,9 @@ class Vendors(Entity):
         return values.get("name") or (record.name if record is not None else "")
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("name", "aliases", "notes", "review_status"))
+        given = _plain_fields(
+            values, ("name", "aliases", "enterprise_number", "notes", "review_status")
+        )
         if given.get("aliases", _MISSING) is None:
             given["aliases"] = []
         run.renamed()
@@ -969,6 +1094,7 @@ class Vendors(Entity):
                 **_kept(vendor),
                 "name": vendor.name,
                 "aliases": list(vendor.aliases),
+                "enterprise_number": vendor.enterprise_number,
                 "notes": vendor.notes,
                 "review_status": vendor.review_status,
             }
@@ -1201,13 +1327,14 @@ class Sites(_Places):
         SAME_AS_ADDRESS,
         OPERATOR,
         *COORDINATES,
+        TIME_ZONE,
         SITE_WEIGHT,
         LINKS,
         NOTES,
         STATUS,
         TAGS,
         PATH,
-        *_sources((SITE_WEIGHT,)),
+        *_sources((TIME_ZONE, SITE_WEIGHT)),
         *BOOKKEEPING,
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -1246,7 +1373,17 @@ class Sites(_Places):
         self._operator(run, values, given)
         if "support_weight" in values and not self._in_force(run, record, values):
             given["support_weight"] = values["support_weight"]
+        if "time_zone" in values and not self._same_zone(run, record, values["time_zone"]):
+            given["time_zone"] = values["time_zone"]
         return self._store(run, record, given)
+
+    @staticmethod
+    def _same_zone(run: Run, record: Any | None, name: str | None) -> bool:
+        """Say whether a row holds the very time zone a site with none of its own has in
+        force, the application's, and so says nothing new of it (D-65)."""
+        if name is None or (record is not None and record.time_zone is not None):
+            return False
+        return records.key(name) == records.key(settings.time_zone(run.db))
 
     @staticmethod
     def _in_force(run: Run, record: Any | None, values: Mapping[str, Any]) -> bool:
@@ -1270,9 +1407,11 @@ class Sites(_Places):
         labels = tags.labels_of(db, self.record_type, [site.hid for site in found])
         marks = self._labels(db, found)
         figures = weights.in_force(db)
+        setting = settings.time_zone(db)
         rows = []
         for site in found:
             weight = weights.of_site(site, figures)
+            zone = geography.zone_in_force(site, setting)
             rows.append(
                 {
                     **self._row(site, labels, atlas.site_path(site.hid)),
@@ -1281,6 +1420,9 @@ class Sites(_Places):
                     # Its own, or with values in force the one it counts at (P-155).
                     "support_weight": site.support_weight if own else weight.value,
                     "support_weight_source": weight.source,
+                    # Its own, or with values in force the one it has (P-339).
+                    "time_zone": site.time_zone if own else zone.value,
+                    "time_zone_source": zone.source,
                 }
             )
         return rows
@@ -1359,7 +1501,7 @@ class Locations(_Places):
                 # same words from the top is not what is in this site.
                 parent = geography.find_within(run.db, site, parent_text, codes=True)
             if parent is None or parent.level != geography.LOCATION:
-                raise Invalid(
+                raise NoSuchRecord(
                     "there is no such location", {"parent": f"there is no location {parent_text}"}
                 )
             if site is None:
@@ -1785,6 +1927,8 @@ class CatalogEntries(Entity):
         HID,
         Column("vendor"),
         Column("pid", limit=100),
+        Column("pid_aliases", "list", limit=100),
+        Column("sys_object_ids", "list", limit=100),
         Column("model_name"),
         Column("kind", limit=20),
         Column("type", limit=40),
@@ -1811,6 +1955,8 @@ class CatalogEntries(Entity):
     }
     _direct = (
         "pid",
+        "pid_aliases",
+        "sys_object_ids",
         "model_name",
         "kind",
         "type",
@@ -1846,6 +1992,12 @@ class CatalogEntries(Entity):
             known = model(row.get("vendor"), row.get("pid"))
             if known is not None:
                 at.setdefault(known, number)
+        for number, row in enumerate(rows, start=1):
+            # A successor is named by an alias too, and by a PID before any alias (P-337).
+            for alias in row.get("pid_aliases") or ():
+                known = model(row.get("vendor"), alias)
+                if known is not None:
+                    at.setdefault(known, number)
 
         def depth(number: int) -> int:
             """How many successors the file describes beyond this row's, one after another."""
@@ -1894,7 +2046,7 @@ class CatalogEntries(Entity):
                     {"successor_vendor": "name the vendor of the successor"},
                 )
             maker = vendor.hid
-        successor = run.entry(maker, pid, create=True)
+        successor = run.entry(maker, pid, create=True, field="successor_pid")
         assert successor is not None  # noqa: S101 - made when it was not there
         return {"successor_hid": successor.hid}
 
@@ -1908,10 +2060,9 @@ class CatalogEntries(Entity):
         elif "vendor" in values:
             given["vendor_hid"] = None
         given.update(self._successor(run, record, values, vendor))
-        if given.get("tags", _MISSING) is None:
-            given["tags"] = []
-        if given.get(records.LINKS, _MISSING) is None:
-            given[records.LINKS] = []
+        for name in ("tags", records.LINKS, "pid_aliases", "sys_object_ids"):
+            if given.get(name, _MISSING) is None:
+                given[name] = []
         discount = given.get("stack_discount_pct")
         if (
             discount is not None
@@ -1924,6 +2075,9 @@ class CatalogEntries(Entity):
         run.renamed()
         if record is None:
             return catalog.create_entry(run.db, run.context, _new(given))
+        if not values.get("hid") and records.key(values.get("pid") or "") != record.pid_key:
+            # Found by an alias of its PID, and not renamed by it (P-351).
+            given.pop("pid", None)
         if new and "review_status" not in given:
             # An earlier row made this entry for a reference, to be reviewed. This row
             # describes it, so it is as reviewed as any entry a file creates.
@@ -2004,12 +2158,13 @@ HOSTING_ALIASES = {
 }
 
 
-class Items(Entity):
+class Items(Reported):
     """Items."""
 
     name = "items"
     record_type = "item"
     model = Item
+    holder = "item_hid"
     listing = fields.ITEMS
     # What a minor item has from the item it is in, when it has none of its own.
     _OWNER = Column("owner", inherits=True)
@@ -2042,6 +2197,7 @@ class Items(Entity):
         Column("state_reason", limit=40),
         Column("condition", limit=40),
         *OBSERVATION,
+        *HARDWARE,
         _OWNER,
         _OPERATOR,
         _LOCATION,
@@ -2054,9 +2210,7 @@ class Items(Entity):
         NOT_RENEWED,
         STATUS,
         TAGS,
-        # The identifier of the item in the system the file was read from (P-248): read
-        # only with that system, and written by an export only where asked for by name.
-        Column("external_id", limit=200, listed=False),
+        EXTERNAL_ID,
         Column("model_name", settable=False),
         Column("kind", settable=False),
         Column("type", settable=False),
@@ -2078,6 +2232,7 @@ class Items(Entity):
         # What it is to be looked at for, and how many run on it (P-249, P-246).
         Column("review", "list", settable=False),
         Column("hosted_count", "integer", settable=False),
+        Column("hardware_differs", "boolean", settable=False),
         *_sources(
             (_OWNER, _OPERATOR, _LOCATION, _PLANNED, *_STANDING, *AMOUNTS, *DATES, NOT_RENEWED)
         ),
@@ -2111,9 +2266,13 @@ class Items(Entity):
         **{f"effective.{name}": name for name in inheritance.STANDING},
         **MGMT_SPELLINGS,
     }
-    by_the_clock = frozenset({"observed_at", "host_observed_at"})
+    by_the_clock = frozenset({"observed_at", "host_observed_at", observed.HARDWARE_AT})
     restated = frozenset({"mgmt_address"})
-    told = ("registration",)
+    told = ("registration", "registrations")
+    # The external systems whose boxes a bulk edit ticks and clears, by their HIDs.
+    in_bulk: ClassVar[Mapping[str, Column]] = {
+        name: Column(name, "list", limit=36) for name in ("register_with", "unregister_from")
+    }
     renamed: ClassVar[Mapping[str, str]] = {
         "catalog_entry_hid": "pid",
         "owner_hid": "owner",
@@ -2141,6 +2300,8 @@ class Items(Entity):
             "fqdn",
             "external_id",
             *MGMT,
+            # What was seen is of one device.
+            *observed.FIELDS,
         }
     )
     _direct = (
@@ -2152,45 +2313,10 @@ class Items(Entity):
         "observed_status",
         "observed_at",
         "host_observed_at",
+        *observed.FIELDS,
         *items.DAYS,
         "tags",
     )
-
-    def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to an item. The first rule that applies decides.
-
-        A row of a file read from an external system that gives `external_id` is first
-        the item registered with that system under it, whatever it is called now
-        (P-248). Otherwise the order is on the data model page under "Identity and
-        matching". An item found so that the system knows under another identifier, and
-        an identifier two items have, are errors on the row, never a guess.
-        """
-        given = values.get("external_id")
-        if run.system_hid is None or not given:
-            return self._find(run, values)
-        registered = systems.registered_as(run.db, run.system_hid, given)
-        if len(registered) > 1:
-            raise Invalid(
-                f"more than one item is registered as {given}",
-                {"external_id": "more than one item is registered with the system under this"},
-            )
-        if registered:
-            item = run.db.get_one(Item, registered[0].item_hid)
-            # A retired record is not changed by what a tool reports (P-248).
-            systems.refuse_retired(item, given)
-            return item
-        found = self._find(run, values)
-        if found is not None:
-            known = systems.find_registration(run.db, run.system_hid, "item_hid", found.hid)
-            if known is not None and known.external_id and known.external_id != given:
-                raise Invalid(
-                    f"the system knows this item as {known.external_id}",
-                    {
-                        "external_id": "the item this row finds is registered with the "
-                        f"system as {known.external_id}"
-                    },
-                )
-        return found
 
     def _find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         """Match a row to an item by the rules of "Identity and matching": the vendor,
@@ -2401,7 +2527,8 @@ class Items(Entity):
             if all(values.get(name) for name in names):
                 return " ".join(str(values[name]) for name in names)
         if record is None:
-            return values.get("serial_number") or ""
+            # What a tool reports may give no more than what it knows the item by (P-334).
+            return values.get("serial_number") or values.get("external_id") or ""
         return record.name or record.hostname or record.serial_number or record.asset_tag or ""
 
     def _entry(
@@ -2800,7 +2927,14 @@ class Items(Entity):
             for name in ("disposition", "expected_online"):
                 if name in standing and standing[name] != getattr(record, name):
                     given[name] = standing[name]
-        items.update_item(db, context, record.hid, record.row_version, given)
+        items.update_item(
+            db,
+            context,
+            record.hid,
+            record.row_version,
+            self._newest(run, record, given),
+            reported=run.system_hid is not None,
+        )
         if moving or clearing:
             # A change of state is a transition, so that it records who, when and why.
             # To no state, a minor item has the standing of the item above it again.
@@ -2817,16 +2951,32 @@ class Items(Entity):
             )
         _management(run, "item_hid", record.hid, values)
         self._registered(run, record, values)
+        self._boxes(run, record, values)
         return record
 
     @staticmethod
-    def _registered(run: Run, record: Item, values: Mapping[str, Any]) -> None:
-        """Say that the file's system reports the item now, under the row's identifier:
-        its registration, made where it has none, is `registered` and confirmed at this
-        moment (P-248). A row with no identifier registers nothing."""
-        given = values.get("external_id")
-        if run.system_hid is not None and given:
-            systems.reported(run.db, run.context, run.system_hid, record.hid, given)
+    def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
+        """As for any record; and where what it was seen on is passed over, it stays as it
+        is on record: a member of a stack that the row names as its host would else be what
+        it was seen on now (P-252)."""
+        left = Reported._newest(run, record, given)
+        if "host_observed_at" in given and "host_observed_at" not in left:
+            left["observed_host_hid"] = record.observed_host_hid
+        return left
+
+    @staticmethod
+    def _boxes(run: Run, record: Item, values: Mapping[str, Any]) -> None:
+        """Tick and clear the boxes a bulk edit asks for (P-349), on the item as the rest
+        of its row leaves it. A row where a system shows no box is rejected, with why."""
+        for hid in values.get("register_with") or ():
+            system = systems.get_system(run.db, hid)
+            try:
+                systems.tick(run.db, run.context, system, "item_hid", record)
+            except Invalid as refused:
+                why = "; ".join(refused.fields.values())
+                raise Invalid(str(refused), {"register_with": f"{system.name}: {why}"}) from None
+        for hid in values.get("unregister_from") or ():
+            systems.clear(run.db, run.context, hid, "item_hid", record.hid)
 
     # --- read back a batch at a time (P-324) ---
 
@@ -2953,14 +3103,16 @@ class Items(Entity):
 
     def read_for(self, run: Run, found: list[Any]) -> list[dict[str, Any]]:
         # As a row is compared: what a row sets, and none of what is in force (P-324).
-        rows = self.read(run.db, found, compared=True)
-        if run.system_hid is not None:
-            known = systems.of_system(run.db, run.system_hid, [item.hid for item in found])
+        rows = self._with_registrations(run, found, self.read(run.db, found, compared=True))
+        if run.context.via != "import":
+            # What a bulk edit may tick and clear: the systems it is registered with.
+            held_by = systems.of_holders(run.db, "item_hid", [item.hid for item in found])
             for item, row in zip(found, rows, strict=True):
-                registration = known.get(item.hid)
-                row["external_id"] = registration.external_id if registration else None
-                # So that a row that brings a registration back, or makes one, says so.
-                row["registration"] = registration.status if registration else None
+                row["registrations"] = [
+                    system.name
+                    for registration, system in held_by[item.hid]
+                    if registration.status != systems.REMOVED
+                ]
         return rows
 
     def read(
@@ -3166,7 +3318,8 @@ def _hosting_cells(
         }
     hosts = hosting.hosts_of(db, found)
     kinds = hosting.kinds_of(db, {item.catalog_entry_hid for item in found})
-    marks = hosting.reviews(db, found, kinds, hosts)
+    differing = observed.differs(db, found)
+    marks = hosting.reviews(db, found, kinds, hosts, differing)
     counts = hosting.hosted_counts(db, Item.host_item_hid, [item.hid for item in found])
     cells: dict[str, dict[str, Any]] = {}
     for item in found:
@@ -3178,6 +3331,7 @@ def _hosting_cells(
             "host_observed_at": item.host_observed_at,
             "review": [mark.reason for mark in marks[item.hid]],
             "hosted_count": counts[item.hid],
+            "hardware_differs": differing[item.hid],
         }
     return cells
 
@@ -3345,13 +3499,31 @@ class ExternalSystems(Entity):
     columns = (
         HID,
         Column("name"),
+        Column("short_name", limit=40),
         Column("kind", limit=40),
+        Column("integration", limit=12),
+        Column("identifies", limit=10),
+        Column("shows_on", "list", limit=20),
+        Column("vendor"),
+        Column("link_template", limit=2000),
         Column("url", limit=2000),
         NOTES,
         STATUS,
         *BOOKKEEPING,
     )
-    _direct = ("name", "kind", "url", "notes")
+    aliases: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor", "vendor.name": "vendor"}
+    renamed: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor"}
+    _direct = (
+        "name",
+        "short_name",
+        "kind",
+        "integration",
+        "identifies",
+        "shows_on",
+        "link_template",
+        "url",
+        "notes",
+    )
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         name = values.get("name")
@@ -3366,15 +3538,31 @@ class ExternalSystems(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = {**_plain_fields(values, self._direct), **_status(values, record)}
+        if "vendor" in values:
+            named = values["vendor"]
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         if record is None:
-            return systems.create_system(run.db, run.context, _new(given))
-        return systems.update_system(run.db, run.context, record.hid, record.row_version, given)
+            return systems.create_system(run.db, run.context, _new(given), run.role)
+        return systems.update_system(
+            run.db, run.context, record.hid, record.row_version, given, run.role
+        )
+
+    def order(self, run: Run, rows: Sequence[Mapping[str, Any]]) -> list[int]:
+        """The rows that give a short name come first, so that one worked out from the name
+        of another row does not take it (P-349)."""
+        return sorted(
+            range(1, len(rows) + 1), key=lambda number: not rows[number - 1].get("short_name")
+        )
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
         return [
             {
                 **_kept(system),
                 **{name: getattr(system, name) for name in self._direct},
+                "vendor": items.name_or_hid(vendors[system.vendor_hid].name, system.vendor_hid)
+                if system.vendor_hid
+                else None,
                 "record_status": system.record_status,
             }
             for system in found
@@ -4578,12 +4766,13 @@ class Networks(Entity):
         ]
 
 
-class DeviceGroups(Entity):
+class DeviceGroups(Reported):
     """Device groups."""
 
     name = "device_groups"
     record_type = "device_group"
     model = DeviceGroup
+    holder = "group_hid"
     listing = fields.DEVICE_GROUPS
     columns = (
         HID,
@@ -4599,15 +4788,23 @@ class DeviceGroups(Entity):
         Column("managed_as", limit=20),
         Column("expected_members", "integer"),
         *OBSERVATION,
+        *MEMBERS_SEEN,
+        # What a tool reports of a group (P-333). An export writes the master that is seen
+        # on the row of the member, since the groups are loaded before their members.
+        Column("observed_master", listed=False),
+        Column("master_observed_at", "timestamp", listed=False),
+        EXTERNAL_ID,
         *MANAGEMENT,
         STATUS,
         TAGS,
         Column("serial_number", settable=False),
         Column("members", "integer", settable=False),
         Column("health", limit=12, settable=False),
+        # What it is to be looked at for (P-350).
+        Column("review", "list", settable=False),
         *BOOKKEEPING,
     )
-    by_the_clock = frozenset({"observed_at"})
+    by_the_clock = frozenset({"observed_at", observed.MEMBERS_AT, "master_observed_at"})
     restated = frozenset({"mgmt_address"})
     _direct = (
         "name",
@@ -4618,6 +4815,8 @@ class DeviceGroups(Entity):
         "expected_members",
         "observed_status",
         "observed_at",
+        observed.MEMBERS,
+        observed.MEMBERS_AT,
         "tags",
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -4638,13 +4837,25 @@ class DeviceGroups(Entity):
         "location_hid": "location",
         "planned_location_hid": "planned_location",
         "parent_group_hid": "parent",
+        "observed_master_hid": "observed_master",
         "address": "mgmt_address",
         "network_hid": "mgmt_network",
     }
 
-    def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        name = values.get("name")
-        return groups.find_group(run.db, name) if name else None
+    def _find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
+        """Match a row to a group by its name; and only where no group has it, to the one
+        stack or cluster, not retired, that has its host name (P-333)."""
+        name, hostname = values.get("name"), values.get("hostname")
+        found = groups.find_group(run.db, name) if name else None
+        if found is not None or not hostname:
+            return found
+        named = groups.named_by_hostname(run.db, hostname)
+        if len(named) > 1:
+            raise Invalid(
+                f"more than one stack or cluster has the host name {hostname}",
+                {"hostname": "more than one answers to this; give the HID of the one meant"},
+            )
+        return named[0] if named else None
 
     def order(self, run: Run, rows: Sequence[Mapping[str, Any]]) -> list[int]:
         """Work a group before the groups of the same file that are within it."""
@@ -4664,10 +4875,51 @@ class DeviceGroups(Entity):
         return sorted(range(1, len(rows) + 1), key=lambda number: (level(number), number))
 
     def key(self, values: Mapping[str, Any], record: Any | None) -> str:
-        return values.get("name") or (record.name if record is not None else "")
+        if record is not None:
+            return values.get("name") or record.name
+        # What a tool reports may give no more than what it knows the group by (P-334).
+        return values.get("name") or values.get("hostname") or values.get("external_id") or ""
+
+    @staticmethod
+    def _master_seen(run: Run, record: Any | None, values: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the master a row says is seen, as the rules take it. One that is no
+        current member of the stack is left out, with its moment and a note on the row:
+        what a tool sees may be a swap that nobody recorded (P-350)."""
+        given = _plain_fields(values, ("master_observed_at",))
+        if "observed_master" not in values:
+            if given.get("master_observed_at") is not None and (
+                record is None or record.observed_master_hid is None
+            ):
+                raise Invalid(
+                    "no master is observed at that moment",
+                    {"master_observed_at": "give observed_master with it"},
+                )
+            return given
+        named = values["observed_master"]
+        type_ = record.type if record is not None else records.key(values.get("type") or "")
+        if named is None or type_ != "stack":
+            # Cleared; or refused by the rule that only a stack has a master.
+            return {**given, "observed_master_hid": named}
+        members = groups.members_known_as(run.db, record.hid, named) if record is not None else []
+        if len(members) > 1:
+            raise Invalid(
+                f"more than one member answers to {named}",
+                {"observed_master": f"more than one member answers to {named}; give the HID"},
+            )
+        if members:
+            return {**given, "observed_master_hid": members[0].hid}
+        run.notes.append(
+            f"{named} is seen as its master, and is no current member of it: the master on "
+            "record is left as it is"
+        )
+        return {}
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = {**_plain_fields(values, self._direct), **_status(values, record)}
+        given = {
+            **_plain_fields(values, self._direct),
+            **self._master_seen(run, record, values),
+            **_status(values, record),
+        }
         if "parent" in values:
             parent = values["parent"]
             given["parent_group_hid"] = (
@@ -4696,9 +4948,29 @@ class DeviceGroups(Entity):
         if record is None:
             record = groups.create_group(run.db, run.context, _new(given))
         else:
-            groups.update_group(run.db, run.context, record.hid, record.row_version, given)
+            groups.update_group(
+                run.db,
+                run.context,
+                record.hid,
+                record.row_version,
+                self._newest(run, record, given),
+                reported=run.system_hid is not None,
+            )
         _management(run, "group_hid", record.hid, values)
+        self._registered(run, record, values)
         return record
+
+    @staticmethod
+    def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
+        """As for any record. The members that were seen are in a table of their own: a list
+        that says them again is no news, and leaves the moment alone (P-350)."""
+        seen = given.get(observed.MEMBERS)
+        if run.system_hid is not None and seen and observed.says_again(run.db, record, seen):
+            given = {name: value for name, value in given.items() if name != observed.MEMBERS}
+        return Reported._newest(run, record, given)
+
+    def read_for(self, run: Run, found: list[Any]) -> list[dict[str, Any]]:
+        return self._with_registrations(run, found, self.read(run.db, found))
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
         hids = [group.hid for group in found]
@@ -4709,7 +4981,10 @@ class DeviceGroups(Entity):
         counts = groups.member_counts(db, hids)
         masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
         seen = groups.observed_masters(db, found)
+        seen_as = items.reference_texts(db, list(seen.values()))
         healths = groups.health_of(db, found)
+        members_seen = observed.seen_members(db, found)
+        marks_of = groups.reviews(db, found)
         atlas = geography.Atlas(db)
         atlas.read_locations(
             {group.location_hid for group in found}
@@ -4743,12 +5018,19 @@ class DeviceGroups(Entity):
                     "expected_members": group.expected_members,
                     "observed_status": group.observed_status,
                     "observed_at": group.observed_at,
+                    observed.MEMBERS: members_seen[group.hid],
+                    observed.MEMBERS_AT: group.members_observed_at,
+                    "observed_master": seen_as.get(group.observed_master_hid or ""),
+                    "master_observed_at": group.master_observed_at,
+                    # Known only to the system a file is read from: see `read_for`.
+                    "external_id": None,
                     **primaries.get(group.hid, NO_MGMT),
                     "record_status": group.record_status,
                     "tags": labels[group.hid],
                     "serial_number": master.serial_number if master is not None else None,
                     "members": counts[group.hid],
                     "health": its_health.value if its_health is not None else None,
+                    "review": [mark.reason for mark in marks_of[group.hid]],
                 }
             )
         return rows
@@ -4817,6 +5099,9 @@ class DeviceGroupMembers(Entity):
         # kept on the stack, and travels on the row of the member.
         Column("observed_master", "boolean"),
         Column("master_observed_at", "timestamp"),
+        # Whether the stack was made of this member (P-349): kept on the stack too, whose
+        # own file is loaded before the items are there.
+        Column("made_of", "boolean"),
         # What a member that joins is given with the membership (P-217). They are not
         # kept on it, so an export writes them only when asked for by name, and blank.
         *JOINING,
@@ -4834,6 +5119,7 @@ class DeviceGroupMembers(Entity):
         "item_hid": "item",
         "members": "",
         "observed_master_hid": "observed_master",
+        "made_of_item_hid": "made_of",
     }
     _direct = ("role", "position", "joined_on", "left_on")
 
@@ -4919,6 +5205,7 @@ class DeviceGroupMembers(Entity):
                 indexed=False,
             )[0]
             self._seen_as_master(run, made, values)
+            self._made_of(run, made, values)
             return made
         if joining.get("drop_identity") or set(joining) - {"drop_identity"}:
             # What a member takes on is taken on as it joins, once (P-217).
@@ -4953,6 +5240,7 @@ class DeviceGroupMembers(Entity):
         if moving:
             run.moves(record.group_hid, record.hid)
         self._seen_as_master(run, changed, values)
+        self._made_of(run, changed, values)
         return changed
 
     def finish(self, run: Run) -> dict[int, list[dict[str, str]]]:
@@ -5004,6 +5292,15 @@ class DeviceGroupMembers(Entity):
             fields = {"observed_master_hid": None}
         groups.update_group(run.db, run.context, group.hid, group.row_version, fields)
 
+    @staticmethod
+    def _made_of(run: Run, member: Any, values: Mapping[str, Any]) -> None:
+        """Record on the stack whether it was made of this member (P-349)."""
+        if values.get("made_of") is None:
+            return
+        group = groups.get_group(run.db, member.group_hid)
+        item = run.db.get_one(Item, member.item_hid)
+        groups.say_made_of(run.db, run.context, group, item, values["made_of"])
+
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
         its_groups = _by_hid(db, DeviceGroup, {member.group_hid for member in found})
         its_items = _by_hid(db, Item, {member.item_hid for member in found})
@@ -5020,6 +5317,7 @@ class DeviceGroupMembers(Entity):
                     **{name: getattr(member, name) for name in self._direct},
                     "observed_master": seen,
                     "master_observed_at": group.master_observed_at if seen else None,
+                    "made_of": group.made_of_item_hid == member.item_hid,
                     **dict.fromkeys(column.name for column in JOINING),
                 }
             )
@@ -5212,7 +5510,7 @@ class CircuitGroups(Entity):
             named = values["carrier"]
             # Named as a circuit's carrier is: one that is no vendor yet is made one, to be
             # reviewed (P-14, P-320).
-            carrier = run.vendor(named, create=True) if named is not None else None
+            carrier = run.vendor(named, create=True, field="carrier") if named is not None else None
             given["carrier_hid"] = carrier.hid if carrier is not None else None
         if "owner" in values:
             owner = values["owner"]
@@ -5362,13 +5660,14 @@ class Circuits(Entity):
             vendor = run.vendor(carrier)
             if vendor is None:
                 return None
-            # The columns are the primary carrier's: an ID that carrier gives the circuit
-            # as another of its carriers is no match, and the row, a new circuit, is
-            # refused for the ID another circuit has.
+            # The columns are the circuit's own: an ID that a carrier, the primary one
+            # among them, gives a segment of it is no match (P-347), and the row, a new
+            # circuit, is refused for the ID another circuit has.
+            own = (vendor.hid, records.key(given))
             found = [
                 one
                 for one in circuit_records.by_carrier_circuit_id(db, vendor.hid, given)
-                if one.carrier_hid == vendor.hid
+                if (one.carrier_hid, one.carrier_circuit_id_key) == own
             ]
             if len(found) > 1:
                 raise Invalid(
@@ -5413,7 +5712,7 @@ class Circuits(Entity):
         if "carrier" in values:
             named = values["carrier"]
             # A carrier that is no vendor yet is made one, to be reviewed (P-14, P-153).
-            carrier = run.vendor(named, create=True) if named is not None else None
+            carrier = run.vendor(named, create=True, field="carrier") if named is not None else None
             given["carrier_hid"] = carrier.hid if carrier is not None else None
         if "owner" in values:
             owner = values["owner"]
@@ -5538,7 +5837,7 @@ class Circuits(Entity):
 
 
 class CircuitCarriers(Entity):
-    """The carriers of circuits beside their primary ones."""
+    """The segments of circuits, each with its carrier (P-347)."""
 
     name = "circuit_carriers"
     record_type = circuit_records.CARRIER_TYPE
@@ -5549,6 +5848,7 @@ class CircuitCarriers(Entity):
         CIRCUIT,
         Column("vendor"),
         Column("role", limit=40),
+        Column("side", limit=1),
         Column("carrier_circuit_id", limit=100),
         Column("priority", "integer"),
         NOTES,
@@ -5563,36 +5863,36 @@ class CircuitCarriers(Entity):
     renamed: ClassVar[Mapping[str, str]] = {"circuit_hid": "circuit", "vendor_hid": "vendor"}
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to a carrier by its circuit and its vendor."""
-        if not values.get("circuit") or not values.get("vendor"):
+        """Match a row to a segment: by its carrier and the ID that carrier gives it, and
+        then by its circuit, its carrier, its role and its side, where one segment alone
+        has them and either it or the row has no ID. A row that names no carrier is of the
+        circuit's primary one."""
+        circuit = _circuit_named(run, values) if values.get("circuit") else None
+        if values.get("vendor"):
+            vendor = run.vendor(values["vendor"])
+            vendor_hid = vendor.hid if vendor is not None else None
+        else:
+            vendor_hid = circuit.carrier_hid if circuit is not None else None
+        if vendor_hid is None:
             return None
-        circuit = _circuit_named(run, values)
-        vendor = run.vendor(values["vendor"])
-        if vendor is None:
-            return None
-        return run.db.scalar(
-            select(CircuitCarrier).where(
-                CircuitCarrier.circuit_hid == circuit.hid, CircuitCarrier.vendor_hid == vendor.hid
-            )
-        )
+        circuit_hid = circuit.hid if circuit is not None else None
+        return circuit_records.find_carrier(run.db, circuit_hid, vendor_hid, values)
 
     def key(self, values: Mapping[str, Any], record: Any | None) -> str:
-        named = [values.get(name) for name in ("circuit", "vendor")]
-        return " ".join(str(part) for part in named if part)
+        told_by = ("circuit", "vendor", "role", "side", "carrier_circuit_id")
+        return " ".join(str(values[name]) for name in told_by if values.get(name))
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("role", "carrier_circuit_id", "priority", "notes"))
+        given = _plain_fields(values, ("role", "side", "carrier_circuit_id", "priority", "notes"))
+        if "vendor" in values:
+            named = values["vendor"]
+            vendor = run.vendor(named, create=True) if named is not None else None
+            given["vendor_hid"] = vendor.hid if vendor is not None else None
         if record is not None:
             return circuit_records.update_carrier(
                 run.db, run.context, record.circuit_hid, record.hid, record.row_version, given
             )
         circuit = _circuit_named(run, values)
-        if not values.get("vendor"):
-            raise Invalid("a carrier is a vendor", {"vendor": "must not be blank"})
-        vendor = run.vendor(values["vendor"], create=True)
-        if vendor is None:
-            raise Invalid("a carrier is a vendor", {"vendor": "must not be blank"})
-        given["vendor_hid"] = vendor.hid
         return circuit_records.add_carrier(run.db, run.context, circuit.hid, _new(given))
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
@@ -5604,6 +5904,7 @@ class CircuitCarriers(Entity):
                 "circuit": called[link.circuit_hid],
                 "vendor": items.name_or_hid(vendors[link.vendor_hid].name, link.vendor_hid),
                 "role": link.role,
+                "side": link.side,
                 "carrier_circuit_id": link.carrier_circuit_id,
                 "priority": link.priority,
                 "notes": link.notes,
@@ -5695,6 +5996,7 @@ class CircuitDevices(Entity):
         Column("side", limit=1),
         Column("item"),
         Column("group"),
+        Column("interface", limit=100),
         NOTES,
         *BOOKKEEPING,
     )
@@ -5735,8 +6037,13 @@ class CircuitDevices(Entity):
         return " ".join(str(part) for part in named if part)
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("side", "notes"))
+        given = _plain_fields(values, ("side", "interface", "notes"))
         if record is not None:
+            # The same port spelt another way is no change (P-351).
+            if given.get("interface") and interfaces.key(given["interface"]) == (
+                record.interface_key
+            ):
+                del given["interface"]
             if values.get("item") or values.get("group"):
                 field, hid = self._device(run, values)
                 given[field] = hid
@@ -5764,9 +6071,106 @@ class CircuitDevices(Entity):
                 "group": items.name_or_hid(its_groups[link.group_hid].name, link.group_hid)
                 if link.group_hid
                 else None,
+                "interface": link.interface,
                 "notes": link.notes,
             }
             for link in found
+        ]
+
+
+class ExternalIds(Entity):
+    """The IDs of records in external systems, as a person entered them (P-341)."""
+
+    name = "external_ids"
+    record_type = external_ids.RECORD_TYPE
+    model = ExternalId
+    listing = fields.EXTERNAL_IDS
+    columns = (
+        HID,
+        Column("system"),
+        Column("record_type", limit=40),
+        Column("record", limit=LONG),
+        Column("external_id"),
+        *BOOKKEEPING,
+    )
+    aliases: ClassVar[Mapping[str, str]] = {
+        "system_hid": "system",
+        "system.name": "system",
+        "record_hid": "record",
+    }
+    renamed: ClassVar[Mapping[str, str]] = {"system_hid": "system", "record_hid": "record"}
+
+    def _given(self, run: Run, values: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the system and the record a row names, the record as a file of its own
+        kind names it."""
+        given = _plain_fields(values, ("external_id",))
+        if values.get("system"):
+            given["system_hid"] = run.system(values["system"]).hid
+        if values.get("record_type"):
+            given["record_type"] = records.checked_choice(
+                values["record_type"], tuple(external_ids.MODELS), "record_type"
+            )
+        if values.get("record"):
+            if "record_type" not in given:
+                raise Invalid("a record is named with its kind", {"record_type": "not blank"})
+            given["record_hid"] = self._record(run, given["record_type"], values["record"]).hid
+        return given
+
+    @staticmethod
+    def _record(run: Run, record_type: str, text: str) -> Any:
+        if record_type == "item":
+            return run.item(text, "record")
+        if record_type == "device_group":
+            return run.group(text, "record")
+        if record_type == "circuit":
+            return circuit_records.the_one(run.db, text, "record")
+        if record_type == "circuit_group":
+            return circuit_groups.the_one(run.db, text, "record")
+        if record_type == "vendor":
+            return run.db.get_one(Vendor, _vendor_named(run, text, "record"))
+        return run.place(text, "record", record_type)
+
+    def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
+        """Match a row to an ID by its system and its record."""
+        given = self._given(run, values)
+        if not all(given.get(name) for name in ("system_hid", "record_type", "record_hid")):
+            return None
+        return external_ids.find(
+            run.db, given["system_hid"], given["record_type"], given["record_hid"]
+        )
+
+    def key(self, values: Mapping[str, Any], record: Any | None) -> str:
+        named = [values.get(name) for name in ("system", "record_type", "record")]
+        return " ".join(str(part) for part in named if part)
+
+    def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
+        given = self._given(run, values)
+        if record is None:
+            for name, field in (("system_hid", "system"), ("record_hid", "record")):
+                if name not in given:
+                    raise Invalid("an ID is of a record in a system", {field: "must not be blank"})
+            return external_ids.create(run.db, run.context, given)
+        return external_ids.update(run.db, run.context, record.hid, record.row_version, given)
+
+    def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        its_systems = _by_hid(db, ExternalSystem, {one.system_hid for one in found})
+        named = external_ids.place_paths(db, found)
+        for record_type, its in external_ids.records_of(db, found).items():
+            if record_type == "item":
+                named.update(items.reference_texts(db, its))
+            elif record_type == "circuit":
+                named.update(circuit_records.reference_texts(db, its))
+            elif record_type in ("device_group", "circuit_group", "vendor"):
+                named.update({one.hid: items.name_or_hid(one.name, one.hid) for one in its})
+        return [
+            {
+                **_kept(one),
+                "system": items.name_or_hid(its_systems[one.system_hid].name, one.system_hid),
+                "record_type": one.record_type,
+                "record": named[one.record_hid],
+                "external_id": one.external_id,
+            }
+            for one in found
         ]
 
 
@@ -5809,6 +6213,7 @@ ENTITIES: Mapping[str, Entity] = {
         CircuitCosts(),
         CircuitContacts(),
         CircuitDevices(),
+        ExternalIds(),
     )
 }
 # The order in which files are loaded into an empty database: a record after the ones it
@@ -5854,6 +6259,8 @@ LOAD_ORDER = (
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    # The IDs of records in external systems come last, after every kind of record (P-341).
+    "external_ids",
 )
 # What each table is called for people, as the Import page lists them (P-286).
 LABELS = {
@@ -5892,6 +6299,7 @@ LABELS = {
     "circuit_costs": "Cost lines of circuits",
     "circuit_contacts": "Contacts of circuits",
     "circuit_devices": "Devices of circuits",
+    "external_ids": "IDs in external systems",
 }
 
 

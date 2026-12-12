@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import delete, inspect, or_, select
+from sqlalchemy import and_, delete, inspect, or_, select
 from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
@@ -22,8 +22,10 @@ from hirdir.db.models import (
     ContractCoverage,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     Item,
     ItemReplacement,
+    ObservedMember,
     PurchaseLine,
     PurchaseRequest,
     ReferenceAttachment,
@@ -37,8 +39,10 @@ from hirdir.domain import (
     circuit_records,
     contracts,
     deleted,
+    external_ids,
     groups,
     items,
+    observed,
     purchases,
     records,
     references,
@@ -425,7 +429,16 @@ PARTS = (
     _Part("addresses", addresses.RECORD_TYPE, Address, addresses.FIELDS),
     _Part("memberships", groups.MEMBER_TYPE, DeviceGroupMember, groups.MEMBER_FIELDS),
     _Part("registrations", systems.REGISTRATION_TYPE, Registration, systems.REGISTRATION_FIELDS),
+    _Part("external_ids", external_ids.RECORD_TYPE, ExternalId, external_ids.FIELDS),
 )
+
+
+def _part_of(part: _Part, record_type: str, holder: str, hid: str) -> Any:
+    """Return the condition that a part belongs to a record: an ID in an external system
+    names its record by kind and HID, and the others by a column of each kind."""
+    if part.model is ExternalId:
+        return and_(ExternalId.record_type == record_type, ExternalId.record_hid == hid)
+    return getattr(part.model, holder) == hid
 
 
 def _delete_one(
@@ -442,13 +455,15 @@ def _delete_one(
             list(
                 db.scalars(
                     select(part.model)
-                    .where(getattr(part.model, holder) == hid)
+                    .where(_part_of(part, record_type, holder, hid))
                     .order_by(part.model.hid)
                 )
             ),
         )
         for part in PARTS
     ]
+    # What was seen of a stack's members is a field of the stack, and goes with it (P-336).
+    seen = observed.seen_members(db, [record])[hid] if record_type == DEVICE_GROUP else []
     audit.record(
         db,
         context,
@@ -457,6 +472,7 @@ def _delete_one(
         hid,
         [
             *_as_it_was(record),
+            *([change(observed.MEMBERS, seen, None)] if seen else []),
             change("tags", labels, None),
             *(
                 change(part.name, [_whole(one, part.fields) for one in found], None)
@@ -482,18 +498,26 @@ def _delete_one(
             )
             db.delete(one)
     db.execute(delete(TagLink).where(TagLink.record_type == record_type, TagLink.record_hid == hid))
+    if seen:
+        db.execute(delete(ObservedMember).where(ObservedMember.group_hid == hid))
     db.flush()
     db.delete(record)
     db.flush()
 
 
 def _delete_item(db: Session, context: AuditContext, item: Item, why: str) -> None:
-    """Delete an item. A stack that saw it as master sees none now, and an item that was
-    seen to run on it was seen on nothing (P-247), each by a change of its own that says
-    why."""
+    """Delete an item. A stack that saw it as master sees none now, one that was made of it
+    was made of none there is (P-349), and an item that was seen to run on it was seen on
+    nothing (P-247), each by a change of its own that says why."""
     seen_by = db.scalars(select(DeviceGroup).where(DeviceGroup.observed_master_hid == item.hid))
     for stack in seen_by:
         cleared = {"observed_master_hid": None, "master_observed_at": None}
+        records.apply(
+            db, context, DEVICE_GROUP, stack, None, cleared, [change(WENT_WITH, None, item.hid)]
+        )
+    made_of_it = db.scalars(select(DeviceGroup).where(DeviceGroup.made_of_item_hid == item.hid))
+    for stack in made_of_it:
+        cleared = {"made_of_item_hid": None}
         records.apply(
             db, context, DEVICE_GROUP, stack, None, cleared, [change(WENT_WITH, None, item.hid)]
         )

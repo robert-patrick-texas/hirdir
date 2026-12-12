@@ -23,7 +23,7 @@ and CLI's types are generated from it.
 | Large filters | `POST /items/query` takes the same parameters as a JSON body, and so does `/query` on catalog entries, device groups, addresses, locations, circuits and circuit groups |
 | Updates | `PATCH` with only the fields to change and the `row_version` it was read at. A field left out is left alone. A field sent as `null` is cleared, and one that inherits then inherits again. A change that changes nothing leaves the version alone |
 | Retiring | `POST /items/{hid}/retire` with the `row_version`. `PATCH` with `record_status` of `active` or `draft` brings a record back. `POST /items/retire` and `POST /device-groups/retire` retire several at once, each as its own route does (P-228): see [Retiring several, and deleting](#retiring-several-and-deleting) |
-| Removing | `DELETE /addresses/{hid}`, `DELETE /contact-assignments/{hid}`, `DELETE /owners/{hid}/members/{member_hid}`, `DELETE /contracts/{hid}/coverage/{coverage_hid}`, `DELETE /agreements/{hid}/contacts/{link_hid}`, `DELETE /contracts/{hid}/contacts/{link_hid}`, `DELETE /registrations/{hid}`, `DELETE /capacity-records/{hid}`, `DELETE /vendors/{hid}/contacts/{link_hid}`, `DELETE /circuits/{hid}/contacts/{link_hid}`, `DELETE /circuits/{hid}/carriers/{link_hid}`, `DELETE /circuits/{hid}/costs/{line_hid}`, `DELETE /circuits/{hid}/devices/{link_hid}`, `DELETE /circuit-groups/{hid}/members/{member_hid}` and `DELETE /reference-files/{hid}/attachments/{attachment_hid}` for one that was a mistake, `DELETE /reference-files/{hid}`, which erases a reference with its content (P-160), and `DELETE` on a network or a tag that nothing uses. An Admin deletes an item or a device group that was a mistake and that nothing else depends on with `POST /items/delete` and `POST /device-groups/delete` (P-227), and removes a replacement that was a mistake with `POST /item-replacements/{hid}/remove` (P-238). Nothing else is removed: a coverage that was true for a time is ended with a date, a registration that ends is given the status `removed`, and a purchase line is lowered to what was received |
+| Removing | `DELETE /addresses/{hid}`, `DELETE /contact-assignments/{hid}`, `DELETE /owners/{hid}/members/{member_hid}`, `DELETE /contracts/{hid}/coverage/{coverage_hid}`, `DELETE /agreements/{hid}/contacts/{link_hid}`, `DELETE /contracts/{hid}/contacts/{link_hid}`, `DELETE /registrations/{hid}`, `DELETE /external-ids/{hid}`, `DELETE /capacity-records/{hid}`, `DELETE /vendors/{hid}/contacts/{link_hid}`, `DELETE /circuits/{hid}/contacts/{link_hid}`, `DELETE /circuits/{hid}/carriers/{link_hid}`, `DELETE /circuits/{hid}/costs/{line_hid}`, `DELETE /circuits/{hid}/devices/{link_hid}`, `DELETE /circuit-groups/{hid}/members/{member_hid}` and `DELETE /reference-files/{hid}/attachments/{attachment_hid}` for one that was a mistake, `DELETE /reference-files/{hid}`, which erases a reference with its content (P-160), and `DELETE` on a network or a tag that nothing uses. An Admin deletes an item or a device group that was a mistake and that nothing else depends on with `POST /items/delete` and `POST /device-groups/delete` (P-227), and removes a replacement that was a mistake with `POST /item-replacements/{hid}/remove` (P-238). Nothing else is removed: a coverage that was true for a time is ended with a date, a registration that ends is given the status `removed`, and a purchase line is lowered to what was received |
 | Errors | RFC 9457 problem documents. `401` not signed in, `403` role too low, `404`, which for an item or a device group that was deleted holds `deleted`, when, by whom and why, read from the audit trail (P-236), `409` stale `row_version` or uniqueness, naming the field that collides and, where another record has the value, a serial number, an asset tag, a PID, a name or a label, naming that record as `existing`: its `hid`, its `record_type`, as the audit trail names a kind, and its `label`, what it is known by (P-207), `422` invalid input with a list of fields. A lifecycle move or combination that the rules refuse is a `422`. Two requests that collide at the same moment are answered like any other collision: `409`. A change that waited more than five seconds for another to be stored is a `503` with `Retry-After`: nothing of it was done, and it may be sent again. An import or a bulk edit that is being applied holds other changes up a batch at a time, a fraction of a second, and lets them in between two batches. An error nobody foresaw is a `500` problem document that names its request ID, and the details go to the log |
 | A busy server | A server refuses where there is load to shed, by how long its reads take: nothing while they are good or slow; what is long by nature, the reports, the exports and the previews, while they are very slow; and every other read of the API as well while they are past the ceiling, with twenty-one reads or more in the measure. What it refuses it answers `503` with the title `Busy`, `Retry-After` and the member `busy`, at once and with nothing of the request done. A change that is stored, a sign-in, the health routes and About are never so answered, and no read is refused because a change was slow. It is told from the `503` of a change that waited for another to be stored by `busy`, which only it has (P-265). See [The server's own measures](#the-servers-own-measures) |
 | Health | Every answer of the API carries `X-Hirdir-Health`, the health of the server in a word and what it refuses, as they are when the answer begins, the request's own time counted: `good`, `slow`, `very_slow` or `busy`, then `; refusing=` and `nothing`, `long` or `reads`, as in `busy; refusing=nothing`. An answer that was slow says so itself. The health is the 95th percentile of how long requests take against the thirds of `busy_response_ms`, under 1, 2 and 3 seconds unless set, for a mark that is green, yellow, orange or red. A request that is refused carries what it was refused by. The page's own files carry none. See [The server's own measures](#the-servers-own-measures) |
@@ -38,19 +38,19 @@ and CLI's types are generated from it.
 | Accounts (Admin) | `/users`, `/user-groups`, `/role-grants`, `/users/{hid}/access-code`, `/users/{hid}/service-tokens` |
 | Catalog | `/vendors`, `/catalog-entries`, `GET /vendors/{hid}/portfolio`; `GET` and `POST /vendors/{hid}/contacts`, `PATCH` and `DELETE /vendors/{hid}/contacts/{link_hid}` |
 | Items | `/items`, `GET /items/{hid}/children`, `GET /items/{hid}/hosted`, `GET /items/{hid}/history`, `GET /items/{hid}/resolution`, `POST /items/{hid}/transition`, `POST /items/{hid}/replace`, `POST /items/{hid}/make-stack`; `POST /items/retire` and, for an Admin, `POST /items/delete`, of several at once; for an Admin, `POST /item-replacements/{hid}/remove` |
-| Groups | `/device-groups`, `POST /device-groups/{hid}/retire`, `GET /device-groups/{hid}/hosted`, `GET /device-groups/{hid}/resolution`, `GET` and `POST /device-groups/{hid}/members`, `PATCH /device-groups/{hid}/members/{member_hid}`; `POST /device-groups/retire` and, for an Admin, `POST /device-groups/delete`, of several at once |
+| Groups | `/device-groups`, `POST /device-groups/{hid}/retire`, `GET /device-groups/{hid}/hosted`, `GET /device-groups/{hid}/resolution`, `GET` and `POST /device-groups/{hid}/members`, `PATCH /device-groups/{hid}/members/{member_hid}`; `POST /device-groups/retire` and, for an Admin, `POST /device-groups/delete`, of several at once; `POST /device-groups/registrations`, the boxes of external systems ticked and cleared on several (P-349) |
 | Addresses | `/networks`, `/addresses` |
 | Geography | `/regions`, `/sites`, `/locations`, each with `POST .../{hid}/retire`; `GET /geography/tree`; `GET /regions/{hid}/effective`, `GET /sites/{hid}/effective`, `GET /locations/{hid}/effective`; `GET /regions/{hid}/opening`, `GET /sites/{hid}/opening`, `GET /locations/{hid}/opening`; `GET /countries` and `GET /states`, and for an Admin `POST`, and `PATCH` and `DELETE /{hid}`, of each; `GET /places/unlisted-addresses` (P-321) |
 | People | `/contacts`, `POST /contacts/{hid}/retire`, `GET /contacts/{hid}/uses`, `/operators`, `GET /operators/{hid}/assignments`, `POST /operators/{hid}/retire`, `/contact-assignments`, `/owners`, `GET` and `POST /owners/{hid}/members`, `PATCH` and `DELETE /owners/{hid}/members/{member_hid}` |
 | Contracts | `/agreements`, `POST /agreements/{hid}/renew`, `POST /agreements/{hid}/retire`, `GET /agreements/{hid}/terms`, `/contracts`, `POST /contracts/{hid}/retire`, `POST /contracts/{hid}/renew`, `GET /contracts/{hid}/terms`, `GET` and `POST /contracts/{hid}/coverage`, `PATCH` and `DELETE /contracts/{hid}/coverage/{coverage_hid}`, `GET /contract-coverage`; `GET` and `POST /agreements/{hid}/contacts`, `PATCH` and `DELETE /agreements/{hid}/contacts/{link_hid}`, and the same under `/contracts/{hid}` |
 | Purchases | `/purchase-requests`, `GET` and `POST /purchase-requests/{hid}/lines`, `GET /purchase-lines`, `GET` and `PATCH /purchase-lines/{hid}`, `POST /purchase-lines/{hid}/receive` |
-| External systems | `/external-systems`, `POST /external-systems/{hid}/retire`, `/registrations`, `DELETE /registrations/{hid}` |
+| External systems | `/external-systems`, `POST /external-systems/{hid}/retire`, `/registrations`, `DELETE /registrations/{hid}`, `/external-ids`, `DELETE /external-ids/{hid}`; `GET /{kind}/{hid}/systems` under `/items`, `/device-groups`, `/regions`, `/sites`, `/locations`, `/circuits`, `/circuit-groups` and `/vendors`: see [The external systems of a record](#the-external-systems-of-a-record) |
 | Capacity | `/capacity-lines`, `POST /capacity-lines/{hid}/retire`, `GET /reports/capacity`, `POST /reports/capacity/try`, `GET` and `POST /capacity-records`, `GET`, `PATCH` and `DELETE /capacity-records/{hid}` |
 | Circuits | `/circuits`, `POST /circuits/query`, `POST /circuits/{hid}/retire`; `GET` and `POST /circuits/{hid}/carriers`, `PATCH` and `DELETE /circuits/{hid}/carriers/{link_hid}`; `GET` and `POST /circuits/{hid}/costs`, `PATCH` and `DELETE /circuits/{hid}/costs/{line_hid}`; `GET` and `POST /circuits/{hid}/devices`, `PATCH` and `DELETE /circuits/{hid}/devices/{link_hid}`; `GET` and `POST /circuits/{hid}/contacts`, `PATCH` and `DELETE /circuits/{hid}/contacts/{link_hid}`; `/circuit-groups`, `POST /circuit-groups/query`, `POST /circuit-groups/{hid}/retire`, `GET` and `POST /circuit-groups/{hid}/members`, `DELETE /circuit-groups/{hid}/members/{member_hid}` |
 | References | `GET` and `POST /reference-files`, `POST /reference-files/links`, `GET`, `PATCH` and `DELETE /reference-files/{hid}`, `GET` and `PUT /reference-files/{hid}/content`, `POST /reference-files/{hid}/attachments`, `DELETE /reference-files/{hid}/attachments/{attachment_hid}`; `GET /catalog-entries/{hid}/references`, `GET /regions/{hid}/references`, `GET /sites/{hid}/references`, `GET /locations/{hid}/references`, `GET /circuits/{hid}/references` and `GET /items/{hid}/references` |
 | Labels and lists | `/tags`, `/choices`, `/settings`, `PUT /settings/{key}`, `/lifecycle-rules`, `GET /colours` (P-285) |
 | Bulk | `POST /items/bulk-update`, `POST /items/bulk-update/{hid}/apply` |
-| Files | `POST /imports/preview`, `POST /imports/{hid}/apply`, `GET /imports`, `GET /imports/{hid}`, `GET /imports/{hid}/rows`, `GET /imports/{hid}/created`, `POST /exports`, `GET /exports/tables`, `POST /exports/all`; `POST /users/export` (Admin) |
+| Files | `POST /imports/preview`, `POST /imports/{hid}/apply`, `GET /imports`, `GET /imports/{hid}`, `GET /imports/{hid}/rows`, `GET /imports/{hid}/created`, `POST /exports`, `GET /exports/tables`, `POST /exports/all`; `GET /exports/netops`, `GET /exports/netops/left-out`; `POST /users/export` (Admin) |
 | Reports | `GET /reports/summary`, `/reports/management`, `/reports/end-of-life`, `/reports/coverage`, `/reports/renewals`, `/reports/replacements`, `/reports/capacity`, `/reports/circuit-costs`, `/reports/duplicates` |
 | Kept answers (Admin) | `GET /kept-answers`, `POST /kept-answers/check` |
 | Renewals | `GET /renewals/alert`, `POST /renewals/alert/seen` |
@@ -68,6 +68,7 @@ and CLI's types are generated from it.
 | Create, change, retire, import, bulk-update inventory records, and retire several at once | | yes | yes |
 | Delete an item or a device group that was a mistake (P-227), and remove a replacement that was one (P-238) | | | yes |
 | Edit choices, tags | | yes | yes |
+| Change what an external system `identifies` from what its kind gave it, by the API or by a file (P-349) | | | yes |
 | Edit the lists of countries and states, by the API or by a file (P-321); every role reads them | | | yes |
 | Edit settings and lifecycle rules, force a lifecycle move, and so the kinds of file a reference may be | | | yes |
 | List and check the kept answers of the long reports | | | yes |
@@ -922,10 +923,13 @@ the rules, and this says how the API carries them.
   seen is neither the host named nor a current member of the stack or the cluster
   named, false where it is, and `null` where either is not known; `hosted_count`, how
   many items not retired name it as their host; and `review`, the reasons it is to be
-  looked at (P-249), each `{reason, about}`: `reason` one of `no_host`, `host_gone` and
-  `not_reported`, and `about` the host (`record_type` `item` or `device_group`) or the
-  external system (`external_system`) it is about, with its `hid` and `label`, `null`
-  for `no_host`. A retired item has none. A device group answers `hosted_count` too.
+  looked at (P-249), each `{reason, about}`: `reason` one of `no_host`, `host_gone`,
+  `not_reported` and `hardware_differs` (see
+  [The hardware a tool sees](#the-hardware-a-tool-sees)), and `about` the host
+  (`record_type` `item` or `device_group`) or the external system (`external_system`) it
+  is about, with its `hid` and `label`, `null` for `no_host` and `hardware_differs`. A
+  retired item has none. A device group answers `hosted_count` too, and a `review` of its
+  own (P-350): `not_reported`, with the external system it is about, and `members_differ`.
 - **What it has from its host.** `effective.location_hid`, `planned_location_hid`,
   `owner_hid` and `operator_hid` of an item that runs on a host go on through it where
   the item and its groups have none, with `source` `host` and `source_hid` the item
@@ -984,6 +988,63 @@ the rules, and this says how the API carries them.
   `host_group` on the rows chosen, one clearing the other, or `null` to clear it.
 - **The CLI.** `hirdir items hosted <item>` lists what runs on an item, and `hirdir
   items show` says what an item runs on and how many run on it.
+
+### The hardware a tool sees
+
+What a tool saw of the hardware of an item or a stack is kept beside what the record says
+(P-336, P-350). "The hardware that is seen" on the
+[data model](data-model.md#condition-observation-and-health) page says the rules, and this
+says how the API carries them.
+
+- **An item.** `POST /items` and `PATCH /items/{hid}` take `observed_vendor`,
+  `observed_pid`, `observed_serial_number` and `hardware_observed_at`. The first three are
+  given together: one given alone clears the other two, and all three `null` clear the
+  moment. `hardware_observed_at` left out is the moment of the change. A `422` names it
+  where it is ahead, where nothing was seen, or where it is cleared by itself.
+- **What an item answers.** The four fields; `observed_model`, the catalog entry that was
+  seen, in the form of `catalog`, or `null`; and `hardware_differs`, `true`, `false` or
+  `null`. Where it is `true`, `review` has the reason `hardware_differs`.
+- **A stack.** `POST /device-groups` and `PATCH /device-groups/{hid}` take
+  `observed_members`, a list of at most 100, each `{position, serial_number, vendor, pid,
+  role}`, and `members_observed_at`. The list takes the place of the one before it, and
+  `null` or an empty list clears both. A `422` on `observed_members` refuses a group that
+  is no stack, and a number given twice.
+- **What a group answers.** `observed_members`, by the number, empty where nothing was
+  seen; `members_observed_at`; and `members_differ`, `null` or a list of `{position,
+  reason, member, seen}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
+  the item on record, `{hid, name, serial_number, pid}`, and `null` for `not_recorded`.
+  `seen` is what was seen, `{serial_number, vendor, pid, role}`, and `null` for
+  `not_seen`. `position` is `null` for a member with no position that was not seen.
+  Where the list is not empty, the `review` of the group, a list as an item's is, has the
+  reason `members_differ`.
+
+```json
+{ "observed_members": [
+    { "position": 1, "serial_number": "FOC0000X001", "vendor": "Cisco", "pid": "C9300-48P", "role": "master" },
+    { "position": 2, "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" } ],
+  "members_observed_at": "2026-11-02T15:00:00Z",
+  "members_differ": [
+    { "position": 2, "reason": "other",
+      "member": { "hid": "0193a1f4-...", "name": "site2-sw-02", "serial_number": "FOC0000X002", "pid": "C9300-48P" },
+      "seen": { "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" } } ],
+  "review": [ { "reason": "members_differ", "about": null } ] }
+```
+
+- **The lists.** The item list filters and sorts by the four fields and by
+  `hardware_differs`. The list of groups filters and sorts by `members_differ`, true or
+  false, and by `review`. `hardware_differs:empty:true` finds what was never observed.
+- **The files.** `items` has the four columns, and `hardware_differs`, which an export
+  can write. `device_groups` has `observed_members` and `members_observed_at`, and
+  `review`, which an export can write. `observed_members` is a list of objects, as the API
+  takes it: in JSON the list itself, and in a CSV cell that list as JSON text. A row
+  that says again what was seen, with no moment, changes nothing. A bulk edit of several
+  items sets none of it, since what was seen is of one device.
+- **The audit trail.** The list of members is one entry of the stack's event,
+  `observed_members`, with the list before and after. The `delete` event of a stack holds
+  what was seen of its members.
+- **The CLI.** `hirdir items show` has `seen_hardware`, and `hirdir groups show`
+  `members_seen`, a `seen_member` for each number and a `member_differs` for each place
+  where it is not the member on record. Both have `to_review` for each reason.
 
 A position in a stack is held by one current member (P-219). A member added at a
 position that another current member of the stack holds, or moved to it, is refused
@@ -1046,6 +1107,20 @@ with its `row_version`, and records that another took its place (P-241, P-242):
   with a `replaced_on` that has come, today or before: with a day to come it is
   refused, a `422` on `replaced_on`, since a spare dated ahead would otherwise lose its
   name and place today, months before it joins.
+- `keep_registrations`, true, leaves the registrations of both items as they are. Left
+  out, it is false, and each registration of the item that leaves with a system that
+  identifies the node goes to the item that comes (P-332, P-349). The old one is given
+  the status `removed`. The new one has the same `external_id`, is `pending` where the
+  old one was and else `registered`, and has `confirmed_at` blank; where the item that
+  comes has a `removed` one with that system, that one begins again. What is `removed`
+  already, what is with a system that identifies the hardware and what is with a
+  retired system stays where it is. Each is an event of the registration whose
+  `changes` hold `replacing`, as below. Two things are refused unless
+  `keep_registrations` is true. Where the item that comes has a registration with the
+  system that is not `removed`, the answer is a `409` on `new_item_hid` that names that
+  registration as `existing`, with `record_type` `registration` and the item and the
+  system as its `label`. Where there is one to hand on and `replaced_on` is a day to
+  come, it is a `422` on `replaced_on`.
 - `old_item` is what the item that left is to have from the replacement, as `item` of
   the end of a membership is (P-218): any of `hostname`, `fqdn`, `location_hid`,
   `lifecycle_state`, `state_reason`, `disposition`, `expected_online` and `condition`,
@@ -1091,9 +1166,9 @@ removal of a coverage that was a mistake answers. The audit event of the removal
 an event `replacement_removed` in its history, whose `changes` hold `replaced_by` or
 `replaces`, the other item, as `old`, `replacement`, the HID of the replacement, as
 `old`, and `removal_reason`. Both items' versions move with it. What the replacement handed over stays as it is, the
-memberships of groups and the connections of circuits, each a fact of its own that is
-put right on the page of its group or its circuit; and neither item is changed but in
-its version. The two items are then as any other: each is deleted by `POST
+memberships of groups, the connections of circuits and the registrations, each a fact of
+its own that is put right on the page of its group, its circuit or its item; and neither
+item is changed but in its version. The two items are then as any other: each is deleted by `POST
 /items/delete`, or refused, by the rule of P-227, as if the replacement had never been.
 Nothing else removes a replacement. A replacement that is not there, or was removed,
 answers `404`.
@@ -1118,9 +1193,13 @@ is in none, and puts the item into it as its first member, at position 1 (P-243)
   `planned_location_hid`, `owner_hid` and `operator_hid` that the item has of its own.
   The item gives each of them up in the same change, and has the four from the stack
   from then on, read when it is read, as any member has them: nothing is held twice.
-  Its serial number, model, asset tag, state, tags, coverage, registrations and
+  Its serial number, model, asset tag, state, tags, coverage and
   circuits stay its own, and what runs on it runs on the stack from the same change, as
-  for a switch that joins a stack (P-252). The stack has the item's `record_status`: the stack made of a
+  for a switch that joins a stack (P-252). Its registrations with the systems that
+  identify the node go to the stack, as a replacement hands them to the item that comes
+  (P-349), and those of `members` stay theirs. The answer, and every answer of a device
+  group, has `made_of_item_hid`, the item the stack was made of, `null` for any other
+  group; it is read only. The stack has the item's `record_status`: the stack made of a
   draft is a draft, and of an active item active. It has no parent group.
 - `members` are more members, each as `POST /device-groups/{hid}/members` takes one,
   `drop_identity`, `disposition` and `expected_online` among them (P-217), added after
@@ -1140,8 +1219,9 @@ is in none, and puts the item into it as its first member, at position 1 (P-243)
   it is given a name, a serial number or an asset tag first. A refusal of any part leaves no stack made and the item as it was.
 - The answer, `201`, is the new device group, as `POST /device-groups` answers. The
   audit trail holds the stack made, the membership, the change of the item, its host
-  name, its FQDN and the four it gives up, and each address moved, as an `update` of
-  the address whose `item_hid` and `group_hid` change. Each of these but the stack's own
+  name, its FQDN and the four it gives up, each address moved, as an `update` of
+  the address whose `item_hid` and `group_hid` change, and for each registration handed
+  on the `update` of the old one and the `create` of the stack's. Each of these but the stack's own
   creation holds among its `changes` the entry `joining_group`, with the HID of the
   stack as `new`. All of them share the request ID of the request: from the stack's
   `create`, found by `GET /audit-events?record_hid=` with the stack's HID, and from the
@@ -1197,13 +1277,14 @@ the same request that are deleted too: a switch named with the power supplies in
 deleted with them, and a switch whose power supply is refused is refused, naming the
 supply. What goes with an item: its addresses, its tags, its memberships of groups,
 current and ended, with the role of master it had there, the mark of the master that is
-seen on a stack where it was that one, and its registrations. An item is refused while
-a contract covers it or has covered it, it arrived on a purchase line, an item is
-installed in it, it replaced another or was replaced, a circuit is connected to it, or
-a reference is attached to it. What goes with a device group: its memberships, current
-and ended, its addresses, its tags and its registrations; its members stay, as items of
-their own. A group is refused while a group is nested in it or a circuit is connected to
-it.
+seen on a stack where it was that one, the `made_of_item_hid` of a stack that was made
+of it, its registrations, and its IDs in external systems. An item is refused while a
+contract covers it or has covered it, it arrived on a purchase line, an item is installed
+in it, it replaced another or was replaced, a circuit is connected to it, or a reference is
+attached to it. What goes with a device group: its memberships, current
+and ended, its addresses, its tags, its registrations and its IDs in external systems;
+its members stay, as items of their own. A group is refused while a group is nested in it
+or a circuit is connected to it.
 
 `depends_on` names each record in the way, by `record_type` as the audit trail names a
 kind, its `hid` and its `label`: `contract` by its number, for a coverage under it,
@@ -1233,6 +1314,54 @@ and a row of a file that names it by its `hid` is rejected with the same words.
 A change of the item that was under way at the same moment, its joining a group or a
 contract covering it, either is stored first, and the deletion then sees it and is
 refused, or comes second and is refused as a change of a record that is not there.
+
+### The external systems of a record
+
+`GET /items/{hid}/systems`, and the same under `/device-groups`, `/regions`, `/sites`,
+`/locations`, `/circuits`, `/circuit-groups` and `/vendors`, lists the external systems
+that show on the record, by name (P-341, P-349). Every role reads it.
+
+```json
+{ "items": [
+  { "system": { "hid": "0193a1f0-...", "name": "Building Desk", "short_name": "building-desk",
+                "kind": "other", "integration": "linked", "identifies": "node" },
+    "links": [ { "url": "https://building.example/detail/B-1042", "label": null } ],
+    "takes_external_id": true,
+    "external_id": { "hid": "0193a1f9-...", "row_version": 1, "external_id": "B-1042" },
+    "registration": null,
+    "box": false,
+    "no_box": null } ] }
+```
+
+- **Which systems.** Each active one that is linked or registered and relates to the
+  record, and for an item or a group each that it has a registration with, whatever that
+  system is now. `external_systems` on the
+  [data model](data-model.md#external_systems-and-registrations) page says what relates.
+- **`links`** holds one link, or on a circuit one for each ID the system's vendor gives
+  it, each with its `label`, `Last mile, Z side`. It is empty while the record has no
+  value for a placeholder of the template, and while a registered system has not got the
+  item or the group. The system is in the list all the same.
+- **`takes_external_id`** is true where `POST /external-ids` would take an ID for the
+  record: the system shows on its kind, and the record is not retired. It is false for an
+  item or a group in a registered system, whose ID is on its `registration`.
+- **`external_id`** is the ID entered for the record, with what it is changed by.
+- **`box`** is true where a person may register the record with the system: a registered
+  system that is not retired, on an item or a device group that it takes. Where it is false
+  for such a system, `no_box` says why (P-349): `reason`, a `message` for a person to read,
+  and `group`, the stack or the cluster that the system takes in place of its member, else
+  `null`. The reason is `minor_item`, `member`, `not_a_device`, `other_vendor`, where the
+  system is a vendor's and the record is not of that vendor, or `retired`, of the record or
+  of the system. For every other system `no_box` is `null`. The same words answer `POST
+  /registrations` where there is no box.
+
+`/external-ids` holds the IDs themselves. `POST` takes `system_hid`, `record_type`,
+`record_hid` and `external_id`, `PATCH /external-ids/{hid}` the `row_version` and another
+`external_id`, and `DELETE` removes one; each is Inventory's. A second ID of one record in
+one system is a `409` at `record_hid`, and an ID that another record of the kind has a
+`409` at `external_id`, each naming what has it. A system that does not show on the kind
+is a `422`: at `system_hid` where it is general, and else at `record_type`. The list is
+filtered and sorted by `system`, the system's name, `system_hid`, `record_type`,
+`record_hid` and `external_id`, and answers the name of each record as `label`.
 
 ### What follows from a host
 
@@ -1331,7 +1460,7 @@ its method alone:
 
 | A request | In the measure of time | Refused |
 |---|:-:|---|
-| Long by nature: everything under `/reports`, with `POST /reports/capacity/try`; `POST /exports`, `POST /exports/all` and `POST /users/export`; the previews, `POST /imports/preview` and `POST /items/bulk-update`, also where one stores a preview of more than a hundred rows for the background work and answers at once, since what it begins is long (P-325); and `POST /kept-answers/check`. Seconds of one say nothing of the server | no | while the health is `very_slow` or `busy` |
+| Long by nature: everything under `/reports`, with `POST /reports/capacity/try`; `POST /exports`, `POST /exports/all`, `POST /users/export`, and `GET /exports/netops` with `GET /exports/netops/left-out`, which is found by writing the bundle (P-352); the previews, `POST /imports/preview` and `POST /items/bulk-update`, also where one stores a preview of more than a hundred rows for the background work and answers at once, since what it begins is long (P-325); and `POST /kept-answers/check`. Seconds of one say nothing of the server | no | while the health is `very_slow` or `busy` |
 | A read: every other `GET` of the API, the pages of lists among them, and the `POST .../query` that asks for a page of a list | yes | while the health is `busy` |
 | Kept: `POST /auth/sign-in` and the rest of `/auth`, and every request that stores a change, which is every other `POST`, `PUT`, `PATCH` and `DELETE`, applying a preview among them. A save that takes four seconds is a slow server | yes | never |
 | Apart: `/health/live` and `/health/ready`; `GET /about` and `GET /about/load`; `GET /settings`, so that an Admin who set the ceiling too low can set it again; `GET /openapi.json`; and a request that no route answers. They are asked for by the clock and answered at once | no | never |
@@ -1533,7 +1662,8 @@ Fields are the record's own, plus dotted fields of related records that the rout
 allows (`catalog.pid`, `catalog.vendor`, `owner.label`, `contract.number`,
 `group.name`, `address`, `network.label`) and `effective.<field>` for inherited ones.
 `mac_address` and `address` accept any common notation and are normalized before
-comparison. On the item list `is_major` and `depth` tell major items from minor ones,
+comparison, and take `contains` and `prefix`, but neither `glob` nor `regex`. So does
+`interface`, of an export of `circuit_devices`, which finds a port in any spelling (P-331). On the item list `is_major` and `depth` tell major items from minor ones,
 `parent.name` is the name of the item a minor item is in, `owner.label` is the label
 of the owner in force, and `group.name`, `group.type`, `group.hid`, `address` and
 `network.label` find an item by any of its current groups and any of its addresses,
@@ -1572,7 +1702,13 @@ for an item that has neither; the list of catalog entries has `do_not_renew` too
 `registration.system` finds an item by
 the name of an external system that knows it, by a registration of its own or of a
 stack or a cluster it is a member of, and on the list of device groups a group by its
-own. On the lists of contracts and of agreements, `number`, `starts_on`, `ends_on`,
+own, one that is `removed` not counting. `registration.status` finds either by the status
+of a registration, `removed` among them. Where one AND joins the two, one registration
+meets both (P-350): `registration.system:eq:NetWatch registration.status:eq:pending` finds
+what waits for NetWatch, and not what NetWatch has and another system does not yet. Two
+conditions on the system are two registrations, each with the status that is named.
+Conditions that all say `ne`, and `empty:true`, ask it of every registration, as each does
+by itself. On the lists of contracts and of agreements, `number`, `starts_on`, `ends_on`,
 `annual_cost`, `purchase_reference` and `status` are those of the term in force,
 `next_number` and `next_starts_on` those of a term that is still to begin, and
 `lapsed` is true where the period has ended and the status still says active. The lists of device groups and
@@ -1587,7 +1723,8 @@ location is also found by `site.name`, `site.code` and `region.name`, the name o
 region its site is in. On the list of groups, `member.serial_number` finds a stack by the serial
 number of any current member. On the list of circuits, `carrier.name` is the name of
 its primary carrier, `carriers.vendor_hid` and `carriers.carrier_circuit_id` find it by any
-of its carriers, the primary one among them, and by the ID any of them gives it, `location` by a side at a
+of its carriers, the primary one and those of its segments, and by the ID any of them gives it,
+`carriers.side` by the side of any of its segments, `location` by a side at a
 location, and takes `within` with a region, a site or a location, `a_location.name` and
 `z_location.name` are the names of its two sides, `a_site.name` and `z_site.name` the
 names of their sites, `cost_site_hid` is the site it counts at, `cost_site.name` its
@@ -1614,7 +1751,10 @@ once, and `in_service`, `monthly_cost` and `annual_cost` as its
 record has them. The lists of regions, sites and locations have
 `support_weight`, the place's own, and the list of sites `effective.support_weight`, the
 weight a site counts at: its own or `default_site_weight`, raised to
-`minimum_site_weight`. For a field an item may have several of, `eq` is true when one of them matches, and `ne` and `empty` when none does.
+`minimum_site_weight`. The list of sites has `time_zone`, its own, blank where it has the
+application's. The list of catalog entries has `pid_aliases` and `sys_object_ids`, each
+found by any one of its values, and the list of vendors `enterprise_number`; `pid`
+compares the PID alone, and no alias (P-351). For a field an item may have several of, `eq` is true when one of them matches, and `ne` and `empty` when none does.
 A field that an item may have several of is sorted by the least of them; see [Sorting](#sorting). A field or operator the route does not allow is a `422`. A field the list does not have is refused with the nearest fields it has, at most three: the same name under a related record first, `catalog.type` for `type` on the item list, then the names spelt nearly alike, and none where nothing is near (P-207). Every comparison
 of text ignores case, a regular expression included. A field that is a fixed choice,
 such as `lifecycle_state`, takes `eq`, `ne`, `in` and `empty` only.
@@ -1652,11 +1792,11 @@ circuits `carriers.vendor_hid`, `billed_by` and `groups.hid`, have no order.
 A field that a record may have several of is sorted by the least of them, in the order
 of that value, and a record with none comes last in either direction, as a blank does.
 `tags` is sorted by the first label without regard to case, on every list that has
-tags; `group.name` by the first name and `group.type` by the first type among the
-groups of an item; `network.label` by the first label; and `address` by the lowest
-address, as an address and not as text: 192.0.2.9 comes before 192.0.2.10, and every
-IPv4 address before any IPv6 one. Filtering by such a field is as it was: by any one of
-them.
+tags; `pid_aliases` and `sys_object_ids` by the first of them as text; `group.name` by
+the first name and `group.type` by the first type among the groups of an item;
+`network.label` by the first label; and `address` by the lowest address, as an address
+and not as text: 192.0.2.9 comes before 192.0.2.10, and every IPv4 address before any
+IPv6 one. Filtering by such a field is as it was: by any one of them.
 
 A grid that the server pages is sorted by the server, over the whole list, so every
 column of such a grid has a field that it is sorted by (D-132). Where a column shows
@@ -1684,11 +1824,13 @@ what is worked out, the field is sorted by and not filtered by:
 | Items | Contracts | `contract.number` | the first number among the contracts that cover it today |
 | Items | Still counted under | `out_of_service_contract.number` | the first number among the contracts that still count it while it is out of service |
 | Items, device groups | Registered with | `registration.system` | the first name among the systems it is registered with |
+| Items, device groups | Registration status | `registration.status` | the first, by the alphabet, of the statuses of its registrations that are not removed |
 | Agreements | Contracts | `contracts` | how many contracts that are not retired it groups |
 | Contracts | Items covered | `covered_items` | how many items it covers today |
 | Purchase requests | Lines, Pending | `line_count`, `pending_quantity` | how many lines it has, and how many items are still to come on them |
 | Purchase lines | Received, Pending, Of another model | `received_quantity`, `pending_quantity`, `mismatched_items` | the items that name the line, what is left of its quantity, and how many of those items are of another model than the line's |
 | External systems | Registrations | `registrations` | how many records are registered with it, those removed not counted |
+| External systems | Shows on | `shows_on` | the first of its kinds of record, by name |
 | Capacity lines | Units | `units` | `quantity` × `units_each`, and blank on a line that multiplies |
 | Circuits | Speed | `port_mbps` | the speed of the port; the rates in force are sorted by `effective.down_mbps` and `effective.up_mbps` |
 | Circuits | A side, Z side | `a_location.name`, `z_location.name` | the name of that side's location, a side with none last |
@@ -1697,8 +1839,10 @@ what is worked out, the field is sorted by and not filtered by:
 
 `mgmt_address`, `minor_items`, `serial_number` of a group, `health` of a group,
 `master.name`, `observed_master.name`, `member_count`, `uses`, `aliases`,
-`primary.name`, `contracts` of an agreement, `covered_items`, `line_count` and
-`registrations` are sorted by and not filtered by. A contract is filtered and sorted
+`primary.name`, `contracts` of an agreement, `covered_items`, `line_count`,
+`registrations` and `shows_on` are sorted by and not filtered by. An external system is
+filtered and sorted by `short_name`, `integration`, `identifies`, `vendor_hid`,
+`vendor.name` and `link_template` too. A contract is filtered and sorted
 by `agreement_hid` and `agreement.name`, and by `effective.starts_on`,
 `effective.ends_on` and the other fields in force that it may have from its agreement. `received_quantity`, `pending_quantity`, `mismatched_items` and `units` are filtered
 by as well. A stack is still found by
@@ -1712,7 +1856,7 @@ the rows that a sort leaves tied.
 |---|---|---|
 | `GET /users` | `username`, `display_name`, the name of its contact, `role`, `groups`, `operators`, `notes`, `kind`, `disabled`, `record_status`, `last_sign_in_at` | by username |
 | `GET /audit-events` | `at`, `actor_name`, `actor_kind`, `for_name`, `via`, `action`, `record_type`, `record_hid` | newest first |
-| `GET /imports` | `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at` | newest first |
+| `GET /imports` | `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at` | newest first |
 | `GET /imports/{hid}/rows` | `row`, `key`, `outcome`, `applied_outcome` | the order of the file |
 | `GET /reports/duplicates` | `address`, `network`, `count`, `holders` | by address and network |
 | `GET /device-groups/{hid}/members` | `position`, `item.name`, `item.pid`, `item.serial_number`, `role`, `observed_master`, `joined_on`, `left_on` | the current ones first, by position |
@@ -1784,32 +1928,33 @@ agreements and contracts, the flag not to renew on catalog entries and items, th
 of regions, sites, locations and catalog entries, and the lines that multiply, and 0.8.0
 the circuits with their carriers, cost lines, contacts and devices, circuit groups, the
 contacts of vendors, and the support weight of a place; 0.9.18 adds the lists of
-countries and states (P-321).
+countries and states (P-321), and 0.9.20 the IDs of records in external systems (P-341).
 
 | Entity | Columns that can be set | Further columns an export can write |
 |---|---|---|
 | `countries` | `code`, `name` | |
 | `states` | `country`, `code`, `name` | |
 | `tags` | `label`, `colour`, `description` | |
-| `vendors` | `name`, `aliases`, `notes`, `review_status` | |
+| `vendors` | `name`, `aliases`, `enterprise_number`, `notes`, `review_status` | |
 | `vendor_contacts` | `vendor`, `role`, `contact`, `priority` | |
-| `catalog_entries` | `vendor`, `pid`, `model_name`, `kind`, `type`, `function`, `description`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `est_value`, `support_weight`, `annual_support_cost`, `stack_discount_pct`, `successor_vendor`, `successor_pid`, `do_not_renew`, `links`, `review_status`, `record_status`, `tags` | `stack_discount_pct_source` |
+| `catalog_entries` | `vendor`, `pid`, `pid_aliases`, `sys_object_ids`, `model_name`, `kind`, `type`, `function`, `description`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `est_value`, `support_weight`, `annual_support_cost`, `stack_discount_pct`, `successor_vendor`, `successor_pid`, `do_not_renew`, `links`, `review_status`, `record_status`, `tags` | `stack_discount_pct_source` |
 | `contacts` | `name`, `organization`, `email`, `phone`, `phone2`, `notes`, `record_status`, `tags` | `user`, the username of the user the contact is |
 | `operators` | `label`, `description`, `colour`, `contact`, `record_status` | `is_open`, `scope`, and `contact_email`, `contact_phone` and `contact_phone2`, those of its contact |
 | `regions` | `name`, `parent`, `code`, the shipping set, `operator`, `support_weight`, `links`, `notes`, `record_status`, `tags` | `path` |
-| `sites` | `name`, `region`, `code`, the address fields, the shipping set, `operator`, `latitude`, `longitude`, `support_weight`, `links`, `notes`, `record_status`, `tags` | `path`, `support_weight_source` |
+| `sites` | `name`, `region`, `code`, the address fields, the shipping set, `operator`, `latitude`, `longitude`, `time_zone`, `support_weight`, `links`, `notes`, `record_status`, `tags` | `path`, `time_zone_source`, `support_weight_source` |
 | `locations` | `name`, `site`, `parent`, `code`, `kind`, the address fields, the shipping set, `operator`, `latitude`, `longitude`, `support_weight`, `links`, `notes`, `record_status`, `tags` | `path` |
 | `contact_assignments` | `region`, `site`, `location`, `role`, `contact`, `priority`, `stop_inheritance` | |
 | `owners` | `label`, `organization`, `is_external`, `exception_reason`, `record_status`, `tags` | |
 | `owner_members` | `owner`, `contact`, `role`, `priority` | |
 | `networks` | `label`, `kind` | |
-| `items` | `vendor`, `pid`, `serial_number`, `asset_tag`, `name`, `hostname`, `fqdn`, `mac_address`, `parent`, `position`, `host`, `host_group`, `observed_host`, `host_observed_at`, `description`, `comments`, `quantity`, `lifecycle_state`, `disposition`, `expected_online`, `state_reason`, `condition`, `observed_status`, `observed_at`, `owner`, `operator`, `location`, `planned_location`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `procured_on`, `delivered_on`, `in_service_on`, `warranty_start`, `warranty_end`, `purchase_line`, `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew`, `record_status`, `tags`, and `external_id` with `system` (see [What a tool reports](#what-a-tool-reports)) | `model_name`, `kind`, `type`, `function`, `state_changed_at`, `is_major`, `depth`, `health`, `site` and `region` by their names, `owner_exception` and `owner_exception_reason`, `covered`, `covered_until`, `contract_count` and `contracts`, the numbers of the contracts that cover it today, `out_of_service_contracts`, the numbers of those that still count it while it is out of service, `purchase_line_mismatch`, `review`, the reasons it is to be looked at, `hosted_count`, and a `_source` for each of the fourteen fields that inherit, `do_not_renew_source` among them |
+| `items` | `vendor`, `pid`, `serial_number`, `asset_tag`, `name`, `hostname`, `fqdn`, `mac_address`, `parent`, `position`, `host`, `host_group`, `observed_host`, `host_observed_at`, `description`, `comments`, `quantity`, `lifecycle_state`, `disposition`, `expected_online`, `state_reason`, `condition`, `observed_status`, `observed_at`, `observed_vendor`, `observed_pid`, `observed_serial_number`, `hardware_observed_at`, `owner`, `operator`, `location`, `planned_location`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `procured_on`, `delivered_on`, `in_service_on`, `warranty_start`, `warranty_end`, `purchase_line`, `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew`, `record_status`, `tags`, and `external_id` with `system` (see [What a tool reports](#what-a-tool-reports)) | `model_name`, `kind`, `type`, `function`, `state_changed_at`, `is_major`, `depth`, `health`, `site` and `region` by their names, `owner_exception` and `owner_exception_reason`, `covered`, `covered_until`, `contract_count` and `contracts`, the numbers of the contracts that cover it today, `out_of_service_contracts`, the numbers of those that still count it while it is out of service, `purchase_line_mismatch`, `review`, the reasons it is to be looked at, `hosted_count`, `hardware_differs`, and a `_source` for each of the fourteen fields that inherit, `do_not_renew_source` among them |
 | `addresses` | `item`, `group`, `address`, `network`, `role`, `is_primary` | `family` |
-| `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags` | `serial_number`, `members`, `health` |
-| `device_group_members` | `group`, `item`, `role`, `position`, `joined_on`, `left_on`, `observed_master`, `master_observed_at`, and `drop_identity`, `disposition` and `expected_online`, which an export writes only when they are asked for by name, and then blank (P-217) | |
+| `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `observed_members`, `members_observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags`, and `external_id` with `system`, `observed_master` and `master_observed_at`, which an export writes only when they are asked for by name (see [What a tool reports](#what-a-tool-reports)) | `serial_number`, `members`, `health`, `review` |
+| `device_group_members` | `group`, `item`, `role`, `position`, `joined_on`, `left_on`, `observed_master`, `master_observed_at`, `made_of`, and `drop_identity`, `disposition` and `expected_online`, which an export writes only when they are asked for by name, and then blank (P-217) | |
 | `item_replacements` | `old_item`, `new_item`, `reason`, `reference`, `replaced_on` | |
-| `external_systems` | `name`, `kind`, `url`, `notes`, `record_status` | |
+| `external_systems` | `name`, `short_name`, `kind`, `integration`, `identifies`, `shows_on`, `vendor`, `link_template`, `url`, `notes`, `record_status` | |
 | `registrations` | `system`, `item`, `group`, `external_id`, `status`, `confirmed_at` | |
+| `external_ids` | `system`, `record_type`, `record`, `external_id` | |
 | `agreements` | `name`, `number`, `vendor`, `reseller`, `starts_on`, `ends_on`, `status`, `support_level`, `purchase_reference`, `account_manager`, `support_contact`, `support_url`, `annual_cost`, `notes`, and the term that is still to begin, `next_number`, `next_starts_on`, `next_ends_on`, `next_annual_cost` and `next_purchase_reference`, `record_status`, `tags` | `contracts` |
 | `contracts` | `number`, `vendor`, `agreement`, `reseller`, `starts_on`, `ends_on`, `status`, `support_level`, `purchase_reference`, `account_manager`, `support_contact`, `support_url`, `annual_cost`, `notes`, the five `next_` columns of an agreement, `record_status`, `tags` | `covered_items`, and a `_source` for each of the seven fields a contract may have from its agreement |
 | `contract_contacts` | `agreement`, `contract`, `vendor`, `role`, `contact`, `priority` | |
@@ -1819,10 +1964,10 @@ countries and states (P-321).
 | `capacity_lines` | `side`, `category`, `name`, `effect`, `quantity`, `units_each`, `factor`, `share`, `applies_to`, `annual_cost`, `vendor`, `region`, `site`, `starts_on`, `ends_on`, `notes`, `record_status` | `units` |
 | `circuit_groups` | `name`, `kind`, `carrier`, `description`, `owner`, `notes`, `record_status`, `tags` | `circuits`, `monthly_cost`, `annual_cost` |
 | `circuits` | `name`, `enterprise_circuit_id`, `description`, `circuit_type`, `port_mbps`, `down_mbps`, `up_mbps`, `a_location`, `a_note`, `z_location`, `z_group`, `z_note`, `cost_side`, `carrier`, `carrier_circuit_id`, `billing_account`, `billing_contract`, `a_installed_on`, `a_activated_on`, `a_disconnected_on`, `z_installed_on`, `z_activated_on`, `z_disconnected_on`, `production`, `support_weight`, `owner`, `groups`, `notes`, `record_status`, `tags` | `speed`, `monthly_cost`, `annual_cost`, `a_site`, `z_site`, `cost_site`, `owner_exception`, `owner_exception_reason`, `in_service`, `support_weight_source`, `z_installed_on_source`, `z_activated_on_source`, `z_disconnected_on_source` |
-| `circuit_carriers` | `circuit`, `vendor`, `role`, `carrier_circuit_id`, `priority`, `notes` | |
+| `circuit_carriers` | `circuit`, `vendor`, `role`, `side`, `carrier_circuit_id`, `priority`, `notes` | |
 | `circuit_costs` | `circuit`, `description`, `monthly_cost`, `vendor`, `starts_on`, `ends_on`, `notes` | |
 | `circuit_contacts` | `circuit`, `side`, `role`, `contact`, `priority` | |
-| `circuit_devices` | `circuit`, `side`, `item`, `group`, `notes` | |
+| `circuit_devices` | `circuit`, `side`, `item`, `group`, `interface`, `notes` | |
 
 The address fields are `address1`, `address2`, `city`, `state`, `postal_code` and
 `country`, and the shipping set is the same six with `ship_` before them, and
@@ -1843,7 +1988,8 @@ lists are shown, the United States first.
 
 Every entity has `hid` as its first column, and an export can also write `row_version`,
 `created_at` and `updated_at`. In CSV, `true` and `false` are written so, `yes`, `no`,
-`1` and `0` are read as well, and a list is joined with `;`. In JSON a list is a list, a
+`1` and `0` are read as well, and a list is joined with `;`, but for `observed_members`
+of a stack, a list of objects, which is JSON text. In JSON a list is a list, a
 truth value is `true` or `false`, and a decimal is text; the words a CSV file may use
 are read there too. A time is written as the API gives it, in UTC with `Z`,
 `2026-11-14T15:04:05Z` or with its fraction of a second, in both formats and in every
@@ -1857,15 +2003,16 @@ that names no zone is in the application's time zone, as before.
 |---|---|
 | Entities | Every record type on the data model page, including memberships, coverage, assignments and registrations. Tags are among them. Choices, settings, lifecycle rules and the access records are not carried by files; the lists of countries and states are, since 0.9.18, though they are kept under Choices (P-321) |
 | Sending a file | The file is the body of `POST /imports/preview`, as `text/csv` or `application/json`, with `entity`, `mode` and `file_name` beside it in the URL. A JSON file names its entity and mode in its envelope, and the URL may leave them out; the two must not disagree |
-| Modes | `create` refuses a row that matches an existing record. `upsert` creates or updates. There is no mode that deletes |
-| Matching | By `hid` when given, otherwise by the entity's key: a country's code, a state's code within its country, a tag's label, a vendor's name or alias, a catalog entry's vendor and PID, an owner's label, an operator's label, a network's label, a device group's name. A region is found by its path, which is `parent` and `name`; a site by `region` and `name`; a location by `site`, `parent` and `name`. A contact is found by its email address, and a row with none by a name that one contact alone has, retired or not; of several of one name, such a row is the one that has no email address. An assignment is found by its place, its role and its contact, or as the one that stops inheritance for its place and role; a member of an owner by the owner and the contact. An agreement is found by its name. A contract is found by its number, with `vendor` where two vendors use one number; a contact of an agreement or of a contract by that record, its role and its contact; a coverage by its contract, its item and `starts_on`, or with no `starts_on` the one that is not ended; a purchase request by its reference and a line by its request and `line`; an external system by its name; a registration by its system and its item or group; a capacity line by its side and its name; a replacement by the item that left. A
+| Modes | `create` refuses a row that matches an existing record. `upsert` creates or updates. `update` changes only the records that are there, for every kind of file (P-334). There is no mode that deletes |
+| What is not there, in `update` | A row is `unmatched` where its `hid` names no record, or one that was deleted; where nothing is found by its key; and where its key names a record that is not there, as a coverage of an unknown item. It is neither applied nor rejected, and is no error: it holds back neither the apply nor what `complete` marks. The job counts such rows in `unmatched`, and names the first ten in `unmatched_first`, each `{row, key}`, before the apply and after it. `key` is what the row named: what it is known by, or else its `external_id`, or its `hid`. `GET /imports/{hid}/rows?outcome=unmatched` lists them all. A row that finds several records, or that a rule refuses, is rejected as in any mode. A bulk edit holds the same word as its mode and is not changed: a record that has gone is rejected there |
+| Matching | By `hid` when given, otherwise by the entity's key: a country's code, a state's code within its country, a tag's label, a vendor's name or alias, a catalog entry's vendor and PID or an alias of the PID, which does not rename the entry, an owner's label, an operator's label, a network's label, a device group's name, or else the host name of a stack or a cluster that is not retired, where no group has the name and one alone has the host name (P-333). A region is found by its path, which is `parent` and `name`; a site by `region` and `name`; a location by `site`, `parent` and `name`. A contact is found by its email address, and a row with none by a name that one contact alone has, retired or not; of several of one name, such a row is the one that has no email address. An assignment is found by its place, its role and its contact, or as the one that stops inheritance for its place and role; a member of an owner by the owner and the contact. An agreement is found by its name. A contract is found by its number, with `vendor` where two vendors use one number; a contact of an agreement or of a contract by that record, its role and its contact; a coverage by its contract, its item and `starts_on`, or with no `starts_on` the one that is not ended; a purchase request by its reference and a line by its request and `line`; an external system by its name; a registration by its system and its item or group; an ID in an external system by the system and the record; a capacity line by its side and its name; a replacement by the item that left. A
 contact of a vendor is found by its vendor, its role and its contact; a circuit group by
-its name; a circuit by the rules under "Circuits" below; a carrier of a circuit by its
-circuit and its vendor, a cost line by its circuit and its description, a device of a
+its name; a circuit, and a segment of a circuit, by the rules under "Circuits" below; a
+cost line by its circuit and its description, a device of a
 circuit by its circuit and its item or group, and a contact of a circuit by its circuit,
 its side, its role and its contact. For items, the order on the data model page. An address is found by its item or group, its address and its network; a membership by its group, its item and `joined_on`, or with no `joined_on` the current one. Two rows of one file that name the same record: the second is rejected |
 | An HID no record has | Since 0.9.17 (P-311), a row whose `hid` no record of its table has makes the record with that HID, in `create` and in `upsert`, so that the file of every table, the zip of Export everything among them, loads into an empty inventory with each record as it was and each reference by HID found, an HID that a row of an earlier file made among them. It is rejected, and nothing is made, where a record of any table has that HID, or had it and was deleted or removed, which the audit trail says, with when and by whom: an HID is one record's for good, and a file brings nothing back (the row is loaded without its `hid` to make it anew); where the row's own key finds another record, which it names, so that a file of another inventory does not make a second of what this one has; and where the text is no HID as the server makes one, a UUID of version 7. A bulk edit changes records that exist, as before. Until 0.9.17 such a row was rejected as naming no record |
-| References | By HID, or by the natural key: vendor name, `vendor` + `pid`, owner label, network label, contract number, geographic path, group name. A contact is named by its HID, its email address or a name that one contact alone has, and an export writes the email address when there is one. An item is named by its HID, or by a serial number, an asset tag or a name that one item alone has; an export writes the asset tag when there is one, then the serial number, then the name, and the HID when another item answers to the same text. A name that has the form of an HID is read as one, so an export writes the HID of a record so named |
+| References | By HID, or by the natural key: vendor name, `vendor` + `pid`, the PID or, where no model of the vendor has that, an alias of it (P-337), owner label, network label, contract number, geographic path, group name. A contact is named by its HID, its email address or a name that one contact alone has, and an export writes the email address when there is one. An item is named by its HID, or by a serial number, an asset tag or a name that one item alone has; an export writes the asset tag when there is one, then the serial number, then the name, and the HID when another item answers to the same text. A name that has the form of an HID is read as one, so an export writes the HID of a record so named |
 | Minor items | `parent` names the item a minor item is in, and `!clear` takes it out. An item that a file creates stands before the minor items the same file puts in it: an export sorted by `depth` writes them so. Rows that change items that exist are worked an item before its minor items, wherever they stand, so that a row with the owner or the state its item would inherit anyway leaves it inheriting, also when the same file changes the item above. A bulk edit is worked in the same order |
 | Management address | An item and a device group have a primary management address of each family. `mgmt_ipv4` and `mgmt_ipv6` set them, and `mgmt_address` takes an address of either family and files it under its own. A value changes the one there is or adds one; `!clear` removes it, and in `mgmt_address` removes both. `mgmt_network` is the label of the network the addresses of the row are under. It is optional: with no such column the network stays as it is, and a new address is in the unlabelled address space. An export writes it where both addresses are under one network, and leaves it blank where they are under two, so that a file loaded back moves neither. A row that names `mgmt_network` and no address is rejected. Every address of a record, these among them, is in the `addresses` entity, so an export writes these columns only when they are asked for by name |
 | A first file | A file of host names, with or without addresses, loads as it is: `hostname` alone makes an item, and loading it again finds each item by its host name and changes nothing. The spellings such a file is likely to use are read as the columns they mean: `ip_address`, `ip` and `mgmt_ip` as `mgmt_address`, `ipv4_address` and `ipv4` as `mgmt_ipv4`, `ipv6_address` and `ipv6` as `mgmt_ipv6` |
@@ -1876,30 +2023,32 @@ its side, its role and its contact. For items, the order on the data model page.
 | Not to be renewed | `do_not_renew` of a catalog entry is `true` or `false`, and `!clear` makes it `false`. `do_not_renew` of an item is its own word, and `!clear` gives it its model's again; a row that holds the very flag the item has from its model leaves it inheriting, as for every value of the catalog. An export of items in force writes the flag in force with `do_not_renew_source`, and one with `own_values` the item's own. A bulk edit sets it as a file does |
 | The operator | `operator` on an item, a device group, a region, a site and a location names an operator by its label, and `!clear` returns the record to the operator it has from above. A row that names the operator an item has anyway, from the item above it, its group or its place, leaves it inheriting. The person behind a label is in the file of `operators`, in `contact`: an email address, or a name that one contact alone has, and `!clear` leaves the label open. An import does not retire an operator |
 | An external owner | An item or a group that a row gives to an owner outside the team is marked as an exception by that alone. The reason is the owner's, in `exception_reason` of the file of owners; `owner_exception` and `owner_exception_reason` of an item are written by an export and passed over by an import |
-| Groups | A group is loaded before its members. The groups of one file are worked a group before the groups within it, wherever they stand. A row of members with the role `master` marks the master that is intended, and takes the mark from the member that had it. `observed_master`, true on the row of one member, records on the stack that this member is seen to be master, with `master_observed_at` or else the moment of the change. One file names one intended master and one observed master of a stack at most: a second row that names one is rejected. A row that adds a member to a stack may give `drop_identity` true, and a row that adds a member `disposition` and `expected_online`, which mean what they mean on `POST /device-groups/{hid}/members`; the preview notes on each such row what is cleared and what is removed. A row of a membership that is there already is not given them again, and its notes say so (P-217). A row that adds a member to a stack with no `position` takes the lowest free one, and the rows of a file that give a stack's members their positions are worked before those that give none (P-219) |
-| Observation | `observed_status` is `online`, `degraded`, `unreachable` or `present`, and `observed_at` the moment it was seen: left out, the moment of the change, and with no zone named, in the application's time zone. A row that states a status as it is, with no moment, changes nothing, where a person who does so on a page or by a bulk edit has looked again and sets the moment to now. `!clear` in `observed_status` clears both, and a moment is not cleared by itself. What a preview tells of a row leaves out a moment that the clock will set, since the apply is made later. A site that reads the status of its devices from another tool, or walks its store room, loads the result as a file of `hostname`, `observed_status` and `observed_at` |
-| Missing references | A vendor or catalog entry that does not exist is created and marked `unreviewed`. Any other missing reference rejects the row. A catalog entry that a file's own later row describes is created by that row, and is then as reviewed as the row says |
+| Groups | A group is loaded before its members. The groups of one file are worked a group before the groups within it, wherever they stand. A row of members with the role `master` marks the master that is intended, and takes the mark from the member that had it. `observed_master`, true on the row of one member, records on the stack that this member is seen to be master, with `master_observed_at` or else the moment of the change. One file names one intended master and one observed master of a stack at most: a second row that names one is rejected. `made_of`, true on the row of a member, current or not, records on the stack that it was made of this item (P-349), so that an export loaded into an empty inventory keeps it; false clears it where it was this item, and a row that names a second item is rejected. A row that adds a member to a stack may give `drop_identity` true, and a row that adds a member `disposition` and `expected_online`, which mean what they mean on `POST /device-groups/{hid}/members`; the preview notes on each such row what is cleared and what is removed. A row of a membership that is there already is not given them again, and its notes say so (P-217). A row that adds a member to a stack with no `position` takes the lowest free one, and the rows of a file that give a stack's members their positions are worked before those that give none (P-219) |
+| Observation | `observed_status` is `online`, `degraded`, `unreachable` or `present`, and `observed_at` the moment it was seen: left out, the moment of the change, and with no zone named, in the application's time zone. A row that states a status as it is, with no moment, changes nothing, where a person who does so on a page or by a bulk edit has looked again and sets the moment to now. `!clear` in `observed_status` clears both, and a moment is not cleared by itself. In a file read from a system a later moment alone moves with no event (P-350): see [What a tool reports](#what-a-tool-reports). What a preview tells of a row leaves out a moment that the clock will set, since the apply is made later. A site that reads the status of its devices from another tool, or walks its store room, loads the result as a file of `hostname`, `observed_status` and `observed_at`. The hardware that was seen, `hardware_observed_at` and `members_observed_at` follow the same rules (see [The hardware a tool sees](#the-hardware-a-tool-sees)) |
+| Missing references | A vendor or catalog entry that does not exist is created and marked `unreviewed`. Any other missing reference rejects the row. A catalog entry that a file's own later row describes is created by that row, and is then as reviewed as the row says. In the mode `update` a file adds nothing to the catalog: a vendor or a model that is not known rejects the row (P-334) |
 | Blank cells | Leave the stored value alone. In JSON, so does a field that is left out, or one that is empty text |
 | Clearing | The literal `!clear` in a cell, or `null` in JSON, clears the value so that it inherits again. In JSON an empty list clears a list. `'!clear` is the text `!clear`, which is how an export writes a value that is that text (see Export) |
-| Inherited values | An import does not turn an inherited value into an override. Where a field inherits and the record has no value of its own, a cell that holds the very value it inherits leaves it inheriting. That is so for an item and its model, for a catalog entry and the global stack discount, for a row that gives an item another model while still holding the values of the old one, and for a minor item and the owner, the location and the standing of the item above it. It is so too for a major item and `default_item_weight` and for a site and `default_site_weight`, and a row that holds the weight a major item or a site is raised to, by `minimum_item_weight` or `minimum_site_weight`, changes nothing of it, so that an export of weights in force comes back unchanged (P-155). It is so as well for the dates of a circuit's Z side and those of its A side (P-320) |
+| Inherited values | An import does not turn an inherited value into an override. Where a field inherits and the record has no value of its own, a cell that holds the very value it inherits leaves it inheriting. That is so for an item and its model, for a catalog entry and the global stack discount, for a row that gives an item another model while still holding the values of the old one, and for a minor item and the owner, the location and the standing of the item above it. It is so too for a major item and `default_item_weight` and for a site and `default_site_weight`, and a row that holds the weight a major item or a site is raised to, by `minimum_item_weight` or `minimum_site_weight`, changes nothing of it, so that an export of weights in force comes back unchanged (P-155). It is so for a site and the setting `time_zone` (P-339). It is so as well for the dates of a circuit's Z side and those of its A side (P-320) |
 | Lifecycle | A row with a different `lifecycle_state` moves the item by a transition, under the rules of moves and never by force, with the row's `state_reason` as the why and its `disposition` and `expected_online` as named. A `state_reason` is taken with a move only. `!clear` in `lifecycle_state` returns a minor item to the standing of the item above it, and is refused for a major item |
 | Retiring | An import does not retire a record that is there. A row that would change `record_status` of a record that is there to `retired`, from `active` or `draft`, is rejected. Since 0.9.17 a row that makes a record, with the HID it gives as every export writes one, may make it retired, in `create` and in `upsert`, for every table whose records have a status (P-311); a row with no HID that says `retired` is rejected as before, since the keys of a file pass over the retired and it would make a retired twin at each load: it is made so, in its one `create` event, which holds `record_status` `retired`, with no `retire` event and no day of its retirement, and the preview shows the row as a `create` of a retired record: its notes say `makes the record retired`, and the page writes its change `made retired, as the file says: record_status: (blank) → retired`. It keeps every link of its own that a retired record keeps in the app, to records that are retired too: a label its contact, a place the place it is in and its operator, an item its location, its parent, its model, its owner, its operator and the item or the group it runs on, retired with it or gone from the team's hands, a group its parent, its owner, its location and its operator, a circuit its places and its owner, and a capacity line the lines it applies to. What stands on a retired record, which the order of loading puts after it, is taken as the app keeps it on one, where a file made that record retired and it is so still: its addresses, which no other door gives a retired item or group, and memberships of the item that have ended, entered with `left_on`; a record retired in the app is given neither by a file (after the review of 0.9.17). The creation of such an address holds `holder_retired`, true, so that a sync reads it as nothing to add. A retired group takes a membership that has ended by any door, as before. A record that is not retired is linked to a retired one by a row of a file that makes it, where the app keeps such a link once the other is retired (the owner's answer at the review of 0.9.17); a row that changes a record that is there, and a bulk edit, are held to the API's rules, and a new link to a retired record is refused to them, a value the record has already being no new link: an item or a purchase line to its retired model, an item, a group, a circuit or a circuit group to its retired owner, an item, a group or a place to its retired operator, a minor item to a retired major one, a group to a retired group it is within, a person of an owner to the retired owner or contact, an assignment to a retired place or contact, a contact of an agreement, a contract, a vendor or a circuit to a retired contact or record, a part of a circuit, a device of a circuit or a member of a circuit group to a retired circuit, item, group or circuit group, a registration to a retired system or holder, a coverage to a retired contract and, where it has ended, to a retired item, a replacement to a retired item, and a capacity line to a retired place or line. The row says each in its notes, `links to the retired owner Ex Old Team`, which the preview shows. What the app does not keep stays refused: a living item, group, circuit or place in a retired place, a living label on a retired contact, a living item on a retired host, an open membership of a retired item or in a retired group, a living contract in a retired agreement. The API refuses a new link to a retired record, as before. What the app gives no retired record is refused in a file the same way: a label that is not retired on a retired contact, a place or an item that is not retired in a retired place, a membership with no end of a retired item or in a retired group, and an assignment of a retired contact to a place. So the zip of Export everything, its retired records among them, loads whole into an empty inventory, but for one thing: since 0.9.18 the row of a region, a site or a location whose address holds a country or a state that no list holds, which the upgrade to 0.9.18 kept as it was typed, is rejected at that field, as the API refuses the value (the owner's answer of 2026-11-22). A person chooses those values first, from the unlisted addresses, `GET /places/unlisted-addresses`, before an inventory is moved: see [Countries and states](#countries-and-states). A row may bring a retired record back with `active` or `draft`. A row that brings a retired contact or operator back is rejected for anybody but an Admin, and one that brings an operator back onto a contact that is retired is rejected for an Admin too, unless the row takes the contact off, in the preview and in the apply (P-298) |
 | Unknown columns | Reject the file, naming the column. A column that an export writes and nobody can set is not unknown: it is passed over, so any export can be imported back |
-| Preview | `POST /imports/preview` stores the parsed file and returns, per row: `create`, `update` with the changed fields, `unchanged` or `rejected` with reasons. Each change has `field`, `old` and `new`, which is the value as it will be saved, and `as_in_file`, the value in the file where an [input format](#input-formats) writes it in another form, `1 555 010 0124` beside `+1 (555) 010-0124`, and `null` otherwise, so that what an import would tidy is seen before it is applied; a space at either end is no other form. A row whose only difference from the record it matches is what a format writes the same is `unchanged` (P-322). A file that cannot be read at all is refused with a `422`, and nothing is stored. The answer holds the counts and the first hundred rows; `GET /imports/{hid}/rows` pages through all of them, `outcome=rejected` keeps to one kind, and `sort` puts them in another order than that of the file. A file of a hundred rows or fewer is previewed in the request, and answered `201` with the preview. A larger one is read and checked as any file is, then stored as a job that is `previewing`, with its rows, and answered `202` at once with the job and no rows (P-325). The process of the background work takes it up beside the applies, one job at a time in the order they were asked for, works it out on a copy of the database as the request would have, and says how far it has got in `rows_previewed` of `row_count`; the job is then `previewed`, with its counts and its rows, as a preview in the request leaves it, and is applied as any preview is. It is worked as the person who sent the file, whose role is looked at again as it is taken up: a role that is lost ends it `failed`. Nothing of a preview is kept until it ends, so one that the stop of that process cut short is worked again from its first row when the process starts again, and one that an error nobody foresaw ended is `failed`, with the reason and the request ID in `failure`, and is not applied: the file is sent again. While a job is `previewing`, `GET /imports/{hid}` and the list say how far it has got, and `GET /imports/{hid}/rows` and its apply answer `409` |
-| Apply | `POST /imports/{hid}/apply` answers at once with `202` and the job, which is `queued`: the request stores it so and applies nothing. The process of the background work takes it up, within a second where nothing is ahead of it, and from then it is `applying`: one job is worked at a time, the previews of more than a hundred rows among them, in the order they were asked for, a preview by when its file was sent and an apply by when it was asked for, and a job waits as `queued` behind another, or for that process to be running. The rows are worked in the order the file needs, which is worked out once for the whole file, and applied 50 at a time, each batch a transaction of its own with its audit events. Between two batches the one writer's place is let go, so a sign-in or another change waits a fraction of a second at most. A batch never splits the rows that are checked together: the members of one group are one batch, however many they are. `GET /imports/{hid}` answers how far it has got while it works: `rows_done` of `row_count`, `applied` and `stale`, beside the counts of the preview. The job is `applied` once every row has been worked. Each row says what the apply did with it, in `applied_outcome`: `create`, `update` or `unchanged` as previewed, or `stale` or `rejected` with the reasons in `applied_reasons`; it is blank until the row is worked. `GET /imports/{hid}/rows` takes `applied_outcome` to keep to one kind. Of `rows_done`, what is neither `applied` nor `stale` is `rejected`. A job that stops partway, because of an error nobody foresaw or because the process of the background work stopped, keeps the batches it applied, undoes the one it had not finished, and is `stopped`, with the reason in `failure`; a job that that process finds `applying` as it starts was cut short by its stop, and is `stopped`, and one found `queued`, which nobody had taken up, is applied in its turn. `POST /imports/{hid}/apply` on a stopped job resumes it from the first row it had not applied, and nothing is applied twice. A job that is `queued`, `applying` or `applied` is not applied again: `409`. Nor is a job that is still `previewing`, which is applied once it is `previewed`, nor one that is `failed`: `409`. A job is `failed` where its preview in the background did not end (P-325), or where it is of a release before 0.7.0, which was applied as one transaction and undone |
+| Preview | `POST /imports/preview` stores the parsed file and returns, per row: `create`, `update` with the changed fields, `unchanged`, `unmatched` in the mode `update`, or `rejected` with reasons. Each change has `field`, `old` and `new`, which is the value as it will be saved, and `as_in_file`, the value in the file where an [input format](#input-formats) writes it in another form, `1 555 010 0124` beside `+1 (555) 010-0124`, and `null` otherwise, so that what an import would tidy is seen before it is applied; a space at either end is no other form. A row whose only difference from the record it matches is what a format writes the same is `unchanged` (P-322). A file that cannot be read at all is refused with a `422`, and nothing is stored. The answer holds the counts and the first hundred rows; `GET /imports/{hid}/rows` pages through all of them, `outcome=rejected` keeps to one kind, and `sort` puts them in another order than that of the file. A file of a hundred rows or fewer is previewed in the request, and answered `201` with the preview. A larger one is read and checked as any file is, then stored as a job that is `previewing`, with its rows, and answered `202` at once with the job and no rows (P-325). The process of the background work takes it up beside the applies, one job at a time in the order they were asked for, works it out on a copy of the database as the request would have, and says how far it has got in `rows_previewed` of `row_count`; the job is then `previewed`, with its counts and its rows, as a preview in the request leaves it, and is applied as any preview is. It is worked as the person who sent the file, whose role is looked at again as it is taken up: a role that is lost ends it `failed`. Nothing of a preview is kept until it ends, so one that the stop of that process cut short is worked again from its first row when the process starts again, and one that an error nobody foresaw ended is `failed`, with the reason and the request ID in `failure`, and is not applied: the file is sent again. While a job is `previewing`, `GET /imports/{hid}` and the list say how far it has got, and `GET /imports/{hid}/rows` and its apply answer `409` |
+| Apply | `POST /imports/{hid}/apply` answers at once with `202` and the job, which is `queued`: the request stores it so and applies nothing. The process of the background work takes it up, within a second where nothing is ahead of it, and from then it is `applying`: one job is worked at a time, the previews of more than a hundred rows among them, in the order they were asked for, a preview by when its file was sent and an apply by when it was asked for, and a job waits as `queued` behind another, or for that process to be running. The rows are worked in the order the file needs, which is worked out once for the whole file, and applied 50 at a time, each batch a transaction of its own with its audit events. Between two batches the one writer's place is let go, so a sign-in or another change waits a fraction of a second at most. A batch never splits the rows that are checked together: the members of one group are one batch, however many they are. `GET /imports/{hid}` answers how far it has got while it works: `rows_done` of `row_count`, `applied` and `stale`, beside the counts of the preview. The job is `applied` once every row has been worked. Each row says what the apply did with it, in `applied_outcome`: `create`, `update` or `unchanged` as previewed, `unmatched` where the preview found no record for it, which is not looked for again, or `stale` or `rejected` with the reasons in `applied_reasons`; it is blank until the row is worked. `GET /imports/{hid}/rows` takes `applied_outcome` to keep to one kind. Of `rows_done`, what is neither `applied`, `stale` nor `unmatched` is `rejected`. A job that stops partway, because of an error nobody foresaw or because the process of the background work stopped, keeps the batches it applied, undoes the one it had not finished, and is `stopped`, with the reason in `failure`; a job that that process finds `applying` as it starts was cut short by its stop, and is `stopped`, and one found `queued`, which nobody had taken up, is applied in its turn. `POST /imports/{hid}/apply` on a stopped job resumes it from the first row it had not applied, and nothing is applied twice. A job that is `queued`, `applying` or `applied` is not applied again: `409`. Nor is a job that is still `previewing`, which is applied once it is `previewed`, nor one that is `failed`: `409`. A job is `failed` where its preview in the background did not end (P-325), or where it is of a release before 0.7.0, which was applied as one transaction and undone |
 | What "changed since" means | Each row is worked again as it was previewed, when its batch comes. A row whose record is not at the version it was previewed at, also when the row was `unchanged`, or that would no longer do what was previewed, with the same changes and the same notes, is not applied: it is `stale`, with the reason, and the rest go on. A row that rests on a stale one, such as a minor item in an item that was not made, is refused in its turn by the rules and is `rejected` with its reason. A stale row is applied by previewing it again |
 | Whose preview | A preview is applied once, by anybody who holds the Inventory role, whoever made it: one person may prepare a file and another look it over and apply it. The job says who made it, and in `applied_by` and `applied_at` who asked for it to be applied, or resumed it, last, and when. The rows are applied as that person, who must still hold the Inventory role when the server comes to them: a job whose person no longer does is `stopped`, and anybody who does may resume it. Anybody who may read the inventory may read it |
 | Rejected rows | By default any rejected row blocks the apply, with a `422`, and the preview stays good. `skip_rejected=true` applies the rest, and each row the preview rejected is then `rejected` at the apply, with the reasons of the preview. A stopped job is resumed as it was begun, and is not asked for `skip_rejected` again |
 | Limits | 20 MB and 100,000 rows per file. A larger file is a `413`. A site may raise the 20 MB in its configuration file and in nginx; see [install.md](install.md#uploads). Behind the packaged nginx a body of more than 20 MB is refused by nginx itself, with a `413` that is nginx's own page and not a problem document |
 | Agreements | `agreement` on a contract is the name of the support agreement it is grouped into, and `!clear` takes it out of one. A row of a contract that holds the very value the contract has from its agreement leaves it inheriting; an export with `own_values` writes only what the contract says of its own |
 | Contracts and coverage | `contract` in a file of coverage is the number of a contract, and `vendor` beside it says which where two vendors use one number. A row covers one item, named as any column names an item. A row with no dates takes the contract's. An import does not remove a coverage: it is ended by a row that gives it `ends_on`. Under one contract an item has one coverage at most with no start of its own, so a row with no `starts_on` is that one; a row that finds one which has ended, and gives it nothing new, says so in its notes, since covering the item again takes a row with the day the new coverage starts. A file of contracts or of agreements holds the record as it is stored: the present term in `number`, `starts_on` and the rest, and a term that is still to begin in the `next_` columns |
-| Purchases | `request` of a line is the reference of its request, and `line` its number there: left out, a new line takes the next. `part_number` and `description` are kept as procurement gave them. A row is matched to a model by its part number, `pid` where the row gives one and `part_number` where it does not, against the PIDs of the catalog without regard to case, surrounding space or the `=` that ends the part number of a spare, on either side: `PWR-C1-715WAC-P=` finds `PWR-C1-715WAC-P`. It is matched among the models of `vendor` where the row names one, and among all models where it does not. One model that answers is the line's. None, a vendor there is not, or two models or more, such as one PID of two vendors, leave a new line not tracked, and its notes in the preview say why, naming the models where there are several. A file of lines makes no vendor and no catalog entry. A row whose part number answers to no one model leaves a line the model it has, and a row that names `pid` and no part number gives a line that it cannot match that PID as its part number. A row that would give a line on which items have arrived another model is rejected: that is corrected by hand, where what becomes of the items is said. A line has a model or a part number, and a row that leaves it neither is rejected. `purchase_line` on an item names the line it arrived on, as `RITM0012345/2`, or by the HID of the line. A file of items with that column is how the serial numbers of a delivery are loaded: each new item is in whatever state its row says, and counts as received on its line. A row that would put more items on a line than its quantity is rejected, and so is one for a line of a request that is a draft or cancelled. A row with no `vendor` and `pid` that names a line takes the line's model, and one that names another model than its line's is rejected. What was received as a count is named for its line, `RITM0012345/2-003`, and a file that names it so gives it its serial number |
-| Registrations | A row names a `system` and one of `item` and `group`. A registration is not removed by an import: a row gives it the status `removed` |
+| Purchases | `request` of a line is the reference of its request, and `line` its number there: left out, a new line takes the next. `part_number` and `description` are kept as procurement gave them. A row is matched to a model by its part number, `pid` where the row gives one and `part_number` where it does not, against the PIDs of the catalog, then against their aliases, and then against both without the `=` that ends the part number of a spare, on either side: `PWR-C1-715WAC-P=` finds `PWR-C1-715WAC-P`. Case and surrounding space never count. It is matched among the models of `vendor` where the row names one, and among all models where it does not. One model that answers is the line's. None, a vendor there is not, or two models or more, such as one PID of two vendors, leave a new line not tracked, and its notes in the preview say why, naming the models where there are several. A file of lines makes no vendor and no catalog entry. A row whose part number answers to no one model leaves a line the model it has, and a row that names `pid` and no part number gives a line that it cannot match that PID as its part number. A row that would give a line on which items have arrived another model is rejected: that is corrected by hand, where what becomes of the items is said. A line has a model or a part number, and a row that leaves it neither is rejected. `purchase_line` on an item names the line it arrived on, as `RITM0012345/2`, or by the HID of the line. A file of items with that column is how the serial numbers of a delivery are loaded: each new item is in whatever state its row says, and counts as received on its line. A row that would put more items on a line than its quantity is rejected, and so is one for a line of a request that is a draft or cancelled. A row with no `vendor` and `pid` that names a line takes the line's model, and one that names another model than its line's is rejected. What was received as a count is named for its line, `RITM0012345/2-003`, and a file that names it so gives it its serial number |
+| External systems | A column that names a system, as `system` of a registration does, takes its HID, its name or its short name. `shows_on` holds the kinds of record joined with `;`. `vendor` is a vendor there is. A row that gives a new system no `short_name` has one worked out from its name; the rows that give one are worked first, so that none of theirs is taken. A row that gives `identifies` another value than the system has, or than its kind gives a new one, is an Admin's to apply |
+| Registrations | A row names a `system` and one of `item` and `group`. The system is `registered`: a row with another is rejected on `system`, unless it gives the status `removed` (P-349). A row is not held to where the box shows. A registration is not removed by an import: a row gives it the status `removed` |
+| IDs in external systems | `record_type` of a row is `item`, `device_group`, `region`, `site`, `location`, `circuit`, `circuit_group` or `vendor`, and `record` names the record as a file names one of that kind: a place by its path, an item by its asset tag, serial number or name, a circuit by its enterprise circuit ID or name. An ID is not removed by an import. A row that makes an ID in a system that does not show on the kind is taken, and says in its notes that the ID is kept and not shown, so that the file of an inventory loads into another as it is; the API refuses it |
 | Links | `links` of a region, a site, a location and a catalog entry holds the links of the record in their order, each written `text <url>`, or `<url>` where it has no text, and joined with `;`: `Data sheet <https://www.example.com/c9300.pdf>; <https://www.example.com/c9300-install.html>`. The text of a link runs to its `<`, so it may hold a `;`, and each link ends with its `>`. A JSON file holds the same text. The cell is the whole list: a row that names it changes the links whole, and `!clear` leaves the record none. An export writes them so, and a file carries them out and back unchanged. A link that is not written so, or whose address is not a web address, rejects the row, naming the link |
 | Capacity lines | `effect` is `add`, as it is when left blank, or `multiply`. `applies_to` of a line that multiplies names the staff lines it works on, each by its name, joined with `;`: a line whose name holds a `;` cannot be named there, and is named on its own page or through the API instead. A line that multiplies leaves `quantity` and `units_each` blank, and is worked after the lines of the same file it may apply to, wherever it stands |
-| Replacements | A row of `item_replacements` names the item that left, `old_item`, and the item that took its place, `new_item`, both of which exist. It is matched by its `hid`, or else by its two items and its `replaced_on` (P-241). A row that gives no `replaced_on` is the one replacement of those two items where there is one, and a new one, of today, where there is none; where there are several it is rejected, and asks for the day. A row that matches one changes its `reason` and `reference` alone, and one that would give it another item or another day is rejected. An export writes `replaced_on` on every row, so that a file exported loads back and changes nothing, an item replaced twice and two items that swapped places and back among them. Loaded into an inventory that has neither, it is loaded after the items and after the members of groups: what the file of members shows as handed over is then not handed over a second time |
-| Circuits | A row of `circuits` finds its circuit by `hid`; then by `enterprise_circuit_id`; then by `carrier` with `carrier_circuit_id`, the primary carrier and the ID it gives the circuit, which are the primary carrier's columns, so that an ID a carrier gives as another of a circuit's carriers finds nothing here, and the row is refused for the ID another circuit has; then by a `name` that one circuit alone has among those that are not retired; and is otherwise a new circuit. The first of these that the row gives decides, as for items: a row with an enterprise circuit ID that no circuit has is a new circuit. More than one answer is an error on the row, never a guess. So two circuits of one name with neither an enterprise circuit ID nor a primary carrier's ID cannot be told apart by a file loaded without their HIDs, as two items of one name with neither a serial number nor an asset tag cannot: loaded into an empty inventory, the second row is rejected as naming the record of the first, and such circuits are given an enterprise circuit ID to travel. `down_mbps` and `up_mbps` are the circuit's own, blank being the full rate of the port, and a row that gives the port's rate to a circuit that has none of its own leaves it so. `circuit` in the other files of circuits names one by its HID, its enterprise circuit ID or a name that one circuit alone has, and an export writes the enterprise circuit ID where there is one, then the name, and the HID where another circuit answers to the same name. `a_location` and `z_location` are the path of a location or its HID, and `!clear` leaves a side with no location, which then needs its note. `z_group` is the carrier network the Z side reaches, a circuit group of the kind `network`, by its name or its HID, and `!clear` takes it away; a row that gives the Z side a location and a network is rejected. The A side's dates are `a_installed_on`, `a_activated_on` and `a_disconnected_on`, and the Z side's `z_installed_on`, `z_activated_on` and `z_disconnected_on`, the names of before 0.9.18 being columns no more (P-320). An export writes the Z side's dates in force, with `_source` `own` or `a_side` where sources are asked for, and with `own_values` its own; a row that gives the Z side the very date it has from the A side, on a circuit with none of its own, leaves it reading the A side's, whether that is the A side's date before the row or after it, so that an export of dates in force whose A side's dates are changed, and loaded back, copies no date down to the Z side, as a row that gives an item another model while still holding the old one's values leaves it inheriting (D-65). `groups` names the groups the circuit was added to, joined with `;`, and is the whole list, as `tags` is: the network its Z side names is not among them, so that an export loaded back makes no membership of a Z side. A carrier that is no vendor yet is made one, `unreviewed`. A new circuit with no `cost_side` takes the setting `circuit_cost_side`. A row of `circuit_groups` gives `kind`, `network` or `collection`, `collection` where a new group's row gives none, and `carrier`, a network's carrier, named as a circuit's carrier is, a carrier that is no vendor yet made one; circuit groups load before circuits, so that a circuit's `z_group` finds its network in a file of every table. `side` of a contact of a circuit is blank for one of the carrier's, with the role `account_manager` or `support_contact`, and `a` or `z` for a site contact, with a role of the `contact_role` list. An import removes no carrier, cost line, device or contact of a circuit |
-| Load order | countries, states, tags, vendors, catalog entries, contacts, vendor contacts, operators, regions, sites, locations, contact assignments, owners, owner members, networks, external systems, agreements, contracts, contract contacts, purchase requests, purchase lines, device groups, items (parents before children), members, replacements, addresses, coverage, registrations, capacity lines, circuit groups, circuits, circuit carriers, circuit costs, circuit contacts, circuit devices. Addresses come after the groups, because a group has addresses too, and the devices of circuits after the items and the groups they name. The groups come before the items since 0.9.17, so that an item that runs on a stack or a cluster finds its host group in a file of every table (P-311): a group names no item. The lists of countries and states come first, before the places whose addresses take them (P-321) |
+| Replacements | A row of `item_replacements` names the item that left, `old_item`, and the item that took its place, `new_item`, both of which exist. It is matched by its `hid`, or else by its two items and its `replaced_on` (P-241). A row that gives no `replaced_on` is the one replacement of those two items where there is one, and a new one, of today, where there is none; where there are several it is rejected, and asks for the day. A row that matches one changes its `reason` and `reference` alone, and one that would give it another item or another day is rejected. A row that makes one does what a request that says nothing more does: it hands over the old item's memberships, its circuits, what runs on it and its registrations that follow the node. An export writes `replaced_on` on every row, so that a file exported loads back and changes nothing, an item replaced twice and two items that swapped places and back among them. Loaded into an inventory that has neither, it is loaded after the items and after the members of groups, and before the registrations: what the file of members shows as handed over is then not handed over a second time, and no registration is handed on that the file of registrations holds |
+| Circuits | A row of `circuits` finds its circuit by `hid`; then by `enterprise_circuit_id`; then by `carrier` with `carrier_circuit_id`, the primary carrier and the ID it gives the circuit, which are the primary carrier's columns, so that an ID a carrier gives a segment of a circuit finds nothing here, and the row is refused for the ID another circuit has; then by a `name` that one circuit alone has among those that are not retired; and is otherwise a new circuit. The first of these that the row gives decides, as for items: a row with an enterprise circuit ID that no circuit has is a new circuit. More than one answer is an error on the row, never a guess. So two circuits of one name with neither an enterprise circuit ID nor a primary carrier's ID cannot be told apart by a file loaded without their HIDs, as two items of one name with neither a serial number nor an asset tag cannot: loaded into an empty inventory, the second row is rejected as naming the record of the first, and such circuits are given an enterprise circuit ID to travel. `down_mbps` and `up_mbps` are the circuit's own, blank being the full rate of the port, and a row that gives the port's rate to a circuit that has none of its own leaves it so. `circuit` in the other files of circuits names one by its HID, its enterprise circuit ID or a name that one circuit alone has, and an export writes the enterprise circuit ID where there is one, then the name, and the HID where another circuit answers to the same name. `a_location` and `z_location` are the path of a location or its HID, and `!clear` leaves a side with no location, which then needs its note. `z_group` is the carrier network the Z side reaches, a circuit group of the kind `network`, by its name or its HID, and `!clear` takes it away; a row that gives the Z side a location and a network is rejected. The A side's dates are `a_installed_on`, `a_activated_on` and `a_disconnected_on`, and the Z side's `z_installed_on`, `z_activated_on` and `z_disconnected_on`, the names of before 0.9.18 being columns no more (P-320). An export writes the Z side's dates in force, with `_source` `own` or `a_side` where sources are asked for, and with `own_values` its own; a row that gives the Z side the very date it has from the A side, on a circuit with none of its own, leaves it reading the A side's, whether that is the A side's date before the row or after it, so that an export of dates in force whose A side's dates are changed, and loaded back, copies no date down to the Z side, as a row that gives an item another model while still holding the old one's values leaves it inheriting (D-65). `groups` names the groups the circuit was added to, joined with `;`, and is the whole list, as `tags` is: the network its Z side names is not among them, so that an export loaded back makes no membership of a Z side. A carrier that is no vendor yet is made one, `unreviewed`. A new circuit with no `cost_side` takes the setting `circuit_cost_side`. A row of `circuit_groups` gives `kind`, `network` or `collection`, `collection` where a new group's row gives none, and `carrier`, a network's carrier, named as a circuit's carrier is, a carrier that is no vendor yet made one; circuit groups load before circuits, so that a circuit's `z_group` finds its network in a file of every table. `side` of a contact of a circuit is blank for one of the carrier's, with the role `account_manager` or `support_contact`, and `a` or `z` for a site contact, with a role of the `contact_role` list. A row of `circuit_carriers` is a segment (P-347), and finds its segment by `hid`; then by `vendor` with `carrier_circuit_id`, the ID that carrier gives it; then by `circuit`, `vendor`, `role` and `side`, where one segment alone has them and either it or the row has no ID, so that a row may bring the ID that was not known. A blank `side` is there neither side, and a blank `vendor` the circuit's primary carrier. A row that finds none makes a segment; one that has the ID of another circuit's, or no ID to tell it from a segment like it, is rejected at `carrier_circuit_id`. With its `hid`, a row may give a segment another carrier. A row of `circuit_devices` whose `interface` spells the same port another way, `GigabitEthernet0/0/1` for `Gi0/0/1`, leaves it as it was typed (P-351). An import removes no segment, cost line, device or contact of a circuit |
+| Load order | countries, states, tags, vendors, catalog entries, contacts, vendor contacts, operators, regions, sites, locations, contact assignments, owners, owner members, networks, external systems, agreements, contracts, contract contacts, purchase requests, purchase lines, device groups, items (parents before children), members, replacements, addresses, coverage, registrations, capacity lines, circuit groups, circuits, circuit carriers, circuit costs, circuit contacts, circuit devices, IDs in external systems. Addresses come after the groups, because a group has addresses too, and the devices of circuits after the items and the groups they name. The groups come before the items since 0.9.17, so that an item that runs on a stack or a cluster finds its host group in a file of every table (P-311): a group names no item. The lists of countries and states come first, before the places whose addresses take them (P-321) |
 | Audit | Each record an import creates or changes has its own audit event, with `via` of `import`, and all of them share the request ID of the apply, in whichever batch they were made; after a resume, the request ID of the resume. The preview is an event on the job, made by the request that sent the file, and so are `apply_started`, `apply_resumed` and `apply_stopped`, the last made by the server, and `apply` at the end, with the counts of what the apply did. A preview in the background ends with one more event on the job, under the request ID of the preview: `previewed`, as the person who sent it, with the counts of what it found, or `preview_failed`, made by the server, with why in `failure` (P-325) |
 
 ### Export
@@ -2009,6 +2158,114 @@ record of its own, whose `changes` hold `file_name` and `users`, how many rows t
 file holds; like a sign-in, it leaves every kept answer good. No file makes or changes
 a user.
 
+### The bundle for other tools
+
+Since 0.9.20 hirdir writes what it shares with other tools as one JSON file, a **bundle**
+(P-346, P-352). Its format is not hirdir's own. It is the one the projects share, the
+exchange contract of
+[netops-contract](https://github.com/robert-patrick-texas/netops-contract), so a tool
+that reads it depends on the version of the format and not on the version of hirdir. See
+[Integrations](integrations.md#how-data-moves).
+
+| Route | What it answers |
+|---|---|
+| `GET /exports/netops` | The bundle, streamed, as an attachment: `Example-Inventory-netops-20261212T101500-0500.json` |
+| `GET /exports/netops?audience=vakr` | The bundle written for one external system, `Example-Inventory-netops-vakr-20261212T101500-0500.json`. The system is named by its HID, its name or its short name |
+| `GET /exports/netops/left-out`, with the same `audience` | `{"items": [{"entity", "hid", "label", "reason"}]}`: what the bundle leaves out that a person might look for in it, and why |
+
+Every role may ask for them, so the service account of a tool needs View-only. An
+`audience` that names no system, a retired one, one whose `integration` is not
+`registered`, or one with no short name, is refused with a `422` on `audience`. Neither
+route is audited: a bundle holds nothing that a View-only account may not read, a tool
+asks for it every few minutes, and `last_used_at` of the account's token says when it
+last did.
+
+A bundle is always a full one, `mode` `full`. It is read as of one moment, so that each
+reference in it resolves whatever is changed meanwhile, and it goes out as it is
+written. One that was cut off is no JSON, so a reader refuses it. It holds no
+credential, person, contact, contract or cost, and no description, comment or note of a
+record.
+
+**The keys.** The `id` of each record is its HID, given again as `hid`, and every
+reference is by `id`. `registrations` gives the status, the tool's own ID and the moment
+it last confirmed the record, for each registered system; `external_ids` gives the IDs
+alone, those that a person entered for a place or a circuit among them. A system is
+called by its short name.
+
+**What it holds with no audience.** Every region, site and location that is active, and
+every active operator, device group, circuit and carrier network. Its devices are what
+hirdir counts as [managed nodes](data-model.md#counting-and-weight), by the settings
+`count_kinds` and `count_states`, and whatever is registered with a system. So an Admin
+who changes one of those two settings changes what the other tools get. A draft is not
+in it, but for a draft place that an active record is at, which is sent as a `draft`.
+
+**What it holds for one system.** The items and device groups registered with that
+system, whatever the settings say, those whose box was cleared included, each with its
+status. With them come the circuits that land on them and the places, operators and
+carrier networks that all of those name. The device at the far side of a circuit is left
+out where the system is not told of it, and its place stays. No other system's
+registrations or IDs are in it.
+
+| In hirdir | In the bundle |
+|---|---|
+| An item that stands alone | a device, `form` `single` |
+| A stack, or a cluster managed as `one` | one device, `form` `stack` or `cluster`, and a device group with the same `id`, whose `members` are its units |
+| A cluster managed as `members` | a device group; each member is a device, `form` `cluster_member`, with the cluster in `group_id` |
+| A cluster managed as `members_and_cluster` | the same, and the cluster is a device as well |
+| A stack in such a cluster | one device, with the cluster in `group_id` |
+| A controller domain, a custom group | a device group. Its members are devices by themselves, and the format has no place to say that they are its members, nor for groups within groups |
+| A minor item, a draft, an item Released or Archived, a retired record | no device |
+
+**A device** has its name in force, and the location and the operator in force for it,
+with the site of that location. A group that has no location is where all its members
+are, or at the one site they share, and is looked after by the operator of that place.
+A stack has the serial number and the model of the master that is seen, else of the one
+that is meant, and a cluster those of its active member. `admin_state` is worked out as
+[Integrations](integrations.md#what-is-seen-and-what-is-not-known) says; a group's is
+that of its most watched member, `enabled` before `maintenance` before `disabled`. It is
+left out where hirdir has no lifecycle state to say it from.
+
+**One address is marked `primary`.** hirdir has a primary management address of each
+family, and the format has one for a device: where there are two, the IPv4 one is
+marked, and the IPv6 one is sent second and not marked. A cluster with no management
+address of its own is sent with the `virtual` address its members share.
+
+**A circuit** has its own rates, and a blank one is the speed of the port. It names its
+primary carrier alone: the carriers of its segments stay in hirdir (P-347). Each side has
+the place it reaches, the carrier network, its note, and the devices it lands on, each
+with the interface as it was typed. An optic, a module or a member of a stack is sent as
+the device it belongs to, and two that come to one device are sent once. A group that is
+no device, such as a pair of routers, is sent as its members, with no interface, since
+which of them has the port is not known.
+
+**What has ended** is in `tombstones`, each with the `entity`, the `id`, `retired_at` and
+a `reason`. A record that is missing from a bundle is not reported, and is never read as
+deleted or down. A key is a record or a tombstone, never both, and a tombstone is sent
+for good.
+
+| `reason` | What ended |
+|---|---|
+| `retired` | a record that is retired, and an item that is Released or Archived |
+| `replaced` | an item that another took the place of, from the moment the replacement is entered, and the switch a stack was made of. `replaced_by` is what came, which lists in `replaces` the HID of the item that left and of those it had replaced, the newest first |
+| `merged` | an item that is a member of a stack now, or of a cluster managed as one, with the group in `replaced_by`. With no audience it is said of every such member, also of one that never stood alone: a reader passes over an `id` it never had |
+| `deleted` | an item or a group that an Admin deleted as a mistake |
+| `not_shared` | for one system: a record whose registration was removed as a mistake, or that is no device any more, and a circuit that no longer lands on one of its devices. With no audience: a site that lost its code |
+
+A replacement within a stack ends no device: the stack is the device before it and
+after. An item put back into service after it was replaced is a device again, and for one
+system it is one while it is registered with it. Where two records have one ID in a
+system, one of them `removed`, the one that goes on is sent with it and the other's
+registration is not, so that a tool never has two devices with one ID of its own.
+
+**What is left out, and named.** A site with no code is not shared, since its code is
+what a site is matched by at first. What is at it is sent with no site. For one system,
+the sites are those that its records are at, and a record that is registered with it and
+is no device is named as well: a part of another item, a member of a stack, a draft.
+
+`updated_at` is when the record itself was last changed. A change of its addresses, its
+place in force or its registrations does not move it, so a reader does not pass a record
+over by it. `cursor` is left out until hirdir writes bundles of changes (P-223).
+
 ### The records an import made
 
 `GET /imports/{hid}/created`, which every role reads that reads imports, lists the
@@ -2038,7 +2295,8 @@ nothing, and lists none. A bulk edit makes no item, so its `items` are none, and
 
 `POST /items/bulk-update` takes the rows, as a filter or as a list of at most 10,000
 HIDs, and the change: `set`, which names columns of an import and their new values,
-with `null` to clear one, and `add_tags` and `remove_tags`. The fields that tell one
+with `null` to clear one, and `add_tags` and `remove_tags`, and `register_with` and
+`unregister_from`, the external systems whose box is ticked and cleared. The fields that tell one
 item from another cannot be set on more than one item at once: `serial_number`,
 `asset_tag`, `mac_address`, `name`, `hostname`, `fqdn` and `mgmt_address`. `location`
 and `owner` are set on many at once like any other column. A change that names a single
@@ -2057,12 +2315,49 @@ cannot be made is refused at once, with nothing stored. The tags it adds and tak
 are put to each item's tags as they stand when it is previewed, in the request or in
 the background, so that a tag somebody put on or took off while it waited is left as
 they left it, and the preview shows the item's tags as they are then.
+
+`register_with` and `unregister_from` each name at most 100 external systems by their HIDs
+(P-349). A system that is not there, one to register with that is retired or is not
+`registered`, and one named in both are refused at once, a `422` on the field. An item
+that has no registration with the system, or one that has ended, becomes `pending`; one
+that is registered already is left as it is, whatever its status. A row where a system
+shows no box is rejected, on `register_with`, with why: a minor item, a member of a stack.
+Clearing is never rejected. A row says what it changes as `registrations`, the names of
+the systems the item is registered with, before and after.
 `POST /items/bulk-update/{hid}/apply` applies it under the same rules: in the
 background, 50 items at a time, once, by anybody who holds the Inventory role, with
 `202` at once and the job, which `GET /imports/{hid}` follows. An item that has been changed since the preview is left as it is, and its row
 is `stale`. A second person who bulk-edits rows that the first has just changed is told
 which, and nothing of their change overwrites the first; the items nobody changed are
 changed.
+
+### Registering several device groups
+
+`POST /device-groups/registrations` ticks and clears the boxes of external systems on
+several device groups in one request, with no preview (P-349):
+
+```json
+{ "groups": [ { "hid": "0193a1f4-..." }, { "hid": "0193a1f5-..." } ],
+  "register_with": [ "0193a200-..." ], "unregister_from": [] }
+```
+
+It takes up to 1,000 groups, and needs the Inventory role. Each group goes by itself, as
+`POST /device-groups/retire` retires each: one that is refused leaves the others as they
+went. The answer, a `200`, names every group:
+
+```json
+{ "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core" } ],
+  "already": [ { "hid": "0193a1f5-...", "label": "site3-sw-core" } ],
+  "refused": [ { "hid": "0193a1f6-...", "label": "site2-gateways",
+                 "detail": "a custom group is no device of its own: register its members" } ],
+  "missing": [] }
+```
+
+`changed` are the groups it registered with a system or took from one, `already` those
+that stood so before it, `refused` those that a system shows no box on, or that are
+retired, each with why and with nothing of it changed, and `missing` each HID that names
+no group. The systems are checked as a bulk edit checks them. Each registration
+that is made or changed has an audit event of its own.
 
 ### Fixing a wrong import
 
@@ -2121,18 +2416,23 @@ and asset tag are free.
 
 ### What a tool reports
 
-A file of items may be what an external system reports: a monitoring system, a
-hypervisor's manager, a discovery tool (P-248). "What a tool reports" under
+A file of items, or of device groups (P-333), may be what an external system reports: a
+monitoring system, a hypervisor's manager, a discovery tool (P-248). "What a tool
+reports" under
 `external_systems` on the [data model](data-model.md#external_systems-and-registrations)
 page says the rules, and this says how a file carries them.
 
 - **`system`**, on `POST /imports/preview` beside `entity` and `mode`, names the external
   system the file was read from, by its HID or its name; one that is not there, or is
-  retired, is refused, a `422` on `system`. Only a file of `items` takes it. The job
+  retired, is refused, a `422` on `system`, and so is one that is not `registered` where
+  the file registers what it names, by an `external_id` in a row or by `complete` (P-349).
+  Only a file of `items` and one of
+  `device_groups` take it, and what is said here of an item is so of a group. The job
   answers `system_hid`, `system`, as a registration names it, `complete` and
   `not_reported`.
-- **`external_id`** is a column of the items file: that system's identifier of the row's
-  item. A row that gives one is matched first by it, before the vendor, PID and serial
+- **`external_id`** is a column of the items file and of the device groups file: that
+  system's identifier of the row's item. A row that gives one is matched first by it,
+  before the vendor, PID and serial
   number, the asset tag and the name: the item registered with the system under that
   identifier, whatever its name or its host is now. Where that item is retired the row
   is rejected, on `external_id`, naming it: the system reports an item that is retired
@@ -2147,7 +2447,7 @@ page says the rules, and this says how a file carries them.
   item is registered with the system under, and an item that the system knows under
   another identifier. A row matched or registered so
   makes its registration `registered`, with `confirmed_at` the moment it is applied. A
-  row that makes the registration, or brings it back from `not_reported`, `removed` or
+  row that makes the registration, or brings it back from `not_reported` or
   `pending`, is an `update` (or a `create` with its item), and its `changes` say so as
   `registration`, the status it had, or `null` where it had none, to `registered`; one
   that gives the item an identifier it had not has `external_id` among them too. A row
@@ -2156,9 +2456,13 @@ page says the rules, and this says how a file carries them.
   still confirms each registration. Such a confirmation moves `confirmed_at` alone: it
   writes no event of the registration and leaves its `row_version` and `updated_at` as
   they are, so that a page that read it is not refused as stale for it; the `apply`
-  event of the job names the system in `system` and counts them in `confirmed`. A
+  event of the job names the system in `system` and counts such rows in `confirmed`. A
   registration that is made, or whose status or identifier changes, has its own
   `update` or `create`, which holds `confirmed_at` too. A
+  registration that is `removed` refuses no row and stays `removed` (P-349): the row
+  keeps what was seen of its item, has a note that says so, and is not counted in
+  `confirmed`. Its identifier finds the item only where no registration that is not
+  `removed` has it, the latest changed first, and never finds a retired item. A
   row with no `external_id` is matched as any row and registers nothing. A file that
   gives `external_id` in a row and names no `system` is refused before the preview, a
   `422` on `external_id`. An export writes the column only where it is asked for by name,
@@ -2174,20 +2478,42 @@ page says the rules, and this says how a file carries them.
   `not_reported` is 0, and the job says why in `not_reported_held`: `rejected`, a row the
   preview rejected or the apply refused; `skipped`, rejected rows left out by
   `skip_rejected`; `stale`, a row left out because its record changed since the preview;
-  `null` where nothing holds it. The command line says the same after a preview and after
+  `none_found`, no row finds a record that is there, so that a report sent under the
+  wrong system's name marks nothing (P-350); `null` where nothing holds it. Rows that are
+  `unmatched` hold nothing back while one row at least finds its record. The command line says the same after a preview and after
   an apply, one with stale rows among them. An apply that stops and is resumed marks once, at its end. The
   preview counts in `not_reported` how many the apply would mark, none where a row is
   rejected, and names the first ten in `not_reported_first`, each `{hid, label}`, on the
   job (`GET /imports/{hid}` and the list of jobs, worked out when the job is read) as on
   the preview's answer, the
   item's; once applied, `not_reported_first` is empty. `pending` and `removed`
-  registrations, and those of device groups, are left as they are.
+  registrations are left as they are. Each file marks its own kind alone: the groups a
+  system reports no more are marked by its file of device groups.
   A `complete` file of no rows is refused before the preview, a `422` on `complete`:
   a file that is everything a system reports names at least one thing. What stays
   possible is a file cut short, that names some and not the rest: it marks what it does
   not name, and the next whole file of the system makes each `registered` again, each
   change by an event of its own. The preview's `not_reported` and
   `not_reported_first` are there to be read before the file is applied.
+- **Only the time** (P-350). Where a row finds everything as it was and gives a later
+  moment, `observed_at`, `host_observed_at`, `hardware_observed_at`,
+  `master_observed_at` or `members_observed_at`, the moment moves and nothing else does:
+  no event, no new `row_version`, no new `updated_at`, and the row is `unchanged`. A
+  page that is open on the record is then not refused as stale, and a report of each
+  hour writes one event, the import's, whose `confirmed` counts such rows too. What is
+  seen otherwise, another status, host, serial number, master or member, is an `update`
+  with its event, as any change. What was seen before the moment on record is passed
+  over, the moment and what was seen alike, and the rest of the row stands; where it
+  says something else than the record does, the row has a note. A file that names no
+  `system`, a bulk edit and a person's own change set a moment as before.
+- **A stack's master.** A row of the device groups file may give `observed_master`, the
+  member that is seen to be master, named by its HID, its serial number, its asset tag or
+  its name, with `master_observed_at`; `!clear` clears both. An item that is no current
+  member of the stack, or that `hirdir` does not have, is left out with its moment: the
+  row has a note that says so, the master on record stays, and the rest of the row
+  stands (P-350). Only a stack has a master: a row of another group that names one is
+  rejected. An export writes the master on the row of the member, as before, since the
+  groups are loaded before their members.
 - **The status `not_reported`** is a status of a registration as any other: a person
   sets it back to `registered`, or to `removed`, by `PATCH /registrations/{hid}`, and the
   next file of the system that names the item makes it `registered` again.
@@ -2910,6 +3236,19 @@ blank where it was not raised. A region and a location count their own alone. An
 answers `effective.support_weight` in the same form, with `catalog` for its model's
 weight and `setting` for `default_item_weight`, and so does a circuit (P-155).
 
+**The time zone of a place** is `time_zone` on the record of a site, set by `POST` and
+`PATCH`, and blank where the site has the application's. The record of a site and of a
+location answers the zone in force, with where it is from:
+
+```json
+{ "time_zone": null,
+  "effective": { "time_zone": { "value": "America/New_York", "source": "setting" } } }
+```
+
+`source` is `own` on a site that has one, `site` on a location of such a site, and
+`setting` where it is the setting `time_zone`. A name that is not in the server's list of
+time zones is a `422` on `time_zone`. A region answers none (P-339).
+
 **The map of a place** is `map_url` on the answer of a site and of a location, in a list
 as on its own: the setting `map_link` with `{latitude}` and `{longitude}` each replaced
 by the place's coordinates, as the answer writes them, six places of decimal degrees
@@ -3066,10 +3405,12 @@ model](data-model.md#circuits) page names them, and what is worked out when it i
               "site_hid": "0193a1f4-...", "site_path": "Americas > Central > Site-2",
               "region_hid": "0193a1f4-...", "record_status": "active" },
   "carriers": [ { "hid": "...", "vendor_hid": "...", "vendor": "Example Local Exchange",
-                  "role": "local_exchange", "carrier_circuit_id": "LEC-778-0001", "priority": 1 } ],
+                  "role": "last_mile", "side": "z", "carrier_circuit_id": "LEC-778-0001",
+                  "priority": 1, "notes": null } ],
   "costs": [ { "hid": "...", "description": "Port", "monthly_cost": "850.00", "vendor_hid": null,
                "vendor": null, "starts_on": null, "ends_on": null, "in_date": true } ],
-  "devices": [ { "hid": "...", "side": "z", "item_hid": "...", "group_hid": null,
+  "devices": [ { "hid": "...", "side": "z", "interface": "GigabitEthernet0/0/1",
+                 "item_hid": "...", "group_hid": null,
                  "name": "site2-rtr-01", "record_status": "active" } ],
   "groups": [ { "hid": "...", "name": "Internet access", "kind": "collection",
                 "z_side": false, "record_status": "active" } ],
@@ -3094,7 +3435,11 @@ false, and the network its Z side names, with `z_side` true, also where it was a
 to that one by hand. `effective.z_installed_on`, `effective.z_activated_on` and
 `effective.z_disconnected_on` are the Z side's dates in force, its own with the source
 `own`, or the A side's with `a_side`, or blank with `none` (P-320); `in_service`,
-`monthly_cost` and `annual_cost` follow the dates of the side `cost_side` names. A
+`monthly_cost` and `annual_cost` follow the dates of the side `cost_side` names.
+`down_mbps` is the rate toward the A side and `up_mbps` the rate away from it, so a device
+on the A side receives at the download rate, and one on the Z side at the upload rate
+(P-330). `carriers` is the segments of the circuit's path, each with its carrier, by
+priority (P-347). A
 list leaves `carriers`,
 `costs`, `devices`, `groups` and the contacts out of each row, as `null`, which its own
 routes and the record answer; `fields` may ask for them. The record also answers
@@ -3112,21 +3457,27 @@ enterprise circuit ID or a carrier's ID that another circuit has is a `409` that
 names it.
 
 **Its parts.** `GET /circuits/{hid}/carriers`, `/costs`, `/devices` and `/contacts`
-list the carriers beside its primary one, its cost lines, the devices it connects and
+list the segments of its path, its cost lines, the devices it connects and
 the contacts it names of its own. `POST` adds one, `PATCH` changes one, and `DELETE`
 removes one that was a mistake, the audit event of the removal holding what it was;
 each takes the Inventory role. A part has a `row_version` of its own, which a `PATCH`
 names, and the circuit's is not asked for, as a contact of a contract does not ask for
-its contract's. A carrier is a vendor named once
-on the circuit; a device is an `item_hid` or a `group_hid` on a `side`, once; a contact
+its contract's. A segment, under `/carriers`, has a `vendor_hid`, its carrier, and a
+`role`, with `side`, `a`, `z` or `null` for neither, `carrier_circuit_id`, `priority` and
+`notes`. A `POST` that leaves `vendor_hid` out takes the circuit's primary carrier, and is a
+`422` where it has none. A carrier may have several segments. Two with the same carrier,
+role and side each need an ID, and an ID is one segment's: either is a `409` that names
+`carrier_circuit_id`. A device is an `item_hid` or a `group_hid` on a `side`, once, with
+`interface`, the port the circuit lands on, as it is typed; a contact
 is a `contact_hid` with a `side`, blank for one of the carrier's, and a `role`, once for
 one side and role. A retired circuit takes no new part, and a retired item, group,
 vendor or contact is not newly named: each is a `422`. `POST /circuits/{hid}/devices`
 takes several devices at once, as `members` of a group does: `devices`, each an
 `item_hid` or a `group_hid` with its `side`. A cost line's `vendor_hid` is the circuit's
-primary carrier or one of its other carriers, blank being the primary, and any other
-vendor is a `422` that names it; a carrier that a line names is not removed, a `409`,
-and the primary carrier is not replaced while a line names it by name, a `422`.
+primary carrier or the carrier of one of its segments, blank being the primary, and any
+other vendor is a `422` that names it. A carrier that a line names stays one of the
+circuit's: the segment that alone has it is not removed, a `409`, nor given another carrier,
+a `422`; and the primary carrier is not replaced while no segment has it, a `422`.
 
 **Its contacts.** `GET /circuits/{hid}/contacts` lists the carrier's first, then those of
 the A side and of the Z side, each by role and then by priority. A contact named once
@@ -3158,8 +3509,8 @@ contracts"), audited as `vendor_contact`. The record of a vendor, in the list of
 vendors as well, answers them in `contacts`.
 
 **Where a circuit is.** The record of an item and of a device group answers `circuits`,
-each with its HID, name, enterprise circuit ID and side, the HID of the connection,
-`link_hid`, and the circuit's `record_status`, to be read only. The list of
+each with its HID, name, enterprise circuit ID, side and interface, the HID of the
+connection, `link_hid`, and the circuit's `record_status`, to be read only. The list of
 circuits finds those with a side at a location, or at or beneath a site or a region, by
 `location:within:`, which a location's page asks for.
 
@@ -3321,6 +3672,7 @@ hirdir import items.csv --entity items --apply         # waits for the end, sayi
 hirdir import items.csv --entity items --apply --skip-rejected
 hirdir import items.csv --entity items --apply --no-wait   # leaves it to the server
 hirdir import vms.csv --entity items --system "Example vCenter" --complete   # what the tool reports, and no more
+hirdir import seen.csv --entity items --mode update    # changes only what is there, and names what it did not find
 hirdir imports show <hid> --wait                       # how far a preview or an apply has got, until it ends
 hirdir imports apply <hid>                             # a stored preview, or one that stopped, resumed
 hirdir imports created <hid>                           # the records it made, and what each is now
@@ -3333,6 +3685,7 @@ hirdir replacements remove <hid> --reason 'recorded on the wrong switch'   # an 
 hirdir export items --filter 'tags:has:refresh-2030' --format json --output refresh.json
 hirdir export items --own-values --place-codes --output items.csv   # places as S2 > R102
 hirdir export --all --output everything.zip      # every table, whole, a file to each in one zip
+hirdir export --format netops --audience vakr --output vakr.json   # the bundle that vakr reads
 hirdir report summary --by health --format json
 hirdir report management                         # by site
 hirdir report management --by owner
@@ -3363,6 +3716,9 @@ hirdir purchases receive RITM0012345/1 --serial FCW0000X101 --serial FCW0000X102
 hirdir purchases receive RITM0012345/1 --count 4 # arrived, with nothing to know them by yet
 hirdir systems list                              # the external systems
 hirdir registrations list --filter 'system.name:eq:NetWatch'
+hirdir items set site2-sw-01 --register NetWatch   # ask NetWatch to take it
+hirdir items set --filter 'catalog.type:eq:switch' --register NetWatch --unregister 'Config Vault' --apply
+hirdir external-ids list --filter 'record_type:eq:site'   # the IDs entered for records
 hirdir capacity list                             # the lines of supply and of other work
 hirdir capacity record --note 'a contractor started'   # this week's balance, recorded again now
 hirdir capacity records                          # the balance week by week, the oldest first
@@ -3397,7 +3753,7 @@ hirdir references remove <hid>                   # erases it from every record, 
 
 A record is named for `--to`, `--from` and `--of` as its kind and the text the other
 commands take for it, `location:`, `site:` and `region:` with a path, `model:` with the
-vendor and the PID, `item:` with a serial number, an asset tag or a name, and
+vendor and the PID or an alias of it, `item:` with a serial number, an asset tag or a name, and
 `circuit:` with an enterprise circuit ID or a name; or by its HID alone. `add` of
 several files uploads them one after another and says what became of each; one that is
 refused leaves the others as they went.
@@ -3406,22 +3762,23 @@ refused leaves the others as they went.
 |---|---|
 | Server and token | `--url` and `--token`, or `HIRDIR_URL` and `HIRDIR_TOKEN`, or `~/.config/hirdir/config.toml`, in that order |
 | Output | A table on a terminal. `--format json` or `csv` for scripts. Data on stdout, messages on stderr |
-| Lists | `hirdir items list`, and `vendors`, `catalog`, `owners`, `tags`, `networks`, `addresses`, `groups`, `regions`, `sites`, `locations`, `contacts`, `operators`, `agreements`, `contracts`, `purchases`, `systems`, `registrations`, `circuits`, `circuit-groups` and `capacity` in its place, take `--filter`, `--sort` and `--columns`. A table shows the first 50 rows, or as many as `--limit` says. As `csv` or `json` a list is every row, and is the very file that `hirdir export` writes for the same filter, sort and columns |
+| Lists | `hirdir items list`, and `vendors`, `catalog`, `owners`, `tags`, `networks`, `addresses`, `groups`, `regions`, `sites`, `locations`, `contacts`, `operators`, `agreements`, `contracts`, `purchases`, `systems`, `registrations`, `external-ids`, `circuits`, `circuit-groups` and `capacity` in its place, take `--filter`, `--sort` and `--columns`. A table shows the first 50 rows, or as many as `--limit` says. As `csv` or `json` a list is every row, and is the very file that `hirdir export` writes for the same filter, sort and columns |
 | Times | In a message or a table, the application's time with the name of the zone, as the web UI shows it. `--format json` and `csv` carry what the API sends, in UTC |
 | Exit codes | `0` done, `2` usage, `3` not signed in or not allowed, `4` validation or rejected rows, `5` conflict, a row left out as stale among them, `6` server or network, an apply that stopped, or a preview in the background that failed |
 | Changes | Anything that changes more than one record previews first and needs `--apply` |
-| A preview | `hirdir import` and `hirdir items set` print each row that does something, with each field it changes, `phone: blank → +1 (555) 010-0124`, and, where an [input format](#input-formats) writes the value in another form than the file's, the file's after it, `(in the file: 1 555 010 0124)` (P-322). A preview of more than a hundred rows, which the server works in the background (P-325), is waited for, the command saying how far it has got, `previewing: 3200 of 10000 rows`, and is then printed as any preview is; one that failed exits `6` with why. `--no-wait` without `--apply` prints the job, `previewing`, and leaves the preview to the server, and `hirdir imports show HID --wait` waits for it later. Where nothing of a job it waits for has moved for ten seconds, a command asks `GET /about/load`, and where `worker` is `not_running` it says once that the background work is not running and the preview waits for it, or the apply, and waits on; stopping it leaves the job to the server, which works it once that process runs. With `--apply`, the preview is waited for all the same, since only a preview is applied, and `--no-wait` leaves the apply to the server |
+| A preview | `hirdir import` and `hirdir items set` print each row that does something, with each field it changes, `phone: blank → +1 (555) 010-0124`, and, where an [input format](#input-formats) writes the value in another form than the file's, the file's after it, `(in the file: 1 555 010 0124)` (P-322). A preview of more than a hundred rows, which the server works in the background (P-325), is waited for, the command saying how far it has got, `previewing: 3200 of 10000 rows`, and is then printed as any preview is; one that failed exits `6` with why. In the mode `update` the counts say how many rows are `unmatched`, and a line names the first ten; they are no error, and the command exits `0` with them (P-334). `--no-wait` without `--apply` prints the job, `previewing`, and leaves the preview to the server, and `hirdir imports show HID --wait` waits for it later. Where nothing of a job it waits for has moved for ten seconds, a command asks `GET /about/load`, and where `worker` is `not_running` it says once that the background work is not running and the preview waits for it, or the apply, and waits on; stopping it leaves the job to the server, which works it once that process runs. With `--apply`, the preview is waited for all the same, since only a preview is applied, and `--no-wait` leaves the apply to the server |
 | An apply | `hirdir import --apply` and `hirdir items set` wait for the server to apply the change in the background, and say how far it has got, unless `--no-wait` is given. Stopping the command does not stop the apply. The rows the apply left out as stale are listed with why, and the command exits `5`; rows the rules refused at the apply exit `4`; a job that stopped exits `6` and says how to resume it. `hirdir imports show HID` prints a stored preview of an import or a bulk edit and how far its preview in the background or its apply has got, and with `--wait` waits for the end of either as an apply does. `hirdir imports apply HID` applies a stored preview, or resumes one that stopped, and waits likewise |
 | An item, by what it is known | Where a command takes an item, it takes the HID, or a serial number, an asset tag or a name that one item alone has. More than one is listed, and nothing is done. `hirdir items show` prints the item with the links of its model, and each of its replacements, the latest first, with the other item, which of the two it was, the reason, the reference and the day (P-241) |
-| A stack of one switch | `hirdir items make-stack ITEM [--name NAME] [--member ITEM]...` makes a stack of an item that is in none, by `POST /items/{hid}/make-stack`, and prints the stack; each `--member` is one more member, added as a member that joins with its name and place given up, `drop_identity` (P-243) |
+| A stack of one switch | `hirdir items make-stack ITEM [--name NAME] [--member ITEM]...` makes a stack of an item that is in none, by `POST /items/{hid}/make-stack`, and prints the stack; each `--member` is one more member, added as a member that joins with its name and place given up, `drop_identity` (P-243). The item's registrations that follow the node go to the stack (P-349) |
 | A replacement that was a mistake | `hirdir replacements remove HID --reason TEXT`, for an Admin, prints the replacement, its two items and its day, asks `Remove this replacement?`, and goes on only when it is answered yes, or `--yes` is given by a script; it then removes it by `POST /item-replacements/{hid}/remove` (P-238) |
 | Retiring and deleting several | `hirdir items retire ITEM...` and `hirdir groups retire GROUP...` retire the records named, each named as the commands name one, by one request of `POST /items/retire` or `POST /device-groups/retire`, and print what was retired, what went with it because it ran on it (P-247), what was retired already, what was refused with why, and what runs on it where that is why, and what was not found; `--dry-run` sends `dry_run` and prints the same of what it would do, changing nothing; anything refused or not found exits `4`, after the rest is done. `hirdir items delete ITEM... --reason TEXT` and `hirdir groups delete GROUP... --reason TEXT`, for an Admin, first ask the server what the deletion would do, with `dry_run`, and print it: what would be deleted, and each that would be refused with what depends on it. They then ask `Delete N items?`, and go on only when it is answered yes, or `--yes` is given by a script; `--dry-run` prints what would be done and stops there. A record named twice counts once. One command takes 1,000 records at most, which one request judges together, a switch with its power supplies: more is refused with how many were given, exit `2`, and nothing is done (P-227, P-228) |
 | Retiring a person | `hirdir users retire USER`, `hirdir contacts retire CONTACT` and `hirdir operators retire LABEL`, of which `hirdir operators release` is another name, retire one of the three as `POST /users/{hid}/retire`, `POST /contacts/{hid}/retire` and `POST /operators/{hid}/retire` do (P-297). Each reads `GET .../linked` and prints the chain, operator, contact, user, each with what becomes of it: `retire`, `keep`, `leave open`, `hand over to`, `retired already`, or `not said`. What becomes of each linked record is an option: `--user retire|keep`, `--contact retire|keep`, and `--operator LABEL=ACTION` once for each operator, the action `retire`, `keep`, `open` or `hand_over:CONTACT`, the contact by its email address, its name or its HID. An option the record has no use for is not offered: `users retire` has no `--user`. A user is named by its username or its HID, a retired one too, the whole username being looked for first, since a username may have the form of an HID, a contact by its email address, its name or its HID, and an operator by its label or its HID: the record of the command and those its options name. `--dry-run` prints the chain and the plan and sends nothing. The command holds no rule: a linked record that no option says is refused by the server, exit code `5`, with each named, and a retirement of a user by anybody but an Admin exits with `3`. `hirdir users bring-back USER [--contact] [--operator LABEL]... [--role ROLE]`, for an Admin, brings a retired account back as `POST /users/{hid}/bring-back` does, with its retired contact and the retired operators named and the role given, which the server asks of a person (P-299), and prints the role and the new access code once (P-298); `--dry-run` of a person with no `--role` is refused as the run is, exit `4`, and prints no plan as if it would be done. `hirdir users list` leaves the retired accounts out; `--retired` lists them with the rest, their state `retired`, and `--retired-only` alone (P-296). Its `KIND` is `person`, `service` or `agent`, `--kind` keeps one, and an agent is followed by `for` and its person (P-316). A retirement that retires a user takes `--agent USERNAME=retire` or `--agent USERNAME=hand_over:USER`, once for each agent answerable to it, the person handed to by username or HID, and prints each agent under the user with what becomes of it; `--agent` where no user is retired is refused by the server as the rest is. `hirdir users bring-back AGENT --for USER` brings an agent back answerable to another person, which it needs where its own is retired |
 | The records an import made | `hirdir imports created HID` lists, for a past import, each record it made with its row, its kind, its name, what it is now and its HID, and then the vendors and catalog entries it made for a row that named them; `--format json` writes the answer of `GET /imports/{hid}/created` whole, every page of it (P-234) |
 | Places by code | `hirdir export ENTITY --place-codes` writes each place the short way, as `place_codes` of `POST /exports` does (P-235). A path that a command takes, `--root` and `--filter` among them, may hold codes as a file's may |
 | Every table | `hirdir export --all` writes the zip of every table, `POST /exports/all`, CSV unless `--format json` says otherwise, to `--output`, or where none is given to the name the server gives it, in the folder the command is run in; a zip is never written to the terminal. It takes no table, `--filter`, `--sort`, `--columns`, `--own-values`, `--include-sources`, `--place-codes`, `--include-archived` or `--include-drafts`, and refuses each with exit `2`, writing nothing: each table is whole, in the form that loads back, with its stored values and its retired and drafts (P-286). The users are not in it, and are exported by an Admin from the web UI or `POST /users/export` |
-| A group | `hirdir groups show` takes the HID or the name, and prints the group with its health, its current members and their roles, and for a stack the master that is intended, the one that is seen, the serial number that follows, and the position a member added with none takes (P-219). No command adds a member by itself: a file of `device_group_members` does, by `hirdir import`, with `drop_identity`, `disposition` and `expected_online` among its columns (P-217) |
-| A place | Where a command takes a region, a site or a location, it takes the HID or the path. `hirdir regions show`, `hirdir sites show` and `hirdir locations show` print the place with what it has in force: the contacts of each role and the shipping address and instructions, each with the level it came from, its links, each as its text and its address, and its support weight: a region's and a location's own, and a site's in force, marked where it is the default of the setting or was raised to the minimum. An address and the shipping address are written with the names of their state and their country, as the answer gives them from the lists, a blank country beside another field being the United States, and with the value as it is held where no list holds it (P-321). The CLI has no command of the choices, and so none of the lists of countries and states: they are read with `GET /countries` and `GET /states`, and a file of either is imported and exported as any other, `hirdir import countries.csv --entity countries`. `hirdir sites move SITE REGION` gives a site another region, and `hirdir regions move REGION PARENT` a region another parent, `top` for none: one change, after which the paths and the totals follow |
+| The bundle for other tools | `hirdir export --format netops` writes the [bundle](#the-bundle-for-other-tools) of `GET /exports/netops` to `--output` or to the terminal, whole, or with `--audience NAME` for one external system, by its name, its short name or its HID. What it leaves out is said on stderr, a line to each, `left out: site Site-9: it has no code`. It takes no table, `--all`, `--filter`, `--sort`, `--columns`, `--own-values`, `--include-sources`, `--place-codes`, `--include-archived` or `--include-drafts`, and refuses each with exit `2` (P-352) |
+| A group | `hirdir groups show` takes the HID or the name, and prints the group with its health, its current members and their roles, and for a stack the master that is intended, the one that is seen, the serial number that follows, the position a member added with none takes (P-219), and why it is to be looked at, `to_review`, as `hirdir items show` does (P-350). No command adds a member by itself: a file of `device_group_members` does, by `hirdir import`, with `drop_identity`, `disposition` and `expected_online` among its columns (P-217) |
+| A place | Where a command takes a region, a site or a location, it takes the HID or the path. `hirdir regions show`, `hirdir sites show` and `hirdir locations show` print the place with what it has in force: the contacts of each role and the shipping address and instructions, each with the level it came from, its links, each as its text and its address, the time zone of a site and of a location, marked where it is the site's or the setting's, and its support weight: a region's and a location's own, and a site's in force, marked where it is the default of the setting or was raised to the minimum. An address and the shipping address are written with the names of their state and their country, as the answer gives them from the lists, a blank country beside another field being the United States, and with the value as it is held where no list holds it (P-321). The CLI has no command of the choices, and so none of the lists of countries and states: they are read with `GET /countries` and `GET /states`, and a file of either is imported and exported as any other, `hirdir import countries.csv --entity countries`. `hirdir sites move SITE REGION` gives a site another region, and `hirdir regions move REGION PARENT` a region another parent, `top` for none: one change, after which the paths and the totals follow |
 | The geography | `hirdir geography tree` prints the regions, their sites and the locations within them, indented, each with its items and components, and the items that are nowhere beneath. `--root` starts from one place, `--no-locations` stops at the sites, and `--filter`, `--include-drafts` and `--include-archived` choose the view as they do for a list |
 | Reports | `hirdir report summary` and `hirdir report management` take `--filter`, `--by`, `--include-drafts` and `--include-archived`, and print the totals and one row for each value. The management report is by site unless `--by` says otherwise. The table leaves out the filter of each row; `--format json` holds it, with the conditions of the counts, to give to `hirdir items list --filter` (P-206). `hirdir report duplicates` lists the addresses held more than once. `hirdir report coverage` and `hirdir report end-of-life` print the counts, and with `--section` the items of one of them; `hirdir report replacements` lists the replacements; `hirdir renewals` prints the renewal worklist, the counts of each list by vendor and agreement, and with `--section` the rows of one list; `hirdir report capacity` prints demand beside supply by category, the balance and the coverage, with and without the drafts, then what each line that multiplies adds and the lines it works on, and the demand and the share of each region and of what is nowhere; the support weight is printed with its parts, the items, the places and the circuits, and how many of each counted at a default and were raised to a minimum |
 | The balance over time | `hirdir capacity record` records the balance as it is now, in place of this week's record, with `--note` to say why. `hirdir capacity records` lists the records, one week to a row, the oldest first, each with the demand, the supply, the balance and the coverage of both views, whether it was corrected, and its note; `--format csv` and `json` write all of them |
@@ -3430,7 +3787,9 @@ refused leaves the others as they went.
 | A purchase | `hirdir purchases show` takes the HID or the reference of a request, and prints each line with its model, or as not tracked, and the part number procurement gave it. `hirdir purchases receive LINE` takes a line as `RITM0012345/2` and one `--serial`, `--asset-tag` or `--name` for each item that arrived, and `--count` for those that nothing is known of yet, with `--location` and `--on` for where and when |
 | A vendor | `hirdir vendors portfolio VENDOR` prints the totals, the kinds and the models. With `--format csv` or `json` and `--output` it writes the items of the vendor, one row each, with their coverage |
 | A value | `field=value` sets, `field=` clears. A field is named as a column of an import |
-| A circuit | `hirdir circuits show` takes the HID, the enterprise circuit ID or a name that one circuit alone has, and prints the circuit with its sides and their site contacts, each with the level it came from, its carriers and the IDs they give it, the account team and the support desk in force, marked `(vendor)` where they are the carrier's, its devices, its cost lines with the monthly and annual totals, and its groups, the network its Z side names marked `(Z side)`; the dates of each side, the Z side's in force marked `(A side)` where they are the A side's. `hirdir circuits set CIRCUIT field=value` changes the fields of one circuit, each named as a column of its file names it (`carrier`, `owner`, `a_location`, `z_group`, `z_activated_on`), as a change on its page does: a value given is the circuit's own, also one that is the default it has or a Z side's date the same as the A side's, and its groups are changed with `hirdir circuit-groups`. `hirdir circuits retire` retires it. `hirdir circuits add-contact CIRCUIT CONTACT --role ROLE`, with `--side a` or `--side z` for a site contact, names a contact, and `remove-contact` removes one; `hirdir vendors add-contact` and `remove-contact` do the same for a carrier. Carriers, cost lines and devices are given by a file or on the circuit's page |
+| The box of a system | `hirdir items set ITEM --register SYSTEM` asks an external system to take the item, and `--unregister SYSTEM` takes the item from it, each by the system's name or HID and as often as needed; with `--filter` or `--all` and `--apply` they do so for many (P-349) |
+| The external systems of a record | `show` of an item, a group, a place and a circuit prints a line `system` for each external system that has the record, with the status of its registration and its ID there, and a line `link` for each link into one (P-341). A system that has nothing of the record, and no link to it, is left out. With `--format json` the answer of `GET /{kind}/{hid}/systems` is in `systems`. `hirdir external-ids list` lists the IDs entered for records; they are entered on a record's page, through the API or by a file |
+| A circuit | `hirdir circuits show` takes the HID, the enterprise circuit ID or a name that one circuit alone has, and prints the circuit with its sides and their site contacts, each with the level it came from, its primary carrier and its segments, each with its role, its side and the ID its carrier gives it, the account team and the support desk in force, marked `(vendor)` where they are the carrier's, its devices with the interface it lands on at each, its cost lines with the monthly and annual totals, and its groups, the network its Z side names marked `(Z side)`; the dates of each side, the Z side's in force marked `(A side)` where they are the A side's. `hirdir circuits set CIRCUIT field=value` changes the fields of one circuit, each named as a column of its file names it (`carrier`, `owner`, `a_location`, `z_group`, `z_activated_on`), as a change on its page does: a value given is the circuit's own, also one that is the default it has or a Z side's date the same as the A side's, and its groups are changed with `hirdir circuit-groups`. `hirdir circuits retire` retires it. `hirdir circuits add-contact CIRCUIT CONTACT --role ROLE`, with `--side a` or `--side z` for a site contact, names a contact, and `remove-contact` removes one; `hirdir vendors add-contact` and `remove-contact` do the same for a carrier. Segments, cost lines and devices are given by a file or on the circuit's page |
 | Circuit groups | `hirdir circuit-groups list` and `show GROUP`, by HID or name, the group with its kind, a network's carrier, and its circuits and their cost, each circuit whose Z side names it marked `z_side`; `hirdir circuit-groups add GROUP CIRCUIT...` and `remove GROUP CIRCUIT...`, which change the group's memberships at once, with no preview, as members are added to a device group by one request: what changes is named on the command line. A circuit that is in a network by its Z side alone is not taken out by `remove`, which says so and changes nothing: its Z side is changed with `hirdir circuits set` |
 | Circuit costs | `hirdir report circuit-costs` prints the totals and one row for each value of `--by`, for `--year`, the present fiscal year unless given |
 | Try | `hirdir report capacity --try KEY=VALUE`, as often as needed, for the six weights, `weight_per_resource_unit` and `stack_discount_pct`, `KEY=` to try a weight blank, and `--try-staff-add NAME=QUANTITYxUNITS`, `--try-staff-change LINE=QUANTITYxUNITS` and `--try-staff-leave-out LINE`, a line by its name or HID, prints the balance in force beside the one tried, a column for each view in force and tried. A part of `QUANTITYxUNITS` left blank in a change is as it is, `LINE=4x` changing the quantity alone, and a line added with no quantity has 1. Nothing is saved |
@@ -3552,11 +3911,11 @@ Accounts and settings are not touched.
 |---|---|
 | Sign in | Username, access code, a Sign in button, under the product name: `Sign in to Example Inventory` where `product_name` is `Example Inventory`. Where `help_on_sign_in` is true and one of whom to ask is set, it says under the form that someone who cannot sign in should ask them, and lists them as About does |
 | Home | The headline of the summary: component count beside managed-node count, support weight, and the components by health. No money. The number of components that nobody is assigned to as operator, and of those under a label with nobody behind it, each as a link to its list. The items in service that no contract covers, those whose cover runs out within ninety days, and those past and approaching their last day of support, each as a link to its list 0.9.8: how many items are to be looked at, those whose `review` is not empty, as the item list counts them with `review:empty:false`, a link to that list; nothing is said where there is none; and why, a link for each reason that counts any, `no_host`, `host_gone` and `not_reported`, to the item list filtered by it, `review:eq:<reason>`, whose filter then says the reason (P-249). |
-| Items | The main grid, with a health mark on each row, and minor items left out until "Include minor items" is turned on. The columns shown from the start are Name, Stack, PID, Serial number, State, Health, Location, Site, Operator, Owner, Vendor, Disposition, Tags and LDoS, the first seven in view at 1280 pixels; Region, Planned location, Runs on, To be looked at and Expected online are in the column chooser (P-193, P-253): Location shows the name of the location in force, with its path on hover and in an export. An item whose owner in force is outside the team is marked, with the reason that owner has. It shows no money until a column of it is asked for: Estimated value, Annual support cost and Support weight are in the column chooser. Still counted under, the contracts that still count an item out of service, and Of another model than its line, an item on a purchase line of another model, are in the column chooser too, each filtered, sorted and exported by the server. Detail page: identity, catalog and effective values with sources, and under Values in force the walk of each, a row of boxes joined by arrows, the one that decides marked and those passed over struck through, with the same as a table (P-176), parent and minor items, groups, addresses, coverage, with the contracts that still count it while it is out of service, registrations, the purchase line it arrived on, history, and the circuits it is connected to, each with its side. Naming its purchase line shows its model beside the line, and a line of another model is refused under that model; a change of its model while it is on a line is refused under the model in its form. An item on a line of another model, which 0.6.0 let in, is marked there, with how to put it right. An item's page shows the links of its model, and Files and links: its own references, its model's and those of where it is. Retire, for the Inventory role, retires the rows ticked at once by `POST /items/retire` (P-228): it is for particular rows, and is not pressed while all that match are chosen, nor while more than 1,000 are ticked, the most one request takes: the list then says so, with how many are ticked, before anything is sent, and the web never splits a request (so for Delete, and for the list of what an import made); it asks first, `Retire 3 items?`, and then says what the answer did, how many were retired, how many were retired already, and each refused, as a link with why, which stays ticked when the list is read again. What is retired is hidden as before, and shown again with Include archived. Delete, for an Admin, deletes the rows ticked that were a mistake (P-227): it too is for particular rows only. It asks first with what the server answers to the same request with `dry_run`: how many will be deleted, and each that is refused, as a link, with what depends on it, each a link to its page where its kind has one. A reason is typed, and only then is the request sent again without `dry_run`; the page then says what was deleted and what was refused, which stays ticked. An item's page has Delete too, for an Admin, which asks the same way; once the item is deleted the list of items is shown, saying `Item <name> was deleted.`, and one that is refused stays, the page saying what is in its way. A page opened for an item that was deleted says what the server's `404` says, that it was deleted, when and by whom, and the reason given. 0.9.8, a thing that runs on another (P-250, P-249): among the first facts of an item of a kind that runs on a host, where a member of a stack says it is one, Runs on names the host as a link, an item or a stack or a cluster, said to be which, with the PID of an item; and where one was seen, Seen on, as a link, with when, and `not the host named` where `host_differs` is true, in a plain word that is no fault. An item that names none says `It names no host.` marked To be looked at, with Name its host, which goes to Host in its form; one whose host is gone (`host_gone`) says that its host is retired or out of the team's hands, with the host still a link, and how to put it right. A mark of what is to be looked at is a word, never the colour of a fault. The location, the planned location, the owner and the operator it has from an item it runs on, source `host`, say `Inherited from the host <name>`, a link to that item's page; one it has from a stack or a cluster it runs on, source `device_group`, says `Inherited from the group <name>`, a link to the group's page, as for a member; and the walk of Why it has each value has the step of the host. A virtual context with no serial number of its own shows its host's, inherited from the host. The form of an item, New item and Details, has Host while the model chosen is of a kind that runs on a host: one field that searches by name, offering the items of a kind that may host, or of no model, and the stacks and the clusters, each said to be which, sent as `host_item_hid` or `host_group_hid`, the other cleared; a refusal of either is shown at Host, and nothing typed is lost. A switch that is a current member of a stack is offered as part of it, `in the stack <name>, position N: names the stack <name> as the host`, with the stack beside it, and choosing it sends the member, which the server makes the stack, with the member as what was seen (P-252); a member of a cluster is a host itself. Seen on, an item searched for, fills Seen at with now as it is chosen, which may be changed; Create and add another like it keeps the host. The serial number of a virtual context (P-251) is not typed where the form names a host: it is shown, its host's; with no host it may be typed, and says beneath it that it is its switch's and names its host, and a refusal of it is shown at the field. A context that names no host and holds a serial number that one item has says `<serial> is the serial number of <item>`, the item a link, with Make it its host, one `PATCH` of `host_item_hid`, after which it holds none and shows its host's. A model chosen of a kind that runs on none says beneath it, where the item names a host or was seen on one, that saving clears both, and the save sends `host_item_hid`, `host_group_hid` and `observed_host_hid` as null; the page of an item says what it runs on only where its model is of a kind that runs on a host. An item of such a kind entered as installed in another, as a virtual machine was in its server before 0.9.8, says beside `It names no host.` that it is entered as installed in <parent>, a link, with Make <parent> its host, one `PATCH` of `host_item_hid` the parent and `parent_item_hid` null, whose refusal is shown there. An item or a stack or a cluster that something runs on has What runs on it, with the count in its heading: each as a link, with its kind, its state and its primary address, and what runs on those indented beneath them, read from `GET /items/{hid}/hosted` and `GET /device-groups/{hid}/hosted`, and beneath its heading, there before the list has come, a link to them in the item list (`host_item_hid:eq:<hid>` or `host_group_hid:eq:<hid>`), to tick and change together; one that nothing runs on shows nothing of it. The item list has Runs on as a column to turn on, a link to the host, filtered and sorted by `host.name`, and To be looked at, the reasons in words, filtered by `review`. Bulk edit has Host, searched for as in the form, which gives the rows ticked another host, an item by its HID as `host` or a stack or a cluster by its name as `host_group`, or clears it. Retire on the page of an item that something runs on names, before it asks, what is retired with it, and what runs on that, each as a link, from `GET /items/{hid}/hosted`, and how many; and says afterwards how many the server retired with it: it is retired by `POST /items/retire` with its one HID where something runs on it. Retire of the rows ticked asks with what `POST /items/retire` answers to `dry_run`: how many of those ticked are retired, those retired already and those refused with why, and `hosted`, what goes with them, as links, each with the item it runs on; the message afterwards says both numbers. A deletion's refusal says of an item in the way that it runs on the item, where it names it as its host, and otherwise that it is installed in it. Replace, where something runs on the item that leaves, has a box ticked from the start, The 3 things that run on it go to the new one, with their names beneath where they are ten or fewer, and otherwise a link to them in the item list, `host_item_hid:eq:<hid>`; it sends `hand_over_hosted`, is unticked when an item of a kind that hosts nothing is chosen, which the person may tick again, and a refusal on it is said beside it. A registration whose system reports the item no more, where the item's `review` says `not_reported`, is marked To be looked at, with a line beneath it: set back to Registered, or retire the item, a link to the page's Retire; View-only reads the line without the button (P-247, P-249). |
-| Catalog | Entries by vendor, each with how many items are of it, sorted by it as by any column, a link to them (P-180); the items of each entry; an entry's links, each opening in a new tab, edited as a list; its flag not to renew; and Files and links, the documents of the model |
+| Items | The main grid, with a health mark on each row, and minor items left out until "Include minor items" is turned on. The columns shown from the start are Name, Stack, PID, Serial number, State, Health, Location, Site, Operator, Owner, Vendor, Disposition, Tags and LDoS, the first seven in view at 1280 pixels; Region, Planned location, Runs on, To be looked at and Expected online are in the column chooser (P-193, P-253): Location shows the name of the location in force, with its path on hover and in an export. An item whose owner in force is outside the team is marked, with the reason that owner has. It shows no money until a column of it is asked for: Estimated value, Annual support cost and Support weight are in the column chooser. Still counted under, the contracts that still count an item out of service, and Of another model than its line, an item on a purchase line of another model, are in the column chooser too, each filtered, sorted and exported by the server. Detail page: identity, catalog and effective values with sources, and under Values in force the walk of each, a row of boxes joined by arrows, the one that decides marked and those passed over struck through, with the same as a table (P-176), parent and minor items, groups, addresses, coverage, with the contracts that still count it while it is out of service, registrations, the purchase line it arrived on, history, and the circuits it is connected to, each with its side and the interface it lands on. Naming its purchase line shows its model beside the line, and a line of another model is refused under that model; a change of its model while it is on a line is refused under the model in its form. An item on a line of another model, which 0.6.0 let in, is marked there, with how to put it right. An item's page shows the links of its model, and Files and links: its own references, its model's and those of where it is. Retire, for the Inventory role, retires the rows ticked at once by `POST /items/retire` (P-228): it is for particular rows, and is not pressed while all that match are chosen, nor while more than 1,000 are ticked, the most one request takes: the list then says so, with how many are ticked, before anything is sent, and the web never splits a request (so for Delete, and for the list of what an import made); it asks first, `Retire 3 items?`, and then says what the answer did, how many were retired, how many were retired already, and each refused, as a link with why, which stays ticked when the list is read again. What is retired is hidden as before, and shown again with Include archived. Delete, for an Admin, deletes the rows ticked that were a mistake (P-227): it too is for particular rows only. It asks first with what the server answers to the same request with `dry_run`: how many will be deleted, and each that is refused, as a link, with what depends on it, each a link to its page where its kind has one. A reason is typed, and only then is the request sent again without `dry_run`; the page then says what was deleted and what was refused, which stays ticked. An item's page has Delete too, for an Admin, which asks the same way; once the item is deleted the list of items is shown, saying `Item <name> was deleted.`, and one that is refused stays, the page saying what is in its way. A page opened for an item that was deleted says what the server's `404` says, that it was deleted, when and by whom, and the reason given. 0.9.8, a thing that runs on another (P-250, P-249): among the first facts of an item of a kind that runs on a host, where a member of a stack says it is one, Runs on names the host as a link, an item or a stack or a cluster, said to be which, with the PID of an item; and where one was seen, Seen on, as a link, with when, and `not the host named` where `host_differs` is true, in a plain word that is no fault. An item that names none says `It names no host.` marked To be looked at, with Name its host, which goes to Host in its form; one whose host is gone (`host_gone`) says that its host is retired or out of the team's hands, with the host still a link, and how to put it right. A mark of what is to be looked at is a word, never the colour of a fault. The location, the planned location, the owner and the operator it has from an item it runs on, source `host`, say `Inherited from the host <name>`, a link to that item's page; one it has from a stack or a cluster it runs on, source `device_group`, says `Inherited from the group <name>`, a link to the group's page, as for a member; and the walk of Why it has each value has the step of the host. A virtual context with no serial number of its own shows its host's, inherited from the host. The form of an item, New item and Details, has Host while the model chosen is of a kind that runs on a host: one field that searches by name, offering the items of a kind that may host, or of no model, and the stacks and the clusters, each said to be which, sent as `host_item_hid` or `host_group_hid`, the other cleared; a refusal of either is shown at Host, and nothing typed is lost. A switch that is a current member of a stack is offered as part of it, `in the stack <name>, position N: names the stack <name> as the host`, with the stack beside it, and choosing it sends the member, which the server makes the stack, with the member as what was seen (P-252); a member of a cluster is a host itself. Seen on, an item searched for, fills Seen at with now as it is chosen, which may be changed; Create and add another like it keeps the host. The serial number of a virtual context (P-251) is not typed where the form names a host: it is shown, its host's; with no host it may be typed, and says beneath it that it is its switch's and names its host, and a refusal of it is shown at the field. A context that names no host and holds a serial number that one item has says `<serial> is the serial number of <item>`, the item a link, with Make it its host, one `PATCH` of `host_item_hid`, after which it holds none and shows its host's. A model chosen of a kind that runs on none says beneath it, where the item names a host or was seen on one, that saving clears both, and the save sends `host_item_hid`, `host_group_hid` and `observed_host_hid` as null; the page of an item says what it runs on only where its model is of a kind that runs on a host. An item of such a kind entered as installed in another, as a virtual machine was in its server before 0.9.8, says beside `It names no host.` that it is entered as installed in <parent>, a link, with Make <parent> its host, one `PATCH` of `host_item_hid` the parent and `parent_item_hid` null, whose refusal is shown there. An item or a stack or a cluster that something runs on has What runs on it, with the count in its heading: each as a link, with its kind, its state and its primary address, and what runs on those indented beneath them, read from `GET /items/{hid}/hosted` and `GET /device-groups/{hid}/hosted`, and beneath its heading, there before the list has come, a link to them in the item list (`host_item_hid:eq:<hid>` or `host_group_hid:eq:<hid>`), to tick and change together; one that nothing runs on shows nothing of it. The item list has Runs on as a column to turn on, a link to the host, filtered and sorted by `host.name`, and To be looked at, the reasons in words, filtered by `review`. Bulk edit has Host, searched for as in the form, which gives the rows ticked another host, an item by its HID as `host` or a stack or a cluster by its name as `host_group`, or clears it. Retire on the page of an item that something runs on names, before it asks, what is retired with it, and what runs on that, each as a link, from `GET /items/{hid}/hosted`, and how many; and says afterwards how many the server retired with it: it is retired by `POST /items/retire` with its one HID where something runs on it. Retire of the rows ticked asks with what `POST /items/retire` answers to `dry_run`: how many of those ticked are retired, those retired already and those refused with why, and `hosted`, what goes with them, as links, each with the item it runs on; the message afterwards says both numbers. A deletion's refusal says of an item in the way that it runs on the item, where it names it as its host, and otherwise that it is installed in it. Replace, where something runs on the item that leaves, has a box ticked from the start, The 3 things that run on it go to the new one, with their names beneath where they are ten or fewer, and otherwise a link to them in the item list, `host_item_hid:eq:<hid>`; it sends `hand_over_hosted`, is unticked when an item of a kind that hosts nothing is chosen, which the person may tick again, and a refusal on it is said beside it. A registration whose system reports the item no more, where the item's `review` says `not_reported`, is marked To be looked at, with a line beneath it: set back to Registered, or retire the item, a link to the page's Retire; View-only reads the line without the button (P-247, P-249). |
+| Catalog | Entries by vendor, each with how many items are of it, sorted by it as by any column, a link to them (P-180); the items of each entry; an entry's links, each opening in a new tab, edited as a list; its flag not to renew; the other spellings of its PID and its SNMP identifiers (P-337); and Files and links, the documents of the model |
 | Vendors | The list of vendors. A vendor has a page of its own, the portfolio: the totals, the kinds, the models with their dates and their cover, its items as a grid that is exported like any other, with the filter box of the item list, and the agreements, the contracts and the capacity lines of the vendor (0.9.6, P-211). A carrier's page also lists its account team and its support desk, named and removed there, and its circuits |
 | Groups | Stacks, clusters and controller domains, with members and roles, and the circuits a group is connected to. A group's page shows, under Values in force, the walk of its location, planned location, operator and owner as a row of boxes (P-176). The rows ticked are retired at once, and deleted by an Admin, and a group's page has Delete for an Admin, as the list and the page of an item have them (P-227, P-228). 0.9.8: A stack's or a cluster's page has What runs on it where something does, as an item's page has it (P-250). Retire on the page of a stack or a cluster that something runs on names what does, each as a link, from `GET /device-groups/{hid}/hosted`, says it is not retired until each is given another host or retired, and cannot be answered; where the server refuses it all the same, the refusal lists the items of its `depends_on` as links. The rows ticked ask with the dry run, which names such a group among those refused with the same links (P-247). |
-| Circuits | The grid of circuits, with Name, Enterprise ID, Type, Speed, Carrier, Carrier circuit ID, A side, Z side, Monthly cost, Annual cost, Owner and Tags shown at first and the rest in the column chooser, filtered, sorted and exported by the server. A circuit has a page of its own: its fields, each side with its location's path, or its note where it has none, and its site contacts with the level each came from; its carriers with the IDs they give it; the carrier's account team and support desk with where they came from, and those it names of its own; the devices on each side; its cost lines, with the monthly and annual totals; its groups; Files and links, its own references; and the forms to change it, to switch the side it counts at, and to retire it. A speed is entered as the port, and the rates down and up left blank for the full rate, and shown short, `1G / 200M / 20M`. Circuit groups have a list, with how many circuits each has and what they cost, and a page each, with its circuits to add and take out |
+| Circuits | The grid of circuits, with Name, Enterprise ID, Type, Speed, Carrier, Carrier circuit ID, A side, Z side, Monthly cost, Annual cost, Owner and Tags shown at first and the rest in the column chooser, filtered, sorted and exported by the server. A circuit has a page of its own: its fields, each side with its location's path, or its note where it has none, and its site contacts with the level each came from; its primary carrier with the ID it gives it; the segments of its path, each with its carrier, role, side and ID (P-347); the carrier's account team and support desk with where they came from, and those it names of its own; the devices on each side, each with the interface the circuit lands on (P-330); its cost lines, with the monthly and annual totals; its groups; Files and links, its own references; and the forms to change it, to switch the side it counts at, and to retire it. A speed is entered as the port, and the rates down and up left blank for the full rate, and shown short, `1G / 200M / 20M`. Circuit groups have a list, with how many circuits each has and what they cost, and a page each, with its circuits to add and take out |
 | Addresses | Every address, with the item or group that has it; the networks |
 | Geography | The tree of regions, sites and locations with the items and components at or beneath each, and what is planned for each, for a filter of the item list; the inside of a site is fetched when it is opened. A place has a page of its own: its path, fields and tags, what it has in force with the level each thing came from, the contacts assigned to it, and the forms to change, move and retire it. A draft place lists what is planned for it, and making it active says first how many items that moves in. A region, a site and a location show their own links, each opening in a new tab, edited as a list; a place shows none of the places above it. Files and links lists a place's own references and then those of the places above it, each under the place it is on. A place shows its own support weight, a site the default where it has none and the minimum where it was raised, and a location's page lists the circuits that have a side there. The coordinates of a site and of a location, among its facts, are a link to `map_url` where the place's answer has one, opening in a new tab with `rel="noopener noreferrer"`, so that the map's site is sent the coordinates and nothing else; where `map_url` is null, as where the setting `map_link` is blank, they are plain numbers, and a place with none shows none (P-229) |
 | Contacts, Owners | Contacts: the list of people, each marked where it is a user by its username, which every role reads and which is a link to the user's page for an Admin alone (P-239), and a contact with the user it is and, under Where it is named, every record that names it, by kind under a heading of each, each record a link with the role the contact has there: the places, owners, operators it stands behind, agreements, contracts, vendors and circuits (P-205). Owners: the list, and an owner with its people, the primary first |
@@ -4477,6 +4836,48 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   kind Network whose carrier it is, as the list of circuit groups shows them, each a
   link.
 
+What 0.9.20 changes of circuits, the catalog and the time zone of a site (P-330, P-337,
+P-339, P-347, P-351):
+
+- **The segments of a circuit.** The section Carriers is Segments: one row for each
+  segment of the circuit's path, with its Carrier, a link, its Role, its Side, its Carrier
+  circuit ID, its Priority and its Notes. The primary carrier and the ID it gives the
+  circuit are among the circuit's facts, and no row of the table. With no segment the
+  section says so, and that the primary carrier carries the circuit from end to end.
+- **Adding and changing a segment.** Add a segment opens a form whose carrier is the
+  primary one, marked `(primary)`, until another is chosen. Every vendor is offered, one
+  that has a segment already too. Change opens its form beneath the row, as P-171 has it.
+  A twin, with the same carrier, role and side as another and no ID to tell the two apart,
+  is refused by the server. Its words stand under Carrier circuit ID, which takes the
+  focus. A segment is named whole wherever its carrier alone would not tell it, in the
+  name of a button, the heading of a form and a message: `Example Local Exchange, Last
+  mile, Z side, LEC-778-0001`.
+- **The interface of a device.** The devices of a circuit have the column Interface, and
+  each device to connect a box for it, which may be left blank. Change opens a form
+  beneath the row with the interface and the notes of the connection. The interface is
+  shown as it was typed. An item and a device group list their circuits with the interface
+  beside the side.
+- **Which way is down.** The speed of a circuit says that down is toward the A side and up
+  away from it, and the form says it beneath Rate down and Rate up.
+- **The focus.** A form of a segment or of a device that closes gives the focus back to the
+  button that opened it. A button that moves a device to the other side keeps it. Once a
+  row is removed, or devices are connected, the heading of the section takes it.
+- **How a model is recognized.** A vendor has its Enterprise number, and a catalog entry
+  Also known as, the other spellings of its PID, and SNMP identifiers, each a list with one
+  to a line. Each stands among the facts and in the form, and is a column of the column
+  chooser, filtered and sorted by the server. A refusal stands at the field, with a link to
+  the record that has the value.
+- **Searching for a model.** Wherever a catalog entry is searched for, each word is looked
+  for in the other spellings of the PID too. So New item finds the model by the name a
+  device gives it, and the person is not led to add it a second time. Where it is added all
+  the same, the refusal names the model, and Use it chooses it.
+- **The time zone of a site.** The form of a site has Time zone, the name of a zone, and
+  says what a blank one is read as. A site and a location show the one in force among their
+  facts. The site's own is shown plainly. A location shows its site's, with a link to the
+  site. The application's is marked so. Both of these are in the lighter style of a value
+  from elsewhere. A region shows none. The pages show every time in the application's zone,
+  as before.
+
 ### The grid
 
 One grid component is used on every list page.
@@ -4696,7 +5097,7 @@ was remembered, says why under the box at once, and while that text is in force 
 no row: the count, Select all that match, Copy, Export, Bulk edit and Cover with a
 contract have nothing to act on. Up to eight words are taken at once. What a list is known by: an item by its
 `name`, `hostname`, `serial_number`, `asset_tag` and `address`; a contact by `name` and
-`email`; a catalog entry by `pid` and `model_name`; a vendor, a capacity line, an external
+`email`; a catalog entry by `pid`, `pid_aliases` and `model_name`; a vendor, a capacity line, an external
 system and a circuit group by `name`; an operator by `label`; an owner by `label` and
 `organization`; an agreement by `name` and `number`; a contract, on Contracts and on
 Renewals, by `number` and `agreement.name`; a device group by `name` and `hostname`; a

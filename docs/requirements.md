@@ -486,12 +486,13 @@ records; its owner is an owner; its devices are items and device groups.
   name instead the carrier network it reaches, a carrier's private MPLS network, the
   internet, a Metro Ethernet region or a cloud on-ramp: a circuit group of the kind
   network, which lists every circuit whose Z side names it (P-319, P-320).
-- **R15.3** A circuit MUST list the devices it connects, each on its side, and each
-  device and each location MUST show the circuits it is on (P-147).
+- **R15.3** A circuit MUST list the devices it connects, each on its side and, where it is
+  known, at the interface the circuit lands on, and each device and each location MUST show
+  the circuits it is on (P-147, P-330).
 - **R15.4** A circuit has a primary carrier, or the other party that provides it, and
-  MAY have any number of other carriers, each with its part, such as a local exchange
-  carrier or the provider of a cross-connect in a co-location, and each carrier MAY give
-  it an ID (P-148, P-340).
+  its path MAY be made of any number of segments, such as a local exchange carrier's last
+  mile or a cross-connect in a co-location, each with its carrier, and each carrier MAY
+  give an ID (P-148, P-340, P-347).
 - **R15.5** The account team and the support desk of a carrier are contact records
   named once on the carrier, and each of its circuits has them, with their source,
   unless it names its own. The site contacts of each side follow from its location, as
