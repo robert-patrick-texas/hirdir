@@ -12462,6 +12462,14 @@ export interface components {
       hid: string;
       name: string;
     };
+    /** A device group that was registered with a system, or taken from one. */
+    GroupRegistered: {
+      hid: string;
+      /** What it is known by: an item by its name, host name, serial number or asset tag, the first it has, and a device group by its name. */
+      label: string;
+      /** Those of the systems of the request it was registered with or taken from, by HID: not one that it stood so with before. */
+      systems: string[];
+    };
     /** What a stack or a cluster an item is a member of is registered with. */
     GroupRegistrationRef: {
       confirmed_at: string | null;
@@ -12498,7 +12506,7 @@ export interface components {
       /** What stood so before it: not refused. */
       already: components["schemas"]["RecordLabel"][];
       /** What this request registered with a system, or took from one. */
-      changed: components["schemas"]["RecordLabel"][];
+      changed: components["schemas"]["GroupRegistered"][];
       /** Each HID that names no device group. */
       missing: string[];
       refused: components["schemas"]["RegisterRefused"][];
@@ -13727,8 +13735,12 @@ export interface components {
     };
     /** One place where what was seen of a stack is not its current members. */
     MemberDifference: {
+      /** The item on record that has the serial number that was seen there: another current member of the stack, as where two changed numbers, or an item by itself that is not retired. Null where none has it, or several and none alone is of the model seen, and where it is the serial number of the member itself. */
+      item: components["schemas"]["SeenOnRecord"] | null;
       /** The member on record. Null for `not_recorded`. */
       member: components["schemas"]["MemberOnRecord"] | null;
+      /** The model of the catalog that was seen there, found by its PID or an alias, as the `observed_model` of an item. */
+      model: components["schemas"]["ItemCatalog"] | null;
       /** The member number. Null for a member with none that was not seen. */
       position: number | null;
       /** `other`: another serial number or model was seen at the number of this member; `not_seen`: nothing was seen of this member; `not_recorded`: no current member is what was seen here. */
@@ -15387,6 +15399,17 @@ export interface components {
     /** The version a record was read at, for an action that takes nothing else. */
     RowVersion: {
       row_version: number;
+    };
+    /** The item on record that has the serial number that was seen at a member number. */
+    SeenOnRecord: {
+      /** The HID of the item. */
+      hid: string;
+      /** It is a current member of this stack. */
+      member: boolean;
+      /** Its name, or its hostname when it has no name. */
+      name: string | null;
+      /** Its member number on record, where it has one. */
+      position: number | null;
     };
     /** A new service token. */
     ServiceTokenCreate: {

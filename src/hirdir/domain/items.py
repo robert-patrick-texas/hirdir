@@ -299,6 +299,12 @@ def shown_name(item: Item) -> str:
     return item.name or item.hostname or item.serial_number or item.asset_tag or item.hid
 
 
+def _known_by(item: Item, value: str | None) -> str:
+    """Return a value that an item has, and the name it is shown by where that is another."""
+    name = shown_name(item)
+    return f"{value}: {name}" if name not in (None, value) else str(value)
+
+
 def existing_item(item: Item) -> Existing:
     """Return an item as the record a refusal names, by the name it is shown by (P-207)."""
     return Existing(RECORD_TYPE, item.hid, shown_name(item))
@@ -770,8 +776,8 @@ def _check_unique(
         )
         if twin is not None:
             raise Conflict(
-                f"there is already an item of this vendor and PID with the serial number "
-                f"{twin.serial_number}: {twin.hid}",
+                "there is already an item of this vendor and PID with the serial number "
+                f"{_known_by(twin, twin.serial_number)}",
                 {"serial_number": "another item of this vendor and PID has this serial number"},
                 existing_item(twin),
             )
@@ -779,7 +785,7 @@ def _check_unique(
         twin = next((one for one in twins if one.asset_tag_key == asset_tag_key), None)
         if twin is not None:
             raise Conflict(
-                f"there is already an item with the asset tag {twin.asset_tag}: {twin.hid}",
+                f"there is already an item with the asset tag {_known_by(twin, twin.asset_tag)}",
                 {"asset_tag": "another item has this asset tag"},
                 existing_item(twin),
             )

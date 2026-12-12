@@ -8,7 +8,7 @@ to look at: `hardware_differs` and `members_differ`, worked out here when a reco
 read. The same marks, in SQL, are in `hirdir.io.fields`, and tests hold the two together.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -344,7 +344,7 @@ def models_seen(db: Session, found: Sequence[Item]) -> dict[str, CatalogEntry]:
     it and it is one alone: the item's own where that is what was seen."""
     models = _models(db, [item for item in found if item.observed_pid])
     named: dict[str, CatalogEntry] = {}
-    others: dict[tuple[str | None, str], list[str]] = {}
+    others: dict[str, tuple[str | None, str]] = {}
     for item in found:
         vendor, pid = item.observed_vendor, item.observed_pid
         if not pid:
@@ -353,15 +353,25 @@ def models_seen(db: Session, found: Sequence[Item]) -> dict[str, CatalogEntry]:
         if own is not None and own.is_named(vendor, pid):
             named[item.hid] = own.entry
         else:
-            others.setdefault((vendor, records.key(pid)), []).append(item.hid)
-    vendors = list(db.scalars(select(Vendor))) if any(vendor for vendor, _ in others) else []
-    for (vendor, pid), hids in others.items():
+            others[item.hid] = (vendor, records.key(pid))
+    known = _models_named(db, set(others.values()))
+    return named | {hid: known[seen] for hid, seen in others.items() if seen in known}
+
+
+def _models_named(
+    db: Session, seen: Collection[tuple[str | None, str]]
+) -> dict[tuple[str | None, str], CatalogEntry]:
+    """Return the one model of the catalog that each vendor and PID seen name, the vendor
+    none where none was seen. One the catalog has not got, or several have, is not there."""
+    named = {}
+    vendors = list(db.scalars(select(Vendor))) if any(vendor for vendor, _ in seen) else []
+    for vendor, pid in seen:
         its = next((one for one in vendors if vendor and _is_vendor(one, vendor)), None)
         if vendor and its is None:
             continue
         entries = catalog.models_named(db, pid, its.hid if its is not None else None)
         if len(entries) == 1:
-            named.update(dict.fromkeys(hids, entries[0]))
+            named[vendor, pid] = entries[0]
     return named
 
 
@@ -375,6 +385,11 @@ class Difference:
     member: Item | None
     model: CatalogEntry | None
     seen: dict[str, Any] | None
+    # The current member of the stack that has the serial number seen there, with its
+    # number: one that stands at another number than the one on record.
+    moved: tuple[int | None, Item] | None = None
+    # The model seen there is the member's own.
+    own_model: bool = False
 
 
 def members_differ(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[Difference] | None]:
@@ -410,6 +425,73 @@ def members_differ(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[
     return marks
 
 
+@dataclass(frozen=True)
+class OnRecord:
+    """What the inventory has of what was seen at a number of a stack: the item that has
+    its serial number, with its number where it is a current member, and the model."""
+
+    item: Item | None = None
+    is_member: bool = False
+    position: int | None = None
+    model: CatalogEntry | None = None
+
+
+def on_record(
+    db: Session, differing: Mapping[str, Sequence[Difference] | None]
+) -> dict[str, list[OnRecord]]:
+    """Say of each difference of each stack, in their order, what the inventory has of what
+    was seen there. The items and the models are read once for all of the stacks.
+
+    An item by itself is one that is not retired and alone has the serial number, or, of
+    several, alone is of the model seen.
+    """
+    found = [one for places in differing.values() for one in places or []]
+    sought = {
+        records.key(one.seen["serial_number"])
+        for one in found
+        if one.seen and one.seen["serial_number"] and one.moved is None
+    }
+    holders: dict[str, list[Item]] = {}
+    if sought:
+        for item in db.scalars(
+            select(Item).where(Item.serial_key.in_(sought), Item.record_status != "retired")
+        ):
+            holders.setdefault(str(item.serial_key), []).append(item)
+    models = _models(db, [item for its in holders.values() if len(its) > 1 for item in its])
+    named = _models_named(
+        db,
+        {
+            (one.seen["vendor"], records.key(one.seen["pid"]))
+            for one in found
+            if one.seen and one.seen["pid"] and not one.own_model
+        },
+    )
+
+    def by_itself(member: Item | None, seen: dict[str, Any]) -> Item | None:
+        its = holders.get(records.key(seen["serial_number"]), []) if seen["serial_number"] else []
+        if len(its) > 1:
+            its = [
+                item
+                for item in its
+                if seen["pid"]
+                and (model := models.get(item.catalog_entry_hid or "")) is not None
+                and model.is_named(seen["vendor"], seen["pid"])
+            ]
+        return its[0] if len(its) == 1 and its[0] is not member else None
+
+    def said(one: Difference) -> OnRecord:
+        if one.seen is None:
+            return OnRecord()
+        pid = one.seen["pid"]
+        own = one.model if one.own_model else None
+        model = own or (named.get((one.seen["vendor"], records.key(pid))) if pid else None)
+        if one.moved is not None:
+            return OnRecord(one.moved[1], True, one.moved[0], model)
+        return OnRecord(by_itself(one.member, one.seen), model=model)
+
+    return {hid: [said(one) for one in places or []] for hid, places in differing.items()}
+
+
 def _differences(
     listed: Sequence[tuple[int | None, Item]],
     seen: Sequence[dict[str, Any]],
@@ -421,6 +503,12 @@ def _differences(
         serial = one["serial_number"]
         return bool(serial) and records.key(serial) == item.serial_key
 
+    def moved(member: Item | None, one: dict[str, Any]) -> tuple[int | None, Item] | None:
+        serial = records.key(one["serial_number"]) if one["serial_number"] else None
+        if serial is None or (member is not None and member.serial_key == serial):
+            return None
+        return next((its for its in listed if its[1].serial_key == serial), None)
+
     found: list[Difference] = []
     recorded: set[int] = set()
     for position, item in listed:
@@ -431,12 +519,22 @@ def _differences(
         if not its:
             found.append(Difference(position, "not_seen", item, entry, None))
         found += [
-            Difference(one["position"], "other", item, entry, one)
+            Difference(
+                one["position"],
+                "other",
+                item,
+                entry,
+                one,
+                moved(item, one),
+                bool(one["pid"])
+                and model is not None
+                and model.is_named(one["vendor"], one["pid"]),
+            )
             for one in its
             if _is_other(item, model, one["vendor"], one["pid"], one["serial_number"])
         ]
     found += [
-        Difference(one["position"], "not_recorded", None, None, one)
+        Difference(one["position"], "not_recorded", None, None, one, moved(None, one))
         for one in seen
         if one["position"] not in recorded
     ]

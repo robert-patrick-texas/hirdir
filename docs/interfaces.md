@@ -1011,10 +1011,15 @@ says how the API carries them.
   is no stack, and a number given twice.
 - **What a group answers.** `observed_members`, by the number, empty where nothing was
   seen; `members_observed_at`; and `members_differ`, `null` or a list of `{position,
-  reason, member, seen}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
+  reason, member, seen, item, model}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
   the item on record, `{hid, name, serial_number, pid}`, and `null` for `not_recorded`.
   `seen` is what was seen, `{serial_number, vendor, pid, role}`, and `null` for
   `not_seen`. `position` is `null` for a member with no position that was not seen.
+  `item` is the item on record that has the serial number seen there, `{hid, name, member,
+  position}`: with `member` true another current member of the stack, as where two changed
+  numbers, and otherwise an item by itself that is not retired. It is `null` where none has
+  it, or where several have and none alone is of the model seen. `model` is the catalog
+  entry that was seen there, as `observed_model` is for an item.
   Where the list is not empty, the `review` of the group, a list as an item's is, has the
   reason `members_differ`.
 
@@ -1026,7 +1031,9 @@ says how the API carries them.
   "members_differ": [
     { "position": 2, "reason": "other",
       "member": { "hid": "0193a1f4-...", "name": "site2-sw-02", "serial_number": "FOC0000X002", "pid": "C9300-48P" },
-      "seen": { "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" } } ],
+      "seen": { "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" },
+      "item": { "hid": "0193a1f7-...", "name": "site2-spare", "member": false, "position": null },
+      "model": { "hid": "0193a0c2-...", "vendor": "Cisco", "pid": "C9300-48P", "...": "..." } } ],
   "review": [ { "reason": "members_differ", "about": null } ] }
 ```
 
@@ -2346,14 +2353,15 @@ It takes up to 1,000 groups, and needs the Inventory role. Each group goes by it
 went. The answer, a `200`, names every group:
 
 ```json
-{ "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core" } ],
+{ "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core", "systems": [ "0193a200-..." ] } ],
   "already": [ { "hid": "0193a1f5-...", "label": "site3-sw-core" } ],
   "refused": [ { "hid": "0193a1f6-...", "label": "site2-gateways",
                  "detail": "a custom group is no device of its own: register its members" } ],
   "missing": [] }
 ```
 
-`changed` are the groups it registered with a system or took from one, `already` those
+`changed` are the groups it registered with a system or took from one, each with those of
+the systems that it did not stand so with before, by HID; `already` those
 that stood so before it, `refused` those that a system shows no box on, or that are
 retired, each with why and with nothing of it changed, and `missing` each HID that names
 no group. The systems are checked as a bulk edit checks them. Each registration

@@ -508,11 +508,23 @@ def _hardware_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
 def _member_differs(one: dict[str, Any]) -> str:
     """Return one place where what was seen of a stack is not its current members."""
     where = "no number" if one["position"] is None else str(one["position"])
+    known = _seen_on_record(one["item"])
     if one["member"] is None:
-        return f"{where}: what was seen is not recorded"
+        return f"{where}: {known or 'what was seen is not recorded'}"
     name = one["member"]["name"] or one["member"]["serial_number"] or one["member"]["hid"]
     said = "was not seen" if one["reason"] == "not_seen" else "is not what was seen"
-    return f"{where}: {name} {said}"
+    return f"{where}: {name} {said}" + (f", {known}" if known else "")
+
+
+def _seen_on_record(item: dict[str, Any] | None) -> str:
+    """Return the item on record that has the serial number seen at a member number."""
+    if item is None:
+        return ""
+    name = item["name"] or item["hid"]
+    if not item["member"]:
+        return f"what was seen is {name}, which is no member"
+    number = "no number" if item["position"] is None else f"number {item['position']}"
+    return f"what was seen is {name}, a member with {number}"
 
 
 def _members_seen_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:

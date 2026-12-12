@@ -576,6 +576,7 @@ def test_several_groups_are_registered_and_leave_in_one_request(make: Maker) -> 
 
     done = of_groups(make, [first, second, first], register_with=[watch["hid"]])
     assert (labels(done["changed"]), labels(done["already"])) == (["stack-1"], ["stack-2"])
+    assert done["changed"][0]["systems"] == [watch["hid"]]
     assert (done["refused"], done["missing"]) == ([], [])
     assert held(make, second, "device-groups") == {"NetWatch": "registered"}
 
@@ -589,6 +590,11 @@ def test_several_groups_are_registered_and_leave_in_one_request(make: Maker) -> 
     }
     events = make.audit(record_type="registration", action="update")
     assert events[0]["request_id"] == events[1]["request_id"]
+    # The first was registered with one of the two already: each says which it was asked of.
+    assert [set(one["systems"]) for one in done["changed"]] == [
+        {watch["hid"]},
+        {vault["hid"], watch["hid"]},
+    ]
 
 
 def test_a_group_that_is_refused_leaves_the_others_as_they_went(make: Maker) -> None:

@@ -1394,6 +1394,13 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     # The members that were seen against those on record (P-336).
     members_seen = observed_rules.seen_members(db, found)
     differing = observed_rules.members_differ(db, found)
+    # What the inventory has of what was seen where they differ.
+    on_record = observed_rules.on_record(db, differing)
+    makers = _by_hid(
+        db,
+        Vendor,
+        {one.model.vendor_hid for its in on_record.values() for one in its if one.model},
+    )
     master_refs = item_refs(
         db, list({item.hid: item for item in (*masters.values(), *seen.values())}.values())
     )
@@ -1470,7 +1477,10 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
                 observed_members=members_seen[group.hid],
                 members_differ=None
                 if (places_differing := differing[group.hid]) is None
-                else [_member_difference(one) for one in places_differing],
+                else [
+                    _member_difference(one, known, makers)
+                    for one, known in zip(places_differing, on_record[group.hid], strict=True)
+                ],
                 member_count=counts[group.hid],
                 hosted_count=hosting_counts[group.hid],
                 review=[
@@ -1489,8 +1499,13 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     return out
 
 
-def _member_difference(one: observed_rules.Difference) -> shapes.MemberDifference:
-    """Return one place where what was seen of a stack is not its current members."""
+def _member_difference(
+    one: observed_rules.Difference,
+    known: observed_rules.OnRecord,
+    vendors: dict[str, Vendor],
+) -> shapes.MemberDifference:
+    """Return one place where what was seen of a stack is not its current members, with
+    what the inventory has of what was seen there."""
     item, model = one.member, one.model
     return shapes.MemberDifference(
         position=one.position,
@@ -1508,6 +1523,15 @@ def _member_difference(one: observed_rules.Difference) -> shapes.MemberDifferenc
         else shapes.MemberSeen(
             **{name: value for name, value in one.seen.items() if name != "position"}
         ),
+        item=None
+        if known.item is None
+        else shapes.SeenOnRecord(
+            hid=known.item.hid,
+            name=known.item.name or known.item.hostname,
+            member=known.is_member,
+            position=known.position,
+        ),
+        model=None if known.model is None else _item_catalog(known.model, vendors),
     )
 
 
@@ -2288,7 +2312,10 @@ def registrations_out(db: Session, found: list[Registration]) -> list[shapes.Reg
 def registered_out(done: systems.Registering) -> shapes.GroupsRegistered:
     """Return what a request that registers several device groups did with each."""
     return shapes.GroupsRegistered(
-        changed=_labelled(done.changed),
+        changed=[
+            shapes.GroupRegistered(hid=hid, label=label, systems=its)
+            for hid, label, its in done.changed
+        ],
         already=_labelled(done.already),
         refused=[
             shapes.RegisterRefused(hid=hid, label=label, detail=detail)
