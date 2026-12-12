@@ -23904,6 +23904,7 @@
               "minor_item",
               "member",
               "not_a_device",
+              "other_vendor",
               "retired"
             ],
             "title": "Reason",

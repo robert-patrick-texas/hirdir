@@ -13767,7 +13767,7 @@ export interface components {
       /** The stack or the cluster that the system takes in place of its member. */
       group: components["schemas"]["DeviceGroupRef"] | null;
       message: string;
-      reason: "minor_item" | "member" | "not_a_device" | "retired";
+      reason: "minor_item" | "member" | "not_a_device" | "other_vendor" | "retired";
     };
     /** The items of one model that are not to be renewed and that no contract covers. */
     NotRenewedModel: {
