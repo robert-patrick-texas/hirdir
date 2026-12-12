@@ -9,12 +9,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import event, select, update
 from sqlalchemy.orm import Session
 
-from hirdir import clock
-from hirdir.db.models import CatalogEntry, Item, Vendor
-from tests.api.inventory import Maker, errors
+from hirdir import clock, ids
+from hirdir.db.models import CatalogEntry, Item, ItemReplacement, Vendor
+from hirdir.domain import observed
+from tests.api.inventory import API, Maker, errors
 from tests.api.test_files import Files, changes, counts, table
 
 SEEN = "2026-11-02T15:00:00Z"
@@ -214,6 +215,87 @@ def test_the_mark_goes_once_the_record_is_put_right(lab: Lab) -> None:
     assert (right["hardware_differs"], right["review"]) == (False, [])
 
 
+def test_the_mark_goes_once_the_replacement_is_recorded(
+    client: TestClient, lab: Lab, admin: dict[str, str]
+) -> None:
+    def replaced(old: dict[str, Any], new: dict[str, Any], day: str) -> dict[str, Any]:
+        body = {
+            "row_version": lab.get(old)["row_version"],
+            "reason": "RMA",
+            "new_item_hid": new["hid"],
+            "replaced_on": day,
+        }
+        return lab.make.post(f"/items/{old['hid']}/replace", body)
+
+    def marked(item: dict[str, Any]) -> bool:
+        shown = lab.get(item)
+        found = item["hid"] in lab.listed("hardware_differs:eq:true")
+        assert shown["hardware_differs"] is found
+        assert (shown["review"] != []) is found
+        return found
+
+    seen: dict[str, Any] = {
+        "observed_vendor": "Cisco",
+        "observed_pid": "C9300-48P-A",
+        "observed_serial_number": "foc0000x900",
+        "hardware_observed_at": SEEN,
+    }
+    lab.patch(lab.switch, **seen)
+    # Another item that took its place is not the one that was seen, nor is an item of
+    # that serial number and another model.
+    replaced(lab.switch, lab.item("FOC0000X800"), "2026-11-01")
+    replaced(lab.switch, lab.item("FOC0000X900", catalog_entry_hid=lab.small["hid"]), "2026-11-02")
+    assert marked(lab.switch)
+
+    before = lab.get(lab.switch)
+    last = replaced(lab.switch, lab.item("FOC0000X900"), "2026-11-03")
+    assert not marked(lab.switch)
+    # What was seen stays: the mark is worked out when the record is read.
+    after = lab.get(lab.switch)
+    assert _seen(after) == _seen(before) == tuple(seen.values())
+    # A replacement removed as a mistake puts nothing right.
+    response = client.post(
+        f"{API}/item-replacements/{last['hid']}/remove", json={"reason": "a mistake"}, headers=admin
+    )
+    assert response.status_code in (200, 204), response.text
+    assert marked(lab.switch)
+
+    # A model that is not known of the item that came is no difference either.
+    bare = lab.make.item(name="site2-sw-09", serial_number="FOC0000X900")
+    replaced(lab.switch, bare, "2026-11-04")
+    assert not marked(lab.switch)
+    # What is seen there afterwards is another thing again.
+    lab.patch(lab.switch, observed_serial_number="FOC0000X901")
+    assert marked(lab.switch)
+    # With no serial number seen, nothing says that it is the item that came.
+    lab.patch(lab.switch, observed_pid="C9300-24P")
+    assert marked(lab.switch)
+
+
+def test_the_replacements_of_a_page_are_read_in_one_statement(lab: Lab, db: Session) -> None:
+    olds = [lab.item(f"FOC0000X1{number:02d}") for number in range(6)]
+    for number, old in enumerate(olds):
+        lab.patch(old, observed_serial_number=f"FOC0000X2{number:02d}")
+        new = lab.item(f"FOC0000X2{number:02d}")
+        body = {"row_version": lab.get(old)["row_version"], "reason": "RMA"}
+        lab.make.post(f"/items/{old['hid']}/replace", {**body, "new_item_hid": new["hid"]})
+    items = list(db.scalars(select(Item).where(Item.hid.in_([old["hid"] for old in olds]))))
+    sent: list[str] = []
+    engine = db.get_bind()
+
+    def saw(_conn: object, _cursor: object, statement: str, *_more: object) -> None:
+        sent.append(statement)
+
+    event.listen(engine, "before_cursor_execute", saw)
+    try:
+        assert set(observed.differs(db, items).values()) == {False}
+    finally:
+        event.remove(engine, "before_cursor_execute", saw)
+    assert len([one for one in sent if "item_replacements" in one]) == 1
+    # The models of the page, and what replaced its items, with their models.
+    assert len(sent) == 2
+
+
 def test_an_item_that_is_out_of_hands_has_no_mark(lab: Lab) -> None:
     gone, released = lab.item("FOC0000X011"), lab.item("FOC0000X012", lifecycle_state="Prod")
     power = lab.item("FOC0000X013", parent_item_hid=released["hid"])
@@ -249,33 +331,57 @@ def test_the_filter_finds_what_the_record_says_of_every_combination(lab: Lab, db
     pids = (None, "C9300-48P", "c9300-48p-a", "C9300-24P", "EX4300-48P")
     serials = (None, "its own", "another")
     models = (None, lab.model["hid"], lab.small["hid"])
+    today, replaced = clock.today(), set()
     for number, (vendor, pid, serial, model) in enumerate(
         itertools.product(vendors, pids, serials, models)
     ):
         # Put where it is kept, as it is written there: 315 requests say nothing more.
         own = None if number % 2 else f"ser-{number}"
-        seen = f"ser-{number}" if serial == "its own" else serial
-        db.add(
-            Item(
-                name=f"site2-sw-{number:03d}",
-                catalog_entry_hid=model,
-                serial_number=own,
-                serial_key=own,
-                observed_vendor=vendor,
-                observed_pid=pid,
-                observed_pid_key=pid.casefold() if pid else None,
-                observed_serial_number=seen,
-                observed_serial_key=seen,
-                hardware_observed_at=clock.now() if vendor or pid or serial else None,
-                record_status="retired" if number % 19 == 0 else "active",
-                lifecycle_state={3: "Released", 7: "Archived", 11: "Prod"}.get(number % 13),
-            )
+        seen = {"its own": f"ser-{number}", "another": f"other-{number}"}.get(serial or "")
+        old = Item(
+            hid=ids.new_hid(),
+            name=f"site2-sw-{number:03d}",
+            catalog_entry_hid=model,
+            serial_number=own,
+            serial_key=own,
+            observed_vendor=vendor,
+            observed_pid=pid,
+            observed_pid_key=pid.casefold() if pid else None,
+            observed_serial_number=seen,
+            observed_serial_key=seen,
+            hardware_observed_at=clock.now() if vendor or pid or serial else None,
+            record_status="retired" if number % 19 == 0 else "active",
+            lifecycle_state={3: "Released", 7: "Archived", 11: "Prod"}.get(number % 13),
         )
+        db.add(old)
+        if serial == "another":
+            # Each was replaced: by the item that was seen, of each of the models or of
+            # none, or every fourth by one of another serial number.
+            came = f"more-{number}" if number % 4 == 0 else seen
+            new = Item(
+                hid=ids.new_hid(),
+                name=f"site2-new-{number:03d}",
+                catalog_entry_hid=models[number // 9 % 3],
+                serial_number=came,
+                serial_key=came,
+            )
+            db.add(new)
+            db.flush()
+            db.add(
+                ItemReplacement(
+                    old_item_hid=old.hid, new_item_hid=new.hid, reason="RMA", replaced_on=today
+                )
+            )
+            if own is not None:
+                # Its own serial number is another, so that only a replacement puts it right.
+                replaced.add(old.hid)
     db.commit()
     shown = lab.make.get("/items", limit=1000, include_archived="true")["items"]
-    assert len(shown) == 316
+    assert len(shown) == 1 + 315 + 105
     marks = {row["hid"]: row["hardware_differs"] for row in shown}
     assert {True, False, None} == set(marks.values())
+    # Some of those are put right by the item that came, and some are not.
+    assert {True, False, None} == {marks[hid] for hid in replaced}
     for value, condition in (
         (True, "hardware_differs:eq:true"),
         (False, "hardware_differs:eq:false"),

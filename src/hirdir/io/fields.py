@@ -1088,6 +1088,27 @@ def _is_other(
     )
 
 
+_CAME: Any = aliased(ItemReplacement, name="came_in_its_place")
+_CAME_ITEM: Any = aliased(Item, name="item_that_came")
+_CAME_MODEL: Any = aliased(CatalogEntry, name="model_that_came")
+_CAME_VENDOR: Any = aliased(Vendor, name="vendor_that_came")
+_SEEN_HARDWARE = (Item.observed_vendor, Item.observed_pid_key, Item.observed_serial_key)
+# The item was replaced by the very item that was seen: one of the serial number that was
+# seen, and of no other model where both are known.
+_REPLACED_BY_WHAT_WAS_SEEN: ColumnElement[bool] = (
+    select(_CAME.hid)
+    .join(_CAME_ITEM, _CAME_ITEM.hid == _CAME.new_item_hid)
+    .outerjoin(_CAME_MODEL, _CAME_MODEL.hid == _CAME_ITEM.catalog_entry_hid)
+    .outerjoin(_CAME_VENDOR, _CAME_VENDOR.hid == _CAME_MODEL.vendor_hid)
+    .where(
+        _CAME.old_item_hid == Item.hid,
+        _CAME_ITEM.serial_key == Item.observed_serial_key,
+        not_(_is_other(_CAME_ITEM, _CAME_MODEL, _CAME_VENDOR, _SEEN_HARDWARE)),
+    )
+    # It stands at any depth of a statement, and is still of the item of the outermost.
+    .correlate(Item)
+    .exists()
+)
 # None where nothing was seen, where nobody is to look at the item any more, and for a
 # virtual context, whose hardware is its host's.
 HARDWARE_DIFFERS: ColumnElement[Any] = case(
@@ -1101,12 +1122,7 @@ HARDWARE_DIFFERS: ColumnElement[Any] = case(
         None,
     ),
     (
-        _is_other(
-            Item,
-            CatalogEntry,
-            Vendor,
-            (Item.observed_vendor, Item.observed_pid_key, Item.observed_serial_key),
-        ),
+        and_(_is_other(Item, CatalogEntry, Vendor, _SEEN_HARDWARE), ~_REPLACED_BY_WHAT_WAS_SEEN),
         True,
     ),
     else_=False,

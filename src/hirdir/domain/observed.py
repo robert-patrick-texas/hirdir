@@ -22,6 +22,7 @@ from hirdir.db.models import (
     DeviceGroup,
     DeviceGroupMember,
     Item,
+    ItemReplacement,
     ObservedMember,
     Vendor,
 )
@@ -281,7 +282,8 @@ def differs(db: Session, found: Sequence[Item]) -> dict[str, bool | None]:
 
     None where nothing was seen, and for an item that is retired or has left the team's
     hands, which nobody is to look at; and for a virtual context, whose hardware is its
-    host's (P-251).
+    host's (P-251). It is no difference where the item was replaced, and what was seen is
+    the item that took its place: the replacement is what the record says of it.
     """
     marks: dict[str, bool | None] = {item.hid: None for item in found}
     seen = [
@@ -302,7 +304,34 @@ def differs(db: Session, found: Sequence[Item]) -> dict[str, bool | None]:
         marks[item.hid] = _is_other(
             item, model, item.observed_vendor, item.observed_pid, item.observed_serial_number
         )
+    for hid in _replaced_by_what_was_seen(db, [item for item in seen if marks[item.hid]]):
+        marks[hid] = False
     return marks
+
+
+def _replaced_by_what_was_seen(db: Session, found: Sequence[Item]) -> set[str]:
+    """Return which of the items were replaced by the very item that was seen: one that has
+    the serial number that was seen, and is of no other model where both are known. They
+    are read in one statement, and not at all where no serial number was seen."""
+    by_hid = {item.hid: item for item in found if item.observed_serial_key}
+    if not by_hid:
+        return set()
+    rows = db.execute(
+        select(ItemReplacement.old_item_hid, Item, CatalogEntry, Vendor)
+        .join(Item, Item.hid == ItemReplacement.new_item_hid)
+        .outerjoin(CatalogEntry, CatalogEntry.hid == Item.catalog_entry_hid)
+        .outerjoin(Vendor, Vendor.hid == CatalogEntry.vendor_hid)
+        .where(ItemReplacement.old_item_hid.in_(list(by_hid)))
+    )
+    came = set()
+    for old_hid, new, entry, vendor in rows:
+        old = by_hid[old_hid]
+        model = _Model(entry, vendor) if entry is not None else None
+        if new.serial_key == old.observed_serial_key and not _is_other(
+            new, model, old.observed_vendor, old.observed_pid, old.observed_serial_number
+        ):
+            came.add(old_hid)
+    return came
 
 
 def models_seen(db: Session, found: Sequence[Item]) -> dict[str, CatalogEntry]:

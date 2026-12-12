@@ -2195,7 +2195,10 @@ to the catalog, and no row of a file is matched by it.
   not the record's. A blank on either side is no difference. The model is the same where
   the PID that was seen is the PID of the item's model or an alias of it and, where a
   vendor was seen, that vendor is the model's: by its name, an alias or its
-  `enterprise_number`. A vendor alone names no model. It is null where nothing was seen;
+  `enterprise_number`. A vendor alone names no model. It is false too where the item was
+  replaced and what was seen is the item that took its place: an item that a replacement
+  of this one names has the serial number that was seen and, where both are known, the
+  model. It is null where nothing was seen;
   for an item that is retired, or in Released or Archived, which nobody is to look at any
   more; and for a virtual context, whose hardware is its host's.
 - **`observed_model`** is the catalog entry that was seen: the item's own, where that is
@@ -2217,11 +2220,10 @@ to the catalog, and no row of a file is matched by it.
   another thing: the fields of the group that a member contradicts.
 
 All of these are worked out when the record is read. A person takes what was seen into
-the record, or records the replacement, as any change, and the mark is gone when the two
-agree. What was seen stays until it is seen anew or cleared. So a replacement leaves it on
-the item that left, whose mark goes when it is cleared, or when that item is retired or
-leaves the team's hands. Retiring a record keeps what was seen of it, and deleting a
-stack takes what was seen of its members with it.
+the record, or records the replacement, as any change, and the mark is gone. What was seen
+stays until it is seen anew or cleared: a replacement changes nothing of it, and one that
+is removed as a mistake brings the mark back. Retiring a record keeps what was seen of
+it, and deleting a stack takes what was seen of its members with it.
 
 ## Identity and matching
 
