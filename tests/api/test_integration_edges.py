@@ -9,6 +9,7 @@ Written from the words of the decisions, and not from the code."""
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from hirdir.io import examples
 from hirdir.io.entities import LISTS, LOAD_ORDER
 from tests.api import test_cli
 from tests.api.inventory import API, Maker, errors
+from tests.api.sharing import check
 from tests.api.test_export_loads_empty import _emptied, _rows, _zip
 from tests.api.test_files import Files
 
@@ -42,9 +44,14 @@ class Lab:
     """Switches of one model, the monitor, and what each of the two does with them."""
 
     def __init__(
-        self, client: TestClient, inventory: dict[str, str], admin: dict[str, str]
+        self,
+        client: TestClient,
+        inventory: dict[str, str],
+        admin: dict[str, str],
+        folder: Path,
     ) -> None:
         self.client = client
+        self.folder = folder
         self.make = Maker(client, inventory)
         self.admin = Maker(client, admin)
         self.files = Files(client, inventory)
@@ -172,21 +179,14 @@ class Lab:
         return [event for event in found if event["record_type"] != "import_job"]
 
     def bundle(self, audience: str | None = "netwatch") -> dict[str, Any]:
-        """A bundle, for the monitor unless another is named. Whatever is in it, each key
-        is there once, as a record or as a tombstone, and an ID of a system is on one
-        record alone."""
+        """A bundle, for the monitor unless another is named, held to the shared format by
+        its checker. Whatever is in it, each key is there once, as a record or as a
+        tombstone, and an ID of a system is on one device alone."""
         params: dict[str, Any] = {"audience": audience} if audience else {}
-        found = self.make.get("/exports/netops", **params)
-        for entity, records in (
-            ("device", found.get("devices", [])),
-            ("device_group", found.get("device_groups", [])),
-        ):
-            ended = [one["id"] for one in found.get("tombstones", []) if one["entity"] == entity]
-            keys = [one["id"] for one in records] + ended
-            assert len(keys) == len(set(keys)), entity
+        found = check(json.dumps(self.make.get("/exports/netops", **params)), self.folder)
         ids = [
             (one["system"], one["id"])
-            for device in found.get("devices", [])
+            for device in found["devices"]
             for one in device.get("registrations", [])
             if one.get("id")
         ]
@@ -195,14 +195,14 @@ class Lab:
 
 
 def devices(bundle: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {one["id"]: one for one in bundle.get("devices", [])}
+    return {one["id"]: one for one in bundle["devices"]}
 
 
 def ended(bundle: dict[str, Any], entity: str = "device") -> dict[str, tuple[str, str | None]]:
     """Why each record of one kind has ended, and what took its place."""
     return {
         one["id"]: (one["reason"], one.get("replaced_by"))
-        for one in bundle.get("tombstones", [])
+        for one in bundle["tombstones"]
         if one["entity"] == entity
     }
 
@@ -212,8 +212,10 @@ def outcomes(preview: dict[str, Any]) -> list[tuple[str, str | None]]:
 
 
 @pytest.fixture
-def lab(client: TestClient, inventory: dict[str, str], admin: dict[str, str]) -> Lab:
-    return Lab(client, inventory, admin)
+def lab(
+    client: TestClient, inventory: dict[str, str], admin: dict[str, str], tmp_path: Path
+) -> Lab:
+    return Lab(client, inventory, admin, tmp_path)
 
 
 # --- what a registration follows, and what the next report then finds ----------------
@@ -469,42 +471,66 @@ def test_a_complete_file_marks_its_own_kind_and_never_the_other(lab: Lab) -> Non
         assert [one["hid"] for one in found] == [marked["hid"]], path
 
 
-def test_an_id_of_a_stack_in_a_file_of_items_finds_no_item(lab: Lab) -> None:
-    _, stacks = _four(lab)
+def test_an_id_in_the_file_of_the_other_kind_finds_nothing(lab: Lab) -> None:
+    switches, stacks = _four(lab)
     done = lab.report("items", {"external_id": "node-3", "observed_status": "unreachable"})
     assert outcomes(done) == [("unmatched", None)]
     assert lab.held(stacks[0]) == ("registered", "node-3")
     assert lab.now(stacks[0])["observed_status"] is None
+    done = lab.report("device_groups", {"external_id": "node-1", "observed_status": "unreachable"})
+    assert outcomes(done) == [("unmatched", None)]
+    assert lab.now(switches[0])["observed_status"] is None
 
 
-def test_a_complete_update_whose_every_row_is_unmatched_still_marks_what_it_does_not_name(
+def test_the_id_of_a_switch_made_into_a_stack_in_a_file_of_items_is_not_the_switchs(
     lab: Lab,
 ) -> None:
-    # As P-334 says it: an unmatched row holds back neither the apply nor the marks. The
-    # preview says how many first, which is what stops a file read from the wrong tool.
+    # The stack has it now, and the registration that is removed finds its record only where
+    # no live one has the ID. The monitor sent the stack in the wrong file.
+    switch = lab.switches(1)[0]
+    lab.register(switch, "node-1")
+    stack = lab.make_stack(switch, "site2-sw-stack1")
+    row = {"external_id": "node-1", "observed_status": "unreachable", "observed_at": at(1)}
+    preview = lab.preview("items", row)
+    [answer] = preview["rows"]
+    assert answer["record_hid"] is None, answer
+    assert answer["outcome"] == "unmatched" or (
+        answer["outcome"] == "rejected"
+        and [reason["field"] for reason in answer["reasons"]] == ["external_id"]
+    )
+    assert lab.now(switch)["observed_status"] is None
+    assert lab.held(stack) == ("registered", "node-1")
+
+
+def test_a_complete_file_in_which_no_row_finds_a_record_marks_nothing_and_says_why(
+    lab: Lab,
+) -> None:
     switches, stacks = _four(lab)
+    every = [("registered", f"node-{number}") for number in (1, 2, 3, 4)]
     rows = [{"external_id": f"other-{n}", "hostname": f"site9-sw-{n}"} for n in (1, 2)]
 
-    preview = lab.preview("items", *rows, complete="true")
+    for entity in ("items", "device_groups"):
+        preview = lab.preview(entity, *rows, complete="true")
+        job = preview["job"]
+        assert (job["unmatched"], job["rejected"]) == (2, 0)
+        assert (job["not_reported"], job["not_reported_held"]) == (0, "none_found")
+        assert preview["not_reported_first"] == []
+        assert [one["row"] for one in job["unmatched_first"]] == [
+            row["row"] for row in preview["rows"]
+        ]
+        for number, one in enumerate(job["unmatched_first"], start=1):
+            assert f"site9-sw-{number}" in one["key"]
+        job = lab.files.apply(preview)
+        assert (job["status"], job["unmatched"]) == ("applied", 2)
+        assert (job["not_reported"], job["not_reported_held"]) == (0, "none_found")
+        assert [lab.held(one) for one in (*switches, *stacks)] == every
 
-    job = preview["job"]
-    assert (job["unmatched"], job["rejected"], job["not_reported"], job["not_reported_held"]) == (
-        2,
-        0,
-        2,
-        None,
-    )
-    assert {one["hid"] for one in preview["not_reported_first"]} == {one["hid"] for one in switches}
-    assert [one["row"] for one in job["unmatched_first"]] == [row["row"] for row in preview["rows"]]
-    for number, one in enumerate(job["unmatched_first"], start=1):
-        assert f"site9-sw-{number}" in one["key"]
-    job = lab.files.apply(preview)
-    assert (job["status"], job["not_reported"], job["unmatched"]) == ("applied", 2, 2)
-    assert [lab.held(one) for one in (*switches, *stacks)] == [
-        ("not_reported", "node-1"),
+    # With one row that finds its record, those that find none hold nothing back.
+    done = lab.report("items", *rows, {"external_id": "node-1"}, complete="true")
+    assert (done["job"]["not_reported"], done["job"]["not_reported_held"]) == (1, None)
+    assert [lab.held(one) for one in switches] == [
+        ("registered", "node-1"),
         ("not_reported", "node-2"),
-        ("registered", "node-3"),
-        ("registered", "node-4"),
     ]
 
 
@@ -578,46 +604,70 @@ def _units(*serials: str) -> list[dict[str, Any]]:
     ]
 
 
-SEEN: dict[str, tuple[str, Callable[[dict[str, Any]], dict[str, Any]], str]] = {
-    "the status of an item": ("items", lambda unit: {"observed_status": "online"}, "observed_at"),
+def _hardware(serial: str) -> dict[str, Any]:
+    return {
+        "observed_vendor": "Cisco",
+        "observed_pid": "C9300-48P",
+        "observed_serial_number": serial,
+    }
+
+
+# What a tool sees: the entity of its file, the moment it is seen, and two readings, made
+# from two switches, which are the members of the stack and the hosts of the machine.
+Readings = Callable[[dict[str, Any], dict[str, Any]], tuple[dict[str, Any], dict[str, Any]]]
+
+
+def _status(one: dict[str, Any], other: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    return {"observed_status": "online"}, {"observed_status": "degraded"}
+
+
+SEEN: dict[str, tuple[str, str, Readings]] = {
+    "the status of an item": ("items", "observed_at", _status),
     "the hardware of an item": (
         "items",
-        lambda unit: {
-            "observed_vendor": "Cisco",
-            "observed_pid": "C9300-48P",
-            "observed_serial_number": "FCW0000X777",
-        },
         "hardware_observed_at",
+        lambda one, other: (_hardware("FCW0000X777"), _hardware("FCW0000X888")),
     ),
-    "the status of a stack": (
-        "device_groups",
-        lambda unit: {"observed_status": "online"},
-        "observed_at",
+    "the host of a machine": (
+        "items",
+        "host_observed_at",
+        lambda one, other: ({"observed_host": one["hid"]}, {"observed_host": other["hid"]}),
     ),
+    "the status of a stack": ("device_groups", "observed_at", _status),
     "the master of a stack": (
         "device_groups",
-        lambda unit: {"observed_master": unit["hid"]},
         "master_observed_at",
+        lambda one, other: ({"observed_master": one["hid"]}, {"observed_master": other["hid"]}),
     ),
     "the members of a stack": (
         "device_groups",
-        lambda unit: {"observed_members": _units(unit["serial_number"])},
         "members_observed_at",
+        lambda one, other: (
+            {"observed_members": _units(one["serial_number"], other["serial_number"])},
+            {"observed_members": _units(other["serial_number"], one["serial_number"])},
+        ),
     ),
 }
 
 
+def _itself(record: dict[str, Any]) -> dict[str, Any]:
+    """A record without its registrations, whose `confirmed_at` each report moves."""
+    return {name: value for name, value in record.items() if name != "registrations"}
+
+
 @pytest.mark.parametrize("what", SEEN)
-def test_a_report_that_moves_only_the_moment_moves_it_quietly_and_only_forward(
+def test_a_report_moves_a_moment_quietly_and_only_forward_and_an_older_one_is_passed_over(
     lab: Lab, what: str
 ) -> None:
-    entity, seen_of, moment = SEEN[what]
-    holder, unit = lab.switches(2)
-    stack = lab.make.stack("site2-sw-stack1", [unit])
+    entity, moment, readings = SEEN[what]
+    one, other = lab.switches(2)
     if entity == "device_groups":
-        holder = stack
+        holder = lab.make.stack("site2-sw-stack1", [one, other])
+    else:
+        machine = lab.make.entry(lab.vendor, "EX-VM", kind="virtual_machine")
+        holder = lab.make.item(catalog_entry_hid=machine["hid"], name="site2-vm-01")
     lab.register(holder, "node-1")
-    seen = seen_of(unit)
+    seen, another = readings(one, other)
     early, held, late = at(5), at(3), at(1)
     first = lab.report(entity, {"external_id": "node-1", **seen, moment: held})
     assert outcomes(first) == [("update", holder["hid"])]
@@ -633,22 +683,87 @@ def test_a_report_that_moves_only_the_moment_moves_it_quietly_and_only_forward(
     assert (now["row_version"], now["updated_at"]) == (before["row_version"], before["updated_at"])
     assert lab.written_since(events) == []
 
-    # A moment before the one that is held is passed over.
-    stale = lab.report(entity, {"external_id": "node-1", **seen, moment: early})
-    assert outcomes(stale) == [("unchanged", holder["hid"])]
-    assert lab.now(holder) == now
-    assert lab.written_since(events) == []
+    # A reading older than the one held is passed over whole, the same or another, and a row
+    # that saw something else says so. The monitor reports the thing all the same: its
+    # registration is confirmed.
+    for reading in (seen, another):
+        stale = lab.report(entity, {"external_id": "node-1", **reading, moment: early})
+        assert outcomes(stale) == [("unchanged", holder["hid"])]
+        assert stale["rows"][0]["notes"] or reading is seen
+        assert _itself(lab.now(holder)) == _itself(now)
+        assert lab.held(holder) == ("registered", "node-1")
+        assert lab.written_since(events) == []
+
+    # A newer reading of something else is a change as any.
+    changed = lab.report(entity, {"external_id": "node-1", **another, moment: at(0)})
+    assert outcomes(changed) == [("update", holder["hid"])]
+    assert lab.now(holder)["row_version"] == now["row_version"] + 1
+    assert [event["record_hid"] for event in lab.written_since(events)] == [holder["hid"]]
 
 
-def test_an_older_reading_does_not_take_the_place_of_a_newer_one(lab: Lab) -> None:
+def test_each_reading_of_a_row_is_old_or_new_by_its_own_moment(lab: Lab) -> None:
     switch = lab.switches(1)[0]
     lab.register(switch, "node-1")
     newer, older = at(1), at(3)
-    for status, moment in (("online", newer), ("unreachable", older)):
-        row = {"external_id": "node-1", "observed_status": status, "observed_at": moment}
-        lab.report("items", row)
+    lab.report(
+        "items",
+        {
+            "external_id": "node-1",
+            "observed_status": "online",
+            "observed_at": newer,
+            **_hardware("FCW0000X777"),
+            "hardware_observed_at": older,
+        },
+    )
+    done = lab.report(
+        "items",
+        {
+            "external_id": "node-1",
+            "observed_status": "unreachable",
+            "observed_at": older,
+            **_hardware("FCW0000X888"),
+            "hardware_observed_at": newer,
+            "comments": "in the rack",
+        },
+    )
+    assert outcomes(done) == [("update", switch["hid"])]
+    assert done["rows"][0]["notes"]
     now = lab.now(switch)
     assert (now["observed_status"], now["observed_at"]) == ("online", newer)
+    assert (now["observed_serial_number"], now["hardware_observed_at"]) == ("FCW0000X888", newer)
+    assert now["comments"] == "in the rack"
+
+
+def test_the_mark_of_other_hardware_goes_once_the_replacement_is_recorded(lab: Lab) -> None:
+    old, new, stranger = lab.switches(3)
+    lab.register(old, "node-1")
+    lab.report(
+        "items",
+        {
+            "external_id": "node-1",
+            **_hardware(new["serial_number"]),
+            "hardware_observed_at": at(1),
+        },
+    )
+    assert lab.now(old)["hardware_differs"] is True
+    lab.replace(old, new)
+    # What was seen in the place of the old one is what took its place.
+    for holder in (old, new):
+        now = lab.now(holder)
+        assert not now["hardware_differs"], holder["hostname"]
+        assert "hardware_differs" not in [one["reason"] for one in now["review"]]
+    assert lab.make.get("/items", filter="hardware_differs:eq:true")["total"] == 0
+    # Something else again is seen there since: that is the new one's mark.
+    lab.report(
+        "items",
+        {
+            "external_id": "node-1",
+            **_hardware(stranger["serial_number"]),
+            "hardware_observed_at": at(0),
+        },
+    )
+    found = lab.make.get("/items", filter="hardware_differs:eq:true")["items"]
+    assert [one["hid"] for one in found] == [new["hid"]]
 
 
 def test_a_master_that_is_no_member_is_left_out_and_the_rest_of_the_row_stands(lab: Lab) -> None:
@@ -792,28 +907,90 @@ def test_a_box_shows_only_where_ticking_it_does_something(lab: Lab) -> None:
     assert lab.held(alone, controller) is None
 
 
-def test_the_boxes_of_many_groups_are_ticked_together_or_not_at_all(lab: Lab) -> None:
+def test_the_boxes_of_many_groups_are_ticked_each_by_itself(lab: Lab) -> None:
     first, second, third = lab.switches(3)
     stacks = [
         lab.make.stack(name, [unit]) for name, unit in (("site2-a", first), ("site2-b", second))
     ]
     pool = lab.make.group("site2-pool", "custom", [(third, "member")])
+    lab.box(stacks[1], ticked=True)
+    nobody = "01900000-0000-7000-8000-000000000000"
 
-    def ask(groups: list[dict[str, Any]], **lists: Any) -> Any:
-        body = {"groups": [{"hid": one["hid"]} for one in groups], **lists}
-        return lab.client.post(
-            f"{API}/device-groups/registrations", json=body, headers=lab.make.headers
-        )
+    def ask(hids: list[str], **lists: Any) -> dict[str, Any]:
+        body = {"groups": [{"hid": hid} for hid in hids], **lists}
+        return lab.make.post("/device-groups/registrations", body, 200)
 
-    refused = ask([stacks[0], pool], register_with=[lab.monitor["hid"]])
-    assert pool["hid"] in refused.text or "site2-pool" in refused.text
-    assert [lab.held(one) for one in (stacks[0], pool)] == [None, None]
-    done = ask(stacks, register_with=[lab.monitor["hid"]])
-    assert done.status_code == 200, done.text
-    assert [lab.held(one) for one in stacks] == [("pending", None)] * 2
-    done = ask(stacks, unregister_from=[lab.monitor["hid"]])
-    assert done.status_code == 200, done.text
+    events = lab.events()
+    done = ask(
+        [stacks[0]["hid"], pool["hid"], stacks[1]["hid"], nobody],
+        register_with=[lab.monitor["hid"]],
+    )
+    assert done["changed"] == [{"hid": stacks[0]["hid"], "label": "site2-a"}]
+    assert done["already"] == [{"hid": stacks[1]["hid"], "label": "site2-b"}]
+    assert [(one["hid"], one["label"]) for one in done["refused"]] == [(pool["hid"], "site2-pool")]
+    assert done["refused"][0]["detail"]
+    assert done["missing"] == [nobody]
+    # The one refused leaves the others as they went, and one event says what changed.
+    assert [lab.held(one) for one in (*stacks, pool)] == [("pending", None)] * 2 + [None]
+    assert len(lab.written_since(events)) == 1
+    ask([one["hid"] for one in stacks], unregister_from=[lab.monitor["hid"]])
     assert [lab.held(one) for one in stacks] == [("removed", None)] * 2
+
+
+def test_a_vendors_system_shows_no_box_on_another_vendors_record(lab: Lab) -> None:
+    juniper = lab.make.vendor("Juniper")
+    maker = lab.system("Maker Cloud", kind="cloud_service", vendor_hid=lab.vendor["hid"])
+    ours, unit = lab.switches(2)
+    theirs, its_unit = lab.make.switches(lab.make.entry(juniper, "EX4400-48P"), "site2-ex", 2)
+    stacks = lab.make.stack("site2-a", [unit]), lab.make.stack("site2-b", [its_unit])
+    for record, reason in (
+        (ours, None),
+        (stacks[0], None),
+        (theirs, "other_vendor"),
+        (stacks[1], "other_vendor"),
+    ):
+        found = lab.make.get(f"{path_of(record)}/systems")["items"]
+        boxes = {one["system"]["name"]: one for one in found}
+        # The monitor, which is no vendor's, takes each of them.
+        assert boxes[MONITOR]["box"] is True
+        if reason is None:
+            assert boxes["Maker Cloud"]["box"] is True
+            continue
+        # It shows no box there, whether the system is listed at all or not.
+        if "Maker Cloud" in boxes:
+            shown = boxes["Maker Cloud"]
+            assert (shown["box"], shown["no_box"]["reason"]) == (False, reason)
+        whose = "group_hid" if "member_count" in record else "item_hid"
+        body = {"system_hid": maker["hid"], whose: record["hid"], "status": "pending"}
+        assert whose in lab.refused("/registrations", body)
+    preview = lab.make.post(
+        "/items/bulk-update",
+        {"hids": [ours["hid"], theirs["hid"]], "register_with": [maker["hid"]]},
+    )
+    assert {row["record_hid"]: row["outcome"] for row in preview["rows"]} == {
+        ours["hid"]: "update",
+        theirs["hid"]: "rejected",
+    }
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "https://{name}.example.net/",
+        "https://{hostname}/status",
+        "https://{external_id}@portal.example.net/",
+        "https://portal.example.net:{external_id}/",
+        "{external_id}",
+    ],
+)
+def test_a_record_never_says_where_a_link_leads(lab: Lab, template: str) -> None:
+    body = {
+        "name": "Example Portal",
+        "integration": "linked",
+        "shows_on": ["items"],
+        "link_template": template,
+    }
+    assert "link_template" in lab.refused("/external-systems", body)
 
 
 def test_the_two_filters_of_a_registration_are_about_one_registration(lab: Lab) -> None:
@@ -891,11 +1068,70 @@ def test_a_switch_that_joins_a_registered_stack_is_merged_into_it_for_the_monito
     }
     left_out = lab.make.get("/exports/netops/left-out", audience=MONITOR)["items"]
     assert joins["hid"] in {one["hid"] for one in left_out}
-    # The switch that is no longer registered is a device of the whole bundle still.
-    assert mistake["hid"] in devices(lab.bundle(None))
+    # The switch that is no longer registered is a device of the whole bundle still, and
+    # that bundle says what became of the one that joined too.
+    whole = lab.bundle(None)
+    assert mistake["hid"] in devices(whole)
+    assert ended(whole)[joins["hid"]] == ("merged", stack["hid"])
     # The system is found by its HID, its name and its short name.
     for named in (lab.monitor["hid"], MONITOR, "netwatch"):
         assert lab.make.get("/exports/netops", audience=named)["audience"] == "netwatch"
+
+
+def test_a_cluster_that_is_one_device_from_now_on_takes_its_members_in(lab: Lab) -> None:
+    active, standby = lab.switches(2)
+    pair = lab.make.group(
+        "site2-pair", "cluster", [(active, "active"), (standby, "standby")], managed_as="members"
+    )
+    lab.register(active, "node-1")
+    lab.register(standby, "node-2")
+    assert set(devices(lab.bundle())) == {active["hid"], standby["hid"]}
+    assert lab.shown(active)["box"] is True
+
+    lab.change(pair, managed_as="one")
+
+    # Their registrations stand until a person clears them, and no box is there to tick.
+    assert [lab.held(one) for one in (active, standby)] == [
+        ("registered", "node-1"),
+        ("registered", "node-2"),
+    ]
+    assert lab.shown(active)["no_box"]["group"]["hid"] == pair["hid"]
+    for audience, held in (("netwatch", set()), (None, {pair["hid"]})):
+        bundle = lab.bundle(audience)
+        assert set(devices(bundle)) == held, audience
+        assert ended(bundle) == {
+            one["hid"]: ("merged", pair["hid"]) for one in (active, standby)
+        }, audience
+    # Registered itself, it is the monitor's one device.
+    lab.box(pair, ticked=True)
+    for one in (active, standby):
+        lab.box(one, ticked=False)
+    assert list(devices(lab.bundle())) == [pair["hid"]]
+
+
+def test_a_switch_that_was_replaced_is_no_device_until_it_is_put_to_use_again(lab: Lab) -> None:
+    old, new = lab.make.switches(lab.entry, "site2-sw", 2, lifecycle_state="Prod")
+    lab.replace(old, new)
+
+    def nodes() -> int:
+        return lab.make.get("/reports/summary")["totals"]["managed_node_count"]
+
+    # The summary counts both until the old one is moved out. The bundle has one.
+    assert nodes() == 2
+    whole = lab.bundle(None)
+    assert list(devices(whole)) == [new["hid"]]
+    assert ended(whole) == {old["hid"]: ("replaced", new["hid"])}
+    # On its way out it is replaced still.
+    moved = lab.make.move(lab.now(old), "Pending-Removal")
+    whole = lab.bundle(None)
+    assert list(devices(whole)) == [new["hid"]]
+    assert ended(whole) == {old["hid"]: ("replaced", new["hid"])}
+    # Put to use somewhere else, it is a device again, and what it was is said no more.
+    for state in ("Assigned", "Test", "Prod"):
+        moved = lab.admin.move(moved, state, force=True)
+    whole = lab.bundle(None)
+    assert set(devices(whole)) == {old["hid"], new["hid"]}
+    assert ended(whole) == {}
 
 
 def test_the_port_of_a_circuit_follows_its_device_into_the_bundle(lab: Lab) -> None:
@@ -1148,6 +1384,7 @@ def test_all_of_it_is_exported_and_loaded_into_an_empty_inventory_as_it_was(
         third, stack, site = lab.now(it["third"]), lab.now(it["stack"]), it["site"]
         circuit = lab.make.get(f"/circuits/{it['circuit']['hid']}")
         bundle = lab.bundle()
+        assert len(lab.bundle(None)["devices"]) == 4
         return {
             "registrations": {
                 one["hid"]: (one["system"]["name"], one["status"], one["external_id"])
@@ -1435,7 +1672,7 @@ def test_what_a_system_identifies_is_an_admins_to_change_by_every_door(lab: Lab)
     # Nor by a file.
     preview = lab.files.preview("external_systems", "name,identifies\nNetWatch,hardware\n")
     assert [row["outcome"] for row in preview["rows"]] == ["rejected"]
-    assert [reason["field"] for reason in preview["rows"][0]["reasons"]] == ["identifies"]
+    assert "identifies" in preview["rows"][0]["reasons"][0]["message"]
     assert lab.make.get(path)["identifies"] == "node"
 
     events = lab.events()

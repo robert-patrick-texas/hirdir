@@ -807,10 +807,26 @@ def _is_counted(settings: dict[str, Any], item: dict[str, Any]) -> bool:
     )
 
 
+def _settings(desk: Desk) -> dict[str, Any]:
+    return {one["key"]: one["value"] for one in desk.get("/settings")}
+
+
+def _replaced_and_not_moved(desk: Desk) -> set[str]:
+    """The items the summary counts that left by a replacement and were not moved since."""
+    settings = _settings(desk)
+    found = set()
+    for one in desk.get("/reports/replacements", limit=1000)["items"]:
+        old = desk.get(f"/items/{one['old_item_hid']}")
+        moved = old["state_changed_at"]
+        if _is_counted(settings, old) and (moved is None or moved <= one["created_at"]):
+            found.add(old["hid"])
+    return found
+
+
 def _beside(desk: Desk, bundle: dict[str, Any]) -> set[str]:
     """The devices of a whole bundle that are there because they are registered with a
     system, and not because the summary counts them."""
-    settings = {one["key"]: one["value"] for one in desk.get("/settings")}
+    settings = _settings(desk)
     devices = {one["id"] for one in bundle["devices"]}
     found = set()
     for one in desk.get("/registrations", limit=1000)["items"]:
@@ -867,7 +883,12 @@ def test_s72_the_examples_as_a_bundle_whole_and_for_the_monitor(tmp_path: Path) 
         # each that is registered beside them.
         beside = _beside(desk, whole)
         assert ordered["hid"] in beside
-        assert len(whole["devices"]) == nodes + len(beside)
+        # The summary counts an item that was replaced until it is moved out; the bundle
+        # says that it was replaced.
+        waiting = _replaced_and_not_moved(desk)
+        assert len(whole["devices"]) == nodes + len(beside) - len(waiting)
+        ended = {one["id"]: one["reason"] for one in whole["tombstones"]}
+        assert {ended[hid] for hid in waiting} <= {"replaced"}
         # The monitor's has what is registered with it, and nothing else.
         registered = {
             one["item_hid"] or one["group_hid"]
