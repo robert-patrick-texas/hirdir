@@ -1651,7 +1651,7 @@ One grammar is used by list routes, exports, bulk updates, the CLI and the grid.
 | `eq`, `ne` | any | equal, ignoring case for text. `ne` also finds a blank |
 | `in` | any | one of a list of at most 1000 |
 | `contains`, `prefix` | text | |
-| `glob` | text | `*` and `?` |
+| `glob` | text | `*` and `?`. A `ß` is compared as `ss`, and so is two letters of a pattern |
 | `regex` | text | bounded; see [architecture.md](architecture.md). Matches anywhere in the value unless anchored with `^` and `$` |
 | `lt`, `lte`, `gt`, `gte`, `between` | numbers, dates, times | A time that names no zone is in the application's time zone |
 | `empty` | any | `true` for blank, `false` for not blank |

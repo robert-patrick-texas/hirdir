@@ -405,10 +405,14 @@ upload, by its extension and by its first bytes.
   one request together one second. Compiling is bounded too: the counted repeats of a
   pattern, `{n}` and `{n,m}`, multiplied together, may come to at most 100, because a
   pattern such as `(?:a{3000}){3000}` costs gigabytes before any match is tried.
-- **Text without regard to case.** Text is compared as if it were all in lower case.
-  SQLite's own `lower()` knows the letters A to Z only, so the application gives SQLite
-  one that knows every alphabet, and every comparison and sort of text goes through
-  it. PostgreSQL uses its `lower()`.
+- **Text without regard to case.** Text is compared as Unicode folds its case, so that
+  `STRASSE` finds `Straße`. The application folds the keys it keeps so, with Python's
+  `casefold()`. SQLite's own `lower()` knows the letters A to Z only, so the application
+  gives SQLite the same `casefold()`, and every comparison and sort of text goes through
+  it. PostgreSQL uses its `lower()`, which leaves a `ß` and a `ς` as they are: a
+  comparison with a kept key would miss on such a letter. PostgreSQL 18 has a
+  `casefold()` of its own, to be used with a collation that the statement names, when
+  hirdir is run on PostgreSQL.
 - **Sorting.** A sort is a statement's ORDER BY and nothing else. What a column of
   several values, a count or a derived value is sorted by is a subquery of its own,
   written beside the field in `io/fields.py`, and it is in the statement only when

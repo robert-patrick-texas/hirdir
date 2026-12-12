@@ -29,9 +29,13 @@ class Lab:
 
     def __init__(self, make: Maker) -> None:
         self.make = make
-        cisco = make.vendor("Cisco", aliases=["Cisco Systems"], enterprise_number=9)
+        # With names of letters that lower case leaves as they are, and that are compared
+        # as others.
+        cisco = make.vendor(
+            "Cisco", aliases=["Cisco Systems", "Groß GmbH", "ΟΔΌΣ"], enterprise_number=9
+        )
         self.other_vendor = make.vendor("Juniper")
-        self.model = make.entry(cisco, "C9300-48P", pid_aliases=["C9300-48P-A"])
+        self.model = make.entry(cisco, "C9300-48P", pid_aliases=["C9300-48P-A", "MAß-1"])
         self.small = make.entry(cisco, "C9300-24P")
         self.switch = self.item("FOC0000X001", name="site2-sw-01")
 
@@ -158,6 +162,8 @@ def test_what_is_seen_finds_no_item_and_makes_none_unique(lab: Lab, files: Files
         ({"observed_pid": "C9300-48P-A", "observed_vendor": "Cisco systems"}, False),
         ({"observed_pid": "C9300-48P", "observed_vendor": "9"}, False),
         ({"observed_pid": "C9300-48P", "observed_vendor": "Juniper"}, True),
+        ({"observed_pid": "Mass-1", "observed_vendor": "GROß GmbH"}, False),
+        ({"observed_pid": "C9300-48P", "observed_vendor": "οδός"}, False),
         # A vendor alone names no model.
         ({"observed_vendor": "Juniper"}, False),
         ({"observed_pid": "C9300-48P", "observed_serial_number": "FOC0000X002"}, True),
@@ -320,15 +326,18 @@ def test_a_virtual_context_is_seen_with_the_hardware_of_its_host_and_has_no_mark
 
 def test_the_filter_finds_what_the_record_says_of_every_combination(lab: Lab, db: Session) -> None:
     """The rule is written twice: for a record that is read, and in SQL for the list."""
-    vendors = (None, "Cisco", "cisco systems", "9", "09", "Juniper", "Nobody Known")
-    pids = (None, "C9300-48P", "c9300-48p-a", "C9300-24P", "EX4300-48P")
+    vendors = (
+        *(None, "Cisco", "cisco systems", "9", "09", "Juniper", "Nobody Known"),
+        *("Groß GmbH", "GROSS GMBH", "οδός", "ΟΔΌΣ"),
+    )
+    pids = (None, "C9300-48P", "c9300-48p-a", "C9300-24P", "EX4300-48P", "Maß-1", "MASS-1")
     serials = (None, "its own", "another")
     models = (None, lab.model["hid"], lab.small["hid"])
     today, replaced = clock.today(), set()
     for number, (vendor, pid, serial, model) in enumerate(
         itertools.product(vendors, pids, serials, models)
     ):
-        # Put where it is kept, as it is written there: 315 requests say nothing more.
+        # Put where it is kept, as it is written there: a request each says nothing more.
         own = None if number % 2 else f"ser-{number}"
         seen = {"its own": f"ser-{number}", "another": f"other-{number}"}.get(serial or "")
         old = Item(
@@ -354,7 +363,7 @@ def test_the_filter_finds_what_the_record_says_of_every_combination(lab: Lab, db
             new = Item(
                 hid=ids.new_hid(),
                 name=f"site2-new-{number:03d}",
-                catalog_entry_hid=models[number // 9 % 3],
+                catalog_entry_hid=models[number // 27 % 3],
                 serial_number=came,
                 serial_key=came,
             )
@@ -370,7 +379,8 @@ def test_the_filter_finds_what_the_record_says_of_every_combination(lab: Lab, db
                 replaced.add(old.hid)
     db.commit()
     shown = lab.make.get("/items", limit=1000, include_archived="true")["items"]
-    assert len(shown) == 1 + 315 + 105
+    cases = len(vendors) * len(pids) * len(serials) * len(models)
+    assert len(shown) == 1 + cases + cases // len(serials)
     marks = {row["hid"]: row["hardware_differs"] for row in shown}
     assert {True, False, None} == set(marks.values())
     # Some of those are put right by the item that came, and some are not.

@@ -316,10 +316,9 @@ def reference_texts(db: Session, found: Sequence[Item]) -> dict[str, str]:
     the text has the form of an HID: then it is the item's HID, which never misleads.
     """
     texts = {item.hid: reference_text(item) for item in found}
-    # Who answers to each text, found as `known_as` finds them: a serial number and an
-    # asset tag by their keys, a name as text is compared, without regard to case.
-    by_key: dict[str, set[str]] = {records.key(text): set() for text in texts.values()}
-    by_name: dict[str, set[str]] = {text.strip().lower(): set() for text in texts.values()}
+    # Who answers to each text, found as `known_as` finds them: by a serial number, an
+    # asset tag or a name, each compared without regard to case.
+    answering: dict[str, set[str]] = {records.key(text): set() for text in texts.values()}
     name = dialect.folded(func.coalesce(Item.name, Item.hostname))
     wanted = sorted(set(texts.values()))
     for start in range(0, len(wanted), 500):
@@ -335,15 +334,12 @@ def reference_texts(db: Session, found: Sequence[Item]) -> dict[str, str]:
             )
         )
         for hid, serial, tag, called in rows:
-            for known in (serial, tag):
-                if known in by_key:
-                    by_key[known].add(hid)
-            if called in by_name:
-                by_name[called].add(hid)
+            for known in (serial, tag, called):
+                if known in answering:
+                    answering[known].add(hid)
 
     def alone(hid: str, text: str) -> bool:
-        answering = by_key[records.key(text)] | by_name[text.strip().lower()]
-        return answering == {hid} and not ids.is_hid(text)
+        return answering[records.key(text)] == {hid} and not ids.is_hid(text)
 
     return {hid: text if alone(hid, text) else hid for hid, text in texts.items()}
 
