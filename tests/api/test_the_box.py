@@ -471,28 +471,33 @@ def test_several_groups_are_registered_and_leave_in_one_request(make: Maker) -> 
     assert events[0]["request_id"] == events[1]["request_id"]
 
 
-def test_groups_are_registered_all_or_none(make: Maker) -> None:
-    watch = system_of(make)
+def test_a_group_that_is_refused_leaves_the_others_as_they_went(make: Maker) -> None:
+    watch, vault = system_of(make), system_of(make, "Config Vault")
     stack, gateways = make.group("stack-1"), make.group("gateways", "custom")
     gone = make.group("stack-gone")
     make.post(f"/device-groups/{gone['hid']}/retire", {"row_version": 1}, 200)
     nobody = {"hid": "0193a1f4-0000-7000-8000-000000000000"}
 
-    done = of_groups(make, [stack, gateways, gone], register_with=[watch["hid"]])
-    assert done["changed"] == []
+    tick(make, vault, "group", stack)
+
+    done = of_groups(
+        make,
+        [stack, gateways, gone, nobody],
+        register_with=[watch["hid"]],
+        unregister_from=[vault["hid"]],
+    )
+    assert labels(done["changed"]) == ["stack-1"]
+    assert held(make, stack, "device-groups") == {"NetWatch": "pending", "Config Vault": "removed"}
+    assert done["missing"] == [nobody["hid"]]
     assert labels(done["refused"]) == ["gateways", "stack-gone"]
     assert "members" in done["refused"][0]["detail"]
     assert "retired" in done["refused"][1]["detail"]
-    assert held(make, stack, "device-groups") == {}
-
-    done = of_groups(make, [stack, nobody], register_with=[watch["hid"]])
-    assert (done["changed"], done["missing"]) == ([], [nobody["hid"]])
-    assert held(make, stack, "device-groups") == {}
-    assert make.audit(record_type="registration") == []
+    assert held(make, gateways, "device-groups") == {}
 
     # What a group holds is cleared wherever it is, as on its own page.
     done = of_groups(make, [stack, gateways, gone], unregister_from=[watch["hid"]])
-    assert labels(done["already"]) == ["stack-1", "gateways", "stack-gone"]
+    assert labels(done["changed"]) == ["stack-1"]
+    assert labels(done["already"]) == ["gateways", "stack-gone"]
 
 
 def test_what_is_asked_of_groups_is_checked_and_needs_the_inventory_role(

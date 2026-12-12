@@ -411,7 +411,7 @@ def asked_for(
 @dataclass
 class Registering:
     """What a request that registers several device groups did with each, by its HID and
-    its name, with why for one refused: nothing, where one is refused or is not there."""
+    its name, with why for one that was refused."""
 
     changed: list[tuple[str, str]]
     already: list[tuple[str, str]]
@@ -426,9 +426,10 @@ def register_groups(
     register_with: Sequence[str],
     unregister_from: Sequence[str],
 ) -> Registering:
-    """Tick and clear the boxes of some systems on several device groups, all or none: a
-    group that a system shows no box on is refused, with why, and then nothing is changed
-    of any. Each change has an event of its own."""
+    """Tick and clear the boxes of some systems on several device groups, each group by
+    itself, as several are retired (P-228): one that a system shows no box on is refused,
+    with why, has nothing changed, and leaves the others as they went. Each change has an
+    event of its own."""
     ticking, clearing = asked_for(db, register_with, unregister_from)
     if not ticking and not clearing:
         raise Invalid(
@@ -438,20 +439,18 @@ def register_groups(
     dialect.hold_other_writers(db)
     named = list(dict.fromkeys(group_hids))
     found = {hid: group for hid in named if (group := db.get(DeviceGroup, hid)) is not None}
-    missing = [hid for hid in named if hid not in found]
     none: dict[str, boxes.NoBox] = {}
     for system in ticking:
         none.update(boxes.none_for(db, system.identifies, list(found.values())))
-    if none or missing:
-        refused = [(hid, found[hid].name, none[hid].message) for hid in found if hid in none]
-        return Registering([], [], refused, missing)
-    changed: list[tuple[str, str]] = []
-    already: list[tuple[str, str]] = []
+    done = Registering([], [], [], [hid for hid in named if hid not in found])
     for hid, group in found.items():
+        if hid in none:
+            done.refused.append((hid, group.name, none[hid].message))
+            continue
         ticked = [tick(db, context, system, "group_hid", group) for system in ticking]
         cleared = [clear(db, context, system.hid, "group_hid", hid) for system in clearing]
-        (changed if any(ticked + cleared) else already).append((hid, group.name))
-    return Registering(changed, already, [], [])
+        (done.changed if any(ticked + cleared) else done.already).append((hid, group.name))
+    return done
 
 
 def of_holders(

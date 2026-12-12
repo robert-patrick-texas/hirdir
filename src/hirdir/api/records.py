@@ -3500,22 +3500,18 @@ class RegisterGroups(Model):
 
 
 class RegisterRefused(RecordLabel):
-    """A device group that a system shows no box on."""
+    """A device group that a system shows no box on: nothing of it is changed."""
 
     detail: str = Field(description="Why.")
 
 
 class GroupsRegistered(Model):
-    """What a request that registers several device groups did with each: nothing, where
-    one is refused or missing."""
+    """What a request that registers several device groups did with each."""
 
     changed: list[RecordLabel] = Field(
-        description="What this request registered or took from a system. Empty where one is "
-        "refused or missing."
+        description="What this request registered with a system, or took from one."
     )
-    already: list[RecordLabel] = Field(
-        description="What stood so before it. Empty where one is refused or missing."
-    )
+    already: list[RecordLabel] = Field(description="What stood so before it: not refused.")
     refused: list[RegisterRefused]
     missing: list[str] = Field(description="Each HID that names no device group.")
 

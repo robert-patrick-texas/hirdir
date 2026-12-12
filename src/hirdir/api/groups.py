@@ -80,10 +80,10 @@ def retire_groups(body: r.RetireMany, _: Inventory, context: Audit, db: Db) -> r
 def register_groups(
     body: r.RegisterGroups, _: Inventory, context: Audit, db: Db
 ) -> r.GroupsRegistered:
-    """Tick and clear the boxes of external systems on several device groups, all or none,
-    with an audit event for each registration (P-349). A group that a system shows no box
-    on is in `refused`, with why, and one that is not there in `missing`: then nothing is
-    changed. One that stood so already is counted, not refused."""
+    """Tick and clear the boxes of external systems on several device groups, each as its
+    own page does, with an audit event for each registration (P-349). A group that a
+    system shows no box on, or that is retired, is refused with why, and leaves the others
+    as they went. One that stood so already is counted, not refused."""
     done = systems.register_groups(
         db,
         context,

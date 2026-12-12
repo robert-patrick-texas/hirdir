@@ -2110,18 +2110,22 @@ several device groups in one request, with no preview (P-349):
   "register_with": [ "0193a200-..." ], "unregister_from": [] }
 ```
 
-It takes up to 1,000 groups, and needs the Inventory role. It does all or nothing: a group
-that a system shows no box on is in `refused`, with why, and one that is not there in
-`missing`, and then nothing is changed of any. The answer is a `200` either way:
+It takes up to 1,000 groups, and needs the Inventory role. Each group goes by itself, as
+`POST /device-groups/retire` retires each: one that is refused leaves the others as they
+went. The answer, a `200`, names every group:
 
 ```json
 { "changed": [ { "hid": "0193a1f4-...", "label": "site2-sw-core" } ],
   "already": [ { "hid": "0193a1f5-...", "label": "site3-sw-core" } ],
-  "refused": [], "missing": [] }
+  "refused": [ { "hid": "0193a1f6-...", "label": "site2-gateways",
+                 "detail": "a custom group is no device of its own: register its members" } ],
+  "missing": [] }
 ```
 
-`changed` are the groups it registered or took from a system, and `already` those that
-stood so before it. The systems are checked as a bulk edit checks them. Each registration
+`changed` are the groups it registered with a system or took from one, `already` those
+that stood so before it, `refused` those that a system shows no box on, or that are
+retired, each with why and with nothing of it changed, and `missing` each HID that names
+no group. The systems are checked as a bulk edit checks them. Each registration
 that is made or changed has an audit event of its own.
 
 ### Fixing a wrong import
