@@ -923,11 +923,13 @@ the rules, and this says how the API carries them.
   seen is neither the host named nor a current member of the stack or the cluster
   named, false where it is, and `null` where either is not known; `hosted_count`, how
   many items not retired name it as their host; and `review`, the reasons it is to be
-  looked at (P-249), each `{reason, about}`: `reason` one of `no_host`, `host_gone` and
-  `not_reported`, and `about` the host (`record_type` `item` or `device_group`) or the
-  external system (`external_system`) it is about, with its `hid` and `label`, `null`
-  for `no_host`. A retired item has none. A device group answers `hosted_count` too, and a
-  `review` of its own (P-350): `not_reported`, with the external system it is about.
+  looked at (P-249), each `{reason, about}`: `reason` one of `no_host`, `host_gone`,
+  `not_reported` and `hardware_differs` (see
+  [The hardware a tool sees](#the-hardware-a-tool-sees)), and `about` the host
+  (`record_type` `item` or `device_group`) or the external system (`external_system`) it
+  is about, with its `hid` and `label`, `null` for `no_host` and `hardware_differs`. A
+  retired item has none. A device group answers `hosted_count` too, and a `review` of its
+  own (P-350): `not_reported`, with the external system it is about, and `members_differ`.
 - **What it has from its host.** `effective.location_hid`, `planned_location_hid`,
   `owner_hid` and `operator_hid` of an item that runs on a host go on through it where
   the item and its groups have none, with `source` `host` and `source_hid` the item
@@ -986,6 +988,63 @@ the rules, and this says how the API carries them.
   `host_group` on the rows chosen, one clearing the other, or `null` to clear it.
 - **The CLI.** `hirdir items hosted <item>` lists what runs on an item, and `hirdir
   items show` says what an item runs on and how many run on it.
+
+### The hardware a tool sees
+
+What a tool saw of the hardware of an item or a stack is kept beside what the record says
+(P-336, P-350). "The hardware that is seen" on the
+[data model](data-model.md#condition-observation-and-health) page says the rules, and this
+says how the API carries them.
+
+- **An item.** `POST /items` and `PATCH /items/{hid}` take `observed_vendor`,
+  `observed_pid`, `observed_serial_number` and `hardware_observed_at`. The first three are
+  given together: one given alone clears the other two, and all three `null` clear the
+  moment. `hardware_observed_at` left out is the moment of the change. A `422` names it
+  where it is ahead, where nothing was seen, or where it is cleared by itself.
+- **What an item answers.** The four fields; `observed_model`, the catalog entry that was
+  seen, in the form of `catalog`, or `null`; and `hardware_differs`, `true`, `false` or
+  `null`. Where it is `true`, `review` has the reason `hardware_differs`.
+- **A stack.** `POST /device-groups` and `PATCH /device-groups/{hid}` take
+  `observed_members`, a list of at most 100, each `{position, serial_number, vendor, pid,
+  role}`, and `members_observed_at`. The list takes the place of the one before it, and
+  `null` or an empty list clears both. A `422` on `observed_members` refuses a group that
+  is no stack, and a number given twice.
+- **What a group answers.** `observed_members`, by the number, empty where nothing was
+  seen; `members_observed_at`; and `members_differ`, `null` or a list of `{position,
+  reason, member, seen}`. `reason` is `other`, `not_seen` or `not_recorded`. `member` is
+  the item on record, `{hid, name, serial_number, pid}`, and `null` for `not_recorded`.
+  `seen` is what was seen, `{serial_number, vendor, pid, role}`, and `null` for
+  `not_seen`. `position` is `null` for a member with no position that was not seen.
+  Where the list is not empty, the `review` of the group, a list as an item's is, has the
+  reason `members_differ`.
+
+```json
+{ "observed_members": [
+    { "position": 1, "serial_number": "FOC0000X001", "vendor": "Cisco", "pid": "C9300-48P", "role": "master" },
+    { "position": 2, "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" } ],
+  "members_observed_at": "2026-11-02T15:00:00Z",
+  "members_differ": [
+    { "position": 2, "reason": "other",
+      "member": { "hid": "0193a1f4-...", "name": "site2-sw-02", "serial_number": "FOC0000X002", "pid": "C9300-48P" },
+      "seen": { "serial_number": "FOC0000X900", "vendor": "Cisco", "pid": "C9300-48P", "role": "member" } } ],
+  "review": [ { "reason": "members_differ", "about": null } ] }
+```
+
+- **The lists.** The item list filters and sorts by the four fields and by
+  `hardware_differs`. The list of groups filters and sorts by `members_differ`, true or
+  false, and by `review`. `hardware_differs:empty:true` finds what was never observed.
+- **The files.** `items` has the four columns, and `hardware_differs`, which an export
+  can write. `device_groups` has `observed_members` and `members_observed_at`, and
+  `review`, which an export can write. `observed_members` is a list of objects, as the API
+  takes it: in JSON the list itself, and in a CSV cell that list as JSON text. A row
+  that says again what was seen, with no moment, changes nothing. A bulk edit of several
+  items sets none of it, since what was seen is of one device.
+- **The audit trail.** The list of members is one entry of the stack's event,
+  `observed_members`, with the list before and after. The `delete` event of a stack holds
+  what was seen of its members.
+- **The CLI.** `hirdir items show` has `seen_hardware`, and `hirdir groups show`
+  `members_seen`, a `seen_member` for each number and a `member_differs` for each place
+  where it is not the member on record. Both have `to_review` for each reason.
 
 A position in a stack is held by one current member (P-219). A member added at a
 position that another current member of the stack holds, or moved to it, is refused
@@ -1888,9 +1947,9 @@ countries and states (P-321), and 0.9.20 the IDs of records in external systems 
 | `owners` | `label`, `organization`, `is_external`, `exception_reason`, `record_status`, `tags` | |
 | `owner_members` | `owner`, `contact`, `role`, `priority` | |
 | `networks` | `label`, `kind` | |
-| `items` | `vendor`, `pid`, `serial_number`, `asset_tag`, `name`, `hostname`, `fqdn`, `mac_address`, `parent`, `position`, `host`, `host_group`, `observed_host`, `host_observed_at`, `description`, `comments`, `quantity`, `lifecycle_state`, `disposition`, `expected_online`, `state_reason`, `condition`, `observed_status`, `observed_at`, `owner`, `operator`, `location`, `planned_location`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `procured_on`, `delivered_on`, `in_service_on`, `warranty_start`, `warranty_end`, `purchase_line`, `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew`, `record_status`, `tags`, and `external_id` with `system` (see [What a tool reports](#what-a-tool-reports)) | `model_name`, `kind`, `type`, `function`, `state_changed_at`, `is_major`, `depth`, `health`, `site` and `region` by their names, `owner_exception` and `owner_exception_reason`, `covered`, `covered_until`, `contract_count` and `contracts`, the numbers of the contracts that cover it today, `out_of_service_contracts`, the numbers of those that still count it while it is out of service, `purchase_line_mismatch`, `review`, the reasons it is to be looked at, `hosted_count`, and a `_source` for each of the fourteen fields that inherit, `do_not_renew_source` among them |
+| `items` | `vendor`, `pid`, `serial_number`, `asset_tag`, `name`, `hostname`, `fqdn`, `mac_address`, `parent`, `position`, `host`, `host_group`, `observed_host`, `host_observed_at`, `description`, `comments`, `quantity`, `lifecycle_state`, `disposition`, `expected_online`, `state_reason`, `condition`, `observed_status`, `observed_at`, `observed_vendor`, `observed_pid`, `observed_serial_number`, `hardware_observed_at`, `owner`, `operator`, `location`, `planned_location`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `procured_on`, `delivered_on`, `in_service_on`, `warranty_start`, `warranty_end`, `purchase_line`, `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew`, `record_status`, `tags`, and `external_id` with `system` (see [What a tool reports](#what-a-tool-reports)) | `model_name`, `kind`, `type`, `function`, `state_changed_at`, `is_major`, `depth`, `health`, `site` and `region` by their names, `owner_exception` and `owner_exception_reason`, `covered`, `covered_until`, `contract_count` and `contracts`, the numbers of the contracts that cover it today, `out_of_service_contracts`, the numbers of those that still count it while it is out of service, `purchase_line_mismatch`, `review`, the reasons it is to be looked at, `hosted_count`, `hardware_differs`, and a `_source` for each of the fourteen fields that inherit, `do_not_renew_source` among them |
 | `addresses` | `item`, `group`, `address`, `network`, `role`, `is_primary` | `family` |
-| `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags`, and `external_id` with `system`, `observed_master` and `master_observed_at`, which an export writes only when they are asked for by name (see [What a tool reports](#what-a-tool-reports)) | `serial_number`, `members`, `health`, `review` |
+| `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `observed_members`, `members_observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags`, and `external_id` with `system`, `observed_master` and `master_observed_at`, which an export writes only when they are asked for by name (see [What a tool reports](#what-a-tool-reports)) | `serial_number`, `members`, `health`, `review` |
 | `device_group_members` | `group`, `item`, `role`, `position`, `joined_on`, `left_on`, `observed_master`, `master_observed_at`, `made_of`, and `drop_identity`, `disposition` and `expected_online`, which an export writes only when they are asked for by name, and then blank (P-217) | |
 | `item_replacements` | `old_item`, `new_item`, `reason`, `reference`, `replaced_on` | |
 | `external_systems` | `name`, `short_name`, `kind`, `integration`, `identifies`, `shows_on`, `vendor`, `link_template`, `url`, `notes`, `record_status` | |
@@ -1929,7 +1988,8 @@ lists are shown, the United States first.
 
 Every entity has `hid` as its first column, and an export can also write `row_version`,
 `created_at` and `updated_at`. In CSV, `true` and `false` are written so, `yes`, `no`,
-`1` and `0` are read as well, and a list is joined with `;`. In JSON a list is a list, a
+`1` and `0` are read as well, and a list is joined with `;`, but for `observed_members`
+of a stack, a list of objects, which is JSON text. In JSON a list is a list, a
 truth value is `true` or `false`, and a decimal is text; the words a CSV file may use
 are read there too. A time is written as the API gives it, in UTC with `Z`,
 `2026-11-14T15:04:05Z` or with its fraction of a second, in both formats and in every
@@ -1964,7 +2024,7 @@ its side, its role and its contact. For items, the order on the data model page.
 | The operator | `operator` on an item, a device group, a region, a site and a location names an operator by its label, and `!clear` returns the record to the operator it has from above. A row that names the operator an item has anyway, from the item above it, its group or its place, leaves it inheriting. The person behind a label is in the file of `operators`, in `contact`: an email address, or a name that one contact alone has, and `!clear` leaves the label open. An import does not retire an operator |
 | An external owner | An item or a group that a row gives to an owner outside the team is marked as an exception by that alone. The reason is the owner's, in `exception_reason` of the file of owners; `owner_exception` and `owner_exception_reason` of an item are written by an export and passed over by an import |
 | Groups | A group is loaded before its members. The groups of one file are worked a group before the groups within it, wherever they stand. A row of members with the role `master` marks the master that is intended, and takes the mark from the member that had it. `observed_master`, true on the row of one member, records on the stack that this member is seen to be master, with `master_observed_at` or else the moment of the change. One file names one intended master and one observed master of a stack at most: a second row that names one is rejected. `made_of`, true on the row of a member, current or not, records on the stack that it was made of this item (P-349), so that an export loaded into an empty inventory keeps it; false clears it where it was this item, and a row that names a second item is rejected. A row that adds a member to a stack may give `drop_identity` true, and a row that adds a member `disposition` and `expected_online`, which mean what they mean on `POST /device-groups/{hid}/members`; the preview notes on each such row what is cleared and what is removed. A row of a membership that is there already is not given them again, and its notes say so (P-217). A row that adds a member to a stack with no `position` takes the lowest free one, and the rows of a file that give a stack's members their positions are worked before those that give none (P-219) |
-| Observation | `observed_status` is `online`, `degraded`, `unreachable` or `present`, and `observed_at` the moment it was seen: left out, the moment of the change, and with no zone named, in the application's time zone. A row that states a status as it is, with no moment, changes nothing, where a person who does so on a page or by a bulk edit has looked again and sets the moment to now. `!clear` in `observed_status` clears both, and a moment is not cleared by itself. In a file read from a system a later moment alone moves with no event (P-350): see [What a tool reports](#what-a-tool-reports). What a preview tells of a row leaves out a moment that the clock will set, since the apply is made later. A site that reads the status of its devices from another tool, or walks its store room, loads the result as a file of `hostname`, `observed_status` and `observed_at` |
+| Observation | `observed_status` is `online`, `degraded`, `unreachable` or `present`, and `observed_at` the moment it was seen: left out, the moment of the change, and with no zone named, in the application's time zone. A row that states a status as it is, with no moment, changes nothing, where a person who does so on a page or by a bulk edit has looked again and sets the moment to now. `!clear` in `observed_status` clears both, and a moment is not cleared by itself. In a file read from a system a later moment alone moves with no event (P-350): see [What a tool reports](#what-a-tool-reports). What a preview tells of a row leaves out a moment that the clock will set, since the apply is made later. A site that reads the status of its devices from another tool, or walks its store room, loads the result as a file of `hostname`, `observed_status` and `observed_at`. The hardware that was seen, `hardware_observed_at` and `members_observed_at` follow the same rules (see [The hardware a tool sees](#the-hardware-a-tool-sees)) |
 | Missing references | A vendor or catalog entry that does not exist is created and marked `unreviewed`. Any other missing reference rejects the row. A catalog entry that a file's own later row describes is created by that row, and is then as reviewed as the row says. In the mode `update` a file adds nothing to the catalog: a vendor or a model that is not known rejects the row (P-334) |
 | Blank cells | Leave the stored value alone. In JSON, so does a field that is left out, or one that is empty text |
 | Clearing | The literal `!clear` in a cell, or `null` in JSON, clears the value so that it inherits again. In JSON an empty list clears a list. `'!clear` is the text `!clear`, which is how an export writes a value that is that text (see Export) |
@@ -2436,16 +2496,16 @@ page says the rules, and this says how a file carries them.
   change by an event of its own. The preview's `not_reported` and
   `not_reported_first` are there to be read before the file is applied.
 - **Only the time** (P-350). Where a row finds everything as it was and gives a later
-  moment, `observed_at`, `master_observed_at`, or that of the hardware or the members
-  seen (P-336), the moment moves and nothing else does: no event,
-  no new `row_version`, no new `updated_at`, and the row is `unchanged`. A page that is
-  open on the record is then not refused as stale, and a report of each hour writes one
-  event, the import's, whose `confirmed` counts such rows too. What is seen otherwise,
-  another status or another master, is an `update` with its event, as any change. What was
-  seen before the moment on record is passed over, the moment and the status alike, and
-  the rest of the row stands; where it says something else than the record does, the row
-  has a note. A file that names no `system`, a bulk edit and a person's own change set a
-  moment as before.
+  moment, `observed_at`, `host_observed_at`, `hardware_observed_at`,
+  `master_observed_at` or `members_observed_at`, the moment moves and nothing else does:
+  no event, no new `row_version`, no new `updated_at`, and the row is `unchanged`. A
+  page that is open on the record is then not refused as stale, and a report of each
+  hour writes one event, the import's, whose `confirmed` counts such rows too. What is
+  seen otherwise, another status, host, serial number, master or member, is an `update`
+  with its event, as any change. What was seen before the moment on record is passed
+  over, the moment and what was seen alike, and the rest of the row stands; where it
+  says something else than the record does, the row has a note. A file that names no
+  `system`, a bulk edit and a person's own change set a moment as before.
 - **A stack's master.** A row of the device groups file may give `observed_master`, the
   member that is seen to be master, named by its HID, its serial number, its asset tag or
   its name, with `master_observed_at`; `!clear` clears both. An item that is no current

@@ -188,6 +188,96 @@ def test_the_moments_of_a_stack_move_so_too(make: Maker, files: Files) -> None:
     assert make.get(f"/device-groups/{stack['hid']}")["row_version"] == after["row_version"] + 1
 
 
+def as_it_is(make: Maker, path: str) -> dict[str, Any]:
+    """A record but for its registrations, whose `confirmed_at` moves with every report."""
+    return {name: value for name, value in make.get(path).items() if name != "registrations"}
+
+
+def reading(column: str, said: str, moment: str, at: str) -> str:
+    cell = said.replace('"', '""')
+    return f'external_id,{column},{moment}\nnode-1,"{cell}",{at}\n'
+
+
+MEMBERS = '[{"role": "Member", "serial_number": "FOC0000X002", "position": 2}, {"position": 1}]'
+
+
+@pytest.mark.parametrize(
+    ("entity", "column", "said", "other", "moment"),
+    [
+        ("items", "observed_serial_number", "FOC0000X900", "FOC0000X901", "hardware_observed_at"),
+        ("items", "observed_host", "site2-esx-01", "site2-esx-02", "host_observed_at"),
+        (
+            "device_groups",
+            "observed_members",
+            MEMBERS,
+            '[{"position": 1}]',
+            "members_observed_at",
+        ),
+    ],
+)
+def test_the_other_readings_move_their_moment_alone_and_an_older_one_is_passed_over(
+    make: Maker, files: Files, entity: str, column: str, said: str, other: str, moment: str
+) -> None:
+    model = make.entry(make.vendor("Example Virtual"), "VM", kind="virtual_machine")
+    make.item(name="site2-esx-01")
+    make.item(name="site2-esx-02")
+    system = _system(make)
+    if entity == "items":
+        made = make.item(name="site2-vm-01", catalog_entry_hid=model["hid"])
+        _register(make, system, made, "node-1")
+    else:
+        made = make.stack("site2-stack", [])
+        register(make, system, made, "node-1")
+    path = f"/{entity.replace('_', '-')}/{made['hid']}"
+    files.load(entity, reading(column, said, moment, FIRST), system=SYSTEM)
+    before, events = as_it_is(make, path), make.audit(record_hid=made["hid"])
+    assert (before[moment], len(events)) == (FIRST, 2)
+
+    later = files.preview(entity, reading(column, said, moment, LATER), system=SYSTEM)
+
+    assert (later["rows"][0]["outcome"], later["rows"][0]["changes"]) == ("unchanged", [])
+    assert told(make, files.apply(later))["confirmed"] == 1
+    assert as_it_is(make, path) == {**before, moment: LATER}
+    assert make.audit(record_hid=made["hid"]) == events
+
+    # An older reading is passed over whole, and is said where it says something else.
+    for what, notes in ((said, 0), (other, 1)):
+        older = files.preview(entity, reading(column, what, moment, BEFORE), system=SYSTEM)
+        [row] = older["rows"]
+        assert (row["outcome"], row["changes"], len(row["notes"])) == ("unchanged", [], notes)
+        files.apply(older)
+        assert as_it_is(make, path) == {**before, moment: LATER}
+    assert make.audit(record_hid=made["hid"]) == events
+
+    # Another thing seen at a later moment is a change, with one event.
+    last = LATER.replace("11:00", "11:30")
+    files.load(entity, reading(column, other, moment, last), system=SYSTEM)
+    assert as_it_is(make, path)["row_version"] == before["row_version"] + 1
+    assert len(make.audit(record_hid=made["hid"])) == 3
+
+
+def test_an_older_report_of_a_host_in_a_stack_does_not_say_where_it_is_seen_now(
+    make: Maker, files: Files
+) -> None:
+    """A member of a stack that is named as the host is what the item is seen on (P-252):
+    not where the row itself says that it was seen there before what is on record."""
+    model = make.entry(make.vendor("Example Virtual"), "VDC", kind="virtual_context")
+    one, two = make.item(name="site2-sw-01"), make.item(name="site2-sw-02")
+    make.stack("site2-stack", [one, two])
+    vdc = make.item(name="site2-vdc-01", catalog_entry_hid=model["hid"])
+    _register(make, _system(make), vdc, "node-1")
+    head = "external_id,host,observed_host,host_observed_at\n"
+    files.load("items", f"{head}node-1,site2-sw-02,site2-sw-02,{FIRST}\n", system=SYSTEM)
+    before = as_it_is(make, f"/items/{vdc['hid']}")
+    assert (before["observed_host"]["name"], before["host_observed_at"]) == ("site2-sw-02", FIRST)
+
+    files.load("items", f"{head}node-1,site2-sw-01,site2-sw-01,{BEFORE}\n", system=SYSTEM)
+    assert as_it_is(make, f"/items/{vdc['hid']}") == before
+    # And the same again later moves the time alone.
+    files.load("items", f"{head}node-1,site2-sw-02,site2-sw-02,{LATER}\n", system=SYSTEM)
+    assert as_it_is(make, f"/items/{vdc['hid']}") == {**before, "host_observed_at": LATER}
+
+
 def test_a_large_file_worked_in_the_background_moves_every_moment_so(
     make: Maker, files: Files
 ) -> None:
@@ -217,13 +307,14 @@ def test_a_large_file_worked_in_the_background_moves_every_moment_so(
     ("model", "name"),
     [
         (Item, "observed_at"),
+        (Item, "host_observed_at"),
         (Item, "hardware_observed_at"),
         (DeviceGroup, "observed_at"),
         (DeviceGroup, "master_observed_at"),
         (DeviceGroup, "members_observed_at"),
     ],
 )
-def test_each_of_the_four_moments_is_moved_by_the_one_rule(
+def test_each_of_the_moments_is_moved_by_the_one_rule(
     db: Session, make: Maker, model: Any, name: str
 ) -> None:
     made = make.item(hostname="site2-sw-01") if model is Item else make.stack("site2-stack", [])

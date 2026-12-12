@@ -280,6 +280,7 @@ def _defaults_of(
 # fields of a change that are one reading, which stands or is passed over whole.
 READINGS: Mapping[str, tuple[str, ...]] = {
     "observed_at": ("observed_status",),
+    "host_observed_at": ("observed_host_hid",),
     "hardware_observed_at": ("observed_vendor", "observed_pid", "observed_serial_number"),
     "master_observed_at": ("observed_master_hid",),
     "members_observed_at": ("observed_members",),

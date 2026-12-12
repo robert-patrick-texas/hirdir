@@ -38,6 +38,7 @@ from hirdir.domain import (
     hosting,
     lifecycle,
     not_renewed,
+    observed,
     records,
     settings,
     tags,
@@ -60,6 +61,8 @@ FIELDS = (
     "condition",
     "observed_status",
     "observed_at",
+    # The hardware a tool saw, beside what the record says (P-336).
+    *observed.FIELDS,
     "owner_hid",
     "location_hid",
     "planned_location_hid",
@@ -504,6 +507,7 @@ def _checked(
             else None
         )
     values.update(health.observation(fields, item, settings.time_zone(db), looked_again))
+    values.update(observed.hardware(fields, item, settings.time_zone(db), looked_again))
     if "quantity" in fields:
         quantity = 1 if fields["quantity"] is None else fields["quantity"]
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:

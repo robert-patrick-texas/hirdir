@@ -11933,10 +11933,14 @@ export interface components {
       master_observed_at?: string | null;
       /** At most as many as the setting `max_items_per_request` says. */
       members?: components["schemas"]["MemberAdd"][];
+      /** When they were seen. Left out, now. With observed_members. */
+      members_observed_at?: string | null;
       name: string;
       observed_at?: string | null;
       /** A stack only: one of the members given here. */
       observed_master_hid?: string | null;
+      /** A stack only: what was seen at each number. */
+      observed_members?: components["schemas"]["ObservedMemberIn"][] | null;
       observed_status?: "online" | "degraded" | "unreachable" | "present" | null;
       operator_hid?: string | null;
       owner_hid?: string | null;
@@ -11976,8 +11980,12 @@ export interface components {
       master_observed_at: string | null;
       /** How many current members it has. */
       member_count: number;
+      /** Where the members that were seen are not the current ones, by the number. Empty where nothing differs. Null for a stack never observed, or retired, and for a group of another type. `members_disagree` is another thing: the fields of the group that a member contradicts. */
+      members_differ: components["schemas"]["MemberDifference"][] | null;
       /** The fields of the group that a current member contradicts. */
       members_disagree: string[];
+      /** When the members were seen. */
+      members_observed_at: string | null;
       name: string;
       /** A stack: the lowest position from 1 that no current member holds, which a member added with none takes (P-219). Null for a group of another type. */
       next_position: number | null;
@@ -11985,6 +11993,8 @@ export interface components {
       /** The member that is seen to be master. */
       observed_master: components["schemas"]["ItemRef"] | null;
       observed_master_hid: string | null;
+      /** A stack: what was seen at each member number, by the number. */
+      observed_members: components["schemas"]["ObservedMemberOut"][];
       observed_status: "online" | "degraded" | "unreachable" | "present" | null;
       /** Its own operator, which is that of its members that have none. */
       operator: components["schemas"]["OperatorRef"] | null;
@@ -12022,10 +12032,14 @@ export interface components {
       location_hid?: string | null;
       managed_as?: "one" | "members" | "members_and_cluster" | null;
       master_observed_at?: string | null;
+      /** When they were seen. Left out, now. With observed_members. */
+      members_observed_at?: string | null;
       name?: string | null;
       observed_at?: string | null;
       /** A current member of the stack. Null clears it. */
       observed_master_hid?: string | null;
+      /** A stack only: what was seen at each number, in place of what was there. Null or an empty list clears it, and the moment with it. */
+      observed_members?: components["schemas"]["ObservedMemberIn"][] | null;
       observed_status?: "online" | "degraded" | "unreachable" | "present" | null;
       operator_hid?: string | null;
       owner_hid?: string | null;
@@ -12464,10 +12478,10 @@ export interface components {
      * nothing.
      */
     GroupReviewReason: {
-      /** The system the reason is about. */
+      /** The system the reason is about. Null for `members_differ`. */
       about: components["schemas"]["ReviewAbout"] | null;
-      /** `not_reported`: a system the group is registered with reports it no more. */
-      reason: "not_reported";
+      /** `not_reported`: a system the group is registered with reports it no more; `members_differ`: the members that were seen of a stack are not those on record. */
+      reason: "not_reported" | "members_differ";
     };
     /** A device group of a request that registers several. */
     GroupToRegister: {
@@ -12692,6 +12706,8 @@ export interface components {
       est_value?: string | null;
       expected_online?: boolean | null;
       fqdn?: string | null;
+      /** When they were seen. Left out, now. Given with one of them. */
+      hardware_observed_at?: string | null;
       /** The stack or the cluster it runs on. Not with host_item_hid. */
       host_group_hid?: string | null;
       /** The item it runs on. Only an item of a kind that runs on a host has one. */
@@ -12710,7 +12726,13 @@ export interface components {
       observed_at?: string | null;
       /** The item it was seen on. */
       observed_host_hid?: string | null;
+      /** The PID that was seen. */
+      observed_pid?: string | null;
+      /** The serial number that was seen. */
+      observed_serial_number?: string | null;
       observed_status?: "online" | "degraded" | "unreachable" | "present" | null;
+      /** The vendor that was seen, beside what the record says. */
+      observed_vendor?: string | null;
       /** An operator: the label of who of the team looks after it. */
       operator_hid?: string | null;
       owner_hid?: string | null;
@@ -12806,6 +12828,10 @@ export interface components {
       group_registrations: components["schemas"]["GroupRegistrationRef"][];
       /** Its current memberships of groups. */
       groups: components["schemas"]["MembershipRef"][];
+      /** The serial number or the model that was seen is not the record's. A blank on either side is no difference, and neither is the item that took its place, where the replacement is recorded. Null where nothing was seen, where the item is retired or has left the team's hands, and for a virtual context. */
+      hardware_differs: boolean | null;
+      /** When the hardware was seen. */
+      hardware_observed_at: string | null;
       health: components["schemas"]["HealthOut"];
       hid: string;
       /** What it runs on, as a person names it. */
@@ -12839,8 +12865,16 @@ export interface components {
       observed_host: components["schemas"]["ItemRef"] | null;
       /** The item it was seen to run on. */
       observed_host_hid: string | null;
+      /** The model of the catalog that was seen, found by its PID or an alias. Null where none was seen, the catalog has not got it, or several vendors have one. */
+      observed_model: components["schemas"]["ItemCatalog"] | null;
+      /** The PID that was seen, as it was seen. */
+      observed_pid: string | null;
+      /** The serial number that was seen. */
+      observed_serial_number: string | null;
       /** What is seen of it: on the network, or `present`, by a person. */
       observed_status: "online" | "degraded" | "unreachable" | "present" | null;
+      /** The vendor that was seen: its name, an alias or its enterprise number. */
+      observed_vendor: string | null;
       /** Its own operator: the label of who of the team looks after it. */
       operator: components["schemas"]["OperatorRef"] | null;
       operator_hid: string | null;
@@ -12911,6 +12945,8 @@ export interface components {
       est_value?: string | null;
       expected_online?: boolean | null;
       fqdn?: string | null;
+      /** When they were seen. Left out, now. Cleared with all three. */
+      hardware_observed_at?: string | null;
       /** The stack or the cluster it runs on. Not with host_item_hid. */
       host_group_hid?: string | null;
       /** The item it runs on. Only an item of a kind that runs on a host has one. */
@@ -12927,8 +12963,14 @@ export interface components {
       observed_at?: string | null;
       /** The item it was seen on. */
       observed_host_hid?: string | null;
+      /** The PID that was seen. */
+      observed_pid?: string | null;
+      /** The serial number that was seen. */
+      observed_serial_number?: string | null;
       /** Null clears it, and the moment with it. */
       observed_status?: "online" | "degraded" | "unreachable" | "present" | null;
+      /** The vendor that was seen. The vendor, the PID and the serial number are given together: one given alone clears the other two. */
+      observed_vendor?: string | null;
       /** Null: the operator it has from above, if any. */
       operator_hid?: string | null;
       owner_hid?: string | null;
@@ -13683,6 +13725,26 @@ export interface components {
       /** stack: member, or master for the one that is meant to be master. cluster: active, standby, member. controller domain: controller, endpoint. Left out, member, or endpoint in a controller domain. */
       role?: string | null;
     };
+    /** One place where what was seen of a stack is not its current members. */
+    MemberDifference: {
+      /** The member on record. Null for `not_recorded`. */
+      member: components["schemas"]["MemberOnRecord"] | null;
+      /** The member number. Null for a member with none that was not seen. */
+      position: number | null;
+      /** `other`: another serial number or model was seen at the number of this member; `not_seen`: nothing was seen of this member; `not_recorded`: no current member is what was seen here. */
+      reason: "other" | "not_seen" | "not_recorded";
+      /** What was seen there. Null for `not_seen`. */
+      seen: components["schemas"]["MemberSeen"] | null;
+    };
+    /** A current member of a stack, as it is named where what was seen differs. */
+    MemberOnRecord: {
+      /** The HID of the item. */
+      hid: string;
+      /** Its name, or its hostname when it has no name. */
+      name: string | null;
+      pid: string | null;
+      serial_number: string | null;
+    };
     /** One item's time in one group. */
     MemberOut: {
       created_at: string;
@@ -13733,6 +13795,13 @@ export interface components {
       renewal: "same" | "new_number" | "ends";
       /** Carried into the new term while it says its renewal is pending or that it has expired, or while it is marked not to be renewed: a person looks at it. */
       to_review: boolean;
+    };
+    /** What was seen at a member number, as it is named where it differs. */
+    MemberSeen: {
+      pid: string | null;
+      role: "master" | "active" | "standby" | "member" | null;
+      serial_number: string | null;
+      vendor: string | null;
     };
     /** Items to make members of a group together. The group is checked once all are in. */
     MembersAdd: {
@@ -13881,6 +13950,24 @@ export interface components {
       pid: string | null;
       vendor: string | null;
       vendor_hid: string | null;
+    };
+    /** What was seen at one member number of a stack (P-336). */
+    ObservedMemberIn: {
+      pid?: string | null;
+      /** The member number, once in the list. */
+      position: number;
+      role?: "master" | "active" | "standby" | "member" | null;
+      serial_number?: string | null;
+      /** The vendor: its name, an alias or its enterprise number. */
+      vendor?: string | null;
+    };
+    /** What was seen at one member number of a stack, as it was seen (P-336). */
+    ObservedMemberOut: {
+      pid: string | null;
+      position: number;
+      role: "master" | "active" | "standby" | "member" | null;
+      serial_number: string | null;
+      vendor: string | null;
     };
     /**
      * What making a place active would bring about: what is planned for it, or for a
@@ -15251,10 +15338,10 @@ export interface components {
     };
     /** One reason a person should look at an item (P-249). A mark: it refuses nothing. */
     ReviewReason: {
-      /** The host or the system the reason is about. Null for `no_host`. */
+      /** The host or the system the reason is about. Null for `hardware_differs`, and for `no_host` unless one item alone has the serial number. */
       about: components["schemas"]["ReviewAbout"] | null;
-      /** `no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more. */
-      reason: "no_host" | "host_gone" | "not_reported";
+      /** `no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more; `hardware_differs`: the hardware that was seen is not what the record says (P-336). */
+      reason: "no_host" | "host_gone" | "not_reported" | "hardware_differs";
     };
     /** The contacts in force for one role, and the level they came from. */
     RoleContacts: {

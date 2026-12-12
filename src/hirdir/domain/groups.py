@@ -33,6 +33,7 @@ from hirdir.domain import (
     held,
     items,
     lifecycle,
+    observed,
     records,
     settings,
     systems,
@@ -75,13 +76,14 @@ FIELDS = (
     "observed_at",
     "observed_master_hid",
     "master_observed_at",
+    observed.MEMBERS_AT,
     "made_of_item_hid",
     "record_status",
 )
 MEMBER_FIELDS = ("group_hid", "item_hid", "role", "position", "joined_on", "left_on")
 OBSERVED_MASTER = ("observed_master_hid", "master_observed_at")
 # The reasons a group is to be looked at (P-350), in the order its record lists them.
-REVIEW_REASONS = (host_rules.NOT_REPORTED,)
+REVIEW_REASONS = (host_rules.NOT_REPORTED, host_rules.MEMBERS_DIFFER)
 
 
 def today(db: Session) -> date:
@@ -374,6 +376,9 @@ def reviews(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[host_ru
             for registration, system in registered
             if registration.status == systems.NOT_REPORTED
         ]
+    for hid, differing in observed.members_differ(db, found).items():
+        if differing:
+            marks[hid].append(host_rules.Mark(host_rules.MEMBERS_DIFFER))
     return marks
 
 
@@ -665,9 +670,12 @@ def create_group(
     members = fields.pop("members", None) or []
     # The master that is seen is one of the members, so it is set once they are in.
     seen = {name: fields.pop(name) for name in OBSERVED_MASTER if name in fields}
+    values = _checked(db, {"type": None, "name": None, **fields}, None)
+    seen_at, seen_members = observed.members(
+        db, fields, None, values["type"], settings.time_zone(db)
+    )
     group = DeviceGroup(
-        **_checked(db, {"type": None, "name": None, **fields}, None),
-        made_of_item_hid=made_of.hid if made_of is not None else None,
+        **values, **seen_at, made_of_item_hid=made_of.hid if made_of is not None else None
     )
     records.created(
         db,
@@ -675,7 +683,10 @@ def create_group(
         RECORD_TYPE,
         group,
         FIELDS,
-        then=lambda: tags.set_labels(db, RECORD_TYPE, group.hid, labels),
+        then=lambda: (
+            tags.set_labels(db, RECORD_TYPE, group.hid, labels)
+            + observed.keep_members(db, group, seen_members or [])
+        ),
     )
     if members:
         add_members(db, context, group.hid, members)
@@ -827,13 +838,18 @@ def update_group(
     group = get_group(db, hid)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
-    values = _checked(db, fields, group, context.via != "import")
-    tag_change = tags.set_labels(db, RECORD_TYPE, hid, labels) if has_tags else []
+    looked_again = context.via != "import"
+    values = _checked(db, fields, group, looked_again)
+    # The members that were seen are kept beside the group, and are one field of it (P-336).
+    kind = values.get("type", group.type)
+    seen_at, seen = observed.members(db, fields, group, kind, settings.time_zone(db), looked_again)
+    values.update(seen_at)
+    beside = tags.set_labels(db, RECORD_TYPE, hid, labels) if has_tags else []
+    if seen is not None:
+        beside += observed.keep_members(db, group, seen)
     # A group brought back says what it is known by on a network again (P-310).
-    back = addresses.standing_still(db, group, values, "group_hid")
-    records.apply(
-        db, context, RECORD_TYPE, group, row_version, values, tag_change + back, reported=reported
-    )
+    beside += addresses.standing_still(db, group, values, "group_hid")
+    records.apply(db, context, RECORD_TYPE, group, row_version, values, beside, reported=reported)
     return group
 
 

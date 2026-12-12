@@ -81,6 +81,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain import items as item_rules
+from hirdir.domain import observed as observed_rules
 from hirdir.domain import owners as owner_rules
 from hirdir.domain.errors import Existing
 from hirdir.domain.held import reading
@@ -1025,7 +1026,11 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
         if isinstance(step.record, Item)
     }
     entries = _by_hid(db, CatalogEntry, {item.catalog_entry_hid for item in items})
-    vendors = _by_hid(db, Vendor, {entry.vendor_hid for entry in entries.values()})
+    # The models that were seen, where the catalog has them (P-336).
+    models_seen = observed_rules.models_seen(db, items)
+    vendors = _by_hid(
+        db, Vendor, {entry.vendor_hid for entry in (*entries.values(), *models_seen.values())}
+    )
     owned = descent.of_items(db, items, lines, "owner_hid")
     owners = _by_hid(
         db,
@@ -1103,20 +1108,10 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
         out.append(
             shapes.ItemOut(
                 **{name: getattr(item, name) for name in _ITEM_OWN},
-                catalog=None
-                if entry is None
-                else shapes.ItemCatalog(
-                    hid=entry.hid,
-                    vendor_hid=entry.vendor_hid,
-                    vendor=vendors[entry.vendor_hid].name,
-                    pid=entry.pid,
-                    model_name=entry.model_name,
-                    kind=entry.kind,
-                    type=entry.type,
-                    function=entry.function,
-                    # The links of its model: an item has none of its own.
-                    links=entry.links,
-                ),
+                catalog=None if entry is None else _item_catalog(entry, vendors),
+                observed_model=None
+                if (model := models_seen.get(item.hid)) is None
+                else _item_catalog(model, vendors),
                 owner=None if owner is None else _owner_ref(owner),
                 **_exception(owner_in_force),
                 location=places.get(item.location_hid) if item.location_hid else None,
@@ -1189,12 +1184,30 @@ def _items_out(db: Session, items: list[Item]) -> list[shapes.ItemOut]:
     return out
 
 
+def _item_catalog(entry: CatalogEntry, vendors: dict[str, Vendor]) -> shapes.ItemCatalog:
+    """Return a model as an item names it: its own, or the one that was seen of it."""
+    return shapes.ItemCatalog(
+        hid=entry.hid,
+        vendor_hid=entry.vendor_hid,
+        vendor=vendors[entry.vendor_hid].name,
+        pid=entry.pid,
+        model_name=entry.model_name,
+        kind=entry.kind,
+        type=entry.type,
+        function=entry.function,
+        # The links of its model: an item has none of its own.
+        links=entry.links,
+    )
+
+
 _ITEM_SHAPED = (
     "host",
     "observed_host",
     "host_differs",
     "hosted_count",
     "review",
+    "hardware_differs",
+    "observed_model",
     "health",
     "catalog",
     "owner",
@@ -1260,7 +1273,8 @@ class _Hosting:
         self.counts = hosting.hosted_counts(db, Item.host_item_hid, [item.hid for item in items])
         kinds = {hid: entry.kind for hid, entry in entries.items()}
         self.kinds = {item.hid: kinds.get(item.catalog_entry_hid or "") for item in items}
-        self.marks = hosting.reviews(db, items, kinds, self.hosts)
+        self.differing = observed_rules.differs(db, items)
+        self.marks = hosting.reviews(db, items, kinds, self.hosts, self.differing)
 
     def host(self, item: Item) -> shapes.HostRef | None:
         if item.host_item_hid is not None and item.host_item_hid in self.hosts.items:
@@ -1298,8 +1312,11 @@ class _Hosting:
             "observed_host": self.refs.get(seen) if seen else None,
             "host_differs": hosting.differs(item, self.hosts),
             "hosted_count": self.counts[item.hid],
+            "hardware_differs": self.differing[item.hid],
             "review": [
-                shapes.ReviewReason(reason=mark.reason, about=_review_about(mark))
+                shapes.ReviewReason.model_validate(
+                    {"reason": mark.reason, "about": _review_about(mark)}
+                )
                 for mark in self.marks[item.hid]
             ],
         }
@@ -1374,6 +1391,9 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     connected = circuit_shapes.connections_out(db, "group_hid", hids)
     masters = groups.masters(db, [group.hid for group in found if group.type == "stack"])
     seen = groups.observed_masters(db, found)
+    # The members that were seen against those on record (P-336).
+    members_seen = observed_rules.seen_members(db, found)
+    differing = observed_rules.members_differ(db, found)
     master_refs = item_refs(
         db, list({item.hid: item for item in (*masters.values(), *seen.values())}.values())
     )
@@ -1447,6 +1467,10 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
                 master_as_intended=None
                 if observed is None or master is None
                 else observed.hid == master.hid,
+                observed_members=members_seen[group.hid],
+                members_differ=None
+                if (places_differing := differing[group.hid]) is None
+                else [_member_difference(one) for one in places_differing],
                 member_count=counts[group.hid],
                 hosted_count=hosting_counts[group.hid],
                 review=[
@@ -1465,7 +1489,31 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
     return out
 
 
+def _member_difference(one: observed_rules.Difference) -> shapes.MemberDifference:
+    """Return one place where what was seen of a stack is not its current members."""
+    item, model = one.member, one.model
+    return shapes.MemberDifference(
+        position=one.position,
+        reason=one.reason,
+        member=None
+        if item is None
+        else shapes.MemberOnRecord(
+            hid=item.hid,
+            name=item.name or item.hostname,
+            serial_number=item.serial_number,
+            pid=model.pid if model is not None else None,
+        ),
+        seen=None
+        if one.seen is None
+        else shapes.MemberSeen(
+            **{name: value for name, value in one.seen.items() if name != "position"}
+        ),
+    )
+
+
 _GROUP_SHAPED = (
+    "observed_members",
+    "members_differ",
     "health",
     "owner_exception",
     "owner_exception_reason",

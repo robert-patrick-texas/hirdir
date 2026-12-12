@@ -84,6 +84,7 @@ from hirdir.domain import (
     lifecycle,
     moves,
     not_renewed,
+    observed,
     operators,
     owners,
     purchases,
@@ -638,6 +639,14 @@ MANAGEMENT = (
     Column("mgmt_network", limit=100, listed=False),
 )
 OBSERVATION = (Column("observed_status", limit=12), Column("observed_at", "timestamp"))
+# The hardware a tool saw of an item, and what it saw of the members of a stack (P-336).
+HARDWARE = (
+    Column("observed_vendor"),
+    Column("observed_pid", limit=100),
+    Column("observed_serial_number", limit=100),
+    Column(observed.HARDWARE_AT, "timestamp"),
+)
+MEMBERS_SEEN = (Column(observed.MEMBERS, "members"), Column(observed.MEMBERS_AT, "timestamp"))
 
 
 def _status(values: Mapping[str, Any], record: Any) -> dict[str, Any]:
@@ -2188,6 +2197,7 @@ class Items(Reported):
         Column("state_reason", limit=40),
         Column("condition", limit=40),
         *OBSERVATION,
+        *HARDWARE,
         _OWNER,
         _OPERATOR,
         _LOCATION,
@@ -2222,6 +2232,7 @@ class Items(Reported):
         # What it is to be looked at for, and how many run on it (P-249, P-246).
         Column("review", "list", settable=False),
         Column("hosted_count", "integer", settable=False),
+        Column("hardware_differs", "boolean", settable=False),
         *_sources(
             (_OWNER, _OPERATOR, _LOCATION, _PLANNED, *_STANDING, *AMOUNTS, *DATES, NOT_RENEWED)
         ),
@@ -2255,7 +2266,7 @@ class Items(Reported):
         **{f"effective.{name}": name for name in inheritance.STANDING},
         **MGMT_SPELLINGS,
     }
-    by_the_clock = frozenset({"observed_at", "host_observed_at"})
+    by_the_clock = frozenset({"observed_at", "host_observed_at", observed.HARDWARE_AT})
     restated = frozenset({"mgmt_address"})
     told = ("registration", "registrations")
     # The external systems whose boxes a bulk edit ticks and clears, by their HIDs.
@@ -2289,6 +2300,8 @@ class Items(Reported):
             "fqdn",
             "external_id",
             *MGMT,
+            # What was seen is of one device.
+            *observed.FIELDS,
         }
     )
     _direct = (
@@ -2300,6 +2313,7 @@ class Items(Reported):
         "observed_status",
         "observed_at",
         "host_observed_at",
+        *observed.FIELDS,
         *items.DAYS,
         "tags",
     )
@@ -2941,6 +2955,16 @@ class Items(Reported):
         return record
 
     @staticmethod
+    def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
+        """As for any record; and where what it was seen on is passed over, it stays as it
+        is on record: a member of a stack that the row names as its host would else be what
+        it was seen on now (P-252)."""
+        left = Reported._newest(run, record, given)
+        if "host_observed_at" in given and "host_observed_at" not in left:
+            left["observed_host_hid"] = record.observed_host_hid
+        return left
+
+    @staticmethod
     def _boxes(run: Run, record: Item, values: Mapping[str, Any]) -> None:
         """Tick and clear the boxes a bulk edit asks for (P-349), on the item as the rest
         of its row leaves it. A row where a system shows no box is rejected, with why."""
@@ -3294,7 +3318,8 @@ def _hosting_cells(
         }
     hosts = hosting.hosts_of(db, found)
     kinds = hosting.kinds_of(db, {item.catalog_entry_hid for item in found})
-    marks = hosting.reviews(db, found, kinds, hosts)
+    differing = observed.differs(db, found)
+    marks = hosting.reviews(db, found, kinds, hosts, differing)
     counts = hosting.hosted_counts(db, Item.host_item_hid, [item.hid for item in found])
     cells: dict[str, dict[str, Any]] = {}
     for item in found:
@@ -3306,6 +3331,7 @@ def _hosting_cells(
             "host_observed_at": item.host_observed_at,
             "review": [mark.reason for mark in marks[item.hid]],
             "hosted_count": counts[item.hid],
+            "hardware_differs": differing[item.hid],
         }
     return cells
 
@@ -4762,6 +4788,7 @@ class DeviceGroups(Reported):
         Column("managed_as", limit=20),
         Column("expected_members", "integer"),
         *OBSERVATION,
+        *MEMBERS_SEEN,
         # What a tool reports of a group (P-333). An export writes the master that is seen
         # on the row of the member, since the groups are loaded before their members.
         Column("observed_master", listed=False),
@@ -4777,7 +4804,7 @@ class DeviceGroups(Reported):
         Column("review", "list", settable=False),
         *BOOKKEEPING,
     )
-    by_the_clock = frozenset({"observed_at", "master_observed_at"})
+    by_the_clock = frozenset({"observed_at", observed.MEMBERS_AT, "master_observed_at"})
     restated = frozenset({"mgmt_address"})
     _direct = (
         "name",
@@ -4788,6 +4815,8 @@ class DeviceGroups(Reported):
         "expected_members",
         "observed_status",
         "observed_at",
+        observed.MEMBERS,
+        observed.MEMBERS_AT,
         "tags",
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -4931,6 +4960,15 @@ class DeviceGroups(Reported):
         self._registered(run, record, values)
         return record
 
+    @staticmethod
+    def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
+        """As for any record. The members that were seen are in a table of their own: a list
+        that says them again is no news, and leaves the moment alone (P-350)."""
+        seen = given.get(observed.MEMBERS)
+        if run.system_hid is not None and seen and observed.says_again(run.db, record, seen):
+            given = {name: value for name, value in given.items() if name != observed.MEMBERS}
+        return Reported._newest(run, record, given)
+
     def read_for(self, run: Run, found: list[Any]) -> list[dict[str, Any]]:
         return self._with_registrations(run, found, self.read(run.db, found))
 
@@ -4945,6 +4983,7 @@ class DeviceGroups(Reported):
         seen = groups.observed_masters(db, found)
         seen_as = items.reference_texts(db, list(seen.values()))
         healths = groups.health_of(db, found)
+        members_seen = observed.seen_members(db, found)
         marks_of = groups.reviews(db, found)
         atlas = geography.Atlas(db)
         atlas.read_locations(
@@ -4979,6 +5018,8 @@ class DeviceGroups(Reported):
                     "expected_members": group.expected_members,
                     "observed_status": group.observed_status,
                     "observed_at": group.observed_at,
+                    observed.MEMBERS: members_seen[group.hid],
+                    observed.MEMBERS_AT: group.members_observed_at,
                     "observed_master": seen_as.get(group.observed_master_hid or ""),
                     "master_observed_at": group.master_observed_at,
                     # Known only to the system a file is read from: see `read_for`.
