@@ -1672,8 +1672,8 @@ def remove_replacement(
 ) -> None:
     """Remove a replacement that was a mistake, for an Admin: says which, and asks.
 
-    What it handed over, memberships and connections of circuits, stays as it is
-    (P-238).
+    What it handed over, memberships, connections of circuits and registrations, stays
+    as it is (P-238).
     """
     if not (reason or "").strip():
         raise client.fail("--reason says why the replacement was a mistake", 2)
@@ -1715,7 +1715,8 @@ def make_stack(
 
     The stack takes the item's host name, FQDN and addresses, and the location, planned
     location, owner and operator it has of its own, which it has from the stack from
-    then on (P-243).
+    then on (P-243). It takes the item's registrations with the systems that identify
+    the node, which the stack is from then on (P-349).
     """
     target = client.load_target(url, token)
     found = find_item(target, item)

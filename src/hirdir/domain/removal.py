@@ -488,12 +488,18 @@ def _delete_one(
 
 
 def _delete_item(db: Session, context: AuditContext, item: Item, why: str) -> None:
-    """Delete an item. A stack that saw it as master sees none now, and an item that was
-    seen to run on it was seen on nothing (P-247), each by a change of its own that says
-    why."""
+    """Delete an item. A stack that saw it as master sees none now, one that was made of it
+    was made of none there is (P-349), and an item that was seen to run on it was seen on
+    nothing (P-247), each by a change of its own that says why."""
     seen_by = db.scalars(select(DeviceGroup).where(DeviceGroup.observed_master_hid == item.hid))
     for stack in seen_by:
         cleared = {"observed_master_hid": None, "master_observed_at": None}
+        records.apply(
+            db, context, DEVICE_GROUP, stack, None, cleared, [change(WENT_WITH, None, item.hid)]
+        )
+    made_of_it = db.scalars(select(DeviceGroup).where(DeviceGroup.made_of_item_hid == item.hid))
+    for stack in made_of_it:
+        cleared = {"made_of_item_hid": None}
         records.apply(
             db, context, DEVICE_GROUP, stack, None, cleared, [change(WENT_WITH, None, item.hid)]
         )

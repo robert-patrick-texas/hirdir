@@ -3,7 +3,8 @@
 The item that left and the item that took its place both remain. The new item takes
 over the place of the old one in every group it was a current member of, so that a
 stack is the same stack, with the same HID, through the replacement of its master, and
-in every circuit it was connected to.
+in every circuit it was connected to. What knows the old item as a node knows the new
+one from then on.
 """
 
 from collections.abc import Mapping
@@ -15,7 +16,16 @@ from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
 from hirdir.db.models import Item, ItemReplacement
-from hirdir.domain import audit, choices, circuit_records, groups, hosting, items, records
+from hirdir.domain import (
+    audit,
+    choices,
+    circuit_records,
+    groups,
+    handover,
+    hosting,
+    items,
+    records,
+)
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound, StaleVersion
 
@@ -193,6 +203,25 @@ def _hand_over_hosted(
         records.apply(db, replacing, items.RECORD_TYPE, one, None, {"host_item_hid": new.hid})
 
 
+def _hand_on_registrations(
+    db: Session, context: AuditContext, old: Item, new: Item, replacement_hid: str, day: date
+) -> None:
+    """Hand the registrations that follow the node to the item that comes (P-332), each by
+    a change that names the replacement. It is done with the request, so one on a day to
+    come is refused on `replaced_on` where there is any to hand on (P-349)."""
+    if day > groups.today(db):
+        count = len(handover.following(db, old.hid))
+        if not count:
+            return
+        what = "1 registration" if count == 1 else f"{count} registrations"
+        raise Invalid(
+            f"{what} of {items.shown_name(old)} would be handed on, which is done on the day "
+            "the replacement is entered, unless keep_registrations is true",
+            {"replaced_on": ON_THE_DAY},
+        )
+    handover.hand_on(db, audit.because(context, "replacing", None, replacement_hid), old, new)
+
+
 def replace(
     db: Session,
     context: AuditContext,
@@ -209,6 +238,7 @@ def replace(
     expected_online: Any = None,
     old_item: Mapping[str, Any] | None = None,
     hand_over_hosted: bool = True,
+    keep_registrations: bool = False,
 ) -> ItemReplacement:
     """Record that one item took the place of another, and hand over its memberships.
 
@@ -219,8 +249,9 @@ def replace(
     member that joins a stack does, and `disposition` and `expected_online` are its own
     from the change. `old_item` is what the old item is to have, as the end of a
     membership gives it, once its memberships have ended. With `hand_over_hosted`, what
-    runs on the old item runs on the new one from then on (P-247). All of it is one
-    change: a refusal of any part leaves nothing done.
+    runs on the old item runs on the new one from then on (P-247). The old item's
+    registrations that follow the node go to the new one, unless `keep_registrations`
+    (P-332). All of it is one change: a refusal of any part leaves nothing done.
     """
     dialect.hold_other_writers(db)
     old = items.get_item(db, old_hid)
@@ -296,6 +327,9 @@ def replace(
     # And what runs on it, unless the request says otherwise (P-247).
     if hand_over_hosted:
         _hand_over_hosted(db, context, old, new, replacement.hid, day)
+    # And what knows it as a node, unless the request says otherwise (P-332).
+    if not keep_registrations:
+        _hand_on_registrations(db, context, old, new, replacement.hid, day)
     # Then what the request names of each item, by that item's rules, each change saying
     # the replacement it came from (P-242).
     replacing = audit.because(context, "replacing", None, replacement.hid)
@@ -340,8 +374,9 @@ def remove_replacement(db: Session, context: AuditContext, hid: str, reason: Any
 
     The audit event of the removal holds the replacement as it was and the reason, and
     each of the two items has an event of it in its own history. What the replacement
-    handed over, memberships and connections of circuits, stays as it is: each is a
-    fact of its own, put right where it is kept. The two items are then as any other.
+    handed over, memberships, connections of circuits and registrations, stays as it is:
+    each is a fact of its own, put right where it is kept. The two items are then as any
+    other.
     """
     dialect.hold_other_writers(db)
     replacement = get_replacement(db, hid)
