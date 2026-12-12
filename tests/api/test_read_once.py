@@ -6,9 +6,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import event
+import pytest
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from hirdir.api import shapes
+from hirdir.db.models import DeviceGroup
 from hirdir.domain import systems
 from tests.api.inventory import Maker
 
@@ -43,3 +46,37 @@ def test_what_a_tool_reports_is_found_by_the_index_of_its_identifiers(
     ((sql, parameters),) = [one for one in statements if "FROM registrations" in one[0]]
     plan = db.connection().exec_driver_sql(f"EXPLAIN QUERY PLAN {sql}", parameters).all()
     assert "registrations_external_id (system_hid=? AND external_id=?)" in plan[0][3]
+
+
+@pytest.fixture
+def watched(make: Maker) -> dict[str, Any]:
+    """A stack that a tool sees, with one member that is another than the record's, and
+    that its system reports no more."""
+    model = make.entry(make.vendor("Cisco"), "C9300-48P")
+    switches = [
+        make.item(catalog_entry_hid=model["hid"], serial_number=f"FOC000{number}")
+        for number in (1, 2)
+    ]
+    stack = make.stack("site2-stack-01", switches)
+    system = make.post("/external-systems", {"name": "watch", "integration": "registered"})
+    make.post(
+        "/registrations",
+        {"system_hid": system["hid"], "group_hid": stack["hid"], "status": "not_reported"},
+    )
+    seen = [{"position": 1, "serial_number": "FOC0001"}, {"position": 2, "serial_number": "FOC9"}]
+    return make.patch(
+        f"/device-groups/{stack['hid']}", {"row_version": 1, "observed_members": seen}
+    )
+
+
+def test_a_page_of_groups_reads_its_registrations_and_what_differs_of_each_once(
+    watched: dict[str, Any], db: Session
+) -> None:
+    found = list(db.scalars(select(DeviceGroup)))
+    with sent(db) as statements:
+        (shown,) = shapes.groups_out(db, found)
+    assert [reason.reason for reason in shown.review] == ["not_reported", "members_differ"]
+    read = [sql for sql, _ in statements]
+    assert sum("FROM registrations" in sql for sql in read) == 1
+    # The models of the members, which only what differs of them asks for.
+    assert sum("FROM catalog_entries JOIN vendors" in sql for sql in read) == 1

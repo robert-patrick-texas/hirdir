@@ -4986,7 +4986,8 @@ class DeviceGroups(Reported):
         seen_as = items.reference_texts(db, list(seen.values()))
         healths = groups.health_of(db, found)
         members_seen = observed.seen_members(db, found)
-        marks_of = groups.reviews(db, found)
+        registered = systems.of_holders(db, "group_hid", hids)
+        marks_of = groups.reviews(found, registered, observed.members_differ(db, found))
         atlas = geography.Atlas(db)
         atlas.read_locations(
             {group.location_hid for group in found}
