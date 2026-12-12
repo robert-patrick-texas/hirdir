@@ -578,7 +578,10 @@ The record arrives in release 0.4.0. From 0.6.0 replacements travel in files, as
 reason. A row of a file is matched by its HID, or else by its two items and its day. A
 row that gives no day is the one replacement of those two items where there is one,
 and a new one, of today, where there is none; where there are several it is rejected,
-and asks for the day.
+and asks for the day. Since 0.9.20 a file says in `back_in_service` whether the item that
+left is in service again (P-352). No table has a column for it: hirdir tells it from the
+item's history, and an inventory that was loaded has none. The audit event of the
+replacement keeps what the file said.
 
 ### `device_groups` and `device_group_members`
 
@@ -776,7 +779,7 @@ read from the lists when it is read and stored nowhere.
 
 `name` is required and holds no `>`. Within one region, a site and a region directly
 beneath it do not share a name, so that a path names one record. `code` is optional, a short name such as `CEN` or
-`S2`, and is unique when present: among regions, among sites, and within its site for a
+`S2`, one line with no tab or other control character, and is unique when present: among regions, among sites, and within its site for a
 location. A code that a region has is refused for a site, and a site's for a region,
 naming the record that has it, so that a path that begins with a code leads to one
 place (P-237); a region and a site that hold one code from before stay as they are
@@ -2573,7 +2576,7 @@ The managed nodes are what hirdir shares with other tools as devices, beside wha
 registered with one, so a change of `count_kinds` or of `count_states` changes what they
 get (P-352, see [The bundle for other tools](interfaces.md#the-bundle-for-other-tools)).
 One is left out of them and is still counted: a switch that was replaced and is not moved
-yet, since what took its place is the device.
+yet, once what took its place is the device.
 
 Each member is a component whichever it is, and the support weight does not depend on
 it. An item in both a stack and a cluster is part of the cluster's node where the
