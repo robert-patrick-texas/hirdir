@@ -4,6 +4,7 @@
 //   S24  Americas > Central > Site-2 > Building 1 > Room 102 is laid out on the Geography
 //        page, items are put there, and the tree shows the paths and the counts at every
 //        level, with the items that are nowhere beneath, so that the numbers add up.
+//        0.9.20: the site is given its time zone, and its rooms have it (P-339).
 //   S25  A technical contact on the region and a shipping contact on the site: the room
 //        shows both, each with the level it came from, in the lighter style.
 //   S26  The technical contact is overridden on Building 1, then the one on the region is
@@ -483,6 +484,55 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
   ]);
 
   await expectClean(page, seen, ["409 POST"]);
+});
+
+test("P-339: a site has the application's time zone until it is given its own, which its locations have", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(90_000);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const zone = page.getByTestId("place-time-zone");
+
+  // A site with none has the application's, whichever that is, and so do its locations.
+  await geography(page, room);
+  await expect(zone).toHaveAttribute("data-source", "setting");
+  await geography(page, site);
+  await expect(zone).toHaveAttribute("data-source", "setting");
+  await expect(zone).toContainText("the application's");
+  const application = ((await zone.textContent()) ?? "").split(" ")[0] ?? "";
+  const details = region(page, "Details");
+  const box = details.getByLabel("Time zone");
+  await expect(
+    details.getByText(`Blank: the application's, ${application}.`, { exact: false }),
+  ).toBeVisible();
+
+  // What is no zone is refused at its field; a name in other letters is kept as the list
+  // has it.
+  await box.fill("Central time");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  await expect(box).toBeFocused();
+  await expect(details.getByText("the name of a time zone", { exact: false })).toBeVisible();
+  await box.fill("america/chicago");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(zone).toHaveText("America/Chicago");
+  await expect(zone).toHaveAttribute("data-source", "own");
+
+  // A location has its site's, which it names, and no field for one; a region has none.
+  await geography(page, room);
+  await expect(zone).toHaveAttribute("data-source", "site");
+  await expect(zone).toContainText("America/Chicago");
+  await expect(zone.getByRole("link", { name: siteName })).toBeVisible();
+  await expect(region(page, "Details").getByLabel("Code", { exact: true })).toBeVisible();
+  await expect(region(page, "Details").getByLabel("Time zone")).toHaveCount(0);
+  await geography(page, central);
+  await expect(page.getByTestId("place-facts")).toBeVisible();
+  await expect(zone).toHaveCount(0);
+
+  await expectClean(page, seen, ["422 PATCH"]);
 });
 
 test("S25: a contact on the region and one on the site are both shown on the room, each with its level", async ({
