@@ -39,7 +39,7 @@ inside the test's own process.
 | Part | Choice | Notes |
 |---|---|---|
 | Operating system | Ubuntu 26.04 LTS, amd64 | |
-| Python | 3.15.2, shipped inside the package | moves to each new production release; 3.16 when it is released |
+| Python | 3.15.3, shipped inside the package | moves to each new production release; 3.16 when it is released |
 | Python tooling | uv, ruff, ty | uv for the lock, the environment and the bundled interpreter |
 | Server | FastAPI on Uvicorn, Pydantic models | one process, `hirdir admin serve` |
 | Background work | the same package, with no web server in it | a second process, `hirdir admin work`: the applies of imports and bulk edits, and the record made by the clock |
