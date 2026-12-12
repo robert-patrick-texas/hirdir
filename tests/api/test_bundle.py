@@ -441,6 +441,21 @@ def test_a_stack_in_a_cluster_names_the_cluster(
     assert {one["group_id"] for one in devices.values()} == {cluster["hid"]}
 
 
+def test_a_stack_in_a_cluster_managed_as_one_is_a_part_of_the_cluster(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    _, room = place(make, "S2")
+    stacked = make.switches(entry, "st", 2)
+    stack = make.stack("stack-1", stacked)
+    cluster = make.group("pair", "cluster", [(one, "member") for one in stacked], managed_as="one")
+    share.circuit("c1", (stack, "a", "Gi1/0/1"), a_location_hid=room["hid"])
+    found = share.bundle()
+    assert [one["id"] for one in found["devices"]] == [cluster["hid"]]
+    assert len(found["devices"]) == make.totals()["managed_node_count"]
+    # What lands on the stack lands on the device that it is a part of.
+    assert found["circuits"][0]["a"]["device_id"] == cluster["hid"]
+
+
 @pytest.mark.parametrize(
     ("its", "says"),
     [
