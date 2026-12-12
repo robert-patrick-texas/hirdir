@@ -19193,6 +19193,62 @@
         "title": "LeavingItem",
         "type": "object"
       },
+      "LeftOut": {
+        "additionalProperties": false,
+        "description": "A record that the bundle for other tools leaves out, and why (P-352).",
+        "properties": {
+          "entity": {
+            "description": "What it is, by the name an export knows it by.",
+            "enum": [
+              "sites",
+              "items",
+              "device_groups"
+            ],
+            "title": "Entity",
+            "type": "string"
+          },
+          "hid": {
+            "title": "Hid",
+            "type": "string"
+          },
+          "label": {
+            "description": "What it is called for people.",
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it is not in the bundle, for a person to read.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity",
+          "hid",
+          "label",
+          "reason"
+        ],
+        "title": "LeftOut",
+        "type": "object"
+      },
+      "LeftOutList": {
+        "additionalProperties": false,
+        "description": "What a bundle leaves out that the format has no place to say (P-352).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LeftOutList",
+        "type": "object"
+      },
       "LifecycleRuleOut": {
         "additionalProperties": false,
         "description": "What one lifecycle state allows, and where an item may move from it.",
@@ -43642,6 +43698,106 @@
           }
         },
         "summary": "Export All",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/api/v1/exports/netops": {
+      "get": {
+        "description": "Write what hirdir shares with other tools as a bundle, in the format the projects\nshare (P-346): the devices, with their groups, circuits, places, operators and carrier\nnetworks, and a tombstone for each record that has ended. For one system it holds what\nis registered with it, and what that is tied to. It is read as of one moment, and is\nalways a full one. It holds no contact, contract or cost. Not audited.",
+        "operationId": "export_bundle_api_v1_exports_netops_get",
+        "parameters": [
+          {
+            "description": "The external system the bundle is for, one that records are registered with, by its HID, its name or its short name. Left out: a bundle for everybody.",
+            "in": "query",
+            "name": "audience",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The external system the bundle is for, one that records are registered with, by its HID, its name or its short name. Left out: a bundle for everybody.",
+              "title": "Audience"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "The bundle, as an attachment."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Bundle",
+        "tags": [
+          "Files"
+        ]
+      }
+    },
+    "/api/v1/exports/netops/left-out": {
+      "get": {
+        "description": "List what the bundle leaves out, and why, since the format has no place for it: a\nsite with no code, and for one system a record that is registered with it and is no\ndevice, such as a part, a member of a stack or a draft (P-352).",
+        "operationId": "left_out_of_the_bundle_api_v1_exports_netops_left_out_get",
+        "parameters": [
+          {
+            "description": "The external system the bundle is for, one that records are registered with, by its HID, its name or its short name. Left out: a bundle for everybody.",
+            "in": "query",
+            "name": "audience",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The external system the bundle is for, one that records are registered with, by its HID, its name or its short name. Left out: a bundle for everybody.",
+              "title": "Audience"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftOutList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Left Out Of The Bundle",
         "tags": [
           "Files"
         ]
