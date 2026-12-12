@@ -102,12 +102,20 @@ def refuses_retired(found: Any, what: str = "", *, kept: bool = False) -> bool:
     """
     if getattr(found, "record_status", None) != RETIRED or is_making_retired():
         return False
+    return not (
+        kept and noted_in_file(f"links to the retired {what or 'record'} {_known_by(found)}")
+    )
+
+
+def noted_in_file(said: str) -> bool:
+    """Say whether a row of a file that makes its record is being worked, and put `said`
+    in its notes: for what the app keeps on record and would not take anew, so that the
+    file of an inventory loads into another as it is (P-311)."""
     notes = _FILING.get()
-    if kept and notes is not None:
-        said = f"links to the retired {what or 'record'} {_known_by(found)}"
-        if said not in notes:
-            notes.append(said)
+    if notes is None:
         return False
+    if said not in notes:
+        notes.append(said)
     return True
 
 

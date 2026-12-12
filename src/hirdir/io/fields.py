@@ -53,6 +53,7 @@ from hirdir.db.models import (
     Country,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     ItemReplacement,
@@ -2421,6 +2422,22 @@ REGISTRATIONS = Listing(
     has_status=False,
 )
 
+EXTERNAL_IDS = Listing(
+    model=ExternalId,
+    fields={
+        **_bookkeeping(ExternalId),
+        **_columns(ExternalId, "reference", "system_hid", "record_hid"),
+        "record_type": Field("choice", ExternalId.record_type),
+        "external_id": Field("text", ExternalId.external_id),
+        # The name of the system, as a file names the column and as a registration does.
+        "system": Field("text", ExternalSystem.name),
+        "system.name": Field("text", ExternalSystem.name),
+    },
+    joined=lambda query: query.join(ExternalSystem, ExternalSystem.hid == ExternalId.system_hid),
+    default_sort=("system.name", "record_type", "external_id"),
+    has_status=False,
+)
+
 # --- capacity ------------------------------------------------------------------------
 
 _LINE_REGION: Any = aliased(Region, name="capacity_region")
@@ -2946,6 +2963,7 @@ LISTINGS: tuple[Listing, ...] = (
     PURCHASE_LINES,
     EXTERNAL_SYSTEMS,
     REGISTRATIONS,
+    EXTERNAL_IDS,
     CAPACITY_LINES,
     REPLACEMENTS,
     TAGS,

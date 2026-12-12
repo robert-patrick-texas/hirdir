@@ -3539,6 +3539,116 @@ class RegistrationPatch(Model):
     confirmed_at: datetime | None = None
 
 
+# --- IDs in external systems, and the systems of a record (P-341) --------------------
+
+ShownRecordType = Literal[
+    "item",
+    "device_group",
+    "region",
+    "site",
+    "location",
+    "circuit",
+    "circuit_group",
+    "vendor",
+]
+
+
+class ExternalIdOut(Model):
+    """The ID of one record in an external system, as a person entered it."""
+
+    hid: str
+    system_hid: str
+    system: SystemRef
+    record_type: ShownRecordType
+    record_hid: str
+    label: str = Field(
+        description="How the record is named: a place by its path, a circuit by its enterprise "
+        "circuit ID or name, and any other by the name it is shown by."
+    )
+    external_id: str
+    row_version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExternalIdCreate(Model):
+    """The ID of a record in a system that shows on its kind. A record has one in a system,
+    and an ID is one record's among those of its kind."""
+
+    system_hid: Hid
+    record_type: ShownRecordType
+    record_hid: Hid
+    external_id: Name
+
+
+class ExternalIdPatch(Model):
+    """The ID to give in place of the one held, and the version that was read at."""
+
+    row_version: int
+    external_id: Name
+
+
+class ExternalIdRef(Model):
+    """The ID of a record in a system, as that record lists it."""
+
+    hid: str
+    row_version: int
+    external_id: str
+
+
+class SystemLink(Model):
+    """An address in an external system that is about the record."""
+
+    url: str
+    label: str | None = Field(
+        description="What the link is of, where the record has several: `Last mile, Z side` for "
+        "the ID of a segment of a circuit."
+    )
+
+
+class NoBoxOut(Model):
+    """Why a record has no box for a registered system."""
+
+    reason: Literal["minor_item", "member", "not_a_device", "retired"]
+    message: str
+    group: DeviceGroupRef | None = Field(
+        description="The stack or the cluster that the system takes in place of its member."
+    )
+
+
+class RecordSystemOut(Model):
+    """An external system as it shows on one record."""
+
+    system: SystemRef
+    links: list[SystemLink] = Field(
+        description="The links into the system: one, or for a carrier's system on a circuit one "
+        "for each ID that carrier gives it. None while the record has no value for what the "
+        "address takes, or a registered system has not got the record."
+    )
+    takes_external_id: bool = Field(
+        description="The record's ID in the system can be entered, with `POST /external-ids`. "
+        "It is false for an item or a group with a registered system, whose ID is on the "
+        "registration."
+    )
+    external_id: ExternalIdRef | None
+    registration: RegistrationRef | None = Field(
+        description="The registration of an item or a device group with the system."
+    )
+    box: bool = Field(
+        description="Registering the record with the system does something, so a page shows a "
+        "box for it."
+    )
+    no_box: NoBoxOut | None = Field(
+        description="Why there is no box, where the system is one that records are registered with."
+    )
+
+
+class RecordSystems(Model):
+    """The external systems that show on one record, by name."""
+
+    items: list[RecordSystemOut]
+
+
 # --- capacity ------------------------------------------------------------------------
 
 Units = Annotated[
@@ -4823,6 +4933,8 @@ EntityName = Literal[
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    # The IDs of records in external systems (P-341).
+    "external_ids",
 ]
 Outcome = Literal["create", "update", "unchanged", "rejected"]
 # What an apply in the background did with a row (D-185).

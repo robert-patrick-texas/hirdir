@@ -53,6 +53,7 @@ LOAD_ORDER = [
     "circuit-costs",
     "circuit-contacts",
     "circuit-devices",
+    "external-ids",
 ]
 
 

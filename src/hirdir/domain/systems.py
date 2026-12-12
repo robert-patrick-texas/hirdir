@@ -11,6 +11,7 @@ that is registered as one device is registered as the stack, and not as its memb
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -366,6 +367,53 @@ def retire_system(db: Session, context: AuditContext, hid: str, row_version: int
         db, context, RECORD_TYPE, system, row_version, {"record_status": "retired"}, action="retire"
     )
     return system
+
+
+# --- where a system shows ------------------------------------------------------------
+
+
+def shows_on(system: ExternalSystem, record_type: str, *, whoever: bool = False) -> bool:
+    """Say whether a system shows on records of a kind, by the `record_type` of the trail:
+    a linked or registered one on those its `shows_on` names, and a vendor's on no place,
+    since no place is a vendor's, unless `whoever` leaves out whose system it is."""
+    if system.integration == GENERAL:
+        return False
+    if system.vendor_hid and not whoever and record_type in ("region", "site", "location"):
+        return False
+    return any(SHOWS_ON[kind] == record_type for kind in system.shows_on)
+
+
+def is_registered_with(system: ExternalSystem, record_type: str) -> bool:
+    """Say whether records of a kind are registered with a system, where others link to it."""
+    return system.integration == WITH_REGISTRATIONS and record_type in (
+        SHOWS_ON[kind] for kind in REGISTERED_KINDS
+    )
+
+
+@dataclass(frozen=True)
+class NoBox:
+    """Why a record has no box for a registered system, and the stack or the cluster that
+    the system takes in place of a member of it."""
+
+    reason: str
+    message: str
+    group: DeviceGroup | None = None
+
+
+@dataclass(frozen=True)
+class Box:
+    """Whether a record has the box by which a person registers it with a system, and
+    why not where the system is one that records are registered with."""
+
+    shows: bool
+    why_not: NoBox | None = None
+
+
+def box_of(
+    db: Session, record_type: str, record: Any, found: Sequence[ExternalSystem]
+) -> dict[str, Box]:
+    """Return, for each of some systems by its HID, whether a record has its box."""
+    return {system.hid: Box(shows=False) for system in found}
 
 
 # --- registrations -------------------------------------------------------------------

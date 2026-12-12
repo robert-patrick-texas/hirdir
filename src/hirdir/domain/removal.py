@@ -10,7 +10,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import delete, inspect, or_, select
+from sqlalchemy import and_, delete, inspect, or_, select
 from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
@@ -22,6 +22,7 @@ from hirdir.db.models import (
     ContractCoverage,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     Item,
     ItemReplacement,
     PurchaseLine,
@@ -37,6 +38,7 @@ from hirdir.domain import (
     circuit_records,
     contracts,
     deleted,
+    external_ids,
     groups,
     items,
     purchases,
@@ -425,7 +427,16 @@ PARTS = (
     _Part("addresses", addresses.RECORD_TYPE, Address, addresses.FIELDS),
     _Part("memberships", groups.MEMBER_TYPE, DeviceGroupMember, groups.MEMBER_FIELDS),
     _Part("registrations", systems.REGISTRATION_TYPE, Registration, systems.REGISTRATION_FIELDS),
+    _Part("external_ids", external_ids.RECORD_TYPE, ExternalId, external_ids.FIELDS),
 )
+
+
+def _part_of(part: _Part, record_type: str, holder: str, hid: str) -> Any:
+    """Return the condition that a part belongs to a record: an ID in an external system
+    names its record by kind and HID, and the others by a column of each kind."""
+    if part.model is ExternalId:
+        return and_(ExternalId.record_type == record_type, ExternalId.record_hid == hid)
+    return getattr(part.model, holder) == hid
 
 
 def _delete_one(
@@ -442,7 +453,7 @@ def _delete_one(
             list(
                 db.scalars(
                     select(part.model)
-                    .where(getattr(part.model, holder) == hid)
+                    .where(_part_of(part, record_type, holder, hid))
                     .order_by(part.model.hid)
                 )
             ),
