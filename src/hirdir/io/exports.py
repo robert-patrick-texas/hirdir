@@ -109,9 +109,9 @@ def plan(
                 {"hids": f"at most {MAX_HIDS:,}; a filter chooses any number"},
             )
         where.append(listing.model.hid.in_(list(hids)))
-    keys = filters.parse_sort(sort, listing.fields) or filters.parse_sort(
-        list(listing.default_sort), listing.fields
-    )
+    # The stored values are what loads back, in the order that they load in.
+    usual = (WHOLE_SORT.get(which) if own_values else None) or list(listing.default_sort)
+    keys = filters.parse_sort(sort, listing.fields) or filters.parse_sort(usual, listing.fields)
     order = [*filters.order_by(keys, listing.fields), listing.model.hid.asc()]
     return Export(
         entity=found,
@@ -216,10 +216,10 @@ def text_of(db: Session, export: Export) -> str:
 
 # --- every table, as the Import page lists them (P-286) -------------------------------
 
-# The order of a table exported whole, where the order of its list is not the one its
-# file is loaded in: an item stands before the minor items that are in it, and of two
-# replacements of one day the one that was entered first, so that the later one is the
-# later one still (P-241).
+# The order of a table exported in the form that loads back, where the order of its list
+# is not the one its file is loaded in: an item stands before the minor items that are in
+# it, and of two replacements of one day the one that was entered first, so that the later
+# one is the later one still (P-241).
 WHOLE_SORT: dict[str, list[str]] = {
     "items": ["depth", "name"],
     "item_replacements": ["replaced_on", "created_at"],
@@ -245,7 +245,6 @@ def whole(db: Session, which: str, format_: str = "csv") -> Export:
         db,
         which,
         format_=format_,
-        sort=WHOLE_SORT.get(which),
         own_values=True,
         include_archived=True,
         include_drafts=True,

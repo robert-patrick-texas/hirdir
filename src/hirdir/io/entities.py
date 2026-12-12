@@ -716,9 +716,9 @@ class Entity:
     renamed: ClassVar[Mapping[str, str]] = {}
     # The columns a bulk edit may not set: they tell one record from another.
     not_in_bulk: ClassVar[frozenset[str]] = frozenset()
-    # The columns that the clock sets when a row gives them no moment. A preview and
-    # its apply are made at different moments, so what a row is said to do leaves such
-    # a column out unless the row itself says when.
+    # The columns that the clock sets when a row gives them no moment, or that are worked
+    # out. A preview and its apply are made at different moments, so what a row is said to
+    # do leaves such a column out unless the row itself gives it.
     by_the_clock: ClassVar[frozenset[str]] = frozenset()
     # The columns that say again what other columns say, and are never told as
     # changed: `mgmt_address` is the management address of one family or the other,
@@ -3470,6 +3470,8 @@ class ItemReplacements(Entity):
         "new.serial_number": "new_item",
     }
     renamed: ClassVar[Mapping[str, str]] = {"old_item_hid": "old_item", "new_item_hid": "new_item"}
+    # A row that leaves it blank says nothing of it.
+    by_the_clock = frozenset({replacements.BACK_IN_SERVICE})
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         """Match a row with no HID to a replacement by its two items and its day (P-241).
@@ -3509,12 +3511,7 @@ class ItemReplacements(Entity):
                     raise Invalid("a replacement is of two items", {name: "must not be blank"})
             old = run.item(values["old_item"], "old_item")
             if values.get(replacements.BACK_IN_SERVICE) is not None:
-                stays = groups.memberships_of(db, [old.hid])[old.hid]
-                if stays:
-                    run.notes.append(
-                        "back_in_service is given, so this is a replacement made before: "
-                        f"{items.shown_name(old)} stays in {stays[0][1].name}"
-                    )
+                self._made_before(run, old, values)
             return replacements.replace(
                 db,
                 run.context,
@@ -3534,6 +3531,28 @@ class ItemReplacements(Entity):
         return replacements.update_replacement(
             db, run.context, record.hid, record.row_version, given
         )
+
+    @staticmethod
+    def _made_before(run: Run, old: Item, values: Mapping[str, Any]) -> None:
+        """Say what stays with the item that left, where a row tells of a replacement that
+        was made before, and refuse that of one that is made now. A row with an HID is an
+        export's, and is of one that was made wherever it comes from, whatever its day."""
+        day = values.get("replaced_on")
+        if not values.get("hid") and (day is None or day >= groups.today(run.db)):
+            raise Invalid(
+                "a replacement that is made now has not been followed by anything",
+                {
+                    replacements.BACK_IN_SERVICE: "leave it blank for a replacement that is "
+                    "made now, so that what the old item has is handed on; it is for one of "
+                    "an earlier day, and then hands nothing on"
+                },
+            )
+        stays = replacements.what_stays(run.db, old)
+        if stays:
+            run.notes.append(
+                "back_in_service is given, so this is a replacement made before and hands "
+                f"nothing on: {items.shown_name(old)} stays {stays}"
+            )
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
         held = _by_hid(

@@ -347,11 +347,11 @@ class Bundle:
             found = nodes.registered(db, self.grouped, registrations.live())
             counted = nodes.counted(db, self.grouped)
             found = Nodes(counted.items | found.items, counted.groups | found.groups)
-            self.taken = ended.places_taken(db, found, None)
-            gone = ended.ended_by_another(self.taken, found.__contains__)
+            self.taken = ended.places_taken(db, self.grouped, found, None)
+            self.replaced, gone = ended.for_good(db, self.grouped, self.taken, found, registrations)
         else:
             found = nodes.registered(db, self.grouped, registrations)
-            self.taken = ended.places_taken(db, found, registrations)
+            self.taken = ended.places_taken(db, self.grouped, found, registrations)
             # What came has the registration, which the item that went handed on to it.
             gone = ended.ended_by_another(self.taken, registrations.__contains__)
         self.devices = Nodes(found.items - gone, found.groups)
@@ -821,17 +821,15 @@ class Bundle:
         found = ended.retired_others(self.db)
         if self.system_hid is None:
             found += ended.for_everybody(self.db, self.grouped, self.held, self.devices)
-            told = set(self.taken)
+            replaced = self.replaced
         else:
-            mine, told = ended.for_one_system(
+            mine, ever = ended.for_one_system(
                 self.db, self.system_hid, self.grouped, self.held, shared
             )
             found += mine
-            # What such a record took the place of is told of, registered or not.
-            told |= ended.ended_by_another(self.taken, told.__contains__)
-        found = ended.settled(
-            found, self.taken, shared, told, for_everybody=self.system_hid is None
-        )
+            # Whatever a record that the system is or was told of took the place of.
+            replaced = ended.ended_by_another(self.taken, ever.__contains__)
+        found = ended.settled(found, self.taken, shared, replaced)
         return [
             {"entity": one.entity, "id": one.hid, "hid": one.hid, "retired_at": moment_text(one.at)}
             | {"reason": one.reason}

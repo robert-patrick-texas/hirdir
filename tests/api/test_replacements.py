@@ -1,7 +1,11 @@
 """Replacing an item: two records linked, and the place in a group handed over."""
 
+from datetime import timedelta
+from typing import Any
+
 from fastapi.testclient import TestClient
 
+from hirdir import clock
 from tests.api.inventory import API, Maker, errors
 
 NOBODY = "01900000-0000-7000-8000-000000000000"
@@ -243,30 +247,58 @@ def test_replacing_needs_the_inventory_role(client: TestClient, make: Maker, vie
 def test_a_file_tells_of_a_replacement_made_before(
     make: Maker, client: TestClient, inventory: dict[str, str]
 ) -> None:
-    """A row that gives `back_in_service` hands nothing on: what it did is in the other
-    files. One that leaves it blank is a new replacement, made as any is (P-352)."""
+    """A row that gives `back_in_service` hands nothing on, since what it did is in the
+    other files, and says all that stays. It is refused of a replacement made now, which
+    leaves it blank (P-352)."""
     _, switches = _switches(make)
     stack = make.stack("site2-sw-stack1", switches[:2])
     new = [make.item(name=f"new-{number}") for number in range(2)]
+    room = make.layout()["room"]
+    circuit = make.post(
+        "/circuits", {"name": "c1", "a_location_hid": room["hid"], "z_note": "outside"}
+    )
+    devices = {"devices": [{"item_hid": switches[0]["hid"], "side": "a"}]}
+    make.post(f"/circuits/{circuit['hid']}/devices", devices)
+    machine = make.entry(make.vendor("Canonical"), "VM", kind="virtual_machine")
+    alone = make.item(name="alone")
+    make.item(name="vm-1", catalog_entry_hid=machine["hid"], host_item_hid=alone["hid"])
+    system = make.post("/external-systems", {"name": "vakr", "integration": "registered"})
+    make.post("/registrations", {"system_hid": system["hid"], "item_hid": alone["hid"]})
 
-    def loaded(old: dict, by: dict, back: str) -> dict:
-        header = "old_item,new_item,reason,back_in_service"
-        text = f"{header}\r\n{old['hid']},{by['hid']},rma,{back}\r\n".encode()
-        preview = client.post(
+    def preview(old: dict, by: dict, day: str, back: str) -> dict:
+        header = "old_item,new_item,reason,replaced_on,back_in_service"
+        text = f"{header}\r\n{old['hid']},{by['hid']},rma,{day},{back}\r\n".encode()
+        answer = client.post(
             f"{API}/imports/preview",
             params={"entity": "item_replacements"},
             content=text,
             headers={**inventory, "Content-Type": "text/csv"},
-        ).json()
-        make.apply(f"/imports/{preview['job']['hid']}/apply")
-        return preview["rows"][0]
+        )
+        return answer.json()
 
-    told = loaded(switches[0], new[0], "false")
-    assert told["notes"] == [
-        "back_in_service is given, so this is a replacement made before: "
-        "site2-sw-stack1-01 stays in site2-sw-stack1"
+    today = clock.today()
+    for day in ("", today.isoformat(), (today + timedelta(9)).isoformat()):
+        for back in ("true", "false"):
+            (row,) = preview(switches[0], new[0], day, back)["rows"]
+            assert row["outcome"] == "rejected"
+            assert [one["field"] for one in row["reasons"]] == ["back_in_service"]
+            assert "leave it blank" in row["reasons"][0]["message"]
+
+    told = preview(switches[0], new[0], "2026-01-01", "false")
+    kept = "back_in_service is given, so this is a replacement made before and hands nothing on: "
+    assert told["rows"][0]["notes"] == [
+        f"{kept}site2-sw-stack1-01 stays in site2-sw-stack1 and on the circuit c1"
     ]
-    loaded(switches[1], new[1], "")
+    make.apply(f"/imports/{told['job']['hid']}/apply")
+    (row,) = preview(alone, new[0], "2026-01-01", "true")["rows"]
+    assert row["notes"] == [f"{kept}alone stays the host of vm-1 and registered with vakr"]
+    (row,) = preview(alone, new[0], "2026-01-01", "")["rows"]
+    assert row["notes"] == []
+
+    # Left blank, it is a new one, and says nothing of what the file did not.
+    made = preview(switches[1], new[1], "", "")
+    assert "back_in_service" not in {change["field"] for change in made["rows"][0]["changes"]}
+    make.apply(f"/imports/{made['job']['hid']}/apply")
     members = {one["item_hid"] for one in make.members(stack)}
     assert members == {switches[0]["hid"], new[1]["hid"]}
     events = [
@@ -285,3 +317,25 @@ def test_a_file_tells_of_a_replacement_made_before(
         headers={**inventory, "Content-Type": "text/csv"},
     ).json()
     assert [row["outcome"] for row in again["rows"]] == ["unchanged", "unchanged"]
+
+
+def test_the_file_of_replacements_is_in_the_order_they_were_made_where_it_loads_back(
+    make: Maker, client: TestClient, inventory: dict[str, str]
+) -> None:
+    """Of two of one day, the later is the later one still once it is loaded, however the
+    file was asked for: whole, or as the stored values of one table."""
+    entry, _ = _switches(make, 1)
+    switch = {"catalog_entry_hid": entry["hid"]}
+    last, first = make.item(name="z", **switch), make.item(name="a", **switch)
+    _replace(make, last, new_item_hid=first["hid"])
+    _replace(make, make.get(f"/items/{first['hid']}"), new_item_hid=last["hid"])
+
+    def old_items(**asked: Any) -> list[str]:
+        body = {"entity": "item_replacements", "format": "json", **asked}
+        answer = client.post(f"{API}/exports", json=body, headers=inventory).json()
+        return [record["old_item"] for record in answer["records"]]
+
+    assert old_items(whole=True) == old_items(own_values=True) == ["z", "a"]
+    # As the list shows them, and in the order that is asked for, as ever.
+    assert old_items() == ["a", "z"]
+    assert old_items(own_values=True, sort=["old.name"]) == ["a", "z"]

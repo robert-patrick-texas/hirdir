@@ -215,6 +215,12 @@ def _in_hand() -> Any:
     )
 
 
+def of_a_counted_kind(db: Session) -> Any:
+    """Return the condition that an item is of a kind that counts, with its model joined."""
+    kinds = list(settings.value(db, "count_kinds"))
+    return func.coalesce(CatalogEntry.kind, NO_MODEL).in_(kinds)
+
+
 def counted(db: Session, grouped: Layout) -> Nodes:
     """Return what hirdir counts as managed nodes."""
     hids = db.scalars(
@@ -226,7 +232,7 @@ def counted(db: Session, grouped: Layout) -> Nodes:
                 Item.lifecycle_state.is_(None),
                 Item.lifecycle_state.in_(list(settings.value(db, "count_states"))),
             ),
-            func.coalesce(CatalogEntry.kind, NO_MODEL).in_(list(settings.value(db, "count_kinds"))),
+            of_a_counted_kind(db),
         )
     ).all()
     found = Nodes({hid for hid in hids if hid not in grouped.part_of}, set())

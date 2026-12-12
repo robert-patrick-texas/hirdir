@@ -13,7 +13,7 @@ In one bundle a key is a record or a tombstone and never both, and has one tombs
 
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session, aliased
 
 from hirdir.db.models import (
     AuditEvent,
+    CatalogEntry,
     Circuit,
     CircuitDevice,
     CircuitGroup,
@@ -57,6 +58,9 @@ DELETED = "deleted"
 NOT_SHARED = "not_shared"
 DRAFT = "draft"
 DEVICE, DEVICE_GROUP = "device", "device_group"
+# How far apart the moment an item was made and that of the state it was made in may be:
+# the second is taken first, and the writer's place may be waited for in between.
+AS_IT_WAS_MADE = timedelta(minutes=1)
 # The other records a bundle holds: the name the format has for each, its table, and the
 # name the audit trail has.
 OTHERS: tuple[tuple[str, Any, str], ...] = (
@@ -94,7 +98,9 @@ class Taken:
     replacement: str | None = None
 
 
-def places_taken(db: Session, found: Nodes, held: Registrations | None) -> dict[str, Taken]:
+def places_taken(
+    db: Session, grouped: Layout, found: Nodes, held: Registrations | None
+) -> dict[str, Taken]:
     """Return each item whose place another record took, by its HID: by its latest
     replacement whose day has come (P-241), or by the stack that was made of it (P-349).
 
@@ -103,7 +109,8 @@ def places_taken(db: Session, found: Nodes, held: Registrations | None) -> dict[
     in a later replacement, or that was put into service after its own (`put_back`). For
     one system, whose registrations are `held`, an item is back while it is registered
     with it, still or again, whoever moved it. A switch that a stack was made of is back
-    once it stands alone and is a device by the rules, which are `found`.
+    once it stands alone and is a device by the rules, which are `found`, or is a unit of
+    another group.
     """
     rows = _replacements(db)
     within = _within_a_device(db)
@@ -131,7 +138,10 @@ def places_taken(db: Session, found: Nodes, held: Registrations | None) -> dict[
         taken = {old: one for old, one in taken.items() if not held.is_live(old)}
     for made_of, one in _made_into_stacks(db):
         alone = made_of in found.items and (held is None or held.is_live(made_of))
-        if not alone and (made_of not in taken or taken[made_of].on <= one.on):
+        elsewhere = grouped.part_of.get(made_of, one.by) != one.by
+        if alone or elsewhere:
+            continue
+        if made_of not in taken or taken[made_of].on <= one.on:
             taken[made_of] = one
     return taken
 
@@ -225,8 +235,8 @@ def put_back(db: Session, replaced: Iterable[tuple[str, Taken]]) -> set[str]:
     What says so is the item's own history; or, for a replacement that a file entered,
     the file (`back_in_service`): a load has no history to read it from, and what was
     moved since the load counts as ever. The moment an item's state was last changed says
-    it too, but for a moment on the very day the replacement was entered and before it:
-    an item is entered with its state, and says then nothing of when it got it.
+    it too, but for the moment at which the item was entered in that state: it says
+    nothing of when it got it.
     """
     zone = ZoneInfo(settings.time_zone(db))
     of_item: dict[str, list[Taken]] = {}
@@ -235,30 +245,26 @@ def put_back(db: Session, replaced: Iterable[tuple[str, Taken]]) -> set[str]:
     told = _told_by_a_file(db, {one.replacement for its in of_item.values() for one in its})
     back = {hid for hid, says in told.items() if says}
 
-    def after(at: datetime, one: Taken, *, moved: bool) -> bool:
+    def after(at: datetime, one: Taken, as_made: bool) -> bool:
         day = at.astimezone(zone).date()
         if at > one.at:
             return day >= one.on
-        return (
-            one.replacement not in told
-            and day > one.on
-            and (moved or day < one.at.astimezone(zone).date())
-        )
+        return one.replacement not in told and day > one.on and not as_made
 
-    def seen(hid: str, at: datetime, *, moved: bool) -> None:
-        back.update(str(one.replacement) for one in of_item[hid] if after(at, one, moved=moved))
+    def seen(hid: str, at: datetime, as_made: bool = False) -> None:
+        back.update(str(one.replacement) for one in of_item[hid] if after(at, one, as_made))
 
     for piece in pieces(of_item):
-        for hid, at in db.execute(
-            select(Item.hid, Item.state_changed_at).where(
+        for hid, at, made in db.execute(
+            select(Item.hid, Item.state_changed_at, Item.created_at).where(
                 Item.hid.in_(piece), Item.expected_online.is_(True)
             )
         ):
             if at is not None:
-                seen(hid, at, moved=False)
+                seen(hid, at, as_made=abs(made - at) <= AS_IT_WAS_MADE)
         for hid, at, _, online in _changes(db, items.RECORD_TYPE, "expected_online", piece):
             if online is True:
-                seen(hid, at, moved=True)
+                seen(hid, at)
     return back
 
 
@@ -296,15 +302,58 @@ def successors(taken: dict[str, Taken], old: str) -> Iterator[str]:
 
 
 def ended_by_another(taken: dict[str, Taken], takers: Callable[[str], bool]) -> set[str]:
-    """Return the items that are no device since another record is: one further on in the
-    line of what took its place. While that is bought and not there yet, a draft, or due
-    on a day to come, the item that is to go stays the device it is."""
+    """Return the items whose place is taken by such a record: what took it, or one further
+    on in the line."""
     return {old for old in taken if any(takers(one) for one in successors(taken, old))}
+
+
+def for_good(
+    db: Session, grouped: Layout, taken: dict[str, Taken], found: Nodes, held: Registrations
+) -> tuple[set[str], set[str]]:
+    """Return, for everybody, the items that are ended by what took their place, and of
+    those the ones that are no device for it.
+
+    One is ended once what came has been there, and stays so whatever becomes of that: it
+    is a device, which are `found`, or a unit of one, or it has left in its turn, retired,
+    released or installed in another. Once it has left and nothing else came, an item that
+    is still expected online is a device again, and one in a group a unit of it. While
+    what came is bought and not there yet, is a draft, or is due on a day to come, the
+    item that is to go stays the device it is.
+    """
+    came = {one.by for one in taken.values()}
+    here = {hid for hid in came if hid in found or grouped.part_of.get(hid, "") in found}
+    left: set[str] = set()
+    states = (None, *settings.value(db, "count_states"), *items.OUT_OF_HANDS)
+    for piece in pieces(came - here):
+        for hid, state, parent, counts in db.execute(
+            select(
+                Item.hid, Item.lifecycle_state, Item.parent_item_hid, nodes.of_a_counted_kind(db)
+            )
+            .outerjoin(CatalogEntry, CatalogEntry.hid == Item.catalog_entry_hid)
+            .where(Item.hid.in_(piece), Item.record_status != DRAFT)
+        ):
+            # What was a device by the rules, or for its registration. A part is there,
+            # whatever it was entered in: a file holds no state of it.
+            if (counts and (state in states or parent is not None)) or hid in held:
+                left.add(hid)
+    once = ended_by_another(taken, (here | left).__contains__)
+    alone = once - ended_by_another(taken, here.__contains__)
+    once -= {hid for hid in alone if grouped.part_of.get(hid, "") in found}
+    in_service = {
+        hid
+        for piece in pieces(once)
+        for hid in db.scalars(
+            select(Item.hid).where(Item.hid.in_(piece), Item.expected_online.is_(True))
+        )
+    }
+    here -= alone & (once - in_service)
+    return once, ended_by_another(taken, here.__contains__) | (once - in_service)
 
 
 def replaces(taken: dict[str, Taken], devices: Nodes) -> dict[str, list[str]]:
     """Return, for each device that took a place, the items it took it from and those that
-    they had taken it from, the newest first. None of them is a device of the bundle."""
+    they had taken it from, the newest first: of two of one day, the one nearer to it in
+    the line. None of them is a device of the bundle."""
     came: dict[str, list[tuple[date, datetime, str]]] = {}
     for old, one in taken.items():
         if old not in devices:
@@ -313,15 +362,17 @@ def replaces(taken: dict[str, Taken], devices: Nodes) -> dict[str, list[str]]:
     for device in came:
         if device not in devices:
             continue
-        line: list[tuple[date, datetime, str]] = []
-        seen, queue = {device}, [device]
-        while queue:
-            for entry in came.get(queue.pop(), ()):
-                if entry[2] not in seen:
-                    seen.add(entry[2])
-                    queue.append(entry[2])
-                    line.append(entry)
-        found[device] = [old for _, _, old in sorted(line, reverse=True)]
+        line: list[tuple[date, int, datetime, str]] = []
+        seen, level, steps = {device}, [device], 0
+        while level:
+            entries = [
+                entry for hid in level for entry in came.get(hid, ()) if entry[2] not in seen
+            ]
+            steps -= 1
+            line += [(on, steps, at, old) for on, at, old in entries]
+            level = [old for _, _, old in entries]
+            seen.update(level)
+        found[device] = [old for _, _, _, old in sorted(line, reverse=True)]
     return found
 
 
@@ -340,30 +391,21 @@ def settled(
     found: Iterable[Tombstone],
     taken: dict[str, Taken],
     shared: Shared,
-    told: Collection[str],
-    *,
-    for_everybody: bool,
+    replaced: Collection[str],
 ) -> list[Tombstone]:
     """Return the tombstones of a bundle, one at most to a key and none to a record that
     it holds, of those `found`, which come in the order in which a reason is preferred.
 
-    An item whose place was taken is `replaced`, whatever else became of it, where it is
-    one that the reader is `told` of, and once what came is a device or was one and has
-    ended in its turn: never by what is not there yet. That something is not shared says
-    so to the one system it was registered with. For everybody it does not, as a bundle
-    says the same of an inventory that was loaded, whose audit trail is new.
+    An item that is ended by what took its place, which are `replaced`, is said to be
+    that, whatever else became of it.
     """
-    ends = (RETIRED, MERGED) if for_everybody else (RETIRED, MERGED, DELETED, NOT_SHARED)
     kept: dict[tuple[str, str], Tombstone] = {}
     for one in found:
         if one.hid not in shared.records.get(one.entity, ()):
             kept.setdefault((one.entity, one.hid), one)
-    for old, one in taken.items():
-        arrived = any(
-            hid in shared.devices or ((DEVICE, hid) in kept and kept[(DEVICE, hid)].reason in ends)
-            for hid in successors(taken, old)
-        )
-        if old not in shared.devices and arrived and old in told:
+    for old in replaced:
+        if old not in shared.devices:
+            one = taken[old]
             kept[(DEVICE, old)] = Tombstone(DEVICE, old, one.at, REPLACED, one.by)
     return list(kept.values())
 
