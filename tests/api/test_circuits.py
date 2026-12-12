@@ -1,5 +1,5 @@
 """Circuits and their parts (P-145 to P-148, P-150): the record, its sides and its speed,
-its carriers and their numbers, its cost lines, the devices it connects, and the rules
+its carriers and their IDs, its cost lines, the devices it connects, and the rules
 that hold them together."""
 
 from typing import Any
@@ -67,7 +67,7 @@ def test_a_circuit_answers_its_sides_its_speed_and_the_site_it_counts_at(
         a_note="carrier network",
         z_location_hid=places["building"]["hid"],
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="EXT/12345/000/EXTL",
+        carrier_circuit_id="EXT/12345/000/EXTL",
         billing_account="BA-0001",
         tags=[],
     )
@@ -174,16 +174,16 @@ def test_what_a_circuit_refuses(desk: Desk, places: dict[str, dict[str, Any]]) -
             a_disconnected_on="2027-04-09",
         )
     )
-    # A carrier's number needs its carrier.
-    assert "carrier_circuit_number" in errors(
-        desk.circuit("Numbered", 422, a_location_hid=room, z_note="x", carrier_circuit_number="N1")
+    # A carrier's ID needs its carrier.
+    assert "carrier_circuit_id" in errors(
+        desk.circuit("Numbered", 422, a_location_hid=room, z_note="x", carrier_circuit_id="N1")
     )
     # The type is a value of its list.
     assert "circuit_type" in errors(
         desk.circuit("Typed", 422, a_location_hid=room, z_note="x", circuit_type="satellite")
     )
     assert "a_location_hid" in errors(desk.circuit("Lost", 422, a_location_hid=NOBODY, z_note="x"))
-    # The enterprise's ID is unique without regard to case, and so is a carrier's number
+    # The enterprise's ID is unique without regard to case, and so is a carrier's ID
     # with its carrier.
     first = desk.circuit(
         "First",
@@ -191,31 +191,31 @@ def test_what_a_circuit_refuses(desk: Desk, places: dict[str, dict[str, Any]]) -
         z_note="x",
         enterprise_circuit_id="EC-0001",
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="ABC-1",
+        carrier_circuit_id="ABC-1",
     )
     assert "enterprise_circuit_id" in errors(
         desk.circuit(
             "Second", 409, a_location_hid=room, z_note="x", enterprise_circuit_id="ec-0001"
         )
     )
-    assert "carrier_circuit_number" in errors(
+    assert "carrier_circuit_id" in errors(
         desk.circuit(
             "Third",
             409,
             a_location_hid=room,
             z_note="x",
             carrier_hid=telecom["hid"],
-            carrier_circuit_number="abc-1",
+            carrier_circuit_id="abc-1",
         )
     )
-    # Another carrier may give the same number.
+    # Another carrier may give the same ID.
     other = desk.vendor("Northwind Fiber")
     desk.circuit(
         "Fourth",
         a_location_hid=room,
         z_note="x",
         carrier_hid=other["hid"],
-        carrier_circuit_number="ABC-1",
+        carrier_circuit_id="ABC-1",
     )
     # A stale copy is refused.
     desk.patch(f"/circuits/{first['hid']}", {"row_version": first["row_version"], "notes": "a"})
@@ -307,7 +307,7 @@ def test_an_owner_outside_the_team_marks_the_circuit(
     assert desk.names(filter="owner.label:eq:example partner") == ["Partner fiber"]
 
 
-def test_carriers_beside_the_primary_one_each_once_with_a_number_unique_with_its_carrier(
+def test_carriers_beside_the_primary_one_each_once_with_an_id_unique_with_its_carrier(
     desk: Desk, places: dict[str, dict[str, Any]]
 ) -> None:
     telecom, exchange = desk.vendor("Example Telecom"), desk.vendor("Example Local Exchange")
@@ -317,12 +317,16 @@ def test_carriers_beside_the_primary_one_each_once_with_a_number_unique_with_its
         a_location_hid=places["room"]["hid"],
         z_location_hid=places["annex"]["hid"],
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="T-100",
+        carrier_circuit_id="T-100",
     )
     lec = desk.part(
         made,
         "carriers",
-        {"vendor_hid": exchange["hid"], "role": "local_exchange", "circuit_number": "LEC-778-0001"},
+        {
+            "vendor_hid": exchange["hid"],
+            "role": "local_exchange",
+            "carrier_circuit_id": "LEC-778-0001",
+        },
     )
     assert (lec["vendor"], lec["role"], lec["priority"]) == (
         "Example Local Exchange",
@@ -343,35 +347,35 @@ def test_carriers_beside_the_primary_one_each_once_with_a_number_unique_with_its
             made, "carriers", {"vendor_hid": desk.vendor("Spare")["hid"], "role": "boss"}, 422
         )
     )
-    # A carrier's number is unique with that carrier, in both places.
+    # A carrier's ID is unique with that carrier, in both places.
     second = desk.circuit("Second", a_location_hid=places["room"]["hid"], z_note="x")
-    assert "circuit_number" in errors(
+    assert "carrier_circuit_id" in errors(
         desk.part(
             second,
             "carriers",
             {
                 "vendor_hid": exchange["hid"],
                 "role": "local_exchange",
-                "circuit_number": "lec-778-0001",
+                "carrier_circuit_id": "lec-778-0001",
             },
             409,
         )
     )
-    assert "circuit_number" in errors(
+    assert "carrier_circuit_id" in errors(
         desk.part(
             second,
             "carriers",
-            {"vendor_hid": telecom["hid"], "role": "last_mile", "circuit_number": "t-100"},
+            {"vendor_hid": telecom["hid"], "role": "last_mile", "carrier_circuit_id": "t-100"},
             409,
         )
     )
-    assert "carrier_circuit_number" in errors(
+    assert "carrier_circuit_id" in errors(
         desk.patch(
             f"/circuits/{second['hid']}",
             {
                 "row_version": second["row_version"],
                 "carrier_hid": exchange["hid"],
-                "carrier_circuit_number": "LEC-778-0001",
+                "carrier_circuit_id": "LEC-778-0001",
             },
             409,
         )
@@ -639,7 +643,7 @@ def test_the_list_of_circuits_filters_and_sorts_by_what_it_answers(
         a_location_hid=room,
         z_note="carrier network",
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="T-1",
+        carrier_circuit_id="T-1",
     )
     fast = desk.circuit(
         "Backbone",
@@ -652,7 +656,7 @@ def test_the_list_of_circuits_filters_and_sorts_by_what_it_answers(
     desk.part(
         fast,
         "carriers",
-        {"vendor_hid": exchange["hid"], "role": "local_exchange", "circuit_number": "LEC-9"},
+        {"vendor_hid": exchange["hid"], "role": "local_exchange", "carrier_circuit_id": "LEC-9"},
     )
     desk.circuit("Draft", a_location_hid=room, z_note="x", record_status="draft")
     # The rate in force: a full-rate circuit of 50 is below 100 too.
@@ -677,11 +681,11 @@ def test_the_list_of_circuits_filters_and_sorts_by_what_it_answers(
         "Broadband",
     ]
     assert desk.names(filter="cost_location:within:Americas > Central > Site-2") == ["Limited"]
-    # Any of its carriers, the primary one among them, and the number any gives it.
+    # Any of its carriers, the primary one among them, and the ID any gives it.
     assert desk.names(filter=f"carriers.vendor_hid:eq:{telecom['hid']}") == ["Limited"]
     assert desk.names(filter=f"carriers.vendor_hid:eq:{exchange['hid']}") == ["Backbone"]
-    assert desk.names(filter="carriers.circuit_number:eq:lec-9") == ["Backbone"]
-    assert desk.names(filter="carriers.circuit_number:eq:T-1") == ["Limited"]
+    assert desk.names(filter="carriers.carrier_circuit_id:eq:lec-9") == ["Backbone"]
+    assert desk.names(filter="carriers.carrier_circuit_id:eq:T-1") == ["Limited"]
     assert desk.names(filter="carrier.name:eq:Example Telecom") == ["Limited"]
     assert desk.names(filter="in_service:eq:true") == ["Backbone", "Broadband", "Limited"]
     assert desk.names(include_drafts=True) == ["Backbone", "Broadband", "Draft", "Limited"]
@@ -689,7 +693,11 @@ def test_the_list_of_circuits_filters_and_sorts_by_what_it_answers(
     assert desk.names(sort="-port_mbps") == ["Backbone", "Limited", "Broadband"]
     assert desk.names(sort="z_location.name,name") == ["Backbone", "Broadband", "Limited"]
     assert desk.names(sort="-effective.down_mbps") == ["Backbone", "Limited", "Broadband"]
-    assert desk.names(sort="carriers.circuit_number,name") == ["Backbone", "Limited", "Broadband"]
+    assert desk.names(sort="carriers.carrier_circuit_id,name") == [
+        "Backbone",
+        "Limited",
+        "Broadband",
+    ]
     # A list leaves the parts out unless they are asked for.
     rows = desk.get("/circuits")["items"]
     assert all(row["carriers"] is None and row["costs"] is None for row in rows)

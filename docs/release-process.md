@@ -109,7 +109,7 @@ with a part number, a line of capacity that multiplies, the record of a week's
 capacity balance, corrected, links on the four kinds of record that take them, and a
 renewal alert that was seen; and from 0.8.0 a circuit of each shape, between two
 locations, with its far end in the carrier's network and switched to count at its Z
-side, with carriers beside the primary one and their numbers, cost lines with dates and
+side, with carriers beside the primary one and their IDs, cost lines with dates and
 a credit, devices on each side, the contacts of a carrier and of a circuit, a circuit
 group, the weights of a region, a site and a location, and the six weights and the side
 a new circuit counts at, set by the Admin. After the upgrade

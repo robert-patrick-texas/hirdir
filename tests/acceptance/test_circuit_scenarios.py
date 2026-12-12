@@ -1,5 +1,5 @@
 """Scenarios S47 to S50 and S63 of docs/build-plan.md, against a real server process: a circuit
-with its two sides, its carriers and their numbers and the devices at each end, a dark
+with its two sides, its carriers and their IDs and the devices at each end, a dark
 fiber known by the enterprise's own ID, what circuits cost by carrier, site and group,
 the site contacts and the carrier's account manager of a circuit, and circuits carried
 to an empty inventory in files and back; and a circuit into a carrier's network, counted by
@@ -93,12 +93,16 @@ def test_s47_a_circuit_shows_its_sides_carriers_and_devices_and_a_dark_fiber_its
         a_location_hid=places["room"]["hid"],
         z_location_hid=places["annex"]["hid"],
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="EXT/12345/000/EXTL",
+        carrier_circuit_id="EXT/12345/000/EXTL",
     )
     desk.part(
         circuit,
         "carriers",
-        {"vendor_hid": exchange["hid"], "role": "local_exchange", "circuit_number": "LEC-778-0001"},
+        {
+            "vendor_hid": exchange["hid"],
+            "role": "local_exchange",
+            "carrier_circuit_id": "LEC-778-0001",
+        },
     )
     desk.part(
         circuit,
@@ -115,13 +119,13 @@ def test_s47_a_circuit_shows_its_sides_carriers_and_devices_and_a_dark_fiber_its
     shown = desk.get(f"/circuits/{circuit['hid']}")
     assert shown["a_side"]["path"] == "Americas > Central > Site-2 > Building 1 > Room 102"
     assert shown["z_side"]["path"] == "Americas > Central > Site-3 > Annex"
-    assert (shown["carrier"]["name"], shown["carrier_circuit_number"]) == (
+    assert (shown["carrier"]["name"], shown["carrier_circuit_id"]) == (
         "Example Telecom",
         "EXT/12345/000/EXTL",
     )
-    assert [(one["vendor"], one["role"], one["circuit_number"]) for one in shown["carriers"]] == [
-        ("Example Local Exchange", "local_exchange", "LEC-778-0001")
-    ]
+    assert [
+        (one["vendor"], one["role"], one["carrier_circuit_id"]) for one in shown["carriers"]
+    ] == [("Example Local Exchange", "local_exchange", "LEC-778-0001")]
     assert [(one["name"], one["side"]) for one in shown["devices"]] == [
         ("site2-rtr-01", "a"),
         ("site3-rtr-01", "z"),
@@ -135,12 +139,12 @@ def test_s47_a_circuit_shows_its_sides_carriers_and_devices_and_a_dark_fiber_its
     # And each location: the list finds the circuits with a side there, as its page asks.
     for place in ("room", "annex"):
         assert desk.names(filter=f"location:within:{places[place]['hid']}") == ["Site-2 to Site-3"]
-    # Both carriers find it by the number each gives it.
-    for number in ("EXT/12345/000/EXTL", "lec-778-0001"):
-        assert desk.names(filter=f"carriers.circuit_number:eq:{number}") == ["Site-2 to Site-3"]
+    # Both carriers find it by the ID each gives it.
+    for given in ("EXT/12345/000/EXTL", "lec-778-0001"):
+        assert desk.names(filter=f"carriers.carrier_circuit_id:eq:{given}") == ["Site-2 to Site-3"]
 
     # Then a dark fiber between two buildings, with an enterprise circuit ID and no
-    # carrier's number, from a business partner that is a vendor too.
+    # carrier's ID, from a business partner that is a vendor too.
     partner = desk.vendor("Northwind Fiber")
     fiber = desk.circuit(
         "Building 1 to Annex dark fiber",
@@ -151,7 +155,7 @@ def test_s47_a_circuit_shows_its_sides_carriers_and_devices_and_a_dark_fiber_its
         z_location_hid=places["annex"]["hid"],
         carrier_hid=partner["hid"],
     )
-    assert (fiber["carrier_circuit_number"], fiber["speed"]) == (None, "10G")
+    assert (fiber["carrier_circuit_id"], fiber["speed"]) == (None, "10G")
     found = desk.post(
         "/circuits/query",
         {"filter": {"field": "enterprise_circuit_id", "op": "eq", "value": "ec-0103"}},
@@ -195,14 +199,14 @@ def test_s50_circuits_go_to_an_empty_inventory_in_files_and_a_second_load_change
         a_location_hid=places["room"]["hid"],
         z_note="carrier network",
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="EXT/12345/000/EXTL",
+        carrier_circuit_id="EXT/12345/000/EXTL",
         billing_account="BA-100200",
         a_activated_on="2026-04-10",
     )
     desk.part(
         internet,
         "carriers",
-        {"vendor_hid": exchange["hid"], "role": "local_exchange", "circuit_number": "LEC-1"},
+        {"vendor_hid": exchange["hid"], "role": "local_exchange", "carrier_circuit_id": "LEC-1"},
     )
     for description, cost, more in (
         ("Port", "850.00", {}),
@@ -210,7 +214,7 @@ def test_s50_circuits_go_to_an_empty_inventory_in_files_and_a_second_load_change
         ("Promotional credit", "-50.00", {"ends_on": "2026-12-31"}),
     ):
         desk.part(internet, "costs", {"description": description, "monthly_cost": cost, **more})
-    # One known by its carrier's number alone, and counted at its far end.
+    # One known by its carrier's ID alone, and counted at its far end.
     link = desk.circuit(
         "Site-2 to Site-3",
         circuit_type="point_to_point",
@@ -219,7 +223,7 @@ def test_s50_circuits_go_to_an_empty_inventory_in_files_and_a_second_load_change
         z_location_hid=places["annex"]["hid"],
         cost_side="z",
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="EXT/12346/000/EXTL",
+        carrier_circuit_id="EXT/12346/000/EXTL",
     )
     desk.part(link, "costs", {"description": "Port", "monthly_cost": "400.00"})
 
@@ -246,7 +250,7 @@ def test_s50_circuits_go_to_an_empty_inventory_in_files_and_a_second_load_change
             assert preview["job"]["rejected"] == 0, (entity, preview["rows"])
             job = loading.apply(preview)
             assert (job["status"], job["created"]) == ("applied", rows), entity
-        # Every circuit is created with its sides, carriers, numbers and cost lines.
+        # Every circuit is created with its sides, carriers, their IDs and cost lines.
         after = {
             circuit["name"]: circuit
             for circuit in empty.get("/circuits", fields="name,a_side,z_side,carriers,costs")[
@@ -259,10 +263,10 @@ def test_s50_circuits_go_to_an_empty_inventory_in_files_and_a_second_load_change
             for side in ("a_side", "z_side"):
                 assert (now[side] or {}).get("path") == (was[side] or {}).get("path"), name
             assert [
-                (one["vendor"], one["role"], one["circuit_number"]) for one in now["carriers"]
-            ] == [(one["vendor"], one["role"], one["circuit_number"]) for one in was["carriers"]], (
-                name
-            )
+                (one["vendor"], one["role"], one["carrier_circuit_id"]) for one in now["carriers"]
+            ] == [
+                (one["vendor"], one["role"], one["carrier_circuit_id"]) for one in was["carriers"]
+            ], name
             assert [
                 (line["description"], line["monthly_cost"], line["vendor"], line["ends_on"])
                 for line in now["costs"]
@@ -276,7 +280,7 @@ def test_s50_circuits_go_to_an_empty_inventory_in_files_and_a_second_load_change
             200,
         )["items"][0]
         whole = empty.get(f"/circuits/{moved['hid']}")
-        assert (whole["speed"], whole["carrier"]["name"], whole["carrier_circuit_number"]) == (
+        assert (whole["speed"], whole["carrier"]["name"], whole["carrier_circuit_id"]) == (
             "1G / 200M / 20M",
             "Example Telecom",
             "EXT/12345/000/EXTL",

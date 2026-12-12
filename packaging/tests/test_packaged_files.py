@@ -1173,7 +1173,7 @@ def test_the_install_page_and_the_package_test_say_of_circuit_sides_and_lists_as
 def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_background_as_the_code() -> (
     None
 ):
-    """The notes of the upgrade to 0.9.19, the newest, and what the package test asks for
+    """The notes of the upgrade to 0.9.19, and what the package test asks for
     it: migration 0020 adds `import_jobs.rows_previewed` and sets it to each job's
     `row_count`, creates no table and writes no event, and the file of the package test
     declares the column as the model does and compares the jobs and their rows as it
@@ -1190,8 +1190,8 @@ def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_backgroun
     from hirdir.io import imports
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
-    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
-    assert revision == "0020"
+    # 0020 was the newest when 0.9.19 was made; 0021 of 0.9.20 follows it.
+    revision = "0020"
     (migration,) = versions.glob(f"{revision}_*.py")
     source = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0019"' in source
@@ -1278,6 +1278,83 @@ def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_backgroun
     assert "previewing" in job["status"]["enum"]
     assert "`previewing`" in page
     assert "answer `409`" in page
+
+
+def test_the_install_page_and_the_package_test_say_of_a_carriers_circuit_id_as_the_code() -> None:
+    """The notes of the upgrade to 0.9.20, the newest, and what the package test asks for
+    it: migration 0021 renames the ID a carrier gives a circuit, and the key of it, in the
+    two tables that hold one, makes the index of each key again and keeps its uniqueness;
+    the file of the package test says each of these as the models do; and the fields, the
+    columns and the filters that the page names, old and new, are those of the contract
+    and of the files, no old one among them (P-340)."""
+    import json
+
+    from hirdir.db.models import Circuit, CircuitCarrier
+    from hirdir.io import fields
+    from hirdir.io.entities import entity
+
+    versions = ROOT / "src/hirdir/db/migrations/versions"
+    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
+    assert revision == "0021"
+    (migration,) = versions.glob(f"{revision}_*.py")
+    source = migration.read_text(encoding="utf-8")
+    assert 'down_revision = "0020"' in source
+
+    # The columns renamed, each in its place, and the keys that follow them, as
+    # table_read prints them: the uniqueness of an ID with its carrier, and the index.
+    hook = (PACKAGING / "package-test.d" / f"migration-{revision}.sh").read_text(encoding="utf-8")
+    new = "carrier_circuit_id"
+    old = {
+        Circuit: ("carrier_circuit_number", "carrier_number_key", "carrier_hid"),
+        CircuitCarrier: ("circuit_number", "circuit_number_key", "vendor_hid"),
+    }
+    for model, (name, key, carrier) in old.items():
+        table = model.__tablename__
+        held = model.metadata.tables[table]
+        assert {new, f"{new}_key"} <= set(held.columns.keys())
+        assert not {name, key} & set(held.columns.keys())
+        assert f'"{table}": ("{name}", "{key}"),' in source
+        assert f"\nalso renamed_columns {table} '{name} {new}\n{key} {new}_key'\n" in hook
+        for what, column in (("gone_keys", key), ("new_keys", f"{new}_key")):
+            assert (
+                f"\nalso {what} {table} "
+                f"'index - on {carrier},{column} unique=1 origin=u partial=0\n"
+                f"index ix_{table}_{column} on {column} unique=0 origin=c partial=0'\n" in hook
+            )
+        assert f"ix_{table}_{new}_key" in {index.name for index in held.indexes}
+
+    # The witnesses that the release before makes are given the names it takes.
+    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    assert f"if previous_at {revision}; then primary_id={new} other_id={new}; fi\n" in script
+
+    # The notes.
+    assert "### From 0.9.19 to 0.9.20" in INSTALL
+    notes = INSTALL.split("### From 0.9.19 to 0.9.20\n", 1)[1].split("\n### ", 1)[0]
+    page = " ".join(notes.split())
+    assert f"The schema goes from revision `0020` to `{revision}`." in page
+    assert "No alias of the old names is kept" in page
+    assert "**The audit trail keeps the old names.**" in page
+    assert "**A browser drops the old column from its own layout of the grid of circuits**" in page
+    assert "Going back to 0.9.19 is by the backup the upgrade took" in page
+
+    # What the page says is renamed, where each name is used.
+    contract = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
+    schemas = contract["components"]["schemas"]
+    for name, listing, schema, filters in (
+        ("circuits", fields.CIRCUITS, "CircuitOut", (new, f"carriers.{new}")),
+        ("circuit_carriers", fields.CIRCUIT_CARRIERS, "CircuitCarrierOut", (new,)),
+    ):
+        was = "carrier_circuit_number" if name == "circuits" else "circuit_number"
+        assert f"| A file of `{name}` | the column `{was}` | `{new}` |" in page
+        columns = {column.name for column in entity(name).columns}
+        for held in (columns, schemas[schema]["properties"], listing.fields):
+            assert new in held
+            assert was not in held
+        assert set(filters) <= set(listing.fields)
+    assert (
+        "| A filter or a sort of circuits | `carrier_circuit_number`, `carriers.circuit_number` "
+        f"| `{new}`, `carriers.{new}` |" in page
+    )
 
 
 def test_what_git_ignores_is_never_packed() -> None:

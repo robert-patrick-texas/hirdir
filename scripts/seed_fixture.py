@@ -1600,7 +1600,7 @@ def _circuit_fields(
     if dice.chance(0.85, "enterprise id", number):
         fields["enterprise_circuit_id"] = f"EC-{number:05d}"
     if dice.chance(0.9, "carrier number", number):
-        fields["carrier_circuit_number"] = f"{prefix}/{number:06d}/000"
+        fields["carrier_circuit_id"] = f"{prefix}/{number:06d}/000"
     if kind.type == "internet" and port >= 500 and dice.chance(0.4, "limited", number):
         # Bought at a rate below its port.
         fields["down_mbps"] = Decimal(port // 2)
@@ -1685,7 +1685,7 @@ def _connect(
             db,
             SEED,
             one.hid,
-            {"vendor_hid": vendor, "role": role, "circuit_number": f"PART/{number:06d}"},
+            {"vendor_hid": vendor, "role": role, "carrier_circuit_id": f"PART/{number:06d}"},
         )
     for line in one.lines:
         circuit_records.add_cost(db, SEED, one.hid, line)

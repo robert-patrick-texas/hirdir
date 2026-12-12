@@ -71,7 +71,7 @@ SHOWN = {
     "capacity_lines": "side,category,name,effect,quantity,units_each,units,vendor,record_status",
     # Circuits and circuit groups (P-154).
     "circuits": (
-        "name,enterprise_circuit_id,circuit_type,speed,carrier,carrier_circuit_number,"
+        "name,enterprise_circuit_id,circuit_type,speed,carrier,carrier_circuit_id,"
         "a_site,z_site,monthly_cost,record_status"
     ),
     "circuit_groups": (
@@ -3706,7 +3706,7 @@ CIRCUIT_FIELDS = (
     "a_note",
     "z_note",
     "cost_side",
-    "carrier_circuit_number",
+    "carrier_circuit_id",
     "billing_account",
     "billing_contract",
     # The dates of each side (P-320): a Z side's date given is its own.
@@ -3821,9 +3821,9 @@ def show_circuit(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Show one circuit: its sides and their site contacts, its carriers and their
-    numbers, the account team and the support desk in force, its devices, its cost lines
-    with the monthly and annual totals, and its groups."""
+    """Show one circuit: its sides and their site contacts, its carriers and the IDs
+    they give it, the account team and the support desk in force, its devices, its cost
+    lines with the monthly and annual totals, and its groups."""
     target = client.load_target(url, token)
     found = find_circuit(target, circuit)
     if format_ == "json":
@@ -3831,8 +3831,8 @@ def show_circuit(
         return
     zone = _zone(target)
     carrier = found["carrier"]["name"] if found["carrier"] else None
-    if carrier and found["carrier_circuit_number"]:
-        carrier += f" {found['carrier_circuit_number']}"
+    if carrier and found["carrier_circuit_id"]:
+        carrier += f" {found['carrier_circuit_id']}"
     weight = found["effective"]["support_weight"]
     if weight["value"] is not None and weight["source"] != "own":
         weight = {**weight, "value": f"{weight['value']} ({weight['source']})"}
@@ -3848,7 +3848,7 @@ def show_circuit(
         ("carrier", carrier),
     ]
     for one in found["carriers"] or []:
-        parts = (one["vendor"], f"({one['role']})", one["circuit_number"])
+        parts = (one["vendor"], f"({one['role']})", one["carrier_circuit_id"])
         lines.append(("carrier", " ".join(part for part in parts if part)))
     lines += [
         ("billing_account", found["billing_account"]),

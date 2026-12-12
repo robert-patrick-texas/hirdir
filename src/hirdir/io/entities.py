@@ -5276,7 +5276,7 @@ class Circuits(Entity):
         Column("z_note"),
         Column("cost_side", limit=1),
         Column("carrier"),
-        Column("carrier_circuit_number", limit=100),
+        Column("carrier_circuit_id", limit=100),
         Column("billing_account", limit=100),
         Column("billing_contract"),
         *(Column(name, "date") for name in circuit_records.A_DATES),
@@ -5338,7 +5338,7 @@ class Circuits(Entity):
         "a_note",
         "z_note",
         "cost_side",
-        "carrier_circuit_number",
+        "carrier_circuit_id",
         "billing_account",
         "billing_contract",
         *circuit_records.DATES,
@@ -5350,30 +5350,30 @@ class Circuits(Entity):
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         """Match a row to a circuit: by its enterprise circuit ID; then by its primary
-        carrier and the number that carrier gives it, the two columns being the primary
+        carrier and the ID that carrier gives it, the two columns being the primary
         carrier's; then by a name that one circuit alone has among those that are not
         retired. The first of them that the row gives decides."""
         db = run.db
         ecid = values.get("enterprise_circuit_id")
         if ecid:
             return circuit_records.by_enterprise_id(db, ecid)
-        carrier, number = values.get("carrier"), values.get("carrier_circuit_number")
-        if carrier and number:
+        carrier, given = values.get("carrier"), values.get("carrier_circuit_id")
+        if carrier and given:
             vendor = run.vendor(carrier)
             if vendor is None:
                 return None
-            # The columns are the primary carrier's: a number that carrier gives the
-            # circuit as another of its carriers is no match, and the row, a new circuit,
-            # is refused for the number another circuit has.
+            # The columns are the primary carrier's: an ID that carrier gives the circuit
+            # as another of its carriers is no match, and the row, a new circuit, is
+            # refused for the ID another circuit has.
             found = [
                 one
-                for one in circuit_records.by_carrier_number(db, vendor.hid, number)
+                for one in circuit_records.by_carrier_circuit_id(db, vendor.hid, given)
                 if one.carrier_hid == vendor.hid
             ]
             if len(found) > 1:
                 raise Invalid(
-                    f"more than one circuit has the number {number} of {vendor.name}",
-                    {"carrier_circuit_number": "more than one circuit answers; give the HID"},
+                    f"more than one circuit has the ID {given} of {vendor.name}",
+                    {"carrier_circuit_id": "more than one circuit answers; give the HID"},
                 )
             return found[0] if found else None
         name = values.get("name")
@@ -5549,7 +5549,7 @@ class CircuitCarriers(Entity):
         CIRCUIT,
         Column("vendor"),
         Column("role", limit=40),
-        Column("circuit_number", limit=100),
+        Column("carrier_circuit_id", limit=100),
         Column("priority", "integer"),
         NOTES,
         *BOOKKEEPING,
@@ -5581,7 +5581,7 @@ class CircuitCarriers(Entity):
         return " ".join(str(part) for part in named if part)
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
-        given = _plain_fields(values, ("role", "circuit_number", "priority", "notes"))
+        given = _plain_fields(values, ("role", "carrier_circuit_id", "priority", "notes"))
         if record is not None:
             return circuit_records.update_carrier(
                 run.db, run.context, record.circuit_hid, record.hid, record.row_version, given
@@ -5604,7 +5604,7 @@ class CircuitCarriers(Entity):
                 "circuit": called[link.circuit_hid],
                 "vendor": items.name_or_hid(vendors[link.vendor_hid].name, link.vendor_hid),
                 "role": link.role,
-                "circuit_number": link.circuit_number,
+                "carrier_circuit_id": link.carrier_circuit_id,
                 "priority": link.priority,
                 "notes": link.notes,
             }

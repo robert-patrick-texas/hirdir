@@ -2,10 +2,10 @@
 // with the switch of the side a circuit's cost counts at:
 //
 //   A circuit between two locations, with a name, an enterprise circuit ID, a primary
-//   carrier, a local exchange carrier, a circuit number for each, and a router at each
+//   carrier, a local exchange carrier, a carrier circuit ID for each, and a router at each
 //   end: its page shows both sides, both carriers and both devices, and each router and
 //   each location shows it. A dark fiber between two buildings, with an enterprise
-//   circuit ID and no carrier's number, is accepted and found by that ID in the grid,
+//   circuit ID and no carrier's ID, is accepted and found by that ID in the grid,
 //   and the ID is refused for another circuit, under its field. Its cost counts at its A
 //   side until it is switched to its Z side.
 //
@@ -122,7 +122,7 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   await chooseSide(form, "a", east, eastPath);
   await chooseSide(form, "z", west, westPath);
   await form.getByLabel("Carrier", { exact: true }).selectOption({ label: carrier });
-  await form.getByLabel("Carrier's circuit number").fill(linkNumber);
+  await form.getByLabel("Carrier circuit ID").fill(linkNumber);
   await form.getByRole("button", { name: "Create circuit" }).click();
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(`^${link}`) })).toBeVisible();
   await expect(page.getByTestId("speed")).toContainText("1G / 200M / 20M");
@@ -131,11 +131,11 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   // A new circuit counts at the side the setting names, A unless an Admin changed it.
   await expect(page.getByTestId("counts-at")).toContainText(site);
 
-  // The local exchange carrier, with the number it gives the circuit.
+  // The local exchange carrier, with the ID it gives the circuit.
   const named = region(page, "Name another carrier");
   await named.getByLabel("Carrier (required)").selectOption({ label: exchange });
   await named.getByLabel("Part (required)").selectOption({ label: "Local exchange carrier" });
-  await named.getByLabel("Circuit number").fill(loopNumber);
+  await named.getByLabel("Carrier circuit ID").fill(loopNumber);
   await named.getByRole("button", { name: "Name the carrier" }).click();
   await expect(page.getByText(`${exchange} is now a carrier of ${link}.`)).toBeVisible();
   const carriers = page.getByTestId("carriers");
@@ -199,9 +199,9 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   const atSite = page.getByTestId("circuits-here").locator(`tr[data-circuit="${link}"]`);
   await expect(atSite.getByTestId("circuit-sides")).toHaveText("A side, Z side");
 
-  // The grid finds it by any of its carriers' numbers, the other carrier's among them.
+  // The grid finds it by any of its carriers' IDs, the other carrier's among them.
   await page.goto(
-    `./circuits?filter=${encodeURIComponent(`carriers.circuit_number:eq:${loopNumber}`)}`,
+    `./circuits?filter=${encodeURIComponent(`carriers.carrier_circuit_id:eq:${loopNumber}`)}`,
   );
   await expect(page.getByTestId("grid-total")).toHaveText("1 circuit");
   await expect(page.getByTestId("grid-circuits").getByRole("link", { name: link })).toBeVisible();
@@ -217,7 +217,7 @@ test("S47: a dark fiber found by its enterprise ID, which no other circuit may h
   const seen = await watch(page.context());
   await signIn(page, account);
 
-  // Dark fiber that a business partner lets the enterprise use: no carrier's number.
+  // Dark fiber that a business partner lets the enterprise use: no carrier's ID.
   const form = await newCircuit(page);
   await form.getByLabel("Name (required)").fill(fiber);
   await form.getByLabel("Enterprise circuit ID").fill(fiberId);
@@ -316,7 +316,7 @@ test("the parts of a circuit changed: a carrier, the devices, a refused value, r
     "It is connected to no circuit.",
   );
 
-  // The local exchange carrier's number changed, and the carrier then removed.
+  // The local exchange carrier's ID changed, and the carrier then removed.
   await openCircuit(page, linkId, link);
   const carriers = page.getByTestId("carriers");
   await carriers
@@ -324,7 +324,7 @@ test("the parts of a circuit changed: a carrier, the devices, a refused value, r
     .getByRole("button", { name: "Change" })
     .click();
   const change = region(page, `Change ${exchange}`);
-  await change.getByLabel("Circuit number").fill(`${loopNumber}-B`);
+  await change.getByLabel("Carrier circuit ID").fill(`${loopNumber}-B`);
   await change.getByRole("button", { name: "Save the carrier" }).click();
   await expect(page.getByText(`${exchange} was saved as a carrier of ${link}.`)).toBeVisible();
   await expect(

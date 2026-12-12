@@ -130,8 +130,12 @@ def test_the_upgrade_to_0019_keeps_every_circuits_dates_and_service(tmp_path: Pa
             )
         ).scalar()
         assert written == 0
+    engine.dispose()
     # Each is in service on the days it was, by its own side's dates or, counted at the
-    # Z side, by the Z side's, blank and read as the A side's.
+    # Z side, by the Z side's, blank and read as the A side's. What reads it is the newest
+    # code, which reads the newest schema.
+    migrate.upgrade(url)
+    engine = make_engine(url)
     with Session(engine) as db:
         upgraded = {one.hid: one for one in db.scalars(select(Circuit))}
         for hid, _, status, _, activated, disconnected in HELD:

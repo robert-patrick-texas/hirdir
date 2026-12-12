@@ -479,7 +479,7 @@ function AddCircuits({
         <div className="fields">
           <SearchPicker
             label="Add a circuit"
-            hint="Type a part of its name, its enterprise ID or a number a carrier gives it."
+            hint="Type a part of its name, its enterprise ID or an ID a carrier gives it."
             noun={["circuit", "circuits"]}
             find={findCircuits}
             taken={pending.map((offer) => offer.hid)}

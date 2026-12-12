@@ -174,7 +174,7 @@ export async function findGroups(typed: string, limit: number, signal: AbortSign
 }
 
 /**
- * The circuits whose name, enterprise ID or a carrier's number holds what was typed,
+ * The circuits whose name, enterprise ID or a carrier's ID for it holds what was typed,
  * drafts among them. A retired circuit is put into no group, so it is not offered.
  */
 export async function findCircuits(typed: string, limit: number, signal: AbortSignal) {

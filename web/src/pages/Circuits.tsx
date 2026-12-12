@@ -310,11 +310,11 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
       heading: "Carrier and billing",
     },
     {
-      name: "carrier_circuit_number",
-      label: "Carrier's circuit number",
+      name: "carrier_circuit_id",
+      label: "Carrier circuit ID",
       kind: "text",
       maxLength: 100,
-      hint: "The number the primary carrier gives it, where it gives one.",
+      hint: "The ID the primary carrier gives it, where it gives one.",
     },
     { name: "billing_account", label: "Billing account", kind: "text", maxLength: 200 },
     { name: "billing_contract", label: "Billing contract", kind: "text", maxLength: 200 },
@@ -451,7 +451,7 @@ export function Circuits() {
         key={`${startFilter ?? ""} ${withArchived} ${withDrafts}`}
         id="circuits"
         shortFilter="circuit_type:eq:internet effective.down_mbps:lt:100"
-        quickFields={["name", "enterprise_circuit_id", "carrier_circuit_number"]}
+        quickFields={["name", "enterprise_circuit_id", "carrier_circuit_id"]}
         startFilter={startFilter}
         startSwitches={
           withArchived || withDrafts

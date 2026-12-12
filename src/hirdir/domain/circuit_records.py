@@ -69,7 +69,7 @@ FIELDS = (
     "z_note",
     "cost_side",
     "carrier_hid",
-    "carrier_circuit_number",
+    "carrier_circuit_id",
     "billing_account",
     "billing_contract",
     *DATES,
@@ -79,7 +79,7 @@ FIELDS = (
     "notes",
     "record_status",
 )
-CARRIER_FIELDS = ("circuit_hid", "vendor_hid", "role", "circuit_number", "priority", "notes")
+CARRIER_FIELDS = ("circuit_hid", "vendor_hid", "role", "carrier_circuit_id", "priority", "notes")
 COST_FIELDS = (
     "circuit_hid",
     "description",
@@ -185,18 +185,20 @@ def reference_texts(db: Session, found: Sequence[Circuit]) -> dict[str, str]:
     return {hid: text if alone(hid, text) else hid for hid, text in texts.items()}
 
 
-def by_carrier_number(db: Session, vendor_hid: str, number: str) -> list[Circuit]:
-    """Return the circuits a carrier gives a number, as their primary or as another."""
-    wanted = records.key(number)
+def by_carrier_circuit_id(db: Session, vendor_hid: str, given: str) -> list[Circuit]:
+    """Return the circuits a carrier gives an ID, as their primary or as another."""
+    wanted = records.key(given)
     listed = select(CircuitCarrier.circuit_hid).where(
-        CircuitCarrier.vendor_hid == vendor_hid, CircuitCarrier.circuit_number_key == wanted
+        CircuitCarrier.vendor_hid == vendor_hid, CircuitCarrier.carrier_circuit_id_key == wanted
     )
     return list(
         db.scalars(
             select(Circuit)
             .where(
                 or_(
-                    and_(Circuit.carrier_hid == vendor_hid, Circuit.carrier_number_key == wanted),
+                    and_(
+                        Circuit.carrier_hid == vendor_hid, Circuit.carrier_circuit_id_key == wanted
+                    ),
                     Circuit.hid.in_(listed),
                 )
             )
@@ -500,7 +502,7 @@ def _twin_enterprise_id(db: Session, key: str, own: str | None) -> None:
         )
 
 
-def check_number(
+def check_carrier_circuit_id(
     db: Session,
     vendor_hid: str,
     key: str,
@@ -508,24 +510,24 @@ def check_number(
     circuit_hid: str | None = None,
     link_hid: str | None = None,
 ) -> None:
-    """Refuse a carrier's number that the carrier gives another circuit, as its primary
-    or as another, without regard to case (P-148).
+    """Refuse a carrier's ID that the carrier gives another circuit, as its primary or
+    as another, without regard to case (P-148).
 
-    `circuit_hid` is the circuit whose primary number this is, and `link_hid` the
-    carrier of a circuit whose number this is: neither is a twin of itself. The caller
-    holds the one writer's place, so that nobody gives the number away meanwhile.
+    `circuit_hid` is the circuit whose primary carrier gives it this ID, and `link_hid`
+    the carrier of a circuit whose ID this is: neither is a twin of itself. The caller
+    holds the one writer's place, so that nobody gives the ID away meanwhile.
     """
     primary = db.scalar(
         select(Circuit).where(
             Circuit.carrier_hid == vendor_hid,
-            Circuit.carrier_number_key == key,
+            Circuit.carrier_circuit_id_key == key,
             Circuit.hid != (circuit_hid or ""),
         )
     )
     listed = db.scalar(
         select(CircuitCarrier).where(
             CircuitCarrier.vendor_hid == vendor_hid,
-            CircuitCarrier.circuit_number_key == key,
+            CircuitCarrier.carrier_circuit_id_key == key,
             CircuitCarrier.hid != (link_hid or ""),
         )
     )
@@ -534,8 +536,8 @@ def check_number(
         twin = primary if primary is not None else db.get(Circuit, other)
         label = (twin.enterprise_circuit_id or twin.name) if twin is not None else other
         raise Conflict(
-            f"this carrier gives circuit {other} this number already",
-            {field: "the carrier gives another circuit this number"},
+            f"this carrier gives circuit {other} this ID already",
+            {field: "the carrier gives another circuit this ID"},
             Existing(RECORD_TYPE, other, label),
         )
 
@@ -628,10 +630,10 @@ def _checked(db: Session, fields: dict[str, Any], circuit: Circuit | None) -> di
         values["carrier_hid"] = records.linked(
             db, Vendor, "carrier_hid", fields["carrier_hid"], circuit, "vendor"
         )
-    if "carrier_circuit_number" in fields:
-        number = records.clean(fields["carrier_circuit_number"])
-        values["carrier_circuit_number"] = number
-        values["carrier_number_key"] = records.key(number) if number else None
+    if "carrier_circuit_id" in fields:
+        given = records.clean(fields["carrier_circuit_id"])
+        values["carrier_circuit_id"] = given
+        values["carrier_circuit_id_key"] = records.key(given) if given else None
     for name in DATES:
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
@@ -683,10 +685,10 @@ def _check_whole(db: Session, values: dict[str, Any], circuit: Circuit | None, f
             raise Invalid(f"{rate} is above the port speed", {rate: "not more than port_mbps"})
     _check_dates(final)
     carrier = final("carrier_hid")
-    if final("carrier_circuit_number") is not None and carrier is None:
+    if final("carrier_circuit_id") is not None and carrier is None:
         raise Invalid(
-            "a carrier's number needs its carrier",
-            {"carrier_circuit_number": "the number a carrier gives needs carrier_hid"},
+            "a carrier's ID needs its carrier",
+            {"carrier_circuit_id": "the ID a carrier gives needs carrier_hid"},
         )
     own = circuit.hid if circuit is not None else None
     if values.get("enterprise_circuit_id_key"):
@@ -709,10 +711,10 @@ def _check_whole(db: Session, values: dict[str, Any], circuit: Circuit | None, f
                     "give it another carrier, or a blank one, first"
                 },
             )
-    key = final("carrier_number_key")
-    if key and carrier and (changed_carrier or "carrier_number_key" in values):
+    key = final("carrier_circuit_id_key")
+    if key and carrier and (changed_carrier or "carrier_circuit_id_key" in values):
         dialect.hold_other_writers(db)
-        check_number(db, carrier, key, "carrier_circuit_number", circuit_hid=own)
+        check_carrier_circuit_id(db, carrier, key, "carrier_circuit_id", circuit_hid=own)
     brought_back = (
         circuit is not None
         and circuit.record_status == "retired"
@@ -900,8 +902,8 @@ def _carrier_vendor(db: Session, circuit: Circuit, value: Any, but: str | None) 
 def add_carrier(
     db: Session, context: AuditContext, circuit_hid: str, fields: dict[str, Any]
 ) -> CircuitCarrier:
-    """Name a carrier of a circuit beside its primary one, in its part, with the number
-    it gives the circuit. Left out, its priority is one more than the highest."""
+    """Name a carrier of a circuit beside its primary one, in its part, with the ID it
+    gives the circuit. Left out, its priority is one more than the highest."""
     # Checked against the carriers of every circuit, so nobody may be changing them.
     dialect.hold_other_writers(db)
     circuit = _open(db, circuit_hid)
@@ -909,10 +911,10 @@ def add_carrier(
     role = _choice(db, ROLE_LIST, fields.get("role"), "role", None)
     if role is None:
         raise Invalid("a carrier has a part", {"role": f"a value of the {ROLE_LIST} list"})
-    number = records.clean(fields.get("circuit_number"))
-    key = records.key(number) if number else None
+    given = records.clean(fields.get("carrier_circuit_id"))
+    key = records.key(given) if given else None
     if key:
-        check_number(db, vendor_hid, key, "circuit_number")
+        check_carrier_circuit_id(db, vendor_hid, key, "carrier_circuit_id")
     beside = carriers_of(db, [circuit.hid])[circuit.hid]
     priority = (
         _priority(fields["priority"])
@@ -923,8 +925,8 @@ def add_carrier(
         circuit_hid=circuit.hid,
         vendor_hid=vendor_hid,
         role=role,
-        circuit_number=number,
-        circuit_number_key=key,
+        carrier_circuit_id=given,
+        carrier_circuit_id_key=key,
         priority=priority,
         notes=records.clean(fields.get("notes")),
     )
@@ -940,7 +942,7 @@ def update_carrier(
     row_version: int | None,
     fields: dict[str, Any],
 ) -> CircuitCarrier:
-    """Change a carrier of a circuit: the vendor, its part, its number, its place in the
+    """Change a carrier of a circuit: the vendor, its part, its ID, its place in the
     list or its notes. It stays with its circuit."""
     dialect.hold_other_writers(db)
     link = get_carrier(db, circuit_hid, link_hid)
@@ -959,18 +961,18 @@ def update_carrier(
         if role is None:
             raise Invalid("a carrier has a part", {"role": f"a value of the {ROLE_LIST} list"})
         values["role"] = role
-    if "circuit_number" in fields:
-        number = records.clean(fields["circuit_number"])
-        values["circuit_number"] = number
-        values["circuit_number_key"] = records.key(number) if number else None
+    if "carrier_circuit_id" in fields:
+        given = records.clean(fields["carrier_circuit_id"])
+        values["carrier_circuit_id"] = given
+        values["carrier_circuit_id_key"] = records.key(given) if given else None
     if fields.get("priority") is not None:
         values["priority"] = _priority(fields["priority"])
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])
     vendor_hid = values.get("vendor_hid", link.vendor_hid)
-    key = values.get("circuit_number_key", link.circuit_number_key)
-    if key and (vendor_hid != link.vendor_hid or key != link.circuit_number_key):
-        check_number(db, vendor_hid, key, "circuit_number", link_hid=link.hid)
+    key = values.get("carrier_circuit_id_key", link.carrier_circuit_id_key)
+    if key and (vendor_hid != link.vendor_hid or key != link.carrier_circuit_id_key):
+        check_carrier_circuit_id(db, vendor_hid, key, "carrier_circuit_id", link_hid=link.hid)
     records.apply(db, context, CARRIER_TYPE, link, row_version, values)
     return link
 

@@ -50,10 +50,10 @@ const DAYS: ReadonlyArray<[side: Side, name: SideDate, header: string]> = [
 export const NOT_IN_SERVICE =
   "Not in service today, so 0.00: an ordered draft, or one disconnected. Its lines keep their amounts.";
 
-/** The numbers its carriers give a circuit: the primary carrier's first, then the others'. */
-export function carrierNumbers(circuit: Circuit): string {
-  const others = (circuit.carriers ?? []).map((carrier) => carrier.circuit_number);
-  return [circuit.carrier_circuit_number, ...others].filter(Boolean).join(", ");
+/** The IDs its carriers give a circuit: the primary carrier's first, then the others'. */
+export function carrierCircuitIds(circuit: Circuit): string {
+  const others = (circuit.carriers ?? []).map((carrier) => carrier.carrier_circuit_id);
+  return [circuit.carrier_circuit_id, ...others].filter(Boolean).join(", ");
 }
 
 /** The speed on hover: the port and the rate in force each way, with where it came from. */
@@ -71,8 +71,8 @@ export function speedHint(circuit: Circuit): string {
 }
 
 /**
- * The columns of the circuit grid. Name, Enterprise ID, Type, Speed, Carrier, Carrier's
- * number, A side, Z side, Monthly cost, Annual cost, Owner and Tags are shown from the
+ * The columns of the circuit grid. Name, Enterprise ID, Type, Speed, Carrier, Carrier
+ * circuit ID, A side, Z side, Monthly cost, Annual cost, Owner and Tags are shown from the
  * start; the rest are in the column chooser.
  *
  * Speed shows the speed written short, as the server writes it, `1G / 200M / 20M`, and
@@ -80,7 +80,7 @@ export function speedHint(circuit: Circuit): string {
  * columns of their own, a blank rate showing the port's in the lighter style of a value
  * that came from elsewhere. A side shows the name of its location, with its path on
  * hover, or its note where it has none, and is filtered and sorted by the name of its
- * location. Carrier is the primary carrier; the numbers every carrier gives the circuit
+ * location. Carrier is the primary carrier; the IDs every carrier gives the circuit
  * are a column of their own, filtered by any of them.
  */
 export function circuitColumns(choices: readonly Choice[] | undefined): GridColumn<Circuit>[] {
@@ -129,10 +129,10 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       width: 170,
     },
     {
-      id: "carrier_circuit_number",
-      header: "Carrier's number",
+      id: "carrier_circuit_id",
+      header: "Carrier circuit ID",
       kind: "text",
-      value: (circuit) => circuit.carrier_circuit_number,
+      value: (circuit) => circuit.carrier_circuit_id,
       mono: true,
       width: 170,
     },
@@ -210,13 +210,13 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       width: 160,
     },
     {
-      // Any of its carriers' numbers, the primary one's among them: found by any, and
-      // sorted by the first. No export has the column: each number is in its own file.
-      id: "carriers.circuit_number",
-      header: "Numbers of its carriers",
+      // The ID any of its carriers gives it, the primary one's among them: found by any,
+      // and sorted by the first. No export has the column: each ID is in its own file.
+      id: "carriers.carrier_circuit_id",
+      header: "Carrier circuit IDs",
       kind: "text",
       column: null,
-      value: carrierNumbers,
+      value: carrierCircuitIds,
       mono: true,
       hide: true,
       width: 220,

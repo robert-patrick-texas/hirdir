@@ -353,8 +353,8 @@ Five of the files are new in 0.8.0: a group of circuits, the circuits, the carri
 circuit beside its primary one, the lines of what each costs a month, and the devices
 each connects. An internet circuit of Site-2 has its far end in the carrier's network,
 with no location and a note; a point-to-point circuit between Site-1 and Site-2 has a
-local exchange carrier with a number of its own beside the carrier's; and a dark fiber
-lent by a business partner has an enterprise circuit ID and no carrier's number, and
+local exchange carrier with an ID of its own beside the carrier's; and a dark fiber
+lent by a business partner has an enterprise circuit ID and no carrier's ID, and
 counts at its far end. Three carriers are among the vendors, and a circuit names a contact of its own.
 
 The contacts of vendors are new in 0.8.0: Example Telecom, a fictional carrier, names
@@ -2587,6 +2587,57 @@ Going back to 0.9.18 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the
 schema changed: what was entered since is lost, every import previewed or applied since
 among it.
+
+### From 0.9.19 to 0.9.20
+
+The schema goes from revision `0020` to `0021`. The upgrade takes its backup and stops
+and starts the service as every upgrade does. What the migration changes:
+
+- **The ID a carrier gives a circuit is `carrier_circuit_id`** (P-340).
+  `carrier_circuit_number` of a circuit, the ID its primary carrier gives it, is renamed
+  so, and so is `circuit_number` of each of its other carriers. Each holds what it held.
+  An ID is still one circuit's with its carrier, without regard to case. No audit event
+  is written of the new name, and every circuit is at the row version it had.
+- **An import that waits goes on.** An import of circuits, or of the carriers of
+  circuits, that waits to be previewed, applied or resumed has its column renamed too,
+  and is applied as it was previewed.
+
+**The audit trail keeps the old names.** The event of a change made before the upgrade
+says `carrier_circuit_number` or `circuit_number`. One made after it says
+`carrier_circuit_id`.
+
+What a person sees changed:
+
+- The label is **Carrier circuit ID** in the grid of circuits, on a circuit's page and
+  in its forms, where it was Carrier's number, Carrier's circuit number or Circuit
+  number. The grid's column of every carrier's ID is **Carrier circuit IDs**.
+- **A browser drops the old column from its own layout of the grid of circuits**: its
+  place, its width, a sort by it and a filter in its header. The new column stands where
+  a new reader finds it. Text left in the filter box that names an old field is refused
+  until it is changed.
+- A page that was open during the upgrade still sends the old names. Load it again.
+
+Before the upgrade, look at the files and the scripts that name either field. No alias
+of the old names is kept:
+
+| Where | In 0.9.19 | From 0.9.20 |
+|---|---|---|
+| A file of `circuits` | the column `carrier_circuit_number` | `carrier_circuit_id` |
+| A file of `circuit_carriers` | the column `circuit_number` | `carrier_circuit_id` |
+| The API, a circuit | `carrier_circuit_number` | `carrier_circuit_id` |
+| The API, each of a circuit's `carriers` | `circuit_number` | `carrier_circuit_id` |
+| A filter or a sort of circuits | `carrier_circuit_number`, `carriers.circuit_number` | `carrier_circuit_id`, `carriers.carrier_circuit_id` |
+| `hirdir circuits set` | `carrier_circuit_number=` | `carrier_circuit_id=` |
+
+- **A file saved from 0.9.19 loads once its column is renamed.** A file with an old name
+  is refused whole, and the refusal names the column.
+- **A script sends and reads the new name.** A request that sends an old name is a
+  `422`, and so is a filter or a sort by one. An export, a list as CSV and an answer of
+  the API hold the new name alone.
+
+Going back to 0.9.19 is by the backup the upgrade took, as
+[Going back to the release before](#going-back-to-the-release-before) says, since the
+schema changed: what was entered since is lost.
 
 ### If the upgrade stops
 

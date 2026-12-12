@@ -975,7 +975,7 @@ class Circuit(Bookkeeping, Base):
     __tablename__ = "circuits"
     __table_args__ = (
         UniqueConstraint("enterprise_circuit_id_key", name="circuits_enterprise_circuit_id"),
-        UniqueConstraint("carrier_hid", "carrier_number_key", name="circuits_carrier_number"),
+        UniqueConstraint("carrier_hid", "carrier_circuit_id_key", name="circuits_carrier_number"),
         CheckConstraint(
             "a_location_hid IS NOT NULL OR z_location_hid IS NOT NULL", name="circuits_one_side"
         ),
@@ -1011,12 +1011,15 @@ class Circuit(Bookkeeping, Base):
     )
     # The side whose site its cost and weight count at: given once, when it is made.
     cost_side: Mapped[str] = mapped_column(String(1), default="a")
-    # The primary carrier, or the other party that provides it, and its number.
+    # The primary carrier, or the other party that provides it, and the ID it gives the
+    # circuit (P-340).
     carrier_hid: Mapped[str | None] = mapped_column(
         ForeignKey("vendors.hid"), default=None, index=True
     )
-    carrier_circuit_number: Mapped[str | None] = mapped_column(String(100), default=None)
-    carrier_number_key: Mapped[str | None] = mapped_column(String(100), default=None, index=True)
+    carrier_circuit_id: Mapped[str | None] = mapped_column(String(100), default=None)
+    carrier_circuit_id_key: Mapped[str | None] = mapped_column(
+        String(100), default=None, index=True
+    )
     billing_account: Mapped[str | None] = mapped_column(String(100), default=None)
     billing_contract: Mapped[str | None] = mapped_column(String(200), default=None)
     # The dates of each side (P-317): a blank one of the Z side is read as the A side's.
@@ -1036,20 +1039,23 @@ class Circuit(Bookkeeping, Base):
 
 
 class CircuitCarrier(Bookkeeping, Base):
-    """A carrier of a circuit beside its primary one, in its part, with its number."""
+    """A carrier of a circuit beside its primary one, in its part, with the ID it gives the
+    circuit."""
 
     __tablename__ = "circuit_carriers"
     __table_args__ = (
         UniqueConstraint("circuit_hid", "vendor_hid", name="circuit_carriers_once"),
-        UniqueConstraint("vendor_hid", "circuit_number_key", name="circuit_carriers_number"),
+        UniqueConstraint("vendor_hid", "carrier_circuit_id_key", name="circuit_carriers_number"),
     )
 
     hid: Mapped[str] = _hid()
     circuit_hid: Mapped[str] = mapped_column(ForeignKey("circuits.hid"), index=True)
     vendor_hid: Mapped[str] = mapped_column(ForeignKey("vendors.hid"), index=True)
     role: Mapped[str] = mapped_column(String(40))
-    circuit_number: Mapped[str | None] = mapped_column(String(100), default=None)
-    circuit_number_key: Mapped[str | None] = mapped_column(String(100), default=None, index=True)
+    carrier_circuit_id: Mapped[str | None] = mapped_column(String(100), default=None)
+    carrier_circuit_id_key: Mapped[str | None] = mapped_column(
+        String(100), default=None, index=True
+    )
     priority: Mapped[int] = mapped_column(Integer)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
 

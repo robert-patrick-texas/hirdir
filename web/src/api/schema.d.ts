@@ -10291,17 +10291,20 @@ export interface components {
     };
     /** A carrier to name for a circuit. Left out, its priority puts it last. */
     CircuitCarrierAdd: {
-      circuit_number?: string | null;
+      carrier_circuit_id?: string | null;
       notes?: string | null;
       priority?: number | null;
       role: string;
       vendor_hid: string;
     };
-    /** A carrier of a circuit beside its primary one, in its part, with its number. */
+    /**
+     * A carrier of a circuit beside its primary one, in its part, with the ID it gives the
+     * circuit.
+     */
     CircuitCarrierOut: {
+      /** The ID this carrier gives the circuit. */
+      carrier_circuit_id: string | null;
       circuit_hid: string;
-      /** The number this carrier gives the circuit. */
-      circuit_number: string | null;
       created_at: string;
       hid: string;
       notes: string | null;
@@ -10317,7 +10320,7 @@ export interface components {
     };
     /** Fields of a carrier of a circuit to change, and the version they were read at. */
     CircuitCarrierPatch: {
-      circuit_number?: string | null;
+      carrier_circuit_id?: string | null;
       notes?: string | null;
       priority?: number | null;
       role?: string | null;
@@ -10461,7 +10464,7 @@ export interface components {
       a_note?: string | null;
       billing_account?: string | null;
       billing_contract?: string | null;
-      carrier_circuit_number?: string | null;
+      carrier_circuit_id?: string | null;
       carrier_hid?: string | null;
       circuit_type?: string | null;
       cost_side?: "a" | "z" | null;
@@ -10648,7 +10651,7 @@ export interface components {
       billing_contract: string | null;
       /** The primary carrier. */
       carrier: components["schemas"]["VendorRef"] | null;
-      carrier_circuit_number: string | null;
+      carrier_circuit_id: string | null;
       carrier_hid: string | null;
       /** Its carriers beside the primary one, by priority. */
       carriers: components["schemas"]["CircuitCarrierOut"][] | null;
@@ -10722,7 +10725,7 @@ export interface components {
       a_note?: string | null;
       billing_account?: string | null;
       billing_contract?: string | null;
-      carrier_circuit_number?: string | null;
+      carrier_circuit_id?: string | null;
       carrier_hid?: string | null;
       circuit_type?: string | null;
       cost_side?: "a" | "z" | null;

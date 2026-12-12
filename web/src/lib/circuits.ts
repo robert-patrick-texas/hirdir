@@ -83,7 +83,7 @@ export function circuitsInGroup(groupHid: string): FilterNode {
   return { field: "groups.hid", op: "eq", value: groupHid };
 }
 
-/** The circuits found by what was typed: a part of the name or of the enterprise ID. */
+/** The circuits found by what was typed: a part of the name, the enterprise ID or a carrier's ID. */
 export function circuitSearch(typed: string): FilterNode | null {
   const value = typed.trim().slice(0, 200);
   if (value === "") return null;
@@ -91,7 +91,7 @@ export function circuitSearch(typed: string): FilterNode | null {
     or: [
       { field: "name", op: "contains", value },
       { field: "enterprise_circuit_id", op: "contains", value },
-      { field: "carriers.circuit_number", op: "contains", value },
+      { field: "carriers.carrier_circuit_id", op: "contains", value },
     ],
   };
 }
@@ -134,7 +134,7 @@ export const GRID_FIELDS: readonly string[] = [
   "cost_site_path",
   "carrier_hid",
   "carrier",
-  "carrier_circuit_number",
+  "carrier_circuit_id",
   "carriers",
   "billing_account",
   "billing_contract",

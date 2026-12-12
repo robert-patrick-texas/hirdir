@@ -900,7 +900,7 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             "a_location": ROOM_102,
             "z_note": "carrier network",
             "carrier": "Example Telecom",
-            "carrier_circuit_number": "EXT/10001/000/EXTL",
+            "carrier_circuit_id": "EXT/10001/000/EXTL",
             "billing_account": "BA-100200",
             "billing_contract": "MSA-2025-07",
             "a_installed_on": "2025-03-03",
@@ -926,7 +926,7 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             "a_location": COMMS_ROOM,
             "z_location": ROOM_102,
             "carrier": "Example Telecom",
-            "carrier_circuit_number": "EXT/10002/000/EXTL",
+            "carrier_circuit_id": "EXT/10002/000/EXTL",
             "billing_account": "BA-100200",
             "a_activated_on": "2024-11-01",
             "owner": "Network Engineering",
@@ -939,7 +939,7 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
         (("site2-rtr-wan-01", "z"),),
     ),
     (
-        # Lent by a business partner: an enterprise circuit ID, and no carrier's number.
+        # Lent by a business partner: an enterprise circuit ID, and no carrier's ID.
         # Counted at its far end, where the partner bills it.
         "Site-2 to Site-1 dark fiber",
         {
@@ -972,7 +972,7 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             "a_location": COMMS_ROOM,
             "z_group": "Example Telecom MPLS",
             "carrier": "Example Telecom",
-            "carrier_circuit_number": "EXT/10004/000/EXTL",
+            "carrier_circuit_id": "EXT/10004/000/EXTL",
             "billing_account": "BA-100200",
             "a_installed_on": "2025-08-04",
             "a_activated_on": "2025-08-18",
@@ -1637,7 +1637,7 @@ def build(db: Session) -> None:
                 db,
                 SEED,
                 circuit.hid,
-                {"vendor_hid": vendors[vendor].hid, "role": role, "circuit_number": number},
+                {"vendor_hid": vendors[vendor].hid, "role": role, "carrier_circuit_id": number},
             )
         for description, cost, more in lines:
             line = _dated(more)

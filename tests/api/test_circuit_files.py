@@ -6,10 +6,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.api.inventory import errors
 from tests.api.test_circuits import Desk
 from tests.api.test_files import Files, changes, counts, table
 
-HEAD = "name,enterprise_circuit_id,a_location,z_note,carrier,carrier_circuit_number,groups"
+HEAD = "name,enterprise_circuit_id,a_location,z_note,carrier,carrier_circuit_id,groups"
 
 
 @pytest.fixture
@@ -37,7 +38,7 @@ def test_a_file_of_circuits_makes_its_carrier_puts_it_in_its_groups_and_loads_ag
     files.load("circuit_groups", "name,description\nInternet access,Every way out\n")
     text = (
         "name,enterprise_circuit_id,circuit_type,port_mbps,down_mbps,a_location,z_note,"
-        "carrier,carrier_circuit_number,groups,tags\n"
+        "carrier,carrier_circuit_id,groups,tags\n"
         f"Site-2 internet,EC-0042,internet,1000,1000,{ROOM},carrier network,"
         "Example Telecom,EXT/1/000,Internet access,\n"
         f"Site-3 uplink,,mpls,100,20,{ANNEX},carrier network,,,,\n"
@@ -61,7 +62,7 @@ def test_a_file_of_circuits_makes_its_carrier_puts_it_in_its_groups_and_loads_ag
     again = files.preview("circuits", text)
     assert counts(again["job"]) == (0, 0, 2, 0), again["rows"]
 
-    # A row finds its circuit by its enterprise ID, then by its carrier's number, then by
+    # A row finds its circuit by its enterprise ID, then by its carrier's ID, then by
     # a name that one circuit alone has.
     renamed = files.preview(
         "circuits",
@@ -101,10 +102,35 @@ def test_what_a_file_of_circuits_refuses_says_which_column(
     reasons = [[one["field"] for one in row["reasons"]] for row in preview["rows"]]
     assert reasons == [
         ["a_location", "z_location"],
-        ["carrier_circuit_number"],
+        ["carrier_circuit_id"],
         ["a_location"],
         ["groups"],
     ]
+
+
+def test_the_old_names_of_the_id_a_carrier_gives_are_refused_by_name(
+    desk: Desk, files: Files, places: dict[str, dict[str, Any]]
+) -> None:
+    # No alias is kept of them (P-340): a file of 0.9.19 loads once its column is renamed.
+    for entity, old in (
+        ("circuits", "carrier_circuit_number"),
+        ("circuit_carriers", "circuit_number"),
+    ):
+        refused = files.preview(entity, f"{old}\nEXT/1\n", 422)
+        said = errors(refused)["column"]
+        assert f"'{old}' is not a column of {entity}" in said
+        assert "carrier_circuit_id" in said
+    a_side: dict[str, Any] = {"a_location_hid": places["room"]["hid"], "z_note": "carrier network"}
+    made = desk.circuit("Site-2 internet", **a_side)
+    assert "carrier_circuit_number" in errors(
+        desk.circuit("Site-2 uplink", 422, **a_side, carrier_circuit_number="EXT/1")
+    )
+    exchange = desk.vendor("Example Local Exchange")
+    carrier = {"vendor_hid": exchange["hid"], "role": "local_exchange", "circuit_number": "LEC-1"}
+    assert "circuit_number" in errors(desk.part(made, "carriers", carrier, 422))
+    for old in ("carrier_circuit_number", "carriers.circuit_number"):
+        refused = desk.get("/circuits", 422, filter=f"{old}:eq:EXT/1")
+        assert f"{old} is not a field" in errors(refused)["filter"]
 
 
 def test_the_parts_of_circuits_load_after_their_circuits_and_are_never_removed(
@@ -123,7 +149,7 @@ def test_the_parts_of_circuits_load_after_their_circuits_and_are_never_removed(
     )
     carriers = files.preview(
         "circuit_carriers",
-        "circuit,vendor,role,circuit_number\n"
+        "circuit,vendor,role,carrier_circuit_id\n"
         "EC-0007,Example Local Exchange,local_exchange,LEC-1\n"
         "Site-2 to Site-3,Example Colocation,cross_connect,\n",
     )

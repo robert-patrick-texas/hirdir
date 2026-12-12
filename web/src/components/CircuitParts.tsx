@@ -1,5 +1,5 @@
 // The parts of a circuit's page (P-145 to P-150): what it is, its two sides, where its
-// cost counts, its carriers with their numbers, its cost lines with the totals, the
+// cost counts, its carriers with the IDs they give it, its cost lines with the totals, the
 // devices it connects and its groups. Each part is changed by its own route, and each
 // change says what it did; a value the server refuses is shown under its field, with
 // the server's reason.
@@ -401,15 +401,15 @@ interface CarrierRow {
   vendorHid: string;
   vendor: string;
   role: string;
-  number: string | null;
+  circuitId: string | null;
   priority: number | null;
   notes: string | null;
   link: Carrier | null;
 }
 
 /**
- * The carriers of a circuit: the primary carrier, with the number it gives the circuit,
- * changed under Details, and the others, each a vendor in its part with its own number,
+ * The carriers of a circuit: the primary carrier, with the ID it gives the circuit,
+ * changed under Details, and the others, each a vendor in its part with its own ID,
  * added, changed and removed here (P-148).
  */
 export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[] | undefined }) {
@@ -425,7 +425,7 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
             vendorHid: circuit.carrier.hid,
             vendor: circuit.carrier.name,
             role: "Primary carrier",
-            number: circuit.carrier_circuit_number,
+            circuitId: circuit.carrier_circuit_id,
             priority: null,
             notes: null,
             link: null,
@@ -437,7 +437,7 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
       vendorHid: link.vendor_hid,
       vendor: link.vendor,
       role: choiceLabel(choices, CARRIER_ROLE_LIST, link.role),
-      number: link.circuit_number,
+      circuitId: link.carrier_circuit_id,
       priority: link.priority,
       notes: link.notes,
       link,
@@ -446,7 +446,7 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
   const sorting = useSorting(rows, {
     vendor: (row) => row.vendor,
     role: (row) => row.role,
-    number: (row) => row.number,
+    circuitId: (row) => row.circuitId,
     priority: (row) => row.priority,
     notes: (row) => row.notes,
   });
@@ -465,9 +465,9 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
     <section aria-labelledby="carriers" data-testid="carriers">
       <h2 id="carriers">Carriers</h2>
       <p className="hint">
-        The primary carrier, or the other party that provides the circuit, and the number it gives
-        it are changed under Details. The others, a local exchange carrier or the provider of a
-        cross-connect, are named here, each in its part and with the number it gives the circuit.
+        The primary carrier, or the other party that provides the circuit, and the ID it gives it
+        are changed under Details. The others, a local exchange carrier or the provider of a
+        cross-connect, are named here, each in its part and with the ID it gives the circuit.
       </p>
       <Problem error={removing.error} />
       {rows.length === 0 ? (
@@ -484,8 +484,8 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
                 <SortTh sort={sorting} column="role">
                   Part
                 </SortTh>
-                <SortTh sort={sorting} column="number">
-                  Circuit number
+                <SortTh sort={sorting} column="circuitId">
+                  Carrier circuit ID
                 </SortTh>
                 <SortTh sort={sorting} column="priority" className="number">
                   Priority
@@ -504,7 +504,7 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
                   </th>
                   <td data-testid="carrier-role">{row.role}</td>
                   <td className="mono" data-testid="carrier-number">
-                    {row.number || <Dash />}
+                    {row.circuitId || <Dash />}
                   </td>
                   <td className="number">{row.priority ?? <Dash />}</td>
                   <td>{row.notes || <Dash />}</td>
@@ -573,16 +573,16 @@ interface CarrierFormProps {
   onCancel?: () => void;
 }
 
-/** Name another carrier of a circuit, or change one: its vendor, part, number, priority, notes. */
+/** Name another carrier of a circuit, or change one: its vendor, part, ID, priority, notes. */
 function CarrierForm({ circuit, choices, link, onDone, onCancel }: CarrierFormProps) {
   const vendors = useVendorOptions();
   const [vendor, setVendor] = useState(link?.vendor_hid ?? "");
   const [role, setRole] = useState(link?.role ?? "");
-  const [number, setNumber] = useState(link?.circuit_number ?? "");
+  const [circuitId, setCircuitId] = useState(link?.carrier_circuit_id ?? "");
   const [priority, setPriority] = useState(link ? String(link.priority) : "");
   const [notes, setNotes] = useState(link?.notes ?? "");
   const action = useAction();
-  const known = ["vendor_hid", "role", "circuit_number", "priority", "notes"];
+  const known = ["vendor_hid", "role", "carrier_circuit_id", "priority", "notes"];
   const refused = fieldErrors(action.error, known).shown;
   const order = whole(priority);
   const badPriority = priority.trim() !== "" && order === null;
@@ -606,7 +606,7 @@ function CarrierForm({ circuit, choices, link, onDone, onCancel }: CarrierFormPr
       const body: Schemas["CircuitCarrierAdd"] = {
         vendor_hid: vendor,
         role,
-        circuit_number: text(number),
+        carrier_circuit_id: text(circuitId),
         notes: text(notes),
         ...(order === null ? {} : { priority: order }),
       };
@@ -619,7 +619,7 @@ function CarrierForm({ circuit, choices, link, onDone, onCancel }: CarrierFormPr
       if (!result.ok) return;
       onDone(`${result.value.vendor} is now a carrier of ${circuit.name}.`);
       setVendor("");
-      setNumber("");
+      setCircuitId("");
       setPriority("");
       setNotes("");
       return;
@@ -627,7 +627,7 @@ function CarrierForm({ circuit, choices, link, onDone, onCancel }: CarrierFormPr
     const body: Schemas["CircuitCarrierPatch"] = { row_version: link.row_version };
     if (vendor !== link.vendor_hid) body.vendor_hid = vendor;
     if (role !== link.role) body.role = role;
-    if (text(number) !== link.circuit_number) body.circuit_number = text(number);
+    if (text(circuitId) !== link.carrier_circuit_id) body.carrier_circuit_id = text(circuitId);
     if (text(notes) !== link.notes) body.notes = text(notes);
     if (order !== null && order !== link.priority) body.priority = order;
     const result = await action.run(() =>
@@ -679,15 +679,15 @@ function CarrierForm({ circuit, choices, link, onDone, onCancel }: CarrierFormPr
             ))}
           </SelectField>
           <TextField
-            label="Circuit number"
-            name="circuit_number"
-            value={number}
-            onChange={setNumber}
+            label="Carrier circuit ID"
+            name="carrier_circuit_id"
+            value={circuitId}
+            onChange={setCircuitId}
             maxLength={100}
             autoComplete="off"
             disabled={action.busy}
-            error={refused.circuit_number}
-            hint="The number this carrier gives the circuit, where it gives one."
+            error={refused.carrier_circuit_id}
+            hint="The ID this carrier gives the circuit, where it gives one."
           />
           <TextField
             label="Priority"

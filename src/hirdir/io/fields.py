@@ -2566,20 +2566,22 @@ def _either_side(db: Session, text: str) -> ColumnElement[bool]:
     return or_(a_side, z_side)
 
 
-# Every carrier of a circuit, its primary one among them, with the number each gives it.
+# Every carrier of a circuit, its primary one among them, with the ID each gives it.
 _EVERY_CARRIER: Any = union_all(
     select(
         _SELF.hid.label("circuit_hid"),
         _SELF.carrier_hid.label("vendor_hid"),
-        _SELF.carrier_circuit_number.label("circuit_number"),
+        _SELF.carrier_circuit_id,
     ).where(_SELF.carrier_hid.is_not(None)),
-    select(CircuitCarrier.circuit_hid, CircuitCarrier.vendor_hid, CircuitCarrier.circuit_number),
+    select(
+        CircuitCarrier.circuit_hid, CircuitCarrier.vendor_hid, CircuitCarrier.carrier_circuit_id
+    ),
 ).subquery("every_carrier")
 _ANY_CARRIER = _one_of(
     select(_EVERY_CARRIER.c.vendor_hid), _EVERY_CARRIER.c.circuit_hid == Circuit.hid
 )
-_FIRST_NUMBER = (
-    select(func.min(dialect.folded(_EVERY_CARRIER.c.circuit_number)))
+_FIRST_CARRIER_ID = (
+    select(func.min(dialect.folded(_EVERY_CARRIER.c.carrier_circuit_id)))
     .where(_EVERY_CARRIER.c.circuit_hid == Circuit.hid)
     .correlate(Circuit)
     .scalar_subquery()
@@ -2658,7 +2660,7 @@ CIRCUITS = Listing(
             "notes",
             "a_note",
             "z_note",
-            "carrier_circuit_number",
+            "carrier_circuit_id",
             "billing_account",
             "billing_contract",
         ),
@@ -2704,14 +2706,14 @@ CIRCUITS = Listing(
         "a_site.name": Field("text", _A_SITE.name),
         "z_site.name": Field("text", _Z_SITE.name),
         "carrier.name": Field("text", _PRIMARY_CARRIER.name),
-        # Any of its carriers, the primary one among them, and the number any gives it.
+        # Any of its carriers, the primary one among them, and the ID any gives it.
         "carriers.vendor_hid": Field("reference", _EVERY_CARRIER.c.vendor_hid, among=_ANY_CARRIER),
         "billed_by": Field("reference", _BILLED_BY.c.vendor_hid, among=_ANY_BILLER),
-        "carriers.circuit_number": Field(
+        "carriers.carrier_circuit_id": Field(
             "text",
-            _EVERY_CARRIER.c.circuit_number,
+            _EVERY_CARRIER.c.carrier_circuit_id,
             among=_ANY_CARRIER,
-            ordered_by=_FIRST_NUMBER,
+            ordered_by=_FIRST_CARRIER_ID,
         ),
         "groups.hid": Field("reference", CircuitGroup.hid, among=_CIRCUIT_GROUPS),
         "groups.name": Field(
@@ -2834,7 +2836,7 @@ CIRCUIT_CARRIERS = Listing(
         **_bookkeeping(CircuitCarrier),
         **_columns(CircuitCarrier, "reference", "circuit_hid", "vendor_hid"),
         "role": Field("choice", CircuitCarrier.role),
-        **_columns(CircuitCarrier, "text", "circuit_number", "notes"),
+        **_columns(CircuitCarrier, "text", "carrier_circuit_id", "notes"),
         "priority": Field("integer", CircuitCarrier.priority),
         "circuit.name": Field("text", _PART_CIRCUIT.name),
         "vendor.name": Field("text", _CARRIER_VENDOR.name),

@@ -4,7 +4,7 @@ import { GRID_FIELDS } from "../../lib/circuits";
 import { exportColumns } from "../../lib/transfer";
 import {
   CIRCUIT_GROUP_COLUMNS,
-  carrierNumbers,
+  carrierCircuitIds,
   circuitColumns,
   howInColumn,
   speedHint,
@@ -59,8 +59,8 @@ const circuit = {
   cost_site_path: "Americas > Central > Site-2",
   carrier: { hid: CARRIER, name: "Example Telecom" },
   carrier_hid: CARRIER,
-  carrier_circuit_number: "EXT/12345/000/EXTL",
-  carriers: [{ circuit_number: "LEC-778-0001" }, { circuit_number: null }],
+  carrier_circuit_id: "EXT/12345/000/EXTL",
+  carriers: [{ carrier_circuit_id: "LEC-778-0001" }, { carrier_circuit_id: null }],
   monthly_cost: "12450.00",
   annual_cost: "149400.00",
   owner: { hid: "o", label: "Network Engineering", is_external: false },
@@ -97,7 +97,7 @@ describe("the circuit grid", () => {
       "Type",
       "Speed",
       "Carrier",
-      "Carrier's number",
+      "Carrier circuit ID",
       "A side",
       "Z side",
       "Monthly cost",
@@ -115,9 +115,9 @@ describe("the circuit grid", () => {
     expect(fields["a_location.name"]).toEqual(["a_location.name", "a_location.name"]);
     expect(fields["z_location.name"]).toEqual(["z_location.name", "z_location.name"]);
     expect(fields["carrier.name"]).toEqual(["carrier.name", "carrier.name"]);
-    expect(fields["carriers.circuit_number"]).toEqual([
-      "carriers.circuit_number",
-      "carriers.circuit_number",
+    expect(fields["carriers.carrier_circuit_id"]).toEqual([
+      "carriers.carrier_circuit_id",
+      "carriers.carrier_circuit_id",
     ]);
     expect(fields["groups.name"]).toEqual(["groups.name", "groups.name"]);
     expect(fields["effective.down_mbps"]).toEqual(["effective.down_mbps", "effective.down_mbps"]);
@@ -185,10 +185,10 @@ describe("the circuit grid", () => {
     expect(cellHint(byId("effective.up_mbps"), circuit)).toBe("Inherited from the port");
   });
 
-  it("shows money with two places, and the numbers of every carrier", () => {
+  it("shows money with two places, and the ID every carrier gives", () => {
     expect(byId("monthly_cost").value(circuit)).toBe("12,450.00");
     expect(byId("annual_cost").value(circuit)).toBe("149,400.00");
-    expect(carrierNumbers(circuit)).toBe("EXT/12345/000/EXTL, LEC-778-0001");
+    expect(carrierCircuitIds(circuit)).toBe("EXT/12345/000/EXTL, LEC-778-0001");
     expect(byId("circuit_type").value(circuit)).toBe("Internet");
     expect(byId("groups.name").value(circuit)).toBe("Internet access");
   });
@@ -209,7 +209,7 @@ describe("the circuit grid", () => {
       "circuit_type",
       "speed",
       "carrier",
-      "carrier_circuit_number",
+      "carrier_circuit_id",
       "a_location",
       "a_note",
       "z_location",

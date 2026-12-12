@@ -394,13 +394,13 @@ describe("finding circuits", () => {
     expect(circuitsInGroup("g1")).toEqual({ field: "groups.hid", op: "eq", value: "g1" });
   });
 
-  it("by a part of the name, the enterprise ID or a carrier's number", () => {
+  it("by a part of the name, the enterprise ID or a carrier's ID", () => {
     expect(circuitSearch("  ")).toBeNull();
     expect(circuitSearch(" EC-0042 ")).toEqual({
       or: [
         { field: "name", op: "contains", value: "EC-0042" },
         { field: "enterprise_circuit_id", op: "contains", value: "EC-0042" },
-        { field: "carriers.circuit_number", op: "contains", value: "EC-0042" },
+        { field: "carriers.carrier_circuit_id", op: "contains", value: "EC-0042" },
       ],
     });
     expect(circuitLabel({ name: "Site-2 internet", enterprise_circuit_id: "EC-0042" })).toBe(

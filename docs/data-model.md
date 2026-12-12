@@ -1456,7 +1456,7 @@ network its Z side reaches a circuit group, and its devices items and device gro
 | Field | Type | Notes |
 |---|---|---|
 | `name` | text | required |
-| `enterprise_circuit_id` | text | the enterprise's own ID, assigned locally, as an asset tag is beside a serial number. Unique where given, without regard to case. Dark fiber that a business partner lets the enterprise use has one and no carrier's number |
+| `enterprise_circuit_id` | text | the enterprise's own ID, assigned locally, as an asset tag is beside a serial number. Unique where given, without regard to case. Dark fiber that a business partner lets the enterprise use has one and no carrier's ID |
 | `description`, `notes` | text | |
 | `circuit_type` | choice | a value of the `circuit_type` list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other`. Optional |
 | `port_mbps` | decimal | the speed of the physical interface, in Mbps, more than zero |
@@ -1466,7 +1466,7 @@ network its Z side reaches a circuit group, and its devices items and device gro
 | `a_note`, `z_note` | text | where a side ends: "carrier network", "cloud on-ramp", "demarc in the basement". Required for a side with no location and, on the Z side, no network; a Z side that names a network may have one too |
 | `cost_side` | choice | `a` or `z`: the side whose site the circuit's cost and support weight count at. Given to a new circuit from the setting `circuit_cost_side` |
 | `carrier_hid` | reference | the primary carrier, or the other party that provides the circuit: a vendor. Optional |
-| `carrier_circuit_number` | text | the number the primary carrier gives the circuit. Optional, and needs `carrier_hid` |
+| `carrier_circuit_id` | text | the ID the primary carrier gives the circuit, as the carrier writes it. Optional, and needs `carrier_hid`. Called `carrier_circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
 | `billing_account` | text | the billing account number |
 | `billing_contract` | text | the reference of the billing contract |
 | `a_installed_on`, `a_activated_on`, `a_disconnected_on` | date | the A side's dates: the day it was installed; the day it was activated, from which the carrier bills it; the last day it was in service. Each optional; no activation before the installation, no disconnection before the activation, or, where it has none, before the installation. Called `installed_on`, `activated_on` and `disconnected_on` before 0.9.18, and no alias of the old names is kept (P-317) |
@@ -1544,12 +1544,12 @@ The carriers of a circuit beside its primary one, any number of them (P-148).
 | `circuit_hid` | reference | not changed afterwards |
 | `vendor_hid` | reference | the carrier, a vendor |
 | `role` | choice | its part: a value of the `carrier_role` list, `local_exchange`, `cross_connect`, `last_mile`, `other` |
-| `circuit_number` | text | the number this carrier gives the circuit, where it gives one |
+| `carrier_circuit_id` | text | the ID this carrier gives the circuit, where it gives one. Called `circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
 | `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest |
 | `notes` | text | |
 
 A vendor is named once on a circuit, the primary carrier among them. A carrier's
-number is unique with that carrier, without regard to case, across every circuit and in
+ID is unique with that carrier, without regard to case, across every circuit and in
 both places, as its primary and as another, as a contract's number is with its vendor.
 A business partner that provides dark fiber is entered as a vendor too. An additional
 carrier is removed outright, with an audit event that holds what it was; one that a cost
@@ -2348,7 +2348,7 @@ thirds, is the team's own six positions.
 
 Serial number, MAC address, asset tag, name, hostname, catalog entry, parent item,
 lifecycle state, disposition, owner, location, address, the item and the group of an
-address and of a membership, contract number, enterprise circuit ID, the numbers that
+address and of a membership, contract number, enterprise circuit ID, the IDs that
 carriers give circuits, the locations of both sides of a circuit, the circuit and the
 device of a connection, the members of a circuit group, the checksum of a reference's
 content, each record of an attachment, each end-of-life date, `updated_at`, and

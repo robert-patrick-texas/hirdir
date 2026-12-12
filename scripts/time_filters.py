@@ -115,7 +115,7 @@ CIRCUIT_FIELDS = (
     "cost_site_path",
     "carrier_hid",
     "carrier",
-    "carrier_circuit_number",
+    "carrier_circuit_id",
     "carriers",
     "billing_account",
     "billing_contract",

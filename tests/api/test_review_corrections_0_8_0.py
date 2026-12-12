@@ -158,7 +158,7 @@ def test_a_disconnected_circuit_costs_nothing_today(
     assert make.get("/circuits", filter="monthly_cost:gt:0")["total"] == 0
 
 
-def test_a_file_row_finds_a_circuit_by_its_primary_carriers_number_only(
+def test_a_file_row_finds_a_circuit_by_its_primary_carriers_id_only(
     places: dict[str, Any], db: Session, make: Maker, client: TestClient
 ) -> None:
     carrier, lec = places["carrier"], places["lec"]
@@ -167,8 +167,8 @@ def test_a_file_row_finds_a_circuit_by_its_primary_carriers_number_only(
         "Hub link",
         a_location_hid=places["hub_room"]["hid"],
         carrier_hid=carrier["hid"],
-        carrier_circuit_number="EXT-1",
-        carrier_number_key="ext-1",
+        carrier_circuit_id="EXT-1",
+        carrier_circuit_id_key="ext-1",
         z_note="carrier network",
     )
     db.add(
@@ -176,8 +176,8 @@ def test_a_file_row_finds_a_circuit_by_its_primary_carriers_number_only(
             circuit_hid=circuit.hid,
             vendor_hid=lec["hid"],
             role="local_exchange",
-            circuit_number="LEC-1",
-            circuit_number_key="lec-1",
+            carrier_circuit_id="LEC-1",
+            carrier_circuit_id_key="lec-1",
             priority=1,
         )
     )
@@ -193,19 +193,19 @@ def test_a_file_row_finds_a_circuit_by_its_primary_carriers_number_only(
         assert response.status_code == 201, response.text
         return response.json()
 
-    found = preview("name,carrier,carrier_circuit_number,notes\nHub link,Example Telecom,EXT-1,x\n")
+    found = preview("name,carrier,carrier_circuit_id,notes\nHub link,Example Telecom,EXT-1,x\n")
     assert (found["job"]["updated"], found["job"]["rejected"]) == (1, 0), found["rows"][0][
         "reasons"
     ]
-    # The local exchange carrier's number, in the primary carrier's columns, finds nothing:
-    # the row would be a new circuit, and is refused for the number the other one has.
+    # The local exchange carrier's ID, in the primary carrier's columns, finds nothing:
+    # the row would be a new circuit, and is refused for the ID the other one has.
     other = preview(
-        "name,carrier,carrier_circuit_number,a_location,z_note\n"
+        "name,carrier,carrier_circuit_id,a_location,z_note\n"
         "Hub link,Northwind Exchange,LEC-1,Americas > Central > Hub > Room 1,carrier network\n"
     )
     assert (other["job"]["created"], other["job"]["rejected"]) == (0, 1)
     assert other["rows"][0]["record_hid"] is None, other["rows"][0]
-    assert [reason["field"] for reason in other["rows"][0]["reasons"]] == ["carrier_circuit_number"]
+    assert [reason["field"] for reason in other["rows"][0]["reasons"]] == ["carrier_circuit_id"]
     assert db.get(Circuit, circuit.hid) is not None
 
 

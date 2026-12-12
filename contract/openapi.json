@@ -5477,7 +5477,7 @@
         "additionalProperties": false,
         "description": "A carrier to name for a circuit. Left out, its priority puts it last.",
         "properties": {
-          "circuit_number": {
+          "carrier_circuit_id": {
             "anyOf": [
               {
                 "maxLength": 100,
@@ -5487,7 +5487,7 @@
                 "type": "null"
               }
             ],
-            "title": "Circuit Number"
+            "title": "Carrier Circuit Id"
           },
           "notes": {
             "anyOf": [
@@ -5534,13 +5534,9 @@
       },
       "CircuitCarrierOut": {
         "additionalProperties": false,
-        "description": "A carrier of a circuit beside its primary one, in its part, with its number.",
+        "description": "A carrier of a circuit beside its primary one, in its part, with the ID it gives the\ncircuit.",
         "properties": {
-          "circuit_hid": {
-            "title": "Circuit Hid",
-            "type": "string"
-          },
-          "circuit_number": {
+          "carrier_circuit_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -5549,8 +5545,12 @@
                 "type": "null"
               }
             ],
-            "description": "The number this carrier gives the circuit.",
-            "title": "Circuit Number"
+            "description": "The ID this carrier gives the circuit.",
+            "title": "Carrier Circuit Id"
+          },
+          "circuit_hid": {
+            "title": "Circuit Hid",
+            "type": "string"
           },
           "created_at": {
             "format": "date-time",
@@ -5607,7 +5607,7 @@
           "vendor_hid",
           "vendor",
           "role",
-          "circuit_number",
+          "carrier_circuit_id",
           "priority",
           "notes",
           "row_version",
@@ -5621,7 +5621,7 @@
         "additionalProperties": false,
         "description": "Fields of a carrier of a circuit to change, and the version they were read at.",
         "properties": {
-          "circuit_number": {
+          "carrier_circuit_id": {
             "anyOf": [
               {
                 "maxLength": 100,
@@ -5631,7 +5631,7 @@
                 "type": "null"
               }
             ],
-            "title": "Circuit Number"
+            "title": "Carrier Circuit Id"
           },
           "notes": {
             "anyOf": [
@@ -6480,7 +6480,7 @@
             ],
             "title": "Billing Contract"
           },
-          "carrier_circuit_number": {
+          "carrier_circuit_id": {
             "anyOf": [
               {
                 "maxLength": 100,
@@ -6490,7 +6490,7 @@
                 "type": "null"
               }
             ],
-            "title": "Carrier Circuit Number"
+            "title": "Carrier Circuit Id"
           },
           "carrier_hid": {
             "anyOf": [
@@ -7688,7 +7688,7 @@
             ],
             "description": "The primary carrier."
           },
-          "carrier_circuit_number": {
+          "carrier_circuit_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -7697,7 +7697,7 @@
                 "type": "null"
               }
             ],
-            "title": "Carrier Circuit Number"
+            "title": "Carrier Circuit Id"
           },
           "carrier_hid": {
             "anyOf": [
@@ -8174,7 +8174,7 @@
           "cost_site_path",
           "carrier_hid",
           "carrier",
-          "carrier_circuit_number",
+          "carrier_circuit_id",
           "billing_account",
           "billing_contract",
           "a_installed_on",
@@ -8296,7 +8296,7 @@
             ],
             "title": "Billing Contract"
           },
-          "carrier_circuit_number": {
+          "carrier_circuit_id": {
             "anyOf": [
               {
                 "maxLength": 100,
@@ -8306,7 +8306,7 @@
                 "type": "null"
               }
             ],
-            "title": "Carrier Circuit Number"
+            "title": "Carrier Circuit Id"
           },
           "carrier_hid": {
             "anyOf": [

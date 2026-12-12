@@ -81,14 +81,15 @@ class CircuitSide(Model):
 
 
 class CircuitCarrierOut(Model):
-    """A carrier of a circuit beside its primary one, in its part, with its number."""
+    """A carrier of a circuit beside its primary one, in its part, with the ID it gives the
+    circuit."""
 
     hid: str
     circuit_hid: str
     vendor_hid: str
     vendor: str = Field(description="The name of the vendor.")
     role: str = Field(description="Its part: a value of the carrier_role list.")
-    circuit_number: str | None = Field(description="The number this carrier gives the circuit.")
+    carrier_circuit_id: str | None = Field(description="The ID this carrier gives the circuit.")
     priority: int = Field(description="The order in which they are listed, from 1.")
     notes: str | None
     row_version: int
@@ -101,7 +102,7 @@ class CircuitCarrierAdd(Model):
 
     vendor_hid: Hid
     role: ChoiceValue
-    circuit_number: ShortText | None = None
+    carrier_circuit_id: ShortText | None = None
     priority: int | None = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
 
@@ -112,7 +113,7 @@ class CircuitCarrierPatch(Model):
     row_version: int
     vendor_hid: Hid | None = None
     role: ChoiceValue | None = None
-    circuit_number: ShortText | None = None
+    carrier_circuit_id: ShortText | None = None
     priority: int | None = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
 
@@ -291,7 +292,7 @@ class CircuitOut(Model):
     cost_site_path: str | None
     carrier_hid: str | None
     carrier: VendorRef | None = Field(description="The primary carrier.")
-    carrier_circuit_number: str | None
+    carrier_circuit_id: str | None
     billing_account: str | None
     billing_contract: str | None
     a_installed_on: date | None = Field(description="The day the A side was installed.")
@@ -366,7 +367,7 @@ class CircuitCreate(Model):
     z_note: Name | None = None
     cost_side: Side | None = None
     carrier_hid: Hid | None = None
-    carrier_circuit_number: ShortText | None = None
+    carrier_circuit_id: ShortText | None = None
     billing_account: ShortText | None = None
     billing_contract: Name | None = None
     a_installed_on: date | None = None
@@ -401,7 +402,7 @@ class CircuitPatch(Model):
     z_note: Name | None = None
     cost_side: Side | None = None
     carrier_hid: Hid | None = None
-    carrier_circuit_number: ShortText | None = None
+    carrier_circuit_id: ShortText | None = None
     billing_account: ShortText | None = None
     billing_contract: Name | None = None
     a_installed_on: date | None = None

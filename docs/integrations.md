@@ -149,7 +149,7 @@ A circuit has the same block of fields in all three projects, under hirdir's nam
 | `interface` | the port where the circuit lands (P-330) |
 
 What each project changes:
-- **hirdir.** `carrier_circuit_number` becomes `carrier_circuit_id`, and so does the
+- **hirdir.** `carrier_circuit_number` became `carrier_circuit_id`, and so did the
   other carriers' `circuit_number` (P-340). It is an ID, not a number to count with.
   `enterprise_circuit_id` stays a single value for the whole circuit, as the owner
   confirmed on 2026-11-26.

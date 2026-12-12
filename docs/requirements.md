@@ -479,7 +479,7 @@ records; its owner is an owner; its devices are items and device groups.
 
 - **R15.1** A circuit has a name, a description and notes, and MAY have the
   enterprise's own circuit ID, unique where it is given, also where no carrier gives
-  the circuit a number, as for dark fiber a business partner provides (D-158, P-145).
+  the circuit an ID, as for dark fiber a business partner provides (D-158, P-145).
 - **R15.2** A circuit has an A side and a Z side, each a location, or, for an end that
   is not one of the enterprise's places such as the carrier's network, no location and
   a note of where it ends; at least one side is a location (P-147). The Z side MAY
@@ -491,7 +491,7 @@ records; its owner is an owner; its devices are items and device groups.
 - **R15.4** A circuit has a primary carrier, or the other party that provides it, and
   MAY have any number of other carriers, each with its part, such as a local exchange
   carrier or the provider of a cross-connect in a co-location, and each carrier MAY give
-  it a number (P-148).
+  it an ID (P-148, P-340).
 - **R15.5** The account team and the support desk of a carrier are contact records
   named once on the carrier, and each of its circuits has them, with their source,
   unless it names its own. The site contacts of each side follow from its location, as

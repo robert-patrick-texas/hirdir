@@ -2939,7 +2939,7 @@ put_setting() {
 # places, and the settings that weigh what has none and say where a new circuit counts.
 # The first circuit is between the room and the hall of the draft site, from before,
 # with the item with every value on its A side and the cluster on its Z side; the local
-# exchange is its second carrier, with a number of its own; it has four cost lines with
+# exchange is its second carrier, with an ID of its own; it has four cost lines with
 # dates, a rate that ended and a credit that ends, and a site contact of its own for its
 # Z side. The second has its far end in the carrier's network, with a note and two
 # rates below its port's, and names an account manager of its own in place of the
@@ -2962,6 +2962,10 @@ witness_circuits() {
     # took are refused (P-317, P-320).
     local installed=installed_on activated=activated_on
     if previous_at 0019; then installed=a_installed_on activated=a_activated_on; fi
+    # From 0.9.20 the ID a carrier gives a circuit has one name, the primary carrier's
+    # and another's, and the two that 0.9.19 took are refused (P-340).
+    local primary_id=carrier_circuit_number other_id=circuit_number
+    if previous_at 0021; then primary_id=carrier_circuit_id other_id=carrier_circuit_id; fi
 
     witness_circuited=yes
     api GET '/regions?limit=1000'
@@ -3004,10 +3008,10 @@ witness_circuits() {
     # Between two locations from before, with a second carrier, cost lines with dates,
     # a rate that ended and a credit that ends, a device on each side, and a site
     # contact of its own for the Z side.
-    api POST /circuits "{\"name\": \"Upgrade Witness Link\", \"enterprise_circuit_id\": \"UW-EC-0001\", \"description\": \"Between the room and the hall\", \"circuit_type\": \"point_to_point\", \"port_mbps\": \"1000\", \"a_location_hid\": \"$witness_room\", \"a_note\": \"demarc in the basement\", \"z_location_hid\": \"$hall\", \"carrier_hid\": \"$telecom\", \"carrier_circuit_number\": \"UWT/0001/000/UWTL\", \"billing_account\": \"UW-BA-0001\", \"billing_contract\": \"UW-MSA-0001\", \"$installed\": \"$(day_from_today -400)\", \"$activated\": \"$(day_from_today -390)\", \"support_weight\": \"0.75\", \"owner_hid\": \"$witness_owner\", \"notes\": \"Made with the release before\", \"tags\": [\"upgrade-witness\"]}"
+    api POST /circuits "{\"name\": \"Upgrade Witness Link\", \"enterprise_circuit_id\": \"UW-EC-0001\", \"description\": \"Between the room and the hall\", \"circuit_type\": \"point_to_point\", \"port_mbps\": \"1000\", \"a_location_hid\": \"$witness_room\", \"a_note\": \"demarc in the basement\", \"z_location_hid\": \"$hall\", \"carrier_hid\": \"$telecom\", \"$primary_id\": \"UWT/0001/000/UWTL\", \"billing_account\": \"UW-BA-0001\", \"billing_contract\": \"UW-MSA-0001\", \"$installed\": \"$(day_from_today -400)\", \"$activated\": \"$(day_from_today -390)\", \"support_weight\": \"0.75\", \"owner_hid\": \"$witness_owner\", \"notes\": \"Made with the release before\", \"tags\": [\"upgrade-witness\"]}"
     made=$status
     link=$(json_field hid)
-    api POST "/circuits/$link/carriers" "{\"vendor_hid\": \"$exchange\", \"role\": \"local_exchange\", \"circuit_number\": \"UWX-0001\", \"notes\": \"Hands it over at the hall\"}"
+    api POST "/circuits/$link/carriers" "{\"vendor_hid\": \"$exchange\", \"role\": \"local_exchange\", \"$other_id\": \"UWX-0001\", \"notes\": \"Hands it over at the hall\"}"
     made="$made $status"
     for entry in "\"description\": \"Port, first rate\", \"monthly_cost\": \"900.00\", \"starts_on\": \"$(day_from_today -390)\", \"ends_on\": \"$(day_from_today -191)\"" \
         "\"description\": \"Port\", \"monthly_cost\": \"800.00\", \"starts_on\": \"$(day_from_today -190)\"" \
@@ -3022,13 +3026,13 @@ witness_circuits() {
     made="$made $status"
     undo+=("circuits/$link/contacts/$(json_field hid)")
     api GET "/circuits/$link"
-    expect "pkg a circuit between the room and the hall of the draft site, from before, counted at its A side, the site of the room: the local exchange is its second carrier, with a number of its own; of its four cost lines the first rate has ended and the credit has not, so it costs 900.00 a month and 10800.00 a year; the item with every value is on its A side and the cluster on its Z side; it has the carrier's account manager and support desk, and for its Z side a technical contact of its own in place of the region's" \
-        "$made $(json '[d["cost_side"], d["cost_site_path"], d["speed"], [[c["vendor"], c["role"], c["circuit_number"]] for c in d["carriers"]], [[c["description"], c["in_date"]] for c in d["costs"]], d["monthly_cost"], d["annual_cost"], sorted(x["side"] for x in d["devices"]), [d["effective"][k]["source"] for k in ("account_managers", "support_contacts")], [[e["role"], e["source"], [c["contact"]["name"] for c in e["value"]]] for e in d["effective"]["site_contacts"]["z"]]]')" \
+    expect "pkg a circuit between the room and the hall of the draft site, from before, counted at its A side, the site of the room: the local exchange is its second carrier, with an ID of its own; of its four cost lines the first rate has ended and the credit has not, so it costs 900.00 a month and 10800.00 a year; the item with every value is on its A side and the cluster on its Z side; it has the carrier's account manager and support desk, and for its Z side a technical contact of its own in place of the region's" \
+        "$made $(json '[d["cost_side"], d["cost_site_path"], d["speed"], [[c["vendor"], c["role"], c["'"$other_id"'"]] for c in d["carriers"]], [[c["description"], c["in_date"]] for c in d["costs"]], d["monthly_cost"], d["annual_cost"], sorted(x["side"] for x in d["devices"]), [d["effective"][k]["source"] for k in ("account_managers", "support_contacts")], [[e["role"], e["source"], [c["contact"]["name"] for c in e["value"]]] for e in d["effective"]["site_contacts"]["z"]]]')" \
         '201 201 201 201 201 201 201 201 ["a", "Upgrade Land > North > Upgrade Site", "1G", [["Upgrade Witness Exchange", "local_exchange", "UWX-0001"]], [["Local loop", true], ["Port", true], ["Port, first rate", false], ["Promotional credit", true]], "900.00", "10800.00", ["a", "z"], ["vendor", "vendor"], [["technical", "own", ["Upgrade Sam"]]]]'
 
     # Its far end in the carrier's network, with a note, and rates below its port's; it
     # names an account manager of its own in place of the carrier's.
-    api POST /circuits "{\"name\": \"Upgrade Witness Internet\", \"enterprise_circuit_id\": \"UW-EC-0002\", \"circuit_type\": \"internet\", \"port_mbps\": \"1000\", \"down_mbps\": \"500\", \"up_mbps\": \"50\", \"a_location_hid\": \"$building\", \"z_note\": \"carrier network\", \"carrier_hid\": \"$telecom\", \"carrier_circuit_number\": \"UWT/0002/000/UWTL\", \"$activated\": \"$(day_from_today -100)\"}"
+    api POST /circuits "{\"name\": \"Upgrade Witness Internet\", \"enterprise_circuit_id\": \"UW-EC-0002\", \"circuit_type\": \"internet\", \"port_mbps\": \"1000\", \"down_mbps\": \"500\", \"up_mbps\": \"50\", \"a_location_hid\": \"$building\", \"z_note\": \"carrier network\", \"carrier_hid\": \"$telecom\", \"$primary_id\": \"UWT/0002/000/UWTL\", \"$activated\": \"$(day_from_today -100)\"}"
     made=$status
     internet=$(json_field hid)
     api POST "/circuits/$internet/costs" '{"description": "Port", "monthly_cost": "500.00"}'
@@ -3041,7 +3045,7 @@ witness_circuits() {
         "$made $(json '[d["z_side"], d["z_note"], d["speed"], [d["effective"][k]["value"] for k in ("down_mbps", "up_mbps")], [[d["effective"][k]["source"], [c["contact"]["name"] for c in d["effective"][k]["value"]]] for k in ("account_managers", "support_contacts")], d["monthly_cost"]]')" \
         '201 201 201 [null, "carrier network", "1G / 500M / 50M", ["500.00", "50.00"], [["own", ["Upgrade Sam"]], ["vendor", ["Upgrade Witness Repair Desk"]]], "500.00"]'
 
-    # A dark fiber that a business partner lends, with no number of the carrier's,
+    # A dark fiber that a business partner lends, with no ID of the carrier's,
     # switched to count at its Z side, the draft site of the hall.
     api POST /circuits "{\"name\": \"Upgrade Witness Dark Fiber\", \"enterprise_circuit_id\": \"UW-EC-0003\", \"circuit_type\": \"dark_fiber\", \"port_mbps\": \"10000\", \"a_location_hid\": \"$building\", \"z_location_hid\": \"$hall\", \"carrier_hid\": \"$partner\", \"production\": false, \"notes\": \"Lit for failover tests only\"}"
     made="$status $(json_field cost_side)"
@@ -3049,7 +3053,7 @@ witness_circuits() {
     api POST "/circuits/$dark/costs" "{\"description\": \"Fiber lease\", \"monthly_cost\": \"300.00\", \"starts_on\": \"$(day_from_today -30)\"}"
     made="$made $status $(said_of "$dark" circuits '"cost_side": "z"')"
     api GET "/circuits/$dark"
-    made="$made $(json '[d["cost_side"], d["cost_site_path"], d["speed"], d["production"], d["carrier_circuit_number"]]')"
+    made="$made $(json '[d["cost_side"], d["cost_site_path"], d["speed"], d["production"], d["'"$primary_id"'"]]')"
 
     # A group of two of them.
     api POST /circuit-groups "{\"name\": \"Upgrade Witness Links\", \"description\": \"The circuits between the places\", \"owner_hid\": \"$witness_owner\", \"tags\": [\"upgrade-witness\"]}"
@@ -3058,7 +3062,7 @@ witness_circuits() {
     api POST "/circuit-groups/$group/members" "{\"circuit_hids\": [\"$link\", \"$dark\"]}"
     made="$made $status"
     api GET "/circuit-groups/$group"
-    expect "pkg a dark fiber that a business partner lends, with no number of the carrier's and not for production, switched to count at its Z side, the draft site of the hall; and a circuit group of it and the first, which counts both as in service and costs 1200.00 a month" \
+    expect "pkg a dark fiber that a business partner lends, with no ID of the carrier's and not for production, switched to count at its Z side, the draft site of the hall; and a circuit group of it and the first, which counts both as in service and costs 1200.00 a month" \
         "$made $(json '[d["circuits"], d["in_service"], d["monthly_cost"], d["annual_cost"]]')" \
         '201 a 201 200 ["z", "Upgrade Land > North > Upgrade New Site", "10G", false, null] 201 201 [2, 2, "1200.00", "14400.00"]'
 

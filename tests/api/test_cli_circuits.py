@@ -37,12 +37,12 @@ def wired(desk: Desk) -> dict[str, Any]:
         a_location_hid=places["room"]["hid"],
         z_location_hid=places["annex"]["hid"],
         carrier_hid=telecom["hid"],
-        carrier_circuit_number="EXT/12345",
+        carrier_circuit_id="EXT/12345",
     )
     desk.part(
         made,
         "carriers",
-        {"vendor_hid": exchange["hid"], "role": "local_exchange", "circuit_number": "LEC-1"},
+        {"vendor_hid": exchange["hid"], "role": "local_exchange", "carrier_circuit_id": "LEC-1"},
     )
     desk.part(made, "costs", {"description": "Port", "monthly_cost": "850"})
     desk.part(

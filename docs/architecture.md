@@ -1322,7 +1322,7 @@ brought as well, in `witness_circuits`:
 - three circuits, one of each shape: both sides at locations from before with a router
   from before at its A side, a far end in the carrier's network with its note, and one
   switched to count at its Z side;
-- three carriers, one of them another carrier of a circuit with a number of its own,
+- three carriers, one of them another carrier of a circuit with an ID of its own,
   and cost lines among which a rate that has ended and a credit;
 - an item and a device group connected as devices;
 - the account manager and the support desk of a carrier, named once on it, a contact
