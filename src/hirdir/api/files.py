@@ -14,7 +14,7 @@ from hirdir.api.idempotent import IdempotentRoute, limited_body, refused
 from hirdir.api.lists import DEFAULT_LIMIT, Limit, Offset, sort_of
 from hirdir.api.schemas import Page, Problem
 from hirdir.domain.errors import Invalid
-from hirdir.io import background, exports, imports, made, tables, users_file
+from hirdir.io import background, bundle, exports, imports, made, tables, users_file
 
 imports_ = APIRouter(prefix="/imports", tags=["Files"], route_class=IdempotentRoute)
 exports_ = APIRouter(prefix="/exports", tags=["Files"])
@@ -346,6 +346,57 @@ def export_all(
         media_type=ZIP,
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+# --- what is shared with other tools (P-346, P-352) -----------------------------------
+
+Audience = Annotated[
+    str | None,
+    Query(
+        description="The external system the bundle is for, one that records are registered "
+        "with, by its HID, its name or its short name. Left out: a bundle for everybody."
+    ),
+]
+
+
+@exports_.get(
+    "/netops",
+    response_class=StreamingResponse,
+    responses={
+        200: {"description": "The bundle, as an attachment.", "content": {bundle.MEDIA_TYPE: {}}}
+    },
+)
+def export_bundle(
+    _: Viewer, request: Request, db: Db, audience: Audience = None
+) -> StreamingResponse:
+    """Write what hirdir shares with other tools as a bundle, in the format the projects
+    share (P-346): the devices, with their groups, circuits, places, operators and carrier
+    networks, and a tombstone for each record that has ended. For one system it holds what
+    is registered with it, and what that is tied to. It is read as of one moment, and is
+    always a full one. It holds no contact, contract or cost. Not audited."""
+    system = None if audience is None else bundle.audience(db, audience)
+    name = bundle.file_name(db, system)
+    pieces = bundle.stream(request.app.state.sessions, None if system is None else system.hid)
+    # What is shared is chosen before the answer begins, so that a failure is answered as
+    # any other and not half-way through a file.
+    first = next(pieces)
+    return StreamingResponse(
+        chain([first], pieces),
+        media_type=bundle.MEDIA_TYPE,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@exports_.get("/netops/left-out")
+def left_out_of_the_bundle(
+    _: Viewer, request: Request, db: Db, audience: Audience = None
+) -> r.LeftOutList:
+    """List what the bundle leaves out, and why, since the format has no place for it: a
+    site with no code, and for one system a record that is registered with it and is no
+    device, such as a part, a member of a stack or a draft (P-352)."""
+    system = None if audience is None else bundle.audience(db, audience)
+    found = bundle.left_out(request.app.state.sessions, None if system is None else system.hid)
+    return r.LeftOutList(items=[r.LeftOut.model_validate(one) for one in found])
 
 
 @users_file_.post(

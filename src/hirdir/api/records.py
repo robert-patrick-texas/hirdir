@@ -4982,6 +4982,24 @@ class ExportRequest(Model):
     )
 
 
+class LeftOut(Model):
+    """A record that the bundle for other tools leaves out, and why (P-352)."""
+
+    entity: EntityName = Field(
+        description="What it is, by the name an export knows it by: `sites`, `items` or "
+        "`device_groups`."
+    )
+    hid: str
+    label: str = Field(description="What it is called for people.")
+    reason: str = Field(description="Why it is not in the bundle, for a person to read.")
+
+
+class LeftOutList(Model):
+    """What a bundle leaves out that the format has no place to say (P-352)."""
+
+    items: list[LeftOut]
+
+
 class ExportTable(Model):
     """One table that a file is taken for, as the Import page lists it (P-286)."""
 

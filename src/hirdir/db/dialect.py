@@ -245,6 +245,22 @@ def _place_let_go(session: Session) -> None:
         session.info.pop(_HOLDS, None)
 
 
+def read_as_one(db: Session) -> None:
+    """Have every statement of a session read the database as it was at the first of them,
+    until the session is given back: what a bundle is read with, so that each reference
+    in it resolves whatever is changed while it is read (P-352).
+
+    It comes first on a session that has read nothing. Python opens no transaction of
+    SQLite's for a statement that only reads, so each would read as of its own moment:
+    the transaction is begun here. It holds up no writer. PostgreSQL has a transaction
+    read so at its level of repeatable reads.
+    """
+    if db.get_bind().dialect.name == "sqlite":
+        db.connection().exec_driver_sql("BEGIN")
+    else:
+        db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+
+
 def stored_last(db: Any, model: Any) -> ColumnElement[Any]:
     """Return what sorts the rows of a table that is only ever added to by when each was
     stored, the last one greatest (P-277).

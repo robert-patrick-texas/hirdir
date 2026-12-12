@@ -14,10 +14,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import update
+from sqlalchemy.orm import Session
 from typer.testing import CliRunner, Result
 
 from hirdir.cli import client as cli_client
 from hirdir.cli.main import app
+from hirdir.db.models import ExternalSystem, Registration
 from hirdir.io.entities import LOAD_ORDER
 from tests.api.inventory import Maker
 
@@ -163,6 +166,65 @@ def test_export_all_refuses_what_it_would_not_do(
     assert "the zip is always every table whole" in refused.stderr
     assert (given[0] if given[0].startswith("--") else "a table") in refused.stderr
     assert not target.exists()
+
+
+def test_the_bundle_for_other_tools_is_written_with_what_it_leaves_out(
+    run, make: Maker, db: Session, tmp_path: Path
+) -> None:
+    room = make.location("Room 1", make.site("Site-9", make.region("East")))
+    switch = make.item(name="sw-1", location_hid=room["hid"])
+    make.item(name="sw-2")
+    vakr = make.post("/external-systems", {"name": "vakr (lab)"})["hid"]
+    values = {"integration": "registered", "short_name": "vakr"}
+    db.execute(update(ExternalSystem).where(ExternalSystem.hid == vakr).values(**values))
+    db.add(Registration(system_hid=vakr, item_hid=switch["hid"]))
+    db.commit()
+
+    written = run("export", "--format", "netops")
+    whole = json.loads(written.stdout)
+    assert (whole["contract"], "audience" in whole) == ("netops/exchange/1", False)
+    assert {one["name"] for one in whole["devices"]} == {"sw-1", "sw-2"}
+    assert written.stderr == "left out: site Site-9: it has no code\n"
+
+    target = tmp_path / "vakr.json"
+    arguments = ("export", "--format", "netops", "--audience", "vakr (lab)")
+    written = run(*arguments, "--output", str(target))
+    mine = json.loads(target.read_text(encoding="utf-8"))
+    assert (mine["audience"], [one["name"] for one in mine["devices"]]) == ("vakr", ["sw-1"])
+    assert written.stdout == ""
+    assert written.stderr.splitlines() == [
+        f"wrote {target}",
+        "left out: site Site-9: it has no code",
+    ]
+    refused = run("export", "--format", "netops", "--audience", "nobody", expect=4)
+    assert "audience: there is no external system nobody" in refused.stderr
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        ("items",),
+        ("--all",),
+        ("--filter", "name:eq:x"),
+        ("--sort", "name"),
+        ("--columns", "name"),
+        ("--own-values",),
+        ("--include-sources",),
+        ("--place-codes",),
+        ("--include-archived",),
+        ("--include-drafts",),
+    ],
+)
+def test_the_bundle_takes_nothing_that_would_change_a_table(run, given: tuple[str, ...]) -> None:
+    refused = run("export", "--format", "netops", *given, expect=2)
+    assert "a bundle is always all that is shared" in refused.stderr
+    assert (given[0] if given[0].startswith("--") else "a table") in refused.stderr
+
+
+def test_an_audience_is_a_bundles(run) -> None:
+    for given in (("items",), ("--all",)):
+        refused = run("export", *given, "--audience", "vakr", expect=2)
+        assert "--audience goes with --format netops" in refused.stderr
 
 
 def test_an_item_is_shown_by_whatever_it_is_known_by(run, make: Maker, switches: list) -> None:
