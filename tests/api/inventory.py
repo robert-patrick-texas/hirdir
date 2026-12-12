@@ -48,6 +48,7 @@ def previewed(
         "job": job,
         "rows": response.json()["items"],
         "not_reported_first": job["not_reported_first"],
+        "unmatched_first": job["unmatched_first"],
     }
 
 

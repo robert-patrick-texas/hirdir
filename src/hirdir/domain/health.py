@@ -9,7 +9,7 @@ Health is what the three say together. It is worked out here each time it is ask
 for, and stored nowhere, so it is right the moment any of the three changes.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -160,6 +160,32 @@ def moment(value: Any, field: str, zone: str) -> datetime:
     if not EARLIEST <= at <= clock.now() + AHEAD:
         raise refusal
     return at
+
+
+def without_older(
+    fields: Mapping[str, Any], record: Any, zone: str
+) -> tuple[dict[str, Any], list[str]]:
+    """Return the fields of a row that a tool reports without each reading that is older
+    than the one on record, and a note for each that says something else than the record
+    does: an older reading takes the place of no newer one (P-350)."""
+    left, notes = dict(fields), []
+    for name, seen in records.READINGS.items():
+        at, held = fields.get(name), getattr(record, name, None)
+        if at is None or held is None or moment(at, name, zone) >= held:
+            continue
+        del left[name]
+        given = {one: left.pop(one) for one in seen if one in left}
+        if any(_said(value) != _said(getattr(record, one, None)) for one, value in given.items()):
+            notes.append(
+                f"its {name} is earlier than the moment on record, and what was seen then is "
+                "passed over"
+            )
+    return left, notes
+
+
+def _said(value: Any) -> Any:
+    """Return what a field of a reading says, as it is compared: a text without case."""
+    return records.key(value) if isinstance(value, str) else value
 
 
 def observation(

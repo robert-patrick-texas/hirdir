@@ -47,12 +47,13 @@ export const COMPLETE_HINT =
   "Every item registered with the system that the file does not name is marked as not reported, to be looked at. Nothing is retired, moved or unregistered: the next file that names it makes it registered again.";
 
 /** Why a complete import marks nothing, as the job says in `not_reported_held`. */
-export type NotReportedHeld = "rejected" | "skipped" | "stale" | null;
+export type NotReportedHeld = "rejected" | "skipped" | "stale" | "none_found" | null;
 
 const HELD_WORDS: Readonly<Record<string, string>> = {
   rejected: "a row was rejected",
   skipped: "the rows that were rejected were left out",
   stale: "a row was left out, its record having changed since the preview",
+  none_found: "no row finds a record here",
 };
 
 /**

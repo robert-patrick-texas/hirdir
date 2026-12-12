@@ -46,7 +46,7 @@ from hirdir.domain import (
     tags,
 )
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 
 REGION, SITE, LOCATION = "region", "site", "location"
 Level = Literal["region", "site", "location"]
@@ -524,7 +524,7 @@ def the_place(db: Session, text: str, field_: str, level: str | None = None) -> 
     place = find_place(db, text)
     what = level or "region, site or location"
     if place is None or (level is not None and place.level != level):
-        raise Invalid(f"there is no such {what}", {field_: f"there is no {what} {text}"})
+        raise NoSuchRecord(f"there is no such {what}", {field_: f"there is no {what} {text}"})
     return place
 
 

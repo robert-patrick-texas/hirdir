@@ -57,7 +57,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 from hirdir.domain.inheritance import NOTHING, Effective
 
 RECORD_TYPE = "contract"
@@ -409,7 +409,7 @@ def the_agreement(db: Session, text: str, field: str) -> Agreement:
     """Return the agreement text names, or refuse a name that there is not."""
     found = find_agreement(db, text)
     if found is None:
-        raise Invalid("there is no such agreement", {field: f"there is no agreement {text}"})
+        raise NoSuchRecord("there is no such agreement", {field: f"there is no agreement {text}"})
     return found
 
 
@@ -938,7 +938,7 @@ def the_one(db: Session, text: str, field: str, vendor_hid: str | None = None) -
             return found
     found_ = named(db, text, vendor_hid)
     if not found_:
-        raise Invalid("there is no such contract", {field: f"there is no contract {text}"})
+        raise NoSuchRecord("there is no such contract", {field: f"there is no contract {text}"})
     if len(found_) > 1:
         raise Invalid(
             f"more than one contract has the number {text}",

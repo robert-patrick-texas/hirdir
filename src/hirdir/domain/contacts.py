@@ -37,7 +37,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, choices, contracts, geography, records, settings, tags
 from hirdir.domain import operators as label_rules
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 
 RECORD_TYPE = "contact"
 ASSIGNMENT_TYPE = "contact_assignment"
@@ -121,7 +121,7 @@ def the_one(db: Session, text: str, field: str) -> Contact:
     """Return the one contact known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise Invalid("there is no such contact", {field: f"there is no contact {text}"})
+        raise NoSuchRecord("there is no such contact", {field: f"there is no contact {text}"})
     if len(found) > 1:
         raise Invalid(
             f"more than one contact answers to {text}",

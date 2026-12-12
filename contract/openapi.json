@@ -12964,6 +12964,14 @@
             "title": "Registrations",
             "type": "array"
           },
+          "review": {
+            "description": "Why a person should look at it (P-350). Empty where there is nothing, and for a retired group.",
+            "items": {
+              "$ref": "#/components/schemas/GroupReviewReason"
+            },
+            "title": "Review",
+            "type": "array"
+          },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
@@ -13055,6 +13063,7 @@
           "member_count",
           "made_of_item_hid",
           "hosted_count",
+          "review",
           "next_position",
           "addresses",
           "registrations",
@@ -15888,6 +15897,35 @@
         "title": "GroupRegistrationRef",
         "type": "object"
       },
+      "GroupReviewReason": {
+        "additionalProperties": false,
+        "description": "One reason a person should look at a device group (P-350). A mark: it refuses\nnothing.",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAbout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The system the reason is about."
+          },
+          "reason": {
+            "const": "not_reported",
+            "description": "`not_reported`: a system the group is registered with reports it no more.",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "about"
+        ],
+        "title": "GroupReviewReason",
+        "type": "object"
+      },
       "GroupsBeneath": {
         "additionalProperties": false,
         "description": "The groups nested in a group that have the operator from it, at most 20 named.",
@@ -16302,7 +16340,7 @@
                 "type": "null"
               }
             ],
-            "description": "With a system: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole.",
+            "description": "With a system: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole.",
             "title": "Complete"
           },
           "created": {
@@ -16389,12 +16427,12 @@
             "type": "string"
           },
           "not_reported": {
-            "description": "How many items that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale.",
+            "description": "How many items, or device groups, that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale, or no row found a record.",
             "title": "Not Reported",
             "type": "integer"
           },
           "not_reported_first": {
-            "description": "Of a `complete` import that is not applied yet: the first ten items it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise.",
+            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/RecordLabel"
             },
@@ -16407,7 +16445,8 @@
                 "enum": [
                   "rejected",
                   "skipped",
-                  "stale"
+                  "stale",
+                  "none_found"
                 ],
                 "type": "string"
               },
@@ -16415,7 +16454,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview. Null where nothing holds it.",
+            "description": "Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name (P-350). Null where nothing holds it.",
             "title": "Not Reported Held"
           },
           "rejected": {
@@ -16495,13 +16534,26 @@
                 "type": "null"
               }
             ],
-            "description": "An import of items: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248).",
+            "description": "An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248).",
             "title": "System Hid"
           },
           "unchanged": {
             "description": "Rows that find their record as the row has it.",
             "title": "Unchanged",
             "type": "integer"
+          },
+          "unmatched": {
+            "description": "Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks (P-334).",
+            "title": "Unmatched",
+            "type": "integer"
+          },
+          "unmatched_first": {
+            "description": "The first ten of those, in the order of the file, each with what it named: before the apply and after it. Empty where every row found its record.",
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRow"
+            },
+            "title": "Unmatched First",
+            "type": "array"
           },
           "updated": {
             "description": "Rows that change a record, as the preview found.",
@@ -16522,6 +16574,8 @@
           "created",
           "updated",
           "unchanged",
+          "unmatched",
+          "unmatched_first",
           "rejected",
           "rows_done",
           "applied",
@@ -16552,7 +16606,7 @@
             "$ref": "#/components/schemas/ImportJobOut"
           },
           "not_reported_first": {
-            "description": "Of a `complete` import that is not applied yet: the first ten items it would mark `not_reported`, by label (P-248). Empty otherwise.",
+            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/RecordLabel"
             },
@@ -16566,12 +16620,21 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "unmatched_first": {
+            "description": "The first ten rows that found no record, as the job has them (P-334).",
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedRow"
+            },
+            "title": "Unmatched First",
+            "type": "array"
           }
         },
         "required": [
           "job",
           "rows",
-          "not_reported_first"
+          "not_reported_first",
+          "unmatched_first"
         ],
         "title": "ImportPreview",
         "type": "object"
@@ -16587,6 +16650,7 @@
                   "create",
                   "update",
                   "unchanged",
+                  "unmatched",
                   "stale",
                   "rejected"
                 ],
@@ -16632,6 +16696,7 @@
               "create",
               "update",
               "unchanged",
+              "unmatched",
               "rejected"
             ],
             "title": "Outcome",
@@ -34405,6 +34470,28 @@
         "title": "UnlistedAddress",
         "type": "object"
       },
+      "UnmatchedRow": {
+        "additionalProperties": false,
+        "description": "A row of a file in the mode `update` that found no record (P-334).",
+        "properties": {
+          "key": {
+            "description": "What the row named: a name, a host name, an ID.",
+            "title": "Key",
+            "type": "string"
+          },
+          "row": {
+            "description": "Its number in the file, from 1.",
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "row",
+          "key"
+        ],
+        "title": "UnmatchedRow",
+        "type": "object"
+      },
       "UserBrief": {
         "additionalProperties": false,
         "description": "The user a contact is: who it signs in as. A retired account is shown still,\nmarked so, and is no user for `is_user` and `scope` (P-296).",
@@ -44541,7 +44628,7 @@
             }
           },
           {
-            "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
+            "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
             "in": "query",
             "name": "sort",
             "required": false,
@@ -44557,7 +44644,7 @@
                   "type": "null"
                 }
               ],
-              "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
+              "description": "What to sort by: `created_at`, `file_name`, `entity`, `mode`, `status`, `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected`, `created_by_name`, `rows_done`, `applied`, `stale`, `applied_at`. `-` in front for descending. Repeat or separate by commas.",
               "title": "Sort"
             }
           },
@@ -44616,7 +44703,7 @@
     },
     "/api/v1/imports/preview": {
       "post": {
-        "description": "Work out what importing a file would do, and store that as a preview.\n\nNothing is changed. Each row comes back as `create`, `update` with the fields it\nchanges, `unchanged`, or `rejected` with the reasons. A file of more than a hundred\nrows is read and checked, stored, and answered `202` at once: the background work\npreviews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).",
+        "description": "Work out what importing a file would do, and store that as a preview.\n\nNothing is changed. Each row comes back as `create`, `update` with the fields it\nchanges, `unchanged`, `unmatched` where it finds no record in the mode `update`\n(P-334), or `rejected` with the reasons. A file of more than a hundred\nrows is read and checked, stored, and answered `202` at once: the background work\npreviews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).",
         "operationId": "preview_import_api_v1_imports_preview_post",
         "parameters": [
           {
@@ -44676,7 +44763,7 @@
             }
           },
           {
-            "description": "Left out, `upsert`, or what a JSON file says.",
+            "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334).",
             "in": "query",
             "name": "mode",
             "required": false,
@@ -44685,7 +44772,8 @@
                 {
                   "enum": [
                     "create",
-                    "upsert"
+                    "upsert",
+                    "update"
                   ],
                   "type": "string"
                 },
@@ -44693,7 +44781,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Left out, `upsert`, or what a JSON file says.",
+              "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334).",
               "title": "Mode"
             }
           },
@@ -44715,7 +44803,7 @@
             }
           },
           {
-            "description": "A file of items: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248).",
+            "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333).",
             "in": "query",
             "name": "system",
             "required": false,
@@ -44729,18 +44817,18 @@
                   "type": "null"
                 }
               ],
-              "description": "A file of items: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248).",
+              "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333).",
               "title": "System"
             }
           },
           {
-            "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole.",
+            "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole.",
             "in": "query",
             "name": "complete",
             "required": false,
             "schema": {
               "default": false,
-              "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names is marked `not_reported` once the file is applied whole.",
+              "description": "With `system`: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole.",
               "title": "Complete",
               "type": "boolean"
             }
@@ -44818,7 +44906,8 @@
                     "default": "upsert",
                     "enum": [
                       "create",
-                      "upsert"
+                      "upsert",
+                      "update"
                     ],
                     "title": "Mode",
                     "type": "string"
@@ -45113,6 +45202,7 @@
                     "create",
                     "update",
                     "unchanged",
+                    "unmatched",
                     "rejected"
                   ],
                   "type": "string"
@@ -45137,6 +45227,7 @@
                     "create",
                     "update",
                     "unchanged",
+                    "unmatched",
                     "stale",
                     "rejected"
                   ],

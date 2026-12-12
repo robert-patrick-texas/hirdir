@@ -35,6 +35,7 @@ from hirdir.domain import (
     lifecycle,
     records,
     settings,
+    systems,
     tags,
 )
 from hirdir.domain import hosting as host_rules
@@ -79,6 +80,8 @@ FIELDS = (
 )
 MEMBER_FIELDS = ("group_hid", "item_hid", "role", "position", "joined_on", "left_on")
 OBSERVED_MASTER = ("observed_master_hid", "master_observed_at")
+# The reasons a group is to be looked at (P-350), in the order its record lists them.
+REVIEW_REASONS = (host_rules.NOT_REPORTED,)
 
 
 def today(db: Session) -> date:
@@ -98,6 +101,23 @@ def get_group(db: Session, hid: str) -> DeviceGroup:
 def find_group(db: Session, name: str) -> DeviceGroup | None:
     """Return the group with a name."""
     return db.scalar(select(DeviceGroup).where(DeviceGroup.name_key == records.key(name)))
+
+
+def named_by_hostname(db: Session, hostname: str) -> list[DeviceGroup]:
+    """Return the stacks and the clusters, not retired, that have a host name: two at the
+    most, which is one too many for a row that names its group by it (P-333)."""
+    column: Any = DeviceGroup.hostname
+    return list(
+        db.scalars(
+            select(DeviceGroup)
+            .where(
+                dialect.equals_text(column, hostname.strip()),
+                DeviceGroup.type.in_(systems.ONE_DEVICE),
+                DeviceGroup.record_status != "retired",
+            )
+            .limit(2)
+        )
+    )
 
 
 def get_member(db: Session, group_hid: str, member_hid: str) -> DeviceGroupMember:
@@ -340,6 +360,28 @@ def controllers(
 
 
 # --- the rules of a group ------------------------------------------------------------
+
+
+def reviews(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[host_rules.Mark]]:
+    """Return the reasons each of the groups is to be looked at (P-350), as
+    `hosting.reviews` returns an item's: worked out when it is read, in the order of
+    `REVIEW_REASONS`. A retired group has none."""
+    marks: dict[str, list[host_rules.Mark]] = {group.hid: [] for group in found}
+    live = [group.hid for group in found if group.record_status != "retired"]
+    for hid, registered in systems.of_holders(db, "group_hid", live).items():
+        marks[hid] += [
+            host_rules.Mark(host_rules.NOT_REPORTED, "external_system", system.hid, system.name)
+            for registration, system in registered
+            if registration.status == systems.NOT_REPORTED
+        ]
+    return marks
+
+
+def members_known_as(db: Session, group_hid: str, text: str) -> list[Item]:
+    """Return the current members of a group that a text names, as `items.known_as` finds
+    an item by it."""
+    its = {member.item_hid for member in current_members(db, group_hid)}
+    return [item for item in items.known_as(db, text, limit=100) if item.hid in its]
 
 
 def observed_masters(db: Session, found: Sequence[DeviceGroup]) -> dict[str, Item]:
@@ -772,9 +814,15 @@ def _within_members() -> Generator[None]:
 
 
 def update_group(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    reported: bool = False,
 ) -> DeviceGroup:
-    """Change a device group."""
+    """Change a device group. `reported` says that an external system reports it, as
+    `records.apply` takes it."""
     dialect.hold_other_writers(db)
     group = get_group(db, hid)
     has_tags = "tags" in fields
@@ -783,7 +831,9 @@ def update_group(
     tag_change = tags.set_labels(db, RECORD_TYPE, hid, labels) if has_tags else []
     # A group brought back says what it is known by on a network again (P-310).
     back = addresses.standing_still(db, group, values, "group_hid")
-    records.apply(db, context, RECORD_TYPE, group, row_version, values, tag_change + back)
+    records.apply(
+        db, context, RECORD_TYPE, group, row_version, values, tag_change + back, reported=reported
+    )
     return group
 
 

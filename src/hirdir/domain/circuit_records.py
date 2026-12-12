@@ -40,7 +40,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, choices, circuits, interfaces, items, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 from hirdir.domain.inheritance import NOTHING, Effective
 
 RECORD_TYPE = "circuit"
@@ -157,7 +157,7 @@ def the_one(db: Session, text: str, field: str) -> Circuit:
     """Return the one circuit known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise Invalid("there is no such circuit", {field: f"there is no circuit {text}"})
+        raise NoSuchRecord("there is no such circuit", {field: f"there is no circuit {text}"})
     if len(found) > 1:
         raise Invalid(
             f"more than one circuit answers to {text}",

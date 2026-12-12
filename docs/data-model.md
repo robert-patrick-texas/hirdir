@@ -696,6 +696,11 @@ Rules, checked on every write:
   the first, and is refused.
 - The group's record lists in `members_disagree` each field of its own that a current
   member contradicts: `owner_hid`, when a member has another owner in force.
+- The group's record lists in `review` why a person should look at it, as an item's does
+  (P-249, P-350), and nothing where there is no reason or the group is retired:
+  `not_reported`, an external system it is registered with reports it no more. It is a
+  mark, worked out when the record is read; it refuses no change and moves nothing.
+  `review` filters and sorts the list of groups: `review:eq:not_reported`.
 
 A group takes tags, and addresses of its own: a stack carries the hostname and the
 management address, and its members usually carry neither.
@@ -1434,8 +1439,9 @@ replacement takes over. A cloud dashboard knows the hardware, by its serial numb
   the stack in `joining_group`.
 
 **What a tool reports** (P-248). An import of items may name `system`, the external
-system its file was read from; its rows then have `external_id`, that system's
-identifier of each thing. Such a row is matched before every other rule of "Identity
+system its file was read from. So may an import of device groups, since a monitor knows
+a stack as one device, and all that follows holds for both (P-333). The rows then have
+`external_id`, that system's identifier of each thing. Such a row is matched before every other rule of "Identity
 and matching" but the HID: it is the item registered with that system under that
 identifier, whatever its name or its host is now, so that a rename or a move in the
 tool makes no second record. Where the item registered so is retired, the row is
@@ -1445,7 +1451,13 @@ of the retired item changes, its registration included. Where no item is registe
 the row is matched as any row is, and the item it finds or makes is registered with the system under the
 identifier, in the same change. Two items registered under one identifier, and an
 item that the system knows under another identifier than the row gives, are errors on
-the row, never a guess. Every row that is matched or registered so says that the
+the row, never a guess. A registration that is `removed` is no such error, and stays
+`removed`: a person ended it, and only a person registers the item again (P-349). The
+row of such an item keeps what was seen of it, and has a note that says so. An
+identifier finds the record whose registration is live. One that is `removed` finds its
+record only where no live one has the identifier, the latest changed first, and never a
+retired record: so after a replacement, which leaves both items under one identifier,
+the next report finds the item that came. Every other row that is matched or registered so says that the
 system reports the item now: its registration is `registered`, with `confirmed_at`
 the moment the import was applied, and `external_id` as given. The audit trail holds
 what changed, and the import's event the count of what was confirmed: a registration
@@ -1455,6 +1467,14 @@ and the event of the import's apply names the system and says how many it confir
 so. A registration has an event of its own where something else of it changes: it is
 made, its status changes, or its identifier, and that event holds `confirmed_at` too.
 
+What the report says was seen is taken with its moment (P-350). Where nothing but the
+moment has moved, `observed_at`, `master_observed_at`, or that of the hardware or the
+members seen (P-336), the moment alone is moved, as `confirmed_at` is: no event, no new `row_version`, and the import's event counts the row.
+Another status or another master seen is audited as any change. What was seen before the
+moment on record is passed over, so that an older report never takes the place of a newer
+one; the row has a note where it says something else than the record. A person's own
+change, and a file that names no system, set a moment as they say.
+
 With `complete`, the file is everything that system reports. Once it has been applied
 whole, with no row rejected, left out or stale, every item whose registration with
 the system is `registered` and which no row of the file named is given the status
@@ -1462,10 +1482,11 @@ the system is `registered` and which no row of the file named is given the statu
 item changes: it is not retired, not moved and not unregistered, and is marked for
 review, `not_reported`, until a person has looked. The next file that names it makes
 it `registered` again. A file with a row that was not applied marks nothing, and
-says so. The preview says how many would be marked, and names the first of them.
-`pending` and `removed` registrations are left as they are, and so are the
-registrations of device groups, which a file of items does not name. Which things a
-tool sends is the tool's to decide: short-lived containers are left out by what
+says so. So does one in which no row finds a record that is there: it may be another
+system's, and would mark the whole list (P-350). The preview says how many would be marked, and names the first of them.
+`pending` and `removed` registrations are left as they are. Each file marks its own
+kind alone: a file of items marks no device group, and a file of device groups no item.
+Which things a tool sends is the tool's to decide: short-lived containers are left out by what
 pushes, and `hirdir` tracks what it is sent.
 
 A registration is on the record it was made for. A stack that a monitoring system
@@ -2144,17 +2165,17 @@ A preview of a change to many records, kept so that what is applied is what was 
 |---|---|---|
 | `source` | choice | `file` for an import, `bulk` for a bulk edit |
 | `entity` | choice | `countries`, `states`, `tags`, `vendors`, `catalog_entries`, `contacts`, `operators`, `regions`, `sites`, `locations`, `contact_assignments`, `owners`, `owner_members`, `networks`, `external_systems`, `agreements`, `contracts`, `purchase_requests`, `purchase_lines`, `items`, `device_groups`, `device_group_members`, `item_replacements`, `addresses`, `contract_coverage`, `registrations`, `capacity_lines`, the tables of circuits, and `external_ids` |
-| `mode` | choice | `create` or `upsert` for a file. A bulk edit is `update`: every row names a record that exists |
+| `mode` | choice | `create`, `upsert` or `update` for a file, `update` changing only the records that are there (P-334). A bulk edit is `update`: every row names a record that exists |
 | `file_name`, `file_sha256` | text | of the file as it was sent; blank for a bulk edit |
 | `status` | choice | `previewing` while a preview of more than a hundred rows is worked in the background (P-325), and `previewed` once every row is; `queued` and `applying` while it is being applied in the background; `applied` once every row has been worked; `stopped` when it stopped partway, to be resumed; and `failed`, a preview that an error nobody foresaw or a role that was lost ended, or a job of a release before 0.7.0, applied as one transaction and undone because a record had changed: neither is applied |
 | `rows_previewed` | integer | how many rows the preview has worked, while it works in the background, the rows that could not be read, which are rejected unworked, counted from the first; and `row_count` once it is previewed (P-325) |
 | `rows_done` | integer | how many rows the apply has worked, while it works and after |
 | `applied`, `stale` | integer | how many rows the apply applied, and how many it did not because their record had changed since the preview |
-| `row_count`, `created`, `updated`, `unchanged`, `rejected` | integer | the counts of rows by what the preview found |
+| `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected` | integer | the counts of rows by what the preview found. `unmatched` is of a file in the mode `update`: its rows that found no record, which are neither applied nor rejected |
 | `skip_rejected` | boolean | whether it was applied without its rejected rows |
-| `system_hid` | reference | an import of items only: the external system the file was read from, by whose identifier its rows are matched (P-248). Blank for every other |
+| `system_hid` | reference | an import of items or of device groups only: the external system the file was read from, by whose identifier its rows are matched (P-248). Blank for every other |
 | `complete` | boolean | with `system_hid`: the file is everything that system reports, so that what it does not name is marked `not_reported` when it is applied whole |
-| `not_reported` | integer | how many items that would mark, as the preview found, and how many it marked once applied |
+| `not_reported` | integer | how many items, or device groups, that would mark, as the preview found, and how many it marked once applied |
 | `failure` | text | why a `failed` job was not previewed whole or not applied, or why a `stopped` one stopped |
 | `applied_at`, `applied_by` | timestamp, user HID | when it was applied, and by whom |
 
@@ -2164,7 +2185,7 @@ holds the Inventory role may apply it. Its rows are kept one to a record in `imp
 | Field | Type | Notes |
 |---|---|---|
 | `job_hid`, `row` | reference, integer | rows are numbered from 1, in the order of the file |
-| `outcome` | choice | `create`, `update`, `unchanged` or `rejected`. While its job is `previewing`, every row holds `waiting`, which no answer gives, and the rows as they were read, or for a bulk edit the change as it was asked, the tags it adds and takes off among it: what each would do is stored in their place once the preview ends (P-325) |
+| `outcome` | choice | `create`, `update`, `unchanged`, `unmatched` or `rejected`. While its job is `previewing`, every row holds `waiting`, which no answer gives, and the rows as they were read, or for a bulk edit the change as it was asked, the tags it adds and takes off among it: what each would do is stored in their place once the preview ends (P-325) |
 | `record_hid` | reference | the record the row matched, or created once applied |
 | `row_version` | integer | the version that record was previewed at |
 | `key` | text | how the row names its record, for people |
@@ -2172,7 +2193,7 @@ holds the Inventory role may apply it. Its rows are kept one to a record in `imp
 | `changes` | JSON | a list of `{field, old, new}` in the columns of the file |
 | `reasons` | JSON | for a rejected row, a list of `{field, message}` |
 | `notes` | JSON | what else the row brings about, such as a catalog entry created unreviewed |
-| `applied_outcome` | choice | what the apply did with the row: `create`, `update`, `unchanged`, `stale` or `rejected`. Blank until it is worked |
+| `applied_outcome` | choice | what the apply did with the row: `create`, `update`, `unchanged`, `unmatched`, `stale` or `rejected`. Blank until it is worked |
 | `applied_reasons` | JSON | for a row that was `stale` or `rejected` at the apply, why |
 
 **An apply in the background.** An apply is worked by the server beside the requests,
@@ -2323,7 +2344,8 @@ moment that names its zone, or ends in `Z`, is that moment. One more than a day 
 refused: nothing is seen in the future. A person who states again what is observed, as it is, has looked again,
 and the moment is now: a second walk round the store room is on record. A file that
 states it again, with no moment, changes nothing, so that the same file loaded twice
-changes nothing. Minor items inherit neither the
+changes nothing. A file that a tool reports moves the moment alone with no event: see
+"What a tool reports" under `external_systems`. Minor items inherit neither the
 condition nor what is observed: each is a fact about one piece of hardware.
 
 **Health** is worked out from those three when a record is read, and is stored
@@ -2388,6 +2410,11 @@ first rule that applies decides, and no later rule is tried:
 
 More than one candidate is an error on that row, never a guess. MAC address, hostname
 and IP address are never used to match by themselves.
+
+A row of a file of device groups is matched by its HID; then, in a file that names the
+system it was read from, by `external_id`, as an item is; then by the name, which one
+group alone has; and only where no group has it, by the host name, of a stack or a
+cluster that is not retired. Two that have the host name are an error on the row (P-333).
 
 One exception serves receiving. An item that arrived as a count is on a purchase line
 and has neither a serial number nor an asset tag: it is known by the name its line
