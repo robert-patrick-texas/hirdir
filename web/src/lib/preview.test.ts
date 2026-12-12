@@ -36,8 +36,10 @@ import {
   recordPath,
   refusedAtApply,
   rowsQuery,
+  rowsToApply,
   statusLabel,
   stoppedText,
+  unmatchedText,
   valueText,
   waitsItsTurn,
   whatEnded,
@@ -129,6 +131,88 @@ describe("outcomes", () => {
   });
 });
 
+describe("a file that changes only what is there (P-334)", () => {
+  // Nine rows: three change their record, three find it so, two find none, one is rejected.
+  const only = (more: Partial<Job> = {}) =>
+    job({
+      mode: "update",
+      created: 0,
+      unmatched: 2,
+      unmatched_first: [
+        { row: 4, key: "site2-sw-7" },
+        { row: 8, key: "" },
+      ],
+      ...more,
+    });
+
+  it("counts the rows that found no record apart, and offers them as a filter", () => {
+    expect(isOutcome("unmatched")).toBe(true);
+    expect(outcomeLabel("unmatched")).toBe("Not found here");
+    expect(appliedLabel("unmatched")).toBe("Not found here");
+    expect(outcomeCount(only(), "unmatched")).toBe(2);
+    expect(outcomeOptions(only()).map((option) => option.label)).toEqual([
+      "All rows (9)",
+      "Create (0)",
+      "Update (3)",
+      "Unchanged (3)",
+      "Not found here (2)",
+      "Rejected (1)",
+    ]);
+    expect(countsText(only())).toBe(
+      "0 to create, 3 to update, 3 unchanged, 2 not found here, 1 rejected",
+    );
+    expect(previewedText(only())).toBe(
+      "Previewed: 0 to create, 3 to update, 3 unchanged, 2 not found here, 1 rejected",
+    );
+  });
+
+  it("says that it found every row, in that mode alone and not of a bulk edit", () => {
+    expect(countsText(only({ unmatched: 0 }))).toContain("0 not found here");
+    expect(countsText(job())).not.toContain("not found here");
+    // A bulk edit holds the same mode within, and has no such row.
+    const bulk = only({ unmatched: 0, source: "bulk" });
+    expect(previewedText(bulk)).toBe("Previewed: 3 to update, 3 unchanged, 1 rejected");
+    expect(outcomeOptions(bulk).map((option) => option.value)).not.toContain("unmatched");
+  });
+
+  it("is a whole preview with them, and they are not counted as refused by the apply", () => {
+    expect(hasPreview(only({ status: "failed" }))).toBe(true);
+    const applied = only({
+      status: "applied",
+      rejected: 0,
+      unchanged: 4,
+      rows_done: 9,
+      applied: 7,
+    });
+    expect(refusedAtApply(applied)).toBe(0);
+    expect(leftOutCount(applied, "rejected")).toBe(0);
+    expect(appliedText(applied)).toBe(
+      "7 rows applied, 2 not found here, none left out as changed since the preview, none refused",
+    );
+    expect(statusLabel(applied)).toBe("Applied");
+  });
+
+  it("applies the rows that found their record", () => {
+    expect(rowsToApply(job({ rejected: 0, created: 3 }))).toBe(9);
+    expect(rowsToApply(only())).toBe(6);
+    expect(rowsToApply(only({ row_count: 2, updated: 0, unchanged: 0, rejected: 0 }))).toBe(0);
+  });
+
+  it("says how many found nothing, before the apply and after it, and nothing where all did", () => {
+    expect(unmatchedText(only())).toBe(
+      "2 rows name nothing that is here. They are left out, and nothing is added:",
+    );
+    expect(unmatchedText(only({ unmatched: 1 }))).toBe(
+      "1 row names nothing that is here. It is left out, and nothing is added:",
+    );
+    expect(unmatchedText(only({ status: "applied" }))).toBe(
+      "2 rows named nothing that was here. They were left out, and nothing was added:",
+    );
+    expect(unmatchedText(job())).toBe("");
+    expect(unmatchedText(only({ status: "previewing", unmatched: 0 }))).toBe("");
+  });
+});
+
 describe("rowsQuery", () => {
   it("asks for one page of all rows, or of one outcome", () => {
     expect(rowsQuery("", 0)).toEqual({ limit: ROWS_PAGE, offset: 0 });
@@ -190,6 +274,19 @@ describe("valueText and changeText", () => {
     expect(valueText(250)).toBe("250");
     expect(valueText("18000.00")).toBe("18000.00");
     expect(valueText({ a: 1 })).toBe('{"a":1}');
+  });
+
+  it("write what was seen of a stack's members in words (P-336)", () => {
+    const seen = [
+      { position: 1, serial_number: "EXN0000X001", vendor: "Cisco", pid: "SW-48", role: "master" },
+      { position: 2, serial_number: "EXN0000X900", vendor: null, pid: null, role: null },
+    ];
+    expect(valueText(seen)).toBe("1: Cisco SW-48, EXN0000X001 (master); 2: EXN0000X900");
+    expect(changeText({ field: "observed_members", old: [], new: seen.slice(1) })).toBe(
+      "observed_members: (blank) → 2: EXN0000X900",
+    );
+    // A list of anything else that is no text is written as the file has it.
+    expect(valueText([{ a: 1 }])).toBe('{"a":1}');
   });
 
   it("show before and after", () => {

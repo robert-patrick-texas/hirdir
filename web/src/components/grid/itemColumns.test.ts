@@ -684,6 +684,49 @@ describe("the location, the site and the region in the item grid", () => {
   });
 });
 
+describe("the hardware a tool saw, in the item grid (P-336)", () => {
+  const seen = {
+    ...chassis,
+    hardware_differs: true,
+    observed_vendor: "Example Networks",
+    observed_pid: "SW-48",
+    observed_serial_number: "EXN0000X900",
+    observed_model: { hid: "m-48", vendor: "Example Networks", pid: "SW-48" },
+    hardware_observed_at: "2026-12-12T15:00:00Z",
+  } as unknown as Item;
+  const IDS = [
+    "hardware_differs",
+    "observed_vendor",
+    "observed_pid",
+    "observed_serial_number",
+    "hardware_observed_at",
+  ];
+
+  it("is shown as it was seen, its PID a link where the catalog has the model", () => {
+    expect(column("hardware_differs").value(seen)).toBe("Yes");
+    expect(column("hardware_differs").value({ ...seen, hardware_differs: false })).toBe("No");
+    expect(column("hardware_differs").value({ ...seen, hardware_differs: null })).toBe("");
+    expect(column("observed_serial_number").value(seen)).toBe("EXN0000X900");
+    expect(column("observed_pid").links?.(seen)?.[0]?.path).toBe("/catalog/m-48");
+    expect(
+      column("observed_pid").links?.({ ...seen, observed_model: null })?.[0]?.path,
+    ).toBeFalsy();
+  });
+
+  it("is hidden until asked for, after what is observed, and exported by the file's names", () => {
+    const ids = COLUMNS.map((one) => one.id);
+    const from = ids.indexOf("observed_at") + 1;
+    expect(ids.slice(from, from + IDS.length)).toEqual(IDS);
+    for (const id of IDS) expect(column(id).hide, id).toBe(true);
+    expect(
+      exportColumns(
+        COLUMNS,
+        IDS.map((colId) => ({ colId })),
+      ),
+    ).toEqual(["hid", ...IDS]);
+  });
+});
+
 describe("the planned location in the item grid", () => {
   const PATH = "Americas > East > Site-9 > Room 1";
   const plan = (source: string, hid: string | null, label: string | null) => ({
@@ -886,6 +929,23 @@ describe("coverage, registrations and the purchase line in the item grid", () =>
   it("lists the systems it is registered with, one that was removed not counting", () => {
     expect(column("registration.system").value(covered)).toBe("NetWatch");
     expect(column("registration.system").value(bare)).toBe("");
+  });
+
+  it("says the status of each registration, its stack's too, a removed one among them (P-341, P-350)", () => {
+    // The filter finds each where its status is named, so the cell shows it.
+    expect(column("registration.status").value(covered)).toBe("Registered, Removed");
+    expect(cellHint(column("registration.status"), covered)).toBe(
+      "NetWatch: Registered; ConfigVault: Removed",
+    );
+    expect(column("registration.status").value(member)).toBe("Registered, Removed");
+    expect(column("registration.status").value(bare)).toBe("");
+    expect(column("registration.status").hide).toBe(true);
+    expect(asked("registration.status")).toMatchObject({
+      field: "registration.status",
+      sortField: "registration.status",
+      kind: "choice",
+    });
+    expect(column("registration.status").choices?.map((one) => one.value)).toContain("pending");
   });
 
   it("shows the purchase line by its name, and says its HID as the hint of the cell", () => {

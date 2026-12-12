@@ -4934,6 +4934,63 @@ What 0.9.20 changes of external systems (P-332, P-341, P-349):
   goes, and those with systems that know the hardware among what stays.
 - **Files.** IDs in external systems is the last kind of file that Import and Export offer.
 
+What 0.9.20 changes of what a tool reports, and of what it sees (P-333, P-334, P-336,
+P-350):
+
+- **Import: the mode Update only.** Mode offers it beside Create and update and Create
+  only, and says beneath that it adds nothing. A row whose record is not here is `Not
+  found here`: a count of its own among those of the preview and of the apply, a choice
+  of Show over the rows, and in words, `2 to update, 0 unchanged, 1 not found here, 0
+  rejected`. An import in another mode, and a bulk edit, say no such count. The first
+  ten are listed before the apply and after it, by what the file called each and the
+  number of its row, as text, since there is no record to lead to; where there are more,
+  the list says how to see every one. They are never counted as refused, nor in the
+  colour of a fault. Apply counts the rows it works, those that found their record;
+  where none did there is no button, and the page says that there is nothing to apply.
+  What it made is left out, since the mode makes nothing.
+- **Import: a file of device groups that a tool reports.** Read from, and This file is
+  everything it reports, are offered for a file of device groups as for one of items, and
+  what is said of the marks names what the file holds, `1 device group registered with
+  Example NMS is not named by the file`, each a link to its page. Where no row finds a
+  record, the page says that nothing is marked as not reported, and to check that the file
+  is from the system chosen.
+- **A group to be looked at.** A group's page marks a registration that its system reports
+  no more, with the two ways on, as an item's page does. The list of groups has the
+  column To be looked at, hidden until it is asked for, filtered and sorted by `review`.
+  The first page says how many groups are to be looked at on a line of its own, beneath
+  that of the items, a link to the list and a link for each reason; nothing is said where
+  there is none.
+- **Registration status.** The lists of items and of groups have this column, hidden until
+  it is asked for: the status of each registration, by the alphabet, a removed one among
+  them, with the system of each on hover. Filtered together with Registered with, it is
+  about one registration.
+- **An item's page: Hardware seen.** A section of its own, after Condition and health, with
+  the model and the serial number on record beside those that were seen, and when. What was
+  seen stands as it was seen, the model a link where the catalog has it. A View-only
+  person sees the section only where something was seen. Where `hardware_differs` is true
+  it has the mark To be looked at, and the two ways on. One press takes the serial number
+  into the record, or the model where the catalog has it, or both, and the button says
+  which. The other is Replace this item, which opens the form under Replacement. Where the
+  catalog does not have the model, the page names it as text and says what to do; nothing
+  is added to the catalog by what is seen.
+- **By hand.** Record the hardware seen opens a form of three boxes, the vendor, the PID
+  and the serial number, recorded together. Hardware seen now states them again, and Clear
+  the hardware seen clears them.
+- **A stack's page: Members seen.** Within Members, where a tool has said what it saw: a
+  row for each member number, with what was seen, the member on record and which of three
+  differences it is, `Other hardware seen`, `Not seen` or `Not on record`. A number where
+  nothing differs says `The same`, and a member with no number stands last. The members are
+  put right on their own rows. What was seen is entered by a file or the API, and cleared
+  here.
+- **The reasons.** The words for `hardware_differs` and `members_differ` are `Other
+  hardware seen` and `Other members seen` in the column To be looked at, and the first
+  page has a link for each.
+- **The columns.** The list of items has Other hardware seen, Vendor seen, PID seen, Serial
+  number seen and Hardware seen at, after Observed at. The list of groups has Other members
+  seen. All are hidden until they are asked for.
+- **The preview of a file** writes `observed_members` in words, `1: Example Networks SW-48,
+  EXN0000X001 (master)`.
+
 ### The grid
 
 One grid component is used on every list page.

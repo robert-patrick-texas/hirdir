@@ -4,6 +4,7 @@ import { knownAbove, ownerSource } from "./descent";
 import {
   bulkHost,
   contextSerial,
+  GROUP_REVIEW_REASONS,
   type HostRef,
   hostClearedHint,
   hostedRows,
@@ -18,6 +19,7 @@ import {
   hostWhat,
   mayHost,
   parentAsHostBody,
+  REVIEW_REASONS,
   reviewsText,
   runsOnHost,
   sentHost,
@@ -389,6 +391,14 @@ describe("what runs on a record", () => {
 describe("what is to be looked at", () => {
   it("is said in words, with what each is about", () => {
     expect(reviewsText([])).toBe("");
+    // 0.9.20: what was seen is not the hardware on record (P-336).
+    expect(reviewsText([{ reason: "hardware_differs", about: null }])).toBe("Other hardware seen");
+    expect(REVIEW_REASONS.map((one) => one.value)).toEqual([
+      "no_host",
+      "host_gone",
+      "not_reported",
+      "hardware_differs",
+    ]);
     expect(
       reviewsText([
         { reason: "no_host", about: null },
@@ -398,6 +408,22 @@ describe("what is to be looked at", () => {
         },
       ]),
     ).toBe("Names no host; Not reported: Example vCenter");
+  });
+
+  it("is said of a device group in the same words, with the reasons it may have (P-350)", () => {
+    expect(GROUP_REVIEW_REASONS.map((one) => one.value)).toEqual([
+      "not_reported",
+      "members_differ",
+    ]);
+    expect(reviewsText([{ reason: "members_differ", about: null }])).toBe("Other members seen");
+    expect(
+      reviewsText([
+        {
+          reason: "not_reported",
+          about: { hid: "sys", record_type: "external_system", label: "Example NMS" },
+        },
+      ]),
+    ).toBe("Not reported: Example NMS");
   });
 });
 

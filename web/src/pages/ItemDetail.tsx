@@ -16,6 +16,7 @@ import { HostFacts } from "../components/HostFacts";
 import { Memberships, MinorItems, Place, Replacement } from "../components/ItemStructure";
 import { LinkList } from "../components/Links";
 import { MinorLine } from "../components/MinorLine";
+import { ObservedHardware } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
 import { Notice, Problem } from "../components/Problem";
@@ -175,6 +176,10 @@ export function ItemDetail() {
   }
 
   const record = item.data;
+  // 0.9.20: the form that replaces the item is opened from its own section, and from what
+  // was seen of its hardware (P-336); it is closed once the item has changed.
+  const [replacing, setReplacing] = useState("");
+  const version = record ? `${record.hid} ${record.row_version}` : "";
   return (
     <>
       <p className="crumbs">
@@ -209,6 +214,18 @@ export function ItemDetail() {
             mayEdit={mayEdit && record.record_status !== "retired"}
             onChanged={changed}
             onReload={item.reload}
+          />
+          {/* 0.9.20: the hardware a tool saw, and where it is not the record's (P-336). */}
+          <ObservedHardware
+            key={`hardware ${record.hid}`}
+            item={record}
+            read={item}
+            mayEdit={mayEdit && record.record_status !== "retired"}
+            onReplace={() => {
+              setReplacing(version);
+              document.getElementById("replacement")?.scrollIntoView({ block: "start" });
+            }}
+            onChanged={changed}
           />
           <Place
             key={`place ${record.hid} ${record.row_version}`}
@@ -293,8 +310,10 @@ export function ItemDetail() {
             />
           )}
           <Replacement
-            key={`replacement ${record.hid} ${record.row_version}`}
+            key={`replacement ${version}`}
             item={record}
+            open={replacing === version}
+            onOpen={(open) => setReplacing(open ? version : "")}
             choices={choices.data}
             mayEdit={mayEdit && record.record_status !== "retired"}
             // 0.9.8: an Admin removes a replacement that was a mistake (P-238).

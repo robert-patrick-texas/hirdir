@@ -16,15 +16,17 @@ import {
 import { CheckField, SelectField, TextField } from "../components/Field";
 import { FormFields } from "../components/FormFields";
 import type { GridColumn } from "../components/grid/columns";
-import { DataGrid } from "../components/grid/DataGrid";
+import { DataGrid, type GridAction } from "../components/grid/DataGrid";
 import { HealthWithReasons, Observation, ObservedText } from "../components/Health";
 import { WhatRunsOnIt } from "../components/Hosted";
 import { LEAVING_FIELDS, WhatBecomesOfIt } from "../components/LeaveStack";
 import { MemberPicker } from "../components/MemberPicker";
+import { MembersSeen } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
 import { Notice, Problem } from "../components/Problem";
 import { EditForm, useOpenedIntoView } from "../components/RecordForm";
+import { RegisterGroups } from "../components/RegisterGroups";
 import { Registrations } from "../components/Registrations";
 import {
   DeleteRecord,
@@ -75,6 +77,8 @@ import {
 } from "../lib/groups";
 import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } from "../lib/health";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { registrationStatusHint, registrationStatusText } from "../lib/hostFollows";
+import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
 import {
   useChoices,
   useGroupOptions,
@@ -97,6 +101,7 @@ import {
 import { pickLabel } from "../lib/pick";
 import { nameOf, placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
+import { MOST_AT_ONCE } from "../lib/removal";
 import { allows } from "../lib/roles";
 import {
   joinedText,
@@ -107,7 +112,7 @@ import {
   type SaidPart,
   saidWords,
 } from "../lib/stacks";
-import { registeredWith } from "../lib/systems";
+import { REGISTRATION_STATUSES, registeredWith } from "../lib/systems";
 import { MEMBERS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
 import { oneLink, page, systemLinks } from "../lib/valueLinks";
@@ -250,6 +255,17 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
     width: 160,
   },
   {
+    // 0.9.20: the members that were seen of a stack are not those on record (P-336).
+    id: "members_differ",
+    header: "Other members seen",
+    kind: "boolean",
+    column: null,
+    value: (group) =>
+      group.members_differ === null ? "" : group.members_differ.length > 0 ? "Yes" : "No",
+    hide: true,
+    width: 190,
+  },
+  {
     id: "observed_status",
     header: "Observed status",
     kind: "choice",
@@ -356,6 +372,17 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
     width: 200,
   },
   {
+    // 0.9.20: the reasons it is to be looked at, in words, as the item list has them
+    // (P-350): `review:empty:false` for every group with one.
+    id: "review",
+    header: "To be looked at",
+    kind: "choice",
+    value: (group) => reviewsText(group.review),
+    choices: GROUP_REVIEW_REASONS,
+    hide: true,
+    width: 200,
+  },
+  {
     // The operator in force of the group, by its label: its own, or the one it has from
     // the group it is nested in, which shows lighter. It is what the list of groups
     // filters and sorts by, so that the cell, the filter and the sort agree. The cell is
@@ -455,6 +482,19 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
     width: 180,
   },
   {
+    // 0.9.20: how far each of those systems has it: Pending until it takes it (P-341). A
+    // filter of both columns is about one registration (P-350).
+    id: "registration.status",
+    header: "Registration status",
+    kind: "choice",
+    column: null,
+    value: (group) => registrationStatusText(group.registrations),
+    hint: (group) => registrationStatusHint(group.registrations),
+    choices: REGISTRATION_STATUSES,
+    hide: true,
+    width: 170,
+  },
+  {
     id: "record_status",
     header: "Record status",
     kind: "choice",
@@ -491,12 +531,41 @@ export function DeviceGroups() {
   const removal = useTickedRemoval<DeviceGroup>("device_group");
   // What a deletion on a group's page said, as it came back to the list.
   const deletedNote = useDeletedNote();
+  // 0.9.20: the rows ticked to be registered with external systems, or taken from them.
+  const [registering, setRegistering] = useState<DeviceGroup[] | null>(null);
+  const [reloads, setReloads] = useState(0);
+  const reloadKey = reloads + removal.turn;
+  // Its panel closed, the keyboard is put on the heading of the page, above the list.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const mayEdit = allows(user.role, "inventory");
+  const register: GridAction<DeviceGroup> = {
+    label: "External systems",
+    rowsOnly: true,
+    tooMany: (ticked) =>
+      ticked <= MOST_AT_ONCE
+        ? null
+        : `External systems takes at most ${MOST_AT_ONCE.toLocaleString("en-US")} groups at a time: untick some first.`,
+    run: (_chosen, _view, rows) => setRegistering(rows),
+  };
 
   return (
     <>
-      <h1>Groups</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        Groups
+      </h1>
       <Notice text={deletedNote} />
       {removal.shown}
+      {registering && (
+        <RegisterGroups
+          key={registering.map((group) => group.hid).join(" ")}
+          rows={registering}
+          onDone={() => {
+            setRegistering(null);
+            setReloads((count) => count + 1);
+            heading.current?.focus();
+          }}
+        />
+      )}
       {adding && (
         <NewGroup
           onCancel={() => setAdding(false)}
@@ -508,9 +577,9 @@ export function DeviceGroups() {
         id="device-groups"
         noun={["group", "groups"]}
         entity="device_groups"
-        reloadKey={removal.turn}
-        tickAfter={{ reload: removal.turn, ids: removal.keep }}
-        actions={removal.actions}
+        reloadKey={reloadKey}
+        tickAfter={{ reload: reloadKey, ids: removal.keep }}
+        actions={[...(mayEdit ? [register] : []), ...removal.actions]}
         columns={COLUMNS}
         load={(request, signal) =>
           api.request("post", "/api/v1/device-groups/query", { body: queryBody(request), signal })
@@ -523,7 +592,7 @@ export function DeviceGroups() {
         startFilter={startFilter}
         switches={{ archived: "Include retired", drafts: "Include drafts" }}
       >
-        {allows(user.role, "inventory") && !adding && (
+        {mayEdit && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
             New group
           </button>
@@ -925,6 +994,11 @@ export function DeviceGroupDetail() {
                 ? "A stack that a system knows as one device is registered here, as the stack: the registration is on the stack, and is not listed on its members."
                 : "The registrations of the group itself, as one device. Those of its members are on their own pages."
             }
+            // 0.9.20: one that its system reports no more is marked, with the two ways on.
+            review={record.review.flatMap(({ reason, about }) =>
+              reason === "not_reported" ? [{ reason, about }] : [],
+            )}
+            retireAt="retire"
             mayEdit={open}
             onChanged={changed}
           />
@@ -1289,6 +1363,7 @@ type MemberForm = "change" | "end" | "replace";
  * master that is seen is recorded apart.
  */
 function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [past, setPast] = useState(false);
   const [offset, setOffset] = useState(0);
   const [turn, setTurn] = useState(0);
@@ -1401,7 +1476,19 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
 
   return (
     <section aria-labelledby="members">
-      <h2 id="members">Members</h2>
+      <h2 id="members" ref={heading} tabIndex={-1}>
+        Members
+      </h2>
+      {/* 0.9.20: what a tool saw at each member number, beside the members on record (P-336). */}
+      {group.type === "stack" && (
+        <MembersSeen
+          group={group}
+          mayEdit={mayEdit}
+          onChanged={onChanged}
+          onReload={onReload}
+          onCleared={() => heading.current?.focus()}
+        />
+      )}
       <div className="inline">
         <CheckField
           label="Show past memberships"

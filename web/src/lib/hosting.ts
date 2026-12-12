@@ -9,10 +9,12 @@ import type { Schemas } from "../api/client";
 import { all, any, type FilterNode, itemsPath } from "./filter";
 import { formatTime, itemName } from "./format";
 import { groupTypeLabel } from "./groups";
+import { optionLabel } from "./options";
 import { type FieldSpec, type FormValues, localMoment, type Option } from "./patch";
 
 export type HostRef = Schemas["HostRef"];
 export type ReviewReason = Schemas["ReviewReason"];
+export type GroupReviewReason = Schemas["GroupReviewReason"];
 export type HostedItem = Schemas["HostedItem"];
 
 /** The kinds of model whose items run on a host. */
@@ -222,16 +224,24 @@ export const REVIEW_REASONS: readonly Option[] = [
   { value: "no_host", label: "Names no host" },
   { value: "host_gone", label: "Its host is gone" },
   { value: "not_reported", label: "Not reported" },
+  // 0.9.20: the serial number or the model that was seen is not the record's (P-336).
+  { value: "hardware_differs", label: "Other hardware seen" },
+];
+
+/** 0.9.20: the reasons a device group is to be looked at (P-350). */
+export const GROUP_REVIEW_REASONS: readonly Option[] = [
+  { value: "not_reported", label: "Not reported" },
+  { value: "members_differ", label: "Other members seen" },
 ];
 
 /** One reason in words, with what it is about. */
-export function reviewText(reason: ReviewReason): string {
-  const word = REVIEW_REASONS.find((one) => one.value === reason.reason)?.label ?? reason.reason;
+export function reviewText(reason: ReviewReason | GroupReviewReason): string {
+  const word = optionLabel([...REVIEW_REASONS, ...GROUP_REVIEW_REASONS], reason.reason);
   return reason.about ? `${word}: ${reason.about.label}` : word;
 }
 
 /** Every reason of a record in words, parted by semicolons. Blank for none. */
-export function reviewsText(review: readonly ReviewReason[]): string {
+export function reviewsText(review: readonly (ReviewReason | GroupReviewReason)[]): string {
   return review.map(reviewText).join("; ");
 }
 

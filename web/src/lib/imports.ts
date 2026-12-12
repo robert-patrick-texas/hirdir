@@ -64,15 +64,20 @@ export function entityLabel(entity: string): string {
   return ENTITIES.find((known) => known.value === entity)?.label ?? entity;
 }
 
-export type Mode = "create" | "upsert";
+export type Mode = "create" | "upsert" | "update";
 
 export const MODES: ReadonlyArray<Option & { value: Mode }> = [
   { value: "upsert", label: "Create and update" },
   { value: "create", label: "Create only" },
+  // 0.9.20: only what is there already is changed, and nothing is added (P-334).
+  { value: "update", label: "Update only" },
 ];
 
+export function isMode(value: string): value is Mode {
+  return MODES.some((mode) => mode.value === value);
+}
+
 export function modeLabel(mode: string): string {
-  if (mode === "update") return "Update only";
   return MODES.find((known) => known.value === mode)?.label ?? mode;
 }
 
@@ -135,7 +140,7 @@ const LONGEST_NAME = 255;
 /**
  * 0.9.8: what a file of items says of the tool it was read from (P-248): the external
  * system, by its HID, and whether the file is everything it reports. Blank, it was read
- * from none.
+ * from none. 0.9.20: a file of device groups says it too (P-333).
  */
 export interface ReadFrom {
   system: string;
@@ -144,9 +149,9 @@ export interface ReadFrom {
 
 export const FROM_NONE: ReadFrom = { system: "", complete: false };
 
-/** Whether a file of these records may be read from a system: only a file of items. */
+/** Whether a file of these records may be read from a system: of items, or of device groups. */
 export function readsFromSystem(entity: Entity | ""): boolean {
-  return entity === "items" || entity === "";
+  return entity === "items" || entity === "device_groups" || entity === "";
 }
 
 /** What goes beside the file in the URL of `POST /imports/preview`. A blank is left out. */
@@ -157,7 +162,7 @@ export function previewQuery(
   from: ReadFrom = FROM_NONE,
 ): { entity?: Entity; mode?: Mode; file_name?: string; system?: string; complete?: boolean } {
   const name = fileName.trim().slice(-LONGEST_NAME);
-  // A system is sent with a file of items alone, and `complete` with a system alone.
+  // A system is sent with such a file alone, and `complete` with a system alone.
   const system = readsFromSystem(entity) ? from.system : "";
   return {
     ...(entity === "" ? {} : { entity }),

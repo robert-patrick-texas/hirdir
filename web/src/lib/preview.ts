@@ -7,6 +7,7 @@
 
 import type { Schemas } from "../api/client";
 import { countText, plural } from "./format";
+import { isMemberSeen, memberSeenText } from "./observedHardware";
 import { optionLabel } from "./options";
 import type { Option } from "./patch";
 import { REGISTRATION_STATUSES } from "./systems";
@@ -16,7 +17,13 @@ export type PreviewRow = Schemas["ImportRowOut"];
 export type Preview = Schemas["ImportPreview"];
 export type Outcome = PreviewRow["outcome"];
 
-export const OUTCOMES: readonly Outcome[] = ["create", "update", "unchanged", "rejected"];
+export const OUTCOMES: readonly Outcome[] = [
+  "create",
+  "update",
+  "unchanged",
+  "unmatched",
+  "rejected",
+];
 /** How many rows of a preview a page shows, which is also how many a preview answers with. */
 export const ROWS_PAGE = 100;
 
@@ -49,14 +56,25 @@ export function outcomeCount(job: Job, outcome: Outcome | ""): number {
   return outcome === "" ? job.row_count : job[COUNT_OF[outcome]];
 }
 
+/**
+ * 0.9.20: whether a job says how many of its rows found no record (P-334): one of a file
+ * that changes only what is there, or any that has such a row. A bulk edit holds the same
+ * mode within, and has none.
+ */
+export function saysUnmatched(job: Pick<Job, "source" | "mode" | "unmatched">): boolean {
+  return job.unmatched > 0 || (job.source === "file" && job.mode === "update");
+}
+
 /** The choices of the filter over a preview's rows, each with its count. */
 export function outcomeOptions(job: Job): Option[] {
   return [
     { value: "", label: `All rows (${countText(job.row_count)})` },
-    ...OUTCOMES.map((outcome) => ({
-      value: outcome,
-      label: `${OUTCOME_LABELS[outcome]} (${countText(outcomeCount(job, outcome))})`,
-    })),
+    ...OUTCOMES.filter((outcome) => outcome !== "unmatched" || saysUnmatched(job)).map(
+      (outcome) => ({
+        value: outcome,
+        label: `${OUTCOME_LABELS[outcome]} (${countText(outcomeCount(job, outcome))})`,
+      }),
+    ),
   ];
 }
 
@@ -96,7 +114,9 @@ export function firstPage(
 /** One value of a row, as a file would write it. Blank is said in words. */
 export function valueText(value: unknown): string {
   if (value === null || value === undefined || value === "") return "(blank)";
-  if (Array.isArray(value)) return value.length === 0 ? "(blank)" : value.map(String).join("; ");
+  if (Array.isArray(value)) {
+    return value.length === 0 ? "(blank)" : value.map(entryText).join("; ");
+  }
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   try {
@@ -104,6 +124,11 @@ export function valueText(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/** One of a list: 0.9.20: what was seen at a member number of a stack is said in words (P-336). */
+function entryText(one: unknown): string {
+  return isMemberSeen(one) ? memberSeenText(one) : valueText(one);
 }
 
 /** One change of a row, as "field: old → new". */
@@ -137,15 +162,36 @@ export function reasonText(reason: Schemas["RowReason"]): string {
 
 /**
  * The counts of a preview in a sentence: "2 to create, 1 to update, 5 unchanged, 0
- * rejected". 0.9.19: each with the separator of thousands (P-195).
+ * rejected". 0.9.19: each with the separator of thousands (P-195). 0.9.20: and those not
+ * found here, where the job says how many (P-334).
  */
 export function countsText(job: Job): string {
   return [
     `${countText(job.created)} to create`,
     `${countText(job.updated)} to update`,
     `${countText(job.unchanged)} unchanged`,
+    ...(saysUnmatched(job) ? [`${countText(job.unmatched)} not found here`] : []),
     `${countText(job.rejected)} rejected`,
   ].join(", ");
+}
+
+/**
+ * 0.9.20: what the rows that found no record are, before the names of the first of them
+ * (P-334): no error, and the gap between what a tool sees and what is recorded. Blank
+ * where every row found its record.
+ */
+export function unmatchedText(job: Job): string {
+  if (job.unmatched === 0) return "";
+  const one = job.unmatched === 1;
+  const rows = plural(job.unmatched, "row");
+  return applyBegun(job)
+    ? `${rows} named nothing that was here. ${one ? "It was" : "They were"} left out, and nothing was added:`
+    : `${rows} ${one ? "names" : "name"} nothing that is here. ${one ? "It is" : "They are"} left out, and nothing is added:`;
+}
+
+/** How many rows an apply works: all but those rejected, and those that found no record. */
+export function rowsToApply(job: Pick<Job, "row_count" | "rejected" | "unmatched">): number {
+  return Math.max(0, job.row_count - job.rejected - job.unmatched);
 }
 
 const STATUS_LABELS: Readonly<Record<Job["status"], string>> = {
@@ -190,7 +236,14 @@ export function isUnderWay(job: Pick<Job, "status">): boolean {
 
 type Counted = Pick<
   Job,
-  "status" | "row_count" | "rows_previewed" | "created" | "updated" | "unchanged" | "rejected"
+  | "status"
+  | "row_count"
+  | "rows_previewed"
+  | "created"
+  | "updated"
+  | "unchanged"
+  | "unmatched"
+  | "rejected"
 >;
 
 /**
@@ -203,7 +256,7 @@ type Counted = Pick<
 export function hasPreview(job: Counted): boolean {
   if (isPreviewing(job)) return false;
   if (job.status !== "failed") return true;
-  const counted = job.created + job.updated + job.unchanged + job.rejected;
+  const counted = job.created + job.updated + job.unchanged + job.unmatched + job.rejected;
   return job.rows_previewed >= job.row_count && counted >= job.row_count;
 }
 
@@ -229,12 +282,16 @@ export function previewingText(
  * creates nothing, and does not say it would (P-204).
  */
 export function previewedText(
-  job: Pick<Job, "source" | "created" | "updated" | "unchanged" | "rejected">,
+  job: Pick<
+    Job,
+    "source" | "mode" | "created" | "updated" | "unchanged" | "unmatched" | "rejected"
+  >,
 ): string {
   const counts: Array<[count: number, what: string]> = [
     [job.created, "to create"],
     [job.updated, "to update"],
     [job.unchanged, "unchanged"],
+    ...(saysUnmatched(job) ? [[job.unmatched, "not found here"] as [number, string]] : []),
     [job.rejected, "rejected"],
   ];
   const said = (job.source === "bulk" ? counts.slice(1) : counts).map(
@@ -407,9 +464,14 @@ export function applyBegun(job: Pick<Job, "status">): boolean {
   return job.status !== "previewing" && job.status !== "previewed" && job.status !== "failed";
 }
 
-/** The rows the apply refused: of those it worked, the ones neither applied nor stale. */
-export function refusedAtApply(job: Pick<Job, "rows_done" | "applied" | "stale">): number {
-  return Math.max(0, job.rows_done - job.applied - job.stale);
+/**
+ * The rows the apply refused: of those it worked, the ones neither applied nor stale, nor
+ * of no record here, which it counts as worked and passes over (P-334).
+ */
+export function refusedAtApply(
+  job: Pick<Job, "rows_done" | "applied" | "stale" | "unmatched">,
+): number {
+  return Math.max(0, job.rows_done - job.applied - job.stale - job.unmatched);
 }
 
 /** How far an apply has got: "120 of 300 rows worked". */
@@ -422,15 +484,16 @@ export function progressText(
 
 /**
  * What an apply did, in a sentence: "3 rows applied, 1 left out as changed since the
- * preview, none refused".
+ * preview, none refused". 0.9.20: and how many found no record, where any did (P-334).
  */
 export function appliedText(
-  job: Pick<Job, "rows_done" | "applied" | "stale">,
+  job: Pick<Job, "rows_done" | "applied" | "stale" | "unmatched">,
   noun: [one: string, many: string] = ["row", "rows"],
 ): string {
   const refused = refusedAtApply(job);
   return [
     `${plural(job.applied, noun[0], noun[1])} applied`,
+    ...(job.unmatched > 0 ? [`${countText(job.unmatched)} not found here`] : []),
     `${job.stale === 0 ? "none" : countText(job.stale)} left out as changed since the preview`,
     `${refused === 0 ? "none" : countText(refused)} refused`,
   ].join(", ");
