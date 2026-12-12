@@ -982,7 +982,8 @@ _ONE_DEVICE = (
 def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
     """Return the fields that find a record by an external system that knows it, and by
     the status of a registration. A registration that is removed counts only where a
-    status is named (P-350). The system is sorted by the first name."""
+    status is named (P-350). The system is sorted by the first name, and the status by the
+    least of those that are not removed."""
     standing = Registration.status != systems.REMOVED
     one_of = _one_of(
         select(Registration.hid).join(
@@ -990,24 +991,31 @@ def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
         ),
         held,
     )
-    first = (
-        select(func.min(ExternalSystem.name_key))
-        .select_from(Registration)
-        .join(ExternalSystem, ExternalSystem.hid == Registration.system_hid)
-        .where(held, standing)
-        .correlate(model)
-        .scalar_subquery()
-    )
+
+    def first(column: Any) -> Any:
+        return (
+            select(func.min(column))
+            .select_from(Registration)
+            .join(ExternalSystem, ExternalSystem.hid == Registration.system_hid)
+            .where(held, standing)
+            .correlate(model)
+            .scalar_subquery()
+        )
+
     return {
         "registration.system": Field(
             "text",
             ExternalSystem.name,
             among=one_of,
-            ordered_by=first,
+            ordered_by=first(ExternalSystem.name_key),
             counts=standing,
         ),
         "registration.status": Field(
-            "choice", Registration.status, among=one_of, about="registration.system"
+            "choice",
+            Registration.status,
+            among=one_of,
+            ordered_by=first(Registration.status),
+            about="registration.system",
         ),
     }
 

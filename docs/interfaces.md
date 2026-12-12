@@ -1765,6 +1765,7 @@ what is worked out, the field is sorted by and not filtered by:
 | Items | Contracts | `contract.number` | the first number among the contracts that cover it today |
 | Items | Still counted under | `out_of_service_contract.number` | the first number among the contracts that still count it while it is out of service |
 | Items, device groups | Registered with | `registration.system` | the first name among the systems it is registered with |
+| Items, device groups | Registration status | `registration.status` | the first, by the alphabet, of the statuses of its registrations that are not removed |
 | Agreements | Contracts | `contracts` | how many contracts that are not retired it groups |
 | Contracts | Items covered | `covered_items` | how many items it covers today |
 | Purchase requests | Lines, Pending | `line_count`, `pending_quantity` | how many lines it has, and how many items are still to come on them |
