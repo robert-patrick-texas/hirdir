@@ -25,6 +25,7 @@ from hirdir.db.models import (
     ExternalId,
     Item,
     ItemReplacement,
+    ObservedMember,
     PurchaseLine,
     PurchaseRequest,
     ReferenceAttachment,
@@ -41,6 +42,7 @@ from hirdir.domain import (
     external_ids,
     groups,
     items,
+    observed,
     purchases,
     records,
     references,
@@ -460,6 +462,8 @@ def _delete_one(
         )
         for part in PARTS
     ]
+    # What was seen of a stack's members is a field of the stack, and goes with it (P-336).
+    seen = observed.seen_members(db, [record])[hid] if record_type == DEVICE_GROUP else []
     audit.record(
         db,
         context,
@@ -468,6 +472,7 @@ def _delete_one(
         hid,
         [
             *_as_it_was(record),
+            *([change(observed.MEMBERS, seen, None)] if seen else []),
             change("tags", labels, None),
             *(
                 change(part.name, [_whole(one, part.fields) for one in found], None)
@@ -493,6 +498,8 @@ def _delete_one(
             )
             db.delete(one)
     db.execute(delete(TagLink).where(TagLink.record_type == record_type, TagLink.record_hid == hid))
+    if seen:
+        db.execute(delete(ObservedMember).where(ObservedMember.group_hid == hid))
     db.flush()
     db.delete(record)
     db.flush()

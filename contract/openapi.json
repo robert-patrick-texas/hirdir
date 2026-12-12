@@ -12480,6 +12480,19 @@
             "title": "Members",
             "type": "array"
           },
+          "members_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were seen. Left out, now. With observed_members.",
+            "title": "Members Observed At"
+          },
           "name": {
             "maxLength": 200,
             "minLength": 1,
@@ -12510,6 +12523,22 @@
             ],
             "description": "A stack only: one of the members given here.",
             "title": "Observed Master Hid"
+          },
+          "observed_members": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ObservedMemberIn"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A stack only: what was seen at each number.",
+            "title": "Observed Members"
           },
           "observed_status": {
             "anyOf": [
@@ -12791,6 +12820,21 @@
             "title": "Member Count",
             "type": "integer"
           },
+          "members_differ": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MemberDifference"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the members that were seen are not the current ones, by the number. Empty where nothing differs. Null for a stack never observed, or retired, and for a group of another type. `members_disagree` is another thing: the fields of the group that a member contradicts.",
+            "title": "Members Differ"
+          },
           "members_disagree": {
             "description": "The fields of the group that a current member contradicts.",
             "items": {
@@ -12798,6 +12842,19 @@
             },
             "title": "Members Disagree",
             "type": "array"
+          },
+          "members_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the members were seen.",
+            "title": "Members Observed At"
           },
           "name": {
             "title": "Name",
@@ -12848,6 +12905,14 @@
               }
             ],
             "title": "Observed Master Hid"
+          },
+          "observed_members": {
+            "description": "A stack: what was seen at each member number, by the number.",
+            "items": {
+              "$ref": "#/components/schemas/ObservedMemberOut"
+            },
+            "title": "Observed Members",
+            "type": "array"
           },
           "observed_status": {
             "anyOf": [
@@ -13082,6 +13147,9 @@
           "observed_master",
           "master_observed_at",
           "master_as_intended",
+          "observed_members",
+          "members_observed_at",
+          "members_differ",
           "member_count",
           "made_of_item_hid",
           "hosted_count",
@@ -13180,6 +13248,19 @@
             ],
             "title": "Master Observed At"
           },
+          "members_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were seen. Left out, now. With observed_members.",
+            "title": "Members Observed At"
+          },
           "name": {
             "anyOf": [
               {
@@ -13216,6 +13297,22 @@
             ],
             "description": "A current member of the stack. Null clears it.",
             "title": "Observed Master Hid"
+          },
+          "observed_members": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ObservedMemberIn"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A stack only: what was seen at each number, in place of what was there. Null or an empty list clears it, and the moment with it.",
+            "title": "Observed Members"
           },
           "observed_status": {
             "anyOf": [
@@ -15932,11 +16029,14 @@
                 "type": "null"
               }
             ],
-            "description": "The system the reason is about."
+            "description": "The system the reason is about. Null for `members_differ`."
           },
           "reason": {
-            "const": "not_reported",
-            "description": "`not_reported`: a system the group is registered with reports it no more.",
+            "description": "`not_reported`: a system the group is registered with reports it no more; `members_differ`: the members that were seen of a stack are not those on record.",
+            "enum": [
+              "not_reported",
+              "members_differ"
+            ],
             "title": "Reason",
             "type": "string"
           }
@@ -17116,6 +17216,19 @@
             ],
             "title": "Fqdn"
           },
+          "hardware_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were seen. Left out, now. Given with one of them.",
+            "title": "Hardware Observed At"
+          },
           "host_group_hid": {
             "anyOf": [
               {
@@ -17266,6 +17379,32 @@
             "description": "The item it was seen on.",
             "title": "Observed Host Hid"
           },
+          "observed_pid": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The PID that was seen.",
+            "title": "Observed Pid"
+          },
+          "observed_serial_number": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The serial number that was seen.",
+            "title": "Observed Serial Number"
+          },
           "observed_status": {
             "anyOf": [
               {
@@ -17282,6 +17421,19 @@
               }
             ],
             "title": "Observed Status"
+          },
+          "observed_vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor that was seen, beside what the record says.",
+            "title": "Observed Vendor"
           },
           "operator_hid": {
             "anyOf": [
@@ -17832,6 +17984,31 @@
             "title": "Groups",
             "type": "array"
           },
+          "hardware_differs": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The serial number or the model that was seen is not the record's. A blank on either side is no difference, and neither is the item that took its place, where the replacement is recorded. Null where nothing was seen, where the item is retired or has left the team's hands, and for a virtual context.",
+            "title": "Hardware Differs"
+          },
+          "hardware_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the hardware was seen.",
+            "title": "Hardware Observed At"
+          },
           "health": {
             "$ref": "#/components/schemas/HealthOut"
           },
@@ -18040,6 +18217,41 @@
             "description": "The item it was seen to run on.",
             "title": "Observed Host Hid"
           },
+          "observed_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemCatalog"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The model of the catalog that was seen, found by its PID or an alias. Null where none was seen, the catalog has not got it, or several vendors have one."
+          },
+          "observed_pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The PID that was seen, as it was seen.",
+            "title": "Observed Pid"
+          },
+          "observed_serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The serial number that was seen.",
+            "title": "Observed Serial Number"
+          },
           "observed_status": {
             "anyOf": [
               {
@@ -18057,6 +18269,18 @@
             ],
             "description": "What is seen of it: on the network, or `present`, by a person.",
             "title": "Observed Status"
+          },
+          "observed_vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor that was seen: its name, an alias or its enterprise number.",
+            "title": "Observed Vendor"
           },
           "operator": {
             "anyOf": [
@@ -18402,6 +18626,12 @@
           "condition",
           "observed_status",
           "observed_at",
+          "observed_vendor",
+          "observed_pid",
+          "observed_serial_number",
+          "hardware_observed_at",
+          "observed_model",
+          "hardware_differs",
           "health",
           "owner_hid",
           "owner",
@@ -18659,6 +18889,19 @@
             ],
             "title": "Fqdn"
           },
+          "hardware_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they were seen. Left out, now. Cleared with all three.",
+            "title": "Hardware Observed At"
+          },
           "host_group_hid": {
             "anyOf": [
               {
@@ -18796,6 +19039,32 @@
             "description": "The item it was seen on.",
             "title": "Observed Host Hid"
           },
+          "observed_pid": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The PID that was seen.",
+            "title": "Observed Pid"
+          },
+          "observed_serial_number": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The serial number that was seen.",
+            "title": "Observed Serial Number"
+          },
           "observed_status": {
             "anyOf": [
               {
@@ -18813,6 +19082,19 @@
             ],
             "description": "Null clears it, and the moment with it.",
             "title": "Observed Status"
+          },
+          "observed_vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor that was seen. The vendor, the PID and the serial number are given together: one given alone clears the other two.",
+            "title": "Observed Vendor"
           },
           "operator_hid": {
             "anyOf": [
@@ -23055,6 +23337,117 @@
         "title": "MemberAdd",
         "type": "object"
       },
+      "MemberDifference": {
+        "additionalProperties": false,
+        "description": "One place where what was seen of a stack is not its current members.",
+        "properties": {
+          "member": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberOnRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member on record. Null for `not_recorded`."
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member number. Null for a member with none that was not seen.",
+            "title": "Position"
+          },
+          "reason": {
+            "description": "`other`: another serial number or model was seen at the number of this member; `not_seen`: nothing was seen of this member; `not_recorded`: no current member is what was seen here.",
+            "enum": [
+              "other",
+              "not_seen",
+              "not_recorded"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberSeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was seen there. Null for `not_seen`."
+          }
+        },
+        "required": [
+          "position",
+          "reason",
+          "member",
+          "seen"
+        ],
+        "title": "MemberDifference",
+        "type": "object"
+      },
+      "MemberOnRecord": {
+        "additionalProperties": false,
+        "description": "A current member of a stack, as it is named where what was seen differs.",
+        "properties": {
+          "hid": {
+            "description": "The HID of the item.",
+            "title": "Hid",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name, or its hostname when it has no name.",
+            "title": "Name"
+          },
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          }
+        },
+        "required": [
+          "hid",
+          "name",
+          "serial_number",
+          "pid"
+        ],
+        "title": "MemberOnRecord",
+        "type": "object"
+      },
       "MemberOut": {
         "additionalProperties": false,
         "description": "One item's time in one group.",
@@ -23343,6 +23736,70 @@
           "to_review"
         ],
         "title": "MemberRenewedOut",
+        "type": "object"
+      },
+      "MemberSeen": {
+        "additionalProperties": false,
+        "description": "What was seen at a member number, as it is named where it differs.",
+        "properties": {
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "master",
+                  "active",
+                  "standby",
+                  "member"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "serial_number",
+          "vendor",
+          "pid",
+          "role"
+        ],
+        "title": "MemberSeen",
         "type": "object"
       },
       "MembersAdd": {
@@ -24128,6 +24585,147 @@
           "filter"
         ],
         "title": "NotRenewedModel",
+        "type": "object"
+      },
+      "ObservedMemberIn": {
+        "additionalProperties": false,
+        "description": "What was seen at one member number of a stack (P-336).",
+        "properties": {
+          "pid": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "position": {
+            "description": "The member number, once in the list.",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "master",
+                  "active",
+                  "standby",
+                  "member"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor: its name, an alias or its enterprise number.",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "title": "ObservedMemberIn",
+        "type": "object"
+      },
+      "ObservedMemberOut": {
+        "additionalProperties": false,
+        "description": "What was seen at one member number of a stack, as it was seen (P-336).",
+        "properties": {
+          "pid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pid"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "master",
+                  "active",
+                  "standby",
+                  "member"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "position",
+          "serial_number",
+          "vendor",
+          "pid",
+          "role"
+        ],
+        "title": "ObservedMemberOut",
         "type": "object"
       },
       "OpeningOut": {
@@ -31706,14 +32304,15 @@
                 "type": "null"
               }
             ],
-            "description": "The host or the system the reason is about. Null for `no_host`."
+            "description": "The host or the system the reason is about. Null for `hardware_differs`, and for `no_host` unless one item alone has the serial number."
           },
           "reason": {
-            "description": "`no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more.",
+            "description": "`no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more; `hardware_differs`: the hardware that was seen is not what the record says (P-336).",
             "enum": [
               "no_host",
               "host_gone",
-              "not_reported"
+              "not_reported",
+              "hardware_differs"
             ],
             "title": "Reason",
             "type": "string"

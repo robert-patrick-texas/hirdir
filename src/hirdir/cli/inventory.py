@@ -418,6 +418,7 @@ def show(
         ("state_reason", found["state_reason"]),
         ("condition", found["condition"]),
         ("observed_status", _observed(target, found, zone)),
+        *_hardware_lines(found, zone),
         ("health", _health(found["health"])),
         ("owner", _in_force(found, "owner_hid")),
         ("owner_exception", found["owner_exception_reason"] or found["owner_exception"] or None),
@@ -474,7 +475,57 @@ REVIEW_WORDS = {
     "no_host": "it runs on a host, and names none",
     "host_gone": "what it runs on is retired, or has left the team's hands",
     "not_reported": "a system it is registered with reports it no more",
+    "hardware_differs": "the hardware that was seen is not what the record says",
+    "members_differ": "the members that were seen are not those on record",
 }
+
+
+# --- the hardware that was seen (P-336) ------------------------------------------------
+
+
+def _seen_hardware(vendor: str | None, pid: str | None, serial: str | None) -> str:
+    """Return the vendor, PID and serial number that were seen, as one text."""
+    return ", ".join(part for part in (" ".join(filter(None, (vendor, pid))), serial) if part)
+
+
+def _seen_member(one: dict[str, Any]) -> str:
+    """Return what was seen at one member number of a stack, as one text."""
+    hardware = _seen_hardware(one["vendor"], one["pid"], one["serial_number"])
+    return f"{one['position']}: " + (", ".join(filter(None, (hardware, one["role"]))) or "a member")
+
+
+def _hardware_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
+    """Return the hardware that was seen of an item, with the moment."""
+    if found["hardware_observed_at"] is None:
+        return []
+    seen = _seen_hardware(
+        found["observed_vendor"], found["observed_pid"], found["observed_serial_number"]
+    )
+    at = clock.shown(datetime.fromisoformat(found["hardware_observed_at"]), zone)
+    return [("seen_hardware", f"{seen}, seen {at}")]
+
+
+def _member_differs(one: dict[str, Any]) -> str:
+    """Return one place where what was seen of a stack is not its current members."""
+    where = "no number" if one["position"] is None else str(one["position"])
+    if one["member"] is None:
+        return f"{where}: what was seen is not recorded"
+    name = one["member"]["name"] or one["member"]["serial_number"] or one["member"]["hid"]
+    said = "was not seen" if one["reason"] == "not_seen" else "is not what was seen"
+    return f"{where}: {name} {said}"
+
+
+def _members_seen_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
+    """Return what was seen of the members of a stack, and where they are not those on
+    record."""
+    if found["members_observed_at"] is None:
+        return []
+    at = clock.shown(datetime.fromisoformat(found["members_observed_at"]), zone)
+    return [
+        ("members_seen", at),
+        *(("seen_member", _seen_member(one)) for one in found["observed_members"]),
+        *(("member_differs", _member_differs(one)) for one in found["members_differ"] or []),
+    ]
 
 
 def _hosting_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
@@ -663,6 +714,7 @@ def show_group(
         ("managed_as", found["managed_as"]),
         ("expected_members", found["expected_members"]),
         ("observed_status", _observed(target, found, zone)),
+        *_members_seen_lines(found, zone),
         ("health", _health(found["health"])),
         ("in", found["parent"]["name"] if found["parent"] else None),
         *(("group", f"{inner['name']} ({inner['type']})") for inner in found["groups"]),
@@ -926,6 +978,9 @@ def _value(value: Any) -> str:
     if value is None:
         return "blank"
     if isinstance(value, list):
+        if any(isinstance(one, dict) for one in value):
+            # The members that were seen of a stack (P-336).
+            return "; ".join(_seen_member(one) for one in value)
         return ";".join(value) or "blank"
     return str(value).lower() if isinstance(value, bool) else str(value)
 

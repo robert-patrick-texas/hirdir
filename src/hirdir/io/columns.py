@@ -3,10 +3,12 @@
 A value has three forms. In a CSV file it is the text of a cell. In JSON, in a stored
 preview and in a list of changes it is *plain*: text, a whole number, true or false, a
 list of text, with a date as `YYYY-MM-DD`, a decimal as text and links as the text a
-cell holds. The rules work on the *typed* form: dates and decimals as Python has them,
-and links as a list of an `url` and a `text` each.
+cell holds. The members that were seen of a stack are plain as a list of objects, which a
+cell holds as JSON text. The rules work on the *typed* form: dates and decimals as Python
+has them, and links as a list of an `url` and a `text` each.
 """
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
@@ -37,9 +39,9 @@ class Unreadable(ValueError):
 class Column:
     """One column of a file.
 
-    `kind` is text, integer, boolean, date, money, number, degrees, list, links or
-    timestamp. `limit` is the longest text the column takes, or the longest entry of a
-    list; links have limits of their own, which the rules hold. A column that
+    `kind` is text, integer, boolean, date, money, number, degrees, list, links, members
+    or timestamp. `limit` is the longest text the column takes, or the longest entry of a
+    list; links and members have limits of their own, which the rules hold. A column that
     is not `settable` is written by an export and passed over by an import. One that is
     not `listed` is taken by an import, and written by an export only when it is asked
     for by name: what it holds is in a file of its own already.
@@ -208,6 +210,22 @@ def _links(value: Any) -> str:
     return links_text(links_of(value))
 
 
+def _members(value: Any) -> list[dict[str, Any]]:
+    """Read the members that were seen of a stack: a list of an object for each, or that
+    list as JSON text, as a cell holds it. The rules decide what an object may say."""
+    try:
+        listed = json.loads(value) if isinstance(value, str) else value
+    except ValueError, RecursionError:
+        listed = None
+    if not isinstance(listed, list) or not all(isinstance(one, dict) for one in listed):
+        raise Unreadable('a list of members as JSON, such as [{"position": 1, "pid": "SW-48P"}]')
+    try:
+        json.dumps(listed, ensure_ascii=False).encode("utf-8")
+    except UnicodeError:
+        raise Unreadable("text that can be written as UTF-8") from None
+    return listed
+
+
 def decimal_text(column: Column, number: Decimal) -> str:
     """Write a decimal as every interface shows it: money with two places, the rest plain."""
     if column.kind == "money":
@@ -234,6 +252,8 @@ def read(column: Column, value: Any) -> Any:
         return _entries(column, value)
     if kind == "links":
         return _links(value)
+    if kind == "members":
+        return _members(value)
     if isinstance(value, bool) or not isinstance(value, str | int):
         raise Unreadable("text")
     return _text(column, str(value))
@@ -277,6 +297,8 @@ def to_cell(value: Any) -> str:
         return ""
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, list) and any(isinstance(one, dict) for one in value):
+        return json.dumps(value, ensure_ascii=False)
     text = LIST_SEPARATOR.join(value) if isinstance(value, list) else str(value)
     # A value that begins with an apostrophe of its own before such a character gets
     # one more, so that reading the cell takes off the export's and leaves the value's.

@@ -7,7 +7,7 @@ host is worked out when it is read, by the walk of `hirdir.domain.descent`; noth
 copied down. What is to be looked at, `review`, is worked out here when it is read.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -40,21 +40,23 @@ HOST_GROUPS = ("stack", "cluster")
 MAX_LINE = 3
 # The four fields of an item that say what it runs on.
 FIELDS = ("host_item_hid", "host_group_hid", "observed_host_hid", "host_observed_at")
-# The reasons an item is to be looked at (P-249).
+# The reasons an item is to be looked at (P-249, P-336), and the one that is a stack's
+# alone (P-350).
 NO_HOST, HOST_GONE, NOT_REPORTED = "no_host", "host_gone", "not_reported"
-REASONS = (NO_HOST, HOST_GONE, NOT_REPORTED)
+HARDWARE_DIFFERS, MEMBERS_DIFFER = "hardware_differs", "members_differ"
+REASONS = (NO_HOST, HOST_GONE, NOT_REPORTED, HARDWARE_DIFFERS)
 # A registration whose system reports the item no more (P-248).
 NOT_REPORTED_STATUS = "not_reported"
 # The states in which an item has left the team's hands.
 OUT_OF_HANDS = geography.OUT_OF_HANDS
 
-Reason = Literal["no_host", "host_gone", "not_reported"]
+Reason = Literal["no_host", "host_gone", "not_reported", "hardware_differs", "members_differ"]
 AboutType = Literal["item", "device_group", "external_system"]
 
 
 @dataclass(frozen=True)
 class Mark:
-    """One reason to look at an item, and the record it is about."""
+    """One reason to look at an item or a group, and the record it is about."""
 
     reason: Reason
     about_type: AboutType | None = None
@@ -232,10 +234,16 @@ def gone(item: Item, hosts: Hosts) -> bool:
 
 
 def reviews(
-    db: Session, found: Sequence[Item], kinds: dict[str, str], hosts: Hosts
+    db: Session,
+    found: Sequence[Item],
+    kinds: dict[str, str],
+    hosts: Hosts,
+    differing: Mapping[str, bool | None],
 ) -> dict[str, list[Mark]]:
     """Return the reasons each of the items is to be looked at (P-249): worked out when it
-    is read, in the order of `REASONS`. A retired item has none."""
+    is read, in the order of `REASONS`. A retired item has none. `differing` says of which
+    the hardware that was seen is not the record's, as `hirdir.domain.observed.differs`
+    finds it."""
     marks: dict[str, list[Mark]] = {item.hid: [] for item in found}
     live = [item for item in found if item.record_status != "retired"]
     # A context that holds a serial number that one item that may host has: the reason
@@ -278,6 +286,9 @@ def reviews(
         )
         for item_hid, system_hid, name in rows:
             marks[item_hid or ""].append(Mark(NOT_REPORTED, "external_system", system_hid, name))
+    for item in live:
+        if differing[item.hid]:
+            marks[item.hid].append(Mark(HARDWARE_DIFFERS))
     return marks
 
 
