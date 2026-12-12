@@ -348,7 +348,13 @@ GROUPS: tuple[tuple[str, str, dict[str, Any], tuple[tuple[Any, ...], ...]], ...]
         "site2-sw-floor",
         "stack",
         # Meant to have three members: it is one short since the third was taken out.
-        {"hostname": "site2-sw-floor", "fqdn": f"site2-sw-floor.{DOMAIN}", "expected_members": 3},
+        {
+            "hostname": "site2-sw-floor",
+            "fqdn": f"site2-sw-floor.{DOMAIN}",
+            "expected_members": 3,
+            # Made of the first switch, which stood alone.
+            "made_of": "site2-sw-floor-01",
+        },
         (
             ("site2-sw-floor-01", "master", 1, "2021-06-14", None),
             ("site2-sw-floor-02", "member", 2, "2021-06-14", None),
@@ -1506,6 +1512,7 @@ def build(db: Session) -> None:
         if "seen_master" in fields:
             fields["observed_master_hid"] = item(fields.pop("seen_master")).hid
             fields["master_observed_at"] = SEEN
+        made_of = item(fields.pop("made_of")) if "made_of" in fields else None
         where = _placed({"hostname": name}) if type_ != "controller_domain" else None
         if where is not None:
             fields["location_hid"] = places[where].hid
@@ -1521,7 +1528,7 @@ def build(db: Session) -> None:
             }
             for hostname, role, position, joined, left in members
         ]
-        made[name] = groups.create_group(db, SEED, fields)
+        made[name] = groups.create_group(db, SEED, fields, made_of)
     for known_as, condition, observed in DOING:
         one = item(known_as)
         doing: dict[str, Any] = {"condition": condition}

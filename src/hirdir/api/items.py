@@ -222,7 +222,8 @@ def replace_item(
     place in every group it is a current member of. An item is replaced, and takes
     another's place, as often as that happens (P-241). Neither is moved by a rule: each
     is changed only as the request names, the new one by `drop_identity`, `disposition`
-    and `expected_online`, the old one by `old_item`, in the same change (P-242).
+    and `expected_online`, the old one by `old_item`, in the same change (P-242). The
+    registrations that follow the node go to the new one, unless `keep_registrations`.
     """
     replacement = replacements.replace(
         db,
@@ -239,6 +240,7 @@ def replace_item(
         expected_online=body.expected_online,
         old_item=body.old_item.model_dump(exclude_unset=True) if body.old_item else None,
         hand_over_hosted=body.hand_over_hosted,
+        keep_registrations=body.keep_registrations,
     )
     return shapes.replacement_out(db, replacement)
 
@@ -251,7 +253,8 @@ def make_stack(
 
     The stack takes the item's host name, FQDN and addresses, and the location, planned
     location, owner and operator it has of its own, which the item gives up in the same
-    change and has from the stack from then on (P-243). `members` are added after it.
+    change and has from the stack from then on (P-243). It takes the item's registrations
+    with the systems that identify the node as well (P-349). `members` are added after it.
     """
     group = groups.make_stack(
         db,
@@ -271,7 +274,8 @@ def remove_replacement(
     """Remove a replacement that was a mistake, with a reason (P-238).
 
     The audit event of the removal holds what it was, and each of the two items has an
-    event of it. What it handed over, memberships and connections of circuits, stays.
+    event of it. What it handed over, memberships, connections of circuits and
+    registrations, stays.
     """
     replacements.remove_replacement(db, context, hid, body.reason)
 

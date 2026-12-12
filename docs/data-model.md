@@ -530,13 +530,17 @@ replacement is not made. What a replacement changes of either item, what becomes
 the old one and what the new one gives up and is given, is done with the request, so
 it is given with a day that has come.
 
+**A replacement hands on what knows the old item as a node** (P-332): each of its
+registrations with a system that identifies the node, unless the request gives
+`keep_registrations`. See `external_systems` and `registrations` below.
+
 **A replacement that was a mistake is removed by an Admin** (P-238), with a reason:
 `POST /item-replacements/{hid}/remove`. The audit event, `delete`, holds the
 replacement as it was, and each of the two items has an event of it in its history.
-What the replacement handed over, memberships and the connections of circuits, stays
-as it is: each is a fact of its own, put right on the page of its group or its
-circuit. Nothing else removes a replacement, and an item that is part of none may be
-deleted by the rule of every other (P-227).
+What the replacement handed over, memberships, the connections of circuits and
+registrations, stays as it is: each is a fact of its own, put right on the page of its
+group, its circuit or its item. Nothing else removes a replacement, and an item that is
+part of none may be deleted by the rule of every other (P-227).
 
 The record arrives in release 0.4.0. From 0.6.0 replacements travel in files, as
 `item_replacements`, and `GET /reports/replacements` lists them with the count of each
@@ -560,6 +564,7 @@ and asks for the day.
 | `expected_members` | integer | optional: how many members the group is meant to have |
 | `observed_master_hid` | reference | a stack only: the current member that is seen to be master now. Set with `observed_at` of its own, `master_observed_at` |
 | `observed_status`, `observed_at` | choice, timestamp | what is seen of the group as one device, as on an item |
+| `made_of_item_hid` | reference | a stack only, and read only: the item it was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node (P-349). It stays when that item leaves the stack. Where an Admin deletes the item it is cleared, by an event that says so. A file of members carries it, as `made_of` |
 | `record_status` | choice | see Conventions |
 
 | Member field | Type | Notes |
@@ -622,14 +627,18 @@ Rules, checked on every write:
   each up in the same change, and has those four from the stack from then on, resolved
   when read as for any member: nothing is held twice. Everything else of the item
   stays its own: its serial number, model and asset tag, its state, its tags, its
-  coverage, its registrations and the circuits connected to it. The stack has the
+  coverage and the circuits connected to it. The stack has the
   item's record status: a draft is made a draft stack, an active item an active one.
+  The stack is the managed node from then on, so the item's registrations with the
+  systems that identify the node go to it, as a replacement hands them on (P-349), and
+  it keeps the item it was made of in `made_of_item_hid`.
   The request may name
-  more members, each added as any member of a stack is (P-217). Each part is audited,
-  and each change of the item and each address moved says the stack it was made for,
-  in `joining_group`. It is refused for a minor item, for an item that is retired or
-  has left the team's hands, for one that is a current member of a stack, and where a
-  group has the name; and for an item known by its host name alone, which the stack
+  more members, each added as any member of a stack is (P-217), and each keeps its own
+  registrations until a person ends them. Each part is audited,
+  and each change of the item, each address moved and each registration handed on says
+  the stack it was made for, in `joining_group`. It is refused for a minor item, for an
+  item that is retired or has left the team's hands, for one that is a current member of
+  a stack, and where a group has the name; and for an item known by its host name alone, which the stack
   takes and which would leave it nothing to be known by, until it is given a name, a
   serial number with its model or an asset tag. A member that joins a stack with its
   name and place given up is refused so too (P-217). What runs on the item runs on the
@@ -1351,6 +1360,33 @@ is: a switch that joins a stack there is keeps its registration until a person c
 A file of registrations and what a tool reports are not held to the box, so that an export
 of an inventory loads back.
 
+**A registration follows the node or the hardware** (P-332, P-349), by what its system
+identifies. A monitoring tool knows a node, by the name and the address that a
+replacement takes over. A cloud dashboard knows the hardware, by its serial number.
+
+- A replacement hands each registration with a system that identifies the node to the
+  item that comes, in the same change. A switch made into a stack hands them to the
+  stack in the same way.
+- The old registration is given the status `removed`, and keeps its ID and its
+  `confirmed_at`. The new one has the same ID. It is `pending` where the old one was
+  `pending`, and else `registered`. Its `confirmed_at` is blank until the system says
+  that it knows the new one.
+- Where the item that comes has a `removed` registration with the system, that one
+  begins again, under the ID handed on.
+- Where the item that comes has any other registration with the system, the
+  replacement is refused, naming that registration: hirdir does not choose between the
+  two.
+- A `removed` registration is not handed on. One with a system that identifies the
+  hardware stays with its item, and so does one with a retired system.
+- A replacement with a day to come is refused where there is one to hand on, as it is
+  for what runs on the item (P-247).
+- `keep_registrations`, true, in the request of a replacement leaves every one where it
+  is.
+- A stack is registered as itself: the replacement of a member does not touch its
+  registrations.
+- Each change is an event of its own, which names the replacement in `replacing`, or
+  the stack in `joining_group`.
+
 **What a tool reports** (P-248). An import of items may name `system`, the external
 system its file was read from; its rows then have `external_id`, that system's
 identifier of each thing. Such a row is matched before every other rule of "Identity
@@ -1942,9 +1978,10 @@ of that record. Its `changes` hold every field of the record as it was, each wit
 with it, each as `old`: `addresses`, `memberships` and `registrations`, a list of what
 each was. Each address, membership and registration that went with it has an event
 `delete` of its own beside, with what it was and `deleted_with`, the HID of the record,
-as `new`; a stack whose seen master it was has an `update` that clears it. The events
-the record had before stay, and are found by its HID: a deletion removes nothing from
-the trail, and `hirdir admin reset` is the one thing that does.
+as `new`; a stack whose seen master it was, or that was made of it, has an `update`
+that clears it. The events the record had before stay, and are found by its HID: a
+deletion removes nothing from the trail, and `hirdir admin reset` is the one thing that
+does.
 
 **What a sync reads** (P-310). After 1.0.0 the names and addresses that changes add,
 remove and alter are read from these events in batches, for the IPAM, the DNS and the
@@ -1975,7 +2012,8 @@ it is, whichever way the change came: the API, the web, the CLI, a bulk edit or 
   as it kept it, holds `holder_retired`, true, in its `create`: nothing to add either.
 - **What a change was made by** is an entry of each event it made: `joining_group` and
   `leaving_group`, the group's HID (P-217, P-218); `replacing`, a replacement's HID,
-  where an item that takes another's place gives up its name and addresses (P-242);
+  where an item that takes another's place gives up its name and addresses (P-242) and
+  has the registrations of the item that left (P-332);
   `retired_with`, the item that a hosted item ran on (P-247); and `deleted_with`. The
   events of one request share its `request_id`, and those of a file have `via` of
   `import`.

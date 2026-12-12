@@ -2088,6 +2088,18 @@ class Replace(Model):
             "over, the item that comes must be one that may be a host."
         ),
     )
+    keep_registrations: bool = Field(
+        default=False,
+        description=(
+            "Whether the registrations of the item that leaves stay with it. Left out, false: "
+            "each that is not `removed`, with a system that identifies the node, is given the "
+            "status `removed`, and the item that comes is registered with that system under "
+            "the same ID, `pending` where the old one was and else `registered`, not "
+            "confirmed yet (P-332). One with a system that identifies the hardware stays in "
+            "any case. Where one is handed on, the replaced_on must have come, and the item "
+            "that comes must not be registered with that system already."
+        ),
+    )
 
 
 class ReplacementRemove(Model):
@@ -2218,6 +2230,10 @@ class DeviceGroupOut(Model):
         description="False when the master that is seen is not the one intended. Not a fault."
     )
     member_count: int = Field(description="How many current members it has.")
+    made_of_item_hid: str | None = Field(
+        description="The item a stack was made of by `POST /items/{hid}/make-stack`, whose "
+        "place it took as the managed node: to be read only (P-349)."
+    )
     hosted_count: int = Field(
         description="How many items not retired name it as their host (P-246)."
     )

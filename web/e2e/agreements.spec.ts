@@ -10,6 +10,8 @@
 //          is not a term of the contracts that follow it.
 //   D-140  Renewing an agreement, at once and early: the contracts co-termed with it, and
 //          the items under them, follow.
+//   D-173  The form of the renewal lists each contract that shares the agreement's period,
+//          with a choice, and nothing is sent before that list has come.
 //
 // It keeps to the rules of support.ts: an account and names of its own, and nothing
 // changed that another file reads. The dates are worked out from today, so that the
@@ -300,6 +302,45 @@ test("D-160, D-140: the dates of an earlier term, the history of the agreement, 
   ).toBeVisible();
   await openItem(page, switchName);
   await expect(page.getByTestId("item-covered-until")).toHaveText(renewedEnds);
+
+  await expectClean(page, seen);
+});
+
+test("D-173: the renewal of an agreement waits for its contracts, which the form asks about", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(120_000);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+
+  // The contracts of the agreement come late, after the form is opened and filled in.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/v1\/contracts\?/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openAgreement(page, agreement);
+  await region(page, "Renew").getByRole("button", { name: "Renew", exact: true }).click();
+  const renewal = page.getByTestId("renew-form");
+  await renewal.getByLabel("New period: starts on").fill(earlyStarts);
+  await renewal.getByLabel("New period: ends on").fill(earlyEnds);
+  const send = renewal.getByRole("button", { name: "Renew the agreement" });
+  await expect(renewal.getByTestId("renew-members").getByRole("status")).toHaveText("Loading…");
+  await expect(send).toBeDisabled();
+
+  // Once they have come they are listed, and the renewal is sent with one press.
+  release();
+  await expect(
+    renewal
+      .getByTestId("renew-members-table")
+      .locator(`tr[data-member="${coTermedRenewed}"][data-choice="same"]`),
+  ).toBeVisible();
+  await send.click();
+  await expect(page.getByText(/^The renewal is kept as the next term\./)).toBeVisible();
 
   await expectClean(page, seen);
 });
