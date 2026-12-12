@@ -291,6 +291,27 @@ def test_a_link_template_is_an_address_with_the_placeholders_there_are(make: Mak
         assert "link_template" in errors(refused), broken
 
 
+def test_a_link_goes_to_the_system_itself_wherever_a_record_would_send_it(make: Maker) -> None:
+    for template in (
+        "https://{name}/",
+        "https://tool.example.net{name}/x",
+        "https://tool.example.net:{code}/",
+        "https://a@{name}/",
+        "https://tool.example.net@198.51.100.7/{hid}",
+        "https:///{name}",
+        "https://?to={name}",
+        "https://\\{name}/",
+        "https://#{hid}",
+    ):
+        refused = make.post(SYSTEMS, {"name": "X", "link_template": template}, 422)
+        assert errors(refused)["link_template"] == (
+            "the address of the system itself, between // and the next /, is given and holds "
+            "no placeholder and no @"
+        ), template
+    for template in ("https://tool.example.net?to={name}", "https://tool.example.net:8443/{name}"):
+        make.post(SYSTEMS, {"name": template, "link_template": template})
+
+
 # --- the list and the file -----------------------------------------------------------
 
 

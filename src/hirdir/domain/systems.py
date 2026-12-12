@@ -104,6 +104,8 @@ PLACEHOLDERS = (
     "carrier_circuit_id",
 )
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
+# The part of an address that says whose it is: what follows `//`, up to the path.
+WHOSE = re.compile(r"//([^/?#]*)")
 REGISTRATION_FIELDS = (
     "system_hid",
     "item_hid",
@@ -283,13 +285,23 @@ def _short_name_of(db: Session, name: str) -> str | None:
 
 def _checked_template(value: Any) -> str | None:
     """Return the address of a system's links, held to the rules of a link (D-189), with
-    the placeholders there are and no other."""
+    the placeholders there are and no other, and none in the address of the system itself:
+    what a record holds sends nobody to another place than the system."""
     template = records.checked_url("link_template", value)
     if template is None:
         return None
     if any(mark in template for mark in records.LINK_MARKS):
         raise Invalid(
             "link_template is not acceptable", {"link_template": "an address with no < or >"}
+        )
+    whose = WHOSE.search(template)
+    if whose is None or not whose[1] or any(mark in whose[1] for mark in "{@"):
+        raise Invalid(
+            "link_template is not acceptable",
+            {
+                "link_template": "the address of the system itself, between // and the next /, "
+                "is given and holds no placeholder and no @"
+            },
         )
     unknown = [name for name in PLACEHOLDER.findall(template) if name not in PLACEHOLDERS]
     if unknown or re.search(r"[{}]", PLACEHOLDER.sub("", template)):

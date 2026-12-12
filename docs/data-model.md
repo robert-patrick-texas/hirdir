@@ -1399,9 +1399,12 @@ the record's own:
 | `{code}` | a region, a site or a location |
 | `{enterprise_circuit_id}`, `{carrier_circuit_id}` | a circuit |
 
-Another placeholder is refused, and so is a brace left open. Each value is encoded whole,
+Another placeholder is refused, and so is a brace left open. The address of the system
+itself, between `//` and the next `/`, is given, and holds no placeholder and no `@`, so
+that what a record holds sends nobody elsewhere. Each value is encoded whole,
 so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
-placeholders has no link, never a broken one. `https://vakr.example.net/devices?hid={hid}`
+placeholders has no link, never a broken one; nor has one whose value is `.` or `..`,
+which a browser takes for a step of the path. `https://vakr.example.net/devices?hid={hid}`
 serves a tool that keeps `hirdir`'s keys, and
 `https://building.example/detail/{external_id}` one that does not.
 
