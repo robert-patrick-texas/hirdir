@@ -11,7 +11,7 @@ This page says how the three projects move toward one another:
 - who owns each fact;
 - the keys they share;
 - the fields that have the same name and content in each;
-- how data moves between them.
+- how data moves between them, as bundles in one shared format.
 
 It is the one page that describes the three together. Each project's own decisions say
 what that project will change, and the [tracking table](#tracking) at the end says where
@@ -24,9 +24,14 @@ in all its forms should be shared across each project, carrier/provider circuit 
 enterprise circuit ID, same fields with same content across the tools/projects."
 
 Everything on this page is proposed unless the tracking table says it is built:
-- P-329 to P-341 and O-04 in hirdir's [Decisions](decisions.md#proposed);
+- P-329 to P-341, P-346 and O-04 in hirdir's [Decisions](decisions.md#proposed);
 - ADR-037 and ADR-038 in vakr;
 - SI-01 to SI-10 in sunstone's Decisions.
+
+The format itself, and the decisions that bind every project, are in a repository of
+their own, [netops-contract](https://github.com/robert-patrick-texas/netops-contract).
+The owner settled the approach, the keys, the first match, the measure of utilization
+and the access to vakr there on 2026-12-12.
 
 ## Who owns what
 
@@ -36,7 +41,7 @@ to the owner.
 
 | Fact | Owner | What the others hold |
 |---|---|---|
-| Regions, sites and locations: names, codes, coordinates, time zone | hirdir | vakr: its sites, read-only. sunstone: regions, sites and locations, generated |
+| Regions, sites and locations: names, codes, coordinates, time zone | hirdir | vakr: regions and sites, read-only. It ignores locations, and puts a device at the site of its location. sunstone: regions, sites and locations, generated |
 | Devices, stacks and clusters: name, host name, model, serial number, lifecycle, whether each is meant to be online | hirdir | vakr: what it polls. sunstone: what it draws |
 | The catalog: vendors and models, and each model's kind, type and function | hirdir | vakr and sunstone: a read-only copy |
 | Operators, owners, contacts, and the carriers' account teams and support desks | hirdir | the operator's key and label; a link to hirdir for the rest |
@@ -60,6 +65,11 @@ carries its own HID as `hid`. A reference to another record is `<name>_hid`, for
 Each project also keeps its own ID, for its own history: vakr's `id` for a device's
 graphs, and sunstone's link IDs for its problems and incidents.
 
+**What a project sends carries both keys.** Each record has the sender's own `id`
+always, and its `hid` where the sender knows it. A copy of another project's record
+names the owner in `origin`, and is never sent back as new. So two projects can share
+records without hirdir, and one that starts alone can join later.
+
 | Key | In hirdir | In vakr and sunstone |
 |---|---|---|
 | A device | The HID of an item that stands alone, or of a stack or cluster that is managed as one device | `hid` on the device. It names the managed node: a stack is one device, whatever its members |
@@ -75,19 +85,28 @@ alone is replaced, hirdir records a new item with a new HID. From then on that n
 the `hid` that vakr's and sunstone's device carries. vakr's device keeps its own `id`,
 and its history with it, so a replacement changes the device's `hid` but not its graphs.
 
+hirdir tells the others in its bundle. The new item lists the old HID in `replaces`, and
+a tombstone says that the old item was `replaced`. A project that keeps its own state by
+the HID, as sunstone will, moves that state to the new HID. hirdir also moves a
+registration that follows the node over to the new item (P-332).
+
 A stack keeps its own HID when one of its members is replaced, so nothing changes
-outside hirdir. hirdir moves a registration that follows the node over to the new item
-(P-332).
+outside hirdir.
 
 **Names are for people, and for the first match.** A device's `name` in vakr and sunstone
 is hirdir's name in force: its name, or its host name where it has no name. A rename in
 hirdir renames it in the others.
 
-Matching by name, host name or address is only for the first time two records are
-joined, before either carries the other's key. A match that is not certain is reported,
-never guessed. vakr requires its device names to be unique and hirdir does not. When two
-hirdir records share a name, neither is sent to vakr until one is renamed, and the
-mismatch is reported.
+Matching by host name, FQDN, address or site code is only for the first time two records
+are joined, before either carries the other's key. The project that reads the bundle
+proposes each match, and a person confirms it. The result is stored, and never worked
+out again. A match that is not certain is reported, never guessed. vakr requires its
+device names to be unique and hirdir does not. When two hirdir records share a name,
+vakr's plan names both, and takes neither until one is renamed.
+
+**A shared site has a code.** Codes are unique without regard to case, and a site is
+matched by its code before its HID is known. So hirdir shares only the sites that have
+one (P-346). vakr will stop filling a blank code with the site's name.
 
 ## Shared fields: one name, hirdir's
 
@@ -99,9 +118,9 @@ field that only one project has keeps that project's own name.
 |---|---|---|---|
 | The record's key | `hid` | nothing → `hid` | nothing → `hid` |
 | A site's code and name | `code`, `name` | `code`, `name` | `code`, `name` |
-| A site's region | its region, by name and path | `region` (free text) → `region`, hirdir's name for it | `region` → `region` |
+| A site's region | its region, by name and path | `region` (free text) → `region_hid`, and `region`, hirdir's name for it | `region` → `region` |
 | A site's coordinates | `latitude`, `longitude` | none | `lat`, `lon` (required) → `latitude`, `longitude` (optional) |
-| A site's time zone | `time_zone` (P-339) | `timezone` → `time_zone` | nothing → `time_zone` |
+| A site's time zone | `time_zone` (P-339) | `timezone` → `time_zone` | `time_zone`, built in 0.14.0 |
 | A device's name, host name and FQDN | `name`, `hostname`, `fqdn` | `name` → `name`, and adds `hostname` and `fqdn` | `name` → `name` |
 | A device's site | the site of its location | `site` (by name) → `site_hid` | `site` (by code) → `site_hid` |
 | A device's operator | `operator_hid` and its label | nothing → `operator_hid`, `operator` | nothing → `operator_hid`, `operator` |
@@ -155,6 +174,12 @@ when the interface is on the A side, and with `up_mbps` when it is on the Z side
 Outgoing traffic is compared the other way round. A circuit with no rates of its own
 runs at the port's speed both ways.
 
+**Utilization is measured against the circuit's rate, not the port's speed,** in each
+direction. A full 100 Mb/s circuit on a 1 Gb/s port shows 100%, not 10%. Where the two
+rates of a circuit differ, the record must say which side the device is on. With each
+percentage, vakr sends the capacity it used and where that came from: the circuit, an
+override in vakr, or the port.
+
 ## One catalog for the three
 
 hirdir's catalog has vendors and catalog entries.
@@ -165,6 +190,11 @@ hirdir's catalog has vendors and catalog entries.
 vakr and sunstone each keep a read-only copy, read from `GET /vendors`,
 `GET /catalog-entries` and `GET /choices`. The lists of types and functions are read
 from `GET /choices`, because a site may change them, so neither project hard-codes them.
+
+A bundle gives each device's vendor, PID, model name and function, and the HID of its
+catalog entry. It does not hold the catalog itself, or a model's kind and type. Whether
+the copy of the catalog comes in a bundle too, in place of the API, is open in
+netops-contract (its D-16).
 
 **How a model is recognized.** vakr takes the model name that the chassis reports in
 ENTITY-MIB (`entPhysicalModelName`) and looks for a catalog entry of that vendor with
@@ -256,51 +286,24 @@ takes in what was seen, or records the replacement.
 The three projects compare an interface's name by one rule (P-331):
 1. Take out the spaces around the name, and between its type and its number.
 2. Write it in lower case.
-3. Where its type is a short form in the table below, write that type out in full.
+3. Where its type is a short form in the shared table, write that type out in full.
 4. Keep the rest of the name as it is.
 
 A type that is not in the table is compared as it is, in lower case. Prefixes are never
 guessed: `Tw` and `Twe` are two different types.
 
-| Short form | Full type |
-|---|---|
-| `Fa` | `FastEthernet` |
-| `Gi` | `GigabitEthernet` |
-| `Tw` | `TwoGigabitEthernet` |
-| `Fi` | `FiveGigabitEthernet` |
-| `Te` | `TenGigabitEthernet` |
-| `Twe` | `TwentyFiveGigE` |
-| `Fo` | `FortyGigabitEthernet` |
-| `Hu` | `HundredGigE` |
-| `Ap` | `AppGigabitEthernet` |
-| `Eth` | `Ethernet` |
-| `Po` | `Port-channel` |
-| `Lo` | `Loopback` |
-| `Vl` | `Vlan` |
-| `Tu` | `Tunnel` |
-| `Nu` | `Null` |
+For example, `Gi1/0/1`, ` gi1/0/1 ` and `GigabitEthernet 1/0/1` are all compared as
+`gigabitethernet1/0/1`. `Twe1/0/1` is compared as `twentyfivegige1/0/1`, and
+`ge-0/0/0` stays as it is.
 
-Each project tests its implementation against these vectors:
+**The table and its test vectors are in one file**, `contract/interface-names.json` in
+[netops-contract](https://github.com/robert-patrick-texas/netops-contract). Each project
+keeps a copy, and tests its code against the same vectors.
 
-| As given | Compared as |
-|---|---|
-| `Gi1/0/1` | `gigabitethernet1/0/1` |
-| `GigabitEthernet1/0/1` | `gigabitethernet1/0/1` |
-| ` gi1/0/1 ` | `gigabitethernet1/0/1` |
-| `GigabitEthernet 1/0/1` | `gigabitethernet1/0/1` |
-| `Gi0/0/0.100` | `gigabitethernet0/0/0.100` |
-| `Tw1/0/1` | `twogigabitethernet1/0/1` |
-| `Twe1/0/1` | `twentyfivegige1/0/1` |
-| `Te1/1/1` | `tengigabitethernet1/1/1` |
-| `Hu1/0/49` | `hundredgige1/0/49` |
-| `Po10` | `port-channel10` |
-| `Port-channel10` | `port-channel10` |
-| `Eth1/1` | `ethernet1/1` |
-| `ge-0/0/0` | `ge-0/0/0` |
-
-The table is a starting point, written from Cisco IOS XE and NX-OS. Before code relies on
-it, it is checked against walks of real devices, run through vakr's SNMP simulator. A new
-short form is added here first, and then to each project's tests.
+The table is a starting point, written from Cisco IOS XE and NX-OS. A new form is added
+to that file first, marked as proposed. `Et` for `Ethernet` and the long form
+`HundredGigabitEthernet` are two that wait there. A project uses a proposed form only
+after it is checked against the names that real devices give.
 
 ## What is seen, and what is not known
 
@@ -322,24 +325,29 @@ From hirdir's intent to what vakr polls and what sunstone counts:
 | not expected online, for any other reason | `disabled` | `priority: ignored` |
 | Released, Archived, or retired | `retired` | left out |
 
-None of the three projects deletes a record. Each one retires or disables it, and keeps
-its history.
+None of the three projects deletes a record in the normal course. Each one retires or
+disables it, and keeps its history. Only an Admin of hirdir deletes a record, one that
+was a mistake (P-227). The bundle then says `deleted` in a tombstone, and the others
+retire their copy.
 
 ## How data moves
 
 **Rules:**
-- Each project reads what it needs from the owner's API, with an account of its own.
+- A project reads what it needs from a **bundle** that the owner writes: one JSON file in
+  the [shared format](#the-shared-format). No project reads another's API for its
+  inventory, so none depends on the version of another's API.
 - What a tool sees goes back to hirdir as a file of what that tool reports (P-248).
   hirdir previews the file and applies it, as it does any import.
 - No project writes into another's records by any other route.
-- Nothing is sent at the moment of a change. hirdir is read in batches, as P-223 asks.
+- Nothing is sent at the moment of a change. hirdir writes a bundle when it is asked for
+  one.
 
 | From → to | What | How | Account |
 |---|---|---|---|
-| hirdir → vakr | the devices whose box is ticked for vakr (P-341), with their sites, models and operators, and circuits on interfaces | vakr reads hirdir's API on a timer and writes its inventory file from what it reads. `vakr inventory plan` shows each change before it is applied | a hirdir service account, View-only |
+| hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, and circuits on interfaces | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
 | vakr → hirdir | observed status, observed hardware, registrations | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
-| hirdir → sunstone | regions, sites, locations, devices, groups, circuits, carrier networks, operators | sunstone's import adapter writes the generated part of its topology (SI-09) | a hirdir service account, View-only |
-| vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08) | vakr's integration reader |
+| hirdir → sunstone | regions, sites, locations, devices, groups, circuits, operators. The format has no carrier networks yet (netops-contract's D-16) | sunstone's import reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09) | for an HTTPS address, a hirdir service account, View-only |
+| vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
 | sunstone → hirdir | fixes to what hirdir owns, such as a circuit's ends | a file that a person previews and applies in hirdir. sunstone has no sign-in, so it never writes with an account of its own | the person's |
 | hirdir → others, later | what changes add, remove and alter, read from the audit trail | P-223, after 1.0.0 | — |
 
@@ -353,10 +361,12 @@ before another can load it.
      the preview.
    - A stack is registered by hand.
    - A file is generated from a hirdir export for `vakr inventory plan`.
-2. **With hirdir 0.9.20, vakr's ADR-037 and sunstone's SI-01 to SI-09.** vakr's ADR-037 goes
-   in before vakr's production install, so that production starts on the shared names
-   (the owner, 2026-11-26). It brings:
+2. **With hirdir 0.9.20, vakr's ADR-037 and sunstone's SI-01 to SI-09.** vakr builds its
+   ADR-037 in two parts. The shared names go in before vakr's production install, so
+   that production starts on them (the owner, 2026-11-26). The pull, the first matches
+   and the report follow hirdir 0.9.20. This step brings:
    - the keys, the shared fields and the circuit block;
+   - hirdir's bundle, and the bundle written for one tool;
    - the mode `update`, and files of device groups from a tool;
    - the copy of the catalog;
    - the generated topology, and live state from vakr.
@@ -367,6 +377,19 @@ before another can load it.
      so that a batch resumes where the last one ended;
    - vakr's feed of events, and Server-Sent Events;
    - object sets of metrics.
+
+### The shared format
+
+netops-contract holds the format, its examples and its checker. Each project keeps a
+copy of a released version, and runs without the others.
+
+- **A bundle for one tool** names it as its `audience`. It holds only the records
+  registered with that tool, the removed ones included, each with the status of its
+  registration. A bundle with no audience holds everything hirdir shares.
+- **Missing is never zero, never down and never deleted.** A field left out says
+  nothing. A record left out is not reported. Only a tombstone, or a record marked
+  `retired`, ends a record.
+- **What is never in it:** credentials, contacts, people, contracts and costs.
 
 ## External systems in hirdir: general, linked, registered
 
@@ -396,9 +419,10 @@ broken one.
 | A carrier's portal | `https://carrier.example/portal/`, or `https://carrier.example/portal/circuits/{carrier_circuit_id}` where the portal takes the carrier's ID |
 
 **The box.** Ticking the box makes a registration `pending`. The system takes it at its
-next exchange (its pull from hirdir's API, an export, or a file of its own) and confirms
-it, and the registration becomes `registered`. Clearing the box makes it `removed`, which
-for vakr disables the device. With no registered system, a page shows no box.
+next exchange, and confirms it, and the registration becomes `registered`. vakr takes it
+from the bundle written for it. Another system may take it from hirdir's API, an export,
+or a file of its own. Clearing the box makes it `removed`, which for vakr disables the
+device. With no registered system, a page shows no box.
 
 ## Access between the projects
 
@@ -406,8 +430,9 @@ for vakr disables the device. With no registered system, a page shows no box.
   never Admin. A reader has View-only. vakr's report needs Inventory, to apply its
   imports.
 - **vakr** gives sunstone its integration reader, the read-only role its design calls
-  for (API-003). Until that role exists, a kiosk token (`vkk_`) reads what an operator
-  reads. Nothing writes to vakr except its inventory file.
+  for (API-003). Until that role exists, no other project reads vakr: a kiosk token
+  (`vkk_`) has the operator role, and is not for machines. Nothing writes to vakr except
+  its inventory file.
 - **sunstone** has no sign-in. It keeps its tokens for hirdir and vakr in its settings
   file, reads with them from its own server and never from the browser, and stays
   behind nginx's password.
@@ -468,6 +493,8 @@ fixture.
 | What | hirdir | vakr | sunstone |
 |---|---|---|---|
 | The common keys: `hid` and `<name>_hid` | P-329; HIDs exist already | ADR-037 (1), proposed, before vakr's production install | SI-01, proposed, with SI-09 |
+| The shared format: hirdir's bundle, and the bundle for one tool | P-346, 0.9.20 | ADR-037 (4), proposed, after hirdir 0.9.20 | SI-09, proposed |
+| A shared site has a code; a person confirms each first match | P-346, 0.9.20; codes are unique already | ADR-037 (2) and (4), proposed | SI-01, proposed |
 | Shared fields under hirdir's names, operators on devices | P-329, 0.9.20 | ADR-037 (2), proposed | SI-02, SI-07, proposed |
 | The circuit block, and which way is down | P-330, P-338, P-340, 0.9.20 | ADR-037 (3), proposed | SI-03, proposed |
 | One rule for an interface's name | P-331, 0.9.20 | ADR-037 (6), proposed | SI-05, proposed |
@@ -476,7 +503,7 @@ fixture.
 | External systems that are general, linked or registered, and the box | P-341, 0.9.20 | ADR-037 (2) and (4), proposed | none |
 | The hardware a tool sees | P-336, 0.9.20 | ADR-038 (1), proposed, after vakr's parallel run | none |
 | How a model is recognized; one catalog | P-337, 0.9.20 | ADR-038 (2), proposed | SI-04, proposed |
-| A site's time zone | P-339, 0.9.20 | ADR-037 (2), proposed | SI-02, proposed |
+| A site's time zone | P-339, 0.9.20 | ADR-037 (2), proposed | SI-02, built in 0.14.0 |
 | Stacks and clusters | held already | ADR-038 (3), proposed | SI-06, proposed |
 | Object sets by model and form | none | ADR-038 (4), proposed | none |
 | Access for each project's own account | held already | ADR-037 (5), API-003, proposed | SI-08, proposed |
