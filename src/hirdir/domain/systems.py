@@ -390,30 +390,24 @@ def is_registered_with(system: ExternalSystem, record_type: str) -> bool:
     )
 
 
-@dataclass(frozen=True)
-class NoBox:
-    """Why a record has no box for a registered system, and the stack or the cluster that
-    the system takes in place of a member of it."""
-
-    reason: str
-    message: str
-    group: DeviceGroup | None = None
-
-
-@dataclass(frozen=True)
-class Box:
-    """Whether a record has the box by which a person registers it with a system, and
-    why not where the system is one that records are registered with."""
-
-    shows: bool
-    why_not: NoBox | None = None
-
-
 def box_of(
     db: Session, record_type: str, record: Any, found: Sequence[ExternalSystem]
-) -> dict[str, Box]:
-    """Return, for each of some systems by its HID, whether a record has its box."""
-    return {system.hid: Box(shows=False) for system in found}
+) -> dict[str, boxes.Box]:
+    """Return, for each of some systems by its HID, whether a record has its box, and why
+    not where the system is one that such records are registered with."""
+    shown = {system.hid: boxes.Box(shows=False) for system in found}
+    taking = [system for system in found if is_registered_with(system, record_type)]
+    none = boxes.none_for(db, taking, [record]) if taking else {}
+    for system in taking:
+        # One that has retired takes nothing, whatever the record is.
+        retired = system.record_status == "retired"
+        why = (
+            boxes.NoBox("retired", "this external system is retired")
+            if retired
+            else none[system.hid].get(record.hid)
+        )
+        shown[system.hid] = boxes.Box(shows=why is None, why_not=why)
+    return shown
 
 
 # --- registrations -------------------------------------------------------------------
@@ -474,7 +468,7 @@ def _hold_to_box(
 ) -> None:
     """Refuse a registration by a person where the system shows no box on the record
     (P-349), saying why."""
-    none = boxes.none_for(db, system.identifies, [holder]).get(holder.hid)
+    none = boxes.none_for(db, [system], [holder])[system.hid].get(holder.hid)
     if none is not None:
         raise Invalid(f"it is not registered with {system.name}", {field: none.message})
 
@@ -701,8 +695,8 @@ def register_groups(
     named = list(dict.fromkeys(group_hids))
     found = {hid: group for hid in named if (group := db.get(DeviceGroup, hid)) is not None}
     none: dict[str, boxes.NoBox] = {}
-    for system in ticking:
-        none.update(boxes.none_for(db, system.identifies, list(found.values())))
+    for why in boxes.none_for(db, ticking, list(found.values())).values():
+        none.update(why)
     done = Registering([], [], [], [hid for hid in named if hid not in found])
     for hid, group in found.items():
         if hid in none:

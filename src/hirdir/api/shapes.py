@@ -53,6 +53,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import (
     addresses,
+    boxes,
     capacity,
     carrier_contacts,
     choices,
@@ -2270,7 +2271,7 @@ def record_systems_out(found: list[links_out.Shown]) -> shapes.RecordSystems:
     )
 
 
-def _no_box(why: systems.NoBox) -> shapes.NoBoxOut:
+def _no_box(why: boxes.NoBox) -> shapes.NoBoxOut:
     return shapes.NoBoxOut.model_validate(
         {
             "reason": why.reason,

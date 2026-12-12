@@ -1285,6 +1285,14 @@ that show on the record, by name (P-341, P-349). Every role reads it.
   record: the system shows on its kind, and the record is not retired. It is false for an
   item or a group in a registered system, whose ID is on its `registration`.
 - **`external_id`** is the ID entered for the record, with what it is changed by.
+- **`box`** is true where a person may register the record with the system: a registered
+  system that is not retired, on an item or a device group that it takes. Where it is false
+  for such a system, `no_box` says why (P-349): `reason`, a `message` for a person to read,
+  and `group`, the stack or the cluster that the system takes in place of its member, else
+  `null`. The reason is `minor_item`, `member`, `not_a_device`, `other_vendor`, where the
+  system is a vendor's and the record is not of that vendor, or `retired`, of the record or
+  of the system. For every other system `no_box` is `null`. The same words answer `POST
+  /registrations` where there is no box.
 
 `/external-ids` holds the IDs themselves. `POST` takes `system_hid`, `record_type`,
 `record_hid` and `external_id`, `PATCH /external-ids/{hid}` the `row_version` and another

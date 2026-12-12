@@ -3733,7 +3733,7 @@ class SystemLink(Model):
 class NoBoxOut(Model):
     """Why a record has no box for a registered system."""
 
-    reason: Literal["minor_item", "member", "not_a_device", "retired"]
+    reason: Literal["minor_item", "member", "not_a_device", "other_vendor", "retired"]
     message: str
     group: DeviceGroupRef | None = Field(
         description="The stack or the cluster that the system takes in place of its member."

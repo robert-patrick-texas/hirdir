@@ -184,17 +184,115 @@ def test_why_there_is_no_box_is_told_for_many_in_two_statements(make: Maker, db:
     def seen(_conn: object, _cursor: object, statement: str, *_more: object) -> None:
         sent.append(statement)
 
-    none = boxes.none_for(db, "node", found)
+    watch, cloud = (
+        ExternalSystem(hid=name, name=name, identifies=identifies)
+        for name, identifies in (("watch", "node"), ("cloud", "hardware"))
+    )
+    none = boxes.none_for(db, [watch, cloud], found)
     assert len(sent) <= 2, sent
-    assert {hid: one.reason for hid, one in none.items()} == {
+    assert {hid: one.reason for hid, one in none["watch"].items()} == {
         retired["hid"]: "retired",
         psu["hid"]: "minor_item",
         **{one["hid"]: "member" for one in in_stacks},
     }
-    first = none[in_stacks[0]["hid"]].group
+    first = none["watch"][in_stacks[0]["hid"]].group
     assert first is not None
-    assert (first.hid, none[psu["hid"]].group) == (stacks[0]["hid"], None)
-    assert {one.reason for one in boxes.none_for(db, "hardware", found).values()} == {"retired"}
+    assert (first.hid, none["watch"][psu["hid"]].group) == (stacks[0]["hid"], None)
+    assert {hid: one.reason for hid, one in none["cloud"].items()} == {retired["hid"]: "retired"}
+
+
+def shown(make: Maker, kind: str, record: dict[str, Any]) -> dict[str, Any]:
+    """Return whether each system shows its box on a record, and why not, by its name."""
+    found = make.get(f"/{kind}/{record['hid']}/systems")["items"]
+    return {
+        one["system"]["name"]: True
+        if one["box"]
+        else one["no_box"] and (one["no_box"]["reason"], (one["no_box"]["group"] or {}).get("name"))
+        for one in found
+    }
+
+
+def test_the_systems_of_a_record_say_whether_each_has_its_box(make: Maker, db: Session) -> None:
+    watch = system_of(make)
+    hardware(db, system_of(make, "Cloud Dashboard"))
+    system_of(make, "Building Desk", integration="linked", shows_on=["items", "device_groups"])
+    alone, member = make.item(name="alone"), make.item(name="member")
+    psu = make.item(name="psu-1", parent_item_hid=alone["hid"])
+    was = tick(make, watch, "item", member)
+    stack, gateways = make.stack("core", [member]), make.group("gateways", "custom")
+
+    # A linked system has no box, and nothing to say of it.
+    assert shown(make, "items", alone) == {
+        "NetWatch": True,
+        "Cloud Dashboard": True,
+        "Building Desk": None,
+    }
+    assert shown(make, "items", psu)["NetWatch"] == ("minor_item", None)
+    assert shown(make, "items", psu)["Cloud Dashboard"] is True
+    assert shown(make, "items", member)["NetWatch"] == ("member", "core")
+    assert shown(make, "device-groups", stack)["NetWatch"] is True
+    assert shown(make, "device-groups", gateways)["NetWatch"] == ("not_a_device", None)
+    # What a refusal says is what the page says.
+    [on_page] = [
+        one["no_box"]
+        for one in make.get(f"/items/{psu['hid']}/systems")["items"]
+        if one["system"]["name"] == "NetWatch"
+    ]
+    assert errors(tick(make, watch, "item", psu, 422)) == {"item_hid": on_page["message"]}
+
+    # A retired record has none, nor a record that a system retired since still knows.
+    make.post(f"/items/{alone['hid']}/retire", {"row_version": 1}, 200)
+    assert shown(make, "items", alone)["NetWatch"] == ("retired", None)
+    assert was["status"] == "pending"
+    now = make.get(f"/external-systems/{watch['hid']}")["row_version"]
+    make.post(f"/external-systems/{watch['hid']}/retire", {"row_version": now}, 200)
+    assert shown(make, "items", member)["NetWatch"] == ("retired", None)
+    assert "NetWatch" not in shown(make, "items", psu)
+
+
+def test_a_vendors_system_has_its_box_on_that_vendors_records_alone(make: Maker) -> None:
+    cisco, juniper = make.vendor("Cisco"), make.vendor("Juniper")
+    portal = system_of(make, "Maker Cloud", vendor_hid=cisco["hid"])
+    ours = make.item(name="ours", catalog_entry_hid=make.entry(cisco)["hid"])
+    theirs = make.item(name="theirs", catalog_entry_hid=make.entry(juniper, "EX4400")["hid"])
+    plain = make.item(name="plain")
+    member = make.item(name="member", catalog_entry_hid=ours["catalog_entry_hid"])
+    stacks = [make.stack("stack-ours", [member]), make.stack("stack-theirs", [theirs])]
+
+    # It is the rule of which systems show on a record at all.
+    for kind, record, shows in (
+        ("items", ours, True),
+        ("items", plain, False),
+        ("device-groups", stacks[0], True),
+        ("device-groups", stacks[1], False),
+    ):
+        assert shown(make, kind, record) == ({"Maker Cloud": True} if shows else {})
+
+    # It is held where a person registers one record, many items and many groups.
+    for kind, record in (("item", plain), ("item", theirs), ("group", stacks[1])):
+        refused = errors(tick(make, portal, kind, record, 422))
+        assert list(refused) == [f"{kind}_hid"]
+        assert "Cisco" in refused[f"{kind}_hid"]
+    preview = bulk(make, hids=[ours["hid"], plain["hid"]], register_with=[portal["hid"]])
+    assert counts(preview["job"]) == (0, 1, 0, 1)
+    done = of_groups(make, stacks, register_with=[portal["hid"]])
+    assert (labels(done["changed"]), labels(done["refused"])) == (["stack-ours"], ["stack-theirs"])
+    assert "Cisco" in done["refused"][0]["detail"]
+
+
+def test_a_record_that_is_no_longer_its_vendors_says_why_it_has_no_box(
+    make: Maker, files: Files
+) -> None:
+    cisco = make.vendor("Cisco")
+    portal = system_of(make, "Maker Cloud", vendor_hid=cisco["hid"])
+    plain = make.item(name="plain")
+    # A file of registrations is not held to it, and what is there is listed and cleared.
+    files.load("registrations", "system,item\nMaker Cloud,plain\n")
+    assert shown(make, "items", plain) == {"Maker Cloud": ("other_vendor", None)}
+    [known] = make.get("/registrations")["items"]
+    change(make, known, status="removed")
+    assert "item_hid" in errors(change(make, known, 422, status="pending"))
+    assert portal["vendor"] == "Cisco"
 
 
 def test_a_registration_there_already_is_changed_and_cleared_where_no_box_shows(

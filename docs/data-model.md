@@ -1427,6 +1427,11 @@ where it does not the page says why:
 | any other device group, and a cluster whose members are managed each by itself | no box: its members are registered | no box |
 | a retired item or group | no box | no box |
 
+The system of a vendor, one with a `vendor_hid`, has no box on a record that does not relate
+to that vendor, by the rule of which records a vendor's system shows on: an item of another
+vendor's model or of none, and a device group with no current member of that vendor's
+models.
+
 A person registers a record only where the box shows, on its page, by the API and in a
 bulk edit. A registration that is there already is listed, changed and ended wherever it
 is: a switch that joins a stack there is keeps its registration until a person clears it.
