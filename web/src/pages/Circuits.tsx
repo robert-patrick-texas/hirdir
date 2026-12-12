@@ -1,5 +1,5 @@
 // Circuits (P-145 to P-154): the grid of circuits, the form for a new one, and the page
-// of each, with its sides, where it counts, its carriers, its cost lines, its devices,
+// of each, with its sides, where it counts, its segments, its cost lines, its devices,
 // its contacts and its groups.
 
 import { useMemo, useState } from "react";
@@ -8,11 +8,11 @@ import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { CircuitContacts } from "../components/CircuitContacts";
 import {
-  CircuitCarriers,
   CircuitCosts,
   CircuitDevices,
   CircuitFacts,
   CircuitGroupsOf,
+  CircuitSegments,
   CircuitSides,
   WhereItCounts,
 } from "../components/CircuitParts";
@@ -130,6 +130,10 @@ interface Lists {
   tags: readonly string[];
   networks: readonly Option[] | undefined;
 }
+
+// 0.9.20: which way is down (P-330).
+const DOWN = "The rate it is limited to toward the A side, the download rate.";
+const UP = "The rate it is limited to away from the A side, the upload rate.";
 
 const NOTE_HINT =
   "Where it ends: carrier network, cloud on-ramp, demarc in the basement. Needed where the side has no location.";
@@ -274,14 +278,14 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
       label: "Rate down (Mbps)",
       kind: "decimal",
       places: 2,
-      hint: "The rate it is limited to, download. Blank: the full rate of the port.",
+      hint: `${DOWN} Blank: the full rate of the port.`,
     },
     {
       name: "up_mbps",
       label: "Rate up (Mbps)",
       kind: "decimal",
       places: 2,
-      hint: "The rate it is limited to, upload. Blank: the full rate of the port.",
+      hint: `${UP} Blank: the full rate of the port.`,
     },
     ...sideFields,
     ...(making
@@ -306,7 +310,7 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
         lists.vendors,
         record?.carrier ? { value: record.carrier.hid, label: record.carrier.name } : null,
       ),
-      hint: "The primary carrier, or the other party that provides it: a vendor. The others are named on its page.",
+      hint: "The primary carrier, or the other party that provides it: a vendor. The segments of its path, each with its carrier, are recorded on its page.",
       heading: "Carrier and billing",
     },
     {
@@ -522,14 +526,15 @@ export function CircuitDetail() {
             onChanged={changed}
             onReload={circuit.reload}
           />
-          <CircuitCarriers
+          <CircuitSegments
             circuit={record}
             choices={choices.data}
             mayEdit={open}
             onChanged={changed}
+            read={circuit}
           />
           <CircuitCosts circuit={record} mayEdit={open} onChanged={changed} />
-          <CircuitDevices circuit={record} mayEdit={open} onChanged={changed} />
+          <CircuitDevices circuit={record} mayEdit={open} onChanged={changed} read={circuit} />
           <CircuitContacts
             circuit={record}
             choices={choices.data}
@@ -556,7 +561,7 @@ export function CircuitDetail() {
               what="circuit"
               name={record.name}
               retired={record.record_status === "retired"}
-              about="A retired circuit is left out of lists and of what circuits cost, unless they are asked for it. Its carriers, cost lines, devices and contacts stay on record, and it stays listed in its groups."
+              about="A retired circuit is left out of lists and of what circuits cost, unless they are asked for it. Its segments, cost lines, devices and contacts stay on record, and it stays listed in its groups."
               // 0.9.18: by the dates of the side its cost counts at (P-320 (4)).
               retiredAbout={retiredText(record)}
               // A refusal to bring it back, of a place or a carrier network that is
@@ -598,11 +603,11 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
   const hints = port
     ? {
         down_mbps: circuit.down_mbps
-          ? "Set here. Blank: the full rate of the port."
-          : `Blank: the full rate of the port, ${port}.`,
+          ? `${DOWN} Set here. Blank: the full rate of the port.`
+          : `${DOWN} Blank: the full rate of the port, ${port}.`,
         up_mbps: circuit.up_mbps
-          ? "Set here. Blank: the full rate of the port."
-          : `Blank: the full rate of the port, ${port}.`,
+          ? `${UP} Set here. Blank: the full rate of the port.`
+          : `${UP} Blank: the full rate of the port, ${port}.`,
       }
     : undefined;
   return (

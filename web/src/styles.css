@@ -3765,3 +3765,13 @@ dialog.person-dialog {
 .role-source {
   margin: 0.15rem 0;
 }
+
+/* --- 0.9.20, lane W2: circuits, the catalog, sites ------------------------------------ */
+
+/* The box for an interface among the devices to connect (P-330): as wide as its longest
+   usual name, TwentyFiveGigE1/0/1.100, the table scrolling sideways within its own box. */
+.interface-box {
+  min-width: 14rem;
+}
+
+/* --- end of lane W2 ------------------------------------------------------------------- */
