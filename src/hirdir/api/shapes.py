@@ -1221,6 +1221,15 @@ def item_out(db: Session, item: Item) -> shapes.ItemOut:
 # --- what runs on a host (P-246, P-249) -----------------------------------------------
 
 
+def _review_about(mark: hosting.Mark) -> shapes.ReviewAbout | None:
+    """Return the record that a reason to look at an item or a group is about."""
+    if mark.about_hid is None or mark.about_type is None:
+        return None
+    return shapes.ReviewAbout(
+        hid=mark.about_hid, record_type=mark.about_type, label=mark.about_label or mark.about_hid
+    )
+
+
 class _Hosting:
     """What a page of items runs on, was seen on, has running on it, and is to be looked
     at for, read once for the page."""
@@ -1272,16 +1281,7 @@ class _Hosting:
             "host_differs": hosting.differs(item, self.hosts),
             "hosted_count": self.counts[item.hid],
             "review": [
-                shapes.ReviewReason(
-                    reason=mark.reason,
-                    about=None
-                    if mark.about_hid is None or mark.about_type is None
-                    else shapes.ReviewAbout(
-                        hid=mark.about_hid,
-                        record_type=mark.about_type,
-                        label=mark.about_label or mark.about_hid,
-                    ),
-                )
+                shapes.ReviewReason(reason=mark.reason, about=_review_about(mark))
                 for mark in self.marks[item.hid]
             ],
         }
@@ -1360,6 +1360,7 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
         db, list({item.hid: item for item in (*masters.values(), *seen.values())}.values())
     )
     healths = groups.health_of(db, found)
+    to_review = groups.reviews(db, found)
     labels = tags.labels_of(db, groups.RECORD_TYPE, hids)
     its_addresses = _address_refs(db, "group_hid", hids)
     disagree = fields.members_disagree(db, found)
@@ -1430,6 +1431,12 @@ def groups_out(db: Session, found: list[DeviceGroup]) -> list[shapes.DeviceGroup
                 else observed.hid == master.hid,
                 member_count=counts[group.hid],
                 hosted_count=hosting_counts[group.hid],
+                review=[
+                    shapes.GroupReviewReason.model_validate(
+                        {"reason": mark.reason, "about": _review_about(mark)}
+                    )
+                    for mark in to_review[group.hid]
+                ],
                 next_position=numbered[group.hid],
                 addresses=its_addresses[group.hid],
                 registrations=registered[group.hid],
@@ -1459,6 +1466,7 @@ _GROUP_SHAPED = (
     "master",
     "member_count",
     "hosted_count",
+    "review",
     "next_position",
     "addresses",
     "registrations",

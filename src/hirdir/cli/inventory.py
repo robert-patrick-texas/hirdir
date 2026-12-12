@@ -450,6 +450,12 @@ def _hosting_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
             seen += ", not what it runs on"
         lines.append(("seen_on", seen))
     lines.append(("runs_on_it", found["hosted_count"] or None))
+    return lines + _review_lines(found)
+
+
+def _review_lines(found: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Return why an item or a device group is to be looked at (P-249, P-350)."""
+    lines: list[tuple[str, Any]] = []
     for mark in found["review"]:
         about = f": {mark['about']['label']}" if mark["about"] else ""
         lines.append(("to_review", f"{REVIEW_WORDS[mark['reason']]}{about}"))
@@ -624,6 +630,7 @@ def show_group(
         ("members", found["member_count"]),
         # A stack: the position a member added with none takes (P-219).
         ("next_position", found["next_position"]),
+        *_review_lines(found),
         ("row_version", found["row_version"]),
     ]
     for name, value in lines:
@@ -978,8 +985,8 @@ def _marked(job: dict[str, Any]) -> str:
 
 
 def _say_not_reported(preview: dict[str, Any]) -> None:
-    """Say how many items a file that is everything its system reports would mark as
-    reported no more, with the first of them (P-248)."""
+    """Say how many items, or device groups, a file that is everything its system reports
+    would mark as reported no more, with the first of them (P-248)."""
     job = preview["job"]
     if not job.get("complete"):
         return
@@ -1311,8 +1318,9 @@ def import_file(
     system: Annotated[
         str | None,
         typer.Option(
-            help="A file of items: the external system it was read from, by its HID or "
-            "name, whose identifier of each row, external_id, finds its item first."
+            help="A file of items or of device groups: the external system it was read from, "
+            "by its HID or name, whose identifier of each row, external_id, finds its record "
+            "first."
         ),
     ] = None,
     complete: Annotated[

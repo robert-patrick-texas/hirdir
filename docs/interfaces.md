@@ -925,7 +925,8 @@ the rules, and this says how the API carries them.
   looked at (P-249), each `{reason, about}`: `reason` one of `no_host`, `host_gone` and
   `not_reported`, and `about` the host (`record_type` `item` or `device_group`) or the
   external system (`external_system`) it is about, with its `hid` and `label`, `null`
-  for `no_host`. A retired item has none. A device group answers `hosted_count` too.
+  for `no_host`. A retired item has none. A device group answers `hosted_count` too, and a
+  `review` of its own (P-350): `not_reported`, with the external system it is about.
 - **What it has from its host.** `effective.location_hid`, `planned_location_hid`,
   `owner_hid` and `operator_hid` of an item that runs on a host go on through it where
   the item and its groups have none, with `source` `host` and `source_hid` the item
@@ -1805,7 +1806,7 @@ countries and states (P-321).
 | `networks` | `label`, `kind` | |
 | `items` | `vendor`, `pid`, `serial_number`, `asset_tag`, `name`, `hostname`, `fqdn`, `mac_address`, `parent`, `position`, `host`, `host_group`, `observed_host`, `host_observed_at`, `description`, `comments`, `quantity`, `lifecycle_state`, `disposition`, `expected_online`, `state_reason`, `condition`, `observed_status`, `observed_at`, `owner`, `operator`, `location`, `planned_location`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `procured_on`, `delivered_on`, `in_service_on`, `warranty_start`, `warranty_end`, `purchase_line`, `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew`, `record_status`, `tags`, and `external_id` with `system` (see [What a tool reports](#what-a-tool-reports)) | `model_name`, `kind`, `type`, `function`, `state_changed_at`, `is_major`, `depth`, `health`, `site` and `region` by their names, `owner_exception` and `owner_exception_reason`, `covered`, `covered_until`, `contract_count` and `contracts`, the numbers of the contracts that cover it today, `out_of_service_contracts`, the numbers of those that still count it while it is out of service, `purchase_line_mismatch`, `review`, the reasons it is to be looked at, `hosted_count`, and a `_source` for each of the fourteen fields that inherit, `do_not_renew_source` among them |
 | `addresses` | `item`, `group`, `address`, `network`, `role`, `is_primary` | `family` |
-| `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags` | `serial_number`, `members`, `health` |
+| `device_groups` | `name`, `type`, `hostname`, `fqdn`, `parent`, `owner`, `operator`, `location`, `planned_location`, `managed_as`, `expected_members`, `observed_status`, `observed_at`, `mgmt_address`, `mgmt_ipv4`, `mgmt_ipv6`, `mgmt_network`, `record_status`, `tags`, and `external_id` with `system`, `observed_master` and `master_observed_at`, which an export writes only when they are asked for by name (see [What a tool reports](#what-a-tool-reports)) | `serial_number`, `members`, `health`, `review` |
 | `device_group_members` | `group`, `item`, `role`, `position`, `joined_on`, `left_on`, `observed_master`, `master_observed_at`, and `drop_identity`, `disposition` and `expected_online`, which an export writes only when they are asked for by name, and then blank (P-217) | |
 | `item_replacements` | `old_item`, `new_item`, `reason`, `reference`, `replaced_on` | |
 | `external_systems` | `name`, `kind`, `url`, `notes`, `record_status` | |
@@ -1859,7 +1860,7 @@ that names no zone is in the application's time zone, as before.
 | Sending a file | The file is the body of `POST /imports/preview`, as `text/csv` or `application/json`, with `entity`, `mode` and `file_name` beside it in the URL. A JSON file names its entity and mode in its envelope, and the URL may leave them out; the two must not disagree |
 | Modes | `create` refuses a row that matches an existing record. `upsert` creates or updates. `update` changes only the records that are there, for every kind of file (P-334). There is no mode that deletes |
 | What is not there, in `update` | A row is `unmatched` where its `hid` names no record, or one that was deleted; where nothing is found by its key; and where its key names a record that is not there, as a coverage of an unknown item. It is neither applied nor rejected, and is no error: it holds back neither the apply nor what `complete` marks. The job counts such rows in `unmatched`, and names the first ten in `unmatched_first`, each `{row, key}`, before the apply and after it. `key` is what the row named: what it is known by, or else its `external_id`, or its `hid`. `GET /imports/{hid}/rows?outcome=unmatched` lists them all. A row that finds several records, or that a rule refuses, is rejected as in any mode. A bulk edit holds the same word as its mode and is not changed: a record that has gone is rejected there |
-| Matching | By `hid` when given, otherwise by the entity's key: a country's code, a state's code within its country, a tag's label, a vendor's name or alias, a catalog entry's vendor and PID, an owner's label, an operator's label, a network's label, a device group's name. A region is found by its path, which is `parent` and `name`; a site by `region` and `name`; a location by `site`, `parent` and `name`. A contact is found by its email address, and a row with none by a name that one contact alone has, retired or not; of several of one name, such a row is the one that has no email address. An assignment is found by its place, its role and its contact, or as the one that stops inheritance for its place and role; a member of an owner by the owner and the contact. An agreement is found by its name. A contract is found by its number, with `vendor` where two vendors use one number; a contact of an agreement or of a contract by that record, its role and its contact; a coverage by its contract, its item and `starts_on`, or with no `starts_on` the one that is not ended; a purchase request by its reference and a line by its request and `line`; an external system by its name; a registration by its system and its item or group; a capacity line by its side and its name; a replacement by the item that left. A
+| Matching | By `hid` when given, otherwise by the entity's key: a country's code, a state's code within its country, a tag's label, a vendor's name or alias, a catalog entry's vendor and PID, an owner's label, an operator's label, a network's label, a device group's name, or else the host name of a stack or a cluster that is not retired, where no group has the name and one alone has the host name (P-333). A region is found by its path, which is `parent` and `name`; a site by `region` and `name`; a location by `site`, `parent` and `name`. A contact is found by its email address, and a row with none by a name that one contact alone has, retired or not; of several of one name, such a row is the one that has no email address. An assignment is found by its place, its role and its contact, or as the one that stops inheritance for its place and role; a member of an owner by the owner and the contact. An agreement is found by its name. A contract is found by its number, with `vendor` where two vendors use one number; a contact of an agreement or of a contract by that record, its role and its contact; a coverage by its contract, its item and `starts_on`, or with no `starts_on` the one that is not ended; a purchase request by its reference and a line by its request and `line`; an external system by its name; a registration by its system and its item or group; a capacity line by its side and its name; a replacement by the item that left. A
 contact of a vendor is found by its vendor, its role and its contact; a circuit group by
 its name; a circuit by the rules under "Circuits" below; a carrier of a circuit by its
 circuit and its vendor, a cost line by its circuit and its description, a device of a
@@ -2122,18 +2123,21 @@ and asset tag are free.
 
 ### What a tool reports
 
-A file of items may be what an external system reports: a monitoring system, a
-hypervisor's manager, a discovery tool (P-248). "What a tool reports" under
+A file of items, or of device groups (P-333), may be what an external system reports: a
+monitoring system, a hypervisor's manager, a discovery tool (P-248). "What a tool
+reports" under
 `external_systems` on the [data model](data-model.md#external_systems-and-registrations)
 page says the rules, and this says how a file carries them.
 
 - **`system`**, on `POST /imports/preview` beside `entity` and `mode`, names the external
   system the file was read from, by its HID or its name; one that is not there, or is
-  retired, is refused, a `422` on `system`. Only a file of `items` takes it. The job
+  retired, is refused, a `422` on `system`. Only a file of `items` and one of
+  `device_groups` take it, and what is said here of an item is so of a group. The job
   answers `system_hid`, `system`, as a registration names it, `complete` and
   `not_reported`.
-- **`external_id`** is a column of the items file: that system's identifier of the row's
-  item. A row that gives one is matched first by it, before the vendor, PID and serial
+- **`external_id`** is a column of the items file and of the device groups file: that
+  system's identifier of the row's item. A row that gives one is matched first by it,
+  before the vendor, PID and serial
   number, the asset tag and the name: the item registered with the system under that
   identifier, whatever its name or its host is now. Where that item is retired the row
   is rejected, on `external_id`, naming it: the system reports an item that is retired
@@ -2186,13 +2190,22 @@ page says the rules, and this says how a file carries them.
   job (`GET /imports/{hid}` and the list of jobs, worked out when the job is read) as on
   the preview's answer, the
   item's; once applied, `not_reported_first` is empty. `pending` and `removed`
-  registrations, and those of device groups, are left as they are.
+  registrations are left as they are. Each file marks its own kind alone: the groups a
+  system reports no more are marked by its file of device groups.
   A `complete` file of no rows is refused before the preview, a `422` on `complete`:
   a file that is everything a system reports names at least one thing. What stays
   possible is a file cut short, that names some and not the rest: it marks what it does
   not name, and the next whole file of the system makes each `registered` again, each
   change by an event of its own. The preview's `not_reported` and
   `not_reported_first` are there to be read before the file is applied.
+- **A stack's master.** A row of the device groups file may give `observed_master`, the
+  member that is seen to be master, named by its HID, its serial number, its asset tag or
+  its name, with `master_observed_at`; `!clear` clears both. An item that is no current
+  member of the stack, or that `hirdir` does not have, is left out with its moment: the
+  row has a note that says so, the master on record stays, and the rest of the row
+  stands (P-350). Only a stack has a master: a row of another group that names one is
+  rejected. An export writes the master on the row of the member, as before, since the
+  groups are loaded before their members.
 - **The status `not_reported`** is a status of a registration as any other: a person
   sets it back to `registered`, or to `removed`, by `PATCH /registrations/{hid}`, and the
   next file of the system that names the item makes it `registered` again.

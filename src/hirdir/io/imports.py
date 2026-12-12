@@ -47,7 +47,7 @@ from hirdir.domain.errors import (
 )
 from hirdir.io import columns as cells
 from hirdir.io import files
-from hirdir.io.entities import LISTS, Entity, Run, entity, says_retired
+from hirdir.io.entities import LISTS, Entity, Reported, Run, entity, says_retired
 from hirdir.io.files import Row, reason
 
 # A row of a file that changes only what is there, and that found no record (P-334): it is
@@ -458,8 +458,8 @@ def _work(
     """Work every row, each in a savepoint of its own, and report them in the file's order.
 
     A row that is refused leaves nothing behind and is reported as rejected. The rows
-    numbered in `skip` are not worked at all. `system_hid` is the external system a file
-    of items was read from (P-248). `progress`, where it is given, is told how many rows
+    numbered in `skip` are not worked at all. `system_hid` is the external system the
+    file was read from (P-248). `progress`, where it is given, is told how many rows
     have been worked every `BATCH_ROWS` rows and once at the end, so that a preview in the
     background can say how far it has got (P-325).
     """
@@ -556,8 +556,8 @@ def _worked(
     progress: Callable[[int], None] | None = None,
 ) -> tuple[Sequence[Row], list[Result], int]:
     """Work the rows without keeping anything. Return the rows as they were worked, what
-    each would do, and how many items a file read from an external system that is
-    everything it reports would mark `not_reported`: none where a row is rejected
+    each would do, and how many items or groups a file read from an external system that
+    is everything it reports would mark `not_reported`: none where a row is rejected
     (P-248).
 
     The rows of a bulk edit are first put to the records as they stand in what the rows
@@ -581,8 +581,17 @@ def _worked(
         and not any(result.outcome == "rejected" for result in results)
     ):
         named = {result.record_hid for result in results if result.row_version is not None}
-        marks = len(systems.not_named(db, system_hid, "item_hid", {hid for hid in named if hid}))
+        field = _holder(which.name)
+        marks = len(systems.not_named(db, system_hid, field, {hid for hid in named if hid}))
     return rows, results, marks
+
+
+def _holder(name: str) -> str:
+    """Return the field of a registration that names a record of a file read from an
+    external system: `item_hid`, or `group_hid` of a file of device groups (P-333)."""
+    which = entity(name)
+    assert isinstance(which, Reported)  # noqa: S101 - a file of no other names a system
+    return which.holder
 
 
 def _as_now(db: Session, source: str, rows: Sequence[Row]) -> Sequence[Row]:
@@ -689,7 +698,7 @@ def preview_rows(
     """Work the rows without keeping anything, and store what they would do.
 
     A file read from an external system that is everything it reports counts how many
-    items its apply would mark `not_reported`: none where a row is rejected (P-248).
+    records its apply would mark `not_reported`: none where a row is rejected (P-248).
 
     With `in_background`, as a request asks, more than `IN_PLACE_UP_TO` rows are not
     worked here: they are stored as they were read, on a job that is `previewing`, for
@@ -761,10 +770,10 @@ def preview(
 ) -> ImportJob:
     """Read a file, work out what importing it would do, and store that as a preview.
 
-    A file of items may name `system`, the external system it was read from, by whose
-    identifier its rows are matched first, and be `complete`, everything that system
-    reports (P-248). With `in_background`, a file of more than a hundred rows is read
-    and checked here, and stored for the background work to preview (P-325).
+    A file of items or of device groups may name `system`, the external system it was read
+    from, by whose identifier its rows are matched first, and be `complete`, everything
+    that system reports (P-248, P-333). With `in_background`, a file of more than a hundred
+    rows is read and checked here, and stored for the background work to preview (P-325).
     """
     parsed = files.read(
         data, format_=format_, entity_name=entity_name, mode=mode, max_bytes=max_bytes
@@ -791,18 +800,17 @@ def preview(
 
 def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: bool) -> str | None:
     """Return the external system a file was read from, refusing what cannot be one: a
-    system that is not there or is retired, a file of another entity than items, a file
-    that is everything a system reports and names none, and a file that gives a system's
-    identifiers and names no system (P-248)."""
+    system that is not there or is retired, a file of another entity than items and device
+    groups (P-333), a file that is everything a system reports and names none, and a file
+    that gives a system's identifiers and names no system (P-248)."""
+    may_be = isinstance(parsed.entity, Reported)
     if system is None:
         if complete:
             raise Invalid(
                 "a file that is everything a system reports names the system",
                 {"complete": "give system, the external system the file was read from"},
             )
-        if parsed.entity.name == "items" and any(
-            row.values.get("external_id") for row in parsed.rows
-        ):
+        if may_be and any(row.values.get("external_id") for row in parsed.rows):
             raise Invalid(
                 "a file of a system's identifiers names the system",
                 {
@@ -811,10 +819,10 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
                 },
             )
         return None
-    if parsed.entity.name != "items":
+    if not may_be:
         raise Invalid(
-            "only a file of items is read from an external system",
-            {"system": "a file of items only"},
+            "only a file of items or of device groups is read from an external system",
+            {"system": "a file of items or of device groups only"},
         )
     if complete and not parsed.rows:
         # A report that came out empty is no report: it would mark everything (P-248).
@@ -852,14 +860,14 @@ def not_reported_held(job: ImportJob) -> Held | None:
     return None
 
 
-# The most items a preview names that a file would mark `not_reported`.
+# The most records a preview names that a file would mark `not_reported`.
 FIRST_NOT_REPORTED = 10
 
 
 def not_reported_first(db: Session, job: ImportJob) -> list[tuple[str, str]]:
-    """Return the first items a `complete` import that is not applied yet would mark
-    `not_reported`, each by its HID and label, by name (P-248): read now, from the
-    rows the preview matched. None where a row is rejected, as its apply marks none."""
+    """Return the first items or groups that a `complete` import that is not applied yet
+    would mark `not_reported`, each by its HID and label, by name (P-248): read now, from
+    the rows the preview matched. None where a row is rejected, as its apply marks none."""
     if not job.complete or job.system_hid is None or job.status != "previewed" or job.rejected:
         return []
     named = set(
@@ -869,7 +877,8 @@ def not_reported_first(db: Session, job: ImportJob) -> list[tuple[str, str]]:
             )
         )
     )
-    left = systems.not_named(db, job.system_hid, "item_hid", {hid for hid in named if hid})
+    field = _holder(job.entity)
+    left = systems.not_named(db, job.system_hid, field, {hid for hid in named if hid})
     return [(one.hid, systems.holder_name(one)) for _, one in left[:FIRST_NOT_REPORTED]]
 
 
@@ -1538,7 +1547,7 @@ def _mark_not_reported(
     # Each change is the import's, as the changes of its rows are, and names the job.
     by_the_import = audit.because(replace(context, via="import"), "import", None, job.hid)
     return systems.mark_not_reported(
-        db, by_the_import, job.system_hid, "item_hid", {hid for hid in named if hid}
+        db, by_the_import, job.system_hid, _holder(job.entity), {hid for hid in named if hid}
     )
 
 
@@ -1550,7 +1559,7 @@ def _confirmed(db: Session, job: ImportJob) -> int:
     event of its own; the job's event of its apply counts them."""
     if job.system_hid is None:
         return 0
-    live = systems.registered_with(db, job.system_hid, "item_hid")
+    live = systems.registered_with(db, job.system_hid, _holder(job.entity))
     rows = db.execute(
         select(ImportRow.record_hid, ImportRow.values, ImportRow.changes).where(
             ImportRow.job_hid == job.hid, ImportRow.applied_outcome.in_(list(COUNTED))

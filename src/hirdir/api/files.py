@@ -127,17 +127,17 @@ async def preview_import(
         str | None,
         Query(
             max_length=200,
-            description="A file of items: the external system it was read from, by its HID "
-            "or its name. Its rows are then matched first by `external_id`, that system's "
-            "identifier of each (P-248).",
+            description="A file of items or of device groups: the external system it was read "
+            "from, by its HID or its name. Its rows are then matched first by `external_id`, "
+            "that system's identifier of each (P-248, P-333).",
         ),
     ] = None,
     complete: Annotated[
         bool,
         Query(
             description="With `system`: the file is everything that system reports, so that "
-            "each item registered with it that no row names is marked `not_reported` once "
-            "the file is applied whole."
+            "each item registered with it that no row names, or each device group for a file "
+            "of device groups, is marked `not_reported` once the file is applied whole."
         ),
     ] = False,
 ) -> r.ImportPreview:

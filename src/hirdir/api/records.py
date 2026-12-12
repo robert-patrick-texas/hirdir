@@ -2165,6 +2165,20 @@ class GroupEffective(Model):
     planned_location_hid: EffectiveLocation
 
 
+# Why a device group is to be looked at (P-350).
+GroupReviewReasonName = Literal["not_reported"]
+
+
+class GroupReviewReason(Model):
+    """One reason a person should look at a device group (P-350). A mark: it refuses
+    nothing."""
+
+    reason: GroupReviewReasonName = Field(
+        description="`not_reported`: a system the group is registered with reports it no more."
+    )
+    about: ReviewAbout | None = Field(description="The system the reason is about.")
+
+
 class DeviceGroupOut(Model):
     """A stack, a cluster, a controller domain or another labelled set of items."""
 
@@ -2220,6 +2234,10 @@ class DeviceGroupOut(Model):
     member_count: int = Field(description="How many current members it has.")
     hosted_count: int = Field(
         description="How many items not retired name it as their host (P-246)."
+    )
+    review: list[GroupReviewReason] = Field(
+        description="Why a person should look at it (P-350). Empty where there is nothing, and "
+        "for a retired group."
     )
     next_position: int | None = Field(
         description=(
@@ -4807,18 +4825,19 @@ class ImportJobOut(Model):
     )
     skip_rejected: bool | None = Field(description="Whether it was applied without them.")
     system_hid: str | None = Field(
-        description="An import of items: the external system the file was read from, by "
-        "whose identifier, `external_id`, its rows are matched first (P-248)."
+        description="An import of items or of device groups: the external system the file was "
+        "read from, by whose identifier, `external_id`, its rows are matched first (P-248)."
     )
     system: SystemRef | None
     complete: bool | None = Field(
         description="With a system: the file is everything that system reports, so that each "
-        "item registered with it that no row names is marked `not_reported` once the file is "
-        "applied whole."
+        "item registered with it that no row names, or each device group for a file of device "
+        "groups, is marked `not_reported` once the file is applied whole."
     )
     not_reported: int = Field(
-        description="How many items that marks: as the preview found, and once applied, how "
-        "many it marked. None is marked where a row was rejected, left out or stale."
+        description="How many items, or device groups, that marks: as the preview found, and "
+        "once applied, how many it marked. None is marked where a row was rejected, left out "
+        "or stale."
     )
     not_reported_held: Literal["rejected", "skipped", "stale"] | None = Field(
         description="Of a `complete` import: why it marks, or marked, nothing. `rejected` "
@@ -4827,9 +4846,10 @@ class ImportJobOut(Model):
         "because its record changed since the preview. Null where nothing holds it."
     )
     not_reported_first: list[RecordLabel] = Field(
-        description="Of a `complete` import that is not applied yet: the first ten items it "
-        "would mark `not_reported`, by label, worked out when the job is read, so that the "
-        "page of a job that waits to be applied names them again (P-248). Empty otherwise."
+        description="Of a `complete` import that is not applied yet: the first ten records of "
+        "its `entity` that it would mark `not_reported`, by label, worked out when the job is "
+        "read, so that the page of a job that waits to be applied names them again (P-248). "
+        "Empty otherwise."
     )
     failure: str | None = Field(
         description="Why a stopped job stopped, or why a failed one was not previewed whole "
@@ -4893,8 +4913,8 @@ class ImportPreview(Model):
         "Empty while the job is `previewing` (P-325)."
     )
     not_reported_first: list[RecordLabel] = Field(
-        description="Of a `complete` import that is not applied yet: the first ten items it "
-        "would mark `not_reported`, by label (P-248). Empty otherwise.",
+        description="Of a `complete` import that is not applied yet: the first ten records of "
+        "its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise.",
     )
     unmatched_first: list[UnmatchedRow] = Field(
         description="The first ten rows that found no record, as the job has them (P-334)."
