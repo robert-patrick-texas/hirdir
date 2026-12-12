@@ -2346,6 +2346,15 @@ class MemberSeen(Model):
     role: ObservedRole | None
 
 
+class SeenOnRecord(Model):
+    """The item on record that has the serial number that was seen at a member number."""
+
+    hid: str = Field(description="The HID of the item.")
+    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    member: bool = Field(description="It is a current member of this stack.")
+    position: int | None = Field(description="Its member number on record, where it has one.")
+
+
 class MemberDifference(Model):
     """One place where what was seen of a stack is not its current members."""
 
@@ -2363,6 +2372,20 @@ class MemberDifference(Model):
         description="The member on record. Null for `not_recorded`."
     )
     seen: MemberSeen | None = Field(description="What was seen there. Null for `not_seen`.")
+    item: SeenOnRecord | None = Field(
+        description=(
+            "The item on record that has the serial number that was seen there: another current "
+            "member of the stack, as where two changed numbers, or an item by itself that is "
+            "not retired. Null where none has it, or several and none alone is of the model "
+            "seen, and where it is the serial number of the member itself."
+        )
+    )
+    model: ItemCatalog | None = Field(
+        description=(
+            "The model of the catalog that was seen there, found by its PID or an alias, as "
+            "the `observed_model` of an item."
+        )
+    )
 
 
 class GroupEffective(Model):
@@ -3667,7 +3690,9 @@ LINK_TEMPLATE = (
     "`{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a "
     "group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; "
     "`{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value "
-    "for one shows no link. Blank, the link is `url`."
+    "for one shows no link, and one that no kind in `shows_on` has is refused. The site is "
+    "written out, or is the device's own: `{fqdn}`, `{hostname}`, or `{hostname}` and a "
+    "domain, each with a port or none. Blank, the link is `url`."
 )
 
 
@@ -3812,10 +3837,19 @@ class RegisterRefused(RecordLabel):
     detail: str = Field(description="Why.")
 
 
+class GroupRegistered(RecordLabel):
+    """A device group that was registered with a system, or taken from one."""
+
+    systems: list[str] = Field(
+        description="Those of the systems of the request it was registered with or taken from, "
+        "by HID: not one that it stood so with before."
+    )
+
+
 class GroupsRegistered(Model):
     """What a request that registers several device groups did with each."""
 
-    changed: list[RecordLabel] = Field(
+    changed: list[GroupRegistered] = Field(
         description="What this request registered with a system, or took from one."
     )
     already: list[RecordLabel] = Field(description="What stood so before it: not refused.")
@@ -3909,10 +3943,15 @@ class RecordSystemOut(Model):
         "for each ID that carrier gives it. None while the record has no value for what the "
         "address takes, or a registered system has not got the record."
     )
+    no_link: str | None = Field(
+        description="Why there is no link where the record would have one, in words that go on "
+        "from `No link: `, as `it needs the carrier circuit ID`. Null where there is a link, "
+        "and where a registered system has not got the record."
+    )
     takes_external_id: bool = Field(
-        description="The record's ID in the system can be entered, with `POST /external-ids`. "
-        "It is false for an item or a group with a registered system, whose ID is on the "
-        "registration."
+        description="A person is asked for the record's ID in the system, which is entered with "
+        "`POST /external-ids`: the links of the system take it, or it has no template. It is "
+        "false for an item or a group with a registered system, whose ID is on the registration."
     )
     external_id: ExternalIdRef | None
     registration: RegistrationRef | None = Field(
@@ -5240,6 +5279,10 @@ class UnmatchedRow(Model):
 
     row: int = Field(description="Its number in the file, from 1.")
     key: str = Field(description="What the row named: a name, a host name, an ID.")
+    note: str | None = Field(
+        description="What more there is to say of it, as that its `external_id` is that of a "
+        "stack in a file of items. Null where there is nothing."
+    )
 
 
 class ImportJobOut(Model):

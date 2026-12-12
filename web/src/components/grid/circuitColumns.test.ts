@@ -185,6 +185,11 @@ describe("the circuit grid", () => {
     expect(cellHint(byId("effective.up_mbps"), circuit)).toBe("Inherited from the port");
   });
 
+  it("calls the ID of the primary carrier and those of all its carriers by names not mistaken", () => {
+    expect(byId("carrier_circuit_id").header).toBe("Carrier circuit ID");
+    expect(byId("carriers.carrier_circuit_id").header).toBe("IDs of all its carriers");
+  });
+
   it("shows money with two places, and the ID every carrier gives", () => {
     expect(byId("monthly_cost").value(circuit)).toBe("12,450.00");
     expect(byId("annual_cost").value(circuit)).toBe("149,400.00");

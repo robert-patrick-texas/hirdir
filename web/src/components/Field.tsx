@@ -370,6 +370,7 @@ export function CheckGroupField(props: CheckGroupFieldProps) {
             value={option.value}
             checked={value.includes(option.value)}
             disabled={disabled}
+            aria-invalid={error ? true : undefined}
             onChange={(event) =>
               onChange(
                 event.target.checked

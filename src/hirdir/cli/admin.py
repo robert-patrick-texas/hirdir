@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from hirdir import clock
 from hirdir import config as config_module
 from hirdir.auth.roles import Role
+from hirdir.cli.client import say
 from hirdir.config import Config
 from hirdir.db import migrate as migrations
 from hirdir.db.engine import SQLITE_PRAGMAS, make_engine, make_sessions
@@ -59,7 +60,7 @@ admin = typer.Typer(
 
 
 def _fail(message: str, code: int = 1) -> typer.Exit:
-    typer.echo(f"hirdir: {message}", err=True)
+    say(f"hirdir: {message}", err=True)
     return typer.Exit(code)
 
 
@@ -152,7 +153,7 @@ def _one_server(state_dir: Path) -> TextIO:
         fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         held.close()
-        typer.echo(f"another hirdir server is running on {state_dir}: stop it first", err=True)
+        say(f"another hirdir server is running on {state_dir}: stop it first", err=True)
         raise typer.Exit(1) from None
     return held
 
@@ -163,7 +164,7 @@ def _one_worker(state_dir: Path) -> BinaryIO:
     try:
         return background.hold_lock(state_dir)
     except background.AnotherWorks:
-        typer.echo(
+        say(
             f"another process of the background work is running on {state_dir}: stop it first",
             err=True,
         )
@@ -190,9 +191,9 @@ def work() -> None:
         # out of the collector with what the process was made with (P-326).
         settle()
         with background.working(config):
-            typer.echo(f"hirdir: the background work of {config.state_dir} is under way", err=True)
+            say(f"hirdir: the background work of {config.state_dir} is under way", err=True)
             stop.wait()
-        typer.echo(f"hirdir: the background work of {config.state_dir} is stopped", err=True)
+        say(f"hirdir: the background work of {config.state_dir} is stopped", err=True)
     finally:
         lock.close()
 
@@ -202,7 +203,7 @@ def migrate() -> None:
     """Bring the database to the schema this version expects."""
     config = _load()
     migrations.upgrade(config.database_url)
-    typer.echo(f"schema is at revision {migrations.head(config.database_url)}")
+    say(f"schema is at revision {migrations.head(config.database_url)}")
 
 
 @admin.command("create-user")
@@ -314,25 +315,21 @@ def create_user(
     # agent answerable to sam, with the inventory role`, the role left out with none.
     agent = f", an agent answerable to {responsible.username}" if responsible is not None else ""
     with_role = f"{',' if agent else ''} with the {role} role" if role else ""
-    typer.echo(f"created {user.username}{agent}{with_role}")
+    say(f"created {user.username}{agent}{with_role}")
     if groups:
-        typer.echo(
-            f"in the group{'s' if len(groups) > 1 else ''} " + ", ".join(g.name for g in groups)
-        )
+        say(f"in the group{'s' if len(groups) > 1 else ''} " + ", ".join(g.name for g in groups))
         if not role and held is not None:
-            typer.echo(f"{user.username} holds the {held.value} role through its groups")
+            say(f"{user.username} holds the {held.value} role through its groups")
     if code and access_code is None:
-        typer.echo(f"access code: {code}")
+        say(f"access code: {code}")
     if held is None:
         # An account with no role does not sign in, and the tokens of a service account
         # or an agent with none are refused (P-299, P-313).
-        typer.echo(f"{user.username} holds no role, and {NO_ROLE_WARNING[kind]}", err=True)
+        say(f"{user.username} holds no role, and {NO_ROLE_WARNING[kind]}", err=True)
     elif responsible is not None and force.role is None:
         # The tokens of an agent are refused while its person cannot answer for it.
         why = "is disabled" if responsible.disabled else "holds no role"
-        typer.echo(
-            f"{user.username}'s tokens are refused while {responsible.username} {why}", err=True
-        )
+        say(f"{user.username}'s tokens are refused while {responsible.username} {why}", err=True)
 
 
 # Why a person is not made with no role, and what to give (P-313).
@@ -366,9 +363,9 @@ def reset_access_code(
             db.commit()
         except DomainError as error:
             raise _fail(str(error), 4) from error
-    typer.echo(f"every session of {user.username} has ended")
+    say(f"every session of {user.username} has ended")
     if access_code is None:
-        typer.echo(f"access code: {code}")
+        say(f"access code: {code}")
 
 
 def _copy_database(source: Path, target: Path) -> None:
@@ -500,7 +497,7 @@ def _prune(kept: Store, backups: Iterable[Path]) -> None:
         try:
             named.update(reference.sha256 for reference in _named_in(backup))
         except sqlite3.Error as error:
-            typer.echo(
+            say(
                 f"hirdir: {backup} cannot be read ({error}), so nothing was removed from "
                 f"{kept.root}",
                 err=True,
@@ -531,7 +528,7 @@ def _backups_held(config: Config) -> Generator[None]:
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            typer.echo(
+            say(
                 f"hirdir: another backup or restore is at work in {config.backup_dir}: "
                 "waiting for it",
                 err=True,
@@ -566,7 +563,7 @@ def _backup_held(config: Config, source: Path) -> Path:
     _copy_database(source, target)
     lost = _hold(live, kept, sorted({reference.sha256 for reference in _named_in(target)}))
     if lost:
-        typer.echo(
+        say(
             f"hirdir: {target} names {len(lost)} reference files whose content is not in "
             f"{live.root}: {', '.join(lost[:NAMED_IN_A_MESSAGE])}"
             f"{' and more' if len(lost) > NAMED_IN_A_MESSAGE else ''}. A restore of it "
@@ -589,7 +586,7 @@ def backup() -> None:
         made = _backup(config)
     except OSError as error:
         raise _fail(f"the backup could not be made: {error}") from None
-    typer.echo(str(made))
+    say(str(made))
 
 
 def _time_zone(config: Config) -> str:
@@ -789,7 +786,7 @@ def _restore(
 
     if target.is_file():
         _copy_database(target, aside)
-        typer.echo(f"the database as it was is kept at {aside}")
+        say(f"the database as it was is kept at {aside}")
     # The content that the backup names first, then what the database as it was names
     # set aside, and the database last: a restore that stops on the way leaves every
     # content in the store or set aside, and a database whose files are all there. The
@@ -811,14 +808,14 @@ def _restore(
     finally:
         os.umask(umask)
     if needed:
-        typer.echo(f"the content of {len(needed)} files was taken from {source.root}")
+        say(f"the content of {len(needed)} files was taken from {source.root}")
     if moved:
-        typer.echo(
+        say(
             f"the content of {moved} files that the restored database does not name "
             f"is kept at {aside_files}"
         )
     if tidied:
-        typer.echo(
+        say(
             f"the content of {tidied} files that an earlier restore set aside, and that "
             f"undoing this one does not need, was let go from {aside_files}"
         )
@@ -835,14 +832,14 @@ def _restore(
         leftover.unlink(missing_ok=True)
     os.replace(staged, target)
     migrations.upgrade(config.database_url)
-    typer.echo(f"restored {file} to {target}")
+    say(f"restored {file} to {target}")
     if lost:
-        typer.echo(
+        say(
             f"the content of these {len(lost)} reference files is missing, and a download of "
             "one says so; upload a new edition of each, or erase it:"
         )
         for reference in lost:
-            typer.echo(f"  {reference.hid}  {reference.title}  ({reference.file_name})")
+            say(f"  {reference.hid}  {reference.title}  ({reference.file_name})")
 
 
 def _is_serving(config: Config) -> bool:
@@ -910,27 +907,27 @@ def reset(
         accounts_held = len(accounts.list_users(db, limit=1_000_000, retired="yes")[0])
     live = Store(config.files_dir)
     contents, size = live.size()
-    typer.echo("This removes, for good:")
+    say("This removes, for good:")
     for name, count in held.items():
-        typer.echo(f"  {count:>8,}  {name.replace('_', ' ')}")
+        say(f"  {count:>8,}  {name.replace('_', ' ')}")
     if contents:
-        typer.echo(f"  the content of {contents:,} files, {size:,} bytes, in {live.root}")
-    typer.echo("  and the history of those records.")
+        say(f"  the content of {contents:,} files, {size:,} bytes, in {live.root}")
+    say("  and the history of those records.")
     if everything:
-        typer.echo(
+        say(
             f"  and, with --everything, the {accounts_held} accounts, the groups, roles and "
             "tokens, the settings, the choices, the lists of countries and states as they "
             "were changed, the lifecycle rules and the whole audit trail."
         )
     else:
-        typer.echo(
+        say(
             "Accounts, roles, the contact each user is, settings, choices, the lists of "
             "countries and states and lifecycle rules stay."
         )
     if not yes and typer.prompt('Type "reset" to go on', default="", show_default=False) != "reset":
         raise _fail("nothing was changed")
     kept = _backup(config)
-    typer.echo(f"backup: {kept}")
+    say(f"backup: {kept}")
     if everything:
         engine.dispose()
         for file in (target, Path(f"{target}-wal"), Path(f"{target}-shm")):
@@ -947,16 +944,16 @@ def reset(
         erased = live.remove_unnamed(db, list(live.contents()))
     engine.dispose()
     if erased:
-        typer.echo(
+        say(
             f"the content of {len(erased):,} files was erased from {live.root}; the backup "
             f"holds it in {kept.parent / 'files'}"
         )
     if everything:
-        typer.echo("the database is as a fresh installation has it: create the first Admin with")
-        typer.echo("  hirdir admin create-user --role admin NAME")
+        say("the database is as a fresh installation has it: create the first Admin with")
+        say("  hirdir admin create-user --role admin NAME")
     else:
-        typer.echo("the inventory is empty. Accounts and settings are as they were.")
-    typer.echo(f"to put back what was there: hirdir admin restore {kept}")
+        say("the inventory is empty. Accounts and settings are as they were.")
+    say(f"to put back what was there: hirdir admin restore {kept}")
 
 
 @admin.command("load-examples")
@@ -977,29 +974,29 @@ def load_examples() -> None:
 
     def told(done: examples.Loaded) -> None:
         loaded.append(done)
-        typer.echo(f"  {done.created:>6,}  {done.file_name}")
+        say(f"  {done.created:>6,}  {done.file_name}")
 
     engine = make_engine(config.database_url)
     try:
         source = examples.folder()
         with make_sessions(engine)() as db:
             examples.check(db)
-            typer.echo(f"loading the examples from {source}:")
+            say(f"loading the examples from {source}:")
             examples.load(db, source, told)
     except DomainError as error:
-        typer.echo(f"hirdir: {error}", err=True)
+        say(f"hirdir: {error}", err=True)
         for name, why in getattr(error, "fields", {}).items():
-            typer.echo(f"  {name}: {why}", err=True)
+            say(f"  {name}: {why}", err=True)
         if loaded:
-            typer.echo(
+            say(
                 f"the {len(loaded)} files before it stay loaded; to clear them: hirdir admin reset",
                 err=True,
             )
         raise typer.Exit(1) from error
     finally:
         engine.dispose()
-    typer.echo(f"loaded {sum(done.created for done in loaded):,} records of the examples")
-    typer.echo("to clear them, with the service stopped: hirdir admin reset")
+    say(f"loaded {sum(done.created for done in loaded):,} records of the examples")
+    say("to clear them, with the service stopped: hirdir admin reset")
 
 
 def _check_files(config: Config, engine: Engine) -> bool:
@@ -1037,14 +1034,14 @@ def _check_files(config: Config, engine: Engine) -> bool:
             if live.has(sha256) and not _named_now(db, sha256)
         ]
     count, size = live.size()
-    typer.echo(
+    say(
         f"reference files: {references:,} with content, kept in {count:,} files of "
         f"{size:,} bytes in {live.root}"
     )
     for sha256, hid, file_name in lacking:
-        typer.echo(f"missing content: {sha256} of {hid} ({file_name})")
+        say(f"missing content: {sha256} of {hid} ({file_name})")
     for sha256 in unnamed:
-        typer.echo(f"unnamed content: {sha256}, which no reference names")
+        say(f"unnamed content: {sha256}, which no reference names")
     return not missing
 
 
@@ -1062,18 +1059,18 @@ def check() -> None:
     config = _load()
     engine = make_engine(config.database_url)
     at, wanted = migrations.current(engine), migrations.head(config.database_url)
-    typer.echo(f"configuration:   {config.source or 'defaults (no file)'}")
-    typer.echo(f"database:        {config.database_url}")
-    typer.echo(f"schema revision: {at} (this version expects {wanted})")
+    say(f"configuration:   {config.source or 'defaults (no file)'}")
+    say(f"database:        {config.database_url}")
+    say(f"schema revision: {at} (this version expects {wanted})")
     healthy = at == wanted
     if engine.dialect.name == "sqlite":
         with engine.connect() as connection:
             verdict = connection.execute(text("PRAGMA integrity_check")).scalar()
-            typer.echo(f"integrity check: {verdict}")
+            say(f"integrity check: {verdict}")
             healthy = healthy and verdict == "ok"
             for name, expected in SQLITE_PRAGMAS.items():
                 value = connection.execute(text(f"PRAGMA {name}")).scalar()
-                typer.echo(f"{name + ':':<17}{value}")
+                say(f"{name + ':':<17}{value}")
                 healthy = healthy and str(value) == str(expected)
     # A database of a version before 0.9.0, not yet migrated, has no references.
     if inspect(engine).has_table(ReferenceFile.__tablename__):
@@ -1120,7 +1117,7 @@ def write_config(
             output.write_text(text, encoding="utf-8")
     except OSError as error:
         raise _fail(f"{output} cannot be written: {error}") from None
-    typer.echo(f"wrote {output}", err=True)
+    say(f"wrote {output}", err=True)
 
 
 def _write_as(path: Path, text: str, like: Path) -> None:

@@ -6,7 +6,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.cli import client as cli_client
 from tests.api import test_cli
+from tests.api.test_cli_output import cut_short
 from tests.api.test_references import Desk, pdf, png
 
 # The fixture that runs `hirdir` against the test client.
@@ -91,6 +93,10 @@ def test_files_are_added_listed_downloaded_and_one_refused_leaves_the_others(
     run("references", "get", plan["hid"], "--output", "copy.pdf")
     assert (tmp_path / "copy.pdf").read_bytes() == pdf("plan")
     run("references", "get", plan["hid"], "--output", "copy.pdf", expect=2)
+    with monkeypatch.context() as patch:
+        patch.setattr(cli_client.httpx2, "stream", cut_short(cli_client.httpx2.stream))
+        run("references", "get", plan["hid"], "--output", "copy.pdf", "--force", expect=6)
+    assert (tmp_path / "copy.pdf").read_bytes() == pdf("plan")
     shown = run("references", "show", plan["hid"]).output
     assert "on:              location: Americas > Central > Site-2 > Building 1" in shown
 

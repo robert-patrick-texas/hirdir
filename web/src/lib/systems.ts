@@ -4,7 +4,7 @@
 
 import type { Schemas } from "../api/client";
 import { filterText } from "./filter";
-import { itemName, listed, plural } from "./format";
+import { countText, itemName, listed } from "./format";
 import type { Option } from "./patch";
 
 export type ExternalSystem = Schemas["ExternalSystemOut"];
@@ -237,7 +237,16 @@ export function linkHint(kinds: readonly string[]): string {
   const names = PLACEHOLDERS.filter(
     ([, of]) => of === null || of.some((kind) => kinds.includes(kind)),
   ).map(([name]) => `{${name}}`);
-  return `The address may hold ${names.slice(0, -1).join(", ")} or ${names.at(-1)}. Each record puts its own value there, and one without it shows no link.`;
+  const device = kinds.some((kind) => kind === "items" || kind === "device_groups");
+  return [
+    `The address may hold ${names.slice(0, -1).join(", ")} or ${names.at(-1)}. Each record puts its own value there, and one without it shows no link.`,
+    // A device with a web page of its own: its site is of the record, and of nothing else.
+    ...(device
+      ? [
+          "The site may be the device's own: https://{fqdn}/ or https://{hostname}.mgmt.example.net:8443/.",
+        ]
+      : []),
+  ].join(" ");
 }
 
 /** One external system as it shows on a record, as the server answers it. */
@@ -267,16 +276,23 @@ export const RECORD_TYPE: Readonly<Record<SystemsOf, Schemas["ExternalIdCreate"]
     vendors: "vendor",
   };
 
-/** The systems that have a box on a record: those the server says take it. */
+/** Whether a record has a registration with a system that has not ended. */
+function stands(row: RecordSystem): boolean {
+  return row.registration !== null && row.registration.status !== REMOVED;
+}
+
+/**
+ * The systems that have a box on a record: those the server says take it, and those that
+ * take it no more while its registration with them stands, as a switch that has joined a
+ * stack. The box of such a one can only be cleared.
+ */
 export function boxed(rows: readonly RecordSystem[]): RecordSystem[] {
-  return rows.filter((row) => row.box);
+  return rows.filter((row) => row.box || (row.no_box !== null && stands(row)));
 }
 
 /** The systems whose box is ticked: the record has a registration that has not ended. */
 export function tickedOf(rows: readonly RecordSystem[]): string[] {
-  return rows
-    .filter((row) => row.registration && row.registration.status !== REMOVED)
-    .map((row) => row.system.hid);
+  return rows.filter(stands).map((row) => row.system.hid);
 }
 
 /** Whether clearing a box asks first: the system has the record, or had it. */
@@ -289,10 +305,13 @@ export function asksBeforeClearing(
   );
 }
 
-/** The status of a registration as its row shows it: a pending one says what it waits for. */
-export function registrationStatus(status: string, system: string): string {
+/**
+ * The status of a registration as its row shows it: a pending one says what it waits for,
+ * unless the system takes the record no more.
+ */
+export function registrationStatus(status: string, system: string, taken = true): string {
   const label = labelOf(REGISTRATION_STATUSES, status);
-  return status === "pending" ? `${label}: waits for ${system} to take it` : label;
+  return status === "pending" && taken ? `${label}: waits for ${system} to take it` : label;
 }
 
 /** A line that says why some systems take a record not, and the group they take instead. */
@@ -303,20 +322,34 @@ export interface NotTaken {
 }
 
 /**
- * Why the systems that have no box on a record have none, in the words of the server:
- * once for all that have the same reason. The stack or the cluster that is taken in place
- * of a member is told apart, so that the page leads to it.
+ * Why the systems that do not take a record do not, in the words of the server: once for
+ * all that have the same reason, those that its registration still stands with apart. The
+ * stack or the cluster that is taken in place of a member is told apart, so that the page
+ * leads to it.
  */
 export function notTaken(rows: readonly RecordSystem[]): NotTaken[] {
-  const reasons = new Map<string, { why: NonNullable<RecordSystem["no_box"]>; names: string[] }>();
-  for (const { no_box: why, system } of rows) {
+  const reasons = new Map<
+    string,
+    { why: NonNullable<RecordSystem["no_box"]>; names: string[]; standing: boolean }
+  >();
+  for (const row of rows) {
+    const why = row.no_box;
     if (!why) continue;
-    const said = reasons.get(why.message) ?? { why, names: [] };
-    said.names.push(system.name);
-    reasons.set(why.message, said);
+    const standing = stands(row);
+    const key = `${standing} ${why.message}`;
+    const said = reasons.get(key) ?? { why, names: [], standing };
+    said.names.push(row.system.name);
+    reasons.set(key, said);
   }
-  return [...reasons.values()].map(({ why, names }) => {
-    const says = `${listed(names)} ${names.length === 1 ? "does" : "do"} not take it: ${why.message}.`;
+  return [...reasons.values()].map(({ why, names, standing }) => {
+    const one = names.length === 1;
+    const takes = standing
+      ? `no longer ${one ? "takes" : "take"} it`
+      : `${one ? "does" : "do"} not take it`;
+    const kept = one
+      ? "Its registration stays until a person clears the box."
+      : "Its registrations stay until a person clears the boxes.";
+    const says = `${listed(names)} ${takes}: ${why.message}.${standing ? ` ${kept}` : ""}`;
     const at = why.group ? says.lastIndexOf(why.group.name) : -1;
     if (!why.group || at < 0) return { lead: says, group: null, after: "" };
     return {
@@ -329,14 +362,17 @@ export function notTaken(rows: readonly RecordSystem[]): NotTaken[] {
 
 /**
  * The systems a record shows a link into, or has an ID in. One with neither shows to who
- * may enter its ID. A system that takes such records shows its box in place of this.
+ * may give the record what the link needs. A system that takes such records shows its box
+ * in place of this.
  */
 export function linked(rows: readonly RecordSystem[], mayEdit: boolean): RecordSystem[] {
   return rows.filter(
     (row) =>
       !row.box &&
       row.no_box === null &&
-      (row.links.length > 0 || row.external_id !== null || (mayEdit && row.takes_external_id)),
+      (row.links.length > 0 ||
+        row.external_id !== null ||
+        (mayEdit && (row.takes_external_id || row.no_link !== null))),
   );
 }
 
@@ -388,6 +424,17 @@ export function wentText(names: readonly string[], went: boolean, came: string):
 }
 
 /**
+ * What the form of a linked system says as it is made registered: how many items and device
+ * groups have an ID there that a person entered, and what becomes of each (P-349).
+ */
+export function passText(held: number): string | undefined {
+  if (held === 0) return undefined;
+  return held === 1
+    ? "1 item or device group has an ID there. It passes to its registration when its box is ticked, and is not shown until then."
+    : `${countText(held)} items and device groups have an ID there. Each passes to its registration when its box is ticked, and is not shown until then.`;
+}
+
+/**
  * The registered systems that many records together may be asked into, and out of: those in
  * use are asked to take one; one that is retired or a draft may still be left.
  */
@@ -411,28 +458,4 @@ export function takers(
   };
 }
 
-export type ForMany = "register" | "leave";
-
-/** What the page says of the groups ticked that were registered with systems, or left them. */
-export function forManyText(
-  what: ForMany,
-  names: readonly string[],
-  answer: Pick<Schemas["GroupsRegistered"], "changed" | "already">,
-): string {
-  const changed = answer.changed.length;
-  const already = answer.already.length;
-  const said: string[] = [];
-  if (changed > 0) {
-    said.push(
-      what === "register"
-        ? `${listed(names)} ${names.length === 1 ? "is" : "are"} asked to take ${plural(changed, "group")}.`
-        : `${plural(changed, "group")} left ${listed(names)}.`,
-    );
-  } else said.push("Nothing was changed.");
-  if (already > 0) {
-    const were = `${plural(already, "group")} ${already === 1 ? "was" : "were"}`;
-    said.push(what === "register" ? `${were} registered already.` : `${were} not registered.`);
-  }
-  return said.join(" ");
-}
 // --- end of 0.9.20 ---

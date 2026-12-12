@@ -139,8 +139,8 @@ describe("a file that changes only what is there (P-334)", () => {
       created: 0,
       unmatched: 2,
       unmatched_first: [
-        { row: 4, key: "site2-sw-7" },
-        { row: 8, key: "" },
+        { row: 4, key: "site2-sw-7", note: null },
+        { row: 8, key: "", note: null },
       ],
       ...more,
     });
@@ -200,14 +200,19 @@ describe("a file that changes only what is there (P-334)", () => {
 
   it("says how many found nothing, before the apply and after it, and nothing where all did", () => {
     expect(unmatchedText(only())).toBe(
-      "2 rows name nothing that is here. They are left out, and nothing is added:",
+      "2 rows find no item here. They are left out, and nothing is added:",
     );
     expect(unmatchedText(only({ unmatched: 1 }))).toBe(
-      "1 row names nothing that is here. It is left out, and nothing is added:",
+      "1 row finds no item here. It is left out, and nothing is added:",
     );
     expect(unmatchedText(only({ status: "applied" }))).toBe(
-      "2 rows named nothing that was here. They were left out, and nothing was added:",
+      "2 rows found no item here. They were left out, and nothing was added:",
     );
+    // A switch may be here as an item, and be no device group: the words say which was sought.
+    expect(unmatchedText(only({ entity: "device_groups" }))).toBe(
+      "2 rows find no device group here. They are left out, and nothing is added:",
+    );
+    expect(unmatchedText(only({ entity: "contract_coverage" }))).toContain("find no record here");
     expect(unmatchedText(job())).toBe("");
     expect(unmatchedText(only({ status: "previewing", unmatched: 0 }))).toBe("");
   });
@@ -337,6 +342,10 @@ describe("valueText and changeText", () => {
     expect(reasonText({ field: "", message: "row 2 of the file names the same record" })).toBe(
       "row 2 of the file names the same record",
     );
+    // 0.9.20: the boxes of a bulk edit are no column of a file, and the system is named.
+    expect(
+      reasonText({ field: "register_with", message: "Config Vault: this is a minor item" }),
+    ).toBe("Config Vault: this is a minor item");
   });
 });
 

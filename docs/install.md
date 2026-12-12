@@ -2608,7 +2608,9 @@ setting, so the upgrade says nothing of it. What the migration changes:
   shows what it showed then.
 - **A waiting import of items that was read from a system with no registration yet is
   rejected until you set that system's `integration` to `registered`**, since the upgrade
-  makes such a system `general`.
+  makes such a system `general`. Set it first, and then apply the import. If you apply the
+  import first, its rows are rejected and it is done: set the system, and send the file
+  again.
 - **A waiting import of the carriers of circuits may leave rows out as `stale`.** A
   carrier may now have several segments on a circuit (P-347), so a row must say which one
   it means. A row with its `hid` does, and is applied. A row with no `hid` is left out
@@ -2643,16 +2645,19 @@ person sees changed:
 
 - The label is **Carrier circuit ID** in the grid of circuits, on a circuit's page and
   in its forms, where it was Carrier's number, Carrier's circuit number or Circuit
-  number. The grid's column of every carrier's ID is **Carrier circuit IDs**.
+  number. The grid's column of every carrier's ID is **IDs of all its carriers**, where it
+  was Numbers of its carriers.
+- Import and the exports call the table `circuit_carriers` **Segments of circuits**, where
+  it was Carriers of circuits. The name of the table and of its file is as it was.
 - **A browser drops the old column from its own layout of the grid of circuits**: its
   place, its width, a sort by it and a filter in its header. The new column stands where
   a new reader finds it. Text left in the filter box that names an old field is refused
   until it is changed.
 - **A box on an item or a group registers it with a system** (P-341, P-349). It is in
   place of the form Register with a system. There is a box for each registered system,
-  and only where that system takes the record: a member of a stack has none, and its page
-  names the stack. A cleared box stays cleared. A tool's next report does not tick it
-  again, as it did before.
+  and only where that system takes the record. A system that identifies the node takes a
+  stack and not its members, and the page of a member names the stack. A cleared box
+  stays cleared. A tool's next report does not tick it again, as it did before.
 - **A linked system shows as a link** on the records it relates to: a carrier's portal on
   the circuits of that carrier, a building system on a building. No system is linked
   until a person makes it so.
@@ -2690,20 +2695,25 @@ Look also at the scripts that register things, and at the files of what a tool r
 
 - **A system must be `registered` before anything is registered with it.** A system that
   is made with no `integration` is `general`. A registration with it is refused at
-  `system_hid`, with a `422`, and so is a file that gives `external_id` or `complete` for
-  it. Make the system with `"integration": "registered"`, or change it first. A system
+  `system_hid`, with a `422`. A row of a file of registrations is rejected, and a file
+  that gives `external_id` or `complete` for such a system is refused. Make the system with `"integration": "registered"`, or change it first. A system
   that has a registration at the upgrade needs nothing.
 - **A stack is registered, and not its members.** A request that registers a member of a
   stack, or a minor item, is refused at `item_hid` where the system identifies the node.
   Register the stack. A registration that a member has from before is kept, and a file of
   registrations is not held to this.
 - **A file of external systems saved from 0.9.19 says nothing of the level.** Loaded into
-  an empty inventory, it makes each system `general`, and the file of their registrations
-  is then refused. Add the column `integration` to it first, with `registered`.
+  an empty inventory, it makes each system `general`, and the rows of their registrations
+  are then rejected, but for those that are `removed`. Add the column `integration` to it
+  first, with `registered`.
 - **A report leaves a removed registration removed.** To register a record again, set its
   registration to `pending`, or tick its box.
 - **A report that moves only the time something was seen** writes no audit event and no
-  new row version (P-350). Its rows are `unchanged`.
+  new row version (P-350). Its rows are `unchanged`. A reading older than the one on
+  record is passed over, and its row says so.
+- **A `complete` file in which no row finds a record marks nothing as `not_reported`.**
+  It may have been sent under the name of another system. Its job says `none_found` in
+  `not_reported_held`.
 - **A replacement with a day to come is refused** where it has a registration to hand
   on. Send `"keep_registrations": true` to leave the registrations where they are.
 
@@ -2740,8 +2750,10 @@ and a site `time_zone`, with the zone in force in `effective`. An import takes t
 `update`, which changes only what is there, and its job answers `unmatched`, the rows
 that found no record (P-334). A file of device groups may be what a tool reports, as a
 file of items may (P-333). A file of the members of device groups has the column
-`made_of`, true on the row of the switch that the stack was made of. `/external-ids` and `GET /exports/netops` are new, and so is
-`systems` beneath each record that a system may show on, as `GET /items/{hid}/systems`.
+`made_of`, true on the row of the switch that the stack was made of. `/external-ids`, `GET /exports/netops` and `GET /exports/netops/left-out` are new, and so
+is `systems` beneath each record that a system may show on, as `GET /items/{hid}/systems`.
+`POST /device-groups/registrations` registers many groups, or ends their registrations,
+and answers which were `changed`, `already` so, `refused` and `missing`.
 
 Going back to 0.9.19 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the

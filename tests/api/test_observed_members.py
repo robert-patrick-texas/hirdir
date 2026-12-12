@@ -10,13 +10,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
+from hirdir.api import shapes
 from hirdir.cli import client as cli_client
 from hirdir.cli.main import app
-from hirdir.db.models import CatalogEntry, ObservedMember
+from hirdir.db.models import CatalogEntry, DeviceGroup, ObservedMember
 from hirdir.domain import groups, hosting
 from hirdir.io import fields
 from tests.api.inventory import API, Maker, errors
@@ -127,6 +128,8 @@ def test_the_members_seen_are_kept_by_number_and_change_nothing_of_the_stack(lab
                 "pid": "C9300-48P",
             },
             "seen": None,
+            "item": None,
+            "model": None,
         },
         {
             "position": 3,
@@ -143,6 +146,8 @@ def test_the_members_seen_are_kept_by_number_and_change_nothing_of_the_stack(lab
                 "pid": "NEW-1",
                 "role": "member",
             },
+            "item": None,
+            "model": None,
         },
     ]
     assert after["review"] == [{"reason": "members_differ", "about": None}]
@@ -246,6 +251,97 @@ def test_a_member_swapped_or_moved_is_named_at_each_number(lab: Lab) -> None:
         (2, "other", "site2-sw-02", "foc0000x001"),
         (4, "not_recorded", None, "FOC0000X004"),
     ]
+
+
+def _has_it(stack: dict[str, Any]) -> list[tuple[Any, ...]]:
+    """Which item on record has the serial number seen at each number that differs."""
+    return [
+        (one["position"], (it := one["item"]) and (it["name"], it["member"], it["position"]))
+        for one in stack["members_differ"]
+    ]
+
+
+def test_the_member_whose_serial_number_was_seen_at_another_number_is_named(lab: Lab) -> None:
+    """Two members that changed numbers are no other hardware, and the answer says so."""
+    found = lab.see(
+        _at(1, "FOC0000X002"), _at(2, "foc0000x001"), _at(3, "FOC0000X900"), _at(4, "FOC0000X003")
+    )
+    assert _has_it(found) == [
+        (1, ("site2-sw-02", True, 2)),
+        (2, ("site2-sw-01", True, 1)),
+        (3, None),
+        (4, ("site2-sw-03", True, 3)),
+    ]
+    assert found["members_differ"][0]["item"]["hid"] == lab.switches[1]["hid"]
+    # Its own serial number, where its model is what differs, is no other member's.
+    found = lab.see(_at(1, "FOC0000X001", pid="C9300-24P"), _at(2), _at(3))
+    assert _has_it(found) == [(1, None)]
+
+
+def test_an_item_by_itself_that_has_the_serial_number_seen_is_named(lab: Lab) -> None:
+    spare = lab.make.item(
+        catalog_entry_hid=lab.model["hid"], serial_number="FOC0000X009", name="site2-spare"
+    )
+    found = lab.see(*lab.as_recorded(), _at(4, "foc0000x009"), _at(5, "FOC0000X010"))
+    assert _has_it(found) == [(4, ("site2-spare", False, None)), (5, None)]
+    # Of two models with one serial number, the one of the model seen; and with none, neither.
+    other = lab.make.entry(lab.make.vendor("Juniper"), "EX4400-48P")
+    lab.make.item(catalog_entry_hid=other["hid"], serial_number="FOC0000X009", name="site2-ex")
+    found = lab.see(*lab.as_recorded(), _at(4, "FOC0000X009", pid="EX4400-48P"))
+    assert _has_it(found) == [(4, ("site2-ex", False, None))]
+    assert _has_it(lab.see(*lab.as_recorded(), _at(4, "FOC0000X009"))) == [(4, None)]
+    # One that is retired is no device to be found there.
+    lab.make.post(f"/items/{spare['hid']}/retire", {"row_version": spare["row_version"]}, 200)
+    found = lab.see(*lab.as_recorded(), _at(4, "FOC0000X009"))
+    assert _has_it(found) == [(4, ("site2-ex", False, None))]
+
+
+def test_the_model_seen_at_a_number_is_named_where_the_catalog_has_it(lab: Lab) -> None:
+    cisco = lab.model["vendor_hid"]
+    other = lab.make.entry({"hid": cisco}, "C9300-24T", pid_aliases=["C9300-24T-A"])
+    found = lab.see(
+        _at(1, "FOC0000X901", pid="C9300-48P"),
+        _at(2, "FOC0000X902", vendor="Cisco Systems", pid="c9300-24t-a"),
+        _at(3, "FOC0000X903", pid="NEW-1"),
+        _at(4, "FOC0000X904"),
+    )
+    models = [
+        (one["position"], one["model"] and one["model"]["hid"]) for one in found["members_differ"]
+    ]
+    assert models == [(1, lab.model["hid"]), (2, other["hid"]), (3, None), (4, None)]
+    assert found["members_differ"][1]["model"]["vendor"] == "Cisco"
+
+
+def test_a_page_of_stacks_reads_what_was_seen_of_them_at_once(lab: Lab, db: Session) -> None:
+    """The items that have the serial numbers seen are read once for a page, not per stack."""
+    for number in range(4):
+        lab.make.item(
+            catalog_entry_hid=lab.model["hid"],
+            serial_number=f"FOC0000X10{number}",
+            name=f"site2-spare-{number}",
+        )
+        lab.make.group(
+            f"site3-stack-{number}",
+            observed_members=[_at(1, f"FOC0000X10{number}", pid="C9300-48P")],
+        )
+    asked: list[str] = []
+
+    def heard(_c: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        asked.append(statement)
+
+    event.listen(db.get_bind(), "before_cursor_execute", heard)
+    try:
+        stacks = list(db.scalars(select(DeviceGroup).order_by(DeviceGroup.name_key)))
+        asked.clear()
+        shapes.groups_out(db, stacks[:2])
+        few = len(asked)
+        asked.clear()
+        page = shapes.groups_out(db, stacks)
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", heard)
+    named = {(one.name, d.item and d.item.name) for one in page for d in one.members_differ or []}
+    assert ("site3-stack-3", "site2-spare-3") in named
+    assert len(asked) <= few
 
 
 def test_a_member_of_another_model_differs_and_an_alias_does_not(lab: Lab, db: Session) -> None:
@@ -536,3 +632,15 @@ def test_the_command_line_says_what_was_seen_and_what_differs(
     said = run("import", str(path), "--entity", "device_groups")
     assert "observed_members: 1: Cisco C9300-48P, FOC0000X900, master; 2: a member; " in said
     assert "FOC0000X004 → 1: a member" in said
+
+    # Two that changed numbers, and an item by itself at a fourth, are named.
+    lab.make.item(
+        catalog_entry_hid=lab.model["hid"], serial_number="FOC0000X004", name="site2-spare"
+    )
+    lab.see(_at(1, "FOC0000X002"), _at(2, "FOC0000X001"), _at(3), _at(4, "FOC0000X004"))
+    said = run("groups", "show", "site2-stack-01").splitlines()
+    assert [line.split(":", 1)[1].strip() for line in said if line.startswith("member_d")] == [
+        "1: site2-sw-01 is not what was seen, what was seen is site2-sw-02, a member with number 2",
+        "2: site2-sw-02 is not what was seen, what was seen is site2-sw-01, a member with number 1",
+        "4: what was seen is site2-spare, which is no member",
+    ]

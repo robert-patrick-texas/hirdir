@@ -211,6 +211,11 @@ export interface DataGridProps<T> {
   entity?: Entity;
   /** Open the form that changes many rows at once. With it, Bulk edit is offered. */
   onBulkEdit?: (rows: Chosen, view: GridView) => void;
+  /**
+   * 0.9.20: hear which rows are ticked, at each change, with what the grid read of each:
+   * for a panel that acts on them while it is open. None for "all that match".
+   */
+  onTicked?: (rows: T[]) => void;
   /** What else the page does with the rows chosen, each as a button beside Bulk edit. */
   actions?: ReadonlyArray<GridAction<T>>;
   /** The part of the list the grid is of. It may change while the grid is on show. */
@@ -395,6 +400,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
     if (path !== null) navigate(path);
   });
   const go = useEffectEvent((path: string) => navigate(path));
+  const ticksHeard = useEffectEvent((api: GridApi<T>) => props.onTicked?.(rowsOf(api)));
   const remember = useEffectEvent((api: GridApi<T>) => {
     if (api.isDestroyed()) return;
     const state = api.getColumnState();
@@ -527,6 +533,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         setSelected(count);
         // Choosing particular rows takes the place of "all that match".
         if (count > 0) setAllMatching(false);
+        ticksHeard(event.api);
       },
       onSortChanged: (event) => {
         // The rows are in another order: a Shift range starts again from the next press.

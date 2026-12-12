@@ -6,7 +6,6 @@ import {
   handOverLabel,
   hostsNothingHint,
   notReportedText,
-  registrationStatusHint,
   registrationStatusText,
   reviewReasonParts,
   TO_REVIEW,
@@ -186,21 +185,19 @@ describe("the status of a registration in a grid (P-341, P-350)", () => {
     system: { name },
   });
 
-  it("names each status once, by the alphabet as the list sorts them, and each system in the hint", () => {
+  it("names each status once with its systems, by the alphabet as the list sorts them", () => {
     const rows = [one("Example vCenter", "registered"), one("Example NMS", "pending")];
-    expect(registrationStatusText(rows)).toBe("Pending, Registered");
-    expect(registrationStatusHint(rows)).toBe("Example vCenter: Registered; Example NMS: Pending");
+    expect(registrationStatusText(rows)).toBe("Pending: Example NMS; Registered: Example vCenter");
     expect(registrationStatusText([...rows, one("Example CMDB", "not_reported")])).toBe(
-      "Not reported, Pending, Registered",
+      "Not reported: Example CMDB; Pending: Example NMS; Registered: Example vCenter",
     );
     expect(registrationStatusText([...rows, one("Example CMDB", "pending")])).toBe(
-      "Pending, Registered",
+      "Pending: Example NMS, Example CMDB; Registered: Example vCenter",
     );
   });
 
   it("says a removed one too, since the filter finds it, and nothing of a record with none", () => {
-    expect(registrationStatusText([one("Example NMS", "removed")])).toBe("Removed");
+    expect(registrationStatusText([one("Example NMS", "removed")])).toBe("Removed: Example NMS");
     expect(registrationStatusText([])).toBe("");
-    expect(registrationStatusHint([])).toBe("");
   });
 });

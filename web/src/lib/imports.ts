@@ -47,7 +47,7 @@ export const ENTITIES: ReadonlyArray<Option & { value: Entity }> = [
   // and the device groups they name (P-153).
   { value: "circuit_groups", label: "Circuit groups" },
   { value: "circuits", label: "Circuits" },
-  { value: "circuit_carriers", label: "Carriers of circuits" },
+  { value: "circuit_carriers", label: "Segments of circuits" },
   { value: "circuit_costs", label: "Cost lines of circuits" },
   { value: "circuit_contacts", label: "Contacts of circuits" },
   { value: "circuit_devices", label: "Devices of circuits" },

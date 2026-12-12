@@ -22,6 +22,8 @@ import {
   saidWords,
   sameWords,
   stackOf,
+  staysText,
+  toldApart,
   withOwn,
 } from "./stacks";
 
@@ -347,6 +349,27 @@ describe("what the answer to a replacement says (P-242)", () => {
     expect(saidWords(["a ", { to: "/x", text: "b" }, "."])).toBe("a b.");
   });
 
+  it("tells the two apart where they have one name, by the serial number or the model", () => {
+    const item = (serial: string | null, pid: string | null = null) => ({
+      name: "r3-sw-01",
+      serial_number: serial,
+      catalog: pid ? { pid } : null,
+    });
+    expect(toldApart(item("FCW1"), item("FCW2"))).toEqual(["r3-sw-01 (FCW1)", "r3-sw-01 (FCW2)"]);
+    expect(toldApart(item(null, "EN-48P"), item("FCW2"))).toEqual([
+      "r3-sw-01 (EN-48P)",
+      "r3-sw-01 (FCW2)",
+    ]);
+    expect(toldApart(item(null), item("FCW2"))).toEqual(["r3-sw-01", "r3-sw-01 (FCW2)"]);
+    // Two names say it already, as where the form gave the one that left another.
+    const other = { name: "r3-sw-02", serial_number: "FCW3" };
+    expect(toldApart(item("FCW1"), other)).toEqual(["r3-sw-01", "r3-sw-02"]);
+    expect(toldApart(item("FCW1"), item("FCW2"), "r3-sw-01-old")).toEqual([
+      "r3-sw-01-old",
+      "r3-sw-01",
+    ]);
+  });
+
   it("says no more than was sent, outside a stack", () => {
     expect(saidWords(replacedText({ old, came, sent: {} }))).toBe(
       "FCW0000X002 was replaced by FCW0000X091.",
@@ -409,6 +432,17 @@ describe("a switch that stands alone made a stack (P-243)", () => {
     );
     // Where it has none, nothing is said of them.
     expect(makeStackText("sw1", { hostname: "sw1" })).not.toContain("registration");
+  });
+
+  it("says what becomes of the registrations of a switch that joins a stack (P-349)", () => {
+    expect(staysText([])).toBe("");
+    expect(staysText(undefined)).toBe("");
+    expect(staysText(["NetWatch"])).toBe(
+      "Its registration with NetWatch stays on it until a person clears it: the system takes the stack in its place.",
+    );
+    expect(staysText(["NetWatch", "Config Vault"])).toBe(
+      "Its registrations with NetWatch and Config Vault stay on it until a person clears them: the systems take the stack in its place.",
+    );
   });
 
   it("says what was made, with how many more members", () => {

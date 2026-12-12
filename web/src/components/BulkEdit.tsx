@@ -38,6 +38,7 @@ import { CheckField, CheckGroupField, SelectField } from "./Field";
 import { FormFields } from "./FormFields";
 import { ApplyCounts, ApplyPreview, JobCounts, LeftOutOf, PreviewRows } from "./Preview";
 import { Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 import { firstField } from "./RowForm";
 
 type Choice = Schemas["ChoiceOut"];
@@ -271,12 +272,13 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
   const [preview, setPreview] = useState<Preview | null>(null);
   // 0.9.19: the form back in the place of the preview, by Change the edit, takes the
   // keyboard on its first field, which was on the button that went (review R3).
-  const form = useRef<HTMLFormElement>(null);
+  // 0.9.20: and after a refusal the field that was refused does.
+  const [form, refusedNow] = useShownRefusal();
   const [back, setBack] = useState(0);
   useEffect(() => {
     if (back === 0 || preview !== null || !form.current) return;
     firstField(form.current)?.focus();
-  }, [back, preview]);
+  }, [back, preview, form]);
 
   const count = chosenCount(rows);
   // Every item the list shows: the reader set no filter, whatever a switch of the grid adds.
@@ -336,6 +338,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
     setFound(built.errors);
     if (Object.keys(built.errors).length > 0) {
       setError(null);
+      refusedNow();
       return;
     }
     setBusy(true);
@@ -347,6 +350,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
       setPreview(made);
     } catch (thrown) {
       setError(toApiError(thrown));
+      refusedNow();
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@
 // has arrived on a line and what is still to come are counted by the server.
 
 import type { Schemas } from "../api/client";
+import { all, any, type FilterNode } from "./filter";
 import type { Option } from "./patch";
 
 export type PurchaseRequest = Schemas["PurchaseRequestOut"];
@@ -20,6 +21,32 @@ export const REQUEST_STATUSES: readonly Option[] = [
 
 export function requestPath(hid: string): string {
   return `/purchases/${encodeURIComponent(hid)}`;
+}
+
+/**
+ * The lines an item may be put on, by what was typed: the reference of the request, or a
+ * part of the PID of the line's model or of another spelling of it, as the box that
+ * arrived may name it (P-337). A line is typed as it is named too, `RITM0012345/2`: the
+ * request is what is searched for, and the number of the line. Blank text is no search.
+ */
+export function lineSearch(typed: string): FilterNode | null {
+  const value = typed.trim().slice(0, 200);
+  if (value === "") return null;
+  const [reference = "", number = ""] = value.split("/");
+  const matched: FilterNode | null = /^\d+$/.test(number.trim())
+    ? {
+        and: [
+          { field: "request.reference", op: "contains", value: reference.trim() },
+          { field: "line", op: "eq", value: Number.parseInt(number.trim(), 10) },
+        ],
+      }
+    : any(
+        { field: "request.reference", op: "contains", value: reference.trim() || value },
+        { field: "catalog.pid", op: "contains", value },
+        { field: "catalog.pid_aliases", op: "contains", value },
+      );
+  // A line that is not tracked takes no item, so it is not offered to one.
+  return all(matched, { field: "tracked", op: "eq", value: true });
 }
 
 /** The items that arrived on a line, in the grid of items. */

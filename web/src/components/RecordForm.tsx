@@ -22,6 +22,7 @@ import {
   type FormValue,
   type FormValues,
   formOf,
+  holdsChange,
   sentNames,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -40,17 +41,30 @@ import { Problem } from "./Problem";
 
 /**
  * Bring a refusal to the reader. A form can be longer than the window, with its button at
- * the bottom: the first input that was refused is given the focus, and a refusal that is
- * about no input, such as a stale version, is scrolled into view.
+ * the bottom: the first input that was refused is given the focus, or the button marked
+ * `data-refused` that stands for one, and a refusal that is about no input, such as a stale
+ * version, is scrolled into view.
+ *
+ * 0.9.20: what had the focus is disabled while a change is sent, and so has lost it. Where
+ * no input was refused, the button of the refusal, Reload, takes it, or else the form's.
  */
-function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => void] {
+export function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => void] {
   const form = useRef<HTMLFormElement>(null);
   const [refusals, setRefusals] = useState(0);
   useEffect(() => {
-    if (refusals === 0 || !form.current) return;
-    const input = form.current.querySelector<HTMLElement>('[aria-invalid="true"]');
-    if (input) input.focus();
-    else form.current.querySelector(".alert-error")?.scrollIntoView({ block: "nearest" });
+    const refused = form.current;
+    if (refusals === 0 || !refused) return;
+    const input = refused.querySelector<HTMLElement>('[aria-invalid="true"], [data-refused]');
+    if (input) {
+      input.focus();
+      return;
+    }
+    refused.querySelector(".field-error, .alert-error")?.scrollIntoView({ block: "nearest" });
+    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    const button =
+      refused.querySelector<HTMLElement>(".alert-error button") ??
+      refused.querySelector<HTMLElement>('button[type="submit"]');
+    button?.focus({ preventScroll: true });
   }, [refusals]);
   return [form, () => setRefusals((count) => count + 1)];
 }
@@ -131,6 +145,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const now = `${hid} ${record.row_version}`;
   if (now !== given) {
     setGiven(now);
+    // 0.9.20: the record as someone else changed it is here: a word to reload it has gone.
+    if (action.error?.stale) action.clear();
     if ((base.record as { hid?: unknown }).hid !== hid) {
       setBase({ record, taken: formOf(specs, stored) });
       setValues(formOf(specs, stored));
@@ -215,16 +231,12 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       />
       {/* 0.9.5: at the foot of the window while the form runs on below it (P-190). */}
       <p className="actions form-foot">
-        <button
-          type="submit"
-          className="primary"
-          disabled={action.busy || built.changed.length === 0}
-        >
+        <button type="submit" className="primary" disabled={action.busy || !holdsChange(built)}>
           {submitLabel}
         </button>
         <button
           type="button"
-          disabled={action.busy || built.changed.length === 0}
+          disabled={action.busy || !holdsChange(built)}
           onClick={() => {
             setValues(base.taken);
             setFound({});

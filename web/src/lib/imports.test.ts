@@ -69,7 +69,7 @@ describe("entities", () => {
       vendor_contacts: ["Contacts of vendors", "vendor-contacts.csv"],
       circuit_groups: ["Circuit groups", "circuit-groups.csv"],
       circuits: ["Circuits", "circuits.json"],
-      circuit_carriers: ["Carriers of circuits", "circuit-carriers.csv"],
+      circuit_carriers: ["Segments of circuits", "circuit-carriers.csv"],
       circuit_costs: ["Cost lines of circuits", "circuit-costs.csv"],
       circuit_contacts: ["Contacts of circuits", "circuit-contacts.json"],
       circuit_devices: ["Devices of circuits", "circuit-devices.csv"],

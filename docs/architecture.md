@@ -412,10 +412,14 @@ upload, by its extension and by its first bytes.
   one request together one second. Compiling is bounded too: the counted repeats of a
   pattern, `{n}` and `{n,m}`, multiplied together, may come to at most 100, because a
   pattern such as `(?:a{3000}){3000}` costs gigabytes before any match is tried.
-- **Text without regard to case.** Text is compared as if it were all in lower case.
-  SQLite's own `lower()` knows the letters A to Z only, so the application gives SQLite
-  one that knows every alphabet, and every comparison and sort of text goes through
-  it. PostgreSQL uses its `lower()`.
+- **Text without regard to case.** Text is compared as Unicode folds its case, so that
+  `STRASSE` finds `Straße`. The application folds the keys it keeps so, with Python's
+  `casefold()`. SQLite's own `lower()` knows the letters A to Z only, so the application
+  gives SQLite the same `casefold()`, and every comparison and sort of text goes through
+  it. PostgreSQL uses its `lower()`, which leaves a `ß` and a `ς` as they are: a
+  comparison with a kept key would miss on such a letter. PostgreSQL 18 has a
+  `casefold()` of its own, to be used with a collation that the statement names, when
+  hirdir is run on PostgreSQL.
 - **Sorting.** A sort is a statement's ORDER BY and nothing else. What a column of
   several values, a count or a derived value is sorted by is a subquery of its own,
   written beside the field in `io/fields.py`, and it is in the statement only when
@@ -1001,9 +1005,7 @@ It needs `jsonschema`, which is a tool of development alone. The copy is left ou
 `ruff`, `ty`, the documentation and the count of lines, and is no part of the package. To
 move to another version of the format, copy `contract/`, `tools/contract.py` and
 `LICENSE.md` of netops-contract over it, set `CONTRACT_VERSION` in
-`src/hirdir/io/bundle.py`, and write the new digest in the test. The checker of this
-version refuses some good rates, such as 4.35 or 0.29, since it divides by 0.01 in
-floating point, so the examples hold none of them.
+`src/hirdir/io/bundle.py`, and write the new digest in the test.
 
 ### How long the tests take
 
@@ -1886,7 +1888,8 @@ It saves a file of the circuits, the link with its second carrier among them, an
 their carriers. And it makes five imports with the old names: two that wait and change an
 ID each, told by the HID of its record, one that waits to change the ID of a carrier
 with no HID on its row, one that waits with its row rejected for the ID it gives, and
-one that was applied. It names every column and key that the migration adds, drops and renames,
+one that was applied. Two more wait alike, each of items read from a monitor that has no
+registration yet. It names every column and key that the migration adds, drops and renames,
 `import_jobs` and `import_rows` as tables beside the inventory, the rows of the imports
 that wait as rows meant to change, and the choices as a table that it may add to.
 
@@ -1900,7 +1903,10 @@ as it was named then (S73). Last, each saved file is refused whole for its old c
 and changes nothing once that column is renamed; an old name is refused in a request and
 in a filter; the ID that a carrier gave one circuit is refused to another; the two
 imports that waited and tell their records by HID are applied, and the row with no HID
-is left out as `stale`, since it would make another segment. The link takes a second
+is left out as `stale`, since it would make another segment. Of the two imports of items
+from the monitor, which the upgrade made `general`, the one applied at once has its row
+rejected, and the one applied after a person made the monitor `registered` does what was
+previewed. The link takes a second
 segment of one carrier (S71); the cloud service takes no registration until a person
 makes it `registered`; and the monitor from before reads its bundle by the short name
 that the migration gave it (S72).

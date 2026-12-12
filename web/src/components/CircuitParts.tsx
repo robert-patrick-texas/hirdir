@@ -464,7 +464,8 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
         carrier gives it: a last mile, a transit provider&apos;s part, a cross-connect. Record those
         worth recording.
       </p>
-      <Problem error={removing.error} />
+      {/* The sentence says why it is not removed: the field it names is none of this page. */}
+      <Problem error={removing.error} shown={["vendor_hid"]} />
       {segments.length === 0 ? (
         <p className="muted" data-testid="no-segment">
           No segment is recorded
@@ -1265,7 +1266,6 @@ function ChangeDevice({ circuit, device, onSaved, onClose, onReload }: ChangeDev
     <section className="panel" aria-labelledby="change-device">
       <h3 id="change-device">The connection of {device.name}</h3>
       <EditForm<Device, Schemas["CircuitDevicePatch"]>
-        key={`${device.hid} ${device.row_version}`}
         specs={DEVICE_SPECS}
         record={device}
         save={(body) =>

@@ -10,13 +10,16 @@ import { api, type Schemas } from "../api";
 import type { DeviceGroup } from "../lib/groups";
 import { type Loaded, useAction } from "../lib/hooks";
 import {
-  differenceLabel,
+  differenceText,
   type MemberRow,
+  memberAdvice,
   memberRows,
+  modelUnknown,
   seenText,
   takeLabel,
   takenIn,
   takenText,
+  tookItsPlace,
 } from "../lib/observedHardware";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
@@ -34,7 +37,9 @@ type ItemPatch = Omit<Schemas["ItemPatch"], "row_version">;
 
 // What was seen is given together: one left out would clear the others.
 const SEEN = ["observed_vendor", "observed_pid", "observed_serial_number"] as const;
-const SENT = [...SEEN, "hardware_observed_at", "serial_number", "catalog_entry_hid"];
+const SENT = [...SEEN, "hardware_observed_at"];
+// What a person calls the fields that a press takes in, where a refusal names one.
+const TAKEN_LABELS = { serial_number: "Serial number", catalog_entry_hid: "Model" };
 // What takes the focus back: the heading, where what was pressed is gone, and the buttons.
 const HEADING = "heading";
 const RECORD = "record";
@@ -66,27 +71,34 @@ export function ObservedHardware({
 }: ObservedHardwareProps) {
   const [open, setOpen] = useState(false);
   const action = useAction();
-  const openers = useOpeners(read, action.busy);
+  // The form has an action of its own: what is pressed beside it leaves it as it is.
+  const recording = useAction();
+  const busy = action.busy || recording.busy;
+  const openers = useOpeners(read, busy);
   const seen = item.hardware_observed_at !== null;
   const differs = item.hardware_differs === true;
   const taken = takenIn(item);
   const take = takeLabel(taken);
+  const came = tookItsPlace(item);
+  const patch = (body: ItemPatch) =>
+    api.request("patch", "/api/v1/items/{hid}", {
+      path: { hid: item.hid },
+      body: { row_version: item.row_version, ...body },
+    });
 
   /** Send a change by the button `from`, which a refusal gives the focus back to. */
   async function send(body: ItemPatch, done: string, from: string, then = from) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/items/{hid}", {
-        path: { hid: item.hid },
-        body: { row_version: item.row_version, ...body },
-      }),
-    );
-    if (!result.ok) {
-      openers.closed(from);
-      return;
-    }
+    const result = await action.run(() => patch(body));
+    openers.closed(result.ok ? then : from, result.ok);
+    if (result.ok) onChanged(done);
+  }
+
+  async function record(body: ItemPatch) {
+    const result = await recording.run(() => patch(body));
+    if (!result.ok) return;
     setOpen(false);
-    openers.closed(then, true);
-    onChanged(done);
+    openers.closed(RECORD, true);
+    onChanged("The hardware that was seen was recorded.");
   }
 
   if (!seen && !mayEdit) return null;
@@ -102,26 +114,40 @@ export function ObservedHardware({
       <p className="hint">
         What the device itself says it is, as a tool or a person saw it. The record stays as it is.
       </p>
-      {!open && <Problem error={action.error} onReload={read.reload} />}
+      <Problem error={action.error} labels={TAKEN_LABELS} onReload={read.reload} />
       {differs && (
         <p data-testid="hardware-differs">
           <ReviewMark /> What was seen is not what the record says.
         </p>
       )}
       {seen ? <SeenBesideRecord item={item} /> : <p className="muted">Nobody has looked.</p>}
-      {differs && item.observed_pid && !item.observed_model && (
+      {came && (
+        <p data-testid="took-its-place">
+          What was seen is the item that took its place,{" "}
+          <Link to={itemPath(came.hid)}>{came.name || came.serial_number}</Link>.
+        </p>
+      )}
+      {differs && modelUnknown(item) && (
         <p className="hint" data-testid="model-unknown">
-          The catalog does not know which model {seenText({ ...seenOf(item), serial_number: null })}{" "}
-          is. Add it to <Link to="/catalog">the catalog</Link>, or choose the model of this item
-          under Details.
+          The catalog does not know the model {seenText({ ...seenOf(item), serial_number: null })}.{" "}
+          {item.catalog && (
+            <>
+              Where that is another spelling of{" "}
+              <Link to={`/catalog/${encodeURIComponent(item.catalog.hid)}`}>
+                {item.catalog.pid}
+              </Link>
+              , add it there under Also known as.{" "}
+            </>
+          )}
+          Where it is another model, add it to <Link to="/catalog">the catalog</Link>.
         </p>
       )}
       {differs &&
         (mayEdit ? (
           <>
             <p className="hint">
-              Where the record is wrong, take what was seen into it. Where another device stands
-              there now, replace this item.
+              {take && "Where the record is wrong, take what was seen into it. "}
+              Where another device stands there now, replace this item.
             </p>
             <p className="actions">
               {take && (
@@ -129,13 +155,13 @@ export function ObservedHardware({
                   type="button"
                   className="primary"
                   ref={openers.opener(TAKE)}
-                  disabled={action.busy}
+                  disabled={busy}
                   onClick={() => send(taken, takenText(taken, item), TAKE, HEADING)}
                 >
                   {take}
                 </button>
               )}
-              <button type="button" disabled={action.busy} onClick={onReplace}>
+              <button type="button" disabled={busy} onClick={onReplace}>
                 Replace this item
               </button>
             </p>
@@ -150,9 +176,9 @@ export function ObservedHardware({
           <button
             type="button"
             ref={openers.opener(RECORD)}
-            disabled={action.busy}
+            disabled={busy}
             onClick={() => {
-              action.clear();
+              recording.clear();
               openers.forget();
               setOpen(true);
             }}
@@ -164,7 +190,7 @@ export function ObservedHardware({
               <button
                 type="button"
                 ref={openers.opener(AGAIN)}
-                disabled={action.busy}
+                disabled={busy}
                 // The moment is left to the server, whose clock is the one on record.
                 onClick={() => send(stored(item), "The hardware was seen again, now.", AGAIN)}
               >
@@ -173,7 +199,7 @@ export function ObservedHardware({
               <button
                 type="button"
                 ref={openers.opener(CLEAR)}
-                disabled={action.busy}
+                disabled={busy}
                 onClick={() =>
                   send(
                     { observed_vendor: null, observed_pid: null, observed_serial_number: null },
@@ -192,11 +218,11 @@ export function ObservedHardware({
       {mayEdit && open && (
         <RecordSeen
           item={item}
-          action={action}
+          action={recording}
           onReload={read.reload}
-          onSend={(body) => send(body, "The hardware that was seen was recorded.", RECORD)}
+          onSend={record}
           onCancel={() => {
-            action.clear();
+            recording.clear();
             setOpen(false);
             openers.closed(RECORD);
           }}
@@ -204,6 +230,10 @@ export function ObservedHardware({
       )}
     </section>
   );
+}
+
+function itemPath(hid: string): string {
+  return `/items/${encodeURIComponent(hid)}`;
 }
 
 /** What was seen of an item, as it was seen. */
@@ -371,11 +401,12 @@ interface MembersSeenProps {
  */
 export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: MembersSeenProps) {
   const action = useAction();
-  const sorting = useSorting(memberRows(group), {
+  const rows = memberRows(group);
+  const sorting = useSorting(rows, {
     position: (row) => row.position,
-    seen: (row) => (row.seen ? seenText(row.seen) : ""),
     record: (row) => row.difference?.member?.name,
-    difference: (row) => (row.difference ? differenceLabel(row.difference.reason) : ""),
+    seen: (row) => (row.seen ? seenText(row.seen) : ""),
+    difference: (row) => differenceText(row, rows),
   });
   if (group.members_observed_at === null) return null;
   const differs = (group.members_differ ?? []).length > 0;
@@ -418,18 +449,18 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
               <SortTh sort={sorting} column="position">
                 Position
               </SortTh>
+              {compared && (
+                <SortTh sort={sorting} column="record">
+                  On record
+                </SortTh>
+              )}
               <SortTh sort={sorting} column="seen">
                 Seen
               </SortTh>
               {compared && (
-                <>
-                  <SortTh sort={sorting} column="record">
-                    On record
-                  </SortTh>
-                  <SortTh sort={sorting} column="difference">
-                    Difference
-                  </SortTh>
-                </>
+                <SortTh sort={sorting} column="difference">
+                  Difference
+                </SortTh>
               )}
             </tr>
           </thead>
@@ -437,11 +468,17 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
             {sorting.rows.map((row) => (
               <tr key={row.key} data-reason={row.difference?.reason}>
                 <td>{row.position ?? <Dash />}</td>
+                {compared && (
+                  <td>
+                    <OnRecord row={row} />
+                  </td>
+                )}
                 <td>
                   {row.seen ? seenText(row.seen) || "Seen, with no detail" : <Dash />}
                   {row.seen?.role && <span className="muted"> · {row.seen.role}</span>}
+                  <SeenAsItem row={row} />
                 </td>
-                {compared && <OnRecord row={row} />}
+                {compared && <td>{differenceText(row, rows)}</td>}
               </tr>
             ))}
           </tbody>
@@ -450,13 +487,16 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
       <p className="muted">
         Seen <Time at={group.members_observed_at} />
       </p>
-      {differs && (
-        <p className="hint">
-          {mayEdit
-            ? "Where another device stands at a number now, press Replace on the row of its member. Where a member has left, press End. One that is not on record is added with Add members. Where a serial number on record is wrong, correct it on the page of the item."
-            : "The Inventory role puts the members right."}
-        </p>
-      )}
+      {differs &&
+        (mayEdit ? (
+          <ul className="hint" data-testid="member-advice">
+            {memberAdvice(rows).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="hint">The Inventory role puts the members right.</p>
+        ))}
       {mayEdit && (
         <p className="actions">
           <button type="button" disabled={action.busy} onClick={clear}>
@@ -468,32 +508,27 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
   );
 }
 
-/** The member on record at a number, and which of the three differences it is. */
+/** The member on record at a number. */
 function OnRecord({ row }: { row: MemberRow }) {
-  if (!row.difference) {
-    return (
-      <>
-        <td className="muted">The same</td>
-        <td />
-      </>
-    );
-  }
-  const { member, reason } = row.difference;
+  if (!row.difference) return <span className="muted">The same</span>;
+  const { member } = row.difference;
+  if (!member) return <Dash />;
   return (
     <>
-      <td>
-        {member ? (
-          <>
-            <Link to={`/items/${encodeURIComponent(member.hid)}`}>
-              {member.name || member.serial_number || "The member"}
-            </Link>
-            <span className="muted"> · {seenText(member) || "no model and no serial number"}</span>
-          </>
-        ) : (
-          <Dash />
-        )}
-      </td>
-      <td>{differenceLabel(reason)}</td>
+      <Link to={itemPath(member.hid)}>{member.name || member.serial_number || "The member"}</Link>
+      <span className="muted"> · {seenText(member) || "no model and no serial number"}</span>
     </>
+  );
+}
+
+/** The item by itself that has the serial number seen at a number, as a link. */
+function SeenAsItem({ row }: { row: MemberRow }) {
+  const item = row.difference?.item;
+  if (!item || item.member) return null;
+  return (
+    <span className="muted">
+      {" "}
+      · on record as <Link to={itemPath(item.hid)}>{item.name || "an item with no name"}</Link>
+    </span>
   );
 }

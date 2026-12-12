@@ -29,10 +29,23 @@ def test_a_duplicate_serial_number_or_asset_tag_names_the_item_that_has_it(make:
         "record_type": "item",
         "label": "ex-sw-01.example.net",
     }
-    # The sentence keeps the HID, for the command line and for files.
-    assert first["hid"] in twin["detail"]
+    # The sentence names it as a person does, for the command line and for files, and holds
+    # no HID.
+    assert twin["detail"] == (
+        "there is already an item of this vendor and PID with the serial number EXSN0001: "
+        "ex-sw-01.example.net"
+    )
     tagged = make.post("/items", {"asset_tag": "ex-at-0001"}, 409)
     assert existing(tagged)["hid"] == first["hid"]
+    assert tagged["detail"] == (
+        "there is already an item with the asset tag EX-AT-0001: ex-sw-01.example.net"
+    )
+    # One with no name of its own is named by what the sentence says already.
+    make.item(catalog_entry_hid=entry["hid"], serial_number="EXSN0002")
+    bare = make.post(
+        "/items", {"catalog_entry_hid": entry["hid"], "serial_number": "EXSN0002"}, 409
+    )
+    assert bare["detail"].endswith("with the serial number EXSN0002")
     # A change into a twin names it too.
     other = make.item(name="ex-spare")
     moved = make.patch(f"/items/{other['hid']}", {"row_version": 1, "asset_tag": "EX-AT-0001"}, 409)

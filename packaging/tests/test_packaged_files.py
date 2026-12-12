@@ -1365,6 +1365,8 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
     last table it creates; and the notes of the upgrade say what it makes of the external
     systems, what a script has to change and what vakr and sunstone are given (P-341,
     P-346, P-349)."""
+    import json
+
     from sqlalchemy import UniqueConstraint
     from sqlalchemy.dialects import sqlite
 
@@ -1455,6 +1457,49 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
     # A row of the carriers that waits with no HID may mean another segment now (P-347).
     assert "may leave rows out as `stale`" in page
     assert "job_0021 unnamed circuit_carriers" in hook
+    # And one of items read from a system with no registration, which is general by then.
+    assert "Set it first, and then apply the import." in page
+    assert "system=${systems_0021[poller]}" in hook
+
+    # The routes and the fields that the notes tell a script of are the contract's.
+    contract = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
+    for method, path in (
+        ("get", "/exports/netops"),
+        ("get", "/exports/netops/left-out"),
+        ("get", "/items/{hid}/systems"),
+        ("post", "/device-groups/registrations"),
+    ):
+        assert method in contract["paths"][f"/api/v1{path}"]
+        assert f"`{method.upper()} {path}`" in page
+    assert "/api/v1/external-ids" in contract["paths"]
+    schemas = contract["components"]["schemas"]
+    for schema, names in {
+        "ExternalSystemOut": (*added[models.ExternalSystem], "vendor"),
+        "CircuitCarrierOut": ("side",),
+        "CircuitDeviceOut": ("interface",),
+        "ItemOut": (
+            "observed_vendor",
+            "observed_pid",
+            "observed_serial_number",
+            "hardware_observed_at",
+            "hardware_differs",
+        ),
+        "DeviceGroupOut": (
+            "review",
+            "made_of_item_hid",
+            "observed_members",
+            "members_observed_at",
+            "members_differ",
+        ),
+        "VendorOut": ("enterprise_number",),
+        "CatalogEntryOut": ("pid_aliases", "sys_object_ids"),
+        "SiteOut": ("time_zone",),
+        "ImportJobOut": ("unmatched", "not_reported_held"),
+        "GroupsRegistered": ("changed", "already", "refused", "missing"),
+    }.items():
+        for name in names:
+            assert name in schemas[schema]["properties"]
+            assert f"`{name}`" in page
 
 
 def test_what_git_ignores_is_never_packed() -> None:

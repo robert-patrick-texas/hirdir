@@ -925,7 +925,9 @@ def test_the_boxes_of_many_groups_are_ticked_each_by_itself(lab: Lab) -> None:
         [stacks[0]["hid"], pool["hid"], stacks[1]["hid"], nobody],
         register_with=[lab.monitor["hid"]],
     )
-    assert done["changed"] == [{"hid": stacks[0]["hid"], "label": "site2-a"}]
+    assert done["changed"] == [
+        {"hid": stacks[0]["hid"], "label": "site2-a", "systems": [lab.monitor["hid"]]}
+    ]
     assert done["already"] == [{"hid": stacks[1]["hid"], "label": "site2-b"}]
     assert [(one["hid"], one["label"]) for one in done["refused"]] == [(pool["hid"], "site2-pool")]
     assert done["refused"][0]["detail"]
@@ -977,13 +979,14 @@ def test_a_vendors_system_shows_no_box_on_another_vendors_record(lab: Lab) -> No
     "template",
     [
         "https://{name}.example.net/",
-        "https://{hostname}/status",
+        "https://{serial_number}/status",
         "https://{external_id}@portal.example.net/",
+        "https://{hostname}@portal.example.net/",
         "https://portal.example.net:{external_id}/",
         "{external_id}",
     ],
 )
-def test_a_record_never_says_where_a_link_leads(lab: Lab, template: str) -> None:
+def test_a_link_leads_to_the_system_or_to_the_device_itself_alone(lab: Lab, template: str) -> None:
     body = {
         "name": "Example Portal",
         "integration": "linked",

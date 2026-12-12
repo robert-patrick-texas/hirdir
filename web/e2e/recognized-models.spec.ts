@@ -4,7 +4,9 @@
 //   A vendor is given its enterprise number, and a model of it two other spellings of its
 //   PID and an SNMP identifier; an identifier outside the vendor's number is refused, at its
 //   field. The vendor and the model show them. Typed in New item, a spelling finds the
-//   model, and so it does in the filter box of the catalog. Added all the same as another
+//   model, and so it does in the filter box of the catalog; and it finds the line of a
+//   purchase request for that model, in the list of lines and where an item is put on the
+//   line it arrived on, since the name on the box may be that spelling. Added all the same as another
 //   model, the spelling is refused, naming the model that has it, which Use it then
 //   chooses. Another model given the same spelling is refused, and so is another vendor
 //   given the same number, each with a link to the record that has it.
@@ -15,7 +17,7 @@
 
 import { randomInt } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
-import { answer, listed } from "./answers";
+import { answer, listed, queried } from "./answers";
 import { make, session } from "./referenceSteps";
 import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
@@ -65,6 +67,11 @@ test("S70: a vendor is given its enterprise number, and a model its other spelli
   await page.goto(`./vendors/${made.vendor}`);
   await expect(page.getByTestId("enterprise-number")).toHaveText("—");
   const vendor = region(page, "Details");
+  // One that is no whole number is said so as Save is pressed.
+  await vendor.getByLabel("Enterprise number").fill("nine");
+  await vendor.getByRole("button", { name: "Save" }).click();
+  await expect(vendor.getByText("A whole number, with digits only.")).toBeVisible();
+  await expect(vendor.getByLabel("Enterprise number")).toBeFocused();
   await vendor.getByLabel("Enterprise number").fill(String(number));
   await vendor.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("The vendor was saved.")).toBeVisible();
@@ -117,7 +124,9 @@ test("S70: a spelling of its PID finds the model wherever a model is searched fo
   // The filter box of the catalog.
   await page.goto("./catalog");
   await page.getByLabel("Filter", { exact: true }).fill(spelled);
+  const entries = queried(page, "/catalog-entries/query", spelled);
   await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await entries;
   await expect(page.getByTestId("grid-total")).toHaveText("1 catalog entry");
   await expect(page.getByTestId("grid-catalog").getByRole("link", { name: pid })).toBeVisible();
 
@@ -145,4 +154,45 @@ test("S70: a spelling of its PID finds the model wherever a model is searched fo
   );
 
   await expectClean(page, seen, ["409 POST"]);
+});
+
+test("P-337: a purchase line is found by the spelling on the box that arrived", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const reference = `REQ-${suffix}`;
+  await make(request, headers, "/purchase-requests", {
+    reference,
+    lines: [
+      { catalog_entry_hid: made.twin, quantity: 1 },
+      { catalog_entry_hid: made.entry, quantity: 2 },
+    ],
+  });
+  const item = await make(request, headers, "/items", { hostname: `${suffix}-sw-01` });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+
+  // The list of purchase lines.
+  await page.goto("./purchases/lines");
+  await page.getByLabel("Filter", { exact: true }).fill(short);
+  const filtered = listed(page, "/purchase-lines", short);
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await filtered;
+  await expect(page.getByTestId("grid-total")).toHaveText("1 line");
+  await expect(page.getByTestId("grid-purchase-lines")).toContainText(pid);
+
+  // Name the line it arrived on, on the page of an item.
+  await page.goto(`./items/${item.hid}`);
+  await page.getByRole("button", { name: "Name the line it arrived on" }).click();
+  const lines = listed(page, "/purchase-lines", short);
+  await page.getByTestId("set-purchase-line").getByRole("searchbox").fill(short);
+  await lines;
+  await expect(page.getByRole("list", { name: "Lines that match" }).getByRole("button")).toHaveText(
+    [`${reference}/2 · ${maker} ${pid} · 2 of 2 still to come`],
+  );
+
+  await expectClean(page, seen);
 });

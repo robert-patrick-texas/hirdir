@@ -37,6 +37,7 @@ import subprocess
 import sys
 import zoneinfo
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -237,7 +238,7 @@ def type_text(prop: Json) -> str:
         "IpAddress": "IP address literal",
         "Latitude": "number, -90 to 90",
         "Longitude": "number, -180 to 180",
-        "Mbps": "number >= 0, step 0.01",
+        "Mbps": "number >= 0, at most two decimals",
     }
     if prop.get("x-def") in named:
         return named[prop["x-def"]]
@@ -257,8 +258,6 @@ def type_text(prop: Json) -> str:
     for key, word in (("minLength", "min"), ("maxLength", "max"), ("minimum", ">="), ("maximum", "<=")):
         if key in prop:
             parts.append(f"{word} {prop[key]}")
-    if prop.get("multipleOf"):
-        parts.append(f"step {prop['multipleOf']}")
     return ", ".join(parts)
 
 
@@ -462,6 +461,7 @@ def check_values(bundle: Json, table: list[Json]) -> list[str]:
     errors += check_sides(bundle)
     errors += check_members(bundle)
     errors += check_times(bundle)
+    errors += check_rates(bundle)
     errors += check_addresses(bundle)
     for link in bundle.get("links", []):
         ends = [(e["device_id"], interface_key(e["interface"], table)) for e in (link["a"], link["b"])]
@@ -578,6 +578,52 @@ def walk_times(node: Any, path: str = "") -> Iterator[tuple[str, str]]:
     elif isinstance(node, list):
         for i, value in enumerate(node):
             yield from walk_times(value, f"{path}[{i}]")
+
+
+def walk_rates(node: Any, path: str = "") -> Iterator[tuple[str, int | float]]:
+    """Yield every rate in a bundle.
+
+    Args:
+        node: The bundle or a part of it.
+        path: The path so far.
+
+    Yields:
+        (path, value) for keys that end in _mbps and hold a number.
+
+    Raises:
+        None.
+    """
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key.endswith("_mbps") and isinstance(value, int | float):
+                yield f"{path}.{key}", value
+            else:
+                yield from walk_rates(value, f"{path}.{key}")
+    elif isinstance(node, list):
+        for i, value in enumerate(node):
+            yield from walk_rates(value, f"{path}[{i}]")
+
+
+def check_rates(bundle: Json) -> list[str]:
+    """Check that a rate has at most two decimals, as it is written.
+
+    JSON Schema's multipleOf cannot say so: 4.35 / 0.01 is not a whole number in binary
+    floating point. The shortest text of the number is what the producer wrote.
+
+    Args:
+        bundle: The bundle.
+
+    Returns:
+        One line per error.
+
+    Raises:
+        None.
+    """
+    return [
+        f"rate: {path} = {value} has more than two decimals"
+        for path, value in walk_rates(bundle)
+        if Decimal(repr(value)) != round(Decimal(repr(value)), 2)
+    ]
 
 
 def check_times(bundle: Json) -> list[str]:

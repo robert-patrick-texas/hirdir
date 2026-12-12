@@ -5,7 +5,6 @@ import { CHOICE_LISTS, choiceLabel, choiceOptions } from "./options";
 import {
   asksBeforeClearing,
   boxed,
-  forManyText,
   goingOn,
   goLabel,
   holderFilter,
@@ -14,6 +13,7 @@ import {
   linkHint,
   notReportedBy,
   notTaken,
+  passText,
   REGISTRATION_STATUSES,
   type RecordSystem,
   type RegistrationRef,
@@ -233,6 +233,7 @@ const shown = (name: string, more: Partial<RecordSystem> = {}): RecordSystem => 
     identifies: "node",
   },
   links: [],
+  no_link: null,
   takes_external_id: false,
   external_id: null,
   registration: null,
@@ -262,6 +263,35 @@ describe("the box of a system on a record (P-349)", () => {
     expect(boxed(rows).map((row) => row.system.name)).toEqual(["NetWatch"]);
     // With no registered system there is no box at all.
     expect(boxed([shown("Building Desk")])).toEqual([]);
+  });
+
+  it("shows ticked, to be cleared alone, where a registration stands and it is taken no more", () => {
+    // A switch that joined a stack with its registration, and one that had ended before.
+    const joined = shown("NetWatch", {
+      no_box: ofStack as never,
+      registration: registration("NetWatch", "pending"),
+    });
+    const ended = shown("Config Vault", {
+      no_box: ofStack as never,
+      registration: registration("Config Vault", "removed"),
+    });
+    expect(boxed([joined, ended]).map((row) => row.system.name)).toEqual(["NetWatch"]);
+    expect(tickedOf([joined])).toEqual(["sys-NetWatch"]);
+    expect(notTaken([joined, ended])).toEqual([
+      {
+        lead: "NetWatch no longer takes it: it is a member of the stack ",
+        group: ofStack.group,
+        after:
+          ", which the system takes in its place: register the stack. Its registration stays until a person clears the box.",
+      },
+      {
+        lead: "Config Vault does not take it: it is a member of the stack ",
+        group: ofStack.group,
+        after: ", which the system takes in its place: register the stack.",
+      },
+    ]);
+    // And its row waits for nobody.
+    expect(registrationStatus("pending", "NetWatch", false)).toBe("Pending");
   });
 
   it("is ticked while the record has a registration that has not ended", () => {
@@ -322,13 +352,15 @@ describe("the systems a record shows a link into (P-341)", () => {
   it("are those with a link or an ID, and for who may enter an ID those that take one", () => {
     const rows = [
       shown("Building Desk", { links: [link], takes_external_id: true, external_id: id }),
-      shown("Badge Office", { takes_external_id: true }),
+      shown("Badge Office", { takes_external_id: true, no_link: "it needs its ID there" }),
+      shown("Carrier Portal", { no_link: "it needs the carrier circuit ID" }),
       shown("Old Desk", { external_id: id }),
       shown("Nothing"),
       shown("NetWatch", { box: true }),
     ];
     const names = (mayEdit: boolean) => linked(rows, mayEdit).map((row) => row.system.name);
-    expect(names(true)).toEqual(["Building Desk", "Badge Office", "Old Desk"]);
+    // Who may put it right is told what a link needs; another sees what there is.
+    expect(names(true)).toEqual(["Building Desk", "Badge Office", "Carrier Portal", "Old Desk"]);
     expect(names(false)).toEqual(["Building Desk", "Old Desk"]);
   });
 
@@ -415,6 +447,14 @@ describe("the form of a system (P-341)", () => {
     expect(linkHint([])).toContain("{hid}, {name} or {external_id}.");
   });
 
+  it("shows how each device links to its own page, where items or groups are ticked", () => {
+    const own =
+      "The site may be the device's own: https://{fqdn}/ or https://{hostname}.mgmt.example.net:8443/.";
+    expect(linkHint(["items"])).toContain(own);
+    expect(linkHint(["device_groups", "sites"])).toContain(own);
+    expect(linkHint(["sites", "circuits"])).not.toContain("https://{fqdn}");
+  });
+
   it("says where a vendor's system shows on nothing that is ticked", () => {
     expect(showsOnHint("linked", "", ["sites"])).toBeUndefined();
     expect(showsOnHint("linked", "v-1", ["circuits"])).toBeUndefined();
@@ -423,6 +463,18 @@ describe("the form of a system (P-341)", () => {
     );
     expect(showsOnHint("registered", "", [])).toBe(
       "A registered system always shows on items and device groups.",
+    );
+  });
+});
+
+describe("a linked system made registered (P-349)", () => {
+  it("says how many IDs are held, and what becomes of them", () => {
+    expect(passText(0)).toBeUndefined();
+    expect(passText(1)).toBe(
+      "1 item or device group has an ID there. It passes to its registration when its box is ticked, and is not shown until then.",
+    );
+    expect(passText(1200)).toBe(
+      "1,200 items and device groups have an ID there. Each passes to its registration when its box is ticked, and is not shown until then.",
     );
   });
 });
@@ -445,25 +497,5 @@ describe("the systems that may be asked to take many records (P-349)", () => {
       { value: "sys-Pilot", label: "Pilot (draft)" },
     ]);
     expect(takers(undefined)).toEqual({ register: [], leave: [] });
-  });
-
-  it("answer for the groups ticked: how many changed, and how many stood so", () => {
-    const answer = (changed: number, already: number) =>
-      ({
-        changed: Array.from({ length: changed }, () => ({ hid: "g", label: "g" })),
-        already: Array.from({ length: already }, () => ({ hid: "g", label: "g" })),
-        refused: [],
-        missing: [],
-      }) as never;
-    expect(forManyText("register", ["NetWatch"], answer(2, 0))).toBe(
-      "NetWatch is asked to take 2 groups.",
-    );
-    expect(forManyText("register", ["NetWatch", "Config Vault"], answer(1, 3))).toBe(
-      "NetWatch and Config Vault are asked to take 1 group. 3 groups were registered already.",
-    );
-    expect(forManyText("leave", ["NetWatch"], answer(1, 1))).toBe(
-      "1 group left NetWatch. 1 group was not registered.",
-    );
-    expect(forManyText("leave", ["NetWatch"], answer(0, 0))).toBe("Nothing was changed.");
   });
 });

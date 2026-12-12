@@ -447,6 +447,10 @@ all that the level before it has.
 A record with no value for a placeholder in the template shows no link, rather than a
 broken one.
 
+The site of the address, the part after `https://`, is written out, or is the device's own
+name: `https://{fqdn}/` links each device to its own web page. No other placeholder can
+stand there.
+
 | System | Its template |
 |---|---|
 | vakr, which keeps hirdir's keys | `https://vakr.example.net/devices?hid={hid}` |

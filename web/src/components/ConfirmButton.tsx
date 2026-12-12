@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 interface ConfirmButtonProps {
   /** The text of the button that asks. */
@@ -25,7 +25,17 @@ export function ConfirmButton(props: ConfirmButtonProps) {
   const { onOpen, confirmDisabled = false, hiddenLabel } = props;
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
+  // 0.9.20: the dialog gives the focus back to the button as it closes, which is lost where
+  // the button is disabled while the change is sent. Once it has been answered, and where
+  // nothing else has taken the focus, the button has it: as after a refusal.
+  const [answered, setAnswered] = useState(0);
+  useEffect(() => {
+    if (answered === 0) return;
+    const now = document.activeElement;
+    if (now === null || now === document.body) opener.current?.focus();
+  }, [answered]);
 
   async function confirm() {
     setBusy(true);
@@ -34,6 +44,7 @@ export function ConfirmButton(props: ConfirmButtonProps) {
     } finally {
       setBusy(false);
       dialog.current?.close();
+      setAnswered((count) => count + 1);
     }
   }
 
@@ -41,6 +52,7 @@ export function ConfirmButton(props: ConfirmButtonProps) {
     <>
       <button
         type="button"
+        ref={opener}
         className="danger"
         disabled={disabled}
         onClick={() => {

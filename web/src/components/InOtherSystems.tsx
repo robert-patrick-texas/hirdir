@@ -16,6 +16,7 @@ import { linked, RECORD_TYPE, type RecordSystem, type SystemsOf, systemPath } fr
 import { ConfirmButton } from "./ConfirmButton";
 import { TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 
 interface SystemLinksProps {
@@ -23,13 +24,15 @@ interface SystemLinksProps {
   /** What the record is called, and the system, for a screen reader. */
   whose: string;
   system: string;
-  /** What to say where there is none. */
-  none: string;
+  /** Why there is none, in the words of the server; null where none is to be expected. */
+  noLink: string | null;
 }
 
 /** The links of a record into one system, each opening in a new tab. */
-export function SystemLinks({ links, whose, system, none }: SystemLinksProps) {
-  if (links.length === 0) return <span className="muted">{none}</span>;
+export function SystemLinks({ links, whose, system, noLink }: SystemLinksProps) {
+  if (links.length === 0) {
+    return <span className="muted">{noLink === null ? "—" : `No link: ${noLink}`}</span>;
+  }
   return (
     <ul className="system-links">
       {links.map(({ url, label }) => (
@@ -111,7 +114,8 @@ export function LinkedSystems(props: LinkedSystemsProps) {
   const action = useAction();
   const openers = useOpeners(found);
   if (rows.length === 0) return null;
-  const changes = mayEdit && rows.some((row) => row.takes_external_id);
+  // An ID is asked for where it is of use, and one that is held can be taken away.
+  const changes = mayEdit && rows.some((row) => row.takes_external_id || row.external_id);
 
   /** The ID was changed or removed: the keyboard goes back to the button of its row. */
   function changed(system: string, text: string) {
@@ -163,7 +167,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                         links={row.links}
                         whose={whose}
                         system={system.name}
-                        none="No link yet"
+                        noLink={row.no_link}
                       />
                     </td>
                     <td className="mono">
@@ -185,7 +189,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                             {held ? "Change" : "Add its ID"}
                           </button>
                         )}
-                        {row.takes_external_id && held && (
+                        {held && (
                           <ConfirmButton
                             label="Remove"
                             hiddenLabel={`the ID of ${whose} in ${system.name}`}
@@ -203,9 +207,8 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                     )}
                   </tr>
                   {changes && editing === system.hid && (
-                    <FormRow of={system.name} columns={4}>
+                    <FormRow key={`${held?.hid} ${held?.row_version}`} of={system.name} columns={4}>
                       <ExternalIdForm
-                        key={`${held?.hid} ${held?.row_version}`}
                         kind={kind}
                         hid={hid}
                         whose={whose}
@@ -247,6 +250,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
   const action = useAction();
   const known = ["external_id"];
   const refused = fieldErrors(action.error, known).shown;
+  const [form, refusedNow] = useShownRefusal();
   const id = typed.trim();
 
   async function submit(event: FormEvent) {
@@ -267,6 +271,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
           }),
     );
     if (result.ok) onSaved(`${system.name} knows ${whose} as ${id}.`);
+    else refusedNow();
   }
 
   return (
@@ -274,7 +279,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
       <h3 id="external-id">
         The ID of {whose} in {system.name}
       </h3>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
           error={action.error}
           shown={known}

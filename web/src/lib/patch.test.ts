@@ -9,6 +9,7 @@ import {
   type FormValues,
   formOf,
   hintOf,
+  holdsChange,
 } from "./patch";
 
 const SPECS: FieldSpec[] = [
@@ -190,6 +191,18 @@ describe("buildPatch", () => {
     ]);
     expect(built.errors.support_weight).toContain("at most 2 digits after the point");
     expect(built.body).toEqual({ row_version: 7, name: "site2-sw-access-01b" });
+  });
+
+  it("holds a change where only what cannot be sent was typed, so that a press of Save says why", () => {
+    const of = (more: FormValues, record = ITEM) =>
+      holdsChange(buildPatch(SPECS, record, { ...formOf(SPECS, record), ...more }));
+    expect(of({})).toBe(false);
+    expect(of({ quantity: "1" })).toBe(false);
+    expect(of({ quantity: " 1 ", est_value: " " })).toBe(false);
+    expect(of({ quantity: "2" })).toBe(true);
+    for (const quantity of ["abc", "1.5", "-1"]) expect(of({ quantity }), quantity).toBe(true);
+    // What the record holds and the form could not send is no change of the person's.
+    expect(of({}, { ...ITEM, support_weight: "1.2345" })).toBe(false);
   });
 
   it("refuses a negative amount and an exponent", () => {

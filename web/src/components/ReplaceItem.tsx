@@ -8,7 +8,7 @@
 // request does all of it, `POST /items/{hid}/replace`, or nothing: a refusal
 // is said beside its field, and nothing typed is lost.
 
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { itemName, today } from "../lib/format";
@@ -18,12 +18,13 @@ import { useAction, useLoad } from "../lib/hooks";
 import { fewNames, handedOverText, handOverLabel, hostsNothingHint } from "../lib/hostFollows";
 import { hostedListPath, mayHost } from "../lib/hosting";
 import { useChoices, useRules, useSystemsOf } from "../lib/lists";
+import { newItemFrom, type SeenInPlace } from "../lib/observedHardware";
 import { choiceLabel, choiceOptions } from "../lib/options";
 import { buildCreate, type FieldSpec, type FormValue, type FormValues, formOf } from "../lib/patch";
 import { MAJOR_ONLY, memberOffer, pickLabel, SPARES } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { inFormWords, newItemJoining, replaceWaits } from "../lib/replacing";
-import { type LeavingBody, replacedText, type SaidPart, stackOf } from "../lib/stacks";
+import { type LeavingBody, replacedText, type SaidPart, stackOf, toldApart } from "../lib/stacks";
 import { goingOn, goLabel, stayText, systemPath, wentText } from "../lib/systems";
 import { CheckField, SelectField, TextField } from "./Field";
 import { FormFields } from "./FormFields";
@@ -31,6 +32,7 @@ import { ItemPicker } from "./ItemPicker";
 import { leavingFields, WhatBecomesOfIt } from "./LeaveStack";
 import { JoinBox, joining } from "./MemberPicker";
 import { Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 
 type Item = Schemas["ItemOut"];
 
@@ -63,6 +65,11 @@ const NEW_ITEM_SPECS: FieldSpec[] = [
 interface ReplaceItemProps {
   /** The item that leaves, as it was read. */
   item: Item;
+  /**
+   * 0.9.20: what was seen at its number in the stack, where that is other hardware: the new
+   * item starts with it, or else with what was seen of the item itself (P-336).
+   */
+  seen?: SeenInPlace | null;
   /** Says what was done, both items as links, and the page reads again. */
   onReplaced: (parts: SaidPart[]) => void;
   onCancel: () => void;
@@ -70,7 +77,13 @@ interface ReplaceItemProps {
 }
 
 /** The form of Replace, for an item that has been read. */
-export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceItemProps) {
+export function ReplaceItem({
+  item,
+  seen = null,
+  onReplaced,
+  onCancel,
+  onReload,
+}: ReplaceItemProps) {
   const choices = useChoices();
   const rules = useRules();
   const stack = stackOf(item.groups) ?? null;
@@ -85,9 +98,10 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
   const specs = useMemo(() => NEW_ITEM_SPECS, []);
   const [values, setValues] = useState<FormValues>(() => ({
     ...formOf(specs),
-    // The same model, more often than not.
-    catalog_entry_hid: item.catalog_entry_hid ?? "",
+    // The same model, more often than not, or what was seen.
+    ...newItemFrom(item, seen),
   }));
+  const startedWithSeen = seen !== null || item.hardware_differs === true;
   const [found, setFound] = useState<Record<string, string>>({});
   // 0.9.8: what runs on the item that leaves goes to the one that comes, unless the box
   // is unticked (P-247). Ticked from the start; unticked when an item that hosts nothing,
@@ -125,18 +139,8 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
   const fieldsRefused = Object.keys(refusal?.fields ?? {});
   // Where every field it was about has changed, the refusal is said no more.
   const outdated = fieldsRefused.length > 0 && fieldsRefused.every((field) => cleared.has(field));
-  const form = useRef<HTMLFormElement>(null);
-  const [refusals, setRefusals] = useState(0);
   // After a refusal the first field refused has the focus, as in the form of an item.
-  useEffect(() => {
-    if (refusals === 0 || !form.current) return;
-    const input = form.current.querySelector<HTMLElement>('[aria-invalid="true"]');
-    if (input) input.focus();
-    else
-      form.current
-        .querySelector(".field-error, .alert-error")
-        ?.scrollIntoView({ block: "nearest" });
-  }, [refusals]);
+  const [form, refusedNow] = useShownRefusal();
 
   function clear(...fields: string[]) {
     setCleared((was) => {
@@ -226,20 +230,21 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
       api.request("post", "/api/v1/items/{hid}/replace", { path: { hid: item.hid }, body }),
     );
     if (!result.ok) {
-      setRefusals((count) => count + 1);
+      refusedNow();
       return;
     }
     const made = result.value;
-    const handed = handedOverText(runsOnIt, handOver, itemName(made.new_item));
+    const [left, came] = toldApart(made.old_item, made.new_item, old?.hostname);
+    const handed = handedOverText(runsOnIt, handOver, came);
     const went = wentText(
       goes.map((system) => system.name),
       registrationsGo,
-      itemName(made.new_item),
+      came,
     );
     onReplaced([
       ...replacedText({
-        old: { text: old?.hostname ?? itemName(made.old_item), to: itemPath(made.old_item_hid) },
-        came: { text: itemName(made.new_item), to: itemPath(made.new_item_hid) },
+        old: { text: left, to: itemPath(made.old_item_hid) },
+        came: { text: came, to: itemPath(made.new_item_hid) },
         group: stack?.name ?? null,
         position: stack?.position ?? null,
         sent: body,
@@ -288,7 +293,13 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
           (chosen ? (
             <p data-testid="chosen-replacement">
               <strong>{pickLabel(chosen)}</strong> takes its place.{" "}
-              <button type="button" onClick={() => choose(null)} disabled={action.busy}>
+              <button
+                type="button"
+                onClick={() => choose(null)}
+                disabled={action.busy}
+                // It stands for the field, and takes the focus where the item is refused.
+                {...(refused.new_item_hid ? { "data-refused": "" } : {})}
+              >
                 Choose another
               </button>
             </p>
@@ -316,6 +327,11 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
         {how === WITH_NEW && (
           <fieldset className="plain">
             <legend>The new item</legend>
+            {startedWithSeen && (
+              <p className="hint" data-testid="starts-with-seen">
+                It starts with the hardware that was seen.
+              </p>
+            )}
             <FormFields
               specs={specs}
               values={values}
@@ -510,12 +526,14 @@ function HostedNames({ hid }: { hid: string }) {
 interface ReplaceMemberProps {
   /** The item that leaves, by its HID: it is read when the form opens. */
   itemHid: string;
+  /** What was seen at its number, where that is other hardware. */
+  seen: SeenInPlace | null;
   onReplaced: (parts: SaidPart[]) => void;
   onCancel: () => void;
 }
 
 /** Replace on a member's row: the item is read, for its version and its groups, then the form. */
-export function ReplaceMember({ itemHid, onReplaced, onCancel }: ReplaceMemberProps) {
+export function ReplaceMember({ itemHid, seen, onReplaced, onCancel }: ReplaceMemberProps) {
   const item = useLoad(`replace ${itemHid}`, (signal) =>
     api.request("get", "/api/v1/items/{hid}", { path: { hid: itemHid }, signal }),
   );
@@ -539,6 +557,7 @@ export function ReplaceMember({ itemHid, onReplaced, onCancel }: ReplaceMemberPr
   return (
     <ReplaceItem
       item={item.data}
+      seen={seen}
       onReplaced={onReplaced}
       onCancel={onCancel}
       onReload={item.reload}

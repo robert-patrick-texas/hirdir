@@ -177,11 +177,26 @@ test("the form of a system asks for what its integration has, and its page shows
   await expect(address).toHaveAttribute("aria-invalid", "true");
   await expect(address).toBeFocused();
   await expect(form).toContainText("{building} is no placeholder");
-  await address.fill("https://building.example/detail/{external_id}");
+  await expect(form).not.toContainText("link_template");
+  // So is one that nothing it shows on has.
+  await address.fill("https://building.example/detail/{serial_number}");
+  await form.getByRole("button", { name: "Create system" }).click();
+  await expect(form).toContainText(
+    "{serial_number} is a value of items, which the system does not show on",
+  );
+  // With no address of its own and none of a record, it says that it gives no link.
+  await address.fill("");
   await form.getByRole("button", { name: "Create system" }).click();
   await expect(page.getByRole("heading", { level: 1, name: desk })).toBeVisible();
   made.push(new URL(page.url()).pathname);
   await expect(page.getByTestId("system-shows-on")).toHaveText("Sites");
+  await expect(page.getByTestId("system-link")).toHaveText(/^None: it gives no link until/);
+  const change = region(page, "Details");
+  await change.getByLabel("Link to a record").fill("https://building.example/detail/{external_id}");
+  await change.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("system-link")).toHaveText(
+    "https://building.example/detail/{external_id}",
+  );
 
   // A vendor's: the form says that it shows on no place.
   form = await newSystem(page);
@@ -216,9 +231,15 @@ test("the form of a system asks for what its integration has, and its page shows
     await expect(shows.getByLabel("Items", { exact: true })).toBeChecked();
     await expect(shows.getByLabel("Device groups", { exact: true })).toBeChecked();
     await expect(form.getByLabel("It knows an item by")).toHaveValue("");
+    // The monitor leads to the web page of each device itself, by its host name.
+    await expect(form).toContainText("The site may be the device's own: https://{fqdn}/");
+    if (name === monitor) {
+      await form.getByLabel("Link to a record").fill("https://{hostname}.mgmt.example.net:8443/");
+    }
     await form.getByRole("button", { name: "Create system" }).click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     made.push(new URL(page.url()).pathname);
+    hids[name] = new URL(page.url()).pathname.split("/").at(-1) ?? "";
   }
   await expect(page.getByTestId("system-identifies")).toContainText("Its hardware");
 
@@ -241,7 +262,7 @@ test("the form of a system asks for what its integration has, and its page shows
   const row = grid.locator("[row-id]", { hasText: portal });
   await expect(row.locator('[col-id="integration"]')).toHaveText("Linked");
   await expect(row.locator('[col-id="vendor.name"]').getByRole("link")).toHaveText(carrier);
-  await expectClean(page, seen, ["422 POST"]);
+  await expectClean(page, seen, ["422 POST", "422 POST"]);
 });
 
 test("S66: a site has its ID in a building system, entered on its page, and the link it makes; a room in it has none (P-341)", async ({
@@ -259,7 +280,7 @@ test("S66: a site has its ID in a building system, entered on its page, and the 
   // Before it has one, the system shows to who may enter it, with no link.
   await page.goto(`.${placeA}`);
   const row = linkedRow(page, desk);
-  await expect(row).toContainText("No link yet");
+  await expect(row).toContainText("No link: it needs its ID there");
   const add = row.getByRole("button", { name: `Add the ID of ${siteA} in ${desk}` });
   await add.click();
   const form = page.getByTestId("external-id");
@@ -296,6 +317,8 @@ test("S66: a site has its ID in a building system, entered on its page, and the 
   await form.getByLabel("Its ID there").fill("B-1042");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByLabel("Its ID there")).toHaveAttribute("aria-invalid", "true");
+  // The field that was refused has the keyboard, which the sending took off it.
+  await expect(form.getByLabel("Its ID there")).toBeFocused();
   await expect(form.getByRole("link", { name: siteA })).toHaveAttribute(
     "href",
     new RegExp(`/geography/site/${hid(siteA)}$`),
@@ -324,7 +347,7 @@ test("S66: a site has its ID in a building system, entered on its page, and the 
   await row.getByRole("button", { name: `Remove the ID of ${siteA} in ${desk}` }).click();
   const asked = page.getByRole("dialog", { name: `Remove the ID of ${siteA} in ${desk}?` });
   await asked.getByRole("button", { name: "Remove the ID" }).click();
-  await expect(row).toContainText("No link yet");
+  await expect(row).toContainText("No link: it needs its ID there");
   await expect(add).toBeFocused();
   await expectClean(page, seen, ["409 POST"]);
 });
@@ -334,7 +357,7 @@ test("S66: a carrier's portal shows on the circuit, the network and the vendor i
   account,
   request,
 }) => {
-  await records(request, account);
+  const headers = await records(request, account);
   const seen = await watch(page.context());
   await signIn(page, account);
   await page.goto(`./circuits/${hid(circuit)}`);
@@ -346,13 +369,23 @@ test("S66: a carrier's portal shows on the circuit, the network and the vendor i
   await expect(
     row.getByRole("link", { name: `Last mile, Z side in ${portal} for ${circuit}` }),
   ).toHaveAttribute("href", "https://carrier.example/portal/circuit?id=LM-2002");
-  // The network and the vendor have no circuit ID, so no link: an ID may be entered.
-  for (const path of [`circuit-groups/${hid(network)}`, `vendors/${hid(carrier)}`]) {
+  // The link is made of the ID the carrier gives a circuit. A circuit with none says so, and
+  // is asked for no other ID; nor is a network or a vendor, which never has one.
+  const bare = await make(request, headers, "/circuits", {
+    name: named("Ordered circuit"),
+    carrier_hid: hid(carrier),
+    a_location_hid: hid(room),
+    z_note: "elsewhere",
+  });
+  for (const [path, why] of [
+    [`circuits/${bare.hid}`, "it needs the carrier circuit ID"],
+    [`circuit-groups/${hid(network)}`, "which a circuit group has not"],
+    [`vendors/${hid(carrier)}`, "which a vendor has not"],
+  ] as const) {
     await page.goto(`./${path}`);
-    await expect(linkedRow(page, portal)).toContainText("No link yet");
-    await expect(
-      linkedRow(page, portal).getByRole("button", { name: /^Add the ID/ }),
-    ).toBeVisible();
+    await expect(linkedRow(page, portal)).toContainText(/No link: /);
+    await expect(linkedRow(page, portal)).toContainText(why);
+    await expect(linkedRow(page, portal).getByRole("button")).toHaveCount(0);
   }
   // Another vendor's page has nothing of it.
   await page.goto(`./vendors/${hid("vendor")}`);
@@ -360,6 +393,111 @@ test("S66: a carrier's portal shows on the circuit, the network and the vendor i
   await expect(region(page, "Details")).toBeVisible();
   await expect(linkedRow(page, portal)).toHaveCount(0);
   await expectClean(page, seen);
+});
+
+test("a segment whose carrier bills a cost line is not removed: why is said in plain words, and the keyboard is back on its button", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await records(request, account);
+  for (const [part, data] of [
+    ["carriers", { vendor_hid: hid("vendor"), role: "last_mile", carrier_circuit_id: "LM-3003" }],
+    ["costs", { vendor_hid: hid("vendor"), description: "Last mile", monthly_cost: "10.00" }],
+  ] as const) {
+    const answer = await request.post(`./api/v1/circuits/${hid(circuit)}/${part}`, {
+      headers,
+      data,
+    });
+    expect(answer.status(), await answer.text()).toBe(201);
+  }
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./circuits/${hid(circuit)}`);
+  const segments = page.getByTestId("segments");
+  const remove = segments
+    .locator("tr", { hasText: "LM-3003" })
+    .getByRole("button", { name: /^Remove/ });
+  await remove.click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Remove/ })
+    .click();
+  await expect(segments.locator(".alert-error")).toContainText("1 cost line names this carrier");
+  await expect(segments.locator(".alert-error")).not.toContainText("vendor_hid");
+  await expect(remove).toBeFocused();
+  await expectClean(page, seen, ["409 DELETE"]);
+});
+
+test("two people tick one box: the second is told, and the section shows what is so; an ID that another item has is refused at its field (P-349)", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await records(request, account);
+  const extra = (
+    await make(request, headers, "/items", {
+      catalog_entry_hid: hid("model"),
+      serial_number: `ENL${id.slice(-6).toUpperCase()}09`,
+      name: `twice-${id}`,
+    })
+  ).hid;
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./items/${extra}`);
+  await expect(box(page, monitor)).not.toBeChecked();
+  // Somebody else has ticked it since the page was read.
+  await make(request, headers, "/registrations", {
+    system_hid: hid(monitor),
+    item_hid: extra,
+    status: "pending",
+  });
+  await box(page, monitor).click();
+  await expect(section(page).locator(".alert-error")).toContainText(
+    `It is already registered with ${monitor}`,
+  );
+  await expect(box(page, monitor)).toBeChecked();
+  const row = page.getByTestId("registrations").locator(`tr[data-system="${monitor}"]`);
+  await expect(row).toHaveAttribute("data-status", "pending");
+
+  // The ID of another that stands: the tool's next report would name neither.
+  const other = (
+    await make(request, headers, "/items", {
+      catalog_entry_hid: hid("model"),
+      serial_number: `ENL${id.slice(-6).toUpperCase()}08`,
+      name: `first-${id}`,
+    })
+  ).hid;
+  await make(request, headers, "/registrations", {
+    system_hid: hid(monitor),
+    item_hid: other,
+    external_id: "node-1",
+  });
+  await page.getByRole("button", { name: `Change the registration with ${monitor}` }).click();
+  const form = page.getByTestId("change-registration");
+  const field = form.getByLabel("Its ID there");
+  await field.fill("node-1");
+  await page.keyboard.press("Enter");
+  await expect(form).toContainText(`another item has it in ${monitor}, first-${id}`);
+  await expect(field).toBeFocused();
+  await expect(form.getByRole("link", { name: `first-${id}` })).toBeVisible();
+
+  // Changed by somebody else meanwhile: Reload has the keyboard, and then the form again.
+  const read = await request.get(`./api/v1/registrations?filter=item_hid:eq:${extra}`, {
+    headers,
+  });
+  const [held] = ((await read.json()) as { items: { hid: string; row_version: number }[] }).items;
+  await request.patch(`./api/v1/registrations/${held?.hid}`, {
+    headers,
+    data: { row_version: held?.row_version, external_id: "node-2" },
+  });
+  await field.fill("node-3");
+  await page.keyboard.press("Enter");
+  await expect(form.getByRole("button", { name: "Reload" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveValue("node-2");
+  await expect(field).toBeFocused();
+  await expectClean(page, seen, ["409 POST", "409 PATCH", "409 PATCH"]);
 });
 
 test("S66: the box on a switch and not on its power supply, pressed with the keyboard; what is asked for, confirmed, cleared and asked for again (P-349)", async ({
@@ -388,6 +526,11 @@ test("S66: the box on a switch and not on its power supply, pressed with the key
   await row.getByRole("button", { name: `${monitor} confirmed it now` }).click();
   await expect(row).toHaveAttribute("data-status", "registered");
   await expect(row.locator("time")).toBeVisible();
+  // It has the switch, and so there is a link: to the switch's own page.
+  await expect(row.getByRole("link", { name: `Open in ${monitor} for ${host}` })).toHaveAttribute(
+    "href",
+    `https://${host}.mgmt.example.net:8443/`,
+  );
 
   // View-only: what it is registered with, and no box and no button.
   const read = await asViewer(browser, `/items/${hid(host)}`);
@@ -447,8 +590,62 @@ test("S66: the box on a switch and not on its power supply, pressed with the key
     section(page)
       .getByTestId("not-taken")
       .filter({ hasText: named("Old Poller") }),
-  ).toContainText("does not take it: this external system is retired.");
+  ).toContainText(
+    "no longer takes it: this external system is retired. Its registration stays until a person clears the box.",
+  );
+  await box(page, named("Old Poller")).click();
+  await page.getByRole("button", { name: "Take it out" }).click();
+  await expect(
+    page.getByTestId("registrations").locator(`tr[data-system="${named("Old Poller")}"]`),
+  ).toHaveAttribute("data-status", "removed");
+  await expect(box(page, named("Old Poller"))).toHaveCount(0);
   await expectClean(page, seen, ["422 PATCH"]);
+});
+
+test("a linked system made registered says how many IDs it holds, and each passes to its registration as the box is ticked (P-349)", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await records(request, account);
+  const assets = named("Asset Desk");
+  const system = (
+    await make(request, headers, "/external-systems", {
+      name: assets,
+      integration: "linked",
+      shows_on: ["items", "sites"],
+    })
+  ).hid;
+  made.push(system);
+  for (const [record_type, record_hid] of [
+    ["item", hid(second)],
+    ["site", hid(siteB)],
+  ] as const) {
+    await make(request, headers, "/external-ids", {
+      system_hid: system,
+      record_type,
+      record_hid,
+      external_id: `AD-${record_type}`,
+    });
+  }
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./systems/${system}`);
+  const details = region(page, "Details");
+  await expect(details).not.toContainText("has an ID there");
+  await details.getByLabel("Integration").selectOption({ label: "Registered" });
+  // The one of an item: that of a site stays as it is.
+  await expect(details).toContainText(
+    "1 item or device group has an ID there. It passes to its registration when its box is ticked, and is not shown until then.",
+  );
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("system-integration")).toContainText("Registered");
+  await openItem(page, second);
+  await box(page, assets).check();
+  await expect(
+    page.getByTestId("registrations").locator(`tr[data-system="${assets}"]`),
+  ).toContainText("AD-item");
+  await expectClean(page, seen);
 });
 
 test("a bulk edit registers the items ticked, and rejects a row the system does not take, with why (P-349)", async ({
@@ -479,12 +676,14 @@ test("a bulk edit registers the items ticked, and rejects a row the system does 
   await leave.getByRole("checkbox", { name: monitor, exact: true }).check();
   await form.getByRole("button", { name: "Preview the change" }).click();
   await expect(leave).toContainText(`${monitor} is also among those to register with`);
+  await expect(leave.getByRole("checkbox").first()).toBeFocused();
   await leave.getByRole("checkbox", { name: monitor, exact: true }).uncheck();
   await form.getByRole("button", { name: "Preview the change" }).click();
   await expect(count(page, "updated")).toHaveText("1");
   await expect(count(page, "unchanged")).toHaveText("1");
   await expect(count(page, "rejected")).toHaveText("1");
-  await expect(page.getByTestId("preview-rows")).toContainText("this is a minor item");
+  await expect(page.getByTestId("preview-rows")).toContainText(`${monitor}: this is a minor item`);
+  await expect(page.getByTestId("preview-rows")).not.toContainText("register_with");
   await form.getByRole("button", { name: "Cancel" }).click();
 
   // The two switches alone, and the change applied.

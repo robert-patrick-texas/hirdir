@@ -482,13 +482,8 @@ class Run:
 
 def _forms(*texts: Any) -> frozenset[str]:
     """Return the forms in which texts name an item, as each rule that finds one by a text
-    compares them: by its key, and by the name without case."""
-    found: set[str] = set()
-    for text in texts:
-        if isinstance(text, str) and text.strip():
-            found.add(records.key(text))
-            found.add(text.strip().lower())
-    return frozenset(found)
+    compares them: without regard to case."""
+    return frozenset(records.key(text) for text in texts if isinstance(text, str) and text.strip())
 
 
 @dataclass
@@ -3348,7 +3343,7 @@ def _hosts_first(db: Session, rows: Sequence[Mapping[str, Any]]) -> list[int]:
 
     def known_as(row: Mapping[str, Any]) -> set[str]:
         return {
-            str(row[name]).strip().lower()
+            records.key(str(row[name]))
             for name in ("hid", "name", "hostname", "serial_number", "asset_tag")
             if row.get(name)
         }
@@ -3368,7 +3363,7 @@ def _hosts_first(db: Session, rows: Sequence[Mapping[str, Any]]) -> list[int]:
         depth, hop = 0, host
         seen = {at}
         while hop and len(seen) <= hosting.MAX_LINE:
-            text = str(hop).strip().lower()
+            text = records.key(str(hop))
             if is_an_item(str(hop)):
                 break
             maker = makers.get(text)
@@ -6313,7 +6308,7 @@ LABELS = {
     "capacity_lines": "Capacity lines",
     "circuit_groups": "Circuit groups",
     "circuits": "Circuits",
-    "circuit_carriers": "Carriers of circuits",
+    "circuit_carriers": "Segments of circuits",
     "circuit_costs": "Cost lines of circuits",
     "circuit_contacts": "Contacts of circuits",
     "circuit_devices": "Devices of circuits",

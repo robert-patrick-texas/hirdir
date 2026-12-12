@@ -81,7 +81,7 @@ def _model(target: Target, text: str) -> dict[str, Any]:
     if not found:
         raise client.fail(f"there is no model {text}", client.EXIT_INVALID)
     for one in found:
-        typer.echo(f"  {one['hid']}  {one['vendor']['name']} {one['pid']}", err=True)
+        client.say(f"  {one['hid']}  {one['vendor']['name']} {one['pid']}", err=True)
     raise client.fail(
         f"more than one model answers to {text}: name the vendor too, or the HID",
         client.EXIT_INVALID,
@@ -208,7 +208,7 @@ def list_references(
         typer.echo(json.dumps(found, indent=2))
         return
     if not found:
-        typer.echo("no references")
+        client.say("no references")
         return
     head = ["hid", "title", "kind", "file or address"]
     rows = [[*head, "from"]] if of else [[*head, "records"]]
@@ -251,7 +251,7 @@ def show_reference(
     lines += [("on", f"{one['record_type']}: {one['label']}") for one in found["attachments"]]
     for name, value in lines:
         if value is not None:
-            typer.echo(f"{name + ':':<17}{value}")
+            client.say(f"{name + ':':<17}{value}")
 
 
 # --- adding --------------------------------------------------------------------------
@@ -316,10 +316,10 @@ def add_files(
             if len(files) == 1:
                 raise
             refused += 1
-            typer.echo(f"{path}: refused", err=True)
+            client.say(f"{path}: refused", err=True)
             code = stopped.exit_code
             continue
-        typer.echo(f"{path}: {made['hid']}  {made['title']}, {_size(made['size_bytes'])}")
+        client.say(f"{path}: {made['hid']}  {made['title']}, {_size(made['size_bytes'])}")
     if refused:
         raise typer.Exit(code)
 
@@ -344,7 +344,7 @@ def add_link(
         "attach_to": [find_record(target, text) for text in to],
     }
     made = client.call(target, "POST", "/reference-files/links", body)
-    typer.echo(f"{made['hid']}  {made['title']}, on {made['attachment_count']} records")
+    client.say(f"{made['hid']}  {made['title']}, on {made['attachment_count']} records")
 
 
 # --- downloading ---------------------------------------------------------------------
@@ -381,12 +381,12 @@ def download(
             if not response.is_success:
                 response.read()
                 raise client._refusal(response)
-            with path.open("wb") as handle:
+            with client.written_whole(path, binary=True) as handle:
                 for piece in response.iter_bytes():
                     handle.write(piece)
     except httpx2.HTTPError as error:
         raise client.fail(f"cannot reach {target.url}: {error}", client.EXIT_SERVER) from error
-    typer.echo(f"wrote {path}, {_size(found['size_bytes'])}")
+    client.say(f"wrote {path}, {_size(found['size_bytes'])}")
 
 
 # --- changing ------------------------------------------------------------------------
@@ -414,7 +414,7 @@ def set_reference(
             raise client.fail(f"{argument!r} is not field=value of {', '.join(EDITABLE)}", 2)
         body[name] = value or None
     changed = client.call(target, "PATCH", f"/reference-files/{found['hid']}", body)
-    typer.echo(f"{changed['hid']}  {changed['title']} ({changed['kind']})")
+    client.say(f"{changed['hid']}  {changed['title']} ({changed['kind']})")
 
 
 @group.command("replace")
@@ -440,7 +440,7 @@ def replace_file(
         length=file.stat().st_size,
         timeout=UPLOAD_SECONDS,
     )
-    typer.echo(
+    client.say(
         f"{changed['title']}: now {changed['file_name']}, {_size(changed['size_bytes'])}, "
         f"on {changed['attachment_count']} records"
     )
@@ -459,7 +459,7 @@ def attach(
     changed = client.call(
         target, "POST", f"/reference-files/{reference}/attachments", {"records": records}
     )
-    typer.echo(f"{changed['title']}: on {changed['attachment_count']} records")
+    client.say(f"{changed['title']}: on {changed['attachment_count']} records")
 
 
 @group.command("detach")
@@ -478,16 +478,17 @@ def detach(
     attachment = next((one for one in found["attachments"] if one["record_hid"] == record), None)
     if attachment is None:
         raise client.fail(f"{found['title']} is not on that record", client.EXIT_INVALID)
+    title = client.shown(found["title"])
     if len(found["attachments"]) == 1 and not yes:
         typer.confirm(
-            f"{found['title']} is on that record alone: taking it off erases it and its "
+            f"{title} is on that record alone: taking it off erases it and its "
             "content. The backups on the server keep a copy until they rotate out. Go on?",
             abort=True,
         )
     answer = client.call(
         target, "DELETE", f"/reference-files/{found['hid']}/attachments/{attachment['hid']}"
     )
-    typer.echo(f"{found['title']}: erased" if answer["erased"] else f"{found['title']}: taken off")
+    client.say(f"{found['title']}: erased" if answer["erased"] else f"{found['title']}: taken off")
 
 
 @group.command("remove")
@@ -501,12 +502,13 @@ def erase(
     backups on the server keep a copy until they rotate out."""
     target = client.load_target(url, token)
     found = _get(target, reference)
+    title = client.shown(found["title"])
     if not yes:
         typer.confirm(
-            f"Erase {found['title']} from the {found['attachment_count']} records it is on? "
+            f"Erase {title} from the {found['attachment_count']} records it is on? "
             "Its content is erased at once; the backups on the server keep a copy until "
             "they rotate out.",
             abort=True,
         )
     client.call(target, "DELETE", f"/reference-files/{found['hid']}")
-    typer.echo(f"{found['title']}: erased")
+    client.say(f"{found['title']}: erased")
