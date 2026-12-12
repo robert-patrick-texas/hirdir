@@ -14,8 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import case, exists, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from hirdir import clock, ids
 from hirdir.auth.roles import Role
@@ -23,6 +23,7 @@ from hirdir.db import dialect
 from hirdir.db.models import (
     DeviceGroup,
     DeviceGroupMember,
+    ExternalId,
     ExternalSystem,
     Item,
     Registration,
@@ -514,6 +515,25 @@ def _hold_to_box(
         raise Invalid(f"it is not registered with {system.name}", {field: none.message})
 
 
+def _entered_before(db: Session, system: ExternalSystem, holder: Item | DeviceGroup) -> str | None:
+    """Return the ID a person entered for a record while the system was linked, which its
+    registration begins with (P-349), unless another is registered under it by now."""
+    kind = SHOWS_ON["items" if isinstance(holder, Item) else "device_groups"]
+    taken = aliased(Registration)
+    return db.scalar(
+        select(ExternalId.external_id).where(
+            ExternalId.system_hid == system.hid,
+            ExternalId.record_type == kind,
+            ExternalId.record_hid == holder.hid,
+            ~exists().where(
+                taken.system_hid == system.hid,
+                taken.external_id == ExternalId.external_id,
+                taken.status != REMOVED,
+            ),
+        )
+    )
+
+
 def _of_another(db: Session, registration: Registration) -> bool:
     """Say whether another registration that has not ended has the ID of one that has."""
     return registration.external_id is not None and (
@@ -573,6 +593,8 @@ def create_registration(
         refuse_unregistered(system, "system_hid")
     if by_hand:
         _hold_to_box(db, system, holder, field)
+        if values.get("external_id") is None:
+            values["external_id"] = _entered_before(db, system, holder)
     if find_registration(db, system.hid, field, holder.hid) is not None:
         raise Conflict(
             f"it is already registered with {system.name}",

@@ -415,6 +415,27 @@ def applied(make: Maker, preview: dict[str, Any], **params: Any) -> dict[str, An
     return make.apply(f"/items/bulk-update/{preview['job']['hid']}/apply", **params)
 
 
+def test_ticked_after_the_system_was_linked_it_takes_the_id_a_person_had_entered(
+    make: Maker,
+) -> None:
+    """The ID of an item in a linked system passes to its registration, once the system
+    registers: the system knows the item by it already."""
+    desk = system_of(make, "Asset Desk", integration="linked", shows_on=["items"])
+    one, two, three = (make.item(name=f"sw-{number}") for number in range(1, 4))
+    for item, external_id in ((one, "AD-1"), (two, "AD-2")):
+        body = {"system_hid": desk["hid"], "record_type": "item", "record_hid": item["hid"]}
+        make.post("/external-ids", {**body, "external_id": external_id})
+    path = f"/external-systems/{desk['hid']}"
+    version = make.get(path)["row_version"]
+    make.patch(path, {"row_version": version, "integration": "registered"})
+
+    assert tick(make, desk, "item", one)["external_id"] == "AD-1"
+    # Not where another item is registered under it by now, nor over one that is given.
+    body = {"system_hid": desk["hid"], "item_hid": three["hid"], "external_id": "AD-2"}
+    assert make.post("/registrations", body)["external_id"] == "AD-2"
+    assert tick(make, desk, "item", two)["external_id"] is None
+
+
 def test_a_bulk_edit_ticks_and_clears_the_box_for_many(make: Maker) -> None:
     watch, vault = system_of(make), system_of(make, "Config Vault")
     never, ended, known = (make.item(name=f"site2-sw-0{number}") for number in (1, 2, 3))

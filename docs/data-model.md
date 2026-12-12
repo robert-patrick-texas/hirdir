@@ -1427,6 +1427,10 @@ system it was read from, are refused, saying to set `integration` to `registered
 A file takes a row that gives the status `removed` whatever the system is now, so that an
 export of an inventory loads back.
 
+An ID that a person entered for an item or a group while the system was linked
+(`external_ids`) passes to the registration that ticking the box makes, unless another
+record is registered under it by then (P-349).
+
 **The box** (P-341, P-349). The page of an item and of a device group shows a box for each
 system that is `registered` and not retired. A person ticks it to ask the system to take
 the record: the registration is `pending` until the system confirms it. Cleared, the
