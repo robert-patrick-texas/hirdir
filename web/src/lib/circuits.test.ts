@@ -27,6 +27,8 @@ import {
   readMoney,
   retiredText,
   type SideDate,
+  segmentName,
+  segmentSpecs,
   sideCell,
   sideHint,
   sidesWithin,
@@ -37,7 +39,7 @@ import {
   weightHint,
   zDateHint,
 } from "./circuits";
-import { buildPatch, changedValues, type FieldSpec, formOf } from "./patch";
+import { buildCreate, buildPatch, changedValues, type FieldSpec, formOf } from "./patch";
 
 /** The Z side's dates in force, as the server answers them: its own, or the A side's. */
 function zInForce(
@@ -378,16 +380,95 @@ describe("the carriers a cost line may name", () => {
   });
 });
 
+describe("the segments of a circuit (P-347)", () => {
+  const telecom = { hid: "telecom", name: "Example Telecom" };
+  const vendors = [
+    { value: "local", label: "Example Local Exchange" },
+    { value: "telecom", label: "Example Telecom" },
+  ];
+  const choices = [
+    { list: "carrier_role", value: "last_mile", label: "Last mile", active: true },
+    { list: "carrier_role", value: "transit", label: "Transit provider", active: false },
+  ] as unknown as Schemas["ChoiceOut"][];
+  const segment = {
+    hid: "s1",
+    row_version: 2,
+    vendor_hid: "local",
+    vendor: "Example Local Exchange",
+    role: "last_mile",
+    side: "z",
+    carrier_circuit_id: "LEC-778-0001",
+    priority: 1,
+    notes: null,
+  } as unknown as Schemas["CircuitCarrierOut"];
+  const specsOf = (carrier: typeof telecom | null, of: typeof segment | null = null) =>
+    segmentSpecs({ carrier } as unknown as Circuit, { vendors, choices }, of);
+  const field = (specs: FieldSpec[], name: string) => specs.find((spec) => spec.name === name);
+
+  it("are named by the carrier, the role, the side and the ID, so that no two sound alike", () => {
+    expect(segmentName(segment, choices)).toBe(
+      "Example Local Exchange, Last mile, Z side, LEC-778-0001",
+    );
+    expect(segmentName({ ...segment, side: null, carrier_circuit_id: null }, choices)).toBe(
+      "Example Local Exchange, Last mile",
+    );
+  });
+
+  it("offer every vendor, one that a segment names already too, the primary carrier first", () => {
+    const held = { carrier: telecom, carriers: [segment] } as unknown as Circuit;
+    expect(field(segmentSpecs(held, { vendors, choices }, null), "vendor_hid")?.options).toEqual([
+      { value: "telecom", label: "Example Telecom (primary)" },
+      { value: "local", label: "Example Local Exchange" },
+    ]);
+    expect(field(specsOf(null), "vendor_hid")?.options).toEqual(vendors);
+  });
+
+  it("need a carrier and a role, and are at neither side unless one is chosen", () => {
+    const specs = specsOf(telecom);
+    expect(Object.keys(buildCreate(specs, formOf(specs)).errors)).toEqual(["vendor_hid", "role"]);
+    const typed = { ...formOf(specs), vendor_hid: "telecom", role: "last_mile" };
+    expect(buildCreate(specs, typed).body).toEqual({ vendor_hid: "telecom", role: "last_mile" });
+    expect(field(specs, "side")?.blank).toBe("Neither");
+  });
+
+  it("are changed by what differs alone, with no blank for what each must have", () => {
+    const specs = specsOf(telecom, segment);
+    expect(field(specs, "vendor_hid")?.blank).toBeUndefined();
+    expect(field(specs, "role")?.blank).toBeUndefined();
+    const record = segment as unknown as Record<string, unknown> & { row_version: number };
+    const body = buildPatch(specs, record, { ...formOf(specs, record), side: "" }).body;
+    expect(body).toEqual({ row_version: 2, side: null });
+    // A role that is no longer offered stays offered to the segment that has it.
+    const transit = { ...segment, role: "transit" };
+    expect(field(specsOf(telecom, transit), "role")?.options).toHaveLength(2);
+    expect(field(specsOf(telecom), "role")?.options).toHaveLength(1);
+  });
+});
+
 describe("devices", () => {
   it("are sent together, each an item or a group on its side", () => {
     expect(
       devicesBody([
-        { kind: "item", hid: "i1", name: "site2-rtr-01", side: "a" },
-        { kind: "group", hid: "g1", name: "edge pair", side: "z" },
+        { kind: "item", hid: "i1", name: "site2-rtr-01", side: "a", interface: "" },
+        { kind: "group", hid: "g1", name: "edge pair", side: "z", interface: " " },
       ]),
     ).toEqual({
       devices: [
         { item_hid: "i1", side: "a" },
+        { group_hid: "g1", side: "z" },
+      ],
+    });
+  });
+
+  it("are each sent with the interface the circuit lands on, where one was typed (P-330)", () => {
+    expect(
+      devicesBody([
+        { kind: "item", hid: "i1", name: "site2-rtr-01", side: "a", interface: " Gi0/0/1 " },
+        { kind: "group", hid: "g1", name: "edge pair", side: "z", interface: "" },
+      ]),
+    ).toEqual({
+      devices: [
+        { item_hid: "i1", side: "a", interface: "Gi0/0/1" },
         { group_hid: "g1", side: "z" },
       ],
     });

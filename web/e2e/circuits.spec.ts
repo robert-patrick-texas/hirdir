@@ -2,9 +2,9 @@
 // with the switch of the side a circuit's cost counts at:
 //
 //   A circuit between two locations, with a name, an enterprise circuit ID, a primary
-//   carrier, a local exchange carrier, a carrier circuit ID for each, and a router at each
-//   end: its page shows both sides, both carriers and both devices, and each router and
-//   each location shows it. A dark fiber between two buildings, with an enterprise
+//   carrier, a segment of a local exchange carrier, a carrier circuit ID for each, and a
+//   router at each end: its page shows both sides, both carriers and both devices, and each
+//   router and each location shows it. A dark fiber between two buildings, with an enterprise
 //   circuit ID and no carrier's ID, is accepted and found by that ID in the grid,
 //   and the ID is refused for another circuit, under its field. Its cost counts at its A
 //   side until it is switched to its Z side.
@@ -131,23 +131,24 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   // A new circuit counts at the side the setting names, A unless an Admin changed it.
   await expect(page.getByTestId("counts-at")).toContainText(site);
 
-  // The local exchange carrier, with the ID it gives the circuit.
-  const named = region(page, "Name another carrier");
-  await named.getByLabel("Carrier (required)").selectOption({ label: exchange });
-  await named.getByLabel("Part (required)").selectOption({ label: "Local exchange carrier" });
-  await named.getByLabel("Carrier circuit ID").fill(loopNumber);
-  await named.getByRole("button", { name: "Name the carrier" }).click();
-  await expect(page.getByText(`${exchange} is now a carrier of ${link}.`)).toBeVisible();
-  const carriers = page.getByTestId("carriers");
-  await expect(
-    carriers.locator(`tr[data-carrier="${carrier}"] [data-testid="carrier-number"]`),
-  ).toHaveText(linkNumber);
-  await expect(
-    carriers.locator(`tr[data-carrier="${carrier}"] [data-testid="carrier-role"]`),
-  ).toHaveText("Primary carrier");
-  await expect(
-    carriers.locator(`tr[data-carrier="${exchange}"] [data-testid="carrier-number"]`),
-  ).toHaveText(loopNumber);
+  // Its primary carrier is among its facts, and has it from end to end until a segment is
+  // recorded.
+  await expect(page.getByTestId("primary-carrier").getByRole("link")).toHaveText(carrier);
+  await expect(page.getByTestId("carrier-circuit-id")).toHaveText(linkNumber);
+  await expect(page.getByTestId("no-segment")).toHaveText(
+    `No segment is recorded: ${carrier} carries it from end to end.`,
+  );
+
+  // The segment of the local exchange carrier, with the ID it gives the circuit.
+  await page.getByRole("button", { name: "Add a segment" }).click();
+  const added = region(page, "Add a segment");
+  await added.getByLabel("Carrier (required)").selectOption({ label: exchange });
+  await added.getByLabel("Role (required)").selectOption({ label: "Local exchange carrier" });
+  await added.getByLabel("Carrier circuit ID").fill(loopNumber);
+  await added.getByRole("button", { name: "Add the segment" }).click();
+  const loop = `${exchange}, Local exchange carrier, ${loopNumber}`;
+  await expect(page.getByText(`The segment ${loop} was added.`)).toBeVisible();
+  await expect(page.getByTestId("segments").locator(`tr[data-segment="${loop}"]`)).toBeVisible();
 
   // A router at each end, chosen from the inventory and connected together.
   const connect = region(page, "Connect devices");
@@ -262,7 +263,7 @@ test("S47: a dark fiber found by its enterprise ID, which no other circuit may h
   await expectClean(page, seen, ["409 POST"]);
 });
 
-test("the parts of a circuit changed: a carrier, the devices, a refused value, retired and back", async ({
+test("the parts of a circuit changed: a segment, the devices, a refused value, retired and back", async ({
   page,
   account,
 }) => {
@@ -316,27 +317,23 @@ test("the parts of a circuit changed: a carrier, the devices, a refused value, r
     "It is connected to no circuit.",
   );
 
-  // The local exchange carrier's ID changed, and the carrier then removed.
+  // The ID of the local exchange carrier's segment changed, and the segment then removed.
   await openCircuit(page, linkId, link);
-  const carriers = page.getByTestId("carriers");
-  await carriers
-    .locator(`tr[data-carrier="${exchange}"]`)
-    .getByRole("button", { name: "Change" })
+  const segments = page.getByTestId("segments");
+  const loop = (number: string) => `${exchange}, Local exchange carrier, ${number}`;
+  await segments
+    .getByRole("button", { name: `Change the segment ${loop(loopNumber)}`, exact: true })
     .click();
-  const change = region(page, `Change ${exchange}`);
+  const change = region(page, `Change the segment ${loop(loopNumber)}`);
   await change.getByLabel("Carrier circuit ID").fill(`${loopNumber}-B`);
-  await change.getByRole("button", { name: "Save the carrier" }).click();
-  await expect(page.getByText(`${exchange} was saved as a carrier of ${link}.`)).toBeVisible();
-  await expect(
-    carriers.locator(`tr[data-carrier="${exchange}"] [data-testid="carrier-number"]`),
-  ).toHaveText(`${loopNumber}-B`);
-  await carriers
-    .locator(`tr[data-carrier="${exchange}"]`)
-    .getByRole("button", { name: "Remove" })
+  await change.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("The segment was saved.")).toBeVisible();
+  await segments
+    .getByRole("button", { name: `Remove the segment ${loop(`${loopNumber}-B`)}`, exact: true })
     .click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove the carrier" }).click();
-  await expect(page.getByText(`${exchange} is no longer a carrier of ${link}.`)).toBeVisible();
-  await expect(carriers.locator(`tr[data-carrier="${exchange}"]`)).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Remove the segment" }).click();
+  await expect(page.getByText(`The segment ${loop(`${loopNumber}-B`)} was removed.`)).toBeVisible();
+  await expect(segments.locator("tr[data-segment]")).toHaveCount(0);
 
   // A rate above the port speed is refused by the server, under its field, with its reason.
   const details = region(page, "Details");

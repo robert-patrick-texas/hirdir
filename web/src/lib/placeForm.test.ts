@@ -118,3 +118,25 @@ describe("the address of a place in its form", () => {
     expect(changedValues(specs, typed, "country", "CA").state).toBe("");
   });
 });
+
+describe("the time zone of a site in its form (P-339)", () => {
+  const zone = (specs: ReturnType<typeof placeSpecs>) =>
+    specs.find((spec) => spec.name === "time_zone");
+
+  it("is asked for of a site alone: a location has its site's and a region none", () => {
+    expect(zone(placeSpecs("site", LISTS))?.label).toBe("Time zone");
+    expect(zone(placeSpecs("location", LISTS))).toBeUndefined();
+    expect(zone(placeSpecs("region", LISTS))).toBeUndefined();
+  });
+
+  it("says what a blank one is read as, by its name where the server has said it", () => {
+    const held = (source: string, value: string) =>
+      zone(placeSpecs("site", LISTS, site({ effective: { time_zone: { source, value } } })))?.hint;
+    expect(held("setting", "America/New_York")).toContain(
+      "Blank: the application's, America/New_York.",
+    );
+    // The one in force is the site's own: the application's is not known here.
+    expect(held("own", "America/Chicago")).toContain("Blank: the application's.");
+    expect(zone(placeSpecs("site", LISTS))?.hint).toContain("Blank: the application's.");
+  });
+});

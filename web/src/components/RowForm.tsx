@@ -69,8 +69,11 @@ interface Read {
 }
 
 export interface Openers {
-  /** The ref of the button that opens the form of a row, by what the row is known by. */
-  opener: (key: string) => (button: HTMLButtonElement | null) => (() => void) | undefined;
+  /**
+   * The ref of the button that opens the form of a row, by what the row is known by; or
+   * of what else takes the focus back, as a heading does once a row is gone.
+   */
+  opener: (key: string) => (button: HTMLElement | null) => (() => void) | undefined;
   /**
    * The form of a row closed: the focus goes back to the button that opened it. Where
    * the list is being read again after a change, `reading` is true, and the focus goes
@@ -86,7 +89,7 @@ export interface Openers {
  * of them when its form closes. `busy` is true while those buttons are disabled.
  */
 export function useOpeners(list: Read, busy = false): Openers {
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const buttons = useRef(new Map<string, HTMLElement>());
   const [back, setBack] = useState<{ key: string; reading: boolean } | null>(null);
   const { loading, data } = list;
 
@@ -103,7 +106,7 @@ export function useOpeners(list: Read, busy = false): Openers {
   }, [back, busy]);
 
   const opener = useCallback(
-    (key: string) => (button: HTMLButtonElement | null) => {
+    (key: string) => (button: HTMLElement | null) => {
       if (!button) return;
       const known = buttons.current;
       known.set(key, button);

@@ -40,6 +40,10 @@ APART_UNDER = "/health/"
 APART_ROUTES = frozenset({"/about", "/about/load", "/openapi.json", "/settings"})
 # Every report is worked out when it is asked for.
 REPORTS = "/reports/"
+# The bundle that another tool reads every few minutes, and what it leaves out, which is
+# found by writing it (P-352): exports both, though each is asked for with `GET`, as any
+# tool reads an address.
+LONG_GETS = frozenset({"/exports/netops", "/exports/netops/left-out"})
 # What is asked for with `POST`, stores nothing of the inventory and is long by nature.
 # An export and a report with other values tried take no audit context; a preview and
 # the check of the kept answers take one, and can wait all the same: nothing of the
@@ -110,7 +114,7 @@ def kind_of(route: APIRoute) -> Kind:
         if path in LONG_POSTS:
             return LONG
         return READ if path in READ_POSTS else KEPT
-    return LONG if path.startswith(REPORTS) else READ
+    return LONG if path.startswith(REPORTS) or path in LONG_GETS else READ
 
 
 def undecided(route: APIRoute) -> str | None:

@@ -87,10 +87,11 @@ describe("entrySearch", () => {
     expect(entrySearch("  ")).toBeNull();
   });
 
-  it("looks for each word in the PID, the model name and the vendor's name", () => {
+  it("looks for each word in the PID and its aliases, the model name and the vendor's name", () => {
     const where = (value: string) => ({
       or: [
         { field: "pid", op: "contains", value },
+        { field: "pid_aliases", op: "contains", value },
         { field: "model_name", op: "contains", value },
         { field: "vendor", op: "contains", value },
       ],

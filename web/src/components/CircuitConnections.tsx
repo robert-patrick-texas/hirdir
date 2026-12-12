@@ -1,6 +1,7 @@
 // Where a circuit is (P-147): an item and a device group list the circuits they are
-// connected to, each with its side, to be read; a place lists the circuits that have a
-// side there, or within it. Each leads to the circuit, where its devices are changed.
+// connected to, each with its side and its interface, to be read; a place lists the
+// circuits that have a side there, or within it. Each leads to the circuit, where its
+// devices are changed.
 
 import { Link } from "react-router";
 import { api } from "../api";
@@ -32,21 +33,22 @@ function Status({ status }: { status: string }) {
   );
 }
 
-/** The circuits an item or a device group is connected to, each with its side. */
+/** The circuits an item or a device group is connected to, each with its side and interface. */
 export function ConnectedCircuits(props: { circuits: readonly Connection[]; whose: string }) {
   const { circuits, whose } = props;
   const sorting = useSorting(circuits, {
     name: (circuit) => circuit.name,
     id: (circuit) => circuit.enterprise_circuit_id,
     side: (circuit) => sideLabel(circuit.side),
+    interface: (circuit) => circuit.interface,
     status: (circuit) => circuit.record_status,
   });
   return (
     <section aria-labelledby="connected-circuits" data-testid="connected-circuits">
       <h2 id="connected-circuits">Circuits</h2>
       <p className="hint">
-        The circuits {whose} is connected to, each with the side it is on. A connection is made and
-        removed on the page of the circuit.
+        The circuits {whose} is connected to, each with the side it is on and the interface the
+        circuit lands on. A connection is made, changed and removed on the page of the circuit.
       </p>
       {circuits.length === 0 ? (
         <p className="muted">It is connected to no circuit.</p>
@@ -64,6 +66,9 @@ export function ConnectedCircuits(props: { circuits: readonly Connection[]; whos
                 </SortTh>
                 <SortTh sort={sorting} column="side">
                   Side
+                </SortTh>
+                <SortTh sort={sorting} column="interface">
+                  Interface
                 </SortTh>
                 <SortTh sort={sorting} column="status">
                   Status
@@ -83,6 +88,9 @@ export function ConnectedCircuits(props: { circuits: readonly Connection[]; whos
                   </th>
                   <td className="mono">{circuit.enterprise_circuit_id || <Dash />}</td>
                   <td data-testid="circuit-side">{sideLabel(circuit.side)}</td>
+                  <td className="mono" data-testid="circuit-interface">
+                    {circuit.interface || <Dash />}
+                  </td>
                   <td>
                     <Status status={circuit.record_status} />
                   </td>
