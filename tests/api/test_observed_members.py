@@ -405,6 +405,44 @@ def test_an_item_that_is_deleted_or_released_is_named_by_no_mark(
     ]
 
 
+def test_one_seen_that_is_in_another_stack_is_named_with_that_stack(lab: Lab, db: Session) -> None:
+    def spare(serial: str) -> dict[str, Any]:
+        return lab.make.item(catalog_entry_hid=lab.model["hid"], serial_number=serial)
+
+    alone, member, left = (spare(f"FOC0000Y00{number}") for number in (1, 2, 3))
+    other = lab.make.stack("site9-stack", [member, left])
+    (_, ended) = lab.make.members(other)
+    body = {"row_version": ended["row_version"], "left_on": ended["joined_on"]}
+    lab.make.patch(f"/device-groups/{other['hid']}/members/{ended['hid']}", body)
+    # A cluster is no stack: an item may be in one and join a stack.
+    lab.make.group("site9-cluster", "cluster", [(alone, "member")])
+
+    def stacks() -> list[tuple[int, str | None]]:
+        found = lab.get()["members_differ"]
+        return [
+            (one["position"], one["item"]["stack"] and one["item"]["stack"]["name"])
+            for one in found
+            if one["item"]
+        ]
+
+    lab.see(
+        _at(1, "FOC0000Y002"),
+        _at(2, "FOC0000X003"),
+        _at(4, "FOC0000Y001"),
+        _at(5, "FOC0000Y002"),
+        _at(6, "FOC0000Y003"),
+    )
+    assert stacks() == [(1, "site9-stack"), (2, None), (4, None), (5, "site9-stack"), (6, None)]
+    stack = lab.get()["members_differ"][0]["item"]["stack"]
+    assert stack == {"hid": other["hid"], "name": "site9-stack", "type": "stack"}
+    # Once it has left that stack, it is an item by itself, and is added.
+    (member_there,) = lab.make.members(other)
+    body = {"row_version": member_there["row_version"], "left_on": member_there["joined_on"]}
+    lab.make.patch(f"/device-groups/{other['hid']}/members/{member_there['hid']}", body)
+    assert {name for _, name in stacks()} == {None}
+    lab.make.add(lab.stack, [{"item_hid": member["hid"], "position": 5}])
+
+
 def test_a_retired_stack_keeps_what_was_seen_and_has_no_mark(lab: Lab) -> None:
     lab.see(_at(1, "FOC0000X900"))
     path = f"/device-groups/{lab.stack['hid']}"
@@ -642,5 +680,17 @@ def test_the_command_line_says_what_was_seen_and_what_differs(
     assert [line.split(":", 1)[1].strip() for line in said if line.startswith("member_d")] == [
         "1: site2-sw-01 is not what was seen, what was seen is site2-sw-02, a member with number 2",
         "2: site2-sw-02 is not what was seen, what was seen is site2-sw-01, a member with number 1",
-        "4: what was seen is site2-spare, which is no member",
+        "4: what was seen is site2-spare, no member of this stack",
+    ]
+
+    # One that is in another stack is to leave it first: added here, it is refused.
+    other = lab.make.item(
+        catalog_entry_hid=lab.model["hid"], serial_number="FOC0000Y001", name="site9-sw-01"
+    )
+    lab.make.stack("site9-stack", [other])
+    lab.see(*lab.as_recorded(), _at(4, "FOC0000Y001"))
+    said = run("groups", "show", "site2-stack-01").splitlines()
+    assert [line.split(":", 1)[1].strip() for line in said if line.startswith("member_d")] == [
+        "4: what was seen is site9-sw-01, no member of this stack: it is in the stack "
+        "site9-stack, so end it there first",
     ]

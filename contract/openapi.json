@@ -32679,13 +32679,25 @@
             ],
             "description": "Its member number on record, where it has one.",
             "title": "Position"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceGroupRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Another stack that it is a current member of. An item is in one stack at a time: it joins this one once its membership of the other has ended."
           }
         },
         "required": [
           "hid",
           "name",
           "member",
-          "position"
+          "position",
+          "stack"
         ],
         "title": "SeenOnRecord",
         "type": "object"

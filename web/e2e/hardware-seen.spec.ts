@@ -66,6 +66,8 @@ const gone = host("gone");
 const spare = host("spare");
 const byHand = host("by-hand");
 const stack = host("stack");
+const elsewhere = host("elsewhere");
+const otherStack = host("other-stack");
 const members = [host("m-1"), host("m-2"), host("m-3")] as const;
 
 const made: { hids: Record<string, string>; viewer?: Account; done: boolean } = {
@@ -87,7 +89,10 @@ async function records(request: APIRequestContext, account: Account): Promise<vo
     make(request, headers, "/catalog-entries", { vendor_hid: vendor, pid: named });
   const entry = await model(pid);
   await model(otherPid);
-  for (const name of [same, swapped, remodelled, unlisted, gone, spare, byHand, ...members]) {
+  for (const name of [
+    ...[same, swapped, remodelled, unlisted, gone, spare, byHand, elsewhere],
+    ...members,
+  ]) {
     made.hids[name] = await make(request, headers, "/items", {
       catalog_entry_hid: entry,
       hostname: name,
@@ -98,6 +103,11 @@ async function records(request: APIRequestContext, account: Account): Promise<vo
     type: "stack",
     name: stack,
     members: members.map((name, at) => ({ item_hid: hidOf(name), position: at + 1 })),
+  });
+  made.hids[otherStack] = await make(request, headers, "/device-groups", {
+    type: "stack",
+    name: otherStack,
+    members: [{ item_hid: hidOf(elsewhere), position: 1 }],
   });
   made.viewer = await createAccount(request, `e2e-${id}-viewer`, "viewer");
   made.done = true;
@@ -395,7 +405,7 @@ test("a stack shows what was seen at each member number beside the member on rec
     "—",
     "Not seen",
   ]);
-  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("No member on record");
+  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("No member of this stack");
 
   // Replace on the row of the second starts a new item with what was seen at its number.
   await page.getByRole("button", { name: `Replace ${members[1]}` }).click();
@@ -435,7 +445,8 @@ test("a stack shows what was seen at each member number beside the member on rec
   await viewer.context.close();
 
   // Two members that only changed numbers are no other hardware: the page says which member
-  // was seen at each, and how that is recorded. A switch that is an item by itself is named.
+  // was seen at each, and how that is recorded. A switch that is an item by itself is named,
+  // and so is the other stack that one is in, which it leaves before it is added here.
   await report(page, `device_groups-${id}-moved.csv`, [
     ["name", "observed_members"],
     [
@@ -445,17 +456,22 @@ test("a stack shows what was seen at each member number beside the member on rec
         at(2, "m-1", "master"),
         at(3, "m-3", "member"),
         at(4, "same", "member"),
+        at(5, "elsewhere", "member"),
       ]),
     ],
   ]);
   await openGroup(page, stack);
   await expect(rows.nth(0).locator("td").nth(3)).toHaveText("Member 2 on record");
   await expect(rows.nth(1).locator("td").nth(3)).toHaveText("Member 1 on record");
-  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("No member on record");
+  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("No member of this stack");
   await expect(rows.nth(3).getByRole("link")).toHaveText(same);
+  await expect(rows.nth(4).getByRole("link")).toHaveText([elsewhere, otherStack]);
   const advice = part.getByTestId("member-advice");
   await expect(advice).toContainText("clear its position. Then set the position of both.");
   await expect(advice).not.toContainText("Replace");
+  await expect(advice).toContainText(
+    `${elsewhere} is a member of the stack ${otherStack}. Press End on its row there first.`,
+  );
   // As it says: one position is cleared, then both are set, and the mark of the two is gone.
   const move = async (name: string, position: string) => {
     await page.getByRole("button", { name: `Change the membership of ${name}` }).click();

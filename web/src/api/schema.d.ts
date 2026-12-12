@@ -15414,6 +15414,8 @@ export interface components {
       name: string | null;
       /** Its member number on record, where it has one. */
       position: number | null;
+      /** Another stack that it is a current member of. An item is in one stack at a time: it joins this one once its membership of the other has ended. */
+      stack: components["schemas"]["DeviceGroupRef"] | null;
     };
     /** A new service token. */
     ServiceTokenCreate: {

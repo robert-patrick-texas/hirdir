@@ -428,12 +428,14 @@ def members_differ(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[
 @dataclass(frozen=True)
 class OnRecord:
     """What the inventory has of what was seen at a number of a stack: the item that has
-    its serial number, with its number where it is a current member, and the model."""
+    its serial number, with its number where it is a current member, or the other stack
+    that it is a current member of; and the model."""
 
     item: Item | None = None
     is_member: bool = False
     position: int | None = None
     model: CatalogEntry | None = None
+    stack: DeviceGroup | None = None
 
 
 def on_record(
@@ -479,6 +481,8 @@ def on_record(
             ]
         return its[0] if len(its) == 1 and its[0] is not member else None
 
+    stacks = _stacks_of(db, [item for its in holders.values() for item in its])
+
     def said(one: Difference) -> OnRecord:
         if one.seen is None:
             return OnRecord()
@@ -487,9 +491,29 @@ def on_record(
         model = own or (named.get((one.seen["vendor"], records.key(pid))) if pid else None)
         if one.moved is not None:
             return OnRecord(one.moved[1], True, one.moved[0], model)
-        return OnRecord(by_itself(one.member, one.seen), model=model)
+        item = by_itself(one.member, one.seen)
+        stack = stacks.get(item.hid) if item is not None else None
+        return OnRecord(item, model=model, stack=stack)
 
     return {hid: [said(one) for one in places or []] for hid, places in differing.items()}
+
+
+def _stacks_of(db: Session, found: Sequence[Item]) -> dict[str, DeviceGroup]:
+    """Return the stack that each of the items is a current member of, by the item's HID: an
+    item is in one stack at most."""
+    if not found:
+        return {}
+    rows = db.execute(
+        select(DeviceGroupMember.item_hid, DeviceGroup)
+        .join(DeviceGroup, DeviceGroup.hid == DeviceGroupMember.group_hid)
+        .where(
+            DeviceGroupMember.item_hid.in_([item.hid for item in found]),
+            DeviceGroupMember.left_on.is_(None),
+            DeviceGroup.type == STACK,
+            DeviceGroup.record_status != "retired",
+        )
+    )
+    return dict(rows.all())
 
 
 def _differences(

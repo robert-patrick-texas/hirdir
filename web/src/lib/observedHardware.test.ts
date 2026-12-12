@@ -183,15 +183,40 @@ describe("what was seen of a stack's members (P-336)", () => {
       "",
       "Other hardware seen",
       "Not seen",
-      "No member on record",
+      "No member of this stack",
       "Not seen",
     ]);
     expect(memberAdvice(memberRows(stack))).toEqual([
       "Where another device stands at a number now, press Replace on the row of its member. Where the serial number on record is wrong, correct it on the page of the item.",
       "Where a member has left, press End on its row.",
-      "One that is no member on record is added with Add members.",
+      "One that is no member of this stack is added with Add members.",
     ]);
     expect(memberAdvice(memberRows({ ...stack, members_differ: [] }))).toEqual([]);
+  });
+
+  it("says that one seen here is in another stack, and to end it there before it is added", () => {
+    const item = { hid: "i-sw-9", name: "sw-9", member: false, position: null };
+    const come = (stack: { hid: string; name: string; type: string } | null): StackSeen => ({
+      observed_members: [seen(4, "EXN0000X904", null)],
+      members_differ: [
+        {
+          position: 4,
+          reason: "not_recorded",
+          member: null,
+          seen: stranger,
+          item: { ...item, stack },
+          model: null,
+        },
+      ],
+    });
+    const add = "One that is no member of this stack is added with Add members.";
+    expect(memberAdvice(memberRows(come(null)))).toEqual([add]);
+    expect(
+      memberAdvice(memberRows(come({ hid: "g-2", name: "site-9-stack", type: "stack" }))),
+    ).toEqual([
+      "sw-9 is a member of the stack site-9-stack. Press End on its row there first.",
+      add,
+    ]);
   });
 
   const asMember = (name: string, position: number | null) => ({
@@ -199,6 +224,7 @@ describe("what was seen of a stack's members (P-336)", () => {
     name,
     member: true,
     position,
+    stack: null,
   });
 
   it("says that two members changed numbers, and how that is recorded, and not to replace", () => {

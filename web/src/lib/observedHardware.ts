@@ -189,7 +189,7 @@ export function differenceText(row: MemberRow, rows: readonly MemberRow[]): stri
     return item.position === null ? "A member with no number" : `Member ${item.position} on record`;
   }
   if (reason === "other") return "Other hardware seen";
-  if (reason === "not_recorded") return "No member on record";
+  if (reason === "not_recorded") return "No member of this stack";
   const at = seenAt(row, rows);
   return at === null ? "Not seen" : `Seen at ${at}`;
 }
@@ -208,6 +208,15 @@ export function memberAdvice(rows: readonly MemberRow[]): string[] {
   } else if (are(isMember)) {
     advice.push("Where a member changed its number, press Change on its row and set its position.");
   }
+  // An item is in one stack at a time: added here, or put in a member's place, it is refused.
+  for (const { difference } of differing) {
+    const stack = difference?.item?.stack;
+    if (!stack) continue;
+    const name = difference?.item?.name || "The item seen";
+    advice.push(
+      `${name} is a member of the stack ${stack.name}. Press End on its row there first.`,
+    );
+  }
   if (are((row) => !isMember(row) && reason(row) === "other")) {
     advice.push(
       "Where another device stands at a number now, press Replace on the row of its member. Where the serial number on record is wrong, correct it on the page of the item.",
@@ -217,7 +226,7 @@ export function memberAdvice(rows: readonly MemberRow[]): string[] {
     advice.push("Where a member has left, press End on its row.");
   }
   if (are((row) => !isMember(row) && reason(row) === "not_recorded")) {
-    advice.push("One that is no member on record is added with Add members.");
+    advice.push("One that is no member of this stack is added with Add members.");
   }
   return advice;
 }
