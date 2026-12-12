@@ -990,9 +990,7 @@ It needs `jsonschema`, which is a tool of development alone. The copy is left ou
 `ruff`, `ty`, the documentation and the count of lines, and is no part of the package. To
 move to another version of the format, copy `contract/`, `tools/contract.py` and
 `LICENSE.md` of netops-contract over it, set `CONTRACT_VERSION` in
-`src/hirdir/io/bundle.py`, and write the new digest in the test. The checker of this
-version refuses some good rates, such as 4.35 or 0.29, since it divides by 0.01 in
-floating point, so the examples hold none of them.
+`src/hirdir/io/bundle.py`, and write the new digest in the test.
 
 ### How long the tests take
 

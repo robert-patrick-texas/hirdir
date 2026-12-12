@@ -505,7 +505,7 @@ def test_a_circuit_names_its_primary_carrier_and_what_each_side_reaches(
         carrier_hid=carrier["hid"],
         carrier_circuit_id="EXT/10004/000/EXTL",
         port_mbps="1000",
-        down_mbps="44.74",
+        down_mbps="4.35",
         a_location_hid=room["hid"],
         a_note="in the basement",
         z_group_hid=network["hid"],
@@ -528,7 +528,7 @@ def test_a_circuit_names_its_primary_carrier_and_what_each_side_reaches(
         # A number, and a whole one with no fraction. A rate that nobody gave is blank,
         # which is the speed of the port, and never the port's copied.
         "port_mbps": 1000,
-        "down_mbps": 44.74,
+        "down_mbps": 4.35,
         "up_mbps": None,
         "a": {
             "site_id": site["hid"],
