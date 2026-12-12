@@ -108,11 +108,12 @@ export function CountriesList({ mayEdit }: ListProps) {
   const [turn, setTurn] = useState(0);
   const action = useAction();
   const rows = countries.data ?? [];
-  const counts = stateCounts(states.data ?? []);
+  // Null until the states are read: a country is then not said to have none.
+  const counts = states.data ? stateCounts(states.data) : null;
   const sorting = useSorting(rows, {
     code: (country) => country.code,
     name: (country) => country.name,
-    states: (country) => counts.get(country.code) ?? 0,
+    states: (country) => counts?.get(country.code) ?? 0,
   });
   const openers = useOpeners(countries);
   const columns = mayEdit ? 4 : 3;
@@ -135,7 +136,7 @@ export function CountriesList({ mayEdit }: ListProps) {
       api.request("delete", "/api/v1/countries/{hid}", { path: { hid: country.hid } }),
     );
     if (result.ok) {
-      const gone = counts.get(country.code) ?? 0;
+      const gone = counts?.get(country.code) ?? 0;
       changed(
         gone > 0
           ? `${country.name} was removed, with its ${plural(gone, "state")}.`
@@ -214,7 +215,8 @@ export function CountriesList({ mayEdit }: ListProps) {
             </thead>
             <tbody>
               {sorting.rows.map((country) => {
-                const count = counts.get(country.code) ?? 0;
+                const count = counts && (counts.get(country.code) ?? 0);
+                const said = count === null ? "" : count === 0 ? "none" : plural(count, "state");
                 return (
                   <Fragment key={country.hid}>
                     <tr data-country={country.code}>
@@ -226,9 +228,9 @@ export function CountriesList({ mayEdit }: ListProps) {
                         <Link
                           className="value-link"
                           to={statesPath(country.code)}
-                          aria-label={`The states of ${country.name}: ${count === 0 ? "none" : plural(count, "state")}`}
+                          aria-label={`The states of ${country.name}${said && `: ${said}`}`}
                         >
-                          {count === 0 ? "None" : plural(count, "state")}
+                          {count === null ? "…" : count === 0 ? "None" : said}
                         </Link>
                       </td>
                       {mayEdit && (
@@ -263,18 +265,27 @@ export function CountriesList({ mayEdit }: ListProps) {
                               title={`Remove ${country.name}?`}
                               confirmLabel="Remove country"
                               onConfirm={() => remove(country)}
+                              confirmDisabled={count === null}
                               disabled={action.busy}
                             >
-                              <p>
-                                {count === 0
-                                  ? "It has no states."
-                                  : count === 1
-                                    ? "Its one state is removed with it, in the same change."
-                                    : `Its ${plural(count, "state")} are removed with it, in the same change.`}{" "}
-                                A country that an address holds, or one of whose states an address
-                                holds, is not removed: the server refuses, and names the first place
-                                that holds it.
-                              </p>
+                              {count === null ? (
+                                <p role="status">
+                                  {states.error
+                                    ? "How many states it has could not be read, so it is not removed from here. Close this, and load the page again."
+                                    : "Reading its states…"}
+                                </p>
+                              ) : (
+                                <p>
+                                  {count === 0
+                                    ? "It has no states."
+                                    : count === 1
+                                      ? "Its one state is removed with it, in the same change."
+                                      : `Its ${plural(count, "state")} are removed with it, in the same change.`}{" "}
+                                  A country that an address holds, or one of whose states an address
+                                  holds, is not removed: the server refuses, and names the first
+                                  place that holds it.
+                                </p>
+                              )}
                             </ConfirmButton>
                           )}
                         </td>

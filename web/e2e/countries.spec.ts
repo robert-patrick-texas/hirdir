@@ -10,9 +10,9 @@
 //   none, and follows the country as it is changed. A state typed before its country had
 //   states listed is not in the list: it is listed among the addresses not in the lists,
 //   with a link to its place, whose form shows it as typed, marked so, until one is
-//   chosen. A country an address holds is not removed; once none does, it is removed with
-//   its states. A View-only person and an Inventory person read the lists and change
-//   nothing of them.
+//   chosen. A country is not removed before the question has said how many states go with
+//   it, nor while an address holds it; once none does, it is removed with its states. A
+//   View-only person and an Inventory person read the lists and change nothing of them.
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and accounts
 // of its own for the other roles; its mark is in every name it gives a record. Rule 5: it
@@ -394,6 +394,42 @@ test("a blank country is the United States, sent beside an address and not alone
   await again.getByLabel("Country", { exact: true }).selectOption({ label: "United States" });
   await expect(chosen(follows)).toHaveText("Texas");
   await expect(again.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expectClean(page, seen);
+});
+
+test("the question before a country is removed waits for its states, which go with it", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(120_000);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+
+  // The states come late, after the list of countries and the press of Remove.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/states", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openList(page, "Countries");
+  const row = countryRow(page, code);
+  await expect(row.getByRole("link", { name: `The states of ${land}`, exact: true })).toBeVisible();
+  await row.getByRole("button", { name: `Remove ${land}` }).click();
+  const dialog = page.getByRole("dialog");
+  const remove = dialog.getByRole("button", { name: "Remove country" });
+  await expect(dialog.getByRole("status")).toHaveText("Reading its states…");
+  await expect(dialog).not.toContainText("It has no states");
+  await expect(remove).toBeDisabled();
+
+  // Once they have come the question says what goes with the country, and may be answered.
+  release();
+  await expect(dialog).toContainText("Its one state is removed with it, in the same change.");
+  await expect(remove).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(row.getByRole("link", { name: `The states of ${land}: 1 state` })).toBeVisible();
   await expectClean(page, seen);
 });
 
