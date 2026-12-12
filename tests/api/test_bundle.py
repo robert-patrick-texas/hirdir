@@ -3,7 +3,7 @@
 Every bundle asked for here is held to the contract by the contract's own checker."""
 
 from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -161,11 +161,25 @@ def test_a_code_is_one_line_with_no_control_character(
     ).json()
     assert preview["rows"][0]["outcome"] == "rejected"
     # One that was taken before is left out and named, and spoils no bundle.
-    share.set(Site, site["hid"], code=f"a{mark}b")
+    share.set(Site, site["hid"], code=f"a{mark}b", code_key=f"a{mark}b")
     assert share.bundle()["sites"] == []
     assert share.left_out() == [
         ("sites", "S2", "its code holds a line break or a control character")
     ]
+    # It is kept by a change that gives it again, and by its own file, and no other is taken.
+    now = make.get(f"/sites/{site['hid']}")
+    body = {"row_version": now["row_version"], "code": f"a{mark}b", "notes": "x"}
+    now = make.patch(f"/sites/{site['hid']}", body)
+    export = {"entity": "sites", "format": "csv", "whole": True}
+    again = client.post(
+        f"{API}/imports/preview",
+        params={"entity": "sites"},
+        content=client.post(f"{API}/exports", json=export, headers=inventory).content,
+        headers={**inventory, "Content-Type": "text/csv"},
+    ).json()
+    assert [row["outcome"] for row in again["rows"]] == ["unchanged"]
+    body = {"row_version": now["row_version"], "code": f"c{mark}d"}
+    assert errors(make.patch(f"/sites/{site['hid']}", body, 422)) == {"code": said}
 
 
 def test_a_draft_place_is_sent_as_one_where_a_device_is_at_it(share: Sharing, make: Maker) -> None:
@@ -999,6 +1013,9 @@ def test_a_switch_that_was_replaced_and_joins_a_stack_ended_as_it_did_last(
     found = ends(share.bundle())
     assert found[still["hid"]] == ("replaced", new["hid"])
     assert found[back["hid"]] == ("merged", stack["hid"])
+    # With what came gone, the stack is all there is of it.
+    make.post(f"/items/{new['hid']}/retire", {"row_version": share.version(new)}, 200)
+    assert ends(share.bundle())[still["hid"]] == ("merged", stack["hid"])
 
 
 def test_two_items_that_took_each_others_place_end_the_line(share: Sharing, make: Maker) -> None:
@@ -1029,20 +1046,24 @@ def test_a_replacement_entered_after_the_fact_is_read_by_its_day(
     share: Sharing, make: Maker
 ) -> None:
     """In Prod since June, a switch is in service whatever is entered today of January; and
-    one that was in Prod before the day was replaced on it."""
+    one that was in Prod before the day was replaced on it. The moment an item was entered
+    in its state is none at which it went into service."""
     since, before = make.item(name="since", **PROD), make.item(name="before", **PROD)
     share.set(Item, since["hid"], state_changed_at=datetime(2026, 6, 1, 12, tzinfo=UTC))
     share.set(Item, before["hid"], state_changed_at=datetime(2025, 6, 1, 12, tzinfo=UTC))
-    # One that is entered today with its state says nothing of when it got it.
-    today = make.item(name="today", **PROD)
+    today, entered = make.item(name="today", **PROD), make.item(name="entered", **PROD)
+    june = datetime(2026, 6, 1, 12, tzinfo=UTC)
+    stamps = {"state_changed_at": june, "created_at": june + timedelta(seconds=2)}
+    share.set(Item, entered["hid"], **stamps)
     new = {
         one["hid"]: share.replace(one, on="2026-01-10", name=f"new {one['name']}", **PROD)
-        for one in (since, before, today)
+        for one in (since, before, today, entered)
     }
     found = share.bundle()
-    assert set(by_name(found["devices"])) == {"since", "new since", "new before", "new today"}
+    names = {"since", "new since", "new before", "new today", "new entered"}
+    assert set(by_name(found["devices"])) == names
     assert ends(found) == {
-        one["hid"]: ("replaced", new[one["hid"]]["hid"]) for one in (before, today)
+        one["hid"]: ("replaced", new[one["hid"]]["hid"]) for one in (before, today, entered)
     }
 
 
@@ -1091,6 +1112,65 @@ def test_nothing_is_replaced_by_what_is_not_there_yet(share: Sharing, make: Make
     found = share.bundle()
     assert ends(found) == {old["hid"]: ("replaced", bought["hid"])}
     assert found["devices"][0]["replaces"] == [old["hid"]]
+
+
+@pytest.mark.parametrize(
+    "then", ["stack", "cluster", "emptied", "retired", "released", "installed", "registered"]
+)
+def test_what_was_replaced_stays_so_whatever_becomes_of_what_came(
+    share: Sharing, make: Maker, then: str
+) -> None:
+    """A switch on its way out is no device again for its replacement having joined a
+    stack, or having left in its turn. A part has no state of its own in a file, so what
+    it was entered in is not looked at; and what was registered was a device for that."""
+    old = make.item(name="old", **PROD)
+    bought = then in ("installed", "registered")
+    new = share.replace(old, name="new", **({"lifecycle_state": "Purchased"} if bought else PROD))
+    share.move(old, "Pending-Removal", disposition="Excess")
+    if then in ("stack", "cluster"):
+        managed: dict[str, Any] = {"managed_as": "one"} if then == "cluster" else {}
+        make.group("group", then, [(new, "member")], **managed)
+    elif then in ("retired", "emptied"):
+        if then == "emptied":
+            share.make_stack(new, "stack-1")
+        make.post(f"/items/{new['hid']}/retire", {"row_version": share.version(new)}, 200)
+    elif then == "registered":
+        share.register(share.system(), new, "v-1", status="removed")
+    elif then == "released":
+        share.move(new, "Pending-Removal", disposition="Excess")
+        share.move(new, "Released")
+    else:
+        chassis = make.item(name="chassis")
+        body = {"row_version": share.version(new), "parent_item_hid": chassis["hid"]}
+        make.patch(f"/items/{new['hid']}", body)
+    found = share.bundle()
+    assert old["hid"] not in {one["id"] for one in found["devices"]}
+    assert ends(found)[old["hid"]] == ("replaced", new["hid"])
+
+
+def test_what_is_still_in_service_is_the_device_once_what_came_has_left(
+    share: Sharing, make: Maker
+) -> None:
+    """Nobody moved it, and it is expected online: with its replacement retired, it is all
+    there is. While that is a unit of a stack, the place is taken."""
+    stays, taken, waits = (make.item(name=name, **PROD) for name in ("stays", "taken", "waits"))
+    gone, unit = share.replace(stays, name="gone"), share.replace(taken, name="unit")
+    never = share.replace(waits, name="never came", lifecycle_state="Purchased")
+    share.move(waits, "Pending-Removal", disposition="Excess")
+    make.stack("stack-1", [unit])
+    for one in (gone, never):
+        make.post(f"/items/{one['hid']}/retire", {"row_version": share.version(one)}, 200)
+    found = share.bundle()
+    assert set(by_name(found["devices"])) == {"stays", "stack-1", "waits"}
+    assert ends(found)[taken["hid"]] == ("replaced", unit["hid"])
+    # So it is at the end of a line, of which the one between was taken out of service.
+    between = share.replace(stays, name="between", **PROD)
+    last = share.replace(between, name="last")
+    share.move(between, "Pending-Removal", disposition="Excess")
+    make.post(f"/items/{last['hid']}/retire", {"row_version": share.version(last)}, 200)
+    found = share.bundle()
+    assert set(by_name(found["devices"])) == {"stays", "stack-1", "waits"}
+    assert ends(found)[between["hid"]] == ("replaced", last["hid"])
 
 
 def test_what_was_bought_and_replaced_before_it_came_is_passed_over(
@@ -1197,6 +1277,22 @@ def test_a_stack_takes_the_place_of_the_switch_it_was_made_of(share: Sharing, ma
         found = share.bundle(audience)
         assert ends(found)[switch["hid"]] == ("replaced", stack["hid"])
         assert found["devices"][0]["replaces"] == [switch["hid"], before["hid"]]
+
+
+def test_a_switch_that_left_the_stack_made_of_it_for_another_is_merged_into_that(
+    share: Sharing, make: Maker
+) -> None:
+    switch = make.item(name="sw-1")
+    first = share.make_stack(switch, "first")
+    make.add(first, [{"item_hid": make.item(name="sw-2")["hid"]}])
+    second = make.stack("second", [make.item(name="master")])
+    member = make.members(first)[0]
+    make.patch(
+        f"/device-groups/{first['hid']}/members/{member['hid']}",
+        {"row_version": member["row_version"], "left_on": member["joined_on"]},
+    )
+    make.add(second, [{"item_hid": switch["hid"]}])
+    assert ends(share.bundle())[switch["hid"]] == ("merged", second["hid"])
 
 
 def test_a_switch_that_joined_a_stack_is_merged_into_it(share: Sharing, make: Maker) -> None:

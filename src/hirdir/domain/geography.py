@@ -625,10 +625,13 @@ def breaks_a_line(text: str) -> bool:
     return any(unicodedata.category(one) in ("Cc", "Zl", "Zp") for one in text)
 
 
-def _code(fields: dict[str, Any], values: dict[str, Any]) -> None:
+def _code(fields: dict[str, Any], values: dict[str, Any], record: Any | None) -> None:
+    """Check a code. One that the place holds from before is kept by a change that gives
+    it again, as its own file does."""
     if "code" in fields:
         code = records.clean(fields["code"])
-        if code and breaks_a_line(code):
+        held = record.code if record is not None else None
+        if code and code != held and breaks_a_line(code):
             raise Invalid(
                 "the code is not acceptable",
                 {"code": "one line, with no line break, tab or other control character"},
@@ -881,7 +884,7 @@ def _checked_region(db: Session, fields: dict[str, Any], region: Region | None) 
     # Checked against the regions and sites beside it, so nobody else may be changing them.
     dialect.hold_other_writers(db)
     _name(fields, values)
-    _code(fields, values)
+    _code(fields, values, region)
     _texts(fields, values, (*SHIPPING, "notes"))
     _addresses(db, fields, values, region, (countries.SHIPPING,))
     _operator(db, fields, values, region)
@@ -924,7 +927,7 @@ def _checked_site(db: Session, fields: dict[str, Any], site: Site | None) -> dic
     values: dict[str, Any] = {}
     dialect.hold_other_writers(db)
     _name(fields, values)
-    _code(fields, values)
+    _code(fields, values, site)
     _texts(fields, values, (*ADDRESS_FIELDS, *SHIPPING, "notes"))
     _addresses(db, fields, values, site, (countries.STREET, countries.SHIPPING))
     _same_as_address(fields, values, site)
@@ -976,7 +979,7 @@ def _checked_location(
     values: dict[str, Any] = {}
     dialect.hold_other_writers(db)
     _name(fields, values)
-    _code(fields, values)
+    _code(fields, values, location)
     _texts(fields, values, (*ADDRESS_FIELDS, *SHIPPING, "notes"))
     _addresses(db, fields, values, location, (countries.STREET, countries.SHIPPING))
     _same_as_address(fields, values, location)

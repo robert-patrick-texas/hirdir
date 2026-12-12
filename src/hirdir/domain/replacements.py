@@ -161,6 +161,33 @@ def _take_over(db: Session, context: AuditContext, old: Item, new: Item, day: da
             )
 
 
+def what_stays(db: Session, old: Item) -> str:
+    """Return, in words, what an item has that a replacement of it would hand on: the
+    groups it is in, its circuits, what runs on it and the registrations that follow the
+    node. Nothing where it has none."""
+
+    def few(names: list[str]) -> str:
+        more = f" and {len(names) - 3} more" if len(names) > 3 else ""
+        return ", ".join(names[:3]) + more
+
+    its_groups = [group.name for _, group in groups.memberships_of(db, [old.hid])[old.hid]]
+    connected = circuit_records.connections_of(db, "item_hid", [old.hid])[old.hid]
+    its_circuits = [circuit.name for _, circuit in connected if circuit.record_status != "retired"]
+    running = [items.shown_name(one) for one in hosting.hosting(db, Item.host_item_hid, old.hid)]
+    known_to = [system.name for _, system in handover.following(db, old.hid)]
+    parts = [
+        f"{where} {few(names)}"
+        for where, names in (
+            ("in", its_groups),
+            ("on the circuit" if len(its_circuits) == 1 else "on the circuits", its_circuits),
+            ("the host of", running),
+            ("registered with", known_to),
+        )
+        if names
+    ]
+    return " and ".join([", ".join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)
+
+
 def _hand_over_hosted(
     db: Session, context: AuditContext, old: Item, new: Item, replacement_hid: str, day: date
 ) -> None:
