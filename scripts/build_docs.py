@@ -255,6 +255,9 @@ def ignored(root: Path, paths: list[PurePosixPath]) -> set[PurePosixPath]:
         input="".join(f"{path}\0" for path in paths).encode(),
         capture_output=True,
         check=False,
+        # A work tree inside another one is asked itself: where its own .git cannot be
+        # read, git would look above it and answer for the other.
+        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(root.resolve().parent)},
     )
     # 0: some of the paths are ignored. 1: none is. Anything else: git could not say.
     if done.returncode not in (0, 1):

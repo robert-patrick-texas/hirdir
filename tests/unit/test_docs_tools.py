@@ -602,11 +602,16 @@ def test_a_page_that_shows_a_picture_git_ignores_fails_the_build(
 def test_a_work_tree_that_git_cannot_be_asked_about_is_not_built(
     docs: ModuleType, work_tree: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Without an answer every local file would be published, so there is no build."""
+    """Without an answer every local file would be published, so there is no build: nor
+    where another work tree is around this one, which git would ask in its place."""
     monkeypatch.setattr(docs.shutil, "which", lambda name: None)
     with pytest.raises(SystemExit, match="git is not installed"):
         docs.discover(work_tree)
     monkeypatch.undo()
+    git = shutil.which("git")
+    subprocess.run(  # noqa: S603 a fixed git command in a temporary directory
+        [str(git), "-C", str(work_tree.parent), "init", "--quiet"], check=True, capture_output=True
+    )
     (work_tree / ".git" / "HEAD").write_text("nothing git can read\n", encoding="utf-8")
     with pytest.raises(SystemExit, match="git check-ignore failed"):
         docs.discover(work_tree)
