@@ -1879,7 +1879,7 @@ its side, its role and its contact. For items, the order on the data model page.
 | The operator | `operator` on an item, a device group, a region, a site and a location names an operator by its label, and `!clear` returns the record to the operator it has from above. A row that names the operator an item has anyway, from the item above it, its group or its place, leaves it inheriting. The person behind a label is in the file of `operators`, in `contact`: an email address, or a name that one contact alone has, and `!clear` leaves the label open. An import does not retire an operator |
 | An external owner | An item or a group that a row gives to an owner outside the team is marked as an exception by that alone. The reason is the owner's, in `exception_reason` of the file of owners; `owner_exception` and `owner_exception_reason` of an item are written by an export and passed over by an import |
 | Groups | A group is loaded before its members. The groups of one file are worked a group before the groups within it, wherever they stand. A row of members with the role `master` marks the master that is intended, and takes the mark from the member that had it. `observed_master`, true on the row of one member, records on the stack that this member is seen to be master, with `master_observed_at` or else the moment of the change. One file names one intended master and one observed master of a stack at most: a second row that names one is rejected. A row that adds a member to a stack may give `drop_identity` true, and a row that adds a member `disposition` and `expected_online`, which mean what they mean on `POST /device-groups/{hid}/members`; the preview notes on each such row what is cleared and what is removed. A row of a membership that is there already is not given them again, and its notes say so (P-217). A row that adds a member to a stack with no `position` takes the lowest free one, and the rows of a file that give a stack's members their positions are worked before those that give none (P-219) |
-| Observation | `observed_status` is `online`, `degraded`, `unreachable` or `present`, and `observed_at` the moment it was seen: left out, the moment of the change, and with no zone named, in the application's time zone. A row that states a status as it is, with no moment, changes nothing, where a person who does so on a page or by a bulk edit has looked again and sets the moment to now. `!clear` in `observed_status` clears both, and a moment is not cleared by itself. What a preview tells of a row leaves out a moment that the clock will set, since the apply is made later. A site that reads the status of its devices from another tool, or walks its store room, loads the result as a file of `hostname`, `observed_status` and `observed_at` |
+| Observation | `observed_status` is `online`, `degraded`, `unreachable` or `present`, and `observed_at` the moment it was seen: left out, the moment of the change, and with no zone named, in the application's time zone. A row that states a status as it is, with no moment, changes nothing, where a person who does so on a page or by a bulk edit has looked again and sets the moment to now. `!clear` in `observed_status` clears both, and a moment is not cleared by itself. In a file read from a system a later moment alone moves with no event (P-350): see [What a tool reports](#what-a-tool-reports). What a preview tells of a row leaves out a moment that the clock will set, since the apply is made later. A site that reads the status of its devices from another tool, or walks its store room, loads the result as a file of `hostname`, `observed_status` and `observed_at` |
 | Missing references | A vendor or catalog entry that does not exist is created and marked `unreviewed`. Any other missing reference rejects the row. A catalog entry that a file's own later row describes is created by that row, and is then as reviewed as the row says. In the mode `update` a file adds nothing to the catalog: a vendor or a model that is not known rejects the row (P-334) |
 | Blank cells | Leave the stored value alone. In JSON, so does a field that is left out, or one that is empty text |
 | Clearing | The literal `!clear` in a cell, or `null` in JSON, clears the value so that it inherits again. In JSON an empty list clears a list. `'!clear` is the text `!clear`, which is how an export writes a value that is that text (see Export) |
@@ -2161,7 +2161,7 @@ page says the rules, and this says how a file carries them.
   still confirms each registration. Such a confirmation moves `confirmed_at` alone: it
   writes no event of the registration and leaves its `row_version` and `updated_at` as
   they are, so that a page that read it is not refused as stale for it; the `apply`
-  event of the job names the system in `system` and counts them in `confirmed`. A
+  event of the job names the system in `system` and counts such rows in `confirmed`. A
   registration that is made, or whose status or identifier changes, has its own
   `update` or `create`, which holds `confirmed_at` too. A
   registration that is `removed` refuses no row and stays `removed` (P-349): the row
@@ -2183,7 +2183,9 @@ page says the rules, and this says how a file carries them.
   `not_reported` is 0, and the job says why in `not_reported_held`: `rejected`, a row the
   preview rejected or the apply refused; `skipped`, rejected rows left out by
   `skip_rejected`; `stale`, a row left out because its record changed since the preview;
-  `null` where nothing holds it. The command line says the same after a preview and after
+  `none_found`, no row finds a record that is there, so that a report sent under the
+  wrong system's name marks nothing (P-350); `null` where nothing holds it. Rows that are
+  `unmatched` hold nothing back while one row at least finds its record. The command line says the same after a preview and after
   an apply, one with stale rows among them. An apply that stops and is resumed marks once, at its end. The
   preview counts in `not_reported` how many the apply would mark, none where a row is
   rejected, and names the first ten in `not_reported_first`, each `{hid, label}`, on the
@@ -2198,6 +2200,17 @@ page says the rules, and this says how a file carries them.
   not name, and the next whole file of the system makes each `registered` again, each
   change by an event of its own. The preview's `not_reported` and
   `not_reported_first` are there to be read before the file is applied.
+- **Only the time** (P-350). Where a row finds everything as it was and gives a later
+  moment, `observed_at`, `master_observed_at`, or that of the hardware or the members
+  seen (P-336), the moment moves and nothing else does: no event,
+  no new `row_version`, no new `updated_at`, and the row is `unchanged`. A page that is
+  open on the record is then not refused as stale, and a report of each hour writes one
+  event, the import's, whose `confirmed` counts such rows too. What is seen otherwise,
+  another status or another master, is an `update` with its event, as any change. What was
+  seen before the moment on record is passed over, the moment and the status alike, and
+  the rest of the row stands; where it says something else than the record does, the row
+  has a note. A file that names no `system`, a bulk edit and a person's own change set a
+  moment as before.
 - **A stack's master.** A row of the device groups file may give `observed_master`, the
   member that is seen to be master, named by its HID, its serial number, its asset tag or
   its name, with `master_observed_at`; `!clear` clears both. An item that is no current

@@ -878,11 +878,17 @@ def create_item(db: Session, context: AuditContext, fields: dict[str, Any]) -> I
 
 
 def update_item(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    reported: bool = False,
 ) -> Item:
     """Change an item. A value overrides, and None returns a field to blank or inheriting.
 
-    The lifecycle state is not changed here: see `transition`.
+    The lifecycle state is not changed here: see `transition`. `reported` says that an
+    external system reports it, as `records.apply` takes it.
     """
     item = get_item(db, hid)
     has_tags = "tags" in fields
@@ -904,7 +910,9 @@ def update_item(
     # An item brought back says what it is known by on a network again (P-310).
     back = addresses.standing_still(db, item, values, "item_hid")
     on_line = item.purchase_line_hid
-    records.apply(db, context, RECORD_TYPE, item, row_version, values, tag_change + back)
+    records.apply(
+        db, context, RECORD_TYPE, item, row_version, values, tag_change + back, reported=reported
+    )
     if item.purchase_line_hid != on_line:
         _settle_line(db, context, item.purchase_line_hid)
     return item

@@ -874,6 +874,16 @@ class Reported(Entity):
             if stays is not None:
                 run.notes.append(stays)
 
+    @staticmethod
+    def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
+        """Return what a row gives its record, in a file read from a system without what
+        was seen before what is on record, which the row's notes say (P-350)."""
+        if run.system_hid is None:
+            return given
+        left, notes = health.without_older(given, record, settings.time_zone(run.db))
+        run.notes.extend(notes)
+        return left
+
     def _with_registrations(
         self, run: Run, found: Sequence[Any], rows: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
@@ -2859,7 +2869,14 @@ class Items(Reported):
             for name in ("disposition", "expected_online"):
                 if name in standing and standing[name] != getattr(record, name):
                     given[name] = standing[name]
-        items.update_item(db, context, record.hid, record.row_version, given)
+        items.update_item(
+            db,
+            context,
+            record.hid,
+            record.row_version,
+            self._newest(run, record, given),
+            reported=run.system_hid is not None,
+        )
         if moving or clearing:
             # A change of state is a transition, so that it records who, when and why.
             # To no state, a minor item has the standing of the item above it again.
@@ -4799,7 +4816,14 @@ class DeviceGroups(Reported):
         if record is None:
             record = groups.create_group(run.db, run.context, _new(given))
         else:
-            groups.update_group(run.db, run.context, record.hid, record.row_version, given)
+            groups.update_group(
+                run.db,
+                run.context,
+                record.hid,
+                record.row_version,
+                self._newest(run, record, given),
+                reported=run.system_hid is not None,
+            )
         _management(run, "group_hid", record.hid, values)
         self._registered(run, record, values)
         return record

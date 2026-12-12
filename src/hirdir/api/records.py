@@ -4837,13 +4837,15 @@ class ImportJobOut(Model):
     not_reported: int = Field(
         description="How many items, or device groups, that marks: as the preview found, and "
         "once applied, how many it marked. None is marked where a row was rejected, left out "
-        "or stale."
+        "or stale, or no row found a record."
     )
-    not_reported_held: Literal["rejected", "skipped", "stale"] | None = Field(
+    not_reported_held: Literal["rejected", "skipped", "stale", "none_found"] | None = Field(
         description="Of a `complete` import: why it marks, or marked, nothing. `rejected` "
         "where a row is rejected, at the preview or when it was applied; `skipped` where "
         "rejected rows were left out by skip_rejected; `stale` where a row was left out "
-        "because its record changed since the preview. Null where nothing holds it."
+        "because its record changed since the preview; `none_found` where no row finds a "
+        "record, as of a file sent under another system's name (P-350). Null where nothing "
+        "holds it."
     )
     not_reported_first: list[RecordLabel] = Field(
         description="Of a `complete` import that is not applied yet: the first ten records of "

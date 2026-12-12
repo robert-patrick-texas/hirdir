@@ -783,9 +783,15 @@ def _within_members() -> Generator[None]:
 
 
 def update_group(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    reported: bool = False,
 ) -> DeviceGroup:
-    """Change a device group."""
+    """Change a device group. `reported` says that an external system reports it, as
+    `records.apply` takes it."""
     dialect.hold_other_writers(db)
     group = get_group(db, hid)
     has_tags = "tags" in fields
@@ -794,7 +800,9 @@ def update_group(
     tag_change = tags.set_labels(db, RECORD_TYPE, hid, labels) if has_tags else []
     # A group brought back says what it is known by on a network again (P-310).
     back = addresses.standing_still(db, group, values, "group_hid")
-    records.apply(db, context, RECORD_TYPE, group, row_version, values, tag_change + back)
+    records.apply(
+        db, context, RECORD_TYPE, group, row_version, values, tag_change + back, reported=reported
+    )
     return group
 
 

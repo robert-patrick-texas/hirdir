@@ -1358,6 +1358,14 @@ and the event of the import's apply names the system and says how many it confir
 so. A registration has an event of its own where something else of it changes: it is
 made, its status changes, or its identifier, and that event holds `confirmed_at` too.
 
+What the report says was seen is taken with its moment (P-350). Where nothing but the
+moment has moved, `observed_at`, `master_observed_at`, or that of the hardware or the
+members seen (P-336), the moment alone is moved, as `confirmed_at` is: no event, no new `row_version`, and the import's event counts the row.
+Another status or another master seen is audited as any change. What was seen before the
+moment on record is passed over, so that an older report never takes the place of a newer
+one; the row has a note where it says something else than the record. A person's own
+change, and a file that names no system, set a moment as they say.
+
 With `complete`, the file is everything that system reports. Once it has been applied
 whole, with no row rejected, left out or stale, every item whose registration with
 the system is `registered` and which no row of the file named is given the status
@@ -1365,7 +1373,8 @@ the system is `registered` and which no row of the file named is given the statu
 item changes: it is not retired, not moved and not unregistered, and is marked for
 review, `not_reported`, until a person has looked. The next file that names it makes
 it `registered` again. A file with a row that was not applied marks nothing, and
-says so. The preview says how many would be marked, and names the first of them.
+says so. So does one in which no row finds a record that is there: it may be another
+system's, and would mark the whole list (P-350). The preview says how many would be marked, and names the first of them.
 `pending` and `removed` registrations are left as they are. Each file marks its own
 kind alone: a file of items marks no device group, and a file of device groups no item.
 Which things a tool sends is the tool's to decide: short-lived containers are left out by what
@@ -2153,7 +2162,8 @@ moment that names its zone, or ends in `Z`, is that moment. One more than a day 
 refused: nothing is seen in the future. A person who states again what is observed, as it is, has looked again,
 and the moment is now: a second walk round the store room is on record. A file that
 states it again, with no moment, changes nothing, so that the same file loaded twice
-changes nothing. Minor items inherit neither the
+changes nothing. A file that a tool reports moves the moment alone with no event: see
+"What a tool reports" under `external_systems`. Minor items inherit neither the
 condition nor what is observed: each is a fact about one piece of hardware.
 
 **Health** is worked out from those three when a record is read, and is stored

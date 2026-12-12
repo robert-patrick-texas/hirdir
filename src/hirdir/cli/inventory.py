@@ -971,6 +971,7 @@ HELD_WORDS = {
     "skipped": "rejected rows were left out, and a file with a row not applied marks nothing",
     "stale": "a row changed since the preview and was left out, and a file with a row not "
     "applied marks nothing",
+    "none_found": "no row finds a record here, as where a file is another system's",
 }
 
 

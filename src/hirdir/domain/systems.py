@@ -9,9 +9,8 @@ that is registered as one device is registered as the stack, and not as its memb
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import case, or_, select, update
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import set_committed_value
 
 from hirdir import clock, ids
 from hirdir.db import dialect
@@ -450,10 +449,7 @@ def confirm(db: Session, registration: Registration, at: Any) -> None:
     """Move when the other system last agreed, and nothing else: no version, no moment
     of change and no event (P-248). It is how a file of the system that names the
     registration as it is says so; what changes otherwise is audited as any change."""
-    db.execute(
-        update(Registration).where(Registration.hid == registration.hid).values(confirmed_at=at)
-    )
-    set_committed_value(registration, "confirmed_at", at)
+    records.move_quietly(db, registration, {"confirmed_at": at})
 
 
 def holder_name(holder: Item | DeviceGroup) -> str:

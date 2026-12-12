@@ -273,6 +273,34 @@ def test_an_unmatched_row_holds_back_neither_the_apply_nor_what_complete_marks(
     assert _registration(make, system, there)["status"] == "registered"
 
 
+@pytest.mark.parametrize("mode", ["update", "upsert"])
+def test_a_complete_file_in_which_no_row_finds_a_record_marks_nothing_and_says_why(
+    run: Any, make: Maker, files: Files, tmp_path: Path, mode: str
+) -> None:
+    system = _system(make)
+    item = make.item(hostname="site2-sw-01")
+    _register(make, system, item, "node-1")
+    # A report sent under the wrong system's name knows nothing of what is registered.
+    text = lines("external_id,hostname", "other-1,site9-sw-01", "other-2,site9-sw-02")
+
+    preview = files.preview("items", text, mode=mode, system=SYSTEM, complete="true")
+
+    job = preview["job"]
+    assert (job["not_reported"], job["not_reported_held"]) == (0, "none_found")
+    assert preview["not_reported_first"] == []
+    report = tmp_path / "report.csv"
+    report.write_text(text)
+    said = run(
+        "import", str(report), "--entity", "items", "--mode", mode, "--system", SYSTEM,
+        "--complete",
+    )  # fmt: skip
+    assert f"it marks nothing as not reported by {SYSTEM}: no row finds a record" in said.stderr
+    applied = files.apply(preview)
+    assert applied["status"] == "applied"
+    assert (applied["not_reported"], applied["not_reported_held"]) == (0, "none_found")
+    assert _registration(make, system, item)["status"] == "registered"
+
+
 def test_a_row_that_finds_its_record_registers_it(make: Maker, files: Files) -> None:
     system = _system(make)
     item = make.item(hostname="site2-sw-01")
