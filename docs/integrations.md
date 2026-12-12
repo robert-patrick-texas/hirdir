@@ -309,6 +309,10 @@ to that file first, marked as proposed. `Et` for `Ethernet` and the long form
 `HundredGigabitEthernet` are two that wait there. A project uses a proposed form only
 after it is checked against the names that real devices give.
 
+hirdir compares `circuit_devices.interface` by this rule. Its copy of the file is
+`src/hirdir/domain/interface_names.json`, word for word, and the proposed forms are left
+out by name in `src/hirdir/domain/interfaces.py` (P-351).
+
 ## What is seen, and what is not known
 
 From vakr's report to hirdir's `observed_status`:
