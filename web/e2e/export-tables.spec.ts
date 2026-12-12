@@ -75,6 +75,8 @@ const TABLES: ReadonlyArray<readonly [string, string]> = [
   ["Cost lines of circuits", "circuit-costs"],
   ["Contacts of circuits", "circuit-contacts"],
   ["Devices of circuits", "circuit-devices"],
+  // 0.9.20: the IDs of records in external systems, of any of eight kinds (P-341).
+  ["IDs in external systems", "external-ids"],
 ];
 
 // The header rows of the files, as their imports read them (examples/ holds the same).
@@ -84,7 +86,7 @@ const HEADERS = {
   regions:
     "hid,name,parent,code,ship_address1,ship_address2,ship_city,ship_state,ship_postal_code,ship_country,ship_instructions,operator,support_weight,links,notes,record_status,tags",
   sites:
-    "hid,name,region,code,address1,address2,city,state,postal_code,country,ship_address1,ship_address2,ship_city,ship_state,ship_postal_code,ship_country,ship_instructions,ship_same_as_address,operator,latitude,longitude,support_weight,links,notes,record_status,tags",
+    "hid,name,region,code,address1,address2,city,state,postal_code,country,ship_address1,ship_address2,ship_city,ship_state,ship_postal_code,ship_country,ship_instructions,ship_same_as_address,operator,latitude,longitude,time_zone,support_weight,links,notes,record_status,tags",
   locations:
     "hid,name,site,parent,code,kind,address1,address2,city,state,postal_code,country,ship_address1,ship_address2,ship_city,ship_state,ship_postal_code,ship_country,ship_instructions,ship_same_as_address,operator,latitude,longitude,support_weight,links,notes,record_status,tags",
 };
