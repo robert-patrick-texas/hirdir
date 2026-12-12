@@ -669,6 +669,10 @@ def test_a_system_and_a_status_in_one_and_are_about_one_registration(
     both = with_watch + "registration.system:eq:Config Vault"
     assert found(both) == ["sw-2"]
     assert found(both + " registration.status:in:pending,registered") == ["sw-2"]
+    # The list is sorted by the first status of each that has not ended: the second is
+    # pending with one and registered with the other, and the last two have none.
+    by_status = make.get(f"/{kind}", sort="-registration.status,name")["items"]
+    assert [row["name"] for row in by_status][:2] == ["sw-1", "sw-2"]
     assert found(both + " registration.status:eq:pending") == []
     # Two that each ask for none ask it of every registration, as each does by itself.
     neither = "registration.system:ne:Config Vault registration.status:ne:removed"

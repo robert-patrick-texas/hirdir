@@ -70,6 +70,8 @@ SKIP_DIRS = {
     "playwright-report",
     "blob-report",
 }
+# The copy of the format the projects share, which is another repository's (P-346).
+SKIP_PATHS = {"contract/netops"}
 
 # Navigation order and labels (None: the page's first heading). Pages not listed here sit
 # after the leading group, alphabetically. Release notes follow under their own heading,
@@ -272,7 +274,13 @@ def discover(root: Path) -> list[PurePosixPath]:
     """
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d not in SKIP_DIRS)
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if not d.startswith(".")
+            and d not in SKIP_DIRS
+            and Path(dirpath, d).relative_to(root).as_posix() not in SKIP_PATHS
+        )
         found += [
             PurePosixPath(Path(dirpath, name).relative_to(root).as_posix())
             for name in filenames

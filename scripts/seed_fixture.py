@@ -53,6 +53,10 @@ for a few, and a few dozen groups; a support weight on some regions, sites and r
 and a few models that came in without their weight. The six weights of the settings
 are left at their defaults: the timing sets them in runs of its own, as the fixture's
 Admin, an account made beside the one that reads.
+
+And what 0.9.20 added: a monitoring system, with 1,500 of the devices of the network
+registered with it, each stack and cluster and then what stands alone, the devices that a
+circuit lands on first, so that a bundle written for it (P-346) is timed.
 """
 
 import argparse
@@ -95,12 +99,14 @@ from hirdir.db.models import (
     ContractCoverage,
     DeviceGroup,
     DeviceGroupMember,
+    ExternalSystem,
     Item,
     LifecycleRule,
     Location,
     PurchaseLine,
     PurchaseRequest,
     Region,
+    Registration,
     Site,
     TagLink,
     VendorContact,
@@ -120,11 +126,13 @@ from hirdir.domain import (
     groups,
     items,
     lifecycle,
+    nodes,
     operators,
     owners,
     purchases,
     records,
     settings,
+    systems,
     tags,
 )
 from hirdir.ids import new_hid
@@ -140,6 +148,9 @@ IMPORTED = replace(SEED, via="import")
 DOMAIN = "example.net"
 MAIL = "example.com"
 ITEMS = 50_000
+# One device in so many items is registered with the fixture's monitoring system: 1,500.
+WATCHED = 3 / 100
+SYSTEM = "watch.example"
 LEAST = 200
 # The accounts the timing signs in with, made in the fixture's database and nowhere
 # else: one that reads, and an Admin that sets the weights of the settings for the runs
@@ -2102,6 +2113,34 @@ def write_coverage(writer: Writer, dice: Dice, made: Made, planned: list[Planned
 # --- the folder --------------------------------------------------------------------------
 
 
+def register(db: Session, wanted: int) -> None:
+    """Make a monitoring system and register devices with it, as many as are wanted."""
+    system = ExternalSystem(
+        name=SYSTEM,
+        name_key=records.key(SYSTEM),
+        short_name="watch",
+        kind="monitoring",
+        integration="registered",
+        shows_on=["items", "device_groups"],
+    )
+    records.created(db, SEED, systems.RECORD_TYPE, system, systems.FIELDS)
+    found = nodes.counted(db, nodes.layout(db))
+    phones = select(CatalogEntry.hid).where(CatalogEntry.type == "phone")
+    landed = select(CircuitDevice.item_hid).where(CircuitDevice.item_hid.is_not(None))
+    alone = db.scalars(
+        select(Item.hid)
+        .where(Item.catalog_entry_hid.not_in(phones))
+        .order_by(Item.hid.in_(landed).desc(), Item.hid)
+    )
+    its_groups = [{"group_hid": hid} for hid in sorted(found.groups)]
+    its_items = [{"item_hid": hid} for hid in alone if hid in found.items]
+    for number, whose in enumerate([*its_groups, *its_items][:wanted], start=1):
+        registration = Registration(system_hid=system.hid, external_id=f"node-{number}", **whose)
+        records.created(
+            db, SEED, systems.REGISTRATION_TYPE, registration, systems.REGISTRATION_FIELDS
+        )
+
+
 def prepare(folder: Path) -> Config:
     """Return the configuration of a fixture folder, emptied and ready to fill.
 
@@ -2194,6 +2233,7 @@ def counts(db: Session) -> dict[str, int]:
         "circuit group members": of(CircuitGroupMember),
         "contacts of carriers": of(VendorContact),
         "contacts of circuits": of(CircuitContact),
+        "registrations": of(Registration),
         "audit events": of(AuditEvent),
     }
 
@@ -2228,6 +2268,7 @@ def build(folder: Path, items_wanted: int = ITEMS, seed: str = "hirdir") -> dict
             weigh_places(db, dice, made.places)
             make_circuits(db, dice, made, shape, planned)
             make_capacity(db, dice, made.places)
+            register(db, round(items_wanted * WATCHED))
             db.commit()
             facts = {
                 "made_by": "scripts/seed_fixture.py",

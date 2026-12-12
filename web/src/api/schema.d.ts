@@ -4270,6 +4270,72 @@ export interface paths {
       };
     };
   };
+  "/api/v1/exports/netops": {
+    /**
+     * Write what hirdir shares with other tools as a bundle, in the format the projects
+     * share (P-346): the devices, with their groups, circuits, places, operators and carrier
+     * networks, and a tombstone for each record that has ended. For one system it holds what
+     * is registered with it, and what that is tied to. It is read as of one moment, and is
+     * always a full one. It holds no contact, contract or cost. Not audited.
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** The external system the bundle is for, one that records are registered with, by its HID, its name or its short name. Left out: a bundle for everybody. */
+          audience?: string | null;
+        };
+        path?: never;
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** The bundle, as an attachment. */
+        200: {
+          content: {
+            "application/json": unknown;
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
+  "/api/v1/exports/netops/left-out": {
+    /**
+     * List what the bundle leaves out, and why, since the format has no place for it: a
+     * site with no code, and for one system a record that is registered with it and is no
+     * device, such as a part, a member of a stack or a draft (P-352).
+     */
+    get: {
+      parameters: {
+        query?: {
+          /** The external system the bundle is for, one that records are registered with, by its HID, its name or its short name. Left out: a bundle for everybody. */
+          audience?: string | null;
+        };
+        path?: never;
+        header?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** Successful Response */
+        200: {
+          content: {
+            "application/json": components["schemas"]["LeftOutList"];
+          };
+        };
+        /** Validation Error */
+        422: {
+          content: {
+            "application/json": components["schemas"]["HTTPValidationError"];
+          };
+        };
+      };
+    };
+  };
   "/api/v1/exports/tables": {
     /**
      * List every table that a file is taken for, in the order files are loaded, each
@@ -12993,6 +13059,20 @@ export interface components {
       location_hid?: string | null;
       /** A value of the state_reason list: why it moves. With lifecycle_state only. */
       state_reason?: string | null;
+    };
+    /** A record that the bundle for other tools leaves out, and why (P-352). */
+    LeftOut: {
+      /** What it is, by the name an export knows it by. */
+      entity: "sites" | "items" | "device_groups";
+      hid: string;
+      /** What it is called for people. */
+      label: string;
+      /** Why it is not in the bundle, for a person to read. */
+      reason: string;
+    };
+    /** What a bundle leaves out that the format has no place to say (P-352). */
+    LeftOutList: {
+      items: components["schemas"]["LeftOut"][];
     };
     /** What one lifecycle state allows, and where an item may move from it. */
     LifecycleRuleOut: {

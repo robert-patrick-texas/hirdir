@@ -137,14 +137,30 @@ def _export(
                 rows.append([unguarded(cell) for cell in row])
             _table(rows[: limit + 1] if limit is not None else rows)
             return
-        if output is not None:
-            with output.open("w", encoding="utf-8", newline="") as handle:
-                for text in answer.iter_text():
-                    handle.write(text)
-            typer.echo(f"wrote {output}", err=True)
-            return
+        _write_out(answer, output)
+
+
+def _write_out(answer: Any, output: Path | None) -> None:
+    """Write the file a server sent as it arrives, to a file or to the terminal."""
+    if output is None:
         for text in answer.iter_text():
             sys.stdout.write(text)
+        return
+    with output.open("w", encoding="utf-8", newline="") as handle:
+        for text in answer.iter_text():
+            handle.write(text)
+    typer.echo(f"wrote {output}", err=True)
+
+
+def _export_bundle(target: Target, audience: str | None, output: Path | None) -> None:
+    """Write the bundle for other tools, and say on stderr what it leaves out (P-352)."""
+    params = {"audience": audience} if audience is not None else {}
+    with client.download(target, "/exports/netops", params=params) as answer:
+        _write_out(answer, output)
+    left_out = client.call(target, "GET", "/exports/netops/left-out", params=params, timeout=SLOW)
+    for one in left_out["items"]:
+        what = one["entity"].removesuffix("s").replace("_", " ")
+        typer.echo(f"left out: {what} {one['label']}: {one['reason']}", err=True)
 
 
 def _export_all(target: Target, format_: str, output: Path | None) -> None:
@@ -1473,7 +1489,21 @@ def export(
     filter_: Filter = None,
     sort: Sort = None,
     columns: Columns = None,
-    format_: Annotated[str, typer.Option("--format", help="csv or json")] = "csv",
+    format_: Annotated[
+        str,
+        typer.Option(
+            "--format",
+            help="csv or json; or netops, the bundle for other tools of all that is shared, "
+            "in the format the projects share, with no table named.",
+        ),
+    ] = "csv",
+    audience: Annotated[
+        str | None,
+        typer.Option(
+            help="With --format netops: the external system the bundle is for, by its name, "
+            "its short name or its HID."
+        ),
+    ] = None,
     output: Output = None,
     own_values: Annotated[
         bool,
@@ -1493,26 +1523,39 @@ def export(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Export records as CSV or JSON, to the terminal or to a file; or with --all every
-    table at once, as a zip."""
-    if format_ not in ("csv", "json"):
-        raise client.fail("--format is one of csv, json", 2)
-    if all_tables:
-        given = [
-            option
-            for option, value in (
-                ("a table", entity is not None),
-                ("--filter", filter_),
-                ("--sort", sort),
-                ("--columns", columns),
-                ("--own-values", own_values),
-                ("--include-sources", include_sources),
-                ("--place-codes", place_codes),
-                ("--include-archived", include_archived),
-                ("--include-drafts", include_drafts),
+    """Export records as CSV or JSON, to the terminal or to a file; with --all every table
+    at once, as a zip; or with --format netops the bundle that other tools read."""
+    if format_ not in ("csv", "json", "netops"):
+        raise client.fail("--format is one of csv, json, netops", 2)
+    given = [
+        option
+        for option, value in (
+            ("a table", entity is not None),
+            ("--filter", filter_),
+            ("--sort", sort),
+            ("--columns", columns),
+            ("--own-values", own_values),
+            ("--include-sources", include_sources),
+            ("--place-codes", place_codes),
+            ("--include-archived", include_archived),
+            ("--include-drafts", include_drafts),
+        )
+        if value
+    ]
+    if format_ == "netops":
+        if all_tables:
+            given.insert(0, "--all")
+        if given:
+            raise client.fail(
+                f"--format netops takes no {', '.join(given)}: a bundle is always all that is "
+                "shared, or all that is shared with one system, which --audience names",
+                2,
             )
-            if value
-        ]
+        _export_bundle(client.load_target(url, token), audience, output)
+        return
+    if audience is not None:
+        raise client.fail("--audience goes with --format netops: no other file is for one", 2)
+    if all_tables:
         if given:
             raise client.fail(
                 f"--all takes no {', '.join(given)}: the zip is always every table whole, "

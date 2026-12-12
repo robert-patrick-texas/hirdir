@@ -141,12 +141,21 @@ def call(
 
 
 @contextmanager
-def download(target: Target, path: str, body: Any) -> Generator[httpx2.Response]:
-    """Call a route that answers with a file, and yield the answer to be read as it arrives."""
+def download(
+    target: Target, path: str, body: Any = None, *, params: dict[str, Any] | None = None
+) -> Generator[httpx2.Response]:
+    """Call a route that answers with a file, and yield the answer to be read as it arrives:
+    with `POST` where there is a body to send, and else with `GET`."""
+    method = "GET" if body is None else "POST"
     headers = _headers(target)
     try:
         with httpx2.stream(
-            "POST", f"{target.url}/api/v1{path}", json=body, headers=headers, timeout=None
+            method,
+            f"{target.url}/api/v1{path}",
+            json=body,
+            params=params,
+            headers=headers,
+            timeout=None,
         ) as response:
             if not response.is_success:
                 response.read()

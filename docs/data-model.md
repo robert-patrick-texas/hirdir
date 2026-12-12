@@ -2554,6 +2554,12 @@ counted. A cluster says so itself, in `managed_as`:
 | `members` | every member is managed at its own address, and virtual addresses are shared between them, as a pair of firewalls in HA | one for each member |
 | `members_and_cluster` | every member is managed, and the cluster answers as a virtual node of its own as well | one for each member, and one more |
 
+The managed nodes are what hirdir shares with other tools as devices, beside whatever is
+registered with one, so a change of `count_kinds` or of `count_states` changes what they
+get (P-352, see [The bundle for other tools](interfaces.md#the-bundle-for-other-tools)).
+One is left out of them and is still counted: a switch that was replaced and is not moved
+yet, since what took its place is the device.
+
 Each member is a component whichever it is, and the support weight does not depend on
 it. An item in both a stack and a cluster is part of the cluster's node where the
 cluster is managed as `one`, and otherwise counts through its stack. In a view that

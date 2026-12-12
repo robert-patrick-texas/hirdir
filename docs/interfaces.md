@@ -50,7 +50,7 @@ and CLI's types are generated from it.
 | References | `GET` and `POST /reference-files`, `POST /reference-files/links`, `GET`, `PATCH` and `DELETE /reference-files/{hid}`, `GET` and `PUT /reference-files/{hid}/content`, `POST /reference-files/{hid}/attachments`, `DELETE /reference-files/{hid}/attachments/{attachment_hid}`; `GET /catalog-entries/{hid}/references`, `GET /regions/{hid}/references`, `GET /sites/{hid}/references`, `GET /locations/{hid}/references`, `GET /circuits/{hid}/references` and `GET /items/{hid}/references` |
 | Labels and lists | `/tags`, `/choices`, `/settings`, `PUT /settings/{key}`, `/lifecycle-rules`, `GET /colours` (P-285) |
 | Bulk | `POST /items/bulk-update`, `POST /items/bulk-update/{hid}/apply` |
-| Files | `POST /imports/preview`, `POST /imports/{hid}/apply`, `GET /imports`, `GET /imports/{hid}`, `GET /imports/{hid}/rows`, `GET /imports/{hid}/created`, `POST /exports`, `GET /exports/tables`, `POST /exports/all`; `POST /users/export` (Admin) |
+| Files | `POST /imports/preview`, `POST /imports/{hid}/apply`, `GET /imports`, `GET /imports/{hid}`, `GET /imports/{hid}/rows`, `GET /imports/{hid}/created`, `POST /exports`, `GET /exports/tables`, `POST /exports/all`; `GET /exports/netops`, `GET /exports/netops/left-out`; `POST /users/export` (Admin) |
 | Reports | `GET /reports/summary`, `/reports/management`, `/reports/end-of-life`, `/reports/coverage`, `/reports/renewals`, `/reports/replacements`, `/reports/capacity`, `/reports/circuit-costs`, `/reports/duplicates` |
 | Kept answers (Admin) | `GET /kept-answers`, `POST /kept-answers/check` |
 | Renewals | `GET /renewals/alert`, `POST /renewals/alert/seen` |
@@ -1460,7 +1460,7 @@ its method alone:
 
 | A request | In the measure of time | Refused |
 |---|:-:|---|
-| Long by nature: everything under `/reports`, with `POST /reports/capacity/try`; `POST /exports`, `POST /exports/all` and `POST /users/export`; the previews, `POST /imports/preview` and `POST /items/bulk-update`, also where one stores a preview of more than a hundred rows for the background work and answers at once, since what it begins is long (P-325); and `POST /kept-answers/check`. Seconds of one say nothing of the server | no | while the health is `very_slow` or `busy` |
+| Long by nature: everything under `/reports`, with `POST /reports/capacity/try`; `POST /exports`, `POST /exports/all`, `POST /users/export`, and `GET /exports/netops` with `GET /exports/netops/left-out`, which is found by writing the bundle (P-352); the previews, `POST /imports/preview` and `POST /items/bulk-update`, also where one stores a preview of more than a hundred rows for the background work and answers at once, since what it begins is long (P-325); and `POST /kept-answers/check`. Seconds of one say nothing of the server | no | while the health is `very_slow` or `busy` |
 | A read: every other `GET` of the API, the pages of lists among them, and the `POST .../query` that asks for a page of a list | yes | while the health is `busy` |
 | Kept: `POST /auth/sign-in` and the rest of `/auth`, and every request that stores a change, which is every other `POST`, `PUT`, `PATCH` and `DELETE`, applying a preview among them. A save that takes four seconds is a slow server | yes | never |
 | Apart: `/health/live` and `/health/ready`; `GET /about` and `GET /about/load`; `GET /settings`, so that an Admin who set the ceiling too low can set it again; `GET /openapi.json`; and a request that no route answers. They are asked for by the clock and answered at once | no | never |
@@ -1824,6 +1824,7 @@ what is worked out, the field is sorted by and not filtered by:
 | Items | Contracts | `contract.number` | the first number among the contracts that cover it today |
 | Items | Still counted under | `out_of_service_contract.number` | the first number among the contracts that still count it while it is out of service |
 | Items, device groups | Registered with | `registration.system` | the first name among the systems it is registered with |
+| Items, device groups | Registration status | `registration.status` | the first, by the alphabet, of the statuses of its registrations that are not removed |
 | Agreements | Contracts | `contracts` | how many contracts that are not retired it groups |
 | Contracts | Items covered | `covered_items` | how many items it covers today |
 | Purchase requests | Lines, Pending | `line_count`, `pending_quantity` | how many lines it has, and how many items are still to come on them |
@@ -2156,6 +2157,114 @@ these fourteen. It is audited: an event `export` of the record type `user`, with
 record of its own, whose `changes` hold `file_name` and `users`, how many rows the
 file holds; like a sign-in, it leaves every kept answer good. No file makes or changes
 a user.
+
+### The bundle for other tools
+
+Since 0.9.20 hirdir writes what it shares with other tools as one JSON file, a **bundle**
+(P-346, P-352). Its format is not hirdir's own. It is the one the projects share, the
+exchange contract of
+[netops-contract](https://github.com/robert-patrick-texas/netops-contract), so a tool
+that reads it depends on the version of the format and not on the version of hirdir. See
+[Integrations](integrations.md#how-data-moves).
+
+| Route | What it answers |
+|---|---|
+| `GET /exports/netops` | The bundle, streamed, as an attachment: `Example-Inventory-netops-20261212T101500-0500.json` |
+| `GET /exports/netops?audience=vakr` | The bundle written for one external system, `Example-Inventory-netops-vakr-20261212T101500-0500.json`. The system is named by its HID, its name or its short name |
+| `GET /exports/netops/left-out`, with the same `audience` | `{"items": [{"entity", "hid", "label", "reason"}]}`: what the bundle leaves out that a person might look for in it, and why |
+
+Every role may ask for them, so the service account of a tool needs View-only. An
+`audience` that names no system, a retired one, one whose `integration` is not
+`registered`, or one with no short name, is refused with a `422` on `audience`. Neither
+route is audited: a bundle holds nothing that a View-only account may not read, a tool
+asks for it every few minutes, and `last_used_at` of the account's token says when it
+last did.
+
+A bundle is always a full one, `mode` `full`. It is read as of one moment, so that each
+reference in it resolves whatever is changed meanwhile, and it goes out as it is
+written. One that was cut off is no JSON, so a reader refuses it. It holds no
+credential, person, contact, contract or cost, and no description, comment or note of a
+record.
+
+**The keys.** The `id` of each record is its HID, given again as `hid`, and every
+reference is by `id`. `registrations` gives the status, the tool's own ID and the moment
+it last confirmed the record, for each registered system; `external_ids` gives the IDs
+alone, those that a person entered for a place or a circuit among them. A system is
+called by its short name.
+
+**What it holds with no audience.** Every region, site and location that is active, and
+every active operator, device group, circuit and carrier network. Its devices are what
+hirdir counts as [managed nodes](data-model.md#counting-and-weight), by the settings
+`count_kinds` and `count_states`, and whatever is registered with a system. So an Admin
+who changes one of those two settings changes what the other tools get. A draft is not
+in it, but for a draft place that an active record is at, which is sent as a `draft`.
+
+**What it holds for one system.** The items and device groups registered with that
+system, whatever the settings say, those whose box was cleared included, each with its
+status. With them come the circuits that land on them and the places, operators and
+carrier networks that all of those name. The device at the far side of a circuit is left
+out where the system is not told of it, and its place stays. No other system's
+registrations or IDs are in it.
+
+| In hirdir | In the bundle |
+|---|---|
+| An item that stands alone | a device, `form` `single` |
+| A stack, or a cluster managed as `one` | one device, `form` `stack` or `cluster`, and a device group with the same `id`, whose `members` are its units |
+| A cluster managed as `members` | a device group; each member is a device, `form` `cluster_member`, with the cluster in `group_id` |
+| A cluster managed as `members_and_cluster` | the same, and the cluster is a device as well |
+| A stack in such a cluster | one device, with the cluster in `group_id` |
+| A controller domain, a custom group | a device group. Its members are devices by themselves, and the format has no place to say that they are its members, nor for groups within groups |
+| A minor item, a draft, an item Released or Archived, a retired record | no device |
+
+**A device** has its name in force, and the location and the operator in force for it,
+with the site of that location. A group that has no location is where all its members
+are, or at the one site they share, and is looked after by the operator of that place.
+A stack has the serial number and the model of the master that is seen, else of the one
+that is meant, and a cluster those of its active member. `admin_state` is worked out as
+[Integrations](integrations.md#what-is-seen-and-what-is-not-known) says; a group's is
+that of its most watched member, `enabled` before `maintenance` before `disabled`. It is
+left out where hirdir has no lifecycle state to say it from.
+
+**One address is marked `primary`.** hirdir has a primary management address of each
+family, and the format has one for a device: where there are two, the IPv4 one is
+marked, and the IPv6 one is sent second and not marked. A cluster with no management
+address of its own is sent with the `virtual` address its members share.
+
+**A circuit** has its own rates, and a blank one is the speed of the port. It names its
+primary carrier alone: the carriers of its segments stay in hirdir (P-347). Each side has
+the place it reaches, the carrier network, its note, and the devices it lands on, each
+with the interface as it was typed. An optic, a module or a member of a stack is sent as
+the device it belongs to, and two that come to one device are sent once. A group that is
+no device, such as a pair of routers, is sent as its members, with no interface, since
+which of them has the port is not known.
+
+**What has ended** is in `tombstones`, each with the `entity`, the `id`, `retired_at` and
+a `reason`. A record that is missing from a bundle is not reported, and is never read as
+deleted or down. A key is a record or a tombstone, never both, and a tombstone is sent
+for good.
+
+| `reason` | What ended |
+|---|---|
+| `retired` | a record that is retired, and an item that is Released or Archived |
+| `replaced` | an item that another took the place of, from the moment the replacement is entered, and the switch a stack was made of. `replaced_by` is what came, which lists in `replaces` the HID of the item that left and of those it had replaced, the newest first |
+| `merged` | an item that is a member of a stack now, or of a cluster managed as one, with the group in `replaced_by`. With no audience it is said of every such member, also of one that never stood alone: a reader passes over an `id` it never had |
+| `deleted` | an item or a group that an Admin deleted as a mistake |
+| `not_shared` | for one system: a record whose registration was removed as a mistake, or that is no device any more, and a circuit that no longer lands on one of its devices. With no audience: a site that lost its code |
+
+A replacement within a stack ends no device: the stack is the device before it and
+after. An item put back into service after it was replaced is a device again, and for one
+system it is one while it is registered with it. Where two records have one ID in a
+system, one of them `removed`, the one that goes on is sent with it and the other's
+registration is not, so that a tool never has two devices with one ID of its own.
+
+**What is left out, and named.** A site with no code is not shared, since its code is
+what a site is matched by at first. What is at it is sent with no site. For one system,
+the sites are those that its records are at, and a record that is registered with it and
+is no device is named as well: a part of another item, a member of a stack, a draft.
+
+`updated_at` is when the record itself was last changed. A change of its addresses, its
+place in force or its registrations does not move it, so a reader does not pass a record
+over by it. `cursor` is left out until hirdir writes bundles of changes (P-223).
 
 ### The records an import made
 
@@ -3576,6 +3685,7 @@ hirdir replacements remove <hid> --reason 'recorded on the wrong switch'   # an 
 hirdir export items --filter 'tags:has:refresh-2030' --format json --output refresh.json
 hirdir export items --own-values --place-codes --output items.csv   # places as S2 > R102
 hirdir export --all --output everything.zip      # every table, whole, a file to each in one zip
+hirdir export --format netops --audience vakr --output vakr.json   # the bundle that vakr reads
 hirdir report summary --by health --format json
 hirdir report management                         # by site
 hirdir report management --by owner
@@ -3666,6 +3776,7 @@ refused leaves the others as they went.
 | The records an import made | `hirdir imports created HID` lists, for a past import, each record it made with its row, its kind, its name, what it is now and its HID, and then the vendors and catalog entries it made for a row that named them; `--format json` writes the answer of `GET /imports/{hid}/created` whole, every page of it (P-234) |
 | Places by code | `hirdir export ENTITY --place-codes` writes each place the short way, as `place_codes` of `POST /exports` does (P-235). A path that a command takes, `--root` and `--filter` among them, may hold codes as a file's may |
 | Every table | `hirdir export --all` writes the zip of every table, `POST /exports/all`, CSV unless `--format json` says otherwise, to `--output`, or where none is given to the name the server gives it, in the folder the command is run in; a zip is never written to the terminal. It takes no table, `--filter`, `--sort`, `--columns`, `--own-values`, `--include-sources`, `--place-codes`, `--include-archived` or `--include-drafts`, and refuses each with exit `2`, writing nothing: each table is whole, in the form that loads back, with its stored values and its retired and drafts (P-286). The users are not in it, and are exported by an Admin from the web UI or `POST /users/export` |
+| The bundle for other tools | `hirdir export --format netops` writes the [bundle](#the-bundle-for-other-tools) of `GET /exports/netops` to `--output` or to the terminal, whole, or with `--audience NAME` for one external system, by its name, its short name or its HID. What it leaves out is said on stderr, a line to each, `left out: site Site-9: it has no code`. It takes no table, `--all`, `--filter`, `--sort`, `--columns`, `--own-values`, `--include-sources`, `--place-codes`, `--include-archived` or `--include-drafts`, and refuses each with exit `2` (P-352) |
 | A group | `hirdir groups show` takes the HID or the name, and prints the group with its health, its current members and their roles, and for a stack the master that is intended, the one that is seen, the serial number that follows, the position a member added with none takes (P-219), and why it is to be looked at, `to_review`, as `hirdir items show` does (P-350). No command adds a member by itself: a file of `device_group_members` does, by `hirdir import`, with `drop_identity`, `disposition` and `expected_online` among its columns (P-217) |
 | A place | Where a command takes a region, a site or a location, it takes the HID or the path. `hirdir regions show`, `hirdir sites show` and `hirdir locations show` print the place with what it has in force: the contacts of each role and the shipping address and instructions, each with the level it came from, its links, each as its text and its address, the time zone of a site and of a location, marked where it is the site's or the setting's, and its support weight: a region's and a location's own, and a site's in force, marked where it is the default of the setting or was raised to the minimum. An address and the shipping address are written with the names of their state and their country, as the answer gives them from the lists, a blank country beside another field being the United States, and with the value as it is held where no list holds it (P-321). The CLI has no command of the choices, and so none of the lists of countries and states: they are read with `GET /countries` and `GET /states`, and a file of either is imported and exported as any other, `hirdir import countries.csv --entity countries`. `hirdir sites move SITE REGION` gives a site another region, and `hirdir regions move REGION PARENT` a region another parent, `top` for none: one change, after which the paths and the totals follow |
 | The geography | `hirdir geography tree` prints the regions, their sites and the locations within them, indented, each with its items and components, and the items that are nowhere beneath. `--root` starts from one place, `--no-locations` stops at the sites, and `--filter`, `--include-drafts` and `--include-archived` choose the view as they do for a list |
