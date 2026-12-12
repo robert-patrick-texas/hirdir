@@ -30,7 +30,10 @@
 #                      of the capacity balance, links and the renewal alert seen; from
 #                      0.8.0 circuits of each shape with their carriers, cost lines,
 #                      devices and contacts, the contacts of a carrier, a circuit
-#                      group, the weights of places and the six weights set; and every
+#                      group, the weights of places and the six weights set; from 0.9.20
+#                      a linked system with the ID of a site in it, how a model is
+#                      recognized, what was seen of the hardware of an item and of a stack,
+#                      and a second segment and an interface of a circuit; and every
 #                      table of what was carried over is exported whole by the new
 #                      version and previewed back as nothing to change
 #   --failed-upgrade   install the previous release, with the same inventory, and make
@@ -56,7 +59,10 @@
 #                      the team, operators, deliveries to a street address, planned
 #                      locations and a site made active, what a group gives its members,
 #                      contracts and what they cover, a purchase received, a stack
-#                      registered, a draft site and an archived item, every table exported
+#                      registered, a draft site and an archived item, from 0.9.20 the
+#                      levels of an external system, the box that registers a switch and
+#                      a stack, the bundle that another tool reads, through nginx and by
+#                      the command line, and what such a tool reports, every table exported
 #                      whole, at once as a zip and one by one, an empty one as its
 #                      template, and previewed back as nothing to change, a person made a
 #                      user, a contact and an operator in one request, the gaps of the
@@ -127,7 +133,9 @@
 # and S60 for an account with no role and the access codes that are made, S61 and S62 for
 # agents, the kind of an account and where a role comes from, and S63 to S65 for the two
 # sides of a circuit and the network it reaches, the lists of countries and states, and
-# the input formats. The others, marked pkg, are about the package alone, or about a record that has no
+# the input formats, and S66, S67, S69, S72 and S73 for the levels of an external system
+# and the box, what a tool reports, the bundle that another tool reads, and what an upgrade
+# makes of the systems and the files of 0.9.19. The others, marked pkg, are about the package alone, or about a record that has no
 # scenario of its own yet, such as the condition of an item and the health of a stack.
 #
 # The files are sent with curl, as the API takes them. The client commands of the
@@ -1978,11 +1986,12 @@ witness_contracts=""
 witness_renewed=""
 witness_circuited=""
 witness_referenced=""
+witness_tooled=""
 # The files that witness_references uploads, as "HID:the file on this host", whose
 # content must come back byte for byte.
 witness_files=()
 # What came after the groups, which witness_places, witness_money, witness_renewals,
-# witness_circuits and witness_references make where the previous release has it. Each list is kept and
+# witness_circuits, witness_references and witness_tools make where the previous release has it. Each list is kept and
 # compared record for record, as "NAME PATH", and each answer that is worked out of the
 # records, a tree or a report, by what one expression makes of it, as
 # "NAME|PATH|EXPRESSION|what it is, in words".
@@ -2437,12 +2446,13 @@ witness_structure() {
             "$(counted_now '?filter=group.name:eq:upgrade-cluster')" '[2, 2, 1, 1.0, "0.00", "1800.00"]'
     fi
 
-    # What came with revisions 0007 to 0011, where the previous release has it.
+    # What came with revisions 0007 to 0011 and 0021, where the previous release has it.
     if previous_at 0007; then witness_places; fi
     if previous_at 0008; then witness_money; fi
     if previous_at 0009; then witness_renewals; fi
     if previous_at 0010; then witness_circuits; fi
     if previous_at 0011; then witness_references; fi
+    if previous_at 0021; then witness_tools; fi
 }
 
 # day_from_today DAYS: the day that many days after today, or before it. The days that
@@ -2584,6 +2594,14 @@ witness_places() {
 witness_money() {
     local vendor reseller agreement plain overriding alone expired request line system vault old
     local made wanted hid staff last_year next_year ended entry arrived pending
+    # From 0.9.20 a thing is registered with a system that is made `registered` alone, and
+    # a member of a stack, as one of the two that the vault is to know, with one that
+    # identifies the hardware alone (P-341, P-349). 0.9.19 knows neither field.
+    local registered="" hardware=""
+    if previous_at 0021; then
+        registered=', "integration": "registered"'
+        hardware="$registered, \"identifies\": \"hardware\""
+    fi
 
     last_year=$(day_from_today -200)
     next_year=$(day_from_today 400)
@@ -2682,10 +2700,10 @@ witness_money() {
 
     # External systems and registrations: of the first stack and of an item, one
     # pending, one confirmed at a moment written with no zone, and one removed.
-    api POST /external-systems '{"name": "Upgrade Witness Watch", "kind": "monitoring", "url": "https://watch.example.net", "notes": "Made with the release before"}'
+    api POST /external-systems "{\"name\": \"Upgrade Witness Watch\", \"kind\": \"monitoring\", \"url\": \"https://watch.example.net\", \"notes\": \"Made with the release before\"$registered}"
     made=$status
     system=$(json_field hid)
-    api POST /external-systems '{"name": "Upgrade Witness Vault", "kind": "config_backup"}'
+    api POST /external-systems "{\"name\": \"Upgrade Witness Vault\", \"kind\": \"config_backup\"$hardware}"
     made="$made $status"
     vault=$(json_field hid)
     api POST /external-systems '{"name": "Upgrade Witness Old Monitor", "kind": "monitoring"}'
@@ -3163,6 +3181,67 @@ witness_references() {
     witness_lists+=("references /reference-files?limit=1000")
 }
 
+# witness_tools: what came with revision 0021, made through the API of the previous
+# release for an upgrade to carry: a linked external system, and the ID of the site from
+# before in it; how a tool recognizes the first model, by the number of its vendor,
+# another spelling of its PID and an SNMP identifier; the time zone of the site; what was
+# seen of the hardware of the item with every value, and of the members of the first
+# stack; and on the link between the places a second segment of its local exchange, the
+# last mile at its Z side, with the interface that it lands on at its A side.
+#
+# witness_structure runs this where previous_at says that the previous release is at
+# revision 0021, after witness_references, so the site, the stack and the circuit are
+# there. No release before 0.9.20 can store any of it: the upgrade to 0.9.20 starts from a
+# release that could not, and this is for the upgrades after it. The number of the vendor
+# is the one reserved for documentation, and every name is invented.
+witness_tools() {
+    local link exchange vendor portal known device made
+
+    witness_tooled=yes
+    api POST /external-systems '{"name": "Upgrade Witness Buildings", "kind": "other", "integration": "linked", "shows_on": ["sites"], "link_template": "https://building.example/detail/{external_id}"}'
+    made=$status
+    portal=$(json_field hid)
+    api POST /external-ids "{\"system_hid\": \"$portal\", \"record_type\": \"site\", \"record_hid\": \"$witness_site\", \"external_id\": \"UW-B-0001\"}"
+    made="$made $status"
+    known=$(json_field hid)
+    api GET "/sites/$witness_site/systems"
+    expect "pkg $previous_version holds a linked external system, and the ID of the site from before in it, by which the site has its link" \
+        "$made $status $(json '[[s["system"]["name"], [l["url"] for l in s["links"]]] for s in d["items"]]')" \
+        '201 201 200 [["Upgrade Witness Buildings", ["https://building.example/detail/UW-B-0001"]]]'
+
+    api GET /vendors
+    vendor=$(json '[v["hid"] for v in d["items"] if v["name"] == "Upgrade Witness Networks"][0]')
+    made="$(said_of "$vendor" vendors '"enterprise_number": 32473')"
+    made="$made $(said_of "$witness_entry" catalog-entries '"pid_aliases": ["UW-48P-A"], "sys_object_ids": ["1.3.6.1.4.1.32473.1.48"]')"
+    made="$made $(said_of "$witness_site" sites '"time_zone": "America/Chicago"')"
+    made="$made $(said_of "$witness_full" items '"observed_vendor": "Upgrade Witness Networks", "observed_pid": "UW-48P-A", "observed_serial_number": "UWN0000X099", "hardware_observed_at": "2026-11-02T15:00:00Z"')"
+    made="$made $(said_of "$witness_stack" device-groups '"observed_members": [{"position": 1, "serial_number": "UWN0000S001", "vendor": "Upgrade Witness Networks", "pid": "UW-48P", "role": "active"}, {"position": 2, "serial_number": "UWN0000S098", "vendor": "Upgrade Witness Networks", "pid": "UW-48P", "role": "member"}], "members_observed_at": "2026-11-02T15:00:00Z"')"
+    api GET "/items/$witness_full"
+    made="$made $(json '[d["hardware_differs"], d["observed_serial_number"]]')"
+    api GET "/device-groups/$witness_stack"
+    expect "pkg the vendor from before has its number, its first model another spelling of its PID and an identifier, and the site a time zone; the item with every value is seen with another serial number than its own, and the first stack with another second member than the one on record: each is marked as it differs" \
+        "$made $(json '[[m["position"], m["reason"]] for m in d["members_differ"] if m["reason"] == "other"]')" \
+        '200 200 200 200 200 [true, "UWN0000X099"] [[2, "other"]]'
+
+    api GET '/circuits?limit=1000'
+    link=$(json '[c["hid"] for c in d["items"] if c["name"] == "Upgrade Witness Link"][0]')
+    api GET "/circuits/$link"
+    exchange=$(json 'd["carriers"][0]["vendor_hid"]')
+    device=$(json '[x["hid"] + " " + str(x["row_version"]) for x in d["devices"] if x["side"] == "a"][0]')
+    api POST "/circuits/$link/carriers" "{\"vendor_hid\": \"$exchange\", \"role\": \"last_mile\", \"side\": \"z\", \"carrier_circuit_id\": \"UWX-0009\"}"
+    made=$status
+    api PATCH "/circuits/$link/devices/${device% *}" "{\"row_version\": ${device#* }, \"interface\": \"Gi0/0/1\"}"
+    made="$made $status"
+    api GET "/circuits/$link"
+    expect "pkg the link between the places has a second segment of its local exchange, the last mile at its Z side, and the interface that it lands on at its A side, as it was typed" \
+        "$made $(json '[[[c["role"], c["side"], c["carrier_circuit_id"]] for c in d["carriers"]], [x["interface"] for x in d["devices"] if x["side"] == "a"]]')" \
+        '201 200 [[["local_exchange", null, "UWX-0001"], ["last_mile", "z", "UWX-0009"]], ["Gi0/0/1"]]'
+
+    witness_undo=("external-ids/$known" "external-systems/$portal" "${witness_undo[@]}")
+    witness_lists+=("external-ids /external-ids?limit=1000")
+    witness_answers+=("site-links|/sites/$witness_site/systems|[[s[\"system\"][\"name\"], [l[\"url\"] for l in s[\"links\"]]] for s in d[\"items\"]]|the site from before has the link into the system that it has an ID in")
+}
+
 # counted_now [QUERY]: what a release counts of a view of the items: items, components,
 # managed nodes and the support weight as a number, the estimated value and the annual
 # support cost. The first four are in the summary. The money is in the management
@@ -3261,6 +3340,9 @@ witness_kept() {
     fi
     if [ -n "$witness_referenced" ]; then
         witness_tables="$witness_tables reference_files reference_attachments"
+    fi
+    if [ -n "$witness_tooled" ]; then
+        witness_tables="$witness_tables external_ids observed_members"
     fi
     # And the tables beside the inventory that the file of a migration names. The
     # tables are named here one by one, and kept_answers is not among them, also where
@@ -3642,12 +3724,12 @@ carried_inventory() {
 }
 
 # witness_undone: take out again, with the new version, what witness_places,
-# witness_money, witness_renewals, witness_circuits and witness_references made, so that
+# witness_money, witness_renewals, witness_circuits, witness_references and witness_tools made, so that
 # the rest of the upgrade pass starts from lists, a tree and reports as empty as those of
 # a new installation. The items and the groups are retired by then. Nothing is deleted
 # but what the API removes outright, an assignment, a person of an owner, a contact that
-# a contract, a vendor or a circuit names, and a reference, which is erased with its
-# content first: a capacity line, an external system, a
+# a contract, a vendor or a circuit names, the ID of a record in another system, and a
+# reference, which is erased with its content first: a capacity line, an external system, a
 # contract, an agreement, a circuit, a circuit group, an operator, a contact and a place
 # are retired, a registration is marked as removed, a coverage is ended with a day, a
 # purchase request is cancelled, and a setting is returned to its default. A circuit is
@@ -3684,7 +3766,7 @@ witness_undone() {
     for entry in "${witness_undo[@]}"; do
         case $entry in
             # A reference is erased outright, with its content (P-160).
-            contact-assignments/* | owners/*/members/* | */contacts/* | reference-files/*)
+            contact-assignments/* | owners/*/members/* | */contacts/* | reference-files/* | external-ids/*)
                 api DELETE "/$entry"
                 wanted="${wanted}204 "
                 ;;
@@ -3712,7 +3794,7 @@ witness_undone() {
         made="$made$status "
     done
     api GET /geography/tree
-    expect "pkg what came after the groups is taken out again with $version, $(echo "$wanted" | wc -w) records: whatever references there were are erased, the assignments, the people of the owner and whatever contacts the agreements, the contracts, the vendors and the circuits named are removed, the operators, the contacts and the places are retired, whatever there was of capacity lines, registrations, coverage, purchase requests, external systems, contracts, agreements, circuits and circuit groups is retired, marked as removed, ended or cancelled, and whatever weights were set are blank again; the tree of places is empty" \
+    expect "pkg what came after the groups is taken out again with $version, $(echo "$wanted" | wc -w) records: whatever references there were are erased, the assignments, the people of the owner and whatever contacts the agreements, the contracts, the vendors and the circuits named and whatever IDs in other systems there were are removed, the operators, the contacts and the places are retired, whatever there was of capacity lines, registrations, coverage, purchase requests, external systems, contracts, agreements, circuits and circuit groups is retired, marked as removed, ended or cancelled, and whatever weights were set are blank again; the tree of places is empty" \
         "$made$status $(json 'd["roots"]')" "${wanted}200 []"
 }
 
@@ -4813,6 +4895,7 @@ files() {
     cover_and_purchases
     first_file
     multiplied_and_seen
+    tools_and_bundle
     # From 0.9.13: every table exported whole and loaded back, while the inventory holds
     # the examples and everything that the checks made beside them; and a person made in
     # one request, which the restore below takes away again with the rest. From 0.9.14:
@@ -4868,7 +4951,7 @@ files() {
     check "pkg systemctl stop hirdir, to put the inventory back as it was" inside systemctl stop hirdir.service
     code=0
     inside bash -c 'echo no | hirdir admin reset' >"$work/reset.out" 2>&1 || code=$?
-    expect "pkg with the service stopped it asks for the word reset, and without it changes nothing: every table that a reset clears holds rows, the replacements, groups, members, networks and addresses of 0.4.0, the regions, sites, locations, contacts, operators, assignments and members of owners of 0.5.0, the agreements, contracts, coverage, purchase requests, purchase lines, external systems, registrations and capacity lines of 0.6.0, and the targets of a capacity line, the records of the capacity balance, the contacts of the contracts and the renewal alerts that were seen of 0.7.0, and the circuits, their carriers, cost lines, devices and contacts, the contacts of vendors and the circuit groups with their members of 0.8.0, and the references and what they are on of 0.9.0 too, and the long reports that the second process of 0.9.11 keeps, which are no record" \
+    expect "pkg with the service stopped it asks for the word reset, and without it changes nothing: every table that a reset clears holds rows, the replacements, groups, members, networks and addresses of 0.4.0, the regions, sites, locations, contacts, operators, assignments and members of owners of 0.5.0, the agreements, contracts, coverage, purchase requests, purchase lines, external systems, registrations and capacity lines of 0.6.0, and the targets of a capacity line, the records of the capacity balance, the contacts of the contracts and the renewal alerts that were seen of 0.7.0, and the circuits, their carriers, cost lines, devices and contacts, the contacts of vendors and the circuit groups with their members of 0.8.0, and the references and what they are on of 0.9.0 too, the IDs of records in other systems and the members seen of a stack of 0.9.20, and the long reports that the second process of 0.9.11 keeps, which are no record" \
         "$code $(grep -c 'nothing was changed' "$work/reset.out") $(inventory_left)" "1 1 $inventory_tables users"
     local people lists=""
     people=$(people_kept)
@@ -8257,7 +8340,7 @@ cover_and_purchases() {
     local vendor maker switch old made wanted number name hid row_version last_year next_year ldos
     local east="" west="" land="" first second bare ending contract request line stack watch fabric
     local site suite kept gone before entity rows received own_token
-    local other mistake early late alone registration agreement routes
+    local other mistake early late alone registration agreement routes registered=""
 
     last_year=$(day_from_today -200)
     next_year=$(day_from_today 400)
@@ -8466,10 +8549,12 @@ cover_and_purchases() {
     api POST /device-groups "{\"type\": \"stack\", \"name\": \"pkgtest-registered\", \"members\": [$wanted]}"
     made="$made$status"
     stack=$(json_field hid)
-    api POST /external-systems '{"name": "Package Test Watch", "kind": "monitoring"}'
+    # From 0.9.20 a thing is registered with a system that is registered (P-341).
+    if package_at 0021; then registered=', "integration": "registered"'; fi
+    api POST /external-systems "{\"name\": \"Package Test Watch\", \"kind\": \"monitoring\"$registered}"
     made="$made $status"
     watch=$(json_field hid)
-    api POST /external-systems '{"name": "Package Test Fabric", "kind": "sdn_controller"}'
+    api POST /external-systems "{\"name\": \"Package Test Fabric\", \"kind\": \"sdn_controller\"$registered}"
     made="$made $status"
     fabric=$(json_field hid)
     api POST /registrations "{\"system_hid\": \"$watch\", \"group_hid\": \"$stack\", \"external_id\": \"node-4411\"}"
@@ -8671,6 +8756,201 @@ multiplied_and_seen() {
     expect "pkg the renewal alert, once this Admin has seen it, is not shown to them again" "$made $status $(json_field show)" "200 200 false"
 }
 
+# ---- the team's other tools -----------------------------------------------------------------
+
+# bundle_of FILE: what a bundle in the format of the projects says, in FILE: the format,
+# whether it is whole, for whom, by whom, and each of its devices, by name, with its form,
+# the code of its site and its registrations.
+bundle_of() {
+    cp "$1" "$work/body"
+    json '[d["contract"], d["mode"], d.get("audience"), d["producer"]["system"], d["producer"]["version"], (lambda sites: sorted([x["name"], x["form"], sites.get(x.get("site_id")), [[r["system"], r["status"]] for r in x["registrations"]]] for x in d["devices"]))({s["id"]: s["code"] for s in d["sites"]})]'
+}
+
+# bundles_same FILE FILE: "same" where two bundles hold the same, whenever each was made.
+bundles_same() {
+    python3 -c '
+import json, sys
+
+try:
+    first, second = (json.load(open(path, encoding="utf-8")) for path in sys.argv[1:3])
+    made = [document.pop("generated_at") for document in (first, second)]
+except Exception as error:
+    print(f"<{type(error).__name__}: {error}>")
+    sys.exit()
+print("same" if all(made) and first == second else "other: " + " ".join(k for k in {**first, **second} if first.get(k) != second.get(k)))' "$1" "$2"
+}
+
+# reported FILE QUERY [TYPE]: send a file of what the system of tools_and_bundle reports,
+# everything it reports, in the mode update, and apply it. Prints the counts of the
+# preview, with what each row that found no record named, and then of the apply.
+reported() {
+    local found hid
+    send "/imports/preview?mode=update&system=package-test-poller&complete=true&$2" "$1" "${3:-text/csv}"
+    found="$status $(json '[[d["job"][k] for k in ("created", "updated", "unchanged", "unmatched", "rejected")], [u["key"] for u in d["job"]["unmatched_first"]]]')"
+    hid=$(json 'd["job"]["hid"]')
+    apply_job "/imports/$hid/apply"
+    printf '%s %s %s' "$found" "$status" "$(json '[d[k] for k in ("status", "created", "updated", "unchanged", "unmatched", "rejected", "not_reported")]')"
+}
+
+# tools_and_bundle: from 0.9.20, how hirdir works with the team's other tools, through
+# nginx, beside the examples: an external system of each level and what each shows on a
+# record (P-341, P-349); the box that registers a switch and a stack; the bundle that a
+# tool reads, as a View-only service account and by the command line, for one system and
+# whole (P-346, P-352); and what the tool reports, in the mode update (P-333, P-334,
+# P-336, P-350). It leaves a row in external_ids and in observed_members, for hirdir
+# admin reset to clear.
+tools_and_bundle() {
+    package_at 0021 || return 0
+    section "the team's other tools, from 0.9.20: the levels of an external system, the box, the bundle and what a tool reports, through nginx under $prefix/"
+    local wiki portal poller model land site yard room far one two third fourth stack site made hid own_token seen later row_version code=0
+    seen="$(day_from_today -1)T10:00:00Z"
+    later="$(day_from_today -1)T11:00:00Z"
+
+    api POST /external-systems '{"name": "Package Test Wiki", "kind": "other"}'
+    made="$status $(json '[d["integration"], d["identifies"], d["short_name"], sorted(d["shows_on"] or [])]')"
+    wiki=$(json_field hid)
+    api POST /external-systems '{"name": "Package Test Buildings", "kind": "other", "integration": "linked", "shows_on": ["sites"], "link_template": "https://building.example/detail/{external_id}"}'
+    made="$made $status $(json '[d["integration"], d["identifies"], d["short_name"], sorted(d["shows_on"] or [])]')"
+    portal=$(json_field hid)
+    api POST /external-systems '{"name": "Package Test Poller", "kind": "monitoring", "integration": "registered"}'
+    made="$made $status $(json '[d["integration"], d["identifies"], d["short_name"], sorted(d["shows_on"] or [])]')"
+    poller=$(json_field hid)
+    expect "S66 an external system of each level is made: one with nothing said is general and shows on nothing, one linked shows on sites, and one registered shows on items and device groups with nothing said; each has its short name from its name" \
+        "$made" \
+        '201 ["general", "node", "package-test-wiki", []] 201 ["linked", "node", "package-test-buildings", ["sites"]] 201 ["registered", "node", "package-test-poller", ["device_groups", "items"]]'
+
+    # A site with a code and one without, a switch in each, and a stack of two.
+    api POST /vendors '{"name": "Package Test Tools"}'
+    made=$status
+    api POST /catalog-entries "{\"vendor_hid\": \"$(json_field hid)\", \"pid\": \"PT-24\"}"
+    made="$made $status"
+    model=$(json_field hid)
+    api POST /regions '{"name": "Package Test Tools"}'
+    made="$made $status"
+    land=$(json_field hid)
+    api POST /sites "{\"name\": \"Package Test Tools Site\", \"code\": \"pkgtt\", \"region_hid\": \"$land\"}"
+    made="$made $status"
+    site=$(json_field hid)
+    api POST /sites "{\"name\": \"Package Test Tools Yard\", \"region_hid\": \"$land\"}"
+    made="$made $status"
+    yard=$(json_field hid)
+    api POST /locations "{\"name\": \"Room 1\", \"site_hid\": \"$site\", \"kind\": \"room\"}"
+    made="$made $status"
+    room=$(json_field hid)
+    api POST /locations "{\"name\": \"Shed\", \"site_hid\": \"$yard\", \"kind\": \"room\"}"
+    made="$made $status"
+    far=$(json_field hid)
+    for hid in "01 $room" "02 $far" "03 $room" "04 $room"; do
+        api POST /items "{\"catalog_entry_hid\": \"$model\", \"serial_number\": \"PKG0000T0${hid%% *}\", \"hostname\": \"pkgtest-tools-${hid%% *}\", \"lifecycle_state\": \"Prod\", \"location_hid\": \"${hid#* }\"}"
+        made="$made $status"
+        case $hid in 01*) one=$(json_field hid) ;; 02*) two=$(json_field hid) ;; 03*) third=$(json_field hid) ;; *) fourth=$(json_field hid) ;; esac
+    done
+    api POST /device-groups "{\"type\": \"stack\", \"name\": \"pkgtest-tools-stack\", \"location_hid\": \"$room\", \"members\": [{\"item_hid\": \"$third\", \"role\": \"master\", \"position\": 1}, {\"item_hid\": \"$fourth\", \"role\": \"member\", \"position\": 2}]}"
+    stack=$(json_field hid)
+    expect "pkg a site with a code and one without, a switch that stands alone in each, and a stack of two are made for it" \
+        "$made $status" "201 201 201 201 201 201 201 201 201 201 201 201"
+
+    # The ID of a site in the linked system, and the link it gives, the value encoded.
+    api POST /external-ids "{\"system_hid\": \"$portal\", \"record_type\": \"site\", \"record_hid\": \"$site\", \"external_id\": \"B 42/7\"}"
+    made=$status
+    for hid in "sites/$site" "sites/$yard" "locations/$room"; do
+        api GET "/$hid/systems"
+        made="$made $status $(json '[[s["system"]["name"], [l["url"] for l in s["links"]], (s["external_id"] or {}).get("external_id")] for s in d["items"] if s["system"]["name"].startswith("Package Test")]')"
+    done
+    expect "S66 the site is given its ID in the linked system, and GET $prefix/api/v1/sites/{hid}/systems has the link to it, with the ID encoded for an address; the other site has no link, for want of an ID, and a location in the site shows nothing of that system" \
+        "$made" \
+        '201 200 [["Package Test Buildings", ["https://building.example/detail/B%2042%2F7"], "B 42/7"]] 200 [["Package Test Buildings", [], null]] 200 []'
+
+    # The box, ticked on both switches and on the stack.
+    made=""
+    for hid in "\"item_hid\": \"$one\"" "\"item_hid\": \"$two\"" "\"group_hid\": \"$stack\""; do
+        api POST /registrations "{\"system_hid\": \"$poller\", $hid, \"status\": \"pending\"}"
+        made="$made$status $(json_field status) "
+    done
+    for hid in "items/$one" "device-groups/$stack" "items/$third"; do
+        api GET "/$hid/systems"
+        made="$made$status $(json '[[s["box"], (s["no_box"] or {}).get("reason"), ((s["no_box"] or {}).get("group") or {}).get("name"), (s["registration"] or {}).get("status")] for s in d["items"] if s["system"]["name"] == "Package Test Poller"]') "
+    done
+    api POST /registrations "{\"system_hid\": \"$wiki\", \"item_hid\": \"$one\", \"status\": \"pending\"}"
+    expect "S66 the box of the registered system is ticked on both switches and on the stack: each is pending, and its page has the box; a member of the stack has no box and names its stack; and the general system takes no registration, a 422 at system_hid" \
+        "$made$status $(json '[e["field"] for e in d["errors"]]')" \
+        '201 pending 201 pending 201 pending 200 [[true, null, null, "pending"]] 200 [[true, null, null, "pending"]] 200 [[false, "member", "pkgtest-tools-stack", null]] 422 ["system_hid"]'
+
+    # The bundle, as the tool reads it: a service account that holds View-only.
+    api POST /users '{"username": "pkgtest-poller", "kind": "service", "role": "viewer"}'
+    made=$status
+    api POST "/users/$(json 'd["user"]["hid"]')/service-tokens" '{"name": "package test"}'
+    made="$made $status"
+    own_token=$token
+    token=$(json_field secret)
+    api GET '/exports/netops?audience=package-test-poller'
+    cp "$work/body" "$work/bundle-one.json"
+    made="$made $status"
+    api GET '/exports/netops/left-out?audience=package-test-poller'
+    made="$made $status $(json '[len(d["items"]), "Package Test Tools Yard" in d["items"][0]["label"]]')"
+    api GET /exports/netops
+    cp "$work/body" "$work/bundle-whole.json"
+    made="$made $status"
+    token=$own_token
+    expect "S72 a service account that holds View-only reads the bundle for the system by its short name, GET $prefix/api/v1/exports/netops?audience=: in the format the projects share, the three records whose box is ticked and no other, each with its registration, the stack as one device, the switch in the site with no code with no site; and that site is what GET $prefix/api/v1/exports/netops/left-out names" \
+        "$made $(bundle_of "$work/bundle-one.json")" \
+        "201 201 200 200 [1, true] 200 [\"netops/exchange/1\", \"full\", \"package-test-poller\", \"hirdir\", \"$version\", [[\"pkgtest-tools-01\", \"single\", \"pkgtt\", [[\"package-test-poller\", \"pending\"]]], [\"pkgtest-tools-02\", \"single\", null, [[\"package-test-poller\", \"pending\"]]], [\"pkgtest-tools-stack\", \"stack\", \"pkgtt\", [[\"package-test-poller\", \"pending\"]]]]]"
+    cp "$work/bundle-whole.json" "$work/body"
+    made=$(json '[d["mode"], d.get("audience"), {"pkgtest-tools-01", "pkgtest-tools-02", "pkgtest-tools-stack", "site2-sw-core"} <= {x["name"] for x in d["devices"]}, {"pkgtest-tools-03", "pkgtest-tools-04"} & {x["name"] for x in d["devices"]} == set(), len(d["circuits"]) > 0, sorted({"contacts", "contracts", "agreements", "costs", "owners"} & set(d)), [k for c in d["circuits"] for k in c if k in ("carriers", "costs", "contacts")]]')
+    expect "S72 with no audience it is whole: the three and the examples' devices, a member of a stack as no device of its own, the circuits with their primary carrier alone, and no contact, contract, cost or owner" \
+        "$made" '["full", null, true, true, true, [], []]'
+
+    # The same bundles by the command line.
+    cli_run "$work/bundle-cli.json" export --format netops --audience package-test-poller
+    made="$code $(bundles_same "$work/bundle-one.json" "$work/bundle-cli.json") $(matches 'Package Test Tools Yard' "$work/cli.err")"
+    inside rm -f /tmp/package-test-bundle.json
+    cli_run "$work/bundle-cli.out" export --format netops --output /tmp/package-test-bundle.json
+    inside cat /tmp/package-test-bundle.json >"$work/bundle-cli-whole.json" 2>/dev/null || true
+    expect "S72 hirdir export --format netops --audience writes the very bundle that the API answers for the system, but for the moment it was made, and names on its error output the site it left out; and with no --audience and with --output, the whole one to the file" \
+        "$made $code $(bundles_same "$work/bundle-whole.json" "$work/bundle-cli-whole.json")" "0 same 1 0 same"
+
+    # What the tool reports, in the mode update: its items, one of them of a host that
+    # hirdir has not got, and its stack with the members it saw.
+    printf 'hostname,external_id,observed_status,observed_at\npkgtest-tools-01,node-1,online,%s\npkgtest-tools-02,node-2,unreachable,%s\npkgtest-nowhere,node-9,online,%s\n' "$seen" "$seen" "$seen" >"$work/poller-items.csv"
+    made=$(reported "$work/poller-items.csv" 'entity=items&file_name=poller-items.csv')
+    api GET "/items/$one"
+    made="$made $(json '[[[r["system"]["name"], r["status"], r["external_id"], r["confirmed_at"] is not None] for r in d["registrations"]], d["observed_status"], d["observed_at"] == "'"$seen"'"]')"
+    row_version=$(json_field row_version)
+    authorized GET "$prefix/api/v1/items" --get --data-urlencode 'filter=hostname:eq:pkgtest-nowhere'
+    expect "S67 the tool's file of items in the mode update, everything it reports: both switches are registered, each under the ID the tool knows it by and confirmed, with what was seen; the host that hirdir has not got is unmatched, named in the job, holds back nothing, and no item is made of it" \
+        "$made $status $(json_field total)" \
+        '201 [[0, 2, 0, 1, 0], ["pkgtest-nowhere"]] 202 ["applied", 0, 2, 0, 1, 0, 0] [[["Package Test Poller", "registered", "node-1", true]], "online", true] 200 0'
+    python3 -c '
+import json, sys
+
+seen = {"vendor": "Package Test Tools", "pid": "PT-24"}
+members = [{"position": 1, "serial_number": "PKG0000T003", "role": "active", **seen}, {"position": 2, "serial_number": "PKG0000T099", "role": "member", **seen}]
+record = {"name": "pkgtest-tools-stack", "external_id": "node-3", "observed_status": "online", "observed_at": sys.argv[1], "observed_members": members, "members_observed_at": sys.argv[1]}
+print(json.dumps({"schema": "hirdir/1", "entity": "device_groups", "mode": "update", "records": [record]}))' "$seen" >"$work/poller-groups.json"
+    made=$(reported "$work/poller-groups.json" 'file_name=poller-groups.json' application/json)
+    api GET "/device-groups/$stack"
+    expect "S69 its file of device groups registers the stack, and says what it saw of the members: the second is another switch than the one on record, the stack is marked for review, and its members on record are as they were" \
+        "$made $(json '[[r["status"], r["external_id"]] for r in d["registrations"]] + [d["observed_status"], [[m["position"], m["reason"], m["member"]["serial_number"], m["seen"]["serial_number"]] for m in d["members_differ"]], [r["reason"] for r in d["review"]], d["member_count"]]')" \
+        '201 [[0, 1, 0, 0, 0], []] 202 ["applied", 0, 1, 0, 0, 0, 0] [["registered", "node-3"], "online", [[2, "other", "PKG0000T004", "PKG0000T099"]], ["members_differ"], 2]'
+    sed "s/$seen/$later/" "$work/poller-items.csv" >"$work/poller-later.csv"
+    made=$(reported "$work/poller-later.csv" 'entity=items&file_name=poller-later.csv')
+    api GET "/items/$one"
+    expect "S67 the same file an hour later, with later moments alone, moves the moments and changes no version" \
+        "$made $(json '[d["observed_at"] == "'"$later"'", d["row_version"] - '"$row_version"']')" \
+        '201 [[0, 0, 2, 1, 0], ["pkgtest-nowhere"]] 202 ["applied", 0, 0, 2, 1, 0, 0] [true, 0]'
+    api GET "/items/$one"
+    hid=$(json '[r["hid"] + " " + str(r["row_version"]) for r in d["registrations"]][0]')
+    api PATCH "/registrations/${hid% *}" "{\"row_version\": ${hid#* }, \"status\": \"removed\"}"
+    made="$status $(json_field status)"
+    reported "$work/poller-later.csv" 'entity=items&file_name=poller-later.csv' >/dev/null
+    api GET "/items/$one"
+    made="$made $(json '[r["status"] for r in d["registrations"]]')"
+    api GET '/exports/netops?audience=package-test-poller'
+    expect "S67 the box of the first switch is cleared, and the tool's next file leaves it cleared; the bundle holds the switch with its registration removed, so that the tool knows to leave it" \
+        "$made $status $(json 'sorted([x["name"], x["registrations"][0]["status"]] for x in d["devices"])')" \
+        '200 removed ["removed"] 200 [["pkgtest-tools-01", "removed"], ["pkgtest-tools-02", "registered"], ["pkgtest-tools-stack", "registered"]]'
+}
+
 # ---- a first file ---------------------------------------------------------------------------
 
 # The file a site is likely to have before anything else: host names and addresses, under
@@ -8785,8 +9065,8 @@ inventory() {
         "$status $(json '" ".join(sorted({c["list"] for c in d}))')" "200 capacity_category carrier_role catalog_function catalog_type circuit_type contact_role item_condition location_kind reference_kind replacement_reason state_reason system_kind"
     expect "pkg the system_kind list offers at least the eight kinds of external system that were fixed until 0.9.3, from monitoring to other" \
         "$(json 'sorted({"monitoring", "config_backup", "access_control", "sdn_controller", "cloud_service", "dns", "discovery", "other"} - {c["value"] for c in d if c["list"] == "system_kind" and c["active"]})')" "[]"
-    expect "pkg the circuit_type list offers at least its seven defaults, and the carrier_role list its four" \
-        "$(json '[sorted(set(w.split()) - {c["value"] for c in d if c["list"] == k}) for k, w in (("circuit_type", "internet mpls point_to_point dark_fiber wavelength voice other"), ("carrier_role", "local_exchange cross_connect last_mile other"))]')" \
+    expect "pkg the circuit_type list offers at least its seven defaults, and the carrier_role list its five, transit among them from 0.9.20" \
+        "$(json '[sorted(set(w.split()) - {c["value"] for c in d if c["list"] == k}) for k, w in (("circuit_type", "internet mpls point_to_point dark_fiber wavelength voice other"), ("carrier_role", "local_exchange cross_connect last_mile transit other"))]')" \
         '[[], []]'
     expect "pkg the replacement_reason list offers at least its five defaults" \
         "$(json 'sorted({"rma", "refresh", "project", "upgrade", "other"} - {c["value"] for c in d if c["list"] == "replacement_reason"})')" "[]"

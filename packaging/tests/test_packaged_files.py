@@ -1357,6 +1357,105 @@ def test_the_install_page_and_the_package_test_say_of_a_carriers_circuit_id_as_t
     )
 
 
+def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> None:
+    """The file of the package test names every column and key that migration 0021 adds to a
+    table there was, declared as the model has it, the uniqueness it drops (P-347), the
+    role it adds, and the trigger it fails by, since it changes the import jobs after the
+    last table it creates; and the notes of the upgrade say what it makes of the external
+    systems, what a script has to change and what vakr and sunstone are given (P-341,
+    P-346, P-349)."""
+    from sqlalchemy import UniqueConstraint
+    from sqlalchemy.dialects import sqlite
+
+    from hirdir.db import models
+    from hirdir.db.models import Base
+
+    (migration,) = (ROOT / "src/hirdir/db/migrations/versions").glob("0021_*.py")
+    source = migration.read_text(encoding="utf-8")
+    hook = (PACKAGING / "package-test.d" / "migration-0021.sh").read_text(encoding="utf-8")
+    added = {
+        models.CircuitCarrier: ("side",),
+        models.ExternalSystem: (
+            "short_name",
+            "integration",
+            "identifies",
+            "shows_on",
+            "vendor_hid",
+            "link_template",
+        ),
+        models.CircuitDevice: ("interface", "interface_key"),
+        models.Vendor: ("enterprise_number",),
+        models.CatalogEntry: ("pid_aliases", "sys_object_ids"),
+        models.Site: ("time_zone",),
+        models.Item: (
+            "observed_vendor",
+            "observed_pid",
+            "observed_pid_key",
+            "observed_serial_number",
+            "observed_serial_key",
+            "hardware_observed_at",
+        ),
+        models.DeviceGroup: ("members_observed_at", "made_of_item_hid"),
+        models.ImportJob: ("unmatched",),
+    }
+    for model, names in added.items():
+        table = Base.metadata.tables[model.__tablename__]
+        said = "\n".join(
+            f"{name} {table.c[name].type.compile(dialect=sqlite.dialect())} "
+            f"{'NULL' if table.c[name].nullable else 'NOT NULL'} -"
+            for name in names
+        )
+        assert f"\nalso new_columns {table.name} '{said}'\n" in hook
+        # The keys of the columns it adds, each in the lines of its table.
+        keys = "".join(re.findall(rf"^also new_keys {table.name} '([^']+)'$", hook, re.M))
+        for name in names:
+            for key in table.c[name].foreign_keys:
+                assert f"foreign key {name} to {key.target_fullname}" in keys
+            for index in table.indexes:
+                if [column.name for column in index.columns] == [name]:
+                    assert f"index {index.name} on {name} unique=0 origin=c partial=0" in keys
+            for one in table.constraints:
+                if isinstance(one, UniqueConstraint) and [c.name for c in one.columns] == [name]:
+                    assert f"index - on {name} unique=1 origin=u partial=0" in keys
+    # A carrier is named as often on a circuit as it has segments there.
+    assert 'drop_constraint("circuit_carriers_once"' in source
+    assert (
+        "\nalso gone_keys circuit_carriers "
+        "'index - on circuit_hid,vendor_hid unique=1 origin=u partial=0'\n" in hook
+    )
+    assert '"value": "transit"' in source
+    assert "\nmay_add[choices]=yes\n" in hook
+    assert "\nwrites_no_event=yes\n" in hook
+    assert source.rindex('batch_alter_table("import_jobs")', 0, source.index("def upgrade")) > (
+        source.rindex("op.create_table(", 0, source.index("def upgrade"))
+    )
+    assert "\nfail_by=trigger\n" in hook
+    for function in ("before_0021", "changed_0021", "after_0021"):
+        assert f"\n{function}() {{\n" in hook
+
+    # What a thing is registered with is made registered, where the release before can be.
+    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    assert (
+        """
+    if previous_at 0021; then
+        registered=', "integration": "registered"'
+"""
+        in script
+    )
+
+    notes = INSTALL.split("### From 0.9.19 to 0.9.20\n", 1)[1].split("\n### ", 1)[0]
+    page = " ".join(notes.split())
+    assert "`integration` is `registered` for a system that has a registration" in page
+    assert '"Config Vault" is `config-vault`' in page
+    assert "`identifies` is `hardware` for a system of the kind Cloud service or SDN" in page
+    assert "The list of carrier roles gains `transit`" in page
+    assert "A system must be `registered` before anything is registered with it." in page
+    assert "**Accounts for vakr and sunstone.**" in page
+    # A row of the carriers that waits with no HID may mean another segment now (P-347).
+    assert "may leave rows out as `stale`" in page
+    assert "job_0021 unnamed circuit_carriers" in hook
+
+
 def test_what_git_ignores_is_never_packed() -> None:
     """A status file and notes kept beside the tree go into no package (P-342)."""
     # The repository itself names the local files, so that every clone ignores them.
