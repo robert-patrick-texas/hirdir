@@ -43,3 +43,18 @@ def test_the_pid_is_tried_before_an_alias_and_without_regard_to_case(db: Session
     assert named("rtr-1-k9") == ["RTR-1"]
     assert named("rtr-1-k9", one.hid) == []
     assert named("SW-48") == []
+
+
+def test_an_alias_is_found_whatever_letters_it_is_written_with(db: Session) -> None:
+    # A list is looked at whole before it is taken apart: one with a letter that JSON
+    # writes as an escape, or a mark that it puts a stroke before, is never passed over.
+    kelvin = chr(0x212A)  # A sign whose lower case is the letter k.
+    vendor = catalog.create_vendor(db, audit.SYSTEM, {"name": "Vendor A"})
+    aliases = ["GRÖSSE-1", "SW\\48/P", 'SW"48', f"{kelvin}-1", "100%_A", "SW\t48"]
+    entry = catalog.create_entry(
+        db, audit.SYSTEM, {"vendor_hid": vendor.hid, "pid": "SW-48P", "pid_aliases": aliases}
+    )
+    for alias in (*aliases, "grÖsse-1", "k-1", "sw\\48/p", "100%_a"):
+        assert catalog.models_named(db, alias) == [entry], alias
+    for other in ("GROSSE-1", "SW48", "100-_A", "\\u212a-1"):
+        assert catalog.models_named(db, other) == [], other

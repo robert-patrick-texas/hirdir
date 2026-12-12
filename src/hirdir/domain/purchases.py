@@ -206,7 +206,7 @@ def models_of_part(db: Session, text: str, vendor_hid: str | None) -> list[Catal
         return []
     keys = [wanted, f"{wanted}="]
     return catalog.models_named(db, text, vendor_hid) or catalog.models_where(
-        db, or_(CatalogEntry.pid_key.in_(keys), catalog.has_alias(keys)), vendor_hid
+        db, or_(CatalogEntry.pid_key.in_(keys), catalog.has_alias(db, keys)), vendor_hid
     )
 
 
