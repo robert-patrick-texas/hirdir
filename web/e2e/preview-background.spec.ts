@@ -219,6 +219,8 @@ test("a file of more than a hundred rows is followed while it waits and is previ
   await job.getByRole("button", { name: `Apply ${MANY} rows` }).click();
   await whenApplied(page, MANY, { timeout: 120_000 });
   await expect(past).toContainText("Applied");
+  // The past imports are read once more as the apply ends: that read is let come to its end.
+  await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });
 
