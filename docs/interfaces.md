@@ -2147,7 +2147,7 @@ page says the rules, and this says how a file carries them.
   item is registered with the system under, and an item that the system knows under
   another identifier. A row matched or registered so
   makes its registration `registered`, with `confirmed_at` the moment it is applied. A
-  row that makes the registration, or brings it back from `not_reported`, `removed` or
+  row that makes the registration, or brings it back from `not_reported` or
   `pending`, is an `update` (or a `create` with its item), and its `changes` say so as
   `registration`, the status it had, or `null` where it had none, to `registered`; one
   that gives the item an identifier it had not has `external_id` among them too. A row
@@ -2159,6 +2159,10 @@ page says the rules, and this says how a file carries them.
   event of the job names the system in `system` and counts them in `confirmed`. A
   registration that is made, or whose status or identifier changes, has its own
   `update` or `create`, which holds `confirmed_at` too. A
+  registration that is `removed` refuses no row and stays `removed` (P-349): the row
+  keeps what was seen of its item, has a note that says so, and is not counted in
+  `confirmed`. Its identifier finds the item only where no registration that is not
+  `removed` has it, the latest changed first, and never finds a retired item. A
   row with no `external_id` is matched as any row and registers nothing. A file that
   gives `external_id` in a row and names no `system` is refused before the preview, a
   `422` on `external_id`. An export writes the column only where it is asked for by name,

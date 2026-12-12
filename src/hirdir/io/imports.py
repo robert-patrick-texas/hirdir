@@ -34,7 +34,7 @@ from hirdir import clock, ids
 from hirdir.auth.roles import Role
 from hirdir.db import dialect, engine
 from hirdir.db.models import AuditEvent, ImportJob, ImportRow, User
-from hirdir.domain import accounts, audit, deleted, held, items, records, systems
+from hirdir.domain import accounts, audit, deleted, held, records, systems
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Deleted, Existing, Invalid, NotAllowed, NotFound
 from hirdir.io import columns as cells
@@ -558,7 +558,7 @@ def _worked(
         and not any(result.outcome == "rejected" for result in results)
     ):
         named = {result.record_hid for result in results if result.row_version is not None}
-        marks = len(systems.not_named(db, system_hid, {hid for hid in named if hid}))
+        marks = len(systems.not_named(db, system_hid, "item_hid", {hid for hid in named if hid}))
     return rows, results, marks
 
 
@@ -846,8 +846,8 @@ def not_reported_first(db: Session, job: ImportJob) -> list[tuple[str, str]]:
             )
         )
     )
-    left = systems.not_named(db, job.system_hid, {hid for hid in named if hid})
-    return [(item.hid, items.shown_name(item)) for _, item in left[:FIRST_NOT_REPORTED]]
+    left = systems.not_named(db, job.system_hid, "item_hid", {hid for hid in named if hid})
+    return [(one.hid, systems.holder_name(one)) for _, one in left[:FIRST_NOT_REPORTED]]
 
 
 def get_job(db: Session, hid: str, source: str | None = None) -> ImportJob:
@@ -1496,26 +1496,29 @@ def _mark_not_reported(
     # Each change is the import's, as the changes of its rows are, and names the job.
     by_the_import = audit.because(replace(context, via="import"), "import", None, job.hid)
     return systems.mark_not_reported(
-        db, by_the_import, job.system_hid, {hid for hid in named if hid}
+        db, by_the_import, job.system_hid, "item_hid", {hid for hid in named if hid}
     )
 
 
 def _confirmed(db: Session, job: ImportJob) -> int:
     """Return how many registrations an applied file read from a system confirmed and
     changed in nothing else (P-248): its rows applied with an identifier whose changes do
-    not make or bring back a registration, nor give it another identifier. Each such
-    confirmation has no event of its own; the job's event of its apply counts them."""
+    not make or bring back a registration, nor give it another identifier, and whose
+    registration is not one that stays removed (P-349). Each such confirmation has no
+    event of its own; the job's event of its apply counts them."""
     if job.system_hid is None:
         return 0
+    live = systems.registered_with(db, job.system_hid, "item_hid")
     rows = db.execute(
-        select(ImportRow.values, ImportRow.changes).where(
+        select(ImportRow.record_hid, ImportRow.values, ImportRow.changes).where(
             ImportRow.job_hid == job.hid, ImportRow.applied_outcome.in_(list(COUNTED))
         )
     )
     return sum(
         1
-        for values, changes in rows
+        for record_hid, values, changes in rows
         if (values or {}).get("external_id")
+        and record_hid in live
         and not any(
             entry.get("field") in ("registration", "external_id") for entry in changes or []
         )

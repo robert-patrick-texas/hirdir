@@ -1336,7 +1336,13 @@ of the retired item changes, its registration included. Where no item is registe
 the row is matched as any row is, and the item it finds or makes is registered with the system under the
 identifier, in the same change. Two items registered under one identifier, and an
 item that the system knows under another identifier than the row gives, are errors on
-the row, never a guess. Every row that is matched or registered so says that the
+the row, never a guess. A registration that is `removed` is no such error, and stays
+`removed`: a person ended it, and only a person registers the item again (P-349). The
+row of such an item keeps what was seen of it, and has a note that says so. An
+identifier finds the record whose registration is live. One that is `removed` finds its
+record only where no live one has the identifier, the latest changed first, and never a
+retired record: so after a replacement, which leaves both items under one identifier,
+the next report finds the item that came. Every other row that is matched or registered so says that the
 system reports the item now: its registration is `registered`, with `confirmed_at`
 the moment the import was applied, and `external_id` as given. The audit trail holds
 what changed, and the import's event the count of what was confirmed: a registration

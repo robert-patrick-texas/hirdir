@@ -2161,14 +2161,15 @@ class Items(Entity):
 
         A row of a file read from an external system that gives `external_id` is first
         the item registered with that system under it, whatever it is called now
-        (P-248). Otherwise the order is on the data model page under "Identity and
-        matching". An item found so that the system knows under another identifier, and
-        an identifier two items have, are errors on the row, never a guess.
+        (P-248); one whose registration is `removed` is found so only where no other has
+        the identifier (P-349). Otherwise the order is on the data model page under
+        "Identity and matching". An item found so that the system knows under another
+        identifier, and an identifier two items have, are errors on the row, never a guess.
         """
         given = values.get("external_id")
         if run.system_hid is None or not given:
             return self._find(run, values)
-        registered = systems.registered_as(run.db, run.system_hid, given)
+        registered = systems.registered_as(run.db, run.system_hid, "item_hid", given)
         if len(registered) > 1:
             raise Invalid(
                 f"more than one item is registered as {given}",
@@ -2182,14 +2183,7 @@ class Items(Entity):
         found = self._find(run, values)
         if found is not None:
             known = systems.find_registration(run.db, run.system_hid, "item_hid", found.hid)
-            if known is not None and known.external_id and known.external_id != given:
-                raise Invalid(
-                    f"the system knows this item as {known.external_id}",
-                    {
-                        "external_id": "the item this row finds is registered with the "
-                        f"system as {known.external_id}"
-                    },
-                )
+            systems.refuse_known_otherwise(known, "item_hid", given)
         return found
 
     def _find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
@@ -2823,10 +2817,15 @@ class Items(Entity):
     def _registered(run: Run, record: Item, values: Mapping[str, Any]) -> None:
         """Say that the file's system reports the item now, under the row's identifier:
         its registration, made where it has none, is `registered` and confirmed at this
-        moment (P-248). A row with no identifier registers nothing."""
+        moment (P-248). One that is `removed` stays so, and the row says it (P-349). A row
+        with no identifier registers nothing."""
         given = values.get("external_id")
         if run.system_hid is not None and given:
-            systems.reported(run.db, run.context, run.system_hid, record.hid, given)
+            stays = systems.reported(
+                run.db, run.context, run.system_hid, "item_hid", record.hid, given
+            )
+            if stays is not None:
+                run.notes.append(stays)
 
     # --- read back a batch at a time (P-324) ---
 
@@ -2955,7 +2954,9 @@ class Items(Entity):
         # As a row is compared: what a row sets, and none of what is in force (P-324).
         rows = self.read(run.db, found, compared=True)
         if run.system_hid is not None:
-            known = systems.of_system(run.db, run.system_hid, [item.hid for item in found])
+            known = systems.of_system(
+                run.db, run.system_hid, "item_hid", [item.hid for item in found]
+            )
             for item, row in zip(found, rows, strict=True):
                 registration = known.get(item.hid)
                 row["external_id"] = registration.external_id if registration else None
