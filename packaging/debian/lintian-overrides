@@ -6,11 +6,17 @@
 # own Python interpreter and every Python dependency, apart from the system's Python.
 hirdir: dir-or-file-in-opt [opt/hirdir/*]
 
-# The bundled CPython is the python-build-standalone build that uv installs. It links
-# bzip2, expat, ncurses, zlib and zstd statically, so that it depends on no library
-# version of the system. It is replaced with each release of hirdir, not by the
-# distribution's security updates.
-hirdir: embedded-library * [opt/hirdir/python/bin/python3.*]
+# The bundled CPython is the python-build-standalone build that uv installs. It carries
+# its own bzip2, expat, ncurses, zlib and zstd, so that it depends on no library version
+# of the system: from 3.15.3 each in a file of its own, where 3.15.2 linked them into the
+# interpreter. They are replaced with each release of hirdir, not by the distribution's
+# security updates. Each is named with its file, so that another library, or one of
+# these elsewhere, still fails the build.
+hirdir: embedded-library bzip2 [opt/hirdir/python/lib/python3.*/lib-dynload/_bz2.*]
+hirdir: embedded-library expat [opt/hirdir/python/lib/python3.*/lib-dynload/pyexpat.*]
+hirdir: embedded-library libzstd [opt/hirdir/python/lib/python3.*/lib-dynload/_zstd.*]
+hirdir: embedded-library ncurses [opt/hirdir/python/lib/libncursesw.so.*]
+hirdir: embedded-library zlib [opt/hirdir/python/lib/python3.*/lib-dynload/zlib.*]
 
 # The interpreter and the compiled modules of the bundled wheels are shipped exactly
 # as their projects publish them, so that they match the hashes uv checks. Stripping

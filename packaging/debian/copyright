@@ -10,7 +10,7 @@ Files: opt/hirdir/python/*
 Copyright: 2001-2026 Python Software Foundation
 License: PSF-2.0
 Comment: CPython, as built by the python-build-standalone project. The libraries
- linked into it (among them OpenSSL, SQLite, zlib, bzip2, xz, libffi, ncurses and
+ it carries (among them OpenSSL, SQLite, zlib, bzip2, xz, libffi, ncurses and
  expat) carry their own licences, which are listed in
  /opt/hirdir/python/lib/python3*/LICENSE.txt.
 
