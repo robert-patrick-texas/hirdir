@@ -43,7 +43,7 @@ from hirdir.domain import (
     tags,
 )
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord
 from hirdir.domain.lifecycle import UNSET
 
 RECORD_TYPE = "item"
@@ -282,7 +282,7 @@ def the_one(db: Session, text: str, field: str) -> Item:
     """Return the one item known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise Invalid("there is no such item", {field: f"there is no item {text}"})
+        raise NoSuchRecord("there is no such item", {field: f"there is no item {text}"})
     if len(found) > 1:
         raise Invalid(
             f"more than one item answers to {text}",

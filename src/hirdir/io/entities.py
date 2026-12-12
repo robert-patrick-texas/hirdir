@@ -92,7 +92,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import DomainError, Invalid
+from hirdir.domain.errors import DomainError, Invalid, NoSuchRecord
 from hirdir.domain.lifecycle import UNSET
 from hirdir.io import fields
 from hirdir.io.columns import Column
@@ -181,6 +181,9 @@ class Run:
         self.context = context
         self.role = role
         self.mode = mode
+        # A file in the mode `update` changes only what is there (P-334). A bulk edit holds
+        # the same word, and is held to its own rules.
+        self.only_there = mode == "update" and context.via == "import"
         # The row that already named each record, by the record's HID.
         self.seen: dict[str, int] = {}
         # The records the rows of this file made, of those it names: a row whose HID no
@@ -315,8 +318,9 @@ class Run:
         self.stubs.discard(hid)
         self._undo.append(lambda: self.stubs.add(hid))
 
-    def vendor(self, text: str, create: bool = False) -> Vendor | None:
-        """Return the vendor a row names, by HID, name or alias. With create, make it."""
+    def vendor(self, text: str, create: bool = False, field: str = "vendor") -> Vendor | None:
+        """Return the vendor a row names, by HID, name or alias. With create, make it, but
+        in a file that changes only what is there, which is refused at `field` (P-334)."""
         if ids.is_hid(text):
             vendor = self.db.get(Vendor, text)
             if vendor is not None:
@@ -334,6 +338,8 @@ class Run:
             return self._get(Vendor, known)
         if not create:
             return None
+        if self.only_there:
+            raise Invalid("there is no such vendor", {field: f"there is no vendor {text}"})
         with ids.withheld():
             vendor = catalog.create_vendor(
                 self.db, self.context, {"name": text, "review_status": MADE_BY_A_FILE}
@@ -342,9 +348,12 @@ class Run:
         self._stub(vendor.hid, f"creates the vendor {vendor.name}, to be reviewed")
         return vendor
 
-    def entry(self, vendor_text: str, pid: str, create: bool = False) -> CatalogEntry | None:
-        """Return the catalog entry a row names by vendor and PID. With create, make it."""
-        vendor = self.vendor(vendor_text, create)
+    def entry(
+        self, vendor_text: str, pid: str, create: bool = False, field: str = "pid"
+    ) -> CatalogEntry | None:
+        """Return the catalog entry a row names by vendor and PID. With create, make it, as
+        `vendor` does."""
+        vendor = self.vendor(vendor_text, create, field.replace("pid", "vendor"))
         if vendor is None:
             return None
         key = (vendor.hid, records.key(pid))
@@ -361,6 +370,11 @@ class Run:
             return self._get(CatalogEntry, known)
         if not create:
             return None
+        if self.only_there:
+            raise Invalid(
+                "there is no such model",
+                {field: f"there is no model {pid} of {vendor.name} in the catalog"},
+            )
         with ids.withheld():
             entry = catalog.create_entry(
                 self.db,
@@ -384,7 +398,7 @@ class Run:
         if known is None:
             known = self.db.scalar(select(Owner.hid).where(Owner.label_key == key))
             if known is None:
-                raise Invalid("there is no such owner", {"owner": f"there is no owner {text}"})
+                raise NoSuchRecord("there is no such owner", {"owner": f"there is no owner {text}"})
             self._learn(self._owners, key, known)
         return self._get(Owner, known)
 
@@ -429,7 +443,9 @@ class Run:
         use one number, the vendor the row names says which."""
         maker = self.vendor(vendor) if vendor else None
         if vendor and maker is None:
-            raise Invalid("there is no such vendor", {"vendor": f"there is no vendor {vendor}"})
+            raise NoSuchRecord(
+                "there is no such vendor", {"vendor": f"there is no vendor {vendor}"}
+            )
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
@@ -440,7 +456,7 @@ class Run:
         """Return the network a row names, by HID or label. A network is never made here."""
         found = addresses.find_network(self.db, text)
         if found is None:
-            raise Invalid("there is no such network", {field: f"there is no network {text}"})
+            raise NoSuchRecord("there is no such network", {field: f"there is no network {text}"})
         return found
 
     def group(self, text: str, field: str = "group") -> DeviceGroup:
@@ -448,7 +464,9 @@ class Run:
         found = self.db.get(DeviceGroup, text) if ids.is_hid(text) else None
         found = found or groups.find_group(self.db, text)
         if found is None:
-            raise Invalid("there is no such group", {field: f"there is no device group {text}"})
+            raise NoSuchRecord(
+                "there is no such group", {field: f"there is no device group {text}"}
+            )
         return found
 
 
@@ -1359,7 +1377,7 @@ class Locations(_Places):
                 # same words from the top is not what is in this site.
                 parent = geography.find_within(run.db, site, parent_text, codes=True)
             if parent is None or parent.level != geography.LOCATION:
-                raise Invalid(
+                raise NoSuchRecord(
                     "there is no such location", {"parent": f"there is no location {parent_text}"}
                 )
             if site is None:
@@ -1894,7 +1912,7 @@ class CatalogEntries(Entity):
                     {"successor_vendor": "name the vendor of the successor"},
                 )
             maker = vendor.hid
-        successor = run.entry(maker, pid, create=True)
+        successor = run.entry(maker, pid, create=True, field="successor_pid")
         assert successor is not None  # noqa: S101 - made when it was not there
         return {"successor_hid": successor.hid}
 
@@ -2395,7 +2413,8 @@ class Items(Entity):
             if all(values.get(name) for name in names):
                 return " ".join(str(values[name]) for name in names)
         if record is None:
-            return values.get("serial_number") or ""
+            # What a tool reports may give no more than what it knows the item by (P-334).
+            return values.get("serial_number") or values.get("external_id") or ""
         return record.name or record.hostname or record.serial_number or record.asset_tag or ""
 
     def _entry(
@@ -5213,7 +5232,7 @@ class CircuitGroups(Entity):
             named = values["carrier"]
             # Named as a circuit's carrier is: one that is no vendor yet is made one, to be
             # reviewed (P-14, P-320).
-            carrier = run.vendor(named, create=True) if named is not None else None
+            carrier = run.vendor(named, create=True, field="carrier") if named is not None else None
             given["carrier_hid"] = carrier.hid if carrier is not None else None
         if "owner" in values:
             owner = values["owner"]
@@ -5414,7 +5433,7 @@ class Circuits(Entity):
         if "carrier" in values:
             named = values["carrier"]
             # A carrier that is no vendor yet is made one, to be reviewed (P-14, P-153).
-            carrier = run.vendor(named, create=True) if named is not None else None
+            carrier = run.vendor(named, create=True, field="carrier") if named is not None else None
             given["carrier_hid"] = carrier.hid if carrier is not None else None
         if "owner" in values:
             owner = values["owner"]

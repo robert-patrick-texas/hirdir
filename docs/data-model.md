@@ -1968,13 +1968,13 @@ A preview of a change to many records, kept so that what is applied is what was 
 |---|---|---|
 | `source` | choice | `file` for an import, `bulk` for a bulk edit |
 | `entity` | choice | `countries`, `states`, `tags`, `vendors`, `catalog_entries`, `contacts`, `operators`, `regions`, `sites`, `locations`, `contact_assignments`, `owners`, `owner_members`, `networks`, `external_systems`, `agreements`, `contracts`, `purchase_requests`, `purchase_lines`, `items`, `device_groups`, `device_group_members`, `item_replacements`, `addresses`, `contract_coverage`, `registrations` and `capacity_lines` |
-| `mode` | choice | `create` or `upsert` for a file. A bulk edit is `update`: every row names a record that exists |
+| `mode` | choice | `create`, `upsert` or `update` for a file, `update` changing only the records that are there (P-334). A bulk edit is `update`: every row names a record that exists |
 | `file_name`, `file_sha256` | text | of the file as it was sent; blank for a bulk edit |
 | `status` | choice | `previewing` while a preview of more than a hundred rows is worked in the background (P-325), and `previewed` once every row is; `queued` and `applying` while it is being applied in the background; `applied` once every row has been worked; `stopped` when it stopped partway, to be resumed; and `failed`, a preview that an error nobody foresaw or a role that was lost ended, or a job of a release before 0.7.0, applied as one transaction and undone because a record had changed: neither is applied |
 | `rows_previewed` | integer | how many rows the preview has worked, while it works in the background, the rows that could not be read, which are rejected unworked, counted from the first; and `row_count` once it is previewed (P-325) |
 | `rows_done` | integer | how many rows the apply has worked, while it works and after |
 | `applied`, `stale` | integer | how many rows the apply applied, and how many it did not because their record had changed since the preview |
-| `row_count`, `created`, `updated`, `unchanged`, `rejected` | integer | the counts of rows by what the preview found |
+| `row_count`, `created`, `updated`, `unchanged`, `unmatched`, `rejected` | integer | the counts of rows by what the preview found. `unmatched` is of a file in the mode `update`: its rows that found no record, which are neither applied nor rejected |
 | `skip_rejected` | boolean | whether it was applied without its rejected rows |
 | `system_hid` | reference | an import of items only: the external system the file was read from, by whose identifier its rows are matched (P-248). Blank for every other |
 | `complete` | boolean | with `system_hid`: the file is everything that system reports, so that what it does not name is marked `not_reported` when it is applied whole |
@@ -1988,7 +1988,7 @@ holds the Inventory role may apply it. Its rows are kept one to a record in `imp
 | Field | Type | Notes |
 |---|---|---|
 | `job_hid`, `row` | reference, integer | rows are numbered from 1, in the order of the file |
-| `outcome` | choice | `create`, `update`, `unchanged` or `rejected`. While its job is `previewing`, every row holds `waiting`, which no answer gives, and the rows as they were read, or for a bulk edit the change as it was asked, the tags it adds and takes off among it: what each would do is stored in their place once the preview ends (P-325) |
+| `outcome` | choice | `create`, `update`, `unchanged`, `unmatched` or `rejected`. While its job is `previewing`, every row holds `waiting`, which no answer gives, and the rows as they were read, or for a bulk edit the change as it was asked, the tags it adds and takes off among it: what each would do is stored in their place once the preview ends (P-325) |
 | `record_hid` | reference | the record the row matched, or created once applied |
 | `row_version` | integer | the version that record was previewed at |
 | `key` | text | how the row names its record, for people |
@@ -1996,7 +1996,7 @@ holds the Inventory role may apply it. Its rows are kept one to a record in `imp
 | `changes` | JSON | a list of `{field, old, new}` in the columns of the file |
 | `reasons` | JSON | for a rejected row, a list of `{field, message}` |
 | `notes` | JSON | what else the row brings about, such as a catalog entry created unreviewed |
-| `applied_outcome` | choice | what the apply did with the row: `create`, `update`, `unchanged`, `stale` or `rejected`. Blank until it is worked |
+| `applied_outcome` | choice | what the apply did with the row: `create`, `update`, `unchanged`, `unmatched`, `stale` or `rejected`. Blank until it is worked |
 | `applied_reasons` | JSON | for a row that was `stale` or `rejected` at the apply, why |
 
 **An apply in the background.** An apply is worked by the server beside the requests,

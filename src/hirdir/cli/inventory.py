@@ -848,9 +848,27 @@ def duplicates(
 
 
 def _counts(job: dict[str, Any]) -> str:
-    return ", ".join(
-        f"{job[name]} {name}" for name in ("created", "updated", "unchanged", "rejected")
-    )
+    names = ["created", "updated", "unchanged", "rejected"]
+    if _only_there(job):
+        names.insert(3, "unmatched")
+    return ", ".join(f"{job[name]} {name}" for name in names)
+
+
+def _only_there(job: dict[str, Any]) -> bool:
+    """Say whether a job is of a file that changes only what is there, whose rows may be
+    unmatched (P-334). A bulk edit holds the same mode, and has none."""
+    return job["source"] == "file" and job["mode"] == "update"
+
+
+def _say_unmatched(preview: dict[str, Any]) -> None:
+    """Say how many rows found no record, with what the first of them named (P-334)."""
+    count, first = preview["job"]["unmatched"], preview["unmatched_first"]
+    if not count:
+        return
+    named = ", ".join(one["key"] or f"row {one['row']}" for one in first)
+    more = f" and {count - len(first)} more" if count > len(first) else ""
+    said = "row finds no record here and is" if count == 1 else "rows find no record here and are"
+    typer.echo(f"{count} {said} left out: {named}{more}", err=True)
 
 
 def _value(value: Any) -> str:
@@ -920,6 +938,7 @@ def _finish(
             typer.echo(
                 f"preview: {_counts(job)}. Nothing was changed; --apply applies it.", err=True
             )
+            _say_unmatched(preview)
             _say_not_reported(preview)
         if job["rejected"]:
             raise typer.Exit(client.EXIT_INVALID)
@@ -1072,7 +1091,12 @@ def _previewed(target: Target, job: dict[str, Any], *, quiet: bool) -> dict[str,
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     rows = client.call(target, "GET", f"/imports/{job['hid']}/rows", params={"limit": FIRST_ROWS})
-    return {"job": job, "rows": rows["items"], "not_reported_first": job["not_reported_first"]}
+    return {
+        "job": job,
+        "rows": rows["items"],
+        "not_reported_first": job["not_reported_first"],
+        "unmatched_first": job["unmatched_first"],
+    }
 
 
 def _show_applied(rows: list[dict[str, Any]]) -> None:
@@ -1120,9 +1144,10 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
             client.EXIT_SERVER,
         )
     left_out = job["rejected"] if job["skip_rejected"] else 0
-    refused = job["rows_done"] - job["applied"] - job["stale"] - left_out
+    refused = job["rows_done"] - job["applied"] - job["stale"] - job["unmatched"] - left_out
     if not job["stale"] and not refused:
-        left = f", {job['rejected']} rejected and left out" if left_out else ""
+        left = f", {job['unmatched']} unmatched" if _only_there(job) else ""
+        left += f", {job['rejected']} rejected and left out" if left_out else ""
         typer.echo(
             f"applied: {job['created']} created, {job['updated']} updated, "
             f"{job['unchanged']} unchanged{left}{_marked(job)}",
@@ -1270,7 +1295,13 @@ def import_file(
     entity: Annotated[
         str | None, typer.Option(help="The records the file holds. A JSON file may say so itself.")
     ] = None,
-    mode: Annotated[str | None, typer.Option(help="upsert, or create to refuse a match.")] = None,
+    mode: Annotated[
+        str | None,
+        typer.Option(
+            help="upsert, create to refuse a match, or update to change only the records that "
+            "are there."
+        ),
+    ] = None,
     apply: Annotated[
         bool, typer.Option("--apply", help="Apply the file after the preview.")
     ] = False,

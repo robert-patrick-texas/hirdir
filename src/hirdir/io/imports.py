@@ -36,17 +36,28 @@ from hirdir.db import dialect, engine
 from hirdir.db.models import AuditEvent, ImportJob, ImportRow, User
 from hirdir.domain import accounts, audit, deleted, held, records, systems
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Deleted, Existing, Invalid, NotAllowed, NotFound
+from hirdir.domain.errors import (
+    Conflict,
+    Deleted,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    NotAllowed,
+    NotFound,
+)
 from hirdir.io import columns as cells
 from hirdir.io import files
 from hirdir.io.entities import LISTS, Entity, Run, entity, says_retired
 from hirdir.io.files import Row, reason
 
-OUTCOMES = ("create", "update", "unchanged", "rejected")
+# A row of a file that changes only what is there, and that found no record (P-334): it is
+# neither applied nor rejected, and holds nothing back.
+UNMATCHED = "unmatched"
+OUTCOMES = ("create", "update", "unchanged", UNMATCHED, "rejected")
 # What a row that makes its record retired says of it (P-311).
 MADE_RETIRED = "makes the record retired"
 # What an apply did with a row: as previewed, or not, because it was stale or refused.
-APPLIED_OUTCOMES = ("create", "update", "unchanged", "stale", "rejected")
+APPLIED_OUTCOMES = ("create", "update", "unchanged", UNMATCHED, "stale", "rejected")
 COUNTED = {"create": "created", "update": "updated", "unchanged": "unchanged"}
 SOURCES = ("file", "bulk")
 # The jobs that are being applied, or wait to be.
@@ -346,6 +357,10 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
     The result is filled in as the row goes, so that a row which is refused part-way
     still says which record it was about. Where the run reads its rows back together
     (`run.later`), what the row changed is said once its batch is read back (P-324).
+
+    In a file that changes only what is there, a row is `unmatched` where its HID names no
+    record, where nothing is found by its key, and where its key names a record that is
+    not there (P-334).
     """
     db = run.db
     hid = values.get("hid")
@@ -356,11 +371,19 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
             record = which.find(
                 run, {name: value for name, value in values.items() if name != "hid"}
             )
-        if record is None:
+        if record is None and not run.only_there:
             made_as = _made_as(run, which, values, hid)
     else:
-        record = which.find(run, values)
+        try:
+            record = which.find(run, values)
+        except NoSuchRecord:
+            if not run.only_there:
+                raise
+            record = None
     result.key = which.key(values, record)
+    if record is None and run.only_there:
+        result.outcome, result.key = UNMATCHED, result.key or hid or ""
+        return
     # A record that an earlier row made for a reference is this row's to describe.
     claimed = record is not None and record.hid in run.stubs
     if record is not None and not claimed:
@@ -513,9 +536,9 @@ def _work(
 
 
 def _count(results: Sequence[Any]) -> dict[str, int]:
-    counts = {"created": 0, "updated": 0, "unchanged": 0, "rejected": 0}
+    counts = {"created": 0, "updated": 0, "unchanged": 0, UNMATCHED: 0, "rejected": 0}
     for result in results:
-        counts[COUNTED.get(result.outcome, "rejected")] += 1
+        counts[COUNTED.get(result.outcome, result.outcome)] += 1
     return counts
 
 
@@ -820,7 +843,7 @@ def not_reported_held(job: ImportJob) -> Held | None:
     if job.status == "previewed":
         return "rejected" if job.rejected else None
     left_out = job.rejected if job.skip_rejected else 0
-    if job.rows_done - job.applied - job.stale - left_out > 0:
+    if job.rows_done - job.applied - job.stale - job.unmatched - left_out > 0:
         return "rejected"
     if job.stale:
         return "stale"
@@ -848,6 +871,24 @@ def not_reported_first(db: Session, job: ImportJob) -> list[tuple[str, str]]:
     )
     left = systems.not_named(db, job.system_hid, "item_hid", {hid for hid in named if hid})
     return [(one.hid, systems.holder_name(one)) for _, one in left[:FIRST_NOT_REPORTED]]
+
+
+# The most rows that found no record that a job names.
+FIRST_UNMATCHED = 10
+
+
+def unmatched_first(db: Session, job: ImportJob) -> list[tuple[int, str]]:
+    """Return the first rows of a job that found no record, each by its number in the file
+    and what it named (P-334): while the job waits to be applied, and afterwards."""
+    if not job.unmatched:
+        return []
+    found = db.execute(
+        select(ImportRow.row, ImportRow.key)
+        .where(ImportRow.job_hid == job.hid, ImportRow.outcome == UNMATCHED)
+        .order_by(ImportRow.row)
+        .limit(FIRST_UNMATCHED)
+    )
+    return [(row, key) for row, key in found]
 
 
 def get_job(db: Session, hid: str, source: str | None = None) -> ImportJob:
@@ -977,13 +1018,14 @@ def begin_apply(
     job.applied_at, job.applied_by, job.failure = clock.now(), context.actor_hid, None
     if not resuming:
         job.skip_rejected = skip_rejected
-        # What the preview rejected is left out, and says so with the preview's reasons.
+        # What the preview rejected is left out, and says so with the preview's reasons;
+        # so is a row that found no record (P-334).
         db.execute(
             update(ImportRow)
-            .where(ImportRow.job_hid == hid, ImportRow.outcome == "rejected")
-            .values(applied_outcome="rejected", applied_reasons=ImportRow.reasons)
+            .where(ImportRow.job_hid == hid, ImportRow.outcome.in_(("rejected", UNMATCHED)))
+            .values(applied_outcome=ImportRow.outcome, applied_reasons=ImportRow.reasons)
         )
-        job.rows_done = job.rejected
+        job.rows_done = job.rejected + job.unmatched
     audit.record(
         db,
         context,
@@ -1525,6 +1567,14 @@ def _confirmed(db: Session, job: ImportJob) -> int:
     )
 
 
+def _unmatched_said(job: ImportJob) -> list[dict[str, Any]]:
+    """Return the entry of a job's event that counts its rows that found no record: of a
+    file that changes only what is there, and of no other (P-334)."""
+    if job.source != "file" or job.mode != "update":
+        return []
+    return [change(UNMATCHED, None, job.unmatched)]
+
+
 def _complete(db: Session, hid: str, context: AuditContext) -> None:
     """Mark a job applied, now that every row is worked, with the counts of what it did.
 
@@ -1556,6 +1606,7 @@ def _complete(db: Session, hid: str, context: AuditContext) -> None:
             change("status", before, "applied"),
             *(change(name, None, counts.get(outcome, 0)) for outcome, name in COUNTED.items()),
             change("stale", None, counts.get("stale", 0)),
+            *_unmatched_said(job),
             change("rejected", None, counts.get("rejected", 0)),
             *([change("not_reported", None, marked)] if job.complete else []),
             *(
@@ -1805,6 +1856,7 @@ def _previewed(
         [
             change("status", PREVIEWING, job.status),
             *(change(name, None, getattr(job, name)) for name in COUNTED.values()),
+            *_unmatched_said(job),
             change("rejected", None, job.rejected),
             *([change("not_reported", None, marks)] if job.complete else []),
         ],

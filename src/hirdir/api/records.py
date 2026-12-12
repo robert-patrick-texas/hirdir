@@ -4740,9 +4740,10 @@ EntityName = Literal[
     "circuit_contacts",
     "circuit_devices",
 ]
-Outcome = Literal["create", "update", "unchanged", "rejected"]
+# `unmatched`: a row of a file in the mode `update` that found no record (P-334).
+Outcome = Literal["create", "update", "unchanged", "unmatched", "rejected"]
 # What an apply in the background did with a row (D-185).
-AppliedOutcome = Literal["create", "update", "unchanged", "stale", "rejected"]
+AppliedOutcome = Literal["create", "update", "unchanged", "unmatched", "stale", "rejected"]
 
 
 class ImportEnvelope(Model):
@@ -4750,8 +4751,15 @@ class ImportEnvelope(Model):
 
     schema_: Literal["hirdir/1"] = Field(alias="schema")
     entity: EntityName
-    mode: Literal["create", "upsert"] = "upsert"
+    mode: Literal["create", "upsert", "update"] = "upsert"
     records: list[dict[str, Any]]
+
+
+class UnmatchedRow(Model):
+    """A row of a file in the mode `update` that found no record (P-334)."""
+
+    row: int = Field(description="Its number in the file, from 1.")
+    key: str = Field(description="What the row named: a name, a host name, an ID.")
 
 
 class ImportJobOut(Model):
@@ -4783,6 +4791,14 @@ class ImportJobOut(Model):
     created: int = Field(description="Rows that create a record, as the preview found.")
     updated: int = Field(description="Rows that change a record, as the preview found.")
     unchanged: int = Field(description="Rows that find their record as the row has it.")
+    unmatched: int = Field(
+        description="Rows of a file in the mode `update` that found no record: neither applied "
+        "nor rejected, and they hold back neither the apply nor what `complete` marks (P-334)."
+    )
+    unmatched_first: list[UnmatchedRow] = Field(
+        description="The first ten of those, in the order of the file, each with what it named: "
+        "before the apply and after it. Empty where every row found its record."
+    )
     rejected: int = Field(description="Rows that cannot be applied, as the preview found.")
     rows_done: int = Field(description="How many rows the apply has worked so far.")
     applied: int = Field(description="How many rows the apply applied as they were previewed.")
@@ -4879,6 +4895,9 @@ class ImportPreview(Model):
     not_reported_first: list[RecordLabel] = Field(
         description="Of a `complete` import that is not applied yet: the first ten items it "
         "would mark `not_reported`, by label (P-248). Empty otherwise.",
+    )
+    unmatched_first: list[UnmatchedRow] = Field(
+        description="The first ten rows that found no record, as the job has them (P-334)."
     )
 
 

@@ -1580,14 +1580,20 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
             name: getattr(job, name)
             for name in shapes.ImportJobOut.model_fields
             if not name.endswith("_by_name")
-            and name not in ("system", "not_reported_held", "not_reported_first")
+            and name not in ("system", "not_reported_held", "not_reported_first", "unmatched_first")
         },
         system=_system_ref(system) if system is not None else None,
         not_reported_held=imports.not_reported_held(job),
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
+        unmatched_first=_unmatched(db, job),
         created_by_name=maker.username if maker else None,
         applied_by_name=applier.username if applier else None,
     )
+
+
+def _unmatched(db: Session, job: ImportJob) -> list[shapes.UnmatchedRow]:
+    """Return the first rows of a job that found no record (P-334)."""
+    return [shapes.UnmatchedRow(row=row, key=key) for row, key in imports.unmatched_first(db, job)]
 
 
 def row_out(row: ImportRow) -> shapes.ImportRowOut:
@@ -1604,6 +1610,7 @@ def preview_out(db: Session, job: ImportJob) -> shapes.ImportPreview:
         job=job_out(db, job),
         rows=[row_out(row) for row in rows],
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
+        unmatched_first=_unmatched(db, job),
     )
 
 

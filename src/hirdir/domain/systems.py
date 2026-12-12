@@ -18,7 +18,7 @@ from hirdir.db import dialect
 from hirdir.db.models import DeviceGroup, DeviceGroupMember, ExternalSystem, Item, Registration
 from hirdir.domain import audit, choices, health, records, settings
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 
 RECORD_TYPE = "external_system"
 REGISTRATION_TYPE = "registration"
@@ -69,7 +69,7 @@ def the_one(db: Session, text: str, field: str) -> ExternalSystem:
     """Return the system text names, or refuse a name that there is not."""
     found = find_system(db, text)
     if found is None:
-        raise Invalid(
+        raise NoSuchRecord(
             "there is no such external system", {field: f"there is no external system {text}"}
         )
     return found
