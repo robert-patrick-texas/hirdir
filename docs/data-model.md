@@ -1309,14 +1309,51 @@ taken back by lowering its quantity to what was received.
 | Field | Type | Notes |
 |---|---|---|
 | `external_systems.name` | text, unique | required: the installation's own name for it |
+| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none or one that is taken. A change of the name leaves it. A registered system has one |
 | `external_systems.kind` | choice | a value of the `system_kind` list: `monitoring`, `config_backup`, `access_control`, `sdn_controller`, `cloud_service`, `dns`, `discovery` or `other` unless a site changes it. Left out, `other` while it is an active value of the list, and otherwise refused (P-170) |
-| `external_systems.url`, `notes` | text | |
+| `external_systems.integration` | choice | how far `hirdir` works with it: `general`, `linked` or `registered`. Left out, `general`. See below |
+| `external_systems.identifies` | choice | what the system knows a thing by, the `node` or the `hardware` (P-332). Left out, `hardware` for the kinds `cloud_service` and `sdn_controller` and `node` for the others; an Admin changes it, and a later change of the kind leaves it |
+| `external_systems.shows_on` | list | the kinds of record it shows on: `items`, `device_groups`, `regions`, `sites`, `locations`, `circuits`, `circuit_groups` and `vendors`, in that order. A registered system always has the first two |
+| `external_systems.vendor_hid` | reference | the vendor whose system it is, where it is one's. It then shows on that vendor's records alone |
+| `external_systems.link_template` | text | the address of its link on a record, with placeholders: see below. Held to the rules of a link (D-189) |
+| `external_systems.url`, `notes` | text | `url` is the system's home, and the address of its links where it has no template |
 | `external_systems.record_status` | choice | see Conventions |
 | `registrations.system_hid` | reference | not changed afterwards |
 | `registrations.item_hid` or `registrations.group_hid` | reference | exactly one, and not changed afterwards |
 | `registrations.external_id` | text | the other system's key for it |
 | `registrations.status` | choice | `registered`, `pending`, `removed`, `not_reported`. Left out, `registered`. `not_reported` is given by an import that is everything its system reports, to what it does not name (P-248) |
 | `registrations.confirmed_at` | timestamp | when the other system last agreed. Blank until somebody says. A file of the system that only confirms a registration moves it alone, with no event and no new version: see "What a tool reports" |
+
+**How far `hirdir` works with a system** (P-341). Each level has all that the one before
+it has.
+
+- **`general`**: a system the team uses, kept with its kind, its address and its notes.
+  Another record may name it, as an import names the system its file was read from. It
+  shows on no other page.
+- **`linked`**: it shows as a link on each record of the kinds in `shows_on` that it
+  relates to.
+- **`registered`**: items and device groups are registered with it.
+
+A registered system is not made linked or general while it holds a registration that is
+not `removed`: the change is refused at `integration`, with how many there are. A kind
+taken out of `shows_on` takes nothing off record.
+
+**What a template takes.** A placeholder is the name of a value in braces. The value is
+the record's own:
+
+| Placeholder | Of |
+|---|---|
+| `{hid}`, `{name}`, `{external_id}` | any record: its HID, the name it is shown by, and its ID in that system |
+| `{hostname}`, `{fqdn}` | an item or a device group |
+| `{serial_number}`, `{asset_tag}`, `{pid}` | an item; `{pid}` is its model's |
+| `{code}` | a region, a site or a location |
+| `{enterprise_circuit_id}`, `{carrier_circuit_id}` | a circuit |
+
+Another placeholder is refused, and so is a brace left open. Each value is encoded whole,
+so that a `/` or a `?` in it stays part of the value. A record with no value for one of the
+placeholders has no link, never a broken one. `https://vakr.example.net/devices?hid={hid}`
+serves a tool that keeps `hirdir`'s keys, and
+`https://building.example/detail/{external_id}` one that does not.
 
 An item or a group is registered with one system once. A registration that ends is
 given the status `removed` and stays on record; when it begins again it is the same

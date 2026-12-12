@@ -919,7 +919,7 @@ def _cover(
 
 
 def _system_ref(system: ExternalSystem) -> shapes.SystemRef:
-    return shapes.SystemRef(hid=system.hid, name=system.name, kind=system.kind)
+    return shapes.SystemRef.model_validate(system)
 
 
 def _registration_refs(
@@ -2170,11 +2170,14 @@ def requests_out(db: Session, found: list[PurchaseRequest]) -> list[shapes.Purch
 
 
 def systems_out(db: Session, found: list[ExternalSystem]) -> list[shapes.ExternalSystemOut]:
-    """Return external systems, each with how many records are registered with it."""
+    """Return external systems, each with its vendor and how many records are registered
+    with it."""
     counts = fields.registered(db, [system.hid for system in found])
+    vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
     return [
         shapes.ExternalSystemOut(
-            **_own(system, shapes.ExternalSystemOut, ("registrations",)),
+            **_own(system, shapes.ExternalSystemOut, ("vendor", "registrations")),
+            vendor=vendors[system.vendor_hid].name if system.vendor_hid else None,
             registrations=counts[system.hid],
         )
         for system in found

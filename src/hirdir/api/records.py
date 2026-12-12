@@ -1283,12 +1283,31 @@ class CoverageRef(Model):
     )
 
 
+# How far hirdir works with an external system, what that system knows a thing by, and the
+# kinds of record it shows on (P-341, P-332).
+Integration = Literal["general", "linked", "registered"]
+Identifies = Literal["node", "hardware"]
+ShowsOn = Literal[
+    "items",
+    "device_groups",
+    "regions",
+    "sites",
+    "locations",
+    "circuits",
+    "circuit_groups",
+    "vendors",
+]
+
+
 class SystemRef(Model):
-    """An external system, as named on a registration."""
+    """An external system, as named on another record."""
 
     hid: str
     name: str
+    short_name: str | None
     kind: str
+    integration: Integration
+    identifies: Identifies
 
 
 class RegistrationRef(Model):
@@ -3375,12 +3394,51 @@ SystemKind = Annotated[
 ]
 
 
+SHORT_NAME = (
+    "What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and "
+    "hyphens that begin with a letter, unique. A registered system has one."
+)
+INTEGRATION = (
+    "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: "
+    "it shows as a link on the records it relates to. `registered`: items and device groups "
+    "are registered with it as well. It is not lowered from `registered` while a registration "
+    "that is not `removed` is held."
+)
+IDENTIFIES = (
+    "What it knows a thing by: the `node`, whose registration a replacement hands on, or the "
+    "`hardware`, whose registration stays with the item that leaves. An Admin changes it."
+)
+SHOWS_ON = (
+    "The kinds of record it shows on, where it is linked or registered. A registered system "
+    "always shows on `items` and `device_groups`."
+)
+SYSTEM_VENDOR = (
+    "The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows "
+    "on the circuits it carries, its carrier networks and the vendor, a maker's on the items "
+    "of its models and the groups they are in, and neither on a place."
+)
+LINK_TEMPLATE = (
+    "The address of its link on a record, with what it takes from the record in braces: "
+    "`{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a "
+    "group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; "
+    "`{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value "
+    "for one shows no link. Blank, the link is `url`."
+)
+
+
 class ExternalSystemOut(Model):
-    """Another system that knows items or groups."""
+    """Another system that the team uses, or that knows items or groups."""
 
     hid: str
     name: str
+    short_name: str | None = Field(description=SHORT_NAME)
     kind: SystemKind
+    integration: Integration = Field(description=INTEGRATION)
+    identifies: Identifies = Field(description=IDENTIFIES)
+    shows_on: list[ShowsOn] = Field(description=SHOWS_ON)
+    vendor_hid: str | None = Field(description=SYSTEM_VENDOR)
+    vendor: str | None = Field(description="The name of that vendor.")
+    link_template: str | None = Field(description=LINK_TEMPLATE)
     url: str | None
     notes: str | None
     record_status: RecordStatus
@@ -3396,9 +3454,25 @@ class ExternalSystemCreate(Model):
     """A new external system."""
 
     name: Name = Field(min_length=1)
+    short_name: ShortText | None = Field(
+        default=None,
+        description=f"{SHORT_NAME} Left out, it is worked out from the name, and is blank where "
+        "that gives none or one that is taken.",
+    )
     kind: SystemKind | None = Field(
         default=None, description="Left out, other, where the list offers other."
     )
+    integration: Integration | None = Field(
+        default=None, description=f"{INTEGRATION} Left out, `general`."
+    )
+    identifies: Identifies | None = Field(
+        default=None,
+        description=f"{IDENTIFIES} Left out, `hardware` for the kinds `cloud_service` and "
+        "`sdn_controller`, and `node` for the others.",
+    )
+    shows_on: list[ShowsOn] | None = Field(default=None, max_length=20, description=SHOWS_ON)
+    vendor_hid: Hid | None = Field(default=None, description=SYSTEM_VENDOR)
+    link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] = "active"
@@ -3409,7 +3483,17 @@ class ExternalSystemPatch(Model):
 
     row_version: int
     name: Name | None = None
+    short_name: ShortText | None = Field(default=None, description=SHORT_NAME)
     kind: SystemKind | None = None
+    integration: Integration | None = Field(default=None, description=INTEGRATION)
+    identifies: Identifies | None = Field(
+        default=None, description=f"{IDENTIFIES} Null, it is what its kind gives."
+    )
+    shows_on: list[ShowsOn] | None = Field(
+        default=None, max_length=20, description=f"{SHOWS_ON} Null is none."
+    )
+    vendor_hid: Hid | None = Field(default=None, description=SYSTEM_VENDOR)
+    link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] | None = None

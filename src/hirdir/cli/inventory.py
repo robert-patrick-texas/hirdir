@@ -66,7 +66,7 @@ SHOWN = {
     "agreements": "name,number,vendor,starts_on,ends_on,status,next_starts_on,record_status",
     "contracts": "number,vendor,agreement,starts_on,ends_on,status,covered_items,record_status",
     "purchase_requests": "reference,requested_on,status,notes",
-    "external_systems": "name,kind,url,record_status",
+    "external_systems": "name,kind,integration,short_name,vendor,url,record_status",
     "registrations": "system,item,group,external_id,status,confirmed_at",
     "capacity_lines": "side,category,name,effect,quantity,units_each,units,vendor,record_status",
     # Circuits and circuit groups (P-154).

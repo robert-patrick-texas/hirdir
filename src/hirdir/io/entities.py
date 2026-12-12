@@ -433,7 +433,7 @@ class Run:
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
-        """Return the external system a row names, by its HID or its name."""
+        """Return the external system a row names, by its HID, its name or its short name."""
         return systems.the_one(self.db, text, field)
 
     def network(self, text: str, field: str = "network") -> Network:
@@ -3345,13 +3345,31 @@ class ExternalSystems(Entity):
     columns = (
         HID,
         Column("name"),
+        Column("short_name", limit=40),
         Column("kind", limit=40),
+        Column("integration", limit=12),
+        Column("identifies", limit=10),
+        Column("shows_on", "list", limit=20),
+        Column("vendor"),
+        Column("link_template", limit=2000),
         Column("url", limit=2000),
         NOTES,
         STATUS,
         *BOOKKEEPING,
     )
-    _direct = ("name", "kind", "url", "notes")
+    aliases: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor", "vendor.name": "vendor"}
+    renamed: ClassVar[Mapping[str, str]] = {"vendor_hid": "vendor"}
+    _direct = (
+        "name",
+        "short_name",
+        "kind",
+        "integration",
+        "identifies",
+        "shows_on",
+        "link_template",
+        "url",
+        "notes",
+    )
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
         name = values.get("name")
@@ -3366,15 +3384,31 @@ class ExternalSystems(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = {**_plain_fields(values, self._direct), **_status(values, record)}
+        if "vendor" in values:
+            named = values["vendor"]
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         if record is None:
-            return systems.create_system(run.db, run.context, _new(given))
-        return systems.update_system(run.db, run.context, record.hid, record.row_version, given)
+            return systems.create_system(run.db, run.context, _new(given), run.role)
+        return systems.update_system(
+            run.db, run.context, record.hid, record.row_version, given, run.role
+        )
+
+    def order(self, run: Run, rows: Sequence[Mapping[str, Any]]) -> list[int]:
+        """The rows that give a short name come first, so that one worked out from the name
+        of another row does not take it (P-349)."""
+        return sorted(
+            range(1, len(rows) + 1), key=lambda number: not rows[number - 1].get("short_name")
+        )
 
     def read(self, db: Session, found: list[Any], own: bool = True) -> list[dict[str, Any]]:
+        vendors = _by_hid(db, Vendor, {system.vendor_hid for system in found})
         return [
             {
                 **_kept(system),
                 **{name: getattr(system, name) for name in self._direct},
+                "vendor": items.name_or_hid(vendors[system.vendor_hid].name, system.vendor_hid)
+                if system.vendor_hid
+                else None,
                 "record_status": system.record_status,
             }
             for system in found

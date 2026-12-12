@@ -48,10 +48,14 @@ def list_systems(_: Viewer, db: Db, listed: Listed) -> Page[r.ExternalSystemOut]
 
 @system_routes.post("", status_code=201)
 def create_system(
-    body: r.ExternalSystemCreate, _: Inventory, context: Audit, db: Db
+    body: r.ExternalSystemCreate, caller: Inventory, context: Audit, db: Db
 ) -> r.ExternalSystemOut:
-    """Create an external system: a monitoring tool, an SDN controller, a cloud service."""
-    return shapes.systems_out(db, [systems.create_system(db, context, body.model_dump())])[0]
+    """Create an external system: a monitoring tool, an SDN controller, a cloud service.
+
+    One that identifies anything else than its kind gives is an Admin's to make.
+    """
+    made = systems.create_system(db, context, body.model_dump(), caller.role)
+    return shapes.systems_out(db, [made])[0]
 
 
 @system_routes.get("/{hid}")
@@ -62,10 +66,10 @@ def get_system(hid: str, _: Viewer, db: Db) -> r.ExternalSystemOut:
 
 @system_routes.patch("/{hid}")
 def update_system(
-    hid: str, body: r.ExternalSystemPatch, _: Inventory, context: Audit, db: Db
+    hid: str, body: r.ExternalSystemPatch, caller: Inventory, context: Audit, db: Db
 ) -> r.ExternalSystemOut:
-    """Change an external system."""
-    changed = systems.update_system(db, context, hid, body.row_version, _changes(body))
+    """Change an external system. What it `identifies` is an Admin's to change."""
+    changed = systems.update_system(db, context, hid, body.row_version, _changes(body), caller.role)
     return shapes.systems_out(db, [changed])[0]
 
 
