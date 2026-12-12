@@ -1,7 +1,6 @@
 """The commands that show or write a time: backups, and signing in at the command line."""
 
 import os
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -70,11 +69,12 @@ def test_only_the_newest_backups_are_kept_whatever_zone_named_them(
     old_names = ["hirdir-20261110T020000Z.db", "hirdir-20261111T020000Z.db", "hirdir-by-hand.db"]
     for name in old_names:
         (folder / name).write_bytes(b"")
-    long_ago = time.time() - 30 * 86400
+    moment = datetime(2026, 11, 13, 2, 0, 0, tzinfo=UTC)
+    long_ago = moment.timestamp() - 30 * 86400
     os.utime(folder / "hirdir-by-hand.db", (long_ago, long_ago))
     # Named in a zone east of UTC: as text it would sort before the ones above.
     (folder / "hirdir-20261112T040000+0100.db").write_bytes(b"")
-    monkeypatch.setattr(clock, "now", lambda: datetime(2026, 11, 13, 2, 0, 0, tzinfo=UTC))
+    monkeypatch.setattr(clock, "now", lambda: moment)
     newest = _backup()
     assert sorted(path.name for path in folder.glob("hirdir-*.db")) == sorted(
         ["hirdir-20261111T020000Z.db", "hirdir-20261112T040000+0100.db", newest.name]
