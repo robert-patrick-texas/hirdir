@@ -140,12 +140,19 @@ def test_an_alias_is_one_models_alone_within_its_vendor(make: Maker, maker: dict
     label = "Example Networks SW-48P"
 
     # What another model has, as its PID or as an alias, says which model and the way on.
-    for field, value, said in (
-        ("pid_aliases", ["SW-24P-A", "sw-48p"], "another PID, and retire it"),
-        ("pid_aliases", ["sw-48p-e"], "take it off"),
-        ("pid", "SW-48p-a", "take it off"),
+    # It is said in words: the model's HID is in `existing` alone.
+    for field, value, detail, said in (
+        (
+            "pid_aliases",
+            ["SW-24P-A", "sw-48p"],
+            "this vendor already has the PID SW-48P",
+            "another PID, and retire it",
+        ),
+        ("pid_aliases", ["sw-48p-e"], f"sw-48p-e is an alias of {label}", "take it off"),
+        ("pid", "SW-48p-a", f"SW-48p-a is an alias of {label}", "take it off"),
     ):
         taken = make.patch(path, {"row_version": 1, field: value}, 409)
+        assert taken["detail"] == detail
         assert label in errors(taken)[field], value
         assert said in errors(taken)[field], value
         assert taken["existing"]["hid"] == entry["hid"]

@@ -48,7 +48,7 @@ def test_a_duplicate_pid_or_vendor_name_names_the_record_that_has_it(make: Maker
         "record_type": "catalog_entry",
         "label": "Example Optics EXO-SFP-10G",
     }
-    assert entry["hid"] in twin["detail"]
+    assert twin["detail"] == "this vendor already has the PID EXO-SFP-10G"
     named = make.post("/vendors", {"name": "exopt"}, 409)
     assert existing(named) == {
         "hid": vendor["hid"],

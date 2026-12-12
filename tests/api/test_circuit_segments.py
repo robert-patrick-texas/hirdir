@@ -164,6 +164,9 @@ def test_an_id_is_one_circuits_and_a_segment_of_the_primary_carrier_may_have_it(
             f"/circuits/{second['hid']}", {**body, "carrier_circuit_id": given}, 409
         )
         assert "carrier_circuit_id" in errors(refused)
+        # It names the circuit in words: its HID is in `existing` alone.
+        assert refused["detail"] == "this carrier gives circuit EC-0007 this ID already"
+        assert refused["existing"]["hid"] == circuit["hid"]
     # The circuit may lose its ID and take it again from its own segment.
     shown = desk.again(circuit)
     for given in (None, "T-100"):
