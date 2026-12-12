@@ -778,6 +778,31 @@ def test_a_switch_put_back_into_service_is_a_device_again(share: Sharing, make: 
     assert ends(found) == {old["hid"]: ("replaced", new["hid"])}
 
 
+def test_a_switch_under_test_that_goes_into_service_is_a_device_again(
+    share: Sharing, make: Maker
+) -> None:
+    """It was expected online all the while, so that its move alone says that it is back."""
+    old = make.item(name="old", lifecycle_state="Test", disposition="Staging", expected_online=True)
+    new = share.replace(old, name="new")
+    assert ends(share.bundle()) == {old["hid"]: ("replaced", new["hid"])}
+    share.move(old, "Prod", expected_online=True)
+    assert ends(share.bundle()) == {}
+
+
+def test_a_switch_that_was_replaced_and_is_now_in_a_stack_is_still_replaced(
+    share: Sharing, make: Maker
+) -> None:
+    vakr = share.system()
+    old = make.item(name="old", **PROD)
+    new = share.replace(old, name="new")
+    share.move(old, "Down")
+    share.move(old, "Prod", expected_online=True)
+    make.add(make.stack("stack-1", [make.item(name="master")]), [{"item_hid": old["hid"]}])
+    share.register(vakr, old)
+    for audience in (None, "vakr"):
+        assert ends(share.bundle(audience)) == {old["hid"]: ("replaced", new["hid"])}
+
+
 def test_two_items_that_took_each_others_place_end_the_line(share: Sharing, make: Maker) -> None:
     one = make.item(name="one", **PROD)
     two = share.replace(one, name="two", **PROD)
@@ -854,6 +879,12 @@ def test_a_stack_takes_the_place_of_the_switch_it_was_made_of(share: Sharing, ma
     # The switch is replaced in its stack, and then leaves the team's hands: the stack is
     # the device it was before, and still took the first switch's place.
     share.replace(switch, asset_tag="A-NEW")
+    # Until it is moved it stands alone for everybody, as hirdir counts it, and no device
+    # is said to have replaced it meanwhile.
+    whole = {one["id"]: one for one in share.bundle()["devices"]}
+    assert set(whole) == {stack["hid"], switch["hid"]}
+    assert "replaces" not in whole[stack["hid"]]
+    assert whole[switch["hid"]]["replaces"] == [before["hid"]]
     mine = share.bundle("vakr")
     assert [one["id"] for one in mine["devices"]] == [stack["hid"]]
     assert mine["devices"][0]["replaces"] == [switch["hid"], before["hid"]]
@@ -931,6 +962,8 @@ def test_what_is_retired_or_out_of_hand_is_a_tombstone_dated_when_it_was(
     # The day a switch was retired is not moved by a note written on it since.
     at = {one["id"]: one["retired_at"] for one in found["tombstones"]}
     make.patch(f"/items/{gone['hid']}", {"row_version": share.version(gone), "comments": "x"})
+    now = make.get(f"/sites/{site['hid']}")
+    make.patch(f"/sites/{site['hid']}", {"row_version": now["row_version"], "notes": "x"})
     again = {one["id"]: one["retired_at"] for one in share.bundle()["tombstones"]}
     assert at[gone["hid"]][:19] == when[gone["hid"]][:19]
     assert again == at

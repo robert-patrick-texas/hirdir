@@ -843,15 +843,19 @@ class Bundle:
         yield "tombstones", self._tombstones()
 
     def written(self) -> Iterator[str]:
-        """Yield the bundle as the text of one JSON object, a record to a line."""
+        """Yield the bundle as the text of one JSON object, a record to a line. Each piece
+        is yielded whole: the server hands every one of them on by itself."""
         yield json.dumps(self.head(), ensure_ascii=False)[:-1]
         at = None
         for name, found in self.lists():
+            text = ",\n".join(
+                json.dumps(record, ensure_ascii=False, separators=(",", ":")) for record in found
+            )
             if name != at:
                 yield f'{"" if at is None else "]"},\n"{name}": ['
                 at, between = name, "\n"
-            for record in found:
-                yield between + json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+            if text:
+                yield between + text
                 between = ",\n"
         yield "]}\n"
 
