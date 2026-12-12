@@ -5250,9 +5250,8 @@ class ExportRequest(Model):
 class LeftOut(Model):
     """A record that the bundle for other tools leaves out, and why (P-352)."""
 
-    entity: EntityName = Field(
-        description="What it is, by the name an export knows it by: `sites`, `items` or "
-        "`device_groups`."
+    entity: Literal["sites", "items", "device_groups"] = Field(
+        description="What it is, by the name an export knows it by."
     )
     hid: str
     label: str = Field(description="What it is called for people.")
