@@ -704,13 +704,14 @@ def register_groups(
     itself, as several are retired (P-228): one that a system shows no box on is refused,
     with why, has nothing changed, and leaves the others as they went. Each change has an
     event of its own."""
+    # Before the systems are looked at, so that none is lowered or retired meanwhile.
+    dialect.hold_other_writers(db)
     ticking, clearing = asked_for(db, register_with, unregister_from)
     if not ticking and not clearing:
         raise Invalid(
             "there is nothing to change",
             {"register_with": "name at least one system to register with or to leave"},
         )
-    dialect.hold_other_writers(db)
     named = list(dict.fromkeys(group_hids))
     found = {hid: group for hid in named if (group := db.get(DeviceGroup, hid)) is not None}
     none: dict[str, boxes.NoBox] = {}
