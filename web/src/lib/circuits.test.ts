@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "../api/client";
 import {
+  type Circuit,
   type CircuitSide,
   carrierSourceText,
   circuitLabel,
@@ -17,6 +18,7 @@ import {
   inServiceBy,
   letsGoOf,
   lineCarrier,
+  lineCarriers,
   mbpsText,
   moneyText,
   networkOption,
@@ -353,6 +355,26 @@ describe("figures", () => {
     expect(lineCarrier({ vendor: "Northwind Fiber", vendor_hid: CARRIER }, "Example Telecom")).toBe(
       "Northwind Fiber",
     );
+  });
+});
+
+describe("the carriers a cost line may name", () => {
+  it("are the primary one, blank, and each carrier of a segment once (P-347)", () => {
+    const primary = { hid: "telecom", name: "Example Telecom" };
+    const carriers = [
+      { vendor_hid: "local", vendor: "Example Local Exchange" },
+      { vendor_hid: "telecom", vendor: "Example Telecom" },
+      { vendor_hid: "local", vendor: "Example Local Exchange" },
+    ];
+    expect(
+      lineCarriers({ carrier: primary, carrier_hid: primary.hid, carriers } as unknown as Circuit),
+    ).toEqual([
+      { value: "", label: "Example Telecom (the primary carrier)" },
+      { value: "local", label: "Example Local Exchange" },
+    ]);
+    expect(
+      lineCarriers({ carrier: null, carrier_hid: null, carriers: null } as unknown as Circuit),
+    ).toEqual([{ value: "", label: "The primary carrier" }]);
   });
 });
 

@@ -1,4 +1,7 @@
-hid,name,kind,url,notes,record_status
-,Config Vault,config_backup,https://configvault.example.net,,active
-,Fabric Director,sdn_controller,https://fabric.example.net,,active
-,NetWatch,monitoring,https://netwatch.example.net,,active
+hid,name,short_name,kind,integration,identifies,shows_on,vendor,link_template,url,notes,record_status
+,Building Desk,building-desk,other,linked,node,sites;locations,,https://building.example.net/detail/{external_id},https://building.example.net,,active
+,Config Vault,config-vault,config_backup,general,node,,,,https://configvault.example.net,,active
+,Example Telecom Portal,telecom-portal,other,linked,node,circuits;circuit_groups;vendors,Example Telecom,https://portal.example.com/circuits/{carrier_circuit_id},,,active
+,Fabric Director,fabric-director,sdn_controller,general,hardware,,,,https://fabric.example.net,,active
+,NetWatch,netwatch,monitoring,general,node,,,,https://netwatch.example.net,,active
+,Team Wiki,team-wiki,other,general,node,,,,https://wiki.example.net,,active

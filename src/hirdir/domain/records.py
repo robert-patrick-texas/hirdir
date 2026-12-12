@@ -8,8 +8,9 @@ from decimal import Decimal
 from functools import cache
 from typing import Any
 
-from sqlalchemy import Select, inspect, select
+from sqlalchemy import Select, inspect, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from hirdir import clock, ids
 from hirdir.db.models import AuditEvent
@@ -102,12 +103,20 @@ def refuses_retired(found: Any, what: str = "", *, kept: bool = False) -> bool:
     """
     if getattr(found, "record_status", None) != RETIRED or is_making_retired():
         return False
+    return not (
+        kept and noted_in_file(f"links to the retired {what or 'record'} {_known_by(found)}")
+    )
+
+
+def noted_in_file(said: str) -> bool:
+    """Say whether a row of a file that makes its record is being worked, and put `said`
+    in its notes: for what the app keeps on record and would not take anew, so that the
+    file of an inventory loads into another as it is (P-311)."""
     notes = _FILING.get()
-    if kept and notes is not None:
-        said = f"links to the retired {what or 'record'} {_known_by(found)}"
-        if said not in notes:
-            notes.append(said)
+    if notes is None:
         return False
+    if said not in notes:
+        notes.append(said)
     return True
 
 
@@ -267,6 +276,32 @@ def _defaults_of(
     return tuple(defaults), moments
 
 
+# What is seen of an item or a device group, by the moment it was seen at (P-350): the
+# fields of a change that are one reading, which stands or is passed over whole.
+READINGS: Mapping[str, tuple[str, ...]] = {
+    "observed_at": ("observed_status",),
+    "host_observed_at": ("observed_host_hid",),
+    "hardware_observed_at": ("observed_vendor", "observed_pid", "observed_serial_number"),
+    "master_observed_at": ("observed_master_hid",),
+    "members_observed_at": ("observed_members",),
+}
+
+
+def move_quietly(db: Session, record: Any, moments: Mapping[str, Any]) -> None:
+    """Move moments of a record, and nothing else: no version, no moment of change and no
+    event. It is how a tool that reports what is on record as it is says when (P-248,
+    P-350); what changes otherwise is audited as any change."""
+    model = type(record)
+    db.execute(
+        update(model)
+        .where(model.hid == record.hid)
+        .values(**moments)
+        .execution_options(synchronize_session=False)
+    )
+    for name, at in moments.items():
+        set_committed_value(record, name, at)
+
+
 def apply(
     db: Session,
     context: AuditContext,
@@ -276,13 +311,21 @@ def apply(
     values: dict[str, Any],
     extra_changes: list[dict[str, Any]] | None = None,
     action: str = "update",
+    reported: bool = False,
 ) -> bool:
     """Write values to record and audit what changed. Say whether anything did.
 
     A request that changes nothing leaves the record and its version alone, and is
     still refused when it was made against a stale copy.
+
+    With `reported`, the change is a row of a file read from an external system: where it
+    moves nothing but the moments something was seen at, they are moved quietly, and the
+    record is not changed by it (P-350).
     """
     changes = differences(record, values) + (extra_changes or [])
+    if reported and changes and all(one["field"] in READINGS for one in changes):
+        move_quietly(db, record, {one["field"]: values[one["field"]] for one in changes})
+        changes = []
     if not changes:
         if row_version is not None and record.row_version != row_version:
             touch(record, context, row_version)

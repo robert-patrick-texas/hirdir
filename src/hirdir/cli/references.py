@@ -54,23 +54,28 @@ group = typer.Typer(
 
 def _model(target: Target, text: str) -> dict[str, Any]:
     """Return the catalog entry a model is named by: the vendor and the PID, or the PID
-    alone where one entry has it."""
+    alone where one entry has it. An alias of the PID finds it where no PID does (P-337)."""
     vendor_name, _, pid = text.strip().rpartition(" ")
-    conditions: list[dict[str, Any]] = [{"field": "pid", "op": "eq", "value": pid}]
+    conditions: list[dict[str, Any]] = []
     if vendor_name:
         vendor = inventory._one_named(target, "/vendors", "name", vendor_name, "vendor")
         conditions.append({"field": "vendor_hid", "op": "eq", "value": vendor["hid"]})
-    found = client.call(
-        target,
-        "GET",
-        "/catalog-entries",
-        params={
-            "filter": json.dumps({"and": conditions}),
-            "include_archived": True,
-            "include_drafts": True,
-            "limit": 20,
-        },
-    )["items"]
+    found: list[dict[str, Any]] = []
+    for field in ("pid", "pid_aliases"):
+        named = [{"field": field, "op": "eq", "value": pid}, *conditions]
+        found = client.call(
+            target,
+            "GET",
+            "/catalog-entries",
+            params={
+                "filter": json.dumps({"and": named}),
+                "include_archived": True,
+                "include_drafts": True,
+                "limit": 20,
+            },
+        )["items"]
+        if found:
+            break
     if len(found) == 1:
         return found[0]
     if not found:

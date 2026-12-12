@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, select, update
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from hirdir import clock, ids
-from hirdir.db.models import CatalogEntry, Item, ItemReplacement, Vendor
+from hirdir.db.models import Item, ItemReplacement
 from hirdir.domain import observed
 from tests.api.inventory import API, Maker, errors
 from tests.api.test_files import Files, changes, counts, table
@@ -27,19 +27,12 @@ class Lab:
     """Two vendors, the first with two models, and a switch of the first model. The
     model is called `C9300-48P-A` too, and the vendor has the number 9."""
 
-    def __init__(self, make: Maker, db: Session) -> None:
+    def __init__(self, make: Maker) -> None:
         self.make = make
-        cisco = make.vendor("Cisco", aliases=["Cisco Systems"])
+        cisco = make.vendor("Cisco", aliases=["Cisco Systems"], enterprise_number=9)
         self.other_vendor = make.vendor("Juniper")
-        self.model = make.entry(cisco, "C9300-48P")
+        self.model = make.entry(cisco, "C9300-48P", pid_aliases=["C9300-48P-A"])
         self.small = make.entry(cisco, "C9300-24P")
-        db.execute(
-            update(CatalogEntry)
-            .where(CatalogEntry.hid == self.model["hid"])
-            .values(pid_aliases=["C9300-48P-A"])
-        )
-        db.execute(update(Vendor).where(Vendor.hid == cisco["hid"]).values(enterprise_number=9))
-        db.commit()
         self.switch = self.item("FOC0000X001", name="site2-sw-01")
 
     def item(self, serial: str | None = None, **more: Any) -> dict[str, Any]:
@@ -59,8 +52,8 @@ class Lab:
 
 
 @pytest.fixture
-def lab(make: Maker, db: Session) -> Lab:
-    return Lab(make, db)
+def lab(make: Maker) -> Lab:
+    return Lab(make)
 
 
 @pytest.fixture

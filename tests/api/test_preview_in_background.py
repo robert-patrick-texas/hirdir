@@ -263,6 +263,8 @@ def test_a_file_that_is_everything_its_system_reports_counts_the_same_in_the_bac
     for number, item in enumerate(gone):
         body = {"system_hid": system["hid"], "item_hid": item["hid"], "external_id": f"g{number}"}
         make.post("/registrations", body)
+    # One that the file finds: where no row finds a record, a file marks nothing (P-350).
+    make.item(name="site2-vm-000")
     head = "external_id,name"
     text = csv([f"vm-{number},site2-vm-{number:03d}" for number in range(120)], head)
     me = make.get("/auth/me")

@@ -35,9 +35,18 @@ from hirdir.db.models import (
     Region,
     Site,
 )
-from hirdir.domain import addresses, choices, countries, held, records, settings, tags
+from hirdir.domain import (
+    addresses,
+    choices,
+    countries,
+    held,
+    inheritance,
+    records,
+    settings,
+    tags,
+)
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 
 REGION, SITE, LOCATION = "region", "site", "location"
 Level = Literal["region", "site", "location"]
@@ -76,6 +85,7 @@ SITE_FIELDS = (
     "operator_hid",
     "latitude",
     "longitude",
+    "time_zone",
     "support_weight",
     "links",
     "notes",
@@ -514,7 +524,7 @@ def the_place(db: Session, text: str, field_: str, level: str | None = None) -> 
     place = find_place(db, text)
     what = level or "region, site or location"
     if place is None or (level is not None and place.level != level):
-        raise Invalid(f"there is no such {what}", {field_: f"there is no {what} {text}"})
+        raise NoSuchRecord(f"there is no such {what}", {field_: f"there is no {what} {text}"})
     return place
 
 
@@ -661,6 +671,27 @@ def _coordinates(fields: dict[str, Any], values: dict[str, Any], record: Any | N
             "a place on the map has a latitude and a longitude",
             {missing: "give both, or neither"},
         )
+
+
+# --- the time zone of a site (P-339) ---
+
+
+def _time_zone(fields: dict[str, Any], values: dict[str, Any]) -> None:
+    """Take the time zone of a site, or none: it then has the application's."""
+    if "time_zone" in fields:
+        name = records.clean(fields["time_zone"])
+        values["time_zone"] = settings.checked_zone(name, "time_zone") if name is not None else None
+
+
+def zone_in_force(site: Site | None, setting: str, level: str = SITE) -> inheritance.Effective:
+    """Return the time zone in force of a site, or of a location in it: the site's own,
+    or else the application's, the setting `time_zone`."""
+    if site is None or site.time_zone is None:
+        return inheritance.Effective(setting, "setting", None)
+    return inheritance.Effective(site.time_zone, "own" if level == SITE else "site", site.hid)
+
+
+# --- end of the time zone of a site ---
 
 
 def _same_as_address(fields: dict[str, Any], values: dict[str, Any], record: Any | None) -> None:
@@ -888,6 +919,7 @@ def _checked_site(db: Session, fields: dict[str, Any], site: Site | None) -> dic
     _same_as_address(fields, values, site)
     _operator(db, fields, values, site)
     _coordinates(fields, values, site)
+    _time_zone(fields, values)
     _status(fields, values)
     _links(fields, values)
     _support_weight(fields, values)

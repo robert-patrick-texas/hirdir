@@ -66,8 +66,9 @@ SHOWN = {
     "agreements": "name,number,vendor,starts_on,ends_on,status,next_starts_on,record_status",
     "contracts": "number,vendor,agreement,starts_on,ends_on,status,covered_items,record_status",
     "purchase_requests": "reference,requested_on,status,notes",
-    "external_systems": "name,kind,url,record_status",
+    "external_systems": "name,kind,integration,short_name,vendor,url,record_status",
     "registrations": "system,item,group,external_id,status,confirmed_at",
+    "external_ids": "system,record_type,record,external_id",
     "capacity_lines": "side,category,name,effect,quantity,units_each,units,vendor,record_status",
     # Circuits and circuit groups (P-154).
     "circuits": (
@@ -209,6 +210,7 @@ contracts = _lists("contracts", "contracts")
 purchases = _lists("purchase_requests", "purchase requests")
 systems = _lists("external_systems", "external systems")
 registrations = _lists("registrations", "registrations")
+external_ids = _lists("external_ids", "IDs of records in external systems")
 capacity = _lists("capacity_lines", "capacity lines")
 circuits = _lists("circuits", "circuits")
 circuit_groups = _lists("circuit_groups", "circuit groups")
@@ -236,6 +238,7 @@ GROUPS = {
     "purchases": purchases,
     "systems": systems,
     "registrations": registrations,
+    "external-ids": external_ids,
     "capacity": capacity,
     "circuits": circuits,
     "circuit-groups": circuit_groups,
@@ -348,6 +351,26 @@ def _zone(target: Target) -> str:
     return _setting(target, "time_zone", clock.DEFAULT_ZONE)
 
 
+def _systems_of(target: Target, path: str) -> list[dict[str, Any]]:
+    """Return the external systems that show on the record at path (P-341)."""
+    return client.call(target, "GET", f"{path}/systems")["items"]
+
+
+def _system_lines(found: list[dict[str, Any]]) -> list[tuple[str, Any]]:
+    """Return a line for each external system that has the record, with the status of its
+    registration and its ID there, and one for each link into a system."""
+    lines: list[tuple[str, Any]] = []
+    for one in found:
+        name, held = one["system"]["name"], one["registration"] or one["external_id"]
+        if held:
+            parts = (held.get("status"), held["external_id"])
+            lines.append(("system", f"{name}: {', '.join(part for part in parts if part)}"))
+        for link in one["links"]:
+            text = f"{name}, {link['label']}" if link["label"] else name
+            lines.append(("link", _link({"text": text, "url": link["url"]})))
+    return lines
+
+
 @items.command("show")
 def show(
     item: Annotated[str, typer.Argument(help="An HID, serial number, asset tag or name.")],
@@ -358,8 +381,9 @@ def show(
     """Show one item, with the values in force of what it inherits and where they come from."""
     target = client.load_target(url, token)
     found = find_item(target, item)
+    its_systems = _systems_of(target, f"/items/{found['hid']}")
     if format_ == "json":
-        typer.echo(json.dumps(found, indent=2))
+        typer.echo(json.dumps({**found, "systems": its_systems}, indent=2))
         return
     zone = _zone(target)
     model = found["catalog"]
@@ -411,6 +435,7 @@ def show(
             lines.append((name, f"{effective['value']} ({came})"))
     # The links of its model.
     lines += [("link", _link(link)) for link in (model["links"] if model else [])]
+    lines += _system_lines(its_systems)
     for name in ("state_changed_at", "created_at", "updated_at"):
         if found[name]:
             lines.append((name, clock.shown(datetime.fromisoformat(found[name]), zone)))
@@ -639,8 +664,10 @@ def show_group(
         members += page["items"]
         if not page["items"] or len(members) >= page["total"]:
             break
+    its_systems = _systems_of(target, f"/device-groups/{found['hid']}")
     if format_ == "json":
-        typer.echo(json.dumps({**found, "members": members}, indent=2))
+        shown = {**found, "members": members, "systems": its_systems}
+        typer.echo(json.dumps(shown, indent=2))
         return
     owner = found["owner"]["label"] if found["owner"] else None
     if owner and "owner_hid" in found["members_disagree"]:
@@ -682,6 +709,7 @@ def show_group(
         ("members", found["member_count"]),
         # A stack: the position a member added with none takes (P-219).
         ("next_position", found["next_position"]),
+        *_system_lines(its_systems),
         *_review_lines(found),
         ("row_version", found["row_version"]),
     ]
@@ -907,9 +935,27 @@ def duplicates(
 
 
 def _counts(job: dict[str, Any]) -> str:
-    return ", ".join(
-        f"{job[name]} {name}" for name in ("created", "updated", "unchanged", "rejected")
-    )
+    names = ["created", "updated", "unchanged", "rejected"]
+    if _only_there(job):
+        names.insert(3, "unmatched")
+    return ", ".join(f"{job[name]} {name}" for name in names)
+
+
+def _only_there(job: dict[str, Any]) -> bool:
+    """Say whether a job is of a file that changes only what is there, whose rows may be
+    unmatched (P-334). A bulk edit holds the same mode, and has none."""
+    return job["source"] == "file" and job["mode"] == "update"
+
+
+def _say_unmatched(preview: dict[str, Any]) -> None:
+    """Say how many rows found no record, with what the first of them named (P-334)."""
+    count, first = preview["job"]["unmatched"], preview["unmatched_first"]
+    if not count:
+        return
+    named = ", ".join(one["key"] or f"row {one['row']}" for one in first)
+    more = f" and {count - len(first)} more" if count > len(first) else ""
+    said = "row finds no record here and is" if count == 1 else "rows find no record here and are"
+    typer.echo(f"{count} {said} left out: {named}{more}", err=True)
 
 
 def _value(value: Any) -> str:
@@ -982,6 +1028,7 @@ def _finish(
             typer.echo(
                 f"preview: {_counts(job)}. Nothing was changed; --apply applies it.", err=True
             )
+            _say_unmatched(preview)
             _say_not_reported(preview)
         if job["rejected"]:
             raise typer.Exit(client.EXIT_INVALID)
@@ -1007,6 +1054,7 @@ HELD_WORDS = {
     "skipped": "rejected rows were left out, and a file with a row not applied marks nothing",
     "stale": "a row changed since the preview and was left out, and a file with a row not "
     "applied marks nothing",
+    "none_found": "no row finds a record here, as where a file is another system's",
 }
 
 
@@ -1021,8 +1069,8 @@ def _marked(job: dict[str, Any]) -> str:
 
 
 def _say_not_reported(preview: dict[str, Any]) -> None:
-    """Say how many items a file that is everything its system reports would mark as
-    reported no more, with the first of them (P-248)."""
+    """Say how many items, or device groups, a file that is everything its system reports
+    would mark as reported no more, with the first of them (P-248)."""
     job = preview["job"]
     if not job.get("complete"):
         return
@@ -1134,7 +1182,12 @@ def _previewed(target: Target, job: dict[str, Any], *, quiet: bool) -> dict[str,
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     rows = client.call(target, "GET", f"/imports/{job['hid']}/rows", params={"limit": FIRST_ROWS})
-    return {"job": job, "rows": rows["items"], "not_reported_first": job["not_reported_first"]}
+    return {
+        "job": job,
+        "rows": rows["items"],
+        "not_reported_first": job["not_reported_first"],
+        "unmatched_first": job["unmatched_first"],
+    }
 
 
 def _show_applied(rows: list[dict[str, Any]]) -> None:
@@ -1182,9 +1235,10 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
             client.EXIT_SERVER,
         )
     left_out = job["rejected"] if job["skip_rejected"] else 0
-    refused = job["rows_done"] - job["applied"] - job["stale"] - left_out
+    refused = job["rows_done"] - job["applied"] - job["stale"] - job["unmatched"] - left_out
     if not job["stale"] and not refused:
-        left = f", {job['rejected']} rejected and left out" if left_out else ""
+        left = f", {job['unmatched']} unmatched" if _only_there(job) else ""
+        left += f", {job['rejected']} rejected and left out" if left_out else ""
         typer.echo(
             f"applied: {job['created']} created, {job['updated']} updated, "
             f"{job['unchanged']} unchanged{left}{_marked(job)}",
@@ -1332,7 +1386,13 @@ def import_file(
     entity: Annotated[
         str | None, typer.Option(help="The records the file holds. A JSON file may say so itself.")
     ] = None,
-    mode: Annotated[str | None, typer.Option(help="upsert, or create to refuse a match.")] = None,
+    mode: Annotated[
+        str | None,
+        typer.Option(
+            help="upsert, create to refuse a match, or update to change only the records that "
+            "are there."
+        ),
+    ] = None,
     apply: Annotated[
         bool, typer.Option("--apply", help="Apply the file after the preview.")
     ] = False,
@@ -1342,8 +1402,9 @@ def import_file(
     system: Annotated[
         str | None,
         typer.Option(
-            help="A file of items: the external system it was read from, by its HID or "
-            "name, whose identifier of each row, external_id, finds its item first."
+            help="A file of items or of device groups: the external system it was read from, "
+            "by its HID or name, whose identifier of each row, external_id, finds its record "
+            "first."
         ),
     ] = None,
     complete: Annotated[
@@ -1734,8 +1795,8 @@ def remove_replacement(
 ) -> None:
     """Remove a replacement that was a mistake, for an Admin: says which, and asks.
 
-    What it handed over, memberships and connections of circuits, stays as it is
-    (P-238).
+    What it handed over, memberships, connections of circuits and registrations, stays
+    as it is (P-238).
     """
     if not (reason or "").strip():
         raise client.fail("--reason says why the replacement was a mistake", 2)
@@ -1777,7 +1838,8 @@ def make_stack(
 
     The stack takes the item's host name, FQDN and addresses, and the location, planned
     location, owner and operator it has of its own, which it has from the stack from
-    then on (P-243).
+    then on (P-243). It takes the item's registrations with the systems that identify
+    the node, which the stack is from then on (P-349).
     """
     target = client.load_target(url, token)
     found = find_item(target, item)
@@ -1832,8 +1894,12 @@ def _show_place(level: str) -> Any:
         node = find_place(target, place, level)
         record = client.call(target, "GET", f"/{LEVELS[level]}/{node['hid']}")
         in_force = client.call(target, "GET", f"/{LEVELS[level]}/{node['hid']}/effective")
+        its_systems = _systems_of(target, f"/{LEVELS[level]}/{node['hid']}")
         if format_ == "json":
-            typer.echo(json.dumps({**record, "effective": in_force}, indent=2))
+            # What the record answers in force itself, beside what its route for that does.
+            in_force = {**record.get("effective", {}), **in_force}
+            shown = {**record, "effective": in_force, "systems": its_systems}
+            typer.echo(json.dumps(shown, indent=2))
             return
         lines: list[tuple[str, Any]] = [
             ("hid", record["hid"]),
@@ -1846,6 +1912,7 @@ def _show_place(level: str) -> Any:
             ("record_status", record["record_status"]),
         ]
         lines.append(("address", _address_shown(record)))
+        lines.append(("time_zone", _zone_shown(record)))
         lines.append(("support_weight", _weight_shown(record)))
         for role in in_force["contacts"]:
             where = _from(role)
@@ -1864,6 +1931,7 @@ def _show_place(level: str) -> Any:
         if said["value"] is not None:
             lines.append(("ship_instructions", said["value"] + _from(said)))
         lines += [("link", _link(link)) for link in record["links"]]
+        lines += _system_lines(its_systems)
         lines.append(("row_version", record["row_version"]))
         for name, value in lines:
             if value is not None:
@@ -1891,6 +1959,16 @@ def _address_shown(held: dict[str, Any], prefix: str = "") -> str | None:
         for name in ADDRESS
     ]
     return ", ".join(part for part in parts if part) or None
+
+
+def _zone_shown(record: dict[str, Any]) -> str | None:
+    """Return the time zone in force of a site or a location as a person reads it, with
+    where it is from (P-339). A region has none."""
+    found = record.get("effective", {}).get("time_zone")
+    if found is None:
+        return None
+    where = {"own": "", "site": " (from its site)", "setting": " (the setting time_zone)"}
+    return found["value"] + where[found["source"]]
 
 
 def _weight_shown(record: dict[str, Any]) -> str | None:
@@ -3883,13 +3961,15 @@ def show_circuit(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Show one circuit: its sides and their site contacts, its carriers and the IDs
-    they give it, the account team and the support desk in force, its devices, its cost
-    lines with the monthly and annual totals, and its groups."""
+    """Show one circuit: its sides and their site contacts, its primary carrier and its
+    segments with the IDs their carriers give, the account team and the support desk in
+    force, its devices and the interfaces it lands on, its cost lines with the monthly and
+    annual totals, and its groups."""
     target = client.load_target(url, token)
     found = find_circuit(target, circuit)
+    its_systems = _systems_of(target, f"/circuits/{found['hid']}")
     if format_ == "json":
-        typer.echo(json.dumps(found, indent=2))
+        typer.echo(json.dumps({**found, "systems": its_systems}, indent=2))
         return
     zone = _zone(target)
     carrier = found["carrier"]["name"] if found["carrier"] else None
@@ -3910,8 +3990,9 @@ def show_circuit(
         ("carrier", carrier),
     ]
     for one in found["carriers"] or []:
-        parts = (one["vendor"], f"({one['role']})", one["carrier_circuit_id"])
-        lines.append(("carrier", " ".join(part for part in parts if part)))
+        at = f", {one['side'].upper()} side" if one["side"] else ""
+        parts = (one["vendor"], f"({one['role']}{at})", one["carrier_circuit_id"])
+        lines.append(("segment", " ".join(part for part in parts if part)))
     lines += [
         ("billing_account", found["billing_account"]),
         ("billing_contract", found["billing_contract"]),
@@ -3925,7 +4006,10 @@ def show_circuit(
     ]
     for device in found["devices"] or []:
         retired = " (retired)" if device["record_status"] == "retired" else ""
-        lines.append(("device", f"{device['name']} on the {device['side'].upper()} side{retired}"))
+        lands = f", {device['interface']}" if device["interface"] else ""
+        lines.append(
+            ("device", f"{device['name']} on the {device['side'].upper()} side{lands}{retired}")
+        )
     lines += [("cost", _cost_line(line)) for line in found["costs"] or []]
     lines += [("monthly_cost", found["monthly_cost"]), ("annual_cost", found["annual_cost"])]
     for group in found["groups"] or []:
@@ -3933,6 +4017,7 @@ def show_circuit(
         reached = " (Z side)" if group.get("z_side") else ""
         lines.append(("group", group["name"] + reached + retired))
     lines += [
+        *_system_lines(its_systems),
         ("notes", found["notes"]),
         ("tags", ", ".join(found["tags"]) or None),
         ("record_status", found["record_status"]),

@@ -28,6 +28,7 @@ from hirdir.domain import (
     audit,
     deleted,
     geography,
+    handover,
     health,
     held,
     items,
@@ -35,6 +36,7 @@ from hirdir.domain import (
     observed,
     records,
     settings,
+    systems,
     tags,
 )
 from hirdir.domain import hosting as host_rules
@@ -75,12 +77,13 @@ FIELDS = (
     "observed_master_hid",
     "master_observed_at",
     observed.MEMBERS_AT,
+    "made_of_item_hid",
     "record_status",
 )
 MEMBER_FIELDS = ("group_hid", "item_hid", "role", "position", "joined_on", "left_on")
 OBSERVED_MASTER = ("observed_master_hid", "master_observed_at")
 # The reasons a group is to be looked at (P-350), in the order its record lists them.
-REVIEW_REASONS = (host_rules.MEMBERS_DIFFER,)
+REVIEW_REASONS = (host_rules.NOT_REPORTED, host_rules.MEMBERS_DIFFER)
 
 
 def today(db: Session) -> date:
@@ -100,6 +103,23 @@ def get_group(db: Session, hid: str) -> DeviceGroup:
 def find_group(db: Session, name: str) -> DeviceGroup | None:
     """Return the group with a name."""
     return db.scalar(select(DeviceGroup).where(DeviceGroup.name_key == records.key(name)))
+
+
+def named_by_hostname(db: Session, hostname: str) -> list[DeviceGroup]:
+    """Return the stacks and the clusters, not retired, that have a host name: two at the
+    most, which is one too many for a row that names its group by it (P-333)."""
+    column: Any = DeviceGroup.hostname
+    return list(
+        db.scalars(
+            select(DeviceGroup)
+            .where(
+                dialect.equals_text(column, hostname.strip()),
+                DeviceGroup.type.in_(systems.ONE_DEVICE),
+                DeviceGroup.record_status != "retired",
+            )
+            .limit(2)
+        )
+    )
 
 
 def get_member(db: Session, group_hid: str, member_hid: str) -> DeviceGroupMember:
@@ -349,10 +369,24 @@ def reviews(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[host_ru
     `hosting.reviews` returns an item's: worked out when it is read, in the order of
     `REVIEW_REASONS`. A retired group has none."""
     marks: dict[str, list[host_rules.Mark]] = {group.hid: [] for group in found}
+    live = [group.hid for group in found if group.record_status != "retired"]
+    for hid, registered in systems.of_holders(db, "group_hid", live).items():
+        marks[hid] += [
+            host_rules.Mark(host_rules.NOT_REPORTED, "external_system", system.hid, system.name)
+            for registration, system in registered
+            if registration.status == systems.NOT_REPORTED
+        ]
     for hid, differing in observed.members_differ(db, found).items():
         if differing:
             marks[hid].append(host_rules.Mark(host_rules.MEMBERS_DIFFER))
     return marks
+
+
+def members_known_as(db: Session, group_hid: str, text: str) -> list[Item]:
+    """Return the current members of a group that a text names, as `items.known_as` finds
+    an item by it."""
+    its = {member.item_hid for member in current_members(db, group_hid)}
+    return [item for item in items.known_as(db, text, limit=100) if item.hid in its]
 
 
 def observed_masters(db: Session, found: Sequence[DeviceGroup]) -> dict[str, Item]:
@@ -626,8 +660,11 @@ def _observed_master(
 # --- changing a group ----------------------------------------------------------------
 
 
-def create_group(db: Session, context: AuditContext, fields: dict[str, Any]) -> DeviceGroup:
-    """Create a device group, with the members it is given."""
+def create_group(
+    db: Session, context: AuditContext, fields: dict[str, Any], made_of: Item | None = None
+) -> DeviceGroup:
+    """Create a device group, with the members it is given. `made_of` is the item whose
+    place a stack takes, which `make_stack` alone gives (P-349)."""
     dialect.hold_other_writers(db)
     labels = fields.pop("tags", None) or []
     members = fields.pop("members", None) or []
@@ -637,7 +674,9 @@ def create_group(db: Session, context: AuditContext, fields: dict[str, Any]) -> 
     seen_at, seen_members = observed.members(
         db, fields, None, values["type"], settings.time_zone(db)
     )
-    group = DeviceGroup(**values, **seen_at)
+    group = DeviceGroup(
+        **values, **seen_at, made_of_item_hid=made_of.hid if made_of is not None else None
+    )
     records.created(
         db,
         context,
@@ -686,10 +725,12 @@ def make_stack(
     The stack takes from the item what a stack holds for its members: its host name and
     FQDN, its addresses, each moved as it is, and the location, planned location, owner
     and operator it has of its own. The item gives each up in the same change, and has
-    them from the stack from then on, so that nothing is held twice. The rest of it stays
-    its own. `members` are added after it, each as a member that joins a stack is. Every
-    change of the item and each address moved says the stack it was made for, in
-    `joining_group` (P-243).
+    them from the stack from then on, so that nothing is held twice. The item's
+    registrations that follow the node go to the stack, which is the node from then on
+    and keeps in `made_of_item_hid` the item whose place it took (P-349). The rest of the
+    item stays its own. `members` are added after it, each as a member that joins a stack
+    is. Every change of the item, each address moved and each registration handed on says
+    the stack it was made for, in `joining_group` (P-243).
     """
     dialect.hold_other_writers(db)
     item = items.get_item(db, item_hid)
@@ -736,16 +777,37 @@ def make_stack(
             "record_status": item.record_status,
             **{field: getattr(item, field) for field in STACK_HOLDS},
         },
+        made_of=item,
     )
     joining = audit.because(context, "joining_group", None, group.hid)
     add_members(db, joining, group.hid, [{"item_hid": item.hid, "position": 1}])
     for address in addresses.of_holders(db, "item_hid", [item.hid])[item.hid]:
         addresses.move_to_group(db, joining, address.hid, group.hid)
     items.update_item(db, joining, item.hid, item.row_version, dict.fromkeys(STACK_HOLDS))
+    handover.hand_on(db, joining, item, group)
     if members:
         with _within_members():
             add_members(db, context, group.hid, list(members))
     return group
+
+
+def say_made_of(
+    db: Session, context: AuditContext, group: DeviceGroup, item: Item, made_of: bool
+) -> None:
+    """Record whether a stack was made of an item that is or was its member, as a file of
+    members says it (P-349). A stack was made of one item at most."""
+    if made_of == (group.made_of_item_hid == item.hid):
+        return
+    if made_of and group.type != "stack":
+        raise Invalid("only a stack is made of an item", {"made_of": f"{group.name} is no stack"})
+    if made_of and group.made_of_item_hid is not None:
+        other = items.shown_name(db.get_one(Item, group.made_of_item_hid))
+        raise Invalid(
+            f"{group.name} was made of {other}",
+            {"made_of": f"a stack was made of one item at most, and this one of {other}"},
+        )
+    values = {"made_of_item_hid": item.hid if made_of else None}
+    records.apply(db, context, RECORD_TYPE, group, None, values)
 
 
 @contextmanager
@@ -763,9 +825,15 @@ def _within_members() -> Generator[None]:
 
 
 def update_group(
-    db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
+    db: Session,
+    context: AuditContext,
+    hid: str,
+    row_version: int,
+    fields: dict[str, Any],
+    reported: bool = False,
 ) -> DeviceGroup:
-    """Change a device group."""
+    """Change a device group. `reported` says that an external system reports it, as
+    `records.apply` takes it."""
     dialect.hold_other_writers(db)
     group = get_group(db, hid)
     has_tags = "tags" in fields
@@ -781,7 +849,7 @@ def update_group(
         beside += observed.keep_members(db, group, seen)
     # A group brought back says what it is known by on a network again (P-310).
     beside += addresses.standing_still(db, group, values, "group_hid")
-    records.apply(db, context, RECORD_TYPE, group, row_version, values, beside)
+    records.apply(db, context, RECORD_TYPE, group, row_version, values, beside, reported=reported)
     return group
 
 

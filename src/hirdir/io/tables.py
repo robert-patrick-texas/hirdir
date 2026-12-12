@@ -183,6 +183,7 @@ IMPORT_JOBS = Table(
         "created": Field("integer", ImportJob.created),
         "updated": Field("integer", ImportJob.updated),
         "unchanged": Field("integer", ImportJob.unchanged),
+        "unmatched": Field("integer", ImportJob.unmatched),
         "rejected": Field("integer", ImportJob.rejected),
         "created_by_name": Field("text", _username(ImportJob.created_by, ImportJob)),
         # How far an apply in the background has got, and what it did (D-185).

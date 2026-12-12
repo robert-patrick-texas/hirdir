@@ -169,3 +169,31 @@ def test_long_notes_go_with_an_upload_from_the_command_line(
         notes,
     )
     assert desk.listed("locations", laid_out["room"])[0]["notes"] == notes.strip()
+
+
+def test_a_model_is_named_by_an_alias_of_its_pid_where_no_pid_is_it(
+    run, desk: Desk, laid_out: dict
+) -> None:
+    other = desk.entry(desk.vendor("Example Optics"), "C9300-24P-X")
+    for entry, aliases in ((laid_out["large"], ["C9300-48P-A"]), (other, ["C9300-24P"])):
+        desk.patch(f"/catalog-entries/{entry['hid']}", {"row_version": 1, "pid_aliases": aliases})
+    for number, (name, entry) in enumerate(
+        {
+            "Cisco c9300-48p-a": laid_out["large"],
+            "C9300-48P-A": laid_out["large"],
+            # The PID of one model, before the alias that another has.
+            "C9300-24P": laid_out["small"],
+            "Example Optics C9300-24P": other,
+        }.items()
+    ):
+        link = f"https://www.example.com/{number}"
+        run(
+            "references", "link", link, "--to", f"model:{name}", "--kind", "data_sheet", "--title",
+            "Data sheet",
+        )  # fmt: skip
+        assert link in [one["url"] for one in desk.listed("catalog-entries", entry)], name
+    refused = run(
+        "references", "link", "https://www.example.com/", "--to", "model:C9300", "--kind",
+        "data_sheet", "--title", "Data sheet", expect=4,
+    )  # fmt: skip
+    assert "there is no model C9300" in refused.output

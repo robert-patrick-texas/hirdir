@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from hirdir import clock, ids
 from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Item, Location, PurchaseLine, PurchaseRequest, Site
-from hirdir.domain import items, records, settings
+from hirdir.domain import catalog, items, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
@@ -196,22 +196,18 @@ def part_key(text: str) -> str:
 
 
 def models_of_part(db: Session, text: str, vendor_hid: str | None) -> list[CatalogEntry]:
-    """Return the models whose PID is the part number text, among the models of a
-    vendor where one is named and among all where none is (D-186). An exact PID is
-    looked for first; only where none matches exactly is the `=` of a spare left out,
-    on either side, so that a model and its spare twin each find their own."""
-    exact = records.key(text)
+    """Return the models that the part number text names, among the models of a vendor
+    where one is named and among all where none is (D-186). An exact PID is looked for
+    first, and then an exact alias of one (P-337); only where none matches exactly is the
+    `=` of a spare left out, on either side, over PIDs and aliases together, so that a
+    model and its spare twin each find their own."""
     wanted = part_key(text)
     if not wanted:
         return []
-
-    def among(keys: list[str]) -> list[CatalogEntry]:
-        query = select(CatalogEntry).where(CatalogEntry.pid_key.in_(keys))
-        if vendor_hid is not None:
-            query = query.where(CatalogEntry.vendor_hid == vendor_hid)
-        return list(db.scalars(query.order_by(CatalogEntry.vendor_hid, CatalogEntry.pid_key)))
-
-    return among([exact]) or among([wanted, f"{wanted}="])
+    keys = [wanted, f"{wanted}="]
+    return catalog.models_named(db, text, vendor_hid) or catalog.models_where(
+        db, or_(CatalogEntry.pid_key.in_(keys), catalog.has_alias(keys)), vendor_hid
+    )
 
 
 def tracked(line: PurchaseLine) -> bool:

@@ -44,13 +44,29 @@ def wired(desk: Desk) -> dict[str, Any]:
         "carriers",
         {"vendor_hid": exchange["hid"], "role": "local_exchange", "carrier_circuit_id": "LEC-1"},
     )
+    for side, given in (("a", "LEC-2"), ("z", None)):
+        desk.part(
+            made,
+            "carriers",
+            {
+                "vendor_hid": exchange["hid"],
+                "role": "last_mile",
+                "side": side,
+                "carrier_circuit_id": given,
+            },
+        )
     desk.part(made, "costs", {"description": "Port", "monthly_cost": "850"})
     desk.part(
         made,
         "costs",
         {"description": "Local loop", "monthly_cost": "150", "vendor_hid": exchange["hid"]},
     )
-    desk.part(made, "devices", {"devices": [{"item_hid": router["hid"], "side": "a"}]})
+    pair = desk.group("site3-rtr-pair", "cluster", [])
+    devices = [
+        {"item_hid": router["hid"], "side": "a", "interface": "Gi0/0/1"},
+        {"group_hid": pair["hid"], "side": "z"},
+    ]
+    desk.part(made, "devices", {"devices": devices})
     second = desk.circuit(
         "Site-3 internet", a_location_hid=places["annex"]["hid"], z_note="carrier network"
     )
@@ -66,8 +82,11 @@ def test_a_circuit_is_shown_by_what_it_is_known_by_with_its_parts(run, wired: di
     assert "a_side:              Americas > Central > Site-2 > Building 1 > Room 102" in shown
     assert "counts_at:           Americas > Central > Site-2 (the A side)" in shown
     assert "carrier:             Example Telecom EXT/12345" in shown
-    assert "carrier:             Example Local Exchange (local_exchange) LEC-1" in shown
-    assert "device:              site2-rtr-01 on the A side" in shown
+    assert "segment:             Example Local Exchange (local_exchange) LEC-1\n" in shown
+    assert "segment:             Example Local Exchange (last_mile, A side) LEC-2\n" in shown
+    assert "segment:             Example Local Exchange (last_mile, Z side)\n" in shown
+    assert "device:              site2-rtr-01 on the A side, Gi0/0/1\n" in shown
+    assert "device:              site3-rtr-pair on the Z side\n" in shown
     assert "cost:                Local loop: 150.00 a month, billed by Example Local" in shown
     assert "monthly_cost:        1000.00" in shown
     assert "annual_cost:         12000.00" in shown

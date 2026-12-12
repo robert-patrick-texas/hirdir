@@ -17,7 +17,7 @@ from hirdir.io.columns import BLANK, Column, Unreadable
 from hirdir.io.entities import Entity, entity
 
 SCHEMA = "hirdir/1"
-MODES = ("create", "upsert")
+MODES = ("create", "upsert", "update")
 FORMATS = ("csv", "json")
 # The largest file, unless the installation's configuration says otherwise.
 MAX_BYTES = 20 * 1024 * 1024

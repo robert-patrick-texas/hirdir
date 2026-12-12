@@ -137,12 +137,19 @@ class VendorRef(Model):
     name: str
 
 
+ENTERPRISE_NUMBER = (
+    "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the "
+    "SNMP identifiers of its models begin with after `1.3.6.1.4.1.`."
+)
+
+
 class VendorOut(Model):
     """A manufacturer, a support provider, or both."""
 
     hid: str
     name: str
     aliases: list[str]
+    enterprise_number: int | None = Field(description=ENTERPRISE_NUMBER)
     notes: str | None
     review_status: str
     # The contacts of a carrier (P-149): defined below, with the contacts of circuits.
@@ -161,6 +168,7 @@ class VendorCreate(Model):
 
     name: Name = Field(min_length=1)
     aliases: list[Name] = Field(default=[], max_length=50)
+    enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
     notes: LongText | None = None
     review_status: str = Field(default="reviewed", max_length=12)
 
@@ -171,6 +179,7 @@ class VendorPatch(Model):
     row_version: int
     name: Name | None = None
     aliases: list[Name] | None = Field(default=None, max_length=50)
+    enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
     notes: LongText | None = None
     review_status: str | None = Field(default=None, max_length=12)
 
@@ -205,6 +214,19 @@ LINKS_DESCRIPTION = "Up to 20, in order, changed whole: an empty list has none."
 # --- catalog entries -----------------------------------------------------------------
 
 
+PID_ALIASES = (
+    "Other spellings of the PID that a device or a file gives. Each finds the model wherever "
+    "its PID does, after every PID, and is had by one model of the vendor alone. Changed "
+    "whole: an empty list has none."
+)
+SYS_OBJECT_IDS = (
+    "The SNMP object identifiers that a device of the model answers with, in dotted decimal "
+    "beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has "
+    "one. Each is held by one model alone, so one that several models answer belongs on none "
+    "of them. Changed whole: an empty list has none."
+)
+
+
 class CatalogEffective(Model):
     """The values in force of the fields a catalog entry inherits."""
 
@@ -218,6 +240,8 @@ class CatalogEntryOut(Model):
     vendor_hid: str
     vendor: VendorRef
     pid: str
+    pid_aliases: list[str] = Field(description=PID_ALIASES)
+    sys_object_ids: list[str] = Field(description=SYS_OBJECT_IDS)
     model_name: str | None
     kind: str
     type: str | None
@@ -259,6 +283,8 @@ class CatalogEntryCreate(Model):
 
     vendor_hid: Hid
     pid: ShortText = Field(min_length=1)
+    pid_aliases: list[ShortText] = Field(default=[], max_length=100, description=PID_ALIASES)
+    sys_object_ids: list[ShortText] = Field(default=[], max_length=100, description=SYS_OBJECT_IDS)
     model_name: Name | None = None
     kind: str = Field(default="hardware", max_length=20)
     type: str | None = Field(default=None, max_length=40)
@@ -292,6 +318,12 @@ class CatalogEntryPatch(Model):
     row_version: int
     vendor_hid: Hid | None = None
     pid: ShortText | None = None
+    pid_aliases: list[ShortText] | None = Field(
+        default=None, max_length=100, description=PID_ALIASES
+    )
+    sys_object_ids: list[ShortText] | None = Field(
+        default=None, max_length=100, description=SYS_OBJECT_IDS
+    )
     model_name: Name | None = None
     kind: str | None = Field(default=None, max_length=20)
     type: str | None = Field(default=None, max_length=40)
@@ -382,6 +414,29 @@ PLACE_WEIGHT = (
 )
 
 
+# --- the time zone of a site (P-339) ---
+
+TIME_ZONE = (
+    "The name of a time zone from the list the server knows, such as America/Chicago, given "
+    "without regard to case and kept as the list spells it. Blank: the setting `time_zone`. "
+    "hirdir shows every time in the application's zone, whatever a site's is."
+)
+ZoneName = Annotated[str, Field(max_length=64)]
+
+
+class EffectiveTimeZone(Model):
+    """The time zone in force of a site or a location, and where it came from."""
+
+    value: str
+    source: Literal["own", "site", "setting"] = Field(
+        description="`own` for a site that has one, `site` for a location of such a site, "
+        "`setting` where it is the application's."
+    )
+
+
+# --- end of the time zone of a site ---
+
+
 class SiteEffective(Model):
     """What a site has in force of what it takes from the settings."""
 
@@ -389,6 +444,13 @@ class SiteEffective(Model):
         description="Its own, or else the setting `default_site_weight`, raised to "
         "`minimum_site_weight` where it is below it."
     )
+    time_zone: EffectiveTimeZone
+
+
+class LocationEffective(Model):
+    """What a location has in force of what its site and the settings say."""
+
+    time_zone: EffectiveTimeZone
 
 
 # --- end of the support weight of a place ---
@@ -535,6 +597,7 @@ class SiteOut(Model):
     latitude: Latitude | None
     longitude: Longitude | None
     map_url: str | None = Field(description=MAP_URL)
+    time_zone: str | None = Field(description=TIME_ZONE)
     support_weight: Weight | None = Field(description=PLACE_WEIGHT)
     effective: SiteEffective
     links: list[Link] = Field(description=LINKS_DESCRIPTION)
@@ -570,6 +633,7 @@ class SiteCreate(Model):
     operator_hid: Hid | None = None
     latitude: Latitude | None = None
     longitude: Longitude | None = None
+    time_zone: ZoneName | None = Field(default=None, description=TIME_ZONE)
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] = Field(default=[], max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
@@ -601,6 +665,7 @@ class SitePatch(Model):
     operator_hid: Hid | None = None
     latitude: Latitude | None = None
     longitude: Longitude | None = None
+    time_zone: ZoneName | None = Field(default=None, description=TIME_ZONE)
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
@@ -647,6 +712,7 @@ class LocationOut(Model):
     longitude: Longitude | None
     map_url: str | None = Field(description=MAP_URL)
     support_weight: Weight | None = Field(description=PLACE_WEIGHT)
+    effective: LocationEffective
     links: list[Link] = Field(description=LINKS_DESCRIPTION)
     notes: str | None
     record_status: RecordStatus
@@ -1283,12 +1349,31 @@ class CoverageRef(Model):
     )
 
 
+# How far hirdir works with an external system, what that system knows a thing by, and the
+# kinds of record it shows on (P-341, P-332).
+Integration = Literal["general", "linked", "registered"]
+Identifies = Literal["node", "hardware"]
+ShowsOn = Literal[
+    "items",
+    "device_groups",
+    "regions",
+    "sites",
+    "locations",
+    "circuits",
+    "circuit_groups",
+    "vendors",
+]
+
+
 class SystemRef(Model):
-    """An external system, as named on a registration."""
+    """An external system, as named on another record."""
 
     hid: str
     name: str
+    short_name: str | None
     kind: str
+    integration: Integration
+    identifies: Identifies
 
 
 class RegistrationRef(Model):
@@ -1501,6 +1586,9 @@ class CircuitConnection(Model):
     name: str
     enterprise_circuit_id: str | None
     side: Literal["a", "z"] = Field(description="The side of the circuit the device is on.")
+    interface: str | None = Field(
+        description="The interface the circuit lands on, as the device names it (P-330)."
+    )
     link_hid: str = Field(description="The HID of the connection, a device of the circuit.")
     record_status: RecordStatus = Field(description="That of the circuit.")
 
@@ -2137,6 +2225,18 @@ class Replace(Model):
             "over, the item that comes must be one that may be a host."
         ),
     )
+    keep_registrations: bool = Field(
+        default=False,
+        description=(
+            "Whether the registrations of the item that leaves stay with it. Left out, false: "
+            "each that is not `removed`, with a system that identifies the node, is given the "
+            "status `removed`, and the item that comes is registered with that system under "
+            "the same ID, `pending` where the old one was and else `registered`, not "
+            "confirmed yet (P-332). One with a system that identifies the hardware stays in "
+            "any case. Where one is handed on, the replaced_on must have come, and the item "
+            "that comes must not be registered with that system already."
+        ),
+    )
 
 
 class ReplacementRemove(Model):
@@ -2357,6 +2457,10 @@ class DeviceGroupOut(Model):
         )
     )
     member_count: int = Field(description="How many current members it has.")
+    made_of_item_hid: str | None = Field(
+        description="The item a stack was made of by `POST /items/{hid}/make-stack`, whose "
+        "place it took as the managed node: to be read only (P-349)."
+    )
     hosted_count: int = Field(
         description="How many items not retired name it as their host (P-246)."
     )
@@ -3535,12 +3639,51 @@ SystemKind = Annotated[
 ]
 
 
+SHORT_NAME = (
+    "What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and "
+    "hyphens that begin with a letter, unique. A registered system has one."
+)
+INTEGRATION = (
+    "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: "
+    "it shows as a link on the records it relates to. `registered`: items and device groups "
+    "are registered with it as well. It is not lowered from `registered` while a registration "
+    "that is not `removed` is held."
+)
+IDENTIFIES = (
+    "What it knows a thing by: the `node`, whose registration a replacement hands on, or the "
+    "`hardware`, whose registration stays with the item that leaves. An Admin changes it."
+)
+SHOWS_ON = (
+    "The kinds of record it shows on, where it is linked or registered. A registered system "
+    "always shows on `items` and `device_groups`."
+)
+SYSTEM_VENDOR = (
+    "The vendor whose system it is: it shows on that vendor's records alone. A carrier's shows "
+    "on the circuits it carries, its carrier networks and the vendor, a maker's on the items "
+    "of its models and the groups they are in, and neither on a place."
+)
+LINK_TEMPLATE = (
+    "The address of its link on a record, with what it takes from the record in braces: "
+    "`{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a "
+    "group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; "
+    "`{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value "
+    "for one shows no link. Blank, the link is `url`."
+)
+
+
 class ExternalSystemOut(Model):
-    """Another system that knows items or groups."""
+    """Another system that the team uses, or that knows items or groups."""
 
     hid: str
     name: str
+    short_name: str | None = Field(description=SHORT_NAME)
     kind: SystemKind
+    integration: Integration = Field(description=INTEGRATION)
+    identifies: Identifies = Field(description=IDENTIFIES)
+    shows_on: list[ShowsOn] = Field(description=SHOWS_ON)
+    vendor_hid: str | None = Field(description=SYSTEM_VENDOR)
+    vendor: str | None = Field(description="The name of that vendor.")
+    link_template: str | None = Field(description=LINK_TEMPLATE)
     url: str | None
     notes: str | None
     record_status: RecordStatus
@@ -3556,9 +3699,25 @@ class ExternalSystemCreate(Model):
     """A new external system."""
 
     name: Name = Field(min_length=1)
+    short_name: ShortText | None = Field(
+        default=None,
+        description=f"{SHORT_NAME} Left out, it is worked out from the name, and is blank where "
+        "that gives none or one that is taken.",
+    )
     kind: SystemKind | None = Field(
         default=None, description="Left out, other, where the list offers other."
     )
+    integration: Integration | None = Field(
+        default=None, description=f"{INTEGRATION} Left out, `general`."
+    )
+    identifies: Identifies | None = Field(
+        default=None,
+        description=f"{IDENTIFIES} Left out, `hardware` for the kinds `cloud_service` and "
+        "`sdn_controller`, and `node` for the others.",
+    )
+    shows_on: list[ShowsOn] | None = Field(default=None, max_length=20, description=SHOWS_ON)
+    vendor_hid: Hid | None = Field(default=None, description=SYSTEM_VENDOR)
+    link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] = "active"
@@ -3569,7 +3728,17 @@ class ExternalSystemPatch(Model):
 
     row_version: int
     name: Name | None = None
+    short_name: ShortText | None = Field(default=None, description=SHORT_NAME)
     kind: SystemKind | None = None
+    integration: Integration | None = Field(default=None, description=INTEGRATION)
+    identifies: Identifies | None = Field(
+        default=None, description=f"{IDENTIFIES} Null, it is what its kind gives."
+    )
+    shows_on: list[ShowsOn] | None = Field(
+        default=None, max_length=20, description=f"{SHOWS_ON} Null is none."
+    )
+    vendor_hid: Hid | None = Field(default=None, description=SYSTEM_VENDOR)
+    link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] | None = None
@@ -3613,6 +3782,116 @@ class RegistrationPatch(Model):
     external_id: Name | None = None
     status: RegistrationStatus | None = None
     confirmed_at: datetime | None = None
+
+
+# --- IDs in external systems, and the systems of a record (P-341) --------------------
+
+ShownRecordType = Literal[
+    "item",
+    "device_group",
+    "region",
+    "site",
+    "location",
+    "circuit",
+    "circuit_group",
+    "vendor",
+]
+
+
+class ExternalIdOut(Model):
+    """The ID of one record in an external system, as a person entered it."""
+
+    hid: str
+    system_hid: str
+    system: SystemRef
+    record_type: ShownRecordType
+    record_hid: str
+    label: str = Field(
+        description="How the record is named: a place by its path, a circuit by its enterprise "
+        "circuit ID or name, and any other by the name it is shown by."
+    )
+    external_id: str
+    row_version: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExternalIdCreate(Model):
+    """The ID of a record in a system that shows on its kind. A record has one in a system,
+    and an ID is one record's among those of its kind."""
+
+    system_hid: Hid
+    record_type: ShownRecordType
+    record_hid: Hid
+    external_id: Name
+
+
+class ExternalIdPatch(Model):
+    """The ID to give in place of the one held, and the version that was read at."""
+
+    row_version: int
+    external_id: Name
+
+
+class ExternalIdRef(Model):
+    """The ID of a record in a system, as that record lists it."""
+
+    hid: str
+    row_version: int
+    external_id: str
+
+
+class SystemLink(Model):
+    """An address in an external system that is about the record."""
+
+    url: str
+    label: str | None = Field(
+        description="What the link is of, where the record has several: `Last mile, Z side` for "
+        "the ID of a segment of a circuit."
+    )
+
+
+class NoBoxOut(Model):
+    """Why a record has no box for a registered system."""
+
+    reason: Literal["minor_item", "member", "not_a_device", "retired"]
+    message: str
+    group: DeviceGroupRef | None = Field(
+        description="The stack or the cluster that the system takes in place of its member."
+    )
+
+
+class RecordSystemOut(Model):
+    """An external system as it shows on one record."""
+
+    system: SystemRef
+    links: list[SystemLink] = Field(
+        description="The links into the system: one, or for a carrier's system on a circuit one "
+        "for each ID that carrier gives it. None while the record has no value for what the "
+        "address takes, or a registered system has not got the record."
+    )
+    takes_external_id: bool = Field(
+        description="The record's ID in the system can be entered, with `POST /external-ids`. "
+        "It is false for an item or a group with a registered system, whose ID is on the "
+        "registration."
+    )
+    external_id: ExternalIdRef | None
+    registration: RegistrationRef | None = Field(
+        description="The registration of an item or a device group with the system."
+    )
+    box: bool = Field(
+        description="Registering the record with the system does something, so a page shows a "
+        "box for it."
+    )
+    no_box: NoBoxOut | None = Field(
+        description="Why there is no box, where the system is one that records are registered with."
+    )
+
+
+class RecordSystems(Model):
+    """The external systems that show on one record, by name."""
+
+    items: list[RecordSystemOut]
 
 
 # --- capacity ------------------------------------------------------------------------
@@ -4899,10 +5178,13 @@ EntityName = Literal[
     "circuit_costs",
     "circuit_contacts",
     "circuit_devices",
+    # The IDs of records in external systems (P-341).
+    "external_ids",
 ]
-Outcome = Literal["create", "update", "unchanged", "rejected"]
+# `unmatched`: a row of a file in the mode `update` that found no record (P-334).
+Outcome = Literal["create", "update", "unchanged", "unmatched", "rejected"]
 # What an apply in the background did with a row (D-185).
-AppliedOutcome = Literal["create", "update", "unchanged", "stale", "rejected"]
+AppliedOutcome = Literal["create", "update", "unchanged", "unmatched", "stale", "rejected"]
 
 
 class ImportEnvelope(Model):
@@ -4910,8 +5192,15 @@ class ImportEnvelope(Model):
 
     schema_: Literal["hirdir/1"] = Field(alias="schema")
     entity: EntityName
-    mode: Literal["create", "upsert"] = "upsert"
+    mode: Literal["create", "upsert", "update"] = "upsert"
     records: list[dict[str, Any]]
+
+
+class UnmatchedRow(Model):
+    """A row of a file in the mode `update` that found no record (P-334)."""
+
+    row: int = Field(description="Its number in the file, from 1.")
+    key: str = Field(description="What the row named: a name, a host name, an ID.")
 
 
 class ImportJobOut(Model):
@@ -4943,6 +5232,14 @@ class ImportJobOut(Model):
     created: int = Field(description="Rows that create a record, as the preview found.")
     updated: int = Field(description="Rows that change a record, as the preview found.")
     unchanged: int = Field(description="Rows that find their record as the row has it.")
+    unmatched: int = Field(
+        description="Rows of a file in the mode `update` that found no record: neither applied "
+        "nor rejected, and they hold back neither the apply nor what `complete` marks (P-334)."
+    )
+    unmatched_first: list[UnmatchedRow] = Field(
+        description="The first ten of those, in the order of the file, each with what it named: "
+        "before the apply and after it. Empty where every row found its record."
+    )
     rejected: int = Field(description="Rows that cannot be applied, as the preview found.")
     rows_done: int = Field(description="How many rows the apply has worked so far.")
     applied: int = Field(description="How many rows the apply applied as they were previewed.")
@@ -4951,29 +5248,33 @@ class ImportJobOut(Model):
     )
     skip_rejected: bool | None = Field(description="Whether it was applied without them.")
     system_hid: str | None = Field(
-        description="An import of items: the external system the file was read from, by "
-        "whose identifier, `external_id`, its rows are matched first (P-248)."
+        description="An import of items or of device groups: the external system the file was "
+        "read from, by whose identifier, `external_id`, its rows are matched first (P-248)."
     )
     system: SystemRef | None
     complete: bool | None = Field(
         description="With a system: the file is everything that system reports, so that each "
-        "item registered with it that no row names is marked `not_reported` once the file is "
-        "applied whole."
+        "item registered with it that no row names, or each device group for a file of device "
+        "groups, is marked `not_reported` once the file is applied whole."
     )
     not_reported: int = Field(
-        description="How many items that marks: as the preview found, and once applied, how "
-        "many it marked. None is marked where a row was rejected, left out or stale."
+        description="How many items, or device groups, that marks: as the preview found, and "
+        "once applied, how many it marked. None is marked where a row was rejected, left out "
+        "or stale, or no row found a record."
     )
-    not_reported_held: Literal["rejected", "skipped", "stale"] | None = Field(
+    not_reported_held: Literal["rejected", "skipped", "stale", "none_found"] | None = Field(
         description="Of a `complete` import: why it marks, or marked, nothing. `rejected` "
         "where a row is rejected, at the preview or when it was applied; `skipped` where "
         "rejected rows were left out by skip_rejected; `stale` where a row was left out "
-        "because its record changed since the preview. Null where nothing holds it."
+        "because its record changed since the preview; `none_found` where no row finds a "
+        "record, as of a file sent under another system's name (P-350). Null where nothing "
+        "holds it."
     )
     not_reported_first: list[RecordLabel] = Field(
-        description="Of a `complete` import that is not applied yet: the first ten items it "
-        "would mark `not_reported`, by label, worked out when the job is read, so that the "
-        "page of a job that waits to be applied names them again (P-248). Empty otherwise."
+        description="Of a `complete` import that is not applied yet: the first ten records of "
+        "its `entity` that it would mark `not_reported`, by label, worked out when the job is "
+        "read, so that the page of a job that waits to be applied names them again (P-248). "
+        "Empty otherwise."
     )
     failure: str | None = Field(
         description="Why a stopped job stopped, or why a failed one was not previewed whole "
@@ -5037,8 +5338,11 @@ class ImportPreview(Model):
         "Empty while the job is `previewing` (P-325)."
     )
     not_reported_first: list[RecordLabel] = Field(
-        description="Of a `complete` import that is not applied yet: the first ten items it "
-        "would mark `not_reported`, by label (P-248). Empty otherwise.",
+        description="Of a `complete` import that is not applied yet: the first ten records of "
+        "its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise.",
+    )
+    unmatched_first: list[UnmatchedRow] = Field(
+        description="The first ten rows that found no record, as the job has them (P-334)."
     )
 
 

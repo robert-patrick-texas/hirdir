@@ -108,7 +108,7 @@ def test_a_second_load_is_refused_and_changes_nothing(installed: Config) -> None
     events = held(installed, AuditEvent)
     result = runner.invoke(app, ["admin", "load-examples"])
     assert result.exit_code == 1
-    assert "the inventory is not empty: it holds 4 tags, 11 vendors" in result.output
+    assert "the inventory is not empty: it holds 4 tags, 12 vendors" in result.output
     assert "kinds of record more" in result.output
     assert held(installed, AuditEvent) == events
 
@@ -143,12 +143,12 @@ def test_a_rejected_row_stops_the_load_there_and_a_reset_clears_what_came_before
     source = tmp_path / "examples"
     shutil.copytree(examples.folder(), source)
     vendors = source / "vendors.csv"
-    vendors.write_text(vendors.read_text() + ",Nowhere Networks,,,maybe\n")
+    vendors.write_text(vendors.read_text() + ",Nowhere Networks,,,,maybe\n")
     monkeypatch.setattr(examples, "folder", lambda: source)
     result = runner.invoke(app, ["admin", "load-examples"])
     assert result.exit_code == 1
     assert (
-        "1 of the 12 rows of vendors.csv are rejected, so the load stopped there" in result.output
+        "1 of the 13 rows of vendors.csv are rejected, so the load stopped there" in result.output
     )
     assert "review_status" in result.output
     assert "the 1 files before it stay loaded; to clear them: hirdir admin reset" in result.output

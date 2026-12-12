@@ -1102,11 +1102,9 @@ function AgreementRenew(props: AgreementRenewProps) {
       }
       submitLabel="Renew the agreement"
       more={{
+        ready: contracts !== undefined,
         form,
         body: () => {
-          if (contracts === undefined) {
-            return { ok: false, error: "Its contracts are still being read: wait a moment." };
-          }
           const members = membersBody(drafts);
           return members.ok ? { ok: true, value: { members: members.value } } : members;
         },

@@ -199,6 +199,11 @@ def seen_members(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[di
     return seen
 
 
+def says_again(db: Session, group: DeviceGroup, value: Any) -> bool:
+    """Say whether the members a change gives are those that were seen already."""
+    return _checked_members(value) == seen_members(db, [group])[group.hid]
+
+
 def keep_members(
     db: Session, group: DeviceGroup, seen: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
