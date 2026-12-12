@@ -233,6 +233,14 @@ observed model apart from the record (P-336).
 | A **controller domain** | The controller is a device. Its endpoints, the access points, are not polled unless an object set reads their state from the controller | The controller is a node. Its endpoints are counted at each site, for example "access points 42 of 44 up", and are not drawn one by one |
 | A **custom group** | A vakr group, with the group's `hid`, whose members are named by their `hid` | A tag on each of its members |
 
+**What a bundle says of them.** A stack, and a cluster managed as `one`, is one device.
+Its members are the units of a device group with the same `id`. A member of any other
+cluster is a device that names the cluster in `group_id`. A controller domain and a
+custom group are sent as groups, and each of their members as a device. The format has no
+place yet to say which devices are the members of such a group, nor which group is within
+another. So vakr's group and sunstone's tag for a custom group, and sunstone's count of a
+domain's endpoints, wait for a field in the format.
+
 hirdir works out the health of a stack and of a cluster from their members and from what
 is observed of each group. Once vakr reports, hirdir's colours follow what vakr sees.
 
@@ -322,12 +330,16 @@ From vakr's report to hirdir's `observed_status`:
 
 From hirdir's intent to what vakr polls and what sunstone counts:
 
-| hirdir says | vakr's `admin_state` | sunstone |
-|---|---|---|
-| expected online | `enabled` | counted as usual |
-| not expected online, with the reason `maintenance` | `maintenance` | `priority: ignored` |
-| not expected online, for any other reason | `disabled` | `priority: ignored` |
-| Released, Archived, or retired | `retired` | left out |
+| hirdir says | In the bundle | vakr's `admin_state` | sunstone |
+|---|---|---|---|
+| expected online | `admin_state` `enabled` | `enabled` | counted as usual |
+| not expected online, with the reason `maintenance` | `admin_state` `maintenance` | `maintenance` | `priority: ignored` |
+| not expected online, for any other reason | `admin_state` `disabled` | `disabled` | `priority: ignored` |
+| nothing, where an item has no lifecycle state | no `admin_state`: hirdir does not know | vakr's own to say | sunstone's own to say |
+| Released, Archived, or retired | no device, but a tombstone, `retired` | `retired` | left out |
+
+A stack and a cluster have no intent of their own. Each is watched as the most watched of
+its members is: `enabled`, then `maintenance`, then `disabled`.
 
 None of the three projects deletes a record in the normal course. Each one retires or
 disables it, and keeps its history. Only an Admin of hirdir deletes a record, one that
@@ -354,6 +366,10 @@ retire their copy.
 | vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
 | sunstone → hirdir | fixes to what hirdir owns, such as a circuit's ends | a file that a person previews and applies in hirdir. sunstone has no sign-in, so it never writes with an account of its own | the person's |
 | hirdir → others, later | what changes add, remove and alter, read from the audit trail | P-223, after 1.0.0 | — |
+
+The two HTTPS addresses are hirdir's `GET /api/v1/exports/netops?audience=vakr` and
+`GET /api/v1/exports/netops`. `hirdir export --format netops` writes the same two as
+files. See [The bundle for other tools](interfaces.md#the-bundle-for-other-tools).
 
 Because the fields share their names, a file from one project needs little translation
 before another can load it.
@@ -387,12 +403,22 @@ before another can load it.
 netops-contract holds the format, its examples and its checker. Each project keeps a
 copy of a released version, and runs without the others.
 
-- **A bundle for one tool** names it as its `audience`. It holds only the records
-  registered with that tool, the removed ones included, each with the status of its
-  registration. A bundle with no audience holds everything hirdir shares.
+- **A bundle for one tool** names it as its `audience`, by the short name that hirdir
+  keeps for it. It holds only the records registered with that tool, the removed ones
+  included, each with the status of its registration, and the places, operators and
+  circuits they are tied to.
+- **A bundle with no audience** holds everything hirdir shares. Its devices are what
+  hirdir counts as managed nodes, and whatever is registered with a tool. An Admin who
+  changes what hirdir counts changes what the others get (P-352).
 - **Missing is never zero, never down and never deleted.** A field left out says
   nothing. A record left out is not reported. Only a tombstone, or a record marked
-  `retired`, ends a record.
+  `retired`, ends a record. hirdir sends a tombstone for good, with why: `retired`,
+  `replaced`, `merged`, `deleted` or `not_shared`.
+- **One address is primary.** Where a device has a primary address of each family, the
+  IPv4 one is marked. vakr's `address` and sunstone's `mgmt_ip` are filled from it.
+- **What hirdir cannot share is named.** A site with no code is left out, and what is at
+  it is sent with no site. `GET /exports/netops/left-out` lists such sites, and what is
+  registered with a tool and is no device.
 - **What is never in it:** credentials, contacts, people, contracts and costs.
 
 ## External systems in hirdir: general, linked, registered
@@ -497,8 +523,8 @@ fixture.
 | What | hirdir | vakr | sunstone |
 |---|---|---|---|
 | The common keys: `hid` and `<name>_hid` | P-329; HIDs exist already | ADR-037 (1), proposed, before vakr's production install | SI-01, proposed, with SI-09 |
-| The shared format: hirdir's bundle, and the bundle for one tool | P-346, 0.9.20 | ADR-037 (4), proposed, after hirdir 0.9.20 | SI-09, proposed |
-| A shared site has a code; a person confirms each first match | P-346, 0.9.20; codes are unique already | ADR-037 (2) and (4), proposed | SI-01, proposed |
+| The shared format: hirdir's bundle, and the bundle for one tool | P-346, P-352, built in 0.9.20 | ADR-037 (4), proposed, after hirdir 0.9.20 | SI-09, proposed |
+| A shared site has a code; a person confirms each first match | P-346, built in 0.9.20; codes are unique already | ADR-037 (2) and (4), proposed | SI-01, proposed |
 | Shared fields under hirdir's names, operators on devices | P-329, 0.9.20 | ADR-037 (2), proposed | SI-02, SI-07, proposed |
 | The circuit block, and which way is down | P-330, P-340, P-347, 0.9.20 | ADR-037 (3), proposed | SI-03, proposed |
 | One rule for an interface's name | P-331, 0.9.20 | ADR-037 (6), proposed | SI-05, proposed |
@@ -508,7 +534,7 @@ fixture.
 | The hardware a tool sees | P-336, 0.9.20 | ADR-038 (1), proposed, after vakr's parallel run | none |
 | How a model is recognized; one catalog | P-337, 0.9.20 | ADR-038 (2), proposed | SI-04, proposed |
 | A site's time zone | P-339, 0.9.20 | ADR-037 (2), proposed | SI-02, built in 0.14.0 |
-| Stacks and clusters | held already | ADR-038 (3), proposed | SI-06, proposed |
+| Stacks and clusters | held already, and in the bundle since 0.9.20. The members of a controller domain and of a custom group are not in the format yet | ADR-038 (3), proposed | SI-06, proposed |
 | Object sets by model and form | none | ADR-038 (4), proposed | none |
 | Access for each project's own account | held already | ADR-037 (5), API-003, proposed | SI-08, proposed |
 | Topology generated from hirdir; coordinates optional | none | none | SI-09, proposed |
