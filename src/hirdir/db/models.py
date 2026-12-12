@@ -239,12 +239,17 @@ class Vendor(Bookkeeping, Base):
     """A manufacturer, a support provider, or both."""
 
     __tablename__ = "vendors"
-    __table_args__ = (UniqueConstraint("name_key", name="vendors_name"),)
+    __table_args__ = (
+        UniqueConstraint("name_key", name="vendors_name"),
+        UniqueConstraint("enterprise_number", name="vendors_enterprise_number"),
+    )
 
     hid: Mapped[str] = _hid()
     name: Mapped[str] = mapped_column(String(200))
     name_key: Mapped[str] = mapped_column(String(200))
     aliases: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Its IANA Private Enterprise Number, with which what its devices answer begins (P-337).
+    enterprise_number: Mapped[int | None] = mapped_column(Integer, default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
     review_status: Mapped[str] = mapped_column(
         String(12), default="reviewed", server_default="reviewed"
@@ -261,6 +266,10 @@ class CatalogEntry(Bookkeeping, Base):
     vendor_hid: Mapped[str] = mapped_column(ForeignKey("vendors.hid"), index=True)
     pid: Mapped[str] = mapped_column(String(100))
     pid_key: Mapped[str] = mapped_column(String(100))
+    # Other spellings of the PID that a device or a file gives, and the SNMP object
+    # identifiers the model answers with (P-337).
+    pid_aliases: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    sys_object_ids: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     model_name: Mapped[str | None] = mapped_column(String(200), default=None)
     kind: Mapped[str] = mapped_column(String(20), default="hardware")
     type: Mapped[str | None] = mapped_column(String(40), default=None)
@@ -400,6 +409,8 @@ class Site(Bookkeeping, StreetAddress, ShippingAddress, Base):
     )
     latitude: Mapped[Decimal | None] = mapped_column(Scaled(DEGREE_PLACES), default=None)
     longitude: Mapped[Decimal | None] = mapped_column(Scaled(DEGREE_PLACES), default=None)
+    # An IANA name; blank is the application's `time_zone` setting (P-339).
+    time_zone: Mapped[str | None] = mapped_column(String(64), default=None)
     # The work supporting the network there adds by itself, beside its devices. Not
     # passed down to the places beneath (P-139).
     support_weight: Mapped[Decimal | None] = mapped_column(Scaled(WEIGHT_PLACES), default=None)
@@ -535,6 +546,14 @@ class Item(Bookkeeping, Base):
     condition: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
     observed_status: Mapped[str | None] = mapped_column(String(12), default=None, index=True)
     observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # The hardware a tool saw, kept beside what the record says and never written into it
+    # (P-336). The keys are what the two are compared by.
+    observed_vendor: Mapped[str | None] = mapped_column(String(200), default=None)
+    observed_pid: Mapped[str | None] = mapped_column(String(100), default=None)
+    observed_pid_key: Mapped[str | None] = mapped_column(String(100), default=None)
+    observed_serial_number: Mapped[str | None] = mapped_column(String(100), default=None)
+    observed_serial_key: Mapped[str | None] = mapped_column(String(100), default=None)
+    hardware_observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     owner_hid: Mapped[str | None] = mapped_column(
         ForeignKey("owners.hid"), default=None, index=True
     )
@@ -647,7 +666,28 @@ class DeviceGroup(Bookkeeping, Base):
     # The member of a stack that is seen to be master, which the stack decides itself.
     observed_master_hid: Mapped[str | None] = mapped_column(ForeignKey("items.hid"), default=None)
     master_observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # When the members in `observed_members` were seen (P-336).
+    members_observed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # The item a stack was made of, whose place it took as the managed node (P-349).
+    made_of_item_hid: Mapped[str | None] = mapped_column(
+        ForeignKey("items.hid", name="fk_device_groups_made_of_item_hid"), default=None, index=True
+    )
     record_status: Mapped[str] = mapped_column(String(10), default="active")
+
+
+class ObservedMember(Base):
+    """What a tool saw at one member number of a stack, apart from its members (P-336)."""
+
+    __tablename__ = "observed_members"
+
+    group_hid: Mapped[str] = mapped_column(ForeignKey("device_groups.hid"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    serial_number: Mapped[str | None] = mapped_column(String(100), default=None)
+    serial_key: Mapped[str | None] = mapped_column(String(100), default=None)
+    vendor: Mapped[str | None] = mapped_column(String(200), default=None)
+    pid: Mapped[str | None] = mapped_column(String(100), default=None)
+    pid_key: Mapped[str | None] = mapped_column(String(100), default=None)
+    role: Mapped[str | None] = mapped_column(String(20), default=None)
 
 
 class DeviceGroupMember(Bookkeeping, Base):
@@ -867,15 +907,50 @@ class ExternalSystem(Bookkeeping, Base):
     """Another system that knows items or groups: a monitoring tool, an SDN controller."""
 
     __tablename__ = "external_systems"
-    __table_args__ = (UniqueConstraint("name_key", name="external_systems_name"),)
+    __table_args__ = (
+        UniqueConstraint("name_key", name="external_systems_name"),
+        UniqueConstraint("short_name", name="external_systems_short_name"),
+    )
 
     hid: Mapped[str] = _hid()
     name: Mapped[str] = mapped_column(String(200))
     name_key: Mapped[str] = mapped_column(String(200))
+    # What a bundle calls it (P-349): lower-case letters, digits and hyphens.
+    short_name: Mapped[str | None] = mapped_column(String(40), default=None)
     kind: Mapped[str] = mapped_column(String(40), default="other")
+    # How far hirdir works with it: `general`, `linked` or `registered` (P-341).
+    integration: Mapped[str] = mapped_column(String(12), default="general")
+    # What it knows a thing by: the `node`, or the `hardware` (P-332).
+    identifies: Mapped[str] = mapped_column(String(10), default="node")
+    # The kinds of record its link shows on, and the vendor whose records alone.
+    shows_on: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    vendor_hid: Mapped[str | None] = mapped_column(
+        ForeignKey("vendors.hid", name="fk_external_systems_vendor_hid"), default=None, index=True
+    )
+    link_template: Mapped[str | None] = mapped_column(String(2000), default=None)
     url: Mapped[str | None] = mapped_column(String(2000), default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
     record_status: Mapped[str] = mapped_column(String(10), default="active")
+
+
+class ExternalId(Bookkeeping, Base):
+    """The ID of one record in a linked system, as a person entered it (P-341).
+
+    An item or a group registered with a system has its ID on its registration.
+    """
+
+    __tablename__ = "external_ids"
+    __table_args__ = (
+        UniqueConstraint("system_hid", "record_type", "record_hid", name="external_ids_record"),
+        UniqueConstraint("system_hid", "record_type", "external_id", name="external_ids_id"),
+        Index("external_ids_of_record", "record_type", "record_hid"),
+    )
+
+    hid: Mapped[str] = _hid()
+    system_hid: Mapped[str] = mapped_column(ForeignKey("external_systems.hid"))
+    record_type: Mapped[str] = mapped_column(String(40))
+    record_hid: Mapped[str] = mapped_column(String(36))
+    external_id: Mapped[str] = mapped_column(String(200))
 
 
 class Registration(Bookkeeping, Base):
@@ -1039,12 +1114,11 @@ class Circuit(Bookkeeping, Base):
 
 
 class CircuitCarrier(Bookkeeping, Base):
-    """A carrier of a circuit beside its primary one, in its part, with the ID it gives the
-    circuit."""
+    """A segment of a circuit's path: its carrier, its role, the side it is at and the ID
+    the carrier gives it. A carrier may have several (P-347)."""
 
     __tablename__ = "circuit_carriers"
     __table_args__ = (
-        UniqueConstraint("circuit_hid", "vendor_hid", name="circuit_carriers_once"),
         UniqueConstraint("vendor_hid", "carrier_circuit_id_key", name="circuit_carriers_number"),
     )
 
@@ -1052,6 +1126,8 @@ class CircuitCarrier(Bookkeeping, Base):
     circuit_hid: Mapped[str] = mapped_column(ForeignKey("circuits.hid"), index=True)
     vendor_hid: Mapped[str] = mapped_column(ForeignKey("vendors.hid"), index=True)
     role: Mapped[str] = mapped_column(String(40))
+    # `a` or `z`; blank is neither side.
+    side: Mapped[str | None] = mapped_column(String(1), default=None)
     carrier_circuit_id: Mapped[str | None] = mapped_column(String(100), default=None)
     carrier_circuit_id_key: Mapped[str | None] = mapped_column(
         String(100), default=None, index=True
@@ -1099,6 +1175,10 @@ class CircuitDevice(Bookkeeping, Base):
         ForeignKey("device_groups.hid"), default=None, index=True
     )
     side: Mapped[str] = mapped_column(String(1))
+    # The port the circuit lands on, as typed, and the form it is compared in (P-331),
+    # which is longer where the type is a short one.
+    interface: Mapped[str | None] = mapped_column(String(100), default=None)
+    interface_key: Mapped[str | None] = mapped_column(String(120), default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
 
 
@@ -1378,6 +1458,8 @@ class ImportJob(Base):
     updated: Mapped[int] = mapped_column(Integer, default=0)
     unchanged: Mapped[int] = mapped_column(Integer, default=0)
     rejected: Mapped[int] = mapped_column(Integer, default=0)
+    # The rows of a file in the mode `update` that found no record (P-334).
+    unmatched: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # How far a preview in the background has got (P-325).
     rows_previewed: Mapped[int] = mapped_column(Integer, default=0)
     # How far an apply in the background has got, and what it did.

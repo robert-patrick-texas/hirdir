@@ -142,6 +142,22 @@ def get_entry(db: Session, hid: str) -> CatalogEntry:
     return entry
 
 
+def models_named(db: Session, text: str, vendor_hid: str | None = None) -> list[CatalogEntry]:
+    """Return the models that text names, of one vendor where one is given: those with it
+    as their PID, or where there is none, those with it among their aliases (P-337)."""
+    wanted = records.key(text)
+    aliases = dialect.list_values(CatalogEntry.pid_aliases).table_valued("value")
+    by_alias = select(aliases.c.value).where(dialect.folded(aliases.c.value) == wanted).exists()
+    for test in (CatalogEntry.pid_key == wanted, by_alias):
+        query = select(CatalogEntry).where(test)
+        if vendor_hid is not None:
+            query = query.where(CatalogEntry.vendor_hid == vendor_hid)
+        found = list(db.scalars(query.order_by(CatalogEntry.vendor_hid, CatalogEntry.pid_key)))
+        if found:
+            return found
+    return []
+
+
 def _amount(name: str, value: Any, highest: Decimal | None = None) -> Decimal | None:
     if value is None:
         return None
