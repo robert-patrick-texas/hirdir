@@ -750,6 +750,18 @@ def _one_of(
     return among
 
 
+def _of_list(column: Any) -> Field:
+    """Return the field of a column that holds a list of text: one of the list meets a
+    condition, and it is sorted by the least of them."""
+    one = dialect.list_values(column).table_valued("value")
+    return Field(
+        "text",
+        one.c.value,
+        among=_one_of(select(one.c.value)),
+        ordered_by=dialect.least_of_list(column),
+    )
+
+
 # The groups an item is in: the ones it is a current member of, that are not retired.
 _ITS_GROUPS = (
     DeviceGroupMember.item_hid == Item.hid,
@@ -1719,6 +1731,10 @@ CATALOG_ENTRIES = Listing(
         **_columns(CatalogEntry, "reference", "vendor_hid", "successor_hid"),
         "vendor": Field("text", Vendor.name),
         **_columns(CatalogEntry, "text", "pid", "model_name", "description"),
+        # How a tool recognizes the model (P-337): any one of each list, and sorted by the
+        # least of them.
+        "pid_aliases": _of_list(CatalogEntry.pid_aliases),
+        "sys_object_ids": _of_list(CatalogEntry.sys_object_ids),
         **_columns(
             CatalogEntry, "choice", "kind", "type", "function", "review_status", "record_status"
         ),
@@ -1740,6 +1756,7 @@ VENDORS = Listing(
         **_columns(Vendor, "text", "name", "notes"),
         # The other spellings of the name: sorted by the least of them.
         "aliases": Field("text", ordered_by=dialect.least_of_list(Vendor.aliases)),
+        "enterprise_number": Field("integer", Vendor.enterprise_number),
         "review_status": Field("choice", Vendor.review_status),
     },
     joined=lambda query: query,
@@ -1835,6 +1852,8 @@ SITES = Listing(
         "operator_hid": Field("reference", Site.operator_hid),
         **_columns(Site, "text", "name", "code", "notes", *ADDRESS_FIELDS, *_SHIPPING),
         **_columns(Site, "number", "latitude", "longitude"),
+        # Its own time zone, blank where it has the application's (P-339).
+        "time_zone": Field("text", Site.time_zone),
         # Its own support weight, and the one in force: the default, raised (P-155).
         "support_weight": Field("number", Site.support_weight),
         "effective.support_weight": Field("number", weights.site_weight_column()),

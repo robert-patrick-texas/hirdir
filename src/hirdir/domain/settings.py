@@ -18,7 +18,7 @@ from decimal import Decimal, InvalidOperation
 from functools import cache
 from typing import Any
 from urllib.parse import urlsplit
-from zoneinfo import ZoneInfo
+from zoneinfo import available_timezones
 
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
@@ -135,19 +135,30 @@ def _currency() -> Check:
     return Check(expected, check)
 
 
+ZONE = "the name of a time zone, such as America/New_York or Europe/Berlin"
+# In the server's list of zones, and the names of none: whatever the server's own is set
+# to, and a server that was never given one.
+NOT_ZONES = ("localtime", "Factory")
+
+
+@cache
+def _zones() -> dict[str, str]:
+    """Return the time zones the server knows, by their names without case: read once,
+    since the list is read from the files of them all."""
+    return {records.key(name): name for name in available_timezones() if name not in NOT_ZONES}
+
+
+def checked_zone(name: Any, field: str) -> str:
+    """Return the name of a time zone as the server's list spells it, given without
+    regard to case, for the setting and for a site alike (P-351)."""
+    zone = _zones().get(records.key(name)) if isinstance(name, str) else None
+    if zone is None:
+        raise Invalid("the time zone is not acceptable", {field: ZONE})
+    return zone
+
+
 def _time_zone() -> Check:
-    expected = "the name of a time zone, such as America/New_York or Europe/Berlin"
-
-    def check(value: Any) -> str:
-        name = value.strip() if isinstance(value, str) else ""
-        try:
-            if not name or name.startswith(("/", ".")) or "\\" in name:
-                raise ValueError
-            return ZoneInfo(name).key
-        except ValueError, KeyError, OSError:
-            raise _refuse("time_zone", expected) from None
-
-    return Check(expected, check)
+    return Check(ZONE, lambda value: checked_zone(value, "value"))
 
 
 def _subset(key: str, allowed: Callable[[], tuple[str, ...]]) -> Check:

@@ -1772,6 +1772,8 @@ def _show_place(level: str) -> Any:
         record = client.call(target, "GET", f"/{LEVELS[level]}/{node['hid']}")
         in_force = client.call(target, "GET", f"/{LEVELS[level]}/{node['hid']}/effective")
         if format_ == "json":
+            # What the record answers in force itself, beside what its route for that does.
+            in_force = {**record.get("effective", {}), **in_force}
             typer.echo(json.dumps({**record, "effective": in_force}, indent=2))
             return
         lines: list[tuple[str, Any]] = [
@@ -1785,6 +1787,7 @@ def _show_place(level: str) -> Any:
             ("record_status", record["record_status"]),
         ]
         lines.append(("address", _address_shown(record)))
+        lines.append(("time_zone", _zone_shown(record)))
         lines.append(("support_weight", _weight_shown(record)))
         for role in in_force["contacts"]:
             where = _from(role)
@@ -1830,6 +1833,16 @@ def _address_shown(held: dict[str, Any], prefix: str = "") -> str | None:
         for name in ADDRESS
     ]
     return ", ".join(part for part in parts if part) or None
+
+
+def _zone_shown(record: dict[str, Any]) -> str | None:
+    """Return the time zone in force of a site or a location as a person reads it, with
+    where it is from (P-339). A region has none."""
+    found = record.get("effective", {}).get("time_zone")
+    if found is None:
+        return None
+    where = {"own": "", "site": " (from its site)", "setting": " (the setting time_zone)"}
+    return found["value"] + where[found["source"]]
 
 
 def _weight_shown(record: dict[str, Any]) -> str | None:

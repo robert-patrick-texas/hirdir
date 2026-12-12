@@ -137,12 +137,19 @@ class VendorRef(Model):
     name: str
 
 
+ENTERPRISE_NUMBER = (
+    "Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the "
+    "SNMP identifiers of its models begin with after `1.3.6.1.4.1.`."
+)
+
+
 class VendorOut(Model):
     """A manufacturer, a support provider, or both."""
 
     hid: str
     name: str
     aliases: list[str]
+    enterprise_number: int | None = Field(description=ENTERPRISE_NUMBER)
     notes: str | None
     review_status: str
     # The contacts of a carrier (P-149): defined below, with the contacts of circuits.
@@ -161,6 +168,7 @@ class VendorCreate(Model):
 
     name: Name = Field(min_length=1)
     aliases: list[Name] = Field(default=[], max_length=50)
+    enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
     notes: LongText | None = None
     review_status: str = Field(default="reviewed", max_length=12)
 
@@ -171,6 +179,7 @@ class VendorPatch(Model):
     row_version: int
     name: Name | None = None
     aliases: list[Name] | None = Field(default=None, max_length=50)
+    enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
     notes: LongText | None = None
     review_status: str | None = Field(default=None, max_length=12)
 
@@ -205,6 +214,19 @@ LINKS_DESCRIPTION = "Up to 20, in order, changed whole: an empty list has none."
 # --- catalog entries -----------------------------------------------------------------
 
 
+PID_ALIASES = (
+    "Other spellings of the PID that a device or a file gives. Each finds the model wherever "
+    "its PID does, after every PID, and is had by one model of the vendor alone. Changed "
+    "whole: an empty list has none."
+)
+SYS_OBJECT_IDS = (
+    "The SNMP object identifiers that a device of the model answers with, in dotted decimal "
+    "beneath `1.3.6.1.4.1.`, and beneath the enterprise number of its vendor where that has "
+    "one. Each is held by one model alone, so one that several models answer belongs on none "
+    "of them. Changed whole: an empty list has none."
+)
+
+
 class CatalogEffective(Model):
     """The values in force of the fields a catalog entry inherits."""
 
@@ -218,6 +240,8 @@ class CatalogEntryOut(Model):
     vendor_hid: str
     vendor: VendorRef
     pid: str
+    pid_aliases: list[str] = Field(description=PID_ALIASES)
+    sys_object_ids: list[str] = Field(description=SYS_OBJECT_IDS)
     model_name: str | None
     kind: str
     type: str | None
@@ -259,6 +283,8 @@ class CatalogEntryCreate(Model):
 
     vendor_hid: Hid
     pid: ShortText = Field(min_length=1)
+    pid_aliases: list[ShortText] = Field(default=[], max_length=100, description=PID_ALIASES)
+    sys_object_ids: list[ShortText] = Field(default=[], max_length=100, description=SYS_OBJECT_IDS)
     model_name: Name | None = None
     kind: str = Field(default="hardware", max_length=20)
     type: str | None = Field(default=None, max_length=40)
@@ -292,6 +318,12 @@ class CatalogEntryPatch(Model):
     row_version: int
     vendor_hid: Hid | None = None
     pid: ShortText | None = None
+    pid_aliases: list[ShortText] | None = Field(
+        default=None, max_length=100, description=PID_ALIASES
+    )
+    sys_object_ids: list[ShortText] | None = Field(
+        default=None, max_length=100, description=SYS_OBJECT_IDS
+    )
     model_name: Name | None = None
     kind: str | None = Field(default=None, max_length=20)
     type: str | None = Field(default=None, max_length=40)
@@ -382,6 +414,29 @@ PLACE_WEIGHT = (
 )
 
 
+# --- the time zone of a site (P-339) ---
+
+TIME_ZONE = (
+    "The name of a time zone from the list the server knows, such as America/Chicago, given "
+    "without regard to case and kept as the list spells it. Blank: the setting `time_zone`. "
+    "hirdir shows every time in the application's zone, whatever a site's is."
+)
+ZoneName = Annotated[str, Field(max_length=64)]
+
+
+class EffectiveTimeZone(Model):
+    """The time zone in force of a site or a location, and where it came from."""
+
+    value: str
+    source: Literal["own", "site", "setting"] = Field(
+        description="`own` for a site that has one, `site` for a location of such a site, "
+        "`setting` where it is the application's."
+    )
+
+
+# --- end of the time zone of a site ---
+
+
 class SiteEffective(Model):
     """What a site has in force of what it takes from the settings."""
 
@@ -389,6 +444,13 @@ class SiteEffective(Model):
         description="Its own, or else the setting `default_site_weight`, raised to "
         "`minimum_site_weight` where it is below it."
     )
+    time_zone: EffectiveTimeZone
+
+
+class LocationEffective(Model):
+    """What a location has in force of what its site and the settings say."""
+
+    time_zone: EffectiveTimeZone
 
 
 # --- end of the support weight of a place ---
@@ -535,6 +597,7 @@ class SiteOut(Model):
     latitude: Latitude | None
     longitude: Longitude | None
     map_url: str | None = Field(description=MAP_URL)
+    time_zone: str | None = Field(description=TIME_ZONE)
     support_weight: Weight | None = Field(description=PLACE_WEIGHT)
     effective: SiteEffective
     links: list[Link] = Field(description=LINKS_DESCRIPTION)
@@ -570,6 +633,7 @@ class SiteCreate(Model):
     operator_hid: Hid | None = None
     latitude: Latitude | None = None
     longitude: Longitude | None = None
+    time_zone: ZoneName | None = Field(default=None, description=TIME_ZONE)
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] = Field(default=[], max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
@@ -601,6 +665,7 @@ class SitePatch(Model):
     operator_hid: Hid | None = None
     latitude: Latitude | None = None
     longitude: Longitude | None = None
+    time_zone: ZoneName | None = Field(default=None, description=TIME_ZONE)
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
@@ -647,6 +712,7 @@ class LocationOut(Model):
     longitude: Longitude | None
     map_url: str | None = Field(description=MAP_URL)
     support_weight: Weight | None = Field(description=PLACE_WEIGHT)
+    effective: LocationEffective
     links: list[Link] = Field(description=LINKS_DESCRIPTION)
     notes: str | None
     record_status: RecordStatus
