@@ -7,10 +7,14 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.19](docs/releases/v0.9.19.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.20](docs/releases/v0.9.20.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.20, working with other tools.** One box on a device asks a monitoring tool to take
+  it, and what the tool sees comes back beside the record. A record links to its page in
+  each other system. One file holds what hirdir shares, for vakr and sunstone to read. A
+  circuit's path is kept as segments, each with its carrier, and the port it lands on.
 - **0.9.19, speed.** A 10,000-row import previews in 27 s and applies in 36 s, where each
   took about three minutes. A large preview runs in the background and the page shows
   how far it has got. Every filtered, sorted page of the item list answers within
@@ -28,12 +32,12 @@ when it must be replaced.
   belong to an interface.
 - **0.9.14, people.** A profile page for whoever signs in; retired user accounts; and a
   person's account, contact and operator retired together.
-- **0.9.13, daily work.** A new user made with its contact and operator in one step,
-  notes on a user, a colour picker, and every table exported from the Import page.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.13, daily work.** A new user made with its contact and operator in one step,
+  notes on a user, a colour picker, and every table exported from the Import page.
 - **0.9.10 to 0.9.12.** A health mark in the menu bar and a ceiling past which the server
   asks people to wait; imports and the long reports worked by a second process.
 - **0.9.5 to 0.9.9.** Three reviews of the web UI for daily work: search on every page,
@@ -54,7 +58,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.19.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.20.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -129,11 +133,10 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.19 is the latest release. Next is 0.9.20: the keys and fields that hirdir shares
-with vakr and sunstone ([Integrations](docs/integrations.md)). Then 1.0.0: an
-accessibility pass, complete user and operator documentation, backup and restore
-checked, and the timing run again on the release. The order of work is in the
-[build plan](docs/build-plan.md).
+0.9.20 is the latest release. How it fits with vakr and sunstone is in
+[Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
+and operator documentation, backup and restore checked, and the timing run again on the
+release. The order of work is in the [build plan](docs/build-plan.md).
 
 Every example in this repository is fictional.
 

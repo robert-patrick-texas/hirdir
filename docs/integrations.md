@@ -530,15 +530,15 @@ fixture.
 | The common keys: `hid` and `<name>_hid` | P-329; HIDs exist already | ADR-037 (1), proposed, before vakr's production install | SI-01, proposed, with SI-09 |
 | The shared format: hirdir's bundle, and the bundle for one tool | P-346, P-352, built in 0.9.20 | ADR-037 (4), proposed, after hirdir 0.9.20 | SI-09, proposed |
 | A shared site has a code; a person confirms each first match | P-346, built in 0.9.20; codes are unique already | ADR-037 (2) and (4), proposed | SI-01, proposed |
-| Shared fields under hirdir's names, operators on devices | P-329, 0.9.20 | ADR-037 (2), proposed | SI-02, SI-07, proposed |
-| The circuit block, and which way is down | P-330, P-340, P-347, 0.9.20 | ADR-037 (3), proposed | SI-03, proposed |
-| One rule for an interface's name | P-331, 0.9.20 | ADR-037 (6), proposed | SI-05, proposed |
-| Registrations follow the node through a replacement | P-332, 0.9.20 | none | none |
-| What a tool reports: files of device groups, the mode `update` | P-333, P-334, 0.9.20 | ADR-037 (4), proposed | none |
-| External systems that are general, linked or registered, and the box | P-341, 0.9.20 | ADR-037 (2) and (4), proposed | none |
-| The hardware a tool sees | P-336, 0.9.20 | ADR-038 (1), proposed, after vakr's parallel run | none |
-| How a model is recognized; one catalog | P-337, 0.9.20 | ADR-038 (2), proposed | SI-04, proposed |
-| A site's time zone | P-339, 0.9.20 | ADR-037 (2), proposed | SI-02, built in 0.14.0 |
+| Shared fields under hirdir's names, operators on devices | P-329, built in 0.9.20 | ADR-037 (2), proposed | SI-02, SI-07, proposed |
+| The circuit block, and which way is down | P-330, P-340, P-347, built in 0.9.20 | ADR-037 (3), proposed | SI-03, proposed |
+| One rule for an interface's name | P-331, built in 0.9.20 | ADR-037 (6), proposed | SI-05, proposed |
+| Registrations follow the node through a replacement | P-332, built in 0.9.20 | none | none |
+| What a tool reports: files of device groups, the mode `update` | P-333, P-334, built in 0.9.20 | ADR-037 (4), proposed | none |
+| External systems that are general, linked or registered, and the box | P-341, built in 0.9.20 | ADR-037 (2) and (4), proposed | none |
+| The hardware a tool sees | P-336, built in 0.9.20 | ADR-038 (1), proposed, after vakr's parallel run | none |
+| How a model is recognized; one catalog | P-337, built in 0.9.20 | ADR-038 (2), proposed | SI-04, proposed |
+| A site's time zone | P-339, built in 0.9.20 | ADR-037 (2), proposed | SI-02, built in 0.14.0 |
 | Stacks and clusters | held already, and in the bundle since 0.9.20. The members of a controller domain and of a custom group are not in the format yet | ADR-038 (3), proposed | SI-06, proposed |
 | Object sets by model and form | none | ADR-038 (4), proposed | none |
 | Access for each project's own account | held already | ADR-037 (5), API-003, proposed | SI-08, proposed |
