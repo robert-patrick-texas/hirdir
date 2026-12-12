@@ -3375,12 +3375,16 @@ SystemKind = Annotated[
 ]
 
 
+Integration = Literal["general", "linked", "registered"]
+
+
 class ExternalSystemOut(Model):
     """Another system that knows items or groups."""
 
     hid: str
     name: str
     kind: SystemKind
+    integration: Integration
     url: str | None
     notes: str | None
     record_status: RecordStatus
@@ -3399,6 +3403,7 @@ class ExternalSystemCreate(Model):
     kind: SystemKind | None = Field(
         default=None, description="Left out, other, where the list offers other."
     )
+    integration: Integration = "general"
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] = "active"
@@ -3410,6 +3415,7 @@ class ExternalSystemPatch(Model):
     row_version: int
     name: Name | None = None
     kind: SystemKind | None = None
+    integration: Integration | None = None
     url: Url | None = None
     notes: LongText | None = None
     record_status: Literal["draft", "active"] | None = None
@@ -3453,6 +3459,49 @@ class RegistrationPatch(Model):
     external_id: Name | None = None
     status: RegistrationStatus | None = None
     confirmed_at: datetime | None = None
+
+
+class GroupToRegister(Model):
+    """A device group of a request that registers several."""
+
+    hid: Hid
+
+
+class RegisterGroups(Model):
+    """Device groups to register with external systems, or to take from them, at once."""
+
+    groups: list[GroupToRegister] = Field(
+        min_length=1,
+        max_length=removal.MOST_AT_ONCE,
+        description="The groups a person ticked. One named twice counts once.",
+    )
+    register_with: list[Hid] = Field(
+        default=[], max_length=100, description="The systems whose box is ticked, by HID."
+    )
+    unregister_from: list[Hid] = Field(
+        default=[], max_length=100, description="The systems whose box is cleared, by HID."
+    )
+
+
+class RegisterRefused(RecordLabel):
+    """A device group that a system shows no box on."""
+
+    detail: str = Field(description="Why.")
+
+
+class GroupsRegistered(Model):
+    """What a request that registers several device groups did with each: nothing, where
+    one is refused or missing."""
+
+    changed: list[RecordLabel] = Field(
+        description="What this request registered or took from a system. Empty where one is "
+        "refused or missing."
+    )
+    already: list[RecordLabel] = Field(
+        description="What stood so before it. Empty where one is refused or missing."
+    )
+    refused: list[RegisterRefused]
+    missing: list[str] = Field(description="Each HID that names no device group.")
 
 
 # --- capacity ------------------------------------------------------------------------
@@ -5006,6 +5055,17 @@ class BulkUpdate(Model):
     )
     add_tags: list[ShortText] = Field(default=[], max_length=100)
     remove_tags: list[ShortText] = Field(default=[], max_length=100)
+    register_with: list[Hid] = Field(
+        default=[],
+        max_length=100,
+        description="The external systems to register each item with, by HID: their box is "
+        "ticked, and a row where one shows no box is rejected, with why (P-349).",
+    )
+    unregister_from: list[Hid] = Field(
+        default=[],
+        max_length=100,
+        description="The external systems whose box is cleared, by HID.",
+    )
 
 
 # --- what an operator is on (P-177) ---------------------------------------------------

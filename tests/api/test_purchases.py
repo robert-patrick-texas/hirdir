@@ -443,7 +443,12 @@ def test_a_line_corrected_after_items_arrived_says_what_becomes_of_them(
 def test_a_registration_is_of_one_record_with_one_system_once(make: Maker, entry: dict) -> None:
     watch = make.post(
         "/external-systems",
-        {"name": "NetWatch", "kind": "monitoring", "url": "https://netwatch.example.net"},
+        {
+            "name": "NetWatch",
+            "kind": "monitoring",
+            "integration": "registered",
+            "url": "https://netwatch.example.net",
+        },
     )
     assert (watch["kind"], watch["registrations"]) == ("monitoring", 0)
     assert "name" in errors(make.post("/external-systems", {"name": "netwatch"}, 409))

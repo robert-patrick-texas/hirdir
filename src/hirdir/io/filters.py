@@ -76,6 +76,11 @@ class Field:
     which `ordered_by` then says, and a field of several with no `ordered_by` cannot be
     sorted by.
 
+    Another such field may say more of the same one: the status of the registration whose
+    system a field names. It names that field in `about`, and has the same `among`: a
+    condition on each in one AND is met by one registration (P-350). `counts` is what one
+    of them must meet besides where nothing more is said of it.
+
     A field with `ordered_by` and neither `expression` nor `test` is one to sort by
     and not to filter by: a count or a name that is worked out for the order alone.
     """
@@ -91,6 +96,8 @@ class Field:
     within: Callable[[Any, str], ColumnElement[bool]] | None = None
     # What `within` takes, where it is not a place.
     within_takes: str = "the HID or the path of a region, site or location"
+    about: str | None = None
+    counts: ColumnElement[bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -416,10 +423,10 @@ def _equal(field: Field, value: Any) -> ColumnElement[bool]:
     return field.expression == literal(value, type_=field.expression.type)
 
 
-def _condition(
-    condition: Condition, fields: Mapping[str, Field], zone: str, db: Any
-) -> ColumnElement[bool]:
-    name, op, value = condition.field, condition.op, condition.value
+def _field_of(condition: Condition, fields: Mapping[str, Field]) -> Field:
+    """Return the field a condition tests, refusing one the list does not have and an
+    operator the field does not take."""
+    name, op = condition.field, condition.op
     field = fields.get(name)
     if field is None or not _filtered_by(field):
         known = (key for key, one in fields.items() if _filtered_by(one))
@@ -428,6 +435,14 @@ def _condition(
         raise refuse(f"{op} is not an operator; the operators are {', '.join(OPERATORS)}")
     if op not in KINDS[field.kind]:
         raise refuse(f"{name} does not take {op}; it takes {', '.join(KINDS[field.kind])}")
+    return field
+
+
+def _condition(
+    condition: Condition, fields: Mapping[str, Field], zone: str, db: Any
+) -> ColumnElement[bool]:
+    name, op, value = condition.field, condition.op, condition.value
+    field = _field_of(condition, fields)
 
     if field.kind == "tags":
         if field.test is None:
@@ -454,11 +469,58 @@ def _condition(
     # A field the record may have several of: one of them meets the condition. The two
     # that ask for none are turned round, so that `ne` also finds a record with none.
     if op == "empty":
-        some = field.among(field.expression.is_not(None))
+        some = _one_meets([Condition(name, "empty", False)], fields, zone)
         return ~some if _truth(value, f"{name} empty") else some
     if op == "ne":
-        return ~field.among(_test(field, name, "eq", value, zone))
-    return field.among(_test(field, name, op, value, zone))
+        return ~_one_meets([Condition(name, "eq", value)], fields, zone)
+    return _one_meets([condition], fields, zone)
+
+
+def _one_meets(
+    conditions: Sequence[Condition], fields: Mapping[str, Field], zone: str
+) -> ColumnElement[bool]:
+    """Return the condition that one of the several a record has meets a condition on a
+    field, and each condition given with it that is about the same one."""
+    first = fields[conditions[0].field]
+    assert first.among is not None  # noqa: S101 - only a field of several is asked so
+    tests = [_test(fields[one.field], one.field, one.op, one.value, zone) for one in conditions]
+    if len(conditions) == 1 and first.counts is not None:
+        tests.append(first.counts)
+    return first.among(and_(*tests))
+
+
+def _joined(parts: Sequence[Node]) -> list[Node]:
+    """Return the parts of an AND, with those of each AND within it as its own."""
+    found: list[Node] = []
+    for part in parts:
+        if isinstance(part, Branch) and part.joined_by == "and":
+            found += _joined(part.parts)
+        else:
+            found.append(part)
+    return found
+
+
+def _all_of(
+    parts: Sequence[Node], fields: Mapping[str, Field], zone: str, db: Any
+) -> list[ColumnElement[bool]]:
+    """Return the condition of each part of an AND, those about one of the several a
+    record has as one condition (P-350): `registration.status` with each condition on
+    `registration.system`. One that asks for none, `empty`, asks it of all of them, and so
+    do conditions that are each `ne`, which by itself finds a record with none."""
+    asking = [
+        part
+        for part in parts
+        if isinstance(part, Condition)
+        and not (part.op == "empty" and _truth(part.value, f"{part.field} empty"))
+    ]
+    met: list[Node] = []
+    found: list[ColumnElement[bool]] = []
+    for part in asking:
+        its = [one for one in asking if _field_of(one, fields).about == part.field]
+        if its and any(one.op != "ne" for one in (part, *its)):
+            found.append(_one_meets([part, *its], fields, zone))
+            met += [part, *its]
+    return found + [to_sql(part, fields, zone, db) for part in parts if part not in met]
 
 
 def _test(field: Field, name: str, op: str, value: Any, zone: str) -> ColumnElement[bool]:
@@ -521,10 +583,9 @@ def to_sql(
         return true()
     if isinstance(node, Condition):
         return _condition(node, fields, zone, db)
-    parts = [to_sql(part, fields, zone, db) for part in node.parts]
-    if node.joined_by == "and":
-        return and_(true(), *parts)
-    return or_(false(), *parts)
+    if node.joined_by == "or":
+        return or_(false(), *(to_sql(part, fields, zone, db) for part in node.parts))
+    return and_(true(), *_all_of(_joined(node.parts), fields, zone, db))
 
 
 @dataclass(frozen=True)

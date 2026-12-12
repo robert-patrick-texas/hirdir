@@ -83,6 +83,8 @@ def bulk_update(
         set_=body.set,
         add_tags=body.add_tags,
         remove_tags=body.remove_tags,
+        register_with=body.register_with,
+        unregister_from=body.unregister_from,
         in_background=True,
     )
     return files.previewed(request, background_tasks, response, db, job)

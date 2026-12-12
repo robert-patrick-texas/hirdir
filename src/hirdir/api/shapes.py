@@ -2201,6 +2201,19 @@ def registrations_out(db: Session, found: list[Registration]) -> list[shapes.Reg
     ]
 
 
+def registered_out(done: systems.Registering) -> shapes.GroupsRegistered:
+    """Return what a request that registers several device groups did with each."""
+    return shapes.GroupsRegistered(
+        changed=_labelled(done.changed),
+        already=_labelled(done.already),
+        refused=[
+            shapes.RegisterRefused(hid=hid, label=label, detail=detail)
+            for hid, label, detail in done.refused
+        ],
+        missing=done.missing,
+    )
+
+
 # --- capacity ------------------------------------------------------------------------
 
 

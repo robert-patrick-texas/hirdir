@@ -1312,7 +1312,7 @@ taken back by lowering its quantity to what was received.
 | `external_systems.kind` | choice | a value of the `system_kind` list: `monitoring`, `config_backup`, `access_control`, `sdn_controller`, `cloud_service`, `dns`, `discovery` or `other` unless a site changes it. Left out, `other` while it is an active value of the list, and otherwise refused (P-170) |
 | `external_systems.url`, `notes` | text | |
 | `external_systems.record_status` | choice | see Conventions |
-| `registrations.system_hid` | reference | not changed afterwards |
+| `registrations.system_hid` | reference | a system whose `integration` is `registered` (P-349), and not changed afterwards |
 | `registrations.item_hid` or `registrations.group_hid` | reference | exactly one, and not changed afterwards |
 | `registrations.external_id` | text | the other system's key for it |
 | `registrations.status` | choice | `registered`, `pending`, `removed`, `not_reported`. Left out, `registered`. `not_reported` is given by an import that is everything its system reports, to what it does not name (P-248) |
@@ -1320,9 +1320,36 @@ taken back by lowering its quantity to what was received.
 
 An item or a group is registered with one system once. A registration that ends is
 given the status `removed` and stays on record; when it begins again it is the same
-record, registered once more. One that was a mistake is removed outright by `DELETE`,
-with an audit event that holds what it was. A retired system takes no new
-registration, and none that begins again.
+record, registered once more. It is then not confirmed, its `confirmed_at` blank, and
+keeps its `external_id` unless another registration with the system that has not ended has
+that by now, which leaves it blank. One that was a mistake is removed outright by
+`DELETE`, with an audit event that holds what it was. A retired system takes no new
+registration, and none that begins again, and so does one that is `general` or `linked`:
+the request, the row of a file, and a file that gives `external_id` or `complete` for the
+system it was read from, are refused, saying to set `integration` to `registered` first.
+A file takes a row that gives the status `removed` whatever the system is now, so that an
+export of an inventory loads back.
+
+**The box** (P-341, P-349). The page of an item and of a device group shows a box for each
+system that is `registered` and not retired. A person ticks it to ask the system to take
+the record: the registration is `pending` until the system confirms it. Cleared, the
+registration is `removed`. The box shows only where ticking it does something, and
+where it does not the page says why:
+
+| Record | A system that identifies the node | A system that identifies the hardware |
+|---|---|---|
+| a minor item | no box: the system takes the item it is installed in | a box |
+| a current member of a stack, or of a cluster that is managed as one | no box: the stack or the cluster is what the system takes, and the page links to it | a box |
+| any other item | a box | a box |
+| a stack, and a cluster that is managed as one, or as its members and itself | a box | a box |
+| any other device group, and a cluster whose members are managed each by itself | no box: its members are registered | no box |
+| a retired item or group | no box | no box |
+
+A person registers a record only where the box shows, on its page, by the API and in a
+bulk edit. A registration that is there already is listed, changed and ended wherever it
+is: a switch that joins a stack there is keeps its registration until a person clears it.
+A file of registrations and what a tool reports are not held to the box, so that an export
+of an inventory loads back.
 
 **What a tool reports** (P-248). An import of items may name `system`, the external
 system its file was read from; its rows then have `external_id`, that system's
@@ -1367,7 +1394,10 @@ member for a device no tool knows, the record of an item also lists, in
 member of is registered with, each with the group. `registration.system` on the list
 of items finds an item by the name of a system that knows it, by a registration of
 its own or of such a group, and on the list of device groups a group by its own; a
-registration that is `removed` does not count. How many records are registered with
+registration that is `removed` does not count, unless the filter names a status too.
+`registration.status` finds them by the status, and with `registration.system` by that
+of one registration (P-350): "pending with NetWatch" is no item that is pending with
+another system. How many records are registered with
 a system, `registrations`, leaves out drafts and retired records, as every count
 does.
 

@@ -966,14 +966,21 @@ _ONE_DEVICE = (
 
 
 def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
-    """Return the field that finds a record by an external system that knows it, a
-    registration that is removed not counting, sorted by the first name."""
-    its = (held, Registration.status != systems.REMOVED)
+    """Return the fields that find a record by an external system that knows it, and by
+    the status of a registration. A registration that is removed counts only where a
+    status is named (P-350). The system is sorted by the first name."""
+    standing = Registration.status != systems.REMOVED
+    one_of = _one_of(
+        select(Registration.hid).join(
+            ExternalSystem, ExternalSystem.hid == Registration.system_hid
+        ),
+        held,
+    )
     first = (
         select(func.min(ExternalSystem.name_key))
         .select_from(Registration)
         .join(ExternalSystem, ExternalSystem.hid == Registration.system_hid)
-        .where(*its)
+        .where(held, standing)
         .correlate(model)
         .scalar_subquery()
     )
@@ -981,14 +988,13 @@ def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
         "registration.system": Field(
             "text",
             ExternalSystem.name,
-            among=_one_of(
-                select(Registration.hid).join(
-                    ExternalSystem, ExternalSystem.hid == Registration.system_hid
-                ),
-                *its,
-            ),
+            among=one_of,
             ordered_by=first,
-        )
+            counts=standing,
+        ),
+        "registration.status": Field(
+            "choice", Registration.status, among=one_of, about="registration.system"
+        ),
     }
 
 
