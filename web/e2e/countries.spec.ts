@@ -234,12 +234,19 @@ test("an address in a country with no states takes its state as text, and a stat
   const state = form.getByLabel("State or province", { exact: true });
   await expect(state).toHaveJSProperty("tagName", "INPUT");
   await state.fill(typed);
+  // 0.9.20: the site's time zone, given as it is made (P-339).
+  await form.getByLabel("Time zone").fill("America/Halifax");
   const sent = page.waitForRequest(
     (request) => request.method() === "POST" && request.url().endsWith("/api/v1/sites"),
   );
   await form.getByRole("button", { name: "Create site" }).click();
   const body = (await sent).postDataJSON() as Record<string, unknown>;
-  expect(body).toMatchObject({ country: code, state: typed, city: "Exampleton" });
+  expect(body).toMatchObject({
+    country: code,
+    state: typed,
+    city: "Exampleton",
+    time_zone: "America/Halifax",
+  });
   // The shipping address was left blank: its country, shown as the United States, is not
   // sent, and the site inherits what is above it.
   expect(body).not.toHaveProperty("ship_country");
@@ -247,6 +254,7 @@ test("an address in a country with no states takes its state as text, and a stat
   pages.set(depot, `.${new URL(page.url()).pathname.replace(/^.*(?=\/geography\/)/, "")}`);
   const facts = page.getByTestId("place-facts");
   await expect(facts).toContainText(`1 Example Way, Exampleton, ${typed}, ${land}`);
+  await expect(page.getByTestId("place-time-zone")).toHaveText("America/Halifax");
   const hid = (await page.getByTestId("place").getAttribute("data-hid")) ?? "";
 
   // A state is added to the country: the one typed is none of its states now.
@@ -316,6 +324,7 @@ test("an address in a country with no states takes its state as text, and a stat
   expect(kept).toMatchObject({ notes: `Dock B ${id}` });
   expect(kept).not.toHaveProperty("state");
   expect(kept).not.toHaveProperty("country");
+  expect(kept).not.toHaveProperty("time_zone");
   await expect(page.getByText("The site was saved.")).toBeVisible();
   await expect(chosen(held)).toHaveText(`${typed} (not in the list)`);
   await held.selectOption({ label: northern });

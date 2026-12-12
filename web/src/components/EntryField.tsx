@@ -1,8 +1,9 @@
 // 0.9.6: a catalog entry is chosen by searching for it (P-200), in New item, in an item's
 // details, as the successor of an entry and in a bulk edit. An inventory may hold hundreds
 // of models: what is typed is sent to the server as a filter of the catalog, each word
-// looked for in the PID, the model name and the vendor's name, and the first few that
-// match are offered, those with the most items first, each with its vendor beside its PID.
+// looked for in the PID, the other spellings of it, the model name and the vendor's name,
+// and the first few that match are offered, those with the most items first, each with its
+// vendor beside its PID.
 
 import { useContext } from "react";
 import { api } from "../api";
@@ -71,7 +72,7 @@ export function EntryField(props: PickFieldProps & { exclude?: readonly string[]
       {...field}
       known={known}
       noun={["catalog entry", "catalog entries"]}
-      how="To choose one, type words of its PID, of its model name or of its vendor's name. Those with the most items come first."
+      how="To choose one, type words of its PID or of another spelling of it, of its model name or of its vendor's name. Those with the most items come first."
       find={(typed, signal) => findEntries(typed, signal, exclude)}
       {...(offers && !props.disabled
         ? {

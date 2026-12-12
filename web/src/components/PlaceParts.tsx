@@ -529,6 +529,9 @@ function PlaceFacts(props: { place: Place; choices: readonly Choice[] | undefine
               ""
             )}
           </Fact>
+          <Fact label="Time zone">
+            <ZoneInForce place={place} to={to} />
+          </Fact>
         </>
       )}
       <Fact label="Holds">
@@ -568,6 +571,31 @@ function PlaceFacts(props: { place: Place; choices: readonly Choice[] | undefine
         <span className="mono">{place.hid}</span>
       </Fact>
     </dl>
+  );
+}
+
+/**
+ * 0.9.20: the time zone in force of a site or a location, as the server answers it
+ * (P-339): the site's own; a location's, its site's; or the application's. What comes from
+ * elsewhere is in the lighter style of an inherited value, and says from where.
+ */
+function ZoneInForce({ place, to }: { place: Site | Location; to: To }) {
+  const zone = place.effective.time_zone;
+  return (
+    <span
+      data-testid="place-time-zone"
+      data-source={zone.source}
+      className={zone.source === "own" ? undefined : "inherited"}
+    >
+      {zone.value}
+      {zone.source === "setting" && <span className="muted"> · the application&apos;s</span>}
+      {zone.source === "site" && isLocation(place) && (
+        <span className="muted">
+          {" "}
+          · that of its site, <Link to={to("site", place.site.hid)}>{place.site.name}</Link>
+        </span>
+      )}
+    </span>
   );
 }
 

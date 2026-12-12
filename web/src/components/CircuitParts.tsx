@@ -1,10 +1,10 @@
 // The parts of a circuit's page (P-145 to P-150): what it is, its two sides, where its
-// cost counts, its carriers with the IDs they give it, its cost lines with the totals, the
-// devices it connects and its groups. Each part is changed by its own route, and each
+// cost counts, the segments of its path, its cost lines with the totals, the devices it
+// connects and its groups. Each part is changed by its own route, and each
 // change says what it did; a value the server refuses is shown under its field, with
 // the server's reason.
 
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import {
@@ -29,10 +29,13 @@ import {
   type PendingDevice,
   rateText,
   readMoney,
+  type Segment,
   SIDE_DATES,
   SIDES,
   type Side,
   type SideDate,
+  segmentName,
+  segmentSpecs,
   sideLabel,
   sideOf,
   switchServiceText,
@@ -41,10 +44,10 @@ import {
 } from "../lib/circuits";
 import { effectiveText } from "../lib/effective";
 import { itemName, today } from "../lib/format";
-import { useAction } from "../lib/hooks";
-import { useVendorOptions } from "../lib/lists";
-import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
-import { canonicalDecimal } from "../lib/patch";
+import { type Loaded, useAction } from "../lib/hooks";
+import { useVendorOptions, withCurrent } from "../lib/lists";
+import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
+import { canonicalDecimal, type FieldSpec } from "../lib/patch";
 import { placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
 import { dateValue, decimalValue } from "../lib/sort";
@@ -53,12 +56,13 @@ import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { Problem } from "./Problem";
+import { CreateForm, EditForm } from "./RecordForm";
+import { FormRow, useOpeners } from "./RowForm";
 import { findGroups, SearchPicker } from "./SearchPicker";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
 
 type Choice = Schemas["ChoiceOut"];
-type Carrier = Schemas["CircuitCarrierOut"];
 type CostLine = Schemas["CircuitCostOut"];
 type Device = Schemas["CircuitDeviceOut"];
 
@@ -85,12 +89,6 @@ function Fact({
 
 function yes(value: boolean): string {
   return value ? "Yes" : "No";
-}
-
-/** What a whole number typed into a form is, or null for none or one that is no number. */
-function whole(typed: string): number | null {
-  const text = typed.trim();
-  return /^\d{1,4}$/.test(text) ? Number.parseInt(text, 10) : null;
 }
 
 // --- what it is -----------------------------------------------------------------------
@@ -138,6 +136,7 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
                 >
                   {rateText(circuit.effective.up_mbps)}
                 </span>
+                . Down is toward the A side, up away from it.
               </span>
             </>
           )}
@@ -147,6 +146,14 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
           {yes(circuit.in_service)}
         </Fact>
         <Fact label="Carries production">{yes(circuit.production)}</Fact>
+        <Fact label="Primary carrier" testId="primary-carrier">
+          {circuit.carrier && (
+            <Link to={vendorPath(circuit.carrier.hid)}>{circuit.carrier.name}</Link>
+          )}
+        </Fact>
+        <Fact label="Carrier circuit ID" testId="carrier-circuit-id">
+          {circuit.carrier_circuit_id && <span className="mono">{circuit.carrier_circuit_id}</span>}
+        </Fact>
         <Fact label="Billing account">{circuit.billing_account}</Fact>
         <Fact label="Billing contract">{circuit.billing_contract}</Fact>
         <Fact label="Owner" testId="owner">
@@ -394,96 +401,89 @@ export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
   );
 }
 
-// --- its carriers ---------------------------------------------------------------------
+// --- its segments ---------------------------------------------------------------------
 
-/** One row of the table of carriers: the primary one, or another in its part. */
-interface CarrierRow {
-  key: string;
-  vendorHid: string;
-  vendor: string;
-  role: string;
-  circuitId: string | null;
-  priority: number | null;
-  notes: string | null;
-  link: Carrier | null;
-}
+type SegmentsProps = ChangeProps & {
+  choices: readonly Choice[] | undefined;
+  /** The circuit as the page reads it: the focus goes back once it has been read again. */
+  read: Loaded<Circuit>;
+};
+
+// What the button that adds a segment is known by, among those that open a form; and the
+// heading of a part, which takes the focus once a row of it is gone.
+const ADD = "add";
+const HEADING = "heading";
 
 /**
- * The carriers of a circuit: the primary carrier, with the ID it gives the circuit,
- * changed under Details, and the others, each a vendor in its part with its own ID,
- * added, changed and removed here (P-148).
+ * The segments of a circuit's path (P-347), each with its carrier, its role, its side and
+ * its ID, added, changed and removed here. The form of one opens beneath its row (P-171).
+ * The primary carrier is the circuit's own, among its facts.
  */
-export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[] | undefined }) {
-  const { circuit, choices, mayEdit, onChanged } = props;
+export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: SegmentsProps) {
   const removing = useAction();
-  const [editing, setEditing] = useState<string | null>(null);
-  const others = circuit.carriers ?? [];
-  const rows: CarrierRow[] = [
-    ...(circuit.carrier
-      ? [
-          {
-            key: "primary",
-            vendorHid: circuit.carrier.hid,
-            vendor: circuit.carrier.name,
-            role: "Primary carrier",
-            circuitId: circuit.carrier_circuit_id,
-            priority: null,
-            notes: null,
-            link: null,
-          },
-        ]
-      : []),
-    ...others.map((link) => ({
-      key: link.hid,
-      vendorHid: link.vendor_hid,
-      vendor: link.vendor,
-      role: choiceLabel(choices, CARRIER_ROLE_LIST, link.role),
-      circuitId: link.carrier_circuit_id,
-      priority: link.priority,
-      notes: link.notes,
-      link,
-    })),
-  ];
-  const sorting = useSorting(rows, {
-    vendor: (row) => row.vendor,
-    role: (row) => row.role,
-    circuitId: (row) => row.circuitId,
-    priority: (row) => row.priority,
-    notes: (row) => row.notes,
+  const [open, setOpen] = useState<string | null>(null);
+  const openers = useOpeners(read, removing.busy);
+  const segments = circuit.carriers ?? [];
+  const sorting = useSorting(segments, {
+    vendor: (segment) => segment.vendor,
+    role: (segment) => choiceLabel(choices, CARRIER_ROLE_LIST, segment.role),
+    side: (segment) => segment.side,
+    circuitId: (segment) => segment.carrier_circuit_id,
+    priority: (segment) => segment.priority,
+    notes: (segment) => segment.notes,
   });
-  const chosen = others.find((link) => link.hid === editing) ?? null;
 
-  async function remove(link: Carrier) {
+  function show(key: string) {
+    openers.forget();
+    setOpen(key);
+  }
+
+  function close(key: string, reading = false) {
+    setOpen(null);
+    openers.closed(key, reading);
+  }
+
+  async function remove(segment: Segment) {
     const result = await removing.run(() =>
       api.request("delete", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
-        path: { hid: circuit.hid, link_hid: link.hid },
+        path: { hid: circuit.hid, link_hid: segment.hid },
       }),
     );
-    if (result.ok) onChanged(`${link.vendor} is no longer a carrier of ${circuit.name}.`);
+    if (!result.ok) return;
+    openers.closed(HEADING, true);
+    onChanged(`The segment ${segmentName(segment, choices)} was removed.`);
   }
 
   return (
-    <section aria-labelledby="carriers" data-testid="carriers">
-      <h2 id="carriers">Carriers</h2>
+    <section aria-labelledby="segments" data-testid="segments">
+      <h2 id="segments" ref={openers.opener(HEADING)} tabIndex={-1}>
+        Segments
+      </h2>
       <p className="hint">
-        The primary carrier, or the other party that provides the circuit, and the ID it gives it
-        are changed under Details. The others, a local exchange carrier or the provider of a
-        cross-connect, are named here, each in its part and with the ID it gives the circuit.
+        The parts of its path from the A side to the Z side, each with its carrier and the ID that
+        carrier gives it: a last mile, a transit provider&apos;s part, a cross-connect. Record those
+        worth recording.
       </p>
       <Problem error={removing.error} />
-      {rows.length === 0 ? (
-        <p className="muted">No carrier is named.</p>
+      {segments.length === 0 ? (
+        <p className="muted" data-testid="no-segment">
+          No segment is recorded
+          {circuit.carrier && `: ${circuit.carrier.name} carries it from end to end`}.
+        </p>
       ) : (
         <div className="scroll">
           <table>
-            <caption className="visually-hidden">The carriers of {circuit.name}</caption>
+            <caption className="visually-hidden">The segments of {circuit.name}</caption>
             <thead>
               <tr>
                 <SortTh sort={sorting} column="vendor">
                   Carrier
                 </SortTh>
                 <SortTh sort={sorting} column="role">
-                  Part
+                  Role
+                </SortTh>
+                <SortTh sort={sorting} column="side">
+                  Side
                 </SortTh>
                 <SortTh sort={sorting} column="circuitId">
                   Carrier circuit ID
@@ -498,231 +498,160 @@ export function CircuitCarriers(props: ChangeProps & { choices: readonly Choice[
               </tr>
             </thead>
             <tbody>
-              {sorting.rows.map((row) => (
-                <tr key={row.key} data-carrier={row.vendor} data-primary={row.link === null}>
-                  <th scope="row">
-                    <Link to={vendorPath(row.vendorHid)}>{row.vendor}</Link>
-                  </th>
-                  <td data-testid="carrier-role">{row.role}</td>
-                  <td className="mono" data-testid="carrier-number">
-                    {row.circuitId || <Dash />}
-                  </td>
-                  <td className="number">{row.priority ?? <Dash />}</td>
-                  <td>{row.notes || <Dash />}</td>
-                  {mayEdit && (
-                    <td className="row-actions">
-                      {row.link === null ? (
-                        <span className="muted">Changed under Details</span>
-                      ) : (
-                        <>
+              {sorting.rows.map((segment) => {
+                const name = segmentName(segment, choices);
+                return (
+                  <Fragment key={segment.hid}>
+                    <tr data-segment={name}>
+                      <th scope="row">
+                        <Link to={vendorPath(segment.vendor_hid)}>{segment.vendor}</Link>
+                      </th>
+                      <td>{choiceLabel(choices, CARRIER_ROLE_LIST, segment.role)}</td>
+                      <td>{segment.side ? sideLabel(segment.side) : <Dash />}</td>
+                      <td className="mono">{segment.carrier_circuit_id || <Dash />}</td>
+                      <td className="number">{segment.priority}</td>
+                      <td>{segment.notes || <Dash />}</td>
+                      {mayEdit && (
+                        <td className="row-actions">
                           <button
                             type="button"
-                            onClick={() => setEditing(row.key)}
+                            ref={openers.opener(segment.hid)}
+                            onClick={() => show(segment.hid)}
                             disabled={removing.busy}
+                            aria-label={`Change the segment ${name}`}
+                            aria-expanded={open === segment.hid}
                           >
                             Change
                           </button>
                           <ConfirmButton
                             label="Remove"
-                            title={`Remove ${row.vendor} as a carrier of ${circuit.name}?`}
-                            confirmLabel="Remove the carrier"
-                            onConfirm={() => row.link && remove(row.link)}
+                            hiddenLabel={`the segment ${name}`}
+                            title={`Remove the segment ${name}?`}
+                            confirmLabel="Remove the segment"
+                            onConfirm={() => remove(segment)}
                             disabled={removing.busy}
                           >
                             <p>
-                              For a carrier that was named by mistake. The vendor itself stays, and
-                              the removal is in the audit trail with what it was. A carrier that a
-                              cost line names is not removed while it does.
+                              For a segment recorded by mistake. The vendor itself stays, and the
+                              removal is in the audit trail with what it was. Where a cost line
+                              names a carrier that only this segment has, give the line another
+                              carrier first.
                             </p>
                           </ConfirmButton>
-                        </>
+                        </td>
                       )}
-                    </td>
-                  )}
-                </tr>
-              ))}
+                    </tr>
+                    {mayEdit && open === segment.hid && (
+                      <FormRow of={segment.hid} columns={7}>
+                        <ChangeSegment
+                          circuit={circuit}
+                          choices={choices}
+                          segment={segment}
+                          onSaved={() => {
+                            close(segment.hid, true);
+                            onChanged("The segment was saved.");
+                          }}
+                          onClose={() => close(segment.hid)}
+                          onReload={read.reload}
+                        />
+                      </FormRow>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
-      {mayEdit && chosen && (
-        <CarrierForm
-          key={`${chosen.hid} ${chosen.row_version}`}
+      {mayEdit && open !== ADD && (
+        <p className="actions">
+          <button type="button" ref={openers.opener(ADD)} onClick={() => show(ADD)}>
+            Add a segment
+          </button>
+        </p>
+      )}
+      {mayEdit && open === ADD && (
+        <AddSegment
           circuit={circuit}
           choices={choices}
-          link={chosen}
-          onDone={(text) => {
-            setEditing(null);
-            onChanged(text);
+          onAdded={(segment) => {
+            close(ADD, true);
+            onChanged(`The segment ${segmentName(segment, choices)} was added.`);
           }}
-          onCancel={() => setEditing(null)}
+          onCancel={() => close(ADD)}
         />
-      )}
-      {mayEdit && !chosen && (
-        <CarrierForm circuit={circuit} choices={choices} link={null} onDone={onChanged} />
       )}
     </section>
   );
 }
 
-interface CarrierFormProps {
+interface SegmentProps {
   circuit: Circuit;
   choices: readonly Choice[] | undefined;
-  /** The carrier to change, or null to name another. */
-  link: Carrier | null;
-  onDone: (text: string) => void;
-  onCancel?: () => void;
 }
 
-/** Name another carrier of a circuit, or change one: its vendor, part, ID, priority, notes. */
-function CarrierForm({ circuit, choices, link, onDone, onCancel }: CarrierFormProps) {
+/**
+ * Add a segment to a circuit. Its carrier is the circuit's primary one unless another is
+ * chosen. A twin that no ID tells apart is refused by the server, under Carrier circuit ID.
+ */
+function AddSegment({
+  circuit,
+  choices,
+  onAdded,
+  onCancel,
+}: SegmentProps & { onAdded: (segment: Segment) => void; onCancel: () => void }) {
   const vendors = useVendorOptions();
-  const [vendor, setVendor] = useState(link?.vendor_hid ?? "");
-  const [role, setRole] = useState(link?.role ?? "");
-  const [circuitId, setCircuitId] = useState(link?.carrier_circuit_id ?? "");
-  const [priority, setPriority] = useState(link ? String(link.priority) : "");
-  const [notes, setNotes] = useState(link?.notes ?? "");
-  const action = useAction();
-  const known = ["vendor_hid", "role", "carrier_circuit_id", "priority", "notes"];
-  const refused = fieldErrors(action.error, known).shown;
-  const order = whole(priority);
-  const badPriority = priority.trim() !== "" && order === null;
-  const ready = vendor !== "" && role !== "" && !badPriority;
-  // A vendor is named once on a circuit: those named already are not offered.
-  const named = new Set([
-    ...(circuit.carrier_hid ? [circuit.carrier_hid] : []),
-    ...(circuit.carriers ?? []).map((one) => one.vendor_hid),
-  ]);
-  const offered = (vendors.data ?? []).filter(
-    (option) => option.value === link?.vendor_hid || !named.has(option.value),
-  );
-  const heading = link ? `Change ${link.vendor}` : "Name another carrier";
-  const id = link ? `carrier-form-${link.hid}` : "carrier-form";
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!ready) return;
-    const text = (value: string) => (value.trim() === "" ? null : value.trim());
-    if (link === null) {
-      const body: Schemas["CircuitCarrierAdd"] = {
-        vendor_hid: vendor,
-        role,
-        carrier_circuit_id: text(circuitId),
-        notes: text(notes),
-        ...(order === null ? {} : { priority: order }),
-      };
-      const result = await action.run(() =>
-        api.request("post", "/api/v1/circuits/{hid}/carriers", {
-          path: { hid: circuit.hid },
-          body,
-        }),
-      );
-      if (!result.ok) return;
-      onDone(`${result.value.vendor} is now a carrier of ${circuit.name}.`);
-      setVendor("");
-      setCircuitId("");
-      setPriority("");
-      setNotes("");
-      return;
-    }
-    const body: Schemas["CircuitCarrierPatch"] = { row_version: link.row_version };
-    if (vendor !== link.vendor_hid) body.vendor_hid = vendor;
-    if (role !== link.role) body.role = role;
-    if (text(circuitId) !== link.carrier_circuit_id) body.carrier_circuit_id = text(circuitId);
-    if (text(notes) !== link.notes) body.notes = text(notes);
-    if (order !== null && order !== link.priority) body.priority = order;
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
-        path: { hid: circuit.hid, link_hid: link.hid },
-        body,
-      }),
-    );
-    if (result.ok) onDone(`${result.value.vendor} was saved as a carrier of ${circuit.name}.`);
-  }
-
   return (
-    <section aria-labelledby={id} className="panel">
-      <h3 id={id}>{heading}</h3>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={vendors.error ?? action.error} shown={known} />
-        <div className="fields">
-          <SelectField
-            label="Carrier"
-            name="vendor_hid"
-            value={vendor}
-            onChange={setVendor}
-            required
-            disabled={action.busy}
-            error={refused.vendor_hid}
-            hint="A vendor, from the one list of vendors. A vendor is named once on a circuit."
-          >
-            <option value="">Choose a vendor</option>
-            {offered.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            label="Part"
-            name="role"
-            value={role}
-            onChange={setRole}
-            required
-            disabled={action.busy}
-            error={refused.role}
-          >
-            <option value="">Choose its part</option>
-            {choiceOptions(choices, CARRIER_ROLE_LIST, link?.role ?? null).map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            label="Carrier circuit ID"
-            name="carrier_circuit_id"
-            value={circuitId}
-            onChange={setCircuitId}
-            maxLength={100}
-            autoComplete="off"
-            disabled={action.busy}
-            error={refused.carrier_circuit_id}
-            hint="The ID this carrier gives the circuit, where it gives one."
-          />
-          <TextField
-            label="Priority"
-            name="priority"
-            value={priority}
-            onChange={setPriority}
-            inputMode="numeric"
-            maxLength={4}
-            autoComplete="off"
-            disabled={action.busy}
-            error={refused.priority ?? (badPriority ? "A whole number." : undefined)}
-            hint="The order in which they are listed. Left blank, after the last."
-          />
-          <TextAreaField
-            label="Notes"
-            name="notes"
-            value={notes}
-            onChange={setNotes}
-            maxLength={10000}
-            disabled={action.busy}
-            error={refused.notes}
-          />
-        </div>
-        <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !ready}>
-            {link ? "Save the carrier" : "Name the carrier"}
-          </button>
-          {onCancel && (
-            <button type="button" onClick={onCancel} disabled={action.busy}>
-              Cancel
-            </button>
-          )}
-        </p>
-      </form>
+    <CreateForm<Schemas["CircuitCarrierAdd"], Segment>
+      title="Add a segment"
+      specs={segmentSpecs(circuit, { vendors: vendors.data ?? [], choices }, null)}
+      start={{ vendor_hid: circuit.carrier_hid ?? "" }}
+      create={(body) =>
+        api.request("post", "/api/v1/circuits/{hid}/carriers", { path: { hid: circuit.hid }, body })
+      }
+      onCreated={onAdded}
+      onCancel={onCancel}
+      submitLabel="Add the segment"
+    >
+      <Problem error={vendors.error} />
+    </CreateForm>
+  );
+}
+
+interface ChangeSegmentProps extends SegmentProps {
+  segment: Segment;
+  onSaved: () => void;
+  onClose: () => void;
+  onReload: () => void;
+}
+
+/** Change a segment: its carrier, role, side, ID, priority or notes. */
+function ChangeSegment(props: ChangeSegmentProps) {
+  const { circuit, choices, segment, onSaved, onClose, onReload } = props;
+  const vendors = useVendorOptions();
+  const offered = withCurrent(vendors.data, { value: segment.vendor_hid, label: segment.vendor });
+  return (
+    <section className="panel" aria-labelledby="change-segment">
+      <h3 id="change-segment">Change the segment {segmentName(segment, choices)}</h3>
+      <Problem error={vendors.error} />
+      <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
+        key={`${segment.hid} ${segment.row_version}`}
+        specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
+        record={segment}
+        save={(body) =>
+          api.request("patch", "/api/v1/circuits/{hid}/carriers/{link_hid}", {
+            path: { hid: circuit.hid, link_hid: segment.hid },
+            body,
+          })
+        }
+        onSaved={onSaved}
+        onReload={onReload}
+      />
+      <p className="actions">
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </p>
     </section>
   );
 }
@@ -1015,7 +944,7 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             onChange={setVendor}
             disabled={action.busy}
             error={refused.vendor_hid}
-            hint="The primary carrier, or one of the others named above."
+            hint="The primary carrier, or the carrier of a segment above."
           >
             {lineCarriers(circuit).map((option) => (
               <option key={option.value} value={option.value}>
@@ -1126,18 +1055,24 @@ function EndLine(props: {
 // --- its devices ----------------------------------------------------------------------
 
 /**
- * The devices a circuit connects, each on its side: the router at each end, or the pair
- * of routers in a group that share it. Chosen from the inventory several at a time, and
- * sent together. One connected by mistake, or whose device was taken out, is removed
- * (P-147).
+ * The devices a circuit connects, each on its side and at the interface the circuit lands
+ * on: the router at each end, or the pair of routers in a group that share it. Chosen from
+ * the inventory several at a time, and sent together. One connected by mistake, or whose
+ * device was taken out, is removed (P-147). The interface and the notes of one are changed
+ * in a form beneath its row (P-330, P-351).
  */
-export function CircuitDevices({ circuit, mayEdit, onChanged }: ChangeProps) {
+export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
+  const { circuit, mayEdit, onChanged, read } = props;
   const removing = useAction();
   const moving = useAction();
+  const [open, setOpen] = useState<string | null>(null);
+  const busy = moving.busy || removing.busy;
+  const openers = useOpeners(read, busy);
   const devices = circuit.devices ?? [];
   const sorting = useSorting(devices, {
     side: (device) => device.side,
     device: (device) => device.name,
+    interface: (device) => device.interface,
     kind: (device) => (device.item_hid ? "Item" : "Device group"),
     status: (device) => device.record_status,
     notes: (device) => device.notes,
@@ -1149,7 +1084,9 @@ export function CircuitDevices({ circuit, mayEdit, onChanged }: ChangeProps) {
         path: { hid: circuit.hid, link_hid: device.hid },
       }),
     );
-    if (result.ok) onChanged(`${device.name} is no longer connected to ${circuit.name}.`);
+    if (!result.ok) return;
+    openers.closed(HEADING, true);
+    onChanged(`${device.name} is no longer connected to ${circuit.name}.`);
   }
 
   async function move(device: Device) {
@@ -1160,12 +1097,20 @@ export function CircuitDevices({ circuit, mayEdit, onChanged }: ChangeProps) {
         body: { row_version: device.row_version, side },
       }),
     );
+    openers.closed(moverOf(device), result.ok);
     if (result.ok) onChanged(`${device.name} is now on the ${sideLabel(side)} of ${circuit.name}.`);
+  }
+
+  function close(device: Device, reading = false) {
+    setOpen(null);
+    openers.closed(device.hid, reading);
   }
 
   return (
     <section aria-labelledby="devices" data-testid="devices">
-      <h2 id="devices">Devices</h2>
+      <h2 id="devices" ref={openers.opener(HEADING)} tabIndex={-1}>
+        Devices
+      </h2>
       <Problem error={removing.error ?? moving.error} />
       {devices.length === 0 ? (
         <p className="muted">No device is connected.</p>
@@ -1181,6 +1126,9 @@ export function CircuitDevices({ circuit, mayEdit, onChanged }: ChangeProps) {
                 <SortTh sort={sorting} column="device">
                   Device
                 </SortTh>
+                <SortTh sort={sorting} column="interface">
+                  Interface
+                </SortTh>
                 <SortTh sort={sorting} column="kind">
                   Kind
                 </SortTh>
@@ -1195,57 +1143,145 @@ export function CircuitDevices({ circuit, mayEdit, onChanged }: ChangeProps) {
             </thead>
             <tbody>
               {sorting.rows.map((device) => (
-                <tr
-                  key={device.hid}
-                  data-device={device.name}
-                  data-side={device.side}
-                  className={device.record_status === "retired" ? "row-dim" : undefined}
-                >
-                  <td>{sideLabel(device.side)}</td>
-                  <th scope="row">
-                    <Link to={devicePath(device)}>{device.name}</Link>
-                  </th>
-                  <td>{device.item_hid ? "Item" : "Device group"}</td>
-                  <td>
-                    {device.record_status === "active" ? (
-                      "Active"
-                    ) : (
-                      <span className="badge">
-                        {optionLabel(RECORD_STATUSES, device.record_status)}
-                      </span>
-                    )}
-                  </td>
-                  <td>{device.notes || <Dash />}</td>
-                  {mayEdit && (
-                    <td className="row-actions">
-                      <button
-                        type="button"
-                        onClick={() => move(device)}
-                        disabled={moving.busy || removing.busy}
-                      >
-                        To the {sideLabel(otherSide(device.side))}
-                      </button>
-                      <ConfirmButton
-                        label="Disconnect"
-                        title={`Disconnect ${device.name} from ${circuit.name}?`}
-                        confirmLabel="Disconnect"
-                        onConfirm={() => remove(device)}
-                        disabled={removing.busy}
-                      >
-                        <p>
-                          For a device connected by mistake, or one that was taken out. The device
-                          itself stays, and the removal is in the audit trail with what it was.
-                        </p>
-                      </ConfirmButton>
+                <Fragment key={device.hid}>
+                  <tr
+                    data-device={device.name}
+                    data-side={device.side}
+                    className={device.record_status === "retired" ? "row-dim" : undefined}
+                  >
+                    <td>{sideLabel(device.side)}</td>
+                    <th scope="row">
+                      <Link to={devicePath(device)}>{device.name}</Link>
+                    </th>
+                    <td className="mono" data-testid="device-interface">
+                      {device.interface || <Dash />}
                     </td>
+                    <td>{device.item_hid ? "Item" : "Device group"}</td>
+                    <td>
+                      {device.record_status === "active" ? (
+                        "Active"
+                      ) : (
+                        <span className="badge">
+                          {optionLabel(RECORD_STATUSES, device.record_status)}
+                        </span>
+                      )}
+                    </td>
+                    <td>{device.notes || <Dash />}</td>
+                    {mayEdit && (
+                      <td className="row-actions">
+                        <button
+                          type="button"
+                          ref={openers.opener(device.hid)}
+                          onClick={() => {
+                            openers.forget();
+                            setOpen(device.hid);
+                          }}
+                          disabled={busy}
+                          aria-label={`Change the connection of ${device.name}`}
+                          aria-expanded={open === device.hid}
+                        >
+                          Change
+                        </button>
+                        <button
+                          type="button"
+                          ref={openers.opener(moverOf(device))}
+                          onClick={() => move(device)}
+                          disabled={busy}
+                        >
+                          To the {sideLabel(otherSide(device.side))}
+                        </button>
+                        <ConfirmButton
+                          label="Disconnect"
+                          title={`Disconnect ${device.name} from ${circuit.name}?`}
+                          confirmLabel="Disconnect"
+                          onConfirm={() => remove(device)}
+                          disabled={removing.busy}
+                        >
+                          <p>
+                            For a device connected by mistake, or one that was taken out. The device
+                            itself stays, and the removal is in the audit trail with what it was.
+                          </p>
+                        </ConfirmButton>
+                      </td>
+                    )}
+                  </tr>
+                  {mayEdit && open === device.hid && (
+                    <FormRow of={device.hid} columns={7}>
+                      <ChangeDevice
+                        circuit={circuit}
+                        device={device}
+                        onSaved={() => {
+                          close(device, true);
+                          onChanged(`The connection of ${device.name} was saved.`);
+                        }}
+                        onClose={() => close(device)}
+                        onReload={read.reload}
+                      />
+                    </FormRow>
                   )}
-                </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {mayEdit && <ConnectDevices circuit={circuit} onChanged={onChanged} />}
+      {mayEdit && (
+        <ConnectDevices
+          circuit={circuit}
+          onChanged={(text) => {
+            openers.closed(HEADING, true);
+            onChanged(text);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** What the button that moves a device to the other side is known by. */
+function moverOf(device: Device): string {
+  return `move ${device.hid}`;
+}
+
+const INTERFACE_HINT =
+  "The interface the circuit lands on, as the device names it: Gi0/0/1, or a subinterface, Gi0/0/1.100.";
+
+const DEVICE_SPECS: FieldSpec[] = [
+  { name: "interface", label: "Interface", kind: "text", maxLength: 100, hint: INTERFACE_HINT },
+  { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
+];
+
+interface ChangeDeviceProps {
+  circuit: Circuit;
+  device: Device;
+  onSaved: () => void;
+  onClose: () => void;
+  onReload: () => void;
+}
+
+/** Change the interface a circuit lands on at a device, or the notes of the connection. */
+function ChangeDevice({ circuit, device, onSaved, onClose, onReload }: ChangeDeviceProps) {
+  return (
+    <section className="panel" aria-labelledby="change-device">
+      <h3 id="change-device">The connection of {device.name}</h3>
+      <EditForm<Device, Schemas["CircuitDevicePatch"]>
+        key={`${device.hid} ${device.row_version}`}
+        specs={DEVICE_SPECS}
+        record={device}
+        save={(body) =>
+          api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
+            path: { hid: circuit.hid, link_hid: device.hid },
+            body,
+          })
+        }
+        onSaved={onSaved}
+        onReload={onReload}
+      />
+      <p className="actions">
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </p>
     </section>
   );
 }
@@ -1266,14 +1302,15 @@ function ConnectDevices({
     device: (device) => device.name,
     kind: (device) => device.kind,
     side: (device) => device.side,
+    interface: (device) => device.interface,
   });
 
   function add(device: PendingDevice) {
     setPending((was) => (was.some((one) => one.hid === device.hid) ? was : [...was, device]));
   }
 
-  function setSideOf(hid: string, next: Side) {
-    setPending((was) => was.map((one) => (one.hid === hid ? { ...one, side: next } : one)));
+  function change(hid: string, next: Partial<Pick<PendingDevice, "side" | "interface">>) {
+    setPending((was) => was.map((one) => (one.hid === hid ? { ...one, ...next } : one)));
   }
 
   async function connect(event: FormEvent) {
@@ -1300,8 +1337,8 @@ function ConnectDevices({
       <h3 id="connect-devices">Connect devices</h3>
       <p className="hint">
         Choose the items and device groups of the inventory it connects, as many as there are, each
-        on its side, then connect them together. A device is connected to a circuit once; a retired
-        one is not offered.
+        on its side and with the interface the circuit lands on, if you know it. Then connect them
+        together. A device is connected to a circuit once; a retired one is not offered.
       </p>
       <form onSubmit={connect} className="stack" noValidate>
         <Problem error={action.error} />
@@ -1329,6 +1366,7 @@ function ConnectDevices({
                 hid: item.hid,
                 name: itemName(item),
                 side,
+                interface: "",
               })
             }
           />
@@ -1339,7 +1377,9 @@ function ConnectDevices({
             find={findGroups}
             taken={taken}
             disabled={action.busy}
-            onPick={(offer) => add({ kind: "group", hid: offer.hid, name: offer.label, side })}
+            onPick={(offer) =>
+              add({ kind: "group", hid: offer.hid, name: offer.label, side, interface: "" })
+            }
           />
         </div>
         {pending.length > 0 && (
@@ -1357,6 +1397,9 @@ function ConnectDevices({
                   <SortTh sort={rows} column="side">
                     Side
                   </SortTh>
+                  <SortTh sort={rows} column="interface">
+                    Interface
+                  </SortTh>
                   <th scope="col">Leave out</th>
                 </tr>
               </thead>
@@ -1370,7 +1413,7 @@ function ConnectDevices({
                         label={`Side of ${device.name}`}
                         name={`side-${device.hid}`}
                         value={device.side}
-                        onChange={(next) => setSideOf(device.hid, next === "z" ? "z" : "a")}
+                        onChange={(next) => change(device.hid, { side: next === "z" ? "z" : "a" })}
                         disabled={action.busy}
                       >
                         {SIDES.map((one) => (
@@ -1379,6 +1422,17 @@ function ConnectDevices({
                           </option>
                         ))}
                       </SelectField>
+                    </td>
+                    <td className="interface-box">
+                      <TextField
+                        label={`Interface of ${device.name}`}
+                        name={`interface-${device.hid}`}
+                        value={device.interface}
+                        onChange={(next) => change(device.hid, { interface: next })}
+                        maxLength={100}
+                        autoComplete="off"
+                        disabled={action.busy}
+                      />
                     </td>
                     <td>
                       <button
