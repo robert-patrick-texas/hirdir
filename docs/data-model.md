@@ -1489,7 +1489,13 @@ row of such an item keeps what was seen of it, and has a note that says so. An
 identifier finds the record whose registration is live. One that is `removed` finds its
 record only where no live one has the identifier, the latest changed first, and never a
 retired record: so after a replacement, which leaves both items under one identifier,
-the next report finds the item that came. Every other row that is matched or registered so says that the
+the next report finds the item that came. A system has one thing under an identifier,
+whichever kind of record it is here. So a row of items whose identifier is live on a
+device group, as after a switch was made into a stack, is of no item: it is an error on
+the row, which names the group, and in the mode `update` the row is `unmatched` with a
+note that says the same, so that a tool that sends all it has as items has the rest
+applied. A row of device groups whose identifier is an item's is held to the same. An
+identifier that is live on an item and on a group is an error in every mode. Every other row that is matched or registered so says that the
 system reports the item now: its registration is `registered`, with `confirmed_at`
 the moment the import was applied, and `external_id` as given. The audit trail holds
 what changed, and the import's event the count of what was confirmed: a registration

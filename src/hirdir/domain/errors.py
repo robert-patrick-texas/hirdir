@@ -83,6 +83,11 @@ class NoSuchRecord(Invalid):
     such error: a file in the mode `update` tells the two apart (P-334)."""
 
 
+class AnotherKind(Invalid):
+    """The input names a record of another kind than the one it is to be of, as a system's
+    identifier of a stack does in a file of items."""
+
+
 class NotAllowed(DomainError):
     """The caller's role does not permit this."""
 

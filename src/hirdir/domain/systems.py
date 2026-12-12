@@ -31,6 +31,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, boxes, choices, health, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    AnotherKind,
     Conflict,
     Existing,
     Invalid,
@@ -757,21 +758,34 @@ def remove_registration(db: Session, context: AuditContext, hid: str) -> None:
 # --- what a tool reports (P-248) -------------------------------------------------------
 
 
+# The file that carries what a system reports of each kind of record it registers.
+FILE_OF = {"item_hid": "items", "group_hid": "device groups"}
+
+
 def registered_as(db: Session, system_hid: str, field: str, external_id: str) -> list[Registration]:
     """Return the registrations that an identifier of a system finds, of items or of
     groups as `field` names them: the live one, or two where a mistake gave two records
     one identifier; and only where none is live, the one that is `removed`, of a record
-    that is not retired, the latest changed where there are several (P-349)."""
-    holder = HOLDERS[field][0]
+    that is not retired, the latest changed where there are several (P-349).
+
+    A system has one thing under an identifier, whichever kind of record that is here. So
+    an identifier that is live on a record of the other kind is refused as that one's, and
+    one that a record of the other kind was the last to have finds nothing.
+    """
+    given = external_id.strip()
     removed = Registration.status == REMOVED
     found = list(
         db.scalars(
             select(Registration)
-            .join(holder, holder.hid == getattr(Registration, field))
+            .outerjoin(Item, Item.hid == Registration.item_hid)
+            .outerjoin(DeviceGroup, DeviceGroup.hid == Registration.group_hid)
             .where(
                 Registration.system_hid == system_hid,
-                Registration.external_id == external_id.strip(),
-                or_(~removed, holder.record_status != "retired"),
+                Registration.external_id == given,
+                or_(
+                    ~removed,
+                    func.coalesce(Item.record_status, DeviceGroup.record_status) != "retired",
+                ),
             )
             .order_by(
                 case((removed, 1), else_=0),
@@ -782,7 +796,30 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
         )
     )
     live = [one for one in found if one.status != REMOVED]
-    return live or found[:1]
+    others = [one for one in live if getattr(one, field) is None]
+    if not others:
+        return live or [one for one in found[:1] if getattr(one, field)]
+    named = " and ".join(sorted((_holder_said(db, one) for one in live), reverse=True))
+    if len(others) < len(live):
+        raise Invalid(
+            f"more than one record is registered as {given}",
+            {"external_id": f"{named} are both registered with the system under this"},
+        )
+    where = next(kind for other, kind in FILE_OF.items() if other != field)
+    raise AnotherKind(
+        f"{named} is registered as {given}",
+        {
+            "external_id": f"{named} is registered with the system under this: what the system "
+            f"reports of it goes in a file of {where}"
+        },
+    )
+
+
+def _holder_said(db: Session, registration: Registration) -> str:
+    """Return the record a registration is of, with its kind: `the item site2-sw-01`."""
+    field = "item_hid" if registration.item_hid else "group_hid"
+    model, what = HOLDERS[field]
+    return f"the {what} {holder_name(db.get_one(model, getattr(registration, field)))}"
 
 
 def of_system(
@@ -843,8 +880,8 @@ def reported(
     and confirmed at this moment.
 
     However the record was found, by its HID, by the identifier or by any other rule, an
-    identifier that another record is registered under, and a record the system knows
-    under another identifier, are refused on `external_id`: never a guess.
+    identifier that another record is registered under, of either kind, and a record the
+    system knows under another identifier, are refused on `external_id`: never a guess.
 
     A registration that is `removed` is left as it is, since a person removed it, and
     only a person registers the record again (P-349). What is returned then is the note
