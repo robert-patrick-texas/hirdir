@@ -432,7 +432,13 @@ export function PurchaseLines() {
         rowLink={(line) => requestPath(line.request_hid)}
         dimmed={(line) => line.request_status === "cancelled" || line.request_status === "draft"}
         shortFilter="pending_quantity:gt:0 tracked:eq:true catalog.vendor:eq:Cisco"
-        quickFields={["request.reference", "catalog.pid", "catalog.model_name", "site"]}
+        quickFields={[
+          "request.reference",
+          "catalog.pid",
+          "catalog.pid_aliases",
+          "catalog.model_name",
+          "site",
+        ]}
         startFilter={startFilter}
       />
     </>

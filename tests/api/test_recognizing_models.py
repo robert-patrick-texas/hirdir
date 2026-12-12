@@ -375,3 +375,27 @@ def test_a_part_number_finds_a_model_by_an_alias_after_every_pid(
         5: ("Example Optics", "OPT-1"),
         6: ("Example Optics", "OPT-2"),
     }
+
+
+def test_a_purchase_line_is_found_by_another_spelling_of_the_pid_of_its_model(
+    make: Maker, maker: dict[str, Any]
+) -> None:
+    """The name on the box that arrived may be an alias, and is what a person types."""
+    switch = make.entry(maker, "SW-48P", pid_aliases=["SW-48P-A", "zz-1"])
+    plain = make.entry(maker, "SW-8P")
+    lines: list[dict[str, Any]] = [
+        {"catalog_entry_hid": switch["hid"], "quantity": 2},
+        {"catalog_entry_hid": plain["hid"], "quantity": 1},
+        {"part_number": "LICENSE-1", "quantity": 1},
+    ]
+    make.post("/purchase-requests", {"reference": "RITM0077001", "lines": lines})
+
+    def numbers(**params: Any) -> list[int]:
+        return [line["line"] for line in make.get("/purchase-lines", **params)["items"]]
+
+    assert numbers(filter="catalog.pid_aliases:eq:sw-48p-a") == [1]
+    assert numbers(filter="catalog.pid_aliases:contains:48P-A") == [1]
+    # The PID alone is what `catalog.pid` compares, and a line with no model has no alias.
+    assert numbers(filter="catalog.pid:eq:SW-48P-A") == []
+    assert numbers(filter="catalog.pid_aliases:empty:true") == [2, 3]
+    assert numbers(sort="catalog.pid_aliases")[0] == 1
