@@ -58,6 +58,8 @@ function job(more: Partial<Job> = {}): Job {
     created: 2,
     updated: 3,
     unchanged: 3,
+    unmatched: 0,
+    unmatched_first: [],
     rejected: 1,
     rows_done: 0,
     applied: 0,
@@ -140,11 +142,17 @@ describe("rowsQuery", () => {
 });
 
 describe("firstPage", () => {
-  const small: Preview = { job: job({ row_count: 9 }), rows: rows(9), not_reported_first: [] };
+  const small: Preview = {
+    job: job({ row_count: 9 }),
+    rows: rows(9),
+    not_reported_first: [],
+    unmatched_first: [],
+  };
   const large: Preview = {
     job: job({ row_count: 2500 }),
     rows: rows(ROWS_PAGE),
     not_reported_first: [],
+    unmatched_first: [],
   };
 
   it("is the rows the preview's own answer holds, with the number of all rows", () => {
@@ -163,6 +171,7 @@ describe("firstPage", () => {
       job: job({ row_count: 2500 }),
       rows: rows(50),
       not_reported_first: [],
+      unmatched_first: [],
     };
     expect(firstPage(short, "", 0)).toBeNull();
     expect(firstPage(null, "", 0)).toBeNull();
