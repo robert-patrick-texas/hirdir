@@ -25,7 +25,7 @@ import {
   observedLabel,
   reasonsText,
 } from "../../lib/health";
-import { registrationStatusHint, registrationStatusText } from "../../lib/hostFollows";
+import { registrationStatusText } from "../../lib/hostFollows";
 import { hostHint, hostPath, REVIEW_REASONS, reviewsText } from "../../lib/hosting";
 import { DISPOSITIONS } from "../../lib/lifecycle";
 import { markOf, operatorHint, operatorPath } from "../../lib/operators";
@@ -757,10 +757,9 @@ export function itemColumns(
       kind: "choice",
       column: null,
       value: (item) => registrationStatusText([...item.registrations, ...item.group_registrations]),
-      hint: (item) => registrationStatusHint([...item.registrations, ...item.group_registrations]),
       choices: REGISTRATION_STATUSES,
       hide: true,
-      width: 170,
+      width: 240,
     },
     {
       // The line of a purchase request it arrived on, shown by the name of the line,

@@ -26,7 +26,7 @@ import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
 import { Notice, Problem } from "../components/Problem";
 import { EditForm, useOpenedIntoView } from "../components/RecordForm";
-import { RegisterGroups } from "../components/RegisterGroups";
+import { RegisterGroups, tooManyGroups } from "../components/RegisterGroups";
 import { Registrations } from "../components/Registrations";
 import {
   DeleteRecord,
@@ -77,7 +77,7 @@ import {
 } from "../lib/groups";
 import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } from "../lib/health";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
-import { registrationStatusHint, registrationStatusText } from "../lib/hostFollows";
+import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
 import {
   useChoices,
@@ -87,6 +87,7 @@ import {
   useTags,
   withCurrent,
 } from "../lib/lists";
+import { seenAtMember } from "../lib/observedHardware";
 import { markOf, operatorHint, operatorOptionLabel, operatorPath } from "../lib/operators";
 import { choiceLabel, optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
 import { ownerOption } from "../lib/owners";
@@ -101,7 +102,6 @@ import {
 import { pickLabel } from "../lib/pick";
 import { nameOf, placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
-import { MOST_AT_ONCE } from "../lib/removal";
 import { allows } from "../lib/roles";
 import {
   joinedText,
@@ -489,10 +489,9 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
     kind: "choice",
     column: null,
     value: (group) => registrationStatusText(group.registrations),
-    hint: (group) => registrationStatusHint(group.registrations),
     choices: REGISTRATION_STATUSES,
     hide: true,
-    width: 170,
+    width: 240,
   },
   {
     id: "record_status",
@@ -532,7 +531,9 @@ export function DeviceGroups() {
   // What a deletion on a group's page said, as it came back to the list.
   const deletedNote = useDeletedNote();
   // 0.9.20: the rows ticked to be registered with external systems, or taken from them.
-  const [registering, setRegistering] = useState<DeviceGroup[] | null>(null);
+  // The panel acts on the rows as they are ticked while it is open.
+  const [registering, setRegistering] = useState(false);
+  const [ticked, setTicked] = useState<DeviceGroup[]>([]);
   const [reloads, setReloads] = useState(0);
   const reloadKey = reloads + removal.turn;
   // Its panel closed, the keyboard is put on the heading of the page, above the list.
@@ -541,11 +542,8 @@ export function DeviceGroups() {
   const register: GridAction<DeviceGroup> = {
     label: "External systems",
     rowsOnly: true,
-    tooMany: (ticked) =>
-      ticked <= MOST_AT_ONCE
-        ? null
-        : `External systems takes at most ${MOST_AT_ONCE.toLocaleString("en-US")} groups at a time: untick some first.`,
-    run: (_chosen, _view, rows) => setRegistering(rows),
+    tooMany: tooManyGroups,
+    run: () => setRegistering(true),
   };
 
   return (
@@ -557,10 +555,9 @@ export function DeviceGroups() {
       {removal.shown}
       {registering && (
         <RegisterGroups
-          key={registering.map((group) => group.hid).join(" ")}
-          rows={registering}
+          rows={ticked}
           onDone={() => {
-            setRegistering(null);
+            setRegistering(false);
             setReloads((count) => count + 1);
             heading.current?.focus();
           }}
@@ -580,6 +577,7 @@ export function DeviceGroups() {
         reloadKey={reloadKey}
         tickAfter={{ reload: reloadKey, ids: removal.keep }}
         actions={[...(mayEdit ? [register] : []), ...removal.actions]}
+        onTicked={setTicked}
         columns={COLUMNS}
         load={(request, signal) =>
           api.request("post", "/api/v1/device-groups/query", { body: queryBody(request), signal })
@@ -1431,6 +1429,8 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       return (
         <ReplaceMember
           itemHid={member.item_hid}
+          // 0.9.20: the new item starts with what was seen at its number (P-336).
+          seen={seenAtMember(group, member.item_hid)}
           onReplaced={(parts) => changed(saidWords(parts), undefined, parts)}
           onCancel={() => setEditing(null)}
         />

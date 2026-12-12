@@ -69,10 +69,10 @@ def test_a_row_that_finds_no_record_is_unmatched_and_is_neither_applied_nor_reje
     assert (job["mode"], counts(job)) == ("update", (0, 1, 0, 3, 0))
     assert outcomes(preview) == ["update", "unmatched", "unmatched", "unmatched"]
     first = [
-        {"row": 2, "key": "site2-sw-09"},
-        {"row": 3, "key": "site2-sw-08"},
+        {"row": 2, "key": "site2-sw-09", "note": None},
+        {"row": 3, "key": "site2-sw-08", "note": None},
         # A row that gives its HID and nothing else it is known by is named by that.
-        {"row": 4, "key": deleted["hid"]},
+        {"row": 4, "key": deleted["hid"], "note": None},
     ]
     assert job["unmatched_first"] == preview["unmatched_first"] == first
     for row in preview["rows"][1:]:
@@ -119,7 +119,7 @@ def test_the_first_ten_are_named_in_the_order_of_the_file(files: Files) -> None:
 
     assert preview["job"]["unmatched"] == 13
     assert preview["unmatched_first"] == [
-        {"row": number, "key": f"site2-sw-{number:02d}"} for number in range(1, 11)
+        {"row": number, "key": f"site2-sw-{number:02d}", "note": None} for number in range(1, 11)
     ]
 
 
@@ -412,7 +412,7 @@ def test_the_command_says_what_was_unmatched_and_ends_well(
     plain = run("import", str(report), "--entity", "items")
     assert "unmatched" not in plain.output
     shown = json.loads(run(*sent, "--format", "json").stdout)
-    assert shown["unmatched_first"] == [{"row": 2, "key": "site2-sw-08"}]
+    assert shown["unmatched_first"] == [{"row": 2, "key": "site2-sw-08", "note": None}]
 
 
 def test_the_command_names_the_first_ten_and_counts_the_rest(

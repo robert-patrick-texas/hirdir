@@ -5272,6 +5272,10 @@ class UnmatchedRow(Model):
 
     row: int = Field(description="Its number in the file, from 1.")
     key: str = Field(description="What the row named: a name, a host name, an ID.")
+    note: str | None = Field(
+        description="What more there is to say of it, as that its `external_id` is that of a "
+        "stack in a file of items. Null where there is nothing."
+    )
 
 
 class ImportJobOut(Model):

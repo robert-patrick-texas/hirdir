@@ -3,7 +3,6 @@
 // answered or is asked.
 
 import { plural } from "./format";
-import { optionLabel } from "./options";
 import { REGISTRATION_STATUSES } from "./systems";
 
 /** The box of Replace (P-247): "The 3 things that run on it go to the new one". */
@@ -205,22 +204,17 @@ interface Registered {
 }
 
 /**
- * The statuses of the registrations of a record, each once, as the column that filters by
- * them shows them: by the alphabet, as the list sorts by the first of them, and a removed
- * one too, which the filter finds where it is named.
+ * The statuses of the registrations of a record, each once and with its systems, as the
+ * column that filters by them shows them: by the alphabet, as the list sorts by the first
+ * of them, and a removed one too, which the filter finds where it is named.
  */
 export function registrationStatusText(registrations: readonly Registered[]): string {
-  return REGISTRATION_STATUSES.filter((status) =>
-    registrations.some((one) => one.status === status.value),
-  )
-    .map((status) => status.label)
+  return REGISTRATION_STATUSES.map(({ value, label }) => ({
+    label,
+    systems: registrations.filter((one) => one.status === value).map((one) => one.system.name),
+  }))
+    .filter(({ systems }) => systems.length > 0)
+    .map(({ label, systems }) => `${label}: ${[...new Set(systems)].join(", ")}`)
     .sort()
-    .join(", ");
-}
-
-/** Which system has which status, for the hint of that cell. */
-export function registrationStatusHint(registrations: readonly Registered[]): string {
-  return registrations
-    .map((one) => `${one.system.name}: ${optionLabel(REGISTRATION_STATUSES, one.status)}`)
     .join("; ");
 }

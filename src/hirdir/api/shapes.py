@@ -1691,7 +1691,10 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
 
 def _unmatched(db: Session, job: ImportJob) -> list[shapes.UnmatchedRow]:
     """Return the first rows of a job that found no record (P-334)."""
-    return [shapes.UnmatchedRow(row=row, key=key) for row, key in imports.unmatched_first(db, job)]
+    return [
+        shapes.UnmatchedRow(row=row, key=key, note=note)
+        for row, key, note in imports.unmatched_first(db, job)
+    ]
 
 
 def row_out(row: ImportRow) -> shapes.ImportRowOut:

@@ -168,6 +168,8 @@ export function Unmatched({ job }: { job: Job }) {
             {one.key && <strong>{one.key}</strong>}{" "}
             <span className="muted">
               {one.key ? "· " : ""}row {countText(one.row)}
+              {/* As that the tool's identifier is that of a stack, in a file of items. */}
+              {one.note && ` · ${one.note}`}
             </span>
           </li>
         ))}

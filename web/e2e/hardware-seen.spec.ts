@@ -9,7 +9,8 @@
 //      item is replaced by that one, which takes the mark away.
 //   3. By hand: what was seen is recorded, seen again and cleared.
 //   4. A stack: what was seen at each member number, in words in the preview, and a row for
-//      each on its page, beside the member on record; what was seen is cleared.
+//      each on its page, beside the member on record. Two members that changed numbers are
+//      said to be that, and are put right as the page says; what was seen is cleared.
 //
 // A View-only account of the file's own sees each mark without the buttons that change it.
 //
@@ -155,7 +156,7 @@ test("what a file says was seen is marked where it is not the record's, and one 
     [same, vendorName, pid, serial("same")],
     [swapped, vendorName, pid, serial("new-1")],
     [remodelled, vendorName, otherPid, serial("remodelled")],
-    [unlisted, vendorName, unknownPid, serial("unlisted")],
+    [unlisted, vendorName, unknownPid, serial("new-2")],
     [gone, vendorName, pid, serial("spare")],
   ]);
 
@@ -239,9 +240,17 @@ test("a model the catalog has is taken in, one it has not is named, and the item
   await expect(model.locator("td").nth(1)).toHaveText(`${vendorName} ${unknownPid}`);
   await expect(model.locator("td").nth(1).getByRole("link")).toHaveCount(0);
   await expect(hardware(page).getByTestId("model-unknown")).toContainText(
-    `The catalog does not know which model ${vendorName} ${unknownPid} is.`,
+    `The catalog does not know the model ${vendorName} ${unknownPid}.`,
   );
+  // The likeliest way on: another spelling of the model on record, added on its page.
+  await expect(hardware(page).getByTestId("model-unknown").getByRole("link").first()).toHaveText(
+    pid,
+  );
+  await expect(hardware(page).getByTestId("model-unknown")).toContainText("under Also known as");
+  // Another serial number was seen with it, and is not offered alone: it would stand on the
+  // record with the model of another device.
   await expect(hardware(page).getByRole("button", { name: /^Take/ })).toHaveCount(0);
+  await expect(hardware(page)).not.toContainText("take what was seen into it");
   await expect(hardware(page).getByRole("button", { name: "Replace this item" })).toBeVisible();
 
   // The serial number is another item's: the press is refused, naming it.
@@ -250,15 +259,23 @@ test("a model the catalog has is taken in, one it has not is named, and the item
     name: "Take the serial number into the record",
   });
   await take.click();
-  await expect(hardware(page).locator(".alert-error").getByRole("link")).toHaveText(
-    new RegExp(spare),
-  );
+  const refusal = hardware(page).locator(".alert-error");
+  await expect(refusal.getByRole("link")).toHaveText(new RegExp(spare));
+  // In the words of a person: no HID, and no name of a field of the API.
+  await expect(refusal).not.toContainText(hidOf(spare));
+  await expect(refusal).not.toContainText("serial_number");
   await expect(take).toBeFocused();
 
   // The second way on opens the form that replaces it, with the keyboard in it.
   await hardware(page).getByRole("button", { name: "Replace this item" }).click();
   const form = page.getByRole("region", { name: `Replace ${gone}` });
-  await expect(form.getByLabel("What takes its place")).toBeFocused();
+  const how = form.getByLabel("What takes its place");
+  await expect(how).toBeFocused();
+  // A new item would start with what was seen.
+  await how.selectOption({ label: "A new item, created now" });
+  await expect(form.getByTestId("starts-with-seen")).toBeVisible();
+  await expect(form.getByLabel("Serial number")).toHaveValue(serial("spare"));
+  await how.selectOption({ label: "An item that is in the inventory" });
   await form.getByLabel("The item that takes its place", { exact: true }).fill(spare);
   await form
     .getByRole("list", { name: "Items that match" })
@@ -267,8 +284,16 @@ test("a model the catalog has is taken in, one it has not is named, and the item
   await form.getByLabel("Reason").selectOption({ label: "RMA" });
   await form.getByRole("button", { name: "Replace", exact: true }).click();
   await expect(page.locator(".alert-ok")).toContainText(spare);
-  // The record says now that the one that was seen took its place: the mark is gone.
+  // The record says now that the one that was seen took its place: the mark is gone, and
+  // the page says why two serial numbers stand beside each other.
   await expect(hardware(page)).toHaveAttribute("data-differs", "false");
+  await expect(hardware(page).getByTestId("took-its-place")).toHaveText(
+    `What was seen is the item that took its place, ${spare}.`,
+  );
+  await expect(hardware(page).getByTestId("took-its-place").getByRole("link")).toHaveAttribute(
+    "href",
+    new RegExp(`/items/${hidOf(spare)}$`),
+  );
   await expectClean(page, seen, ["409 PATCH"]);
 });
 
@@ -299,6 +324,15 @@ test("what a person saw is recorded by hand, seen again and cleared (P-336)", as
   await expect(open).toBeFocused();
   // A blank model is no difference: only the serial number is offered.
   await expect(hardware(page).getByTestId("model-unknown")).toHaveCount(0);
+  // Taken in while the form is open, what is typed in the form stays.
+  await open.click();
+  await form.getByLabel("Vendor seen").fill("Typed and not sent");
+  await hardware(page)
+    .getByRole("button", { name: "Take the serial number into the record" })
+    .click();
+  await expect(hardware(page)).toHaveAttribute("data-differs", "false");
+  await expect(form.getByLabel("Vendor seen")).toHaveValue("Typed and not sent");
+  await form.getByRole("button", { name: "Cancel" }).click();
 
   const again = hardware(page).getByRole("button", { name: "Hardware seen now" });
   await again.click();
@@ -354,13 +388,23 @@ test("a stack shows what was seen at each member number beside the member on rec
   await expect(rows.nth(1)).toContainText(serial("x-2"));
   await expect(rows.nth(1).getByRole("link")).toHaveText(members[1]);
   await expect(rows.nth(1)).toContainText("Other hardware seen");
+  // On record, then seen, as on the page of an item.
   await expect(rows.nth(2).locator("td")).toHaveText([
     "3",
-    "—",
     `${members[2]} · ${pid}, ${serial("m-3")}`,
+    "—",
     "Not seen",
   ]);
-  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("Not on record");
+  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("No member on record");
+
+  // Replace on the row of the second starts a new item with what was seen at its number.
+  await page.getByRole("button", { name: `Replace ${members[1]}` }).click();
+  const replacing = page.getByRole("region", { name: `Replace ${members[1]}` });
+  await replacing
+    .getByLabel("What takes its place")
+    .selectOption({ label: "A new item, created now" });
+  await expect(replacing.getByLabel("Serial number")).toHaveValue(serial("x-2"));
+  await replacing.getByRole("button", { name: "Cancel" }).click();
 
   // Its members on record are as they were: what is seen changes none.
   await expect(page.getByTestId("members").locator("tbody tr")).toHaveCount(3);
@@ -390,7 +434,43 @@ test("a stack shows what was seen at each member number beside the member on rec
   await expectClean(viewer.page, viewer.seen);
   await viewer.context.close();
 
+  // Two members that only changed numbers are no other hardware: the page says which member
+  // was seen at each, and how that is recorded. A switch that is an item by itself is named.
+  await report(page, `device_groups-${id}-moved.csv`, [
+    ["name", "observed_members"],
+    [
+      stack,
+      JSON.stringify([
+        at(1, "m-2", "member"),
+        at(2, "m-1", "master"),
+        at(3, "m-3", "member"),
+        at(4, "same", "member"),
+      ]),
+    ],
+  ]);
   await openGroup(page, stack);
+  await expect(rows.nth(0).locator("td").nth(3)).toHaveText("Member 2 on record");
+  await expect(rows.nth(1).locator("td").nth(3)).toHaveText("Member 1 on record");
+  await expect(rows.nth(3).locator("td").nth(3)).toHaveText("No member on record");
+  await expect(rows.nth(3).getByRole("link")).toHaveText(same);
+  const advice = part.getByTestId("member-advice");
+  await expect(advice).toContainText("clear its position. Then set the position of both.");
+  await expect(advice).not.toContainText("Replace");
+  // As it says: one position is cleared, then both are set, and the mark of the two is gone.
+  const move = async (name: string, position: string) => {
+    await page.getByRole("button", { name: `Change the membership of ${name}` }).click();
+    const change = page.getByRole("region", { name: `The membership of ${name}` });
+    await change.getByLabel("Position").fill(position);
+    await change.getByRole("button", { name: /^Save/ }).click();
+    await expect(page.locator(".alert-ok")).toHaveText(`The membership of ${name} was saved.`);
+    await expect(change).toHaveCount(0);
+  };
+  await move(members[0], "");
+  await move(members[1], "1");
+  await move(members[0], "2");
+  await expect(rows.nth(0)).toContainText("The same");
+  await expect(rows.nth(1)).toContainText("The same");
+
   await part.getByRole("button", { name: "Clear the members seen" }).click();
   await expect(page.locator(".alert-ok")).toHaveText("What was seen of the members was cleared.");
   await expect(part).toHaveCount(0);

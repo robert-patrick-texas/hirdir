@@ -4,7 +4,7 @@
 
 import type { Schemas } from "../api/client";
 import { filterText } from "./filter";
-import { itemName, listed, plural } from "./format";
+import { itemName, listed } from "./format";
 import type { Option } from "./patch";
 
 export type ExternalSystem = Schemas["ExternalSystemOut"];
@@ -411,28 +411,4 @@ export function takers(
   };
 }
 
-export type ForMany = "register" | "leave";
-
-/** What the page says of the groups ticked that were registered with systems, or left them. */
-export function forManyText(
-  what: ForMany,
-  names: readonly string[],
-  answer: Pick<Schemas["GroupsRegistered"], "changed" | "already">,
-): string {
-  const changed = answer.changed.length;
-  const already = answer.already.length;
-  const said: string[] = [];
-  if (changed > 0) {
-    said.push(
-      what === "register"
-        ? `${listed(names)} ${names.length === 1 ? "is" : "are"} asked to take ${plural(changed, "group")}.`
-        : `${plural(changed, "group")} left ${listed(names)}.`,
-    );
-  } else said.push("Nothing was changed.");
-  if (already > 0) {
-    const were = `${plural(already, "group")} ${already === 1 ? "was" : "were"}`;
-    said.push(what === "register" ? `${were} registered already.` : `${were} not registered.`);
-  }
-  return said.join(" ");
-}
 // --- end of 0.9.20 ---

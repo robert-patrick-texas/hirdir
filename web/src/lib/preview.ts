@@ -177,17 +177,22 @@ export function countsText(job: Job): string {
 
 /**
  * 0.9.20: what the rows that found no record are, before the names of the first of them
- * (P-334): no error, and the gap between what a tool sees and what is recorded. Blank
+ * (P-334): no error, and the gap between what a tool sees and what is recorded. The kind of
+ * record is named, since a device may be here as one kind and not as the other. Blank
  * where every row found its record.
  */
 export function unmatchedText(job: Job): string {
   if (job.unmatched === 0) return "";
   const one = job.unmatched === 1;
   const rows = plural(job.unmatched, "row");
+  const what = SOUGHT[job.entity] ?? "record";
   return applyBegun(job)
-    ? `${rows} named nothing that was here. ${one ? "It was" : "They were"} left out, and nothing was added:`
-    : `${rows} ${one ? "names" : "name"} nothing that is here. ${one ? "It is" : "They are"} left out, and nothing is added:`;
+    ? `${rows} found no ${what} here. ${one ? "It was" : "They were"} left out, and nothing was added:`
+    : `${rows} ${one ? "finds" : "find"} no ${what} here. ${one ? "It is" : "They are"} left out, and nothing is added:`;
 }
+
+/** What the rows of a tool's file are of, where they find none. */
+const SOUGHT: Readonly<Record<string, string>> = { items: "item", device_groups: "device group" };
 
 /** How many rows an apply works: all but those rejected, and those that found no record. */
 export function rowsToApply(job: Pick<Job, "row_count" | "rejected" | "unmatched">): number {

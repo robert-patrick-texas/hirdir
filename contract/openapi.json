@@ -35390,6 +35390,18 @@
             "title": "Key",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What more there is to say of it, as that its `external_id` is that of a stack in a file of items. Null where there is nothing.",
+            "title": "Note"
+          },
           "row": {
             "description": "Its number in the file, from 1.",
             "title": "Row",
@@ -35398,7 +35410,8 @@
         },
         "required": [
           "row",
-          "key"
+          "key",
+          "note"
         ],
         "title": "UnmatchedRow",
         "type": "object"

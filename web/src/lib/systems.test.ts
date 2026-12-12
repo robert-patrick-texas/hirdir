@@ -5,7 +5,6 @@ import { CHOICE_LISTS, choiceLabel, choiceOptions } from "./options";
 import {
   asksBeforeClearing,
   boxed,
-  forManyText,
   goingOn,
   goLabel,
   holderFilter,
@@ -445,25 +444,5 @@ describe("the systems that may be asked to take many records (P-349)", () => {
       { value: "sys-Pilot", label: "Pilot (draft)" },
     ]);
     expect(takers(undefined)).toEqual({ register: [], leave: [] });
-  });
-
-  it("answer for the groups ticked: how many changed, and how many stood so", () => {
-    const answer = (changed: number, already: number) =>
-      ({
-        changed: Array.from({ length: changed }, () => ({ hid: "g", label: "g" })),
-        already: Array.from({ length: already }, () => ({ hid: "g", label: "g" })),
-        refused: [],
-        missing: [],
-      }) as never;
-    expect(forManyText("register", ["NetWatch"], answer(2, 0))).toBe(
-      "NetWatch is asked to take 2 groups.",
-    );
-    expect(forManyText("register", ["NetWatch", "Config Vault"], answer(1, 3))).toBe(
-      "NetWatch and Config Vault are asked to take 1 group. 3 groups were registered already.",
-    );
-    expect(forManyText("leave", ["NetWatch"], answer(1, 1))).toBe(
-      "1 group left NetWatch. 1 group was not registered.",
-    );
-    expect(forManyText("leave", ["NetWatch"], answer(0, 0))).toBe("Nothing was changed.");
   });
 });

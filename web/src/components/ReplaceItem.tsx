@@ -18,6 +18,7 @@ import { useAction, useLoad } from "../lib/hooks";
 import { fewNames, handedOverText, handOverLabel, hostsNothingHint } from "../lib/hostFollows";
 import { hostedListPath, mayHost } from "../lib/hosting";
 import { useChoices, useRules, useSystemsOf } from "../lib/lists";
+import { newItemFrom, type SeenInPlace } from "../lib/observedHardware";
 import { choiceLabel, choiceOptions } from "../lib/options";
 import { buildCreate, type FieldSpec, type FormValue, type FormValues, formOf } from "../lib/patch";
 import { MAJOR_ONLY, memberOffer, pickLabel, SPARES } from "../lib/pick";
@@ -63,6 +64,11 @@ const NEW_ITEM_SPECS: FieldSpec[] = [
 interface ReplaceItemProps {
   /** The item that leaves, as it was read. */
   item: Item;
+  /**
+   * 0.9.20: what was seen at its number in the stack, where that is other hardware: the new
+   * item starts with it, or else with what was seen of the item itself (P-336).
+   */
+  seen?: SeenInPlace | null;
   /** Says what was done, both items as links, and the page reads again. */
   onReplaced: (parts: SaidPart[]) => void;
   onCancel: () => void;
@@ -70,7 +76,13 @@ interface ReplaceItemProps {
 }
 
 /** The form of Replace, for an item that has been read. */
-export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceItemProps) {
+export function ReplaceItem({
+  item,
+  seen = null,
+  onReplaced,
+  onCancel,
+  onReload,
+}: ReplaceItemProps) {
   const choices = useChoices();
   const rules = useRules();
   const stack = stackOf(item.groups) ?? null;
@@ -85,9 +97,10 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
   const specs = useMemo(() => NEW_ITEM_SPECS, []);
   const [values, setValues] = useState<FormValues>(() => ({
     ...formOf(specs),
-    // The same model, more often than not.
-    catalog_entry_hid: item.catalog_entry_hid ?? "",
+    // The same model, more often than not, or what was seen.
+    ...newItemFrom(item, seen),
   }));
+  const startedWithSeen = seen !== null || item.hardware_differs === true;
   const [found, setFound] = useState<Record<string, string>>({});
   // 0.9.8: what runs on the item that leaves goes to the one that comes, unless the box
   // is unticked (P-247). Ticked from the start; unticked when an item that hosts nothing,
@@ -316,6 +329,11 @@ export function ReplaceItem({ item, onReplaced, onCancel, onReload }: ReplaceIte
         {how === WITH_NEW && (
           <fieldset className="plain">
             <legend>The new item</legend>
+            {startedWithSeen && (
+              <p className="hint" data-testid="starts-with-seen">
+                It starts with the hardware that was seen.
+              </p>
+            )}
             <FormFields
               specs={specs}
               values={values}
@@ -510,12 +528,14 @@ function HostedNames({ hid }: { hid: string }) {
 interface ReplaceMemberProps {
   /** The item that leaves, by its HID: it is read when the form opens. */
   itemHid: string;
+  /** What was seen at its number, where that is other hardware. */
+  seen: SeenInPlace | null;
   onReplaced: (parts: SaidPart[]) => void;
   onCancel: () => void;
 }
 
 /** Replace on a member's row: the item is read, for its version and its groups, then the form. */
-export function ReplaceMember({ itemHid, onReplaced, onCancel }: ReplaceMemberProps) {
+export function ReplaceMember({ itemHid, seen, onReplaced, onCancel }: ReplaceMemberProps) {
   const item = useLoad(`replace ${itemHid}`, (signal) =>
     api.request("get", "/api/v1/items/{hid}", { path: { hid: itemHid }, signal }),
   );
@@ -539,6 +559,7 @@ export function ReplaceMember({ itemHid, onReplaced, onCancel }: ReplaceMemberPr
   return (
     <ReplaceItem
       item={item.data}
+      seen={seen}
       onReplaced={onReplaced}
       onCancel={onCancel}
       onReload={item.reload}
