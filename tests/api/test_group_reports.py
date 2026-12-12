@@ -106,7 +106,7 @@ def test_a_group_is_found_by_its_name_and_only_then_by_its_host_name(
         ",site2-sw-none,online",
     )
 
-    preview = files.preview("device_groups", text, mode="update")
+    preview = files.preview("device_groups", text, system=_system(make)["hid"], mode="update")
 
     assert [row["record_hid"] for row in preview["rows"]] == [named["hid"], cluster["hid"], None]
     assert [row["outcome"] for row in preview["rows"]] == ["update", "update", "unmatched"]
@@ -126,12 +126,30 @@ def test_a_host_name_finds_no_retired_group_none_of_another_type_and_never_one_o
         *(f"{one},online" for one in ("site2-sw-old", "site2-sw-lab", "site2-sw-core")),
     )
 
-    preview = files.preview("device_groups", text, mode="update")
+    preview = files.preview("device_groups", text, system=_system(make)["hid"], mode="update")
 
     assert [row["outcome"] for row in preview["rows"]] == ["unmatched", "unmatched", "rejected"]
     [reason] = preview["rows"][2]["reasons"]
     assert reason["field"] == "hostname"
     assert "more than one" in reason["message"]
+
+
+def test_a_host_name_finds_no_group_in_a_file_that_no_system_reports(
+    make: Maker, files: Files
+) -> None:
+    stack = make.stack("site2-stack-a", [], hostname="site2-sw-core")
+    before = make.get(f"/device-groups/{stack['hid']}")
+    text = "name,type,hostname\nsite2-cluster,cluster,site2-sw-core\n"
+
+    # A row with a name of its own is a group of its own, and renames and retypes no other.
+    files.load("device_groups", text)
+
+    assert make.get(f"/device-groups/{stack['hid']}") == before
+    assert make.get("/device-groups", limit=1)["total"] == 2
+    unnamed = files.preview(
+        "device_groups", "hostname,observed_status\nsite2-sw-core,online\n", mode="update"
+    )
+    assert unnamed["rows"][0]["outcome"] == "unmatched"
 
 
 def test_the_errors_of_an_identifier_are_those_of_an_item(make: Maker, files: Files) -> None:
@@ -379,3 +397,144 @@ def test_the_command_loads_a_report_of_groups_and_shows_what_is_to_be_looked_at(
     shown = run("groups", "show", "site2-stack-b").stdout
     assert f"a system it is registered with reports it no more: {SYSTEM}" in shown
     assert "to_review" not in run("groups", "show", "site2-stack-a").stdout
+
+
+# --- an identifier that is another kind of record's ----------------------------------
+
+
+@pytest.fixture
+def core(make: Maker, switches: list[dict[str, Any]]) -> dict[str, Any]:
+    """A stack made of a switch that a system knew as node-7, which the stack then has;
+    the switch is then replaced, and has left."""
+    system = _system(make)
+    left, came = switches[:2]
+    body = {"system_hid": system["hid"], "item_hid": left["hid"], "external_id": "node-7"}
+    make.post("/registrations", body)
+    stack = make.post(
+        f"/items/{left['hid']}/make-stack", {"row_version": left["row_version"], "name": "core"}
+    )
+    now = make.get(f"/items/{left['hid']}")
+    make.post(
+        f"/items/{left['hid']}/replace",
+        {"row_version": now["row_version"], "reason": "rma", "new_item_hid": came["hid"]},
+    )
+    return {"system": system, "stack": stack, "left": left, "came": came}
+
+
+IS_A_GROUP = (
+    "the device group core is registered with the system under this: what the system reports "
+    "of it goes in a file of device groups"
+)
+
+
+def test_the_identifier_of_a_stack_finds_no_switch_that_had_it_before(
+    make: Maker, files: Files, core: dict[str, Any], switches: list[dict[str, Any]]
+) -> None:
+    system, left, other = core["system"], core["left"], switches[2]
+    for item, ident in ((other, "node-8"), (switches[3], "node-9")):
+        body = {"system_hid": system["hid"], "item_hid": item["hid"], "external_id": ident}
+        make.post("/registrations", body)
+    before = make.get(f"/items/{left['hid']}")
+    text = lines(
+        "external_id,hostname,observed_status",
+        "node-7,core-renamed,unreachable",
+        "node-8,,online",
+    )
+
+    preview = files.preview("items", text, system=SYSTEM, mode="update", complete="true")
+
+    # A tool that sends all it has as items is told which of them are groups here, and one
+    # of those holds back nothing of the rest.
+    first, second = preview["rows"]
+    assert (first["outcome"], first["record_hid"], first["changes"]) == ("unmatched", None, [])
+    assert first["notes"] == [IS_A_GROUP]
+    assert preview["unmatched_first"] == [{"row": 1, "key": "core-renamed"}]
+    assert second["outcome"] == "update"
+    job = files.apply(preview)
+    assert (job["applied"], job["unmatched"], job["not_reported"]) == (1, 1, 1)
+    assert make.get(f"/items/{left['hid']}") == before
+    assert registration(make, system, core["stack"])["status"] == "registered"
+
+    # In a mode that makes what is not there, it is an error, and makes no second record.
+    made = files.preview("items", text, system=SYSTEM)
+    assert [row["outcome"] for row in made["rows"]] == ["rejected", "unchanged"]
+    assert made["rows"][0]["reasons"] == [{"field": "external_id", "message": IS_A_GROUP}]
+
+
+@pytest.mark.parametrize("by", ["hid", "hostname"])
+def test_a_member_is_not_registered_under_the_identifier_of_its_stack(
+    make: Maker, files: Files, core: dict[str, Any], by: str
+) -> None:
+    came = make.get(f"/items/{core['came']['hid']}")
+    if not came["hostname"]:
+        came = make.patch(
+            f"/items/{came['hid']}", {"row_version": came["row_version"], "hostname": "site2-sw-x"}
+        )
+    text = lines(f"external_id,{by},observed_status", f"node-7,{came[by]},online")
+
+    updating = files.preview("items", text, system=SYSTEM, mode="update")
+    making = files.preview("items", text, system=SYSTEM)
+
+    assert [row["outcome"] for row in updating["rows"]] == ["unmatched"]
+    assert updating["job"]["unmatched"] == 1
+    assert [row["outcome"] for row in making["rows"]] == ["rejected"]
+    files.apply(updating)
+    now = make.get(f"/items/{came['hid']}")
+    assert (now["registrations"], now["observed_status"]) == ([], None)
+
+
+def test_the_identifier_of_an_item_finds_no_stack(
+    make: Maker, files: Files, switches: list[dict[str, Any]]
+) -> None:
+    system = _system(make)
+    body = {"system_hid": system["hid"], "item_hid": switches[0]["hid"], "external_id": "node-1"}
+    make.post("/registrations", body)
+    stack = make.stack("site2-stack-a", [])
+    text = lines("external_id,name,observed_status", "node-1,site2-stack-a,online")
+    said = (
+        "the item site2-sw-01 is registered with the system under this: what the system "
+        "reports of it goes in a file of items"
+    )
+
+    updating = files.preview("device_groups", text, system=SYSTEM, mode="update")
+    making = files.preview("device_groups", text, system=SYSTEM)
+
+    assert (updating["rows"][0]["outcome"], updating["rows"][0]["notes"]) == ("unmatched", [said])
+    assert making["rows"][0]["reasons"] == [{"field": "external_id", "message": said}]
+    assert make.get(f"/device-groups/{stack['hid']}")["registrations"] == []
+
+
+def test_a_stack_that_a_person_cleared_leaves_its_identifier_to_no_switch_before_it(
+    make: Maker, files: Files, core: dict[str, Any]
+) -> None:
+    held = registration(make, core["system"], core["stack"])
+    make.patch(
+        f"/registrations/{held['hid']}", {"row_version": held["row_version"], "status": "removed"}
+    )
+
+    preview = files.preview(
+        "items", "external_id,observed_status\nnode-7,online\n", system=SYSTEM, mode="update"
+    )
+
+    # The last to have it was the stack: what is reported under it is not of the switch.
+    assert preview["rows"][0]["outcome"] == "unmatched"
+
+
+def test_an_identifier_that_an_item_and_a_stack_both_have_is_an_error_in_every_mode(
+    make: Maker, files: Files, switches: list[dict[str, Any]]
+) -> None:
+    system = _system(make)
+    body = {"system_hid": system["hid"], "item_hid": switches[0]["hid"], "external_id": "node-1"}
+    make.post("/registrations", body)
+    register(make, system, make.stack("site2-stack-a", []), "node-1")
+
+    for entity in ("items", "device_groups"):
+        for mode in ("update", "upsert"):
+            preview = files.preview(
+                entity, "external_id,observed_status\nnode-1,online\n", system=SYSTEM, mode=mode
+            )
+            [row] = preview["rows"]
+            assert row["outcome"] == "rejected"
+            [reason] = row["reasons"]
+            assert reason["field"] == "external_id"
+            assert "the item site2-sw-01 and the device group site2-stack-a" in reason["message"]

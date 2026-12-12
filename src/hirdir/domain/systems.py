@@ -31,6 +31,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, boxes, choices, health, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    AnotherKind,
     Conflict,
     Existing,
     Invalid,
@@ -103,6 +104,8 @@ PLACEHOLDERS = (
     "carrier_circuit_id",
 )
 PLACEHOLDER = re.compile(r"\{([^{}]*)\}")
+# The part of an address that says whose it is: what follows `//`, up to the path.
+WHOSE = re.compile(r"//([^/?#]*)")
 REGISTRATION_FIELDS = (
     "system_hid",
     "item_hid",
@@ -127,29 +130,51 @@ def get_system(db: Session, hid: str) -> ExternalSystem:
     return system
 
 
-def find_system(db: Session, text: str) -> ExternalSystem | None:
-    """Return the system that text names: by its HID, by its name, or by its short name
-    where no system has the text as its name."""
+def the_one(db: Session, text: str, field: str) -> ExternalSystem:
+    """Return the system text names, by its HID, its name or its short name, or refuse a
+    text that names none, or that is one's name and another's short name."""
     text = text.strip()
     if ids.is_hid(text):
-        found = db.get(ExternalSystem, text)
-        if found is not None:
-            return found
+        system = db.get(ExternalSystem, text)
+        if system is not None:
+            return system
     wanted = records.key(text)
-    named = db.scalar(select(ExternalSystem).where(ExternalSystem.name_key == wanted))
-    if named is not None:
-        return named
-    return db.scalar(select(ExternalSystem).where(ExternalSystem.short_name == wanted))
-
-
-def the_one(db: Session, text: str, field: str) -> ExternalSystem:
-    """Return the system text names, or refuse a name that there is not."""
-    found = find_system(db, text)
-    if found is None:
+    # Two at the most, since no two have one name, nor one short name.
+    found = list(
+        db.scalars(
+            select(ExternalSystem).where(
+                or_(ExternalSystem.name_key == wanted, ExternalSystem.short_name == wanted)
+            )
+        )
+    )
+    if not found:
         raise NoSuchRecord(
             "there is no such external system", {field: f"there is no external system {text}"}
         )
-    return found
+    if len(found) > 1:
+        named, short = sorted(found, key=lambda system: system.name_key != wanted)
+        raise Invalid(
+            f"more than one external system answers to {text}",
+            {
+                field: f"{text} is the name of {named.name} and the short name of {short.name}: "
+                "give the HID of the one meant"
+            },
+        )
+    return found[0]
+
+
+def reference_texts(db: Session, found: Sequence[ExternalSystem]) -> dict[str, str]:
+    """Return how a file names each of the systems, so that the text finds it alone: by
+    its name, or by its HID where that is another's short name or has the form of one."""
+    keys = {system.name_key for system in found}
+    short = select(ExternalSystem.short_name, ExternalSystem.hid)
+    whose = dict(db.execute(short.where(ExternalSystem.short_name.in_(keys))).all())
+    return {
+        system.hid: system.hid
+        if ids.is_hid(system.name) or whose.get(system.name_key, system.hid) != system.hid
+        else system.name
+        for system in found
+    }
 
 
 def _checked(
@@ -282,13 +307,23 @@ def _short_name_of(db: Session, name: str) -> str | None:
 
 def _checked_template(value: Any) -> str | None:
     """Return the address of a system's links, held to the rules of a link (D-189), with
-    the placeholders there are and no other."""
+    the placeholders there are and no other, and none in the address of the system itself:
+    what a record holds sends nobody to another place than the system."""
     template = records.checked_url("link_template", value)
     if template is None:
         return None
     if any(mark in template for mark in records.LINK_MARKS):
         raise Invalid(
             "link_template is not acceptable", {"link_template": "an address with no < or >"}
+        )
+    whose = WHOSE.search(template)
+    if whose is None or not whose[1] or any(mark in whose[1] for mark in "{@"):
+        raise Invalid(
+            "link_template is not acceptable",
+            {
+                "link_template": "the address of the system itself, between // and the next /, "
+                "is given and holds no placeholder and no @"
+            },
         )
     unknown = [name for name in PLACEHOLDER.findall(template) if name not in PLACEHOLDERS]
     if unknown or re.search(r"[{}]", PLACEHOLDER.sub("", template)):
@@ -691,13 +726,14 @@ def register_groups(
     itself, as several are retired (P-228): one that a system shows no box on is refused,
     with why, has nothing changed, and leaves the others as they went. Each change has an
     event of its own."""
+    # Before the systems are looked at, so that none is lowered or retired meanwhile.
+    dialect.hold_other_writers(db)
     ticking, clearing = asked_for(db, register_with, unregister_from)
     if not ticking and not clearing:
         raise Invalid(
             "there is nothing to change",
             {"register_with": "name at least one system to register with or to leave"},
         )
-    dialect.hold_other_writers(db)
     named = list(dict.fromkeys(group_hids))
     found = {hid: group for hid in named if (group := db.get(DeviceGroup, hid)) is not None}
     none: dict[str, boxes.NoBox] = {}
@@ -757,21 +793,34 @@ def remove_registration(db: Session, context: AuditContext, hid: str) -> None:
 # --- what a tool reports (P-248) -------------------------------------------------------
 
 
+# The file that carries what a system reports of each kind of record it registers.
+FILE_OF = {"item_hid": "items", "group_hid": "device groups"}
+
+
 def registered_as(db: Session, system_hid: str, field: str, external_id: str) -> list[Registration]:
     """Return the registrations that an identifier of a system finds, of items or of
     groups as `field` names them: the live one, or two where a mistake gave two records
     one identifier; and only where none is live, the one that is `removed`, of a record
-    that is not retired, the latest changed where there are several (P-349)."""
-    holder = HOLDERS[field][0]
+    that is not retired, the latest changed where there are several (P-349).
+
+    A system has one thing under an identifier, whichever kind of record that is here. So
+    an identifier that is live on a record of the other kind is refused as that one's, and
+    one that a record of the other kind was the last to have finds nothing.
+    """
+    given = external_id.strip()
     removed = Registration.status == REMOVED
     found = list(
         db.scalars(
             select(Registration)
-            .join(holder, holder.hid == getattr(Registration, field))
+            .outerjoin(Item, Item.hid == Registration.item_hid)
+            .outerjoin(DeviceGroup, DeviceGroup.hid == Registration.group_hid)
             .where(
                 Registration.system_hid == system_hid,
-                Registration.external_id == external_id.strip(),
-                or_(~removed, holder.record_status != "retired"),
+                Registration.external_id == given,
+                or_(
+                    ~removed,
+                    func.coalesce(Item.record_status, DeviceGroup.record_status) != "retired",
+                ),
             )
             .order_by(
                 case((removed, 1), else_=0),
@@ -782,7 +831,30 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
         )
     )
     live = [one for one in found if one.status != REMOVED]
-    return live or found[:1]
+    others = [one for one in live if getattr(one, field) is None]
+    if not others:
+        return live or [one for one in found[:1] if getattr(one, field)]
+    named = " and ".join(sorted((_holder_said(db, one) for one in live), reverse=True))
+    if len(others) < len(live):
+        raise Invalid(
+            f"more than one record is registered as {given}",
+            {"external_id": f"{named} are both registered with the system under this"},
+        )
+    where = next(kind for other, kind in FILE_OF.items() if other != field)
+    raise AnotherKind(
+        f"{named} is registered as {given}",
+        {
+            "external_id": f"{named} is registered with the system under this: what the system "
+            f"reports of it goes in a file of {where}"
+        },
+    )
+
+
+def _holder_said(db: Session, registration: Registration) -> str:
+    """Return the record a registration is of, with its kind: `the item site2-sw-01`."""
+    field = "item_hid" if registration.item_hid else "group_hid"
+    model, what = HOLDERS[field]
+    return f"the {what} {holder_name(db.get_one(model, getattr(registration, field)))}"
 
 
 def of_system(
@@ -843,8 +915,8 @@ def reported(
     and confirmed at this moment.
 
     However the record was found, by its HID, by the identifier or by any other rule, an
-    identifier that another record is registered under, and a record the system knows
-    under another identifier, are refused on `external_id`: never a guess.
+    identifier that another record is registered under, of either kind, and a record the
+    system knows under another identifier, are refused on `external_id`: never a guess.
 
     A registration that is `removed` is left as it is, since a person removed it, and
     only a person registers the record again (P-349). What is returned then is the note
