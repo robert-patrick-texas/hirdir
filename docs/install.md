@@ -352,10 +352,12 @@ them does.
 Five of the files are new in 0.8.0: a group of circuits, the circuits, the carriers of a
 circuit beside its primary one, the lines of what each costs a month, and the devices
 each connects. An internet circuit of Site-2 has its far end in the carrier's network,
-with no location and a note; a point-to-point circuit between Site-1 and Site-2 has a
-local exchange carrier with an ID of its own beside the carrier's; and a dark fiber
+with no location and a note; a point-to-point circuit between Site-1 and Site-2 has three
+segments, a local exchange carrier's last mile at each end and a data center's cross-connect,
+each with an ID of its own beside the primary carrier's; and a dark fiber
 lent by a business partner has an enterprise circuit ID and no carrier's ID, and
-counts at its far end. Three carriers are among the vendors, and a circuit names a contact of its own.
+counts at its far end. Each device that a circuit connects has the interface it lands on.
+The carriers are among the vendors, and a circuit names a contact of its own.
 
 The contacts of vendors are new in 0.8.0: Example Telecom, a fictional carrier, names
 its account manager and its repair desk once, and every circuit of that carrier has them

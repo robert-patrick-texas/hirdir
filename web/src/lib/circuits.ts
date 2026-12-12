@@ -633,6 +633,24 @@ export function lineCarrier(
   return primary ? `${primary} (the primary carrier)` : "The primary carrier";
 }
 
+/**
+ * The carriers a cost line may name: blank for the primary one, and each carrier of a
+ * segment once, also one that has several (P-347).
+ */
+export function lineCarriers(
+  circuit: Pick<Circuit, "carrier" | "carrier_hid" | "carriers">,
+): Array<{ value: string; label: string }> {
+  const others = new Map((circuit.carriers ?? []).map((link) => [link.vendor_hid, link.vendor]));
+  others.delete(circuit.carrier_hid ?? "");
+  return [
+    {
+      value: "",
+      label: lineCarrier({ vendor: null, vendor_hid: null }, circuit.carrier?.name ?? null),
+    },
+    ...[...others].map(([value, label]) => ({ value, label })),
+  ];
+}
+
 // --- in a list of circuits --------------------------------------------------------------
 
 /** A circuit a list shows greyed: a draft, or one retired. */

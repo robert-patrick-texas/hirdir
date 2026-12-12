@@ -1978,7 +1978,7 @@ export interface paths {
     };
   };
   "/api/v1/circuits/{hid}/carriers": {
-    /** List the carriers of a circuit beside its primary one, by priority. */
+    /** List the segments of a circuit, each with its carrier, by priority. */
     get: {
       parameters: {
         query?: {
@@ -2007,8 +2007,10 @@ export interface paths {
       };
     };
     /**
-     * Name a carrier of a circuit beside its primary one: a local exchange carrier, the
-     * provider of a cross-connect. A vendor is named once on a circuit.
+     * Record a segment of a circuit's path: a local carrier's last mile, a transit
+     * provider's part, a cross-connect. Its carrier is the circuit's primary one unless
+     * another is named, and a carrier may have several segments, each told by its role, its
+     * side or its ID.
      */
     post: {
       parameters: {
@@ -2044,8 +2046,9 @@ export interface paths {
   };
   "/api/v1/circuits/{hid}/carriers/{link_hid}": {
     /**
-     * Remove a carrier of a circuit that was a mistake. One that a cost line names is
-     * not removed. The audit event of the removal holds what it was.
+     * Remove a segment of a circuit that was a mistake. One whose carrier a cost line
+     * names is not removed while the circuit has that carrier by it alone. The audit event of
+     * the removal holds what it was.
      */
     delete: {
       parameters: {
@@ -2070,7 +2073,7 @@ export interface paths {
         };
       };
     };
-    /** Change a carrier of a circuit. */
+    /** Change a segment of a circuit. */
     patch: {
       parameters: {
         query?: never;
@@ -2384,8 +2387,8 @@ export interface paths {
       };
     };
     /**
-     * Connect items and device groups to a circuit, each on a side, all together. A
-     * device is connected to a circuit once.
+     * Connect items and device groups to a circuit, each on a side, at the interface it
+     * lands on where that is given, all together. A device is connected to a circuit once.
      */
     post: {
       parameters: {
@@ -2447,7 +2450,7 @@ export interface paths {
         };
       };
     };
-    /** Change the side of a device of a circuit, or its notes. */
+    /** Change the side of a device of a circuit, its interface or its notes. */
     patch: {
       parameters: {
         query?: never;
@@ -10292,20 +10295,25 @@ export interface components {
       row_version: number;
       sort?: number | null;
     };
-    /** A carrier to name for a circuit. Left out, its priority puts it last. */
+    /**
+     * A segment to record for a circuit. Left out, its priority puts it last. A second one
+     * of the same carrier, role and side needs an ID to tell the two apart.
+     */
     CircuitCarrierAdd: {
       carrier_circuit_id?: string | null;
       notes?: string | null;
       priority?: number | null;
       role: string;
-      vendor_hid: string;
+      side?: "a" | "z" | null;
+      /** Left out, the circuit's primary carrier. */
+      vendor_hid?: string | null;
     };
     /**
-     * A carrier of a circuit beside its primary one, in its part, with the ID it gives the
-     * circuit.
+     * A segment of a circuit's path from its A side to its Z side, with its carrier
+     * (P-347). A carrier may have several.
      */
     CircuitCarrierOut: {
-      /** The ID this carrier gives the circuit. */
+      /** The ID this carrier gives the segment. */
       carrier_circuit_id: string | null;
       circuit_hid: string;
       created_at: string;
@@ -10313,21 +10321,25 @@ export interface components {
       notes: string | null;
       /** The order in which they are listed, from 1. */
       priority: number;
-      /** Its part: a value of the carrier_role list. */
+      /** A value of the carrier_role list. */
       role: string;
       row_version: number;
+      /** The side it is at. Null is neither. */
+      side: "a" | "z" | null;
       updated_at: string;
       /** The name of the vendor. */
       vendor: string;
+      /** The carrier of the segment. */
       vendor_hid: string;
     };
-    /** Fields of a carrier of a circuit to change, and the version they were read at. */
+    /** Fields of a segment of a circuit to change, and the version they were read at. */
     CircuitCarrierPatch: {
       carrier_circuit_id?: string | null;
       notes?: string | null;
       priority?: number | null;
       role?: string | null;
       row_version: number;
+      side?: "a" | "z" | null;
       vendor_hid?: string | null;
     };
     /** A circuit, as the item or the device group it connects lists it. */
@@ -10335,6 +10347,8 @@ export interface components {
       enterprise_circuit_id: string | null;
       /** The HID of the circuit. */
       hid: string;
+      /** The interface the circuit lands on, as the device names it (P-330). */
+      interface: string | null;
       /** The HID of the connection, a device of the circuit. */
       link_hid: string;
       name: string;
@@ -10493,16 +10507,22 @@ export interface components {
     /** A device to connect: one item or one device group, on a side. */
     CircuitDeviceAdd: {
       group_hid?: string | null;
+      interface?: string | null;
       item_hid?: string | null;
       notes?: string | null;
       side: "a" | "z";
     };
-    /** An item or a device group that a circuit connects, on one of its sides. */
+    /**
+     * An item or a device group that a circuit connects, on one of its sides. One on the
+     * A side receives at the download rate, and one on the Z side at the upload rate.
+     */
     CircuitDeviceOut: {
       circuit_hid: string;
       created_at: string;
       group_hid: string | null;
       hid: string;
+      /** The interface the circuit lands on, as the device names it (P-330). */
+      interface: string | null;
       item_hid: string | null;
       /** What the device is called: an item's name, a group's name. */
       name: string;
@@ -10515,6 +10535,7 @@ export interface components {
     };
     /** Fields of a device of a circuit to change, and the version they were read at. */
     CircuitDevicePatch: {
+      interface?: string | null;
       notes?: string | null;
       row_version: number;
       side?: "a" | "z" | null;
@@ -10527,7 +10548,7 @@ export interface components {
     CircuitEffective: {
       /** The carrier's account team in force (P-149): its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it. */
       account_managers?: components["schemas"]["CarrierContacts"] | null;
-      /** The rate in force down: its own, or the full rate of the port, `port`. */
+      /** The rate in force toward the A side: its own, or the full rate of the port, `port`. */
       down_mbps: components["schemas"]["EffectiveValue"];
       /** The site contacts of each side, its own or its location's with the level they came from (P-149). Null in a list unless `fields` asks for it. */
       site_contacts?: components["schemas"]["SiteContacts"] | null;
@@ -10535,7 +10556,7 @@ export interface components {
       support_contacts?: components["schemas"]["CarrierContacts"] | null;
       /** Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155). */
       support_weight: components["schemas"]["EffectiveWeight"];
-      /** The rate in force up: its own, or the full rate of the port, `port`. */
+      /** The rate in force away from the A side: its own, or the full rate of the port, `port`. */
       up_mbps: components["schemas"]["EffectiveValue"];
       /** The Z side's activation in force, as `z_installed_on`. */
       z_activated_on: components["schemas"]["EffectiveValue"];
@@ -10656,7 +10677,7 @@ export interface components {
       carrier: components["schemas"]["VendorRef"] | null;
       carrier_circuit_id: string | null;
       carrier_hid: string | null;
-      /** Its carriers beside the primary one, by priority. */
+      /** The segments of its path, each with its carrier, by priority (P-347). */
       carriers: components["schemas"]["CircuitCarrierOut"][] | null;
       circuit_type: string | null;
       /** The contacts it names of its own (P-149). */
@@ -10673,7 +10694,7 @@ export interface components {
       description: string | null;
       /** The devices it connects. */
       devices: components["schemas"]["CircuitDeviceOut"][] | null;
-      /** Its own rate down. Blank is the port's. */
+      /** The rate it is limited to toward the A side. Blank is the port's speed. */
       down_mbps: string | null;
       effective: components["schemas"]["CircuitEffective"];
       enterprise_circuit_id: string | null;
@@ -10700,7 +10721,7 @@ export interface components {
       speed: string | null;
       support_weight: string | null;
       tags: string[];
-      /** Its own rate up. Blank is the port's. */
+      /** The rate it is limited to away from the A side. Blank is the port's speed. */
       up_mbps: string | null;
       updated_at: string;
       updated_by: string | null;

@@ -5475,7 +5475,7 @@
       },
       "CircuitCarrierAdd": {
         "additionalProperties": false,
-        "description": "A carrier to name for a circuit. Left out, its priority puts it last.",
+        "description": "A segment to record for a circuit. Left out, its priority puts it last. A second one\nof the same carrier, role and side needs an ID to tell the two apart.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5519,14 +5519,36 @@
             "title": "Role",
             "type": "string"
           },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
           "vendor_hid": {
-            "maxLength": 36,
-            "title": "Vendor Hid",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out, the circuit's primary carrier.",
+            "title": "Vendor Hid"
           }
         },
         "required": [
-          "vendor_hid",
           "role"
         ],
         "title": "CircuitCarrierAdd",
@@ -5534,7 +5556,7 @@
       },
       "CircuitCarrierOut": {
         "additionalProperties": false,
-        "description": "A carrier of a circuit beside its primary one, in its part, with the ID it gives the\ncircuit.",
+        "description": "A segment of a circuit's path from its A side to its Z side, with its carrier\n(P-347). A carrier may have several.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5545,7 +5567,7 @@
                 "type": "null"
               }
             ],
-            "description": "The ID this carrier gives the circuit.",
+            "description": "The ID this carrier gives the segment.",
             "title": "Carrier Circuit Id"
           },
           "circuit_hid": {
@@ -5578,13 +5600,29 @@
             "type": "integer"
           },
           "role": {
-            "description": "Its part: a value of the carrier_role list.",
+            "description": "A value of the carrier_role list.",
             "title": "Role",
             "type": "string"
           },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The side it is at. Null is neither.",
+            "title": "Side"
           },
           "updated_at": {
             "format": "date-time",
@@ -5597,6 +5635,7 @@
             "type": "string"
           },
           "vendor_hid": {
+            "description": "The carrier of the segment.",
             "title": "Vendor Hid",
             "type": "string"
           }
@@ -5607,6 +5646,7 @@
           "vendor_hid",
           "vendor",
           "role",
+          "side",
           "carrier_circuit_id",
           "priority",
           "notes",
@@ -5619,7 +5659,7 @@
       },
       "CircuitCarrierPatch": {
         "additionalProperties": false,
-        "description": "Fields of a carrier of a circuit to change, and the version they were read at.",
+        "description": "Fields of a segment of a circuit to change, and the version they were read at.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5674,6 +5714,21 @@
             "title": "Row Version",
             "type": "integer"
           },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a",
+                  "z"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
           "vendor_hid": {
             "anyOf": [
               {
@@ -5713,6 +5768,18 @@
             "title": "Hid",
             "type": "string"
           },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interface the circuit lands on, as the device names it (P-330).",
+            "title": "Interface"
+          },
           "link_hid": {
             "description": "The HID of the connection, a device of the circuit.",
             "title": "Link Hid",
@@ -5747,6 +5814,7 @@
           "name",
           "enterprise_circuit_id",
           "side",
+          "interface",
           "link_hid",
           "record_status"
         ],
@@ -6764,6 +6832,18 @@
             ],
             "title": "Group Hid"
           },
+          "interface": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interface"
+          },
           "item_hid": {
             "anyOf": [
               {
@@ -6805,7 +6885,7 @@
       },
       "CircuitDeviceOut": {
         "additionalProperties": false,
-        "description": "An item or a device group that a circuit connects, on one of its sides.",
+        "description": "An item or a device group that a circuit connects, on one of its sides. One on the\nA side receives at the download rate, and one on the Z side at the upload rate.",
         "properties": {
           "circuit_hid": {
             "title": "Circuit Hid",
@@ -6830,6 +6910,18 @@
           "hid": {
             "title": "Hid",
             "type": "string"
+          },
+          "interface": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The interface the circuit lands on, as the device names it (P-330).",
+            "title": "Interface"
           },
           "item_hid": {
             "anyOf": [
@@ -6890,6 +6982,7 @@
           "hid",
           "circuit_hid",
           "side",
+          "interface",
           "item_hid",
           "group_hid",
           "name",
@@ -6906,6 +6999,18 @@
         "additionalProperties": false,
         "description": "Fields of a device of a circuit to change, and the version they were read at.",
         "properties": {
+          "interface": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interface"
+          },
           "notes": {
             "anyOf": [
               {
@@ -6981,7 +7086,7 @@
           },
           "down_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The rate in force down: its own, or the full rate of the port, `port`."
+            "description": "The rate in force toward the A side: its own, or the full rate of the port, `port`."
           },
           "site_contacts": {
             "anyOf": [
@@ -7011,7 +7116,7 @@
           },
           "up_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The rate in force up: its own, or the full rate of the port, `port`."
+            "description": "The rate in force away from the A side: its own, or the full rate of the port, `port`."
           },
           "z_activated_on": {
             "$ref": "#/components/schemas/EffectiveValue",
@@ -7722,7 +7827,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its carriers beside the primary one, by priority.",
+            "description": "The segments of its path, each with its carrier, by priority (P-347).",
             "title": "Carriers"
           },
           "circuit_type": {
@@ -7853,7 +7958,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its own rate down. Blank is the port's.",
+            "description": "The rate it is limited to toward the A side. Blank is the port's speed.",
             "title": "Down Mbps"
           },
           "effective": {
@@ -8035,7 +8140,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its own rate up. Blank is the port's.",
+            "description": "The rate it is limited to away from the A side. Blank is the port's speed.",
             "title": "Up Mbps"
           },
           "updated_at": {
@@ -38306,7 +38411,7 @@
     },
     "/api/v1/circuits/{hid}/carriers": {
       "get": {
-        "description": "List the carriers of a circuit beside its primary one, by priority.",
+        "description": "List the segments of a circuit, each with its carrier, by priority.",
         "operationId": "list_carriers_api_v1_circuits__hid__carriers_get",
         "parameters": [
           {
@@ -38371,7 +38476,7 @@
         ]
       },
       "post": {
-        "description": "Name a carrier of a circuit beside its primary one: a local exchange carrier, the\nprovider of a cross-connect. A vendor is named once on a circuit.",
+        "description": "Record a segment of a circuit's path: a local carrier's last mile, a transit\nprovider's part, a cross-connect. Its carrier is the circuit's primary one unless\nanother is named, and a carrier may have several segments, each told by its role, its\nside or its ID.",
         "operationId": "add_carrier_api_v1_circuits__hid__carriers_post",
         "parameters": [
           {
@@ -38443,7 +38548,7 @@
     },
     "/api/v1/circuits/{hid}/carriers/{link_hid}": {
       "delete": {
-        "description": "Remove a carrier of a circuit that was a mistake. One that a cost line names is\nnot removed. The audit event of the removal holds what it was.",
+        "description": "Remove a segment of a circuit that was a mistake. One whose carrier a cost line\nnames is not removed while the circuit has that carrier by it alone. The audit event of\nthe removal holds what it was.",
         "operationId": "remove_carrier_api_v1_circuits__hid__carriers__link_hid__delete",
         "parameters": [
           {
@@ -38486,7 +38591,7 @@
         ]
       },
       "patch": {
-        "description": "Change a carrier of a circuit.",
+        "description": "Change a segment of a circuit.",
         "operationId": "update_carrier_api_v1_circuits__hid__carriers__link_hid__patch",
         "parameters": [
           {
@@ -39097,7 +39202,7 @@
         ]
       },
       "post": {
-        "description": "Connect items and device groups to a circuit, each on a side, all together. A\ndevice is connected to a circuit once.",
+        "description": "Connect items and device groups to a circuit, each on a side, at the interface it\nlands on where that is given, all together. A device is connected to a circuit once.",
         "operationId": "add_devices_api_v1_circuits__hid__devices_post",
         "parameters": [
           {
@@ -39216,7 +39321,7 @@
         ]
       },
       "patch": {
-        "description": "Change the side of a device of a circuit, or its notes.",
+        "description": "Change the side of a device of a circuit, its interface or its notes.",
         "operationId": "update_device_api_v1_circuits__hid__devices__link_hid__patch",
         "parameters": [
           {

@@ -20,6 +20,7 @@ import {
   groupKindLabel,
   inServiceBy,
   lineCarrier,
+  lineCarriers,
   mbpsText,
   moneyText,
   notInServiceText,
@@ -907,15 +908,6 @@ export function CircuitCosts({ circuit, mayEdit, onChanged }: ChangeProps) {
       )}
     </section>
   );
-}
-
-/** The carriers a cost line may name: blank for the primary one, or one of the others. */
-function lineCarriers(circuit: Circuit): Array<{ value: string; label: string }> {
-  const primary = circuit.carrier?.name;
-  return [
-    { value: "", label: primary ? `${primary} (the primary carrier)` : "The primary carrier" },
-    ...(circuit.carriers ?? []).map((link) => ({ value: link.vendor_hid, label: link.vendor })),
-  ];
 }
 
 interface CostFormProps {

@@ -70,6 +70,7 @@ VENDORS = (
     ("Canonical", [], "Ubuntu support"),
     ("Cisco", ["Cisco Systems"], None),
     ("Example Cloud", [], "A fictional provider of hosted services"),
+    ("Example Colocation", [], "A fictional data center that cross-connects circuits"),
     ("Example Local Exchange", [], "A fictional local exchange carrier"),
     ("Example Reseller", [], "A fictional reseller of hardware and support"),
     ("Example Software", [], "A fictional maker of network management software"),
@@ -890,9 +891,9 @@ REPLACED = ("site2-sw-floor-03", "site2-sw-access-07", "refresh", "CHG0031877", 
 
 ROOM_102 = "Americas > Central > Site-2 > Building 1 > Floor 1 > Room 102"
 COMMS_ROOM = "Americas > East > Site-1 > Comms Room"
-# The circuits (P-145 to P-153): name and fields, its other carriers (vendor, part,
-# number), its cost lines (description, monthly cost, and the rest), and its devices
-# (an item's hostname or a group's name, and the side).
+# The circuits (P-145 to P-153): name and fields, its segments (carrier, role, side and
+# ID, P-347), its cost lines (description, monthly cost, and the rest), and its devices
+# (an item's hostname or a group's name, the side, and the interface, P-330).
 CIRCUITS: tuple[tuple[Any, ...], ...] = (
     (
         # Its far end is in the carrier's network, and has no location.
@@ -921,10 +922,11 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             # A credit for the first months, which has ended.
             ("Promotional credit", "-50.00", {"ends_on": "2025-12-31"}),
         ),
-        (("site2-fw-edge", "a"),),
+        (("site2-fw-edge", "a", "ethernet1/1"),),
     ),
     (
-        # Between two buildings, with the local exchange carrier's part and number.
+        # Between two sites: one local carrier has the last mile at each end, each with its
+        # ID, and a cross-connect brings the circuit to the Z side.
         "Site-1 to Site-2",
         {
             "circuit_type": "point_to_point",
@@ -937,12 +939,16 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
             "a_activated_on": "2024-11-01",
             "owner": "Network Engineering",
         },
-        (("Example Local Exchange", "local_exchange", "LEC-778-0001"),),
+        (
+            ("Example Local Exchange", "last_mile", "a", "LEC-778-0001"),
+            ("Example Local Exchange", "last_mile", "z", "LEC-778-0002"),
+            ("Example Colocation", "cross_connect", "z", "XC-2041"),
+        ),
         (
             ("Port", "400.00", {}),
             ("Local loop", "120.00", {"vendor": "Example Local Exchange"}),
         ),
-        (("site2-rtr-wan-01", "z"),),
+        (("site2-rtr-wan-01", "z", "GigabitEthernet0/0/1"),),
     ),
     (
         # Lent by a business partner: an enterprise circuit ID, and no carrier's ID.
@@ -963,7 +969,7 @@ CIRCUITS: tuple[tuple[Any, ...], ...] = (
         },
         (),
         (("Fiber lease", "300.00", {"starts_on": "2026-01-01"}),),
-        (("site2-rtr-wan-02", "a"),),
+        (("site2-rtr-wan-02", "a", "Gi0/0/2"),),
     ),
     (
         # Into the carrier's private network, a circuit group of the kind network, named
@@ -1622,7 +1628,7 @@ def build(db: Session) -> None:
             },
         )
     its_circuits = {}
-    for name, given, carriers, lines, devices in CIRCUITS:
+    for name, given, segments, lines, devices in CIRCUITS:
         fields = dict(given)
         for day in circuit_records.DATES:
             if day in fields:
@@ -1639,12 +1645,17 @@ def build(db: Session) -> None:
         fields["owner_hid"] = its_owners[fields.pop("owner")].hid
         circuit = circuit_records.create_circuit(db, SEED, {"name": name, **fields})
         its_circuits[name] = circuit
-        for vendor, role, number in carriers:
+        for vendor, role, side, its_id in segments:
             circuit_records.add_carrier(
                 db,
                 SEED,
                 circuit.hid,
-                {"vendor_hid": vendors[vendor].hid, "role": role, "carrier_circuit_id": number},
+                {
+                    "vendor_hid": vendors[vendor].hid,
+                    "role": role,
+                    "side": side,
+                    "carrier_circuit_id": its_id,
+                },
             )
         for description, cost, more in lines:
             line = _dated(more)
@@ -1663,10 +1674,10 @@ def build(db: Session) -> None:
             SEED,
             circuit.hid,
             [
-                {"group_hid": made[holder].hid, "side": side}
+                {"group_hid": made[holder].hid, "side": side, "interface": interface}
                 if holder in made
-                else {"item_hid": item(holder).hid, "side": side}
-                for holder, side in devices
+                else {"item_hid": item(holder).hid, "side": side, "interface": interface}
+                for holder, side, interface in devices
             ],
         )
     for name, side, role, person in CIRCUIT_CONTACTS:

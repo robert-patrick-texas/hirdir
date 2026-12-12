@@ -1501,6 +1501,9 @@ class CircuitConnection(Model):
     name: str
     enterprise_circuit_id: str | None
     side: Literal["a", "z"] = Field(description="The side of the circuit the device is on.")
+    interface: str | None = Field(
+        description="The interface the circuit lands on, as the device names it (P-330)."
+    )
     link_hid: str = Field(description="The HID of the connection, a device of the circuit.")
     record_status: RecordStatus = Field(description="That of the circuit.")
 

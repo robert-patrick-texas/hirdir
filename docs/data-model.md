@@ -1487,7 +1487,7 @@ between two of the enterprise's places, or from one of them into a carrier's net
 a cloud service. A circuit shares what the inventory holds: its ends are locations,
 its carriers vendors, its contacts contact records, its owner an owner, the carrier
 network its Z side reaches a circuit group, and its devices items and device groups
-(D-157, D-158, P-145 to P-154, P-317, P-319, P-320).
+(D-157, D-158, P-145 to P-154, P-317, P-319, P-320, P-347).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -1496,12 +1496,12 @@ network its Z side reaches a circuit group, and its devices items and device gro
 | `description`, `notes` | text | |
 | `circuit_type` | choice | a value of the `circuit_type` list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other`. Optional |
 | `port_mbps` | decimal | the speed of the physical interface, in Mbps, more than zero |
-| `down_mbps`, `up_mbps` | decimal | the rates the circuit is limited to, download and upload, in Mbps, more than zero and not more than `port_mbps`, which they need. Blank is the full rate of the port |
+| `down_mbps`, `up_mbps` | decimal | the rates the circuit is limited to, download and upload, in Mbps, more than zero and not more than `port_mbps`, which they need. `down_mbps` is the rate toward the A side, and `up_mbps` the rate away from it (P-330). Blank is the full rate of the port |
 | `a_location_hid`, `z_location_hid` | reference | the A side, the source, and the Z side, the destination: each a location, or blank where that end is not one of the enterprise's places. At least one is given |
 | `z_group_hid` | reference | the carrier network the Z side reaches: a circuit group of the kind `network`, not retired when it is named, and never one of the kind `collection`. Optional, and never beside `z_location_hid`: a Z side names a location, a network, or neither. Named so since `networks` are the address ranges of the inventory |
 | `a_note`, `z_note` | text | where a side ends: "carrier network", "cloud on-ramp", "demarc in the basement". Required for a side with no location and, on the Z side, no network; a Z side that names a network may have one too |
 | `cost_side` | choice | `a` or `z`: the side whose site the circuit's cost and support weight count at. Given to a new circuit from the setting `circuit_cost_side` |
-| `carrier_hid` | reference | the primary carrier, or the other party that provides the circuit: a vendor. Optional |
+| `carrier_hid` | reference | the primary carrier, or the other party that provides the circuit: a vendor. It answers for most of the transport and for the agreement with the enterprise. Optional |
 | `carrier_circuit_id` | text | the ID the primary carrier gives the circuit, as the carrier writes it. Optional, and needs `carrier_hid`. Called `carrier_circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
 | `billing_account` | text | the billing account number |
 | `billing_contract` | text | the reference of the billing contract |
@@ -1519,7 +1519,9 @@ field of a billing code. An owner outside the team marks the circuit as an excep
 
 **The speed** is shown short, `speed`: `1G` for a port of 1,000 at its full rate,
 `1G / 200M` for one limited to 200 both ways, `1G / 200M / 20M` for 200 down and 20
-up; a multiple of 1,000 is written in G and a speed below 1 in k. `effective.down_mbps`
+up; a multiple of 1,000 is written in G and a speed below 1 in k. Down is toward the A
+side: a device on the A side receives at the download rate, and one on the Z side at the
+upload rate. A circuit with no rate of its own runs at the port's speed both ways. `effective.down_mbps`
 and `effective.up_mbps` are the rates in force, with the source `own`, or `port` where
 the rate is blank and is the port speed, and a list filters and sorts by them (P-146).
 
@@ -1573,23 +1575,40 @@ will cost.
 
 ### `circuit_carriers`
 
-The carriers of a circuit beside its primary one, any number of them (P-148).
+The segments of a circuit: the parts that make its path from its A side to its Z side,
+each with its carrier (P-347). A segment is a local carrier's last mile that the primary
+carrier arranged, a transit provider's part, or a cross-connect that the enterprise ordered
+from a data center. Any number of them are recorded, those worth recording. A circuit with
+none runs on its primary carrier from end to end.
 
 | Field | Type | Notes |
 |---|---|---|
 | `circuit_hid` | reference | not changed afterwards |
-| `vendor_hid` | reference | the carrier, a vendor |
-| `role` | choice | its part: a value of the `carrier_role` list, `local_exchange`, `cross_connect`, `last_mile`, `other` |
-| `carrier_circuit_id` | text | the ID this carrier gives the circuit, where it gives one. Called `circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
+| `vendor_hid` | reference | the carrier of the segment, a vendor. Left out when a segment is made, the circuit's primary carrier |
+| `role` | choice | a value of the `carrier_role` list: `local_exchange`, `cross_connect`, `last_mile`, `transit`, `other` |
+| `side` | choice | `a` or `z`, the side it is at. Blank is neither |
+| `carrier_circuit_id` | text | the ID this carrier gives the segment, where it gives one. Called `circuit_number` before 0.9.20, and no alias of the old name is kept (P-340) |
 | `priority` | integer | the order in which they are listed, from 1. Left out, one more than the highest |
 | `notes` | text | |
 
-A vendor is named once on a circuit, the primary carrier among them. A carrier's
-ID is unique with that carrier, without regard to case, across every circuit and in
-both places, as its primary and as another, as a contract's number is with its vendor.
-A business partner that provides dark fiber is entered as a vendor too. An additional
-carrier is removed outright, with an audit event that holds what it was; one that a cost
-line names is neither removed nor given another vendor while the line names it.
+**One carrier may have several segments**: the last mile at both ends, or two
+cross-connects, and the primary carrier may have segments of its own. Until 0.9.20 a vendor
+was named once on a circuit. What is refused is a twin, a segment that nothing tells from
+another: two segments of one circuit with the same carrier, role and side each need an ID.
+
+**A carrier's ID is one circuit's**, without regard to case, as the circuit's own or as a
+segment's, as a contract's number is one contract's with its vendor. Two segments never
+share an ID. A segment of the primary carrier may have the circuit's own ID, since it is the
+same circuit.
+
+A business partner that provides dark fiber is entered as a vendor too. A segment is
+removed outright, with an audit event that holds what it was. Where a cost line names its
+carrier, and the circuit has that carrier by this segment alone, the segment is neither
+removed nor given another carrier while the line names it. The contacts a circuit has from
+its carrier are the primary carrier's, and never a segment's.
+
+The table, the routes and the file keep the name `circuit_carriers` until the segments have
+an order along the path (P-348).
 
 ### `circuit_costs`
 
@@ -1600,7 +1619,7 @@ The monthly recurring cost of a circuit, as the lines the carrier bills (P-150).
 | `circuit_hid` | reference | not changed afterwards |
 | `description` | text | required, and unique within its circuit without regard to case: "Port", "Local loop", "Access", "Promotional credit" |
 | `monthly_cost` | money | required; below zero for a credit |
-| `vendor_hid` | reference | the carrier that bills the line: the circuit's primary carrier or one of its other carriers. Blank is the primary carrier, and a vendor that is neither is refused |
+| `vendor_hid` | reference | the carrier that bills the line: the circuit's primary carrier or the carrier of one of its segments. Blank is the primary carrier, and a vendor that is neither is refused |
 | `starts_on`, `ends_on` | date | the days the line is billed. Optional, a blank being open: a new rate is a line that ends and one that begins |
 | `notes` | text | |
 
@@ -1609,27 +1628,35 @@ A line that was a mistake is removed outright, with an audit event that holds wh
 was; one that was billed for a time is given an end. The primary carrier of a circuit is
 not replaced while a line names it by name: the line is given another carrier, or a
 blank one, first, so that no line is billed by a vendor that is no carrier of its
-circuit.
+circuit. It may be replaced where a segment has that carrier too.
 
 ### `circuit_devices`
 
-The devices a circuit connects (P-147).
+The devices a circuit connects, and the port it lands on at each (P-147, P-330).
 
 | Field | Type | Notes |
 |---|---|---|
 | `circuit_hid` | reference | not changed afterwards |
 | `item_hid` or `group_hid` | reference | exactly one: an item, or a device group such as a pair of routers that share the circuit. Not changed afterwards |
 | `side` | choice | `a` or `z` |
+| `interface` | text | the interface the circuit lands on, as the device names it: `GigabitEthernet0/0/1`, `Gi0/0/1`, or a subinterface, `Gi0/0/1.100`. At most 100 characters. Optional |
 | `notes` | text | |
+
+An `interface` is kept as it is typed and compared in one form (P-331): with no white space,
+in lower case, and a short type written out in full, so that `Gi0/0/1`, `gi 0/0/1` and
+`GigabitEthernet0/0/1` are one port. hirdir, vakr and sunstone compare by one table, as the
+[Integrations](integrations.md#interface-names) page says. An interface is not unique, since
+two circuits may land on subinterfaces of one port.
 
 A device is connected to one circuit once. The record of an item and of a device group
 lists, in `circuits` and to be read only, the circuits it is connected to, each with
-its side. A connection that was a mistake, or whose device was taken out, is removed
-outright, with an audit event that holds what it was. A replacement hands the
+its side and its interface. A connection that was a mistake, or whose device was taken
+out, is removed outright, with an audit event that holds what it was. A replacement hands the
 connections of the item that left to the item that took its place, in the same change,
-as it hands over its memberships, on every circuit that is not retired: a retired
-circuit keeps the device it connected while it ran. A retired item stays listed where it
-was connected, marked so, and is connected to nothing new.
+as it hands over its memberships, each with its side and its interface as they are, on
+every circuit that is not retired: a retired circuit keeps the device it connected while
+it ran. A retired item stays listed where it was connected, marked so, and is connected to
+nothing new.
 
 ### `vendor_contacts` and `circuit_contacts`
 
@@ -1789,7 +1816,8 @@ lists are `catalog_type`, `catalog_function`, `state_reason`, `item_condition`,
 `contact_role`, `location_kind`, `replacement_reason`, `capacity_category`,
 `circuit_type`, `carrier_role`, `reference_kind` and `system_kind`. `contact_role` and
 `location_kind` are loaded with their defaults by release 0.5.0, the first to use them,
-`capacity_category` by 0.6.0, `circuit_type` and `carrier_role` by 0.8.0,
+`capacity_category` by 0.6.0, `circuit_type` and `carrier_role` by 0.8.0, and the role
+`transit` by 0.9.20 (P-347),
 `reference_kind` by 0.9.0, with `photograph`, `map`, `sketch`, `floor_plan`, `diagram`,
 `administration_guide`, `installation_guide`, `data_sheet`, `release_notes`,
 `letter_of_authorization`, `test_results` and `other`, and `system_kind` by 0.9.3, with

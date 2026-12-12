@@ -1,2 +1,4 @@
-hid,circuit,vendor,role,carrier_circuit_id,priority,notes
-,Site-1 to Site-2,Example Local Exchange,local_exchange,LEC-778-0001,1,
+hid,circuit,vendor,role,side,carrier_circuit_id,priority,notes
+,Site-1 to Site-2,Example Local Exchange,last_mile,a,LEC-778-0001,1,
+,Site-1 to Site-2,Example Local Exchange,last_mile,z,LEC-778-0002,2,
+,Site-1 to Site-2,Example Colocation,cross_connect,z,XC-2041,3,
