@@ -8,9 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 
-from hirdir.db.models import ExternalSystem, Registration
+from hirdir.db.models import ExternalSystem
 from hirdir.domain import nodes
 from hirdir.io import bundle, reports
 
@@ -96,9 +96,6 @@ def test_the_bundles_of_the_examples_pass_the_checker(tmp_path: Path) -> None:
     spec.loader.exec_module(examples)
     written = {}
     with examples.seeded() as db:
-        used = ExternalSystem.hid.in_(select(Registration.system_hid))
-        db.execute(update(ExternalSystem).where(used).values(integration="registered"))
-        db.commit()
         for system in (None, *db.scalars(select(ExternalSystem).order_by(ExternalSystem.name))):
             if system is not None and system.integration != "registered":
                 continue
