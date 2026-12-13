@@ -137,9 +137,9 @@ A host with an earlier release is upgraded by installing the new package.
 ## Status
 
 0.9.21 is the latest release. How it fits with vakr and sunstone is in
-[Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
-and operator documentation, backup and restore checked, and the timing run again on the
-release. The order of work is in the [build plan](docs/build-plan.md).
+[Integrations](docs/integrations.md). Next is 0.9.22, which so far gives each acceptance
+test a port of its own. Then 1.0.0: an accessibility pass, complete user and operator
+documentation, backup and restore checked, and the timing run again on the release. The order of work is in the [build plan](docs/build-plan.md).
 
 Every example in this repository is fictional.
 
