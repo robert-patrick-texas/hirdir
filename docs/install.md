@@ -2845,6 +2845,12 @@ scripts that send this:
 - **A replacement dated ahead is refused** where the item that leaves is connected to a
   circuit that is not retired (P-356), with a `422` on `replaced_on`. Send it on the day it
   is made, or later with its own day.
+- **Fewer records are marked `not_reported`** by a file read from a system with `complete`
+  in the mode `update` (P-357). A row may give the HID of a deleted record beside an
+  identifier that another record is registered under. That other record is no longer
+  marked. The row is `unmatched`, as before: correct its HID in the system that sends it.
+  A record marked before the upgrade stays so until a row finds it, or a person sets its
+  status.
 
 Going back to 0.9.21 needs no backup, because the schema is the same:
 

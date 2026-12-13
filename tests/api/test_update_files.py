@@ -273,6 +273,46 @@ def test_an_unmatched_row_holds_back_neither_the_apply_nor_what_complete_marks(
     assert _registration(make, system, there)["status"] == "registered"
 
 
+@pytest.mark.parametrize("kind", ["items", "device_groups"])
+def test_a_record_whose_identifier_stands_beside_the_hid_of_a_deleted_one_is_reported(
+    make: Maker, files: Files, admin: dict[str, str], kind: str
+) -> None:
+    """An Admin deleted a record and it was entered anew, under the identifier its tool
+    still reports with the HID of the old one (P-357)."""
+    system = _system(make)
+    route, holder = f"/{kind.replace('_', '-')}", f"{kind.removeprefix('device_')[:-1]}_hid"
+
+    def entered(name: str, external_id: str | None) -> dict[str, Any]:
+        record = make.item(name=name) if kind == "items" else make.group(name, "stack")
+        if external_id is not None:
+            body = {"system_hid": system["hid"], holder: record["hid"], "external_id": external_id}
+            make.post("/registrations", body)
+        return record
+
+    def status(record: dict[str, Any]) -> str:
+        [one] = make.get(f"{route}/{record['hid']}")["registrations"]
+        return one["status"]
+
+    old = entered("site2-sw-01", None)
+    _delete(make.client, admin, route, [old["hid"]])
+    anew, there = entered("site2-sw-01", "node-1"), entered("site2-sw-02", "node-2")
+    gone = entered("site2-sw-03", "node-3")
+    text = lines("hid,external_id", f"{old['hid']}, node-1 ", f"{there['hid']},node-2")
+
+    preview = files.preview(kind, text, mode="update", system=SYSTEM, complete="true")
+
+    assert outcomes(preview) == ["unmatched", "unchanged"]
+    assert preview["job"]["not_reported"] == 1
+    assert [one["hid"] for one in preview["not_reported_first"]] == [gone["hid"]]
+    applied = files.apply(preview)
+    assert (applied["unmatched"], applied["not_reported"]) == (1, 1)
+    assert [status(one) for one in (anew, there, gone)] == [
+        "registered",
+        "registered",
+        "not_reported",
+    ]
+
+
 @pytest.mark.parametrize("mode", ["update", "upsert"])
 def test_a_complete_file_in_which_no_row_finds_a_record_marks_nothing_and_says_why(
     run: Any, make: Maker, files: Files, tmp_path: Path, mode: str

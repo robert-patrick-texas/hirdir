@@ -21,7 +21,7 @@ rest go on.
 import hashlib
 import logging
 import threading
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
@@ -603,9 +603,30 @@ def _worked(
         and named
         and not any(result.outcome == "rejected" for result in results)
     ):
+        given = _identifiers(
+            rows[result.row - 1].values for result in results if result.outcome == UNMATCHED
+        )
         field = _holder(which.name)
-        marks = len(systems.not_named(db, system_hid, field, {hid for hid in named if hid}))
+        found = {hid for hid in named if hid}
+        marks = len(systems.not_named(db, system_hid, field, found, given))
     return rows, results, marks
+
+
+def _identifiers(rows: Iterable[Mapping[str, Any]]) -> set[str]:
+    """Return the identifiers that rows give, of what the system the file was read from
+    reports."""
+    return {values["external_id"].strip() for values in rows if values.get("external_id")}
+
+
+def _reported_by(db: Session, job: ImportJob) -> tuple[set[str], set[str]]:
+    """Return what the stored rows of a file say its system reports: the HIDs of the records
+    they found, and the identifiers of the rows that found none (P-357)."""
+    of_job = ImportRow.job_hid == job.hid
+    found = db.scalars(
+        select(ImportRow.record_hid).where(of_job, ImportRow.record_hid.is_not(None))
+    )
+    without = db.scalars(select(ImportRow.values).where(of_job, ImportRow.outcome == UNMATCHED))
+    return {hid for hid in found if hid}, _identifiers(without)
 
 
 def _holder(name: str) -> str:
@@ -922,15 +943,9 @@ def not_reported_first(db: Session, job: ImportJob) -> list[tuple[str, str]]:
         return []
     if not_reported_held(job) is not None:
         return []
-    named = set(
-        db.scalars(
-            select(ImportRow.record_hid).where(
-                ImportRow.job_hid == job.hid, ImportRow.record_hid.is_not(None)
-            )
-        )
-    )
+    named, given = _reported_by(db, job)
     field = _holder(job.entity)
-    left = systems.not_named(db, job.system_hid, field, {hid for hid in named if hid})
+    left = systems.not_named(db, job.system_hid, field, named, given)
     return [(one.hid, systems.holder_name(one)) for _, one in left[:FIRST_NOT_REPORTED]]
 
 
@@ -1591,17 +1606,11 @@ def _mark_not_reported(
         return 0
     if not (job.updated or job.unchanged):
         return 0
-    named = set(
-        db.scalars(
-            select(ImportRow.record_hid).where(
-                ImportRow.job_hid == job.hid, ImportRow.record_hid.is_not(None)
-            )
-        )
-    )
+    named, given = _reported_by(db, job)
     # Each change is the import's, as the changes of its rows are, and names the job.
     by_the_import = audit.because(replace(context, via="import"), "import", None, job.hid)
     return systems.mark_not_reported(
-        db, by_the_import, job.system_hid, _holder(job.entity), {hid for hid in named if hid}
+        db, by_the_import, job.system_hid, _holder(job.entity), named, given
     )
 
 

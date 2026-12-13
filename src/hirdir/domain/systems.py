@@ -1113,10 +1113,14 @@ def registered_with(db: Session, system_hid: str, field: str) -> set[str]:
 
 
 def not_named(
-    db: Session, system_hid: str, field: str, named: set[str]
+    db: Session, system_hid: str, field: str, named: set[str], given: set[str]
 ) -> list[tuple[Registration, Item | DeviceGroup]]:
     """Return the items, or the groups, not retired that are `registered` with a system
-    and that a file of it did not name, with their registrations, by name (P-248)."""
+    and that a file of it did not name, with their registrations, by name (P-248).
+
+    `named` is the HIDs of the records its rows found, and `given` the identifiers of its
+    rows that found none: the system reports what is registered under one of those too,
+    though the HID beside it is that of a record deleted since (P-357)."""
     model = HOLDERS[field][0]
     found = db.execute(
         select(Registration, model)
@@ -1127,17 +1131,27 @@ def not_named(
             model.record_status != "retired",
         )
     )
-    left = [(one, holder) for one, holder in found if holder.hid not in named]
+    left = [
+        (one, holder)
+        for one, holder in found
+        if holder.hid not in named and one.external_id not in given
+    ]
     return sorted(left, key=lambda pair: (records.key(holder_name(pair[1])), pair[1].hid))
 
 
 def mark_not_reported(
-    db: Session, context: AuditContext, system_hid: str, field: str, named: set[str]
+    db: Session,
+    context: AuditContext,
+    system_hid: str,
+    field: str,
+    named: set[str],
+    given: set[str],
 ) -> int:
     """Give each item, or each group, registered with a system that a file of everything
     it reports did not name the status `not_reported`, each by a change of its own
-    (P-248). Nothing else of the record changes. Return how many were marked."""
-    left = not_named(db, system_hid, field, named)
+    (P-248, and `not_named` for `named` and `given`). Nothing else of the record changes.
+    Return how many were marked."""
+    left = not_named(db, system_hid, field, named, given)
     for registration, _ in left:
         records.apply(db, context, REGISTRATION_TYPE, registration, None, {"status": NOT_REPORTED})
     return len(left)
