@@ -685,6 +685,35 @@ def test_the_command_printed_after_an_apply_lists_every_item_that_it_marked(
     assert names == {*(one["name"] for one in marked), "marked before"}
 
 
+def test_the_words_before_the_command_are_true_of_the_members_of_a_stack_it_does_not_report(
+    run: Any, make: Maker, files: Files
+) -> None:
+    """The list of items finds one by the registration of its stack too, though the file
+    that marked the others named the item itself."""
+    system = _system(make)
+    member, gone = _vm(make, "a member"), _vm(make, "an item")
+    stack = make.stack("a stack", [member])
+    _known(make, system, "item", member, gone)
+    _known(make, system, "group", stack)
+    [shown] = make.get(f"/device-groups/{stack['hid']}")["registrations"]
+    held = make.get(f"/registrations/{shown['hid']}")
+    body = {"row_version": held["row_version"], "status": "not_reported"}
+    make.patch(f"/registrations/{held['hid']}", body)
+    text = f"hid,external_id\n{member['hid']},{member['hid']}\n"
+    preview = files.preview("items", text, system=SYSTEM, complete="true")
+
+    applied = run("imports", "apply", preview["job"]["hid"])
+
+    assert "1 marked not reported" in applied.stderr
+    assert _registration(make, system, member)["status"] == "registered"
+    assert applied.stderr.splitlines()[-2] == (
+        f"every item that {SYSTEM} does not report now, or whose stack or cluster it does not "
+        "report, from earlier imports too:"
+    )
+    listed = run(*_listing(applied.stderr), "--columns", "name", "--format", "csv").stdout
+    assert {line.split(",")[1] for line in listed.splitlines()[1:]} == {"a member", "an item"}
+
+
 def test_the_command_printed_after_a_file_of_groups_lists_the_groups(
     run: Any, make: Maker, tmp_path: Path
 ) -> None:

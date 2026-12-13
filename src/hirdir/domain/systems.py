@@ -997,27 +997,29 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
         f"{'device group' if isinstance(one, DeviceGroup) else 'item'} {holder_name(one)}"
         for one in holders
     ]
+    # A row that names a retired record is refused, whatever HID it gives.
+    retired = any(one.record_status == "retired" for one in holders)
     model, _ = HOLDERS[field]
-    where = next(files for other, files in FILE_OF.items() if other != field)
     if len(holders) == 1:
         [holder] = holders
-        note = f"{said[0]} is registered with {system} as {given}: "
-        if holder.hid == hid:
-            # The system has its HID already, and sends it in the file of the other kind.
-            return f"{note}what {system} reports of it goes in a file of {where}"
-        # A row that names a retired record is refused, whatever HID it gives.
-        first = "bring it back, then " if holder.record_status == "retired" else ""
-        note += f"{first}give {system} its HID, {holder.hid}"
+        steps = ["bring it back"] if retired else []
+        if holder.hid != hid:
+            steps.append(f"give {system} its HID, {holder.hid}")
+        note = f"{said[0]} is registered with {system} as {given}"
+        if steps:
+            note += f": {', then '.join(steps)}"
         of_it = "it"
     else:
         named = " and ".join(
             f"{one} ({holder.hid})" for one, holder in zip(said, holders, strict=True)
         )
+        back = "bring it back if it is retired, " if retired else ""
         note = f"{named} are registered with {system} as {given}: leave only the right one "
-        note += f"registered, then give {system} its HID"
+        note += f"registered, {back}then give {system} its HID"
         of_it = "a device group" if model is Item else "an item"
     if all(isinstance(one, model) for one in holders):
         return note
+    where = next(files for other, files in FILE_OF.items() if other != field)
     return f"{note}. What {system} reports of {of_it} goes in a file of {where}"
 
 

@@ -3215,7 +3215,7 @@ records, reports, bundles and exports, and what seven files say and do row for r
 - **A page of items reads the models of its items once** for what was seen of them: 131 ms
   with the hardware of every one seen, and 123 now, beside 119 at 0.9.19.
 - **A file of models reads the spellings and the SNMP identifiers of every model once**,
-  since 0.9.23 (P-361): 10,000 models are previewed in 21 to 22 s, as the table below says.
+  since 0.9.23 (P-361): 10,000 models are previewed in 18 to 24 s, as the table below says.
 
 What was looked at and left:
 
