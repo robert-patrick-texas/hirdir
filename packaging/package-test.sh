@@ -3211,8 +3211,10 @@ witness_tools() {
 
     api GET /vendors
     vendor=$(json '[v["hid"] for v in d["items"] if v["name"] == "Upgrade Witness Networks"][0]')
-    made="$(said_of "$vendor" vendors '"enterprise_number": 32473')"
-    made="$made $(said_of "$witness_entry" catalog-entries '"pid_aliases": ["UW-48P-A"], "sys_object_ids": ["1.3.6.1.4.1.32473.1.48"]')"
+    # The highest number hirdir takes, far above any that is given out: the one for examples,
+    # 32473, is that of a vendor in examples/, which are loaded after the upgrade.
+    made="$(said_of "$vendor" vendors '"enterprise_number": 1000000000')"
+    made="$made $(said_of "$witness_entry" catalog-entries '"pid_aliases": ["UW-48P-A"], "sys_object_ids": ["1.3.6.1.4.1.1000000000.1.48"]')"
     made="$made $(said_of "$witness_site" sites '"time_zone": "America/Chicago"')"
     made="$made $(said_of "$witness_full" items '"observed_vendor": "Upgrade Witness Networks", "observed_pid": "UW-48P-A", "observed_serial_number": "UWN0000X099", "hardware_observed_at": "2026-11-02T15:00:00Z"')"
     made="$made $(said_of "$witness_stack" device-groups '"observed_members": [{"position": 1, "serial_number": "UWN0000S001", "vendor": "Upgrade Witness Networks", "pid": "UW-48P", "role": "active"}, {"position": 2, "serial_number": "UWN0000S098", "vendor": "Upgrade Witness Networks", "pid": "UW-48P", "role": "member"}], "members_observed_at": "2026-11-02T15:00:00Z"')"
