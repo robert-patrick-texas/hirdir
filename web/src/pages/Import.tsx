@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { type ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { CheckField, SelectField } from "../components/Field";
+import { GoesOnTrying } from "../components/GoesOnTrying";
 import { ImportCreated } from "../components/ImportCreated";
 import { Pager } from "../components/Pager";
 import {
@@ -55,6 +56,7 @@ import {
 } from "../lib/preview";
 import { fieldErrors } from "../lib/problems";
 import { useSite } from "../lib/product";
+import { type Following, failuresNext, listSays, NO_FAILURES } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { systemPath } from "../lib/systems";
 import { IMPORTS_SORT } from "../lib/tableSorts";
@@ -95,6 +97,9 @@ export function Import() {
   const [jobsTurn, setJobsTurn] = useState(0);
   // Counts the applies that ended here, after each of which the tables are counted again.
   const [appliedTurn, setAppliedTurn] = useState(0);
+  // 0.9.23: whether the job on the page can be read while it is followed: while it cannot,
+  // its own part says so, and the past imports beneath it do not (P-360).
+  const [following, setFollowing] = useState<Following>(null);
   const mayImport = allows(user.role, "inventory");
 
   /** Send a file to be previewed, and show the preview it becomes. */
@@ -175,10 +180,11 @@ export function Import() {
           busy={busy}
           onChanged={() => setJobsTurn((turn) => turn + 1)}
           onEnded={() => setAppliedTurn((turn) => turn + 1)}
+          onFollowing={setFollowing}
           again={mine ? () => preview(mine.file, mine.entity, mine.mode, mine.from) : undefined}
         />
       )}
-      <PastJobs turn={jobsTurn} current={hid} />
+      <PastJobs turn={jobsTurn} current={hid} following={following} />
     </>
   );
 }
@@ -341,6 +347,8 @@ interface OneJobProps {
   onChanged: () => void;
   /** 0.9.13: an apply ended: what the tables hold has changed (P-286). */
   onEnded: () => void;
+  /** 0.9.23: how the job is being read while it is followed, and null once it is not (P-360). */
+  onFollowing: (following: Following) => void;
   again: (() => void) | undefined;
 }
 
@@ -351,7 +359,7 @@ interface OneJobProps {
  * and followed again. 0.9.19: a preview in the background is shown, once it has come, as
  * one answered at once is: its counts as the job has them, and its first rows read (P-325).
  */
-function OneJob({ hid, sent, busy, onChanged, onEnded, again }: OneJobProps) {
+function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowing, again }: OneJobProps) {
   const [turn, setTurn] = useState(0);
   // 0.9.19: the answer of a file sent from this page takes the keyboard, and so the view,
   // to its job, whether it is previewed at once or in the background: once, as the job
@@ -368,6 +376,9 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, again }: OneJobProps) {
     return () => cancelAnimationFrame(frame);
   }, [sentHere]);
   const followed = useJob(hid, {
+    // The answer of the preview is shown at once; the job as the server has it follows.
+    first: sent?.preview.job,
+    afresh: true,
     onEnded: () => {
       setTurn((count) => count + 1);
       onChanged();
@@ -375,16 +386,24 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, again }: OneJobProps) {
     },
     onPreviewed: onChanged,
   });
-  // The answer of the preview is shown at once; the job as the server has it follows.
-  const job: Job | undefined = followed.job ?? sent?.preview.job;
+  const job: Job | undefined = followed.job;
   const bulk = job?.source === "bulk";
+  const following = !followed.underWay ? null : followed.error ? "unread" : "read";
+  useEffect(() => {
+    onFollowing(following);
+    return () => onFollowing(null);
+  }, [following, onFollowing]);
 
   return (
     <section aria-labelledby="import-job" data-testid="import-job" data-status={job?.status}>
       <h2 id="import-job" ref={heading} tabIndex={-1} data-job-home="">
         {job ? (bulk ? "Bulk edit" : `Preview of ${job.file_name ?? "a file"}`) : "Preview"}
       </h2>
-      <Problem error={followed.job ? null : followed.error} />
+      <Problem error={followed.underWay ? null : followed.error} />
+      <GoesOnTrying
+        what={bulk ? "bulk edit" : "import"}
+        error={followed.underWay ? followed.error : null}
+      />
       {followed.loading && !job && (
         <p role="status" className="muted loading-late">
           Loading…
@@ -512,8 +531,15 @@ function notAsked(job: Job): boolean {
   return job.status === "previewed" || isPreviewing(job) || previewFailed(job);
 }
 
+interface PastJobsProps {
+  turn: number;
+  current: string;
+  /** 0.9.23: how the job on the page is being read while it is followed (P-360). */
+  following: Following;
+}
+
 /** The previews that were made, newest first until a header is clicked: files, or bulk edits. */
-function PastJobs({ turn, current }: { turn: number; current: string }) {
+function PastJobs({ turn, current, following }: PastJobsProps) {
   const [source, setSource] = useState<Job["source"]>("file");
   const [offset, setOffset] = useState(0);
   // The server pages this list and sorts it, over every job and not the page on show: a
@@ -539,14 +565,22 @@ function PastJobs({ turn, current }: { turn: number; current: string }) {
   // and after the answer of a busy server, no sooner than it says (P-265).
   const underWay = items.some(isUnderWay);
   const { loading, reload, error } = jobs;
+  // 0.9.23: each reading takes the last one's error away, so its failures are kept here
+  // until one is answered, to be said once (P-360). Where a job is followed on the page, a
+  // reading that failed is tried again whatever the list holds.
+  const [failures, setFailures] = useState(NO_FAILURES);
+  const failed = failuresNext(failures, error, loading, following);
+  if (failed !== failures) setFailures(failed);
+  const says = jobs.data ? listSays(failed, following) : error;
+  const tries = underWay || (jobs.data && following !== null && failed.last !== null);
   // 0.9.19: a job that began or ended on the page is read again with the rest of the
   // list, which stays on show meanwhile, and is not said to be loading (review P5).
   useReloadOn(turn, reload);
   useEffect(() => {
-    if (!underWay || loading) return;
+    if (!tries || loading) return;
     const timer = setTimeout(reload, waitAsTold(JOBS_POLL_MS, error));
     return () => clearTimeout(timer);
-  }, [underWay, loading, reload, error]);
+  }, [tries, loading, reload, error]);
 
   return (
     <section aria-labelledby="import-jobs">
@@ -565,7 +599,8 @@ function PastJobs({ turn, current }: { turn: number; current: string }) {
           <option value="bulk">Bulk edits</option>
         </SelectField>
       </div>
-      <Problem error={jobs.error} />
+      <Problem error={tries ? null : says} />
+      <GoesOnTrying what="list" error={tries ? says : null} />
       {jobs.loading && !jobs.data && (
         <p role="status" className="muted loading-late">
           Loading…

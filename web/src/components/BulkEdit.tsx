@@ -36,6 +36,7 @@ import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
 import { useJob } from "../lib/useJob";
 import { CheckField, CheckGroupField, SelectField } from "./Field";
 import { FormFields } from "./FormFields";
+import { GoesOnTrying } from "./GoesOnTrying";
 import { ApplyCounts, ApplyPreview, JobCounts, LeftOutOf, PreviewRows } from "./Preview";
 import { Problem } from "./Problem";
 import { useShownRefusal } from "./RecordForm";
@@ -582,6 +583,23 @@ function BulkPreview(props: BulkPreviewProps) {
     if (now === null || now === document.body) opening.current?.focus({ preventScroll: true });
   }, []);
 
+  // 0.9.23: the server has the job no more: nothing that was shown of it holds (P-360).
+  if (!followed.job) {
+    return (
+      <div className="bulk-preview" data-testid="bulk-preview">
+        <Problem error={error ?? followed.error} />
+        <p className="actions">
+          <button type="button" onClick={onChange} disabled={busy}>
+            Change the edit
+          </button>
+          <button type="button" onClick={onClose} disabled={busy}>
+            Close
+          </button>
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="bulk-preview" data-testid="bulk-preview" data-status={job.status}>
       <p ref={opening} tabIndex={-1} data-job-home="" data-testid="bulk-intro">
@@ -600,7 +618,8 @@ function BulkPreview(props: BulkPreviewProps) {
         againHint=""
         followAt={`/import/${encodeURIComponent(job.hid)}`}
       />
-      <Problem error={error ?? followed.error} />
+      <Problem error={error} />
+      <GoesOnTrying what="bulk edit" error={followed.error} />
       <p className="actions">
         {unchanged && (
           <button type="button" onClick={onChange} disabled={busy}>
