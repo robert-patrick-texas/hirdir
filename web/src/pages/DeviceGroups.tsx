@@ -525,6 +525,10 @@ export function DeviceGroups() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const startFilter = params.get("filter");
+  // 0.9.23: a link may ask for the retired and the drafts too, as that to what a system
+  // does not report (P-359).
+  const withArchived = params.get("archived") === "1";
+  const withDrafts = params.get("drafts") === "1";
   const [adding, setAdding] = useState(false);
   // 0.9.7: the rows ticked retired, and deleted by an Admin (P-227, P-228).
   const removal = useTickedRemoval<DeviceGroup>("device_group");
@@ -570,7 +574,7 @@ export function DeviceGroups() {
         />
       )}
       <DataGrid<DeviceGroup>
-        key={startFilter ?? ""}
+        key={`${startFilter ?? ""} ${withArchived} ${withDrafts}`}
         id="device-groups"
         noun={["group", "groups"]}
         entity="device_groups"
@@ -588,6 +592,14 @@ export function DeviceGroups() {
         shortFilter="type:eq:stack name:prefix:site2-"
         quickFields={GROUP_WORDS}
         startFilter={startFilter}
+        startSwitches={
+          withArchived || withDrafts
+            ? {
+                ...(withArchived ? { archived: true } : {}),
+                ...(withDrafts ? { drafts: true } : {}),
+              }
+            : null
+        }
         switches={{ archived: "Include retired", drafts: "Include drafts" }}
       >
         {mayEdit && !adding && (

@@ -473,7 +473,7 @@ test("a tool's report: three machines, then a file of two that is everything it 
   await expect(linkTo(marks, third, hidOf(third))).toBeVisible();
   await page.getByRole("button", { name: "Apply 2 rows" }).click();
   await whenApplied(page, 2);
-  await expect(marks.locator("p")).toHaveText(
+  await expect(marks.locator("p").first()).toHaveText(
     `1 item was marked as not reported by ${system}, each to be looked at.`,
   );
   // A past import says which system it was read from.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "../api/client";
-import { parseFilter } from "./filter";
+import { ITEM_WORDS, parseFilter } from "./filter";
 import { CHOICE_LISTS, choiceLabel, choiceOptions } from "./options";
 import {
   asksBeforeClearing,
@@ -12,6 +12,7 @@ import {
   linked,
   linkHint,
   notReportedBy,
+  notReportedPath,
   notTaken,
   passText,
   REGISTRATION_STATUSES,
@@ -136,6 +137,41 @@ describe("systems as words and links", () => {
     expect(groups.pathname).toBe("/groups");
     expect(groups.searchParams.get("minor")).toBeNull();
   });
+
+  it("finds what a system does not report now, with every record an import can mark (P-359)", () => {
+    const items = new URL(notReportedPath("items", "Example NMS"), "http://localhost");
+    expect(items.pathname).toBe("/items");
+    expect(Object.fromEntries(items.searchParams)).toEqual({
+      filter: "registration.system:eq:Example NMS registration.status:eq:not_reported",
+      minor: "1",
+      archived: "1",
+      drafts: "1",
+    });
+    const groups = new URL(notReportedPath("groups", "Example NMS"), "http://localhost");
+    expect(groups.pathname).toBe("/groups");
+    expect(Object.fromEntries(groups.searchParams)).toEqual({
+      filter: "registration.system:eq:Example NMS registration.status:eq:not_reported",
+      archived: "1",
+      drafts: "1",
+    });
+  });
+
+  it.each(['The "core" NMS', "NMS a:eq:b", " NMS, east ", "NMS & co #1?"])(
+    "keeps the two conditions on a system named %j",
+    (name) => {
+      const path = new URL(notReportedPath("items", name), "http://localhost");
+      const read = parseFilter(path.searchParams.get("filter") ?? "", ITEM_WORDS);
+      expect(read).toEqual({
+        ok: true,
+        filter: {
+          and: [
+            { field: "registration.system", op: "eq", value: name },
+            { field: "registration.status", op: "eq", value: "not_reported" },
+          ],
+        },
+      });
+    },
+  );
 
   it("writes a name the short form cannot hold as a filter tree, which the grid reads too", () => {
     const awkward = new URL(registeredPath("items", "NetWatch a:eq:b"), "http://localhost");

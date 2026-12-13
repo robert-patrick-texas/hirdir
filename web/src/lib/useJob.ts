@@ -5,11 +5,13 @@
 // shows how far the apply has got, and stops reading once it has ended. 0.9.19: a
 // preview of more than a hundred rows is answered at once too, and is followed in the
 // same way while it is previewing (P-325). A page that is left and come back to reads
-// the job afresh, and follows it again if it is still under way.
+// the job afresh, and follows it again if it is still under way. 0.9.23: a reading that
+// fails keeps the job as it was last read, and is tried again; a job that the server has
+// no more is let go (P-360).
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ApiError, api } from "../api";
-import { toApiError } from "./hooks";
+import { hearAskAgain, noteRead, toApiError } from "./hooks";
 import { isUnderWay, type Job, whatEnded } from "./preview";
 import { waitAsTold } from "./watch";
 
@@ -20,6 +22,11 @@ export interface FollowedJob {
   /** The job as the server last answered it: undefined until it is read. */
   job: Job | undefined;
   error: ApiError | null;
+  /**
+   * 0.9.23: its preview or its apply is under way: it is read again a moment after each
+   * answer, and after a reading that failed too (P-360).
+   */
+  underWay: boolean;
   loading: boolean;
   /** Read it again now. */
   reload: () => void;
@@ -33,6 +40,8 @@ interface Options {
    * once, and not read again until it is applied.
    */
   first?: Job | undefined;
+  /** 0.9.23: read it at once all the same: the page may be come back to much later (P-360). */
+  afresh?: boolean;
   /** The apply ended, applied or stopped: what it changed may be read again. */
   onEnded?: (job: Job) => void;
   /**
@@ -52,16 +61,19 @@ interface State {
 }
 
 /** Read a job, and read it again every moment while its preview or its apply is under way. */
-export function useJob(hid: string, { first, onEnded, onPreviewed }: Options = {}): FollowedJob {
+export function useJob(
+  hid: string,
+  { first, afresh = first === undefined, onEnded, onPreviewed }: Options = {},
+): FollowedJob {
   const [state, setState] = useState<State>(() => ({
     hid,
     job: first,
     error: null,
-    loading: first === undefined,
+    loading: afresh,
     answers: 0,
   }));
   // Each turn is one read. A page that has the job already reads it when it is applied.
-  const [turn, setTurn] = useState(first === undefined ? 1 : 0);
+  const [turn, setTurn] = useState(afresh ? 1 : 0);
   const ended = useEffectEvent((job: Job) => onEnded?.(job));
   const previewed = useEffectEvent((job: Job) => onPreviewed?.(job));
   // The status the job was last seen in, to tell when what was under way has ended.
@@ -77,10 +89,14 @@ export function useJob(hid: string, { first, onEnded, onPreviewed }: Options = {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
+        const failure = toApiError(error);
+        noteRead(failure);
         setState((was) => ({
           ...was,
           hid,
-          error: toApiError(error),
+          // Gone, as where a backup from before it was put back: there is nothing to follow.
+          job: failure.status === 404 ? undefined : was.job,
+          error: failure,
           loading: false,
           answers: was.answers + 1,
         }));
@@ -112,12 +128,16 @@ export function useJob(hid: string, { first, onEnded, onPreviewed }: Options = {
   }, [job]);
 
   const reload = useCallback(() => setTurn((count) => count + 1), []);
+  // What a busy server did not answer is asked for again with Try again (P-265).
+  const refusedBusy = state.error?.busy != null;
+  useEffect(() => (refusedBusy ? hearAskAgain(reload) : undefined), [refusedBusy, reload]);
   const started = useCallback((given: Job) => {
     setState((was) => ({ ...was, hid: given.hid, job: given, error: null, loading: false }));
   }, []);
   return {
     job,
     error: state.hid === hid ? state.error : null,
+    underWay: working,
     loading: state.hid === hid ? state.loading : first === undefined,
     reload,
     started,

@@ -12,6 +12,9 @@
 //      marked as not reported, a file of items marking no group.
 //   4. The group reads Not reported, with the two ways on; the list of groups shows To be
 //      looked at and the status of the registration, and the first page counts it.
+//   5. 0.9.23: once applied, an import that marked any leads to the list of all that the
+//      system does not report now (P-359): of the items with the minor one, the draft and
+//      the archived one among them, and of the groups with the draft.
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark
 // is in every name it gives a record. It changes no setting and no account but its own. The
@@ -280,7 +283,7 @@ test("a file of device groups that a tool reports registers them, and one that i
   await expect(linkTo(marks, third, `/groups/${hidOf(third)}`)).toBeVisible();
   await page.getByRole("button", { name: "Apply 2 rows" }).click();
   await whenApplied(page, 2);
-  await expect(marks.locator("p")).toHaveText(
+  await expect(marks.locator("p").first()).toHaveText(
     `1 device group was marked as not reported by ${system}, each to be looked at.`,
   );
   await expectClean(page, seen);
@@ -384,6 +387,113 @@ test("a group its system reports no more is marked on its page, in the list and 
   await told.getByRole("button", { name: "Set back to Registered" }).click();
   await expect(row).toHaveAttribute("data-status", "registered");
   await expect(table.getByTestId("not-reported-line")).toHaveCount(0);
+  await expectClean(page, seen);
+});
+
+test("an import that marked any leads to the list of all that its system does not report now (P-359)", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  await records(request, account);
+  const headers = await session(request, account);
+  const named = host("sw-11");
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: await make(request, headers, "/vendors", { name: label("Example Optics") }),
+    pid: `LIST-${id}`,
+  });
+  const item = (hostname: string, more: object) =>
+    make(request, headers, "/items", { catalog_entry_hid: model, hostname, ...more });
+  const register = (held: object, name: string) =>
+    make(request, headers, "/registrations", {
+      system_hid: hidOf(system),
+      ...held,
+      external_id: `n-${name}`,
+      status: "registered",
+    });
+  // Everything an import marks, whatever a list leaves out until it is asked for.
+  const chassis = await item(named, {});
+  await register({ item_hid: chassis }, named);
+  const left = {
+    [host("sw-12")]: {},
+    [host("sw-13")]: { record_status: "draft" },
+    [host("sw-14")]: { lifecycle_state: "Archived" },
+    [host("mod-12")]: {},
+  };
+  let module = "";
+  for (const [name, more] of Object.entries(left)) {
+    module = await item(name, more);
+    await register({ item_hid: module }, name);
+  }
+  // The last is put into the chassis once it is registered: a system takes no minor item.
+  const moved = await request.patch(`./api/v1/items/${module}`, {
+    headers,
+    data: { parent_item_hid: chassis, position: "Slot 1", row_version: 1 },
+  });
+  expect(moved.status(), await moved.text()).toBe(200);
+  const draft = host("stack-4");
+  const planned = await make(request, headers, "/device-groups", {
+    type: "stack",
+    name: draft,
+    record_status: "draft",
+  });
+  await register({ group_hid: planned }, draft);
+
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  let job = await preview(page, {
+    file: `items-${id}-list.csv`,
+    records: "items",
+    mode: "Update only",
+    from: system,
+    complete: true,
+    rows: [
+      ["hostname", "external_id", "observed_status"],
+      [named, `n-${named}`, "online"],
+    ],
+  });
+  const marks = job.getByTestId("import-not-reported");
+  const list = marks.getByTestId("not-reported-list");
+  // Nothing is marked yet: there is no list to lead to.
+  await expect(marks).toHaveAttribute("data-count", /^[4-9]$/);
+  await expect(list).toHaveCount(0);
+  await page.getByRole("button", { name: "Apply 1 row" }).click();
+  await whenApplied(page, 1);
+  await expect(list).toHaveText(
+    `Everything ${system} does not report now, from earlier imports too.`,
+  );
+  await list.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
+  await expect(page.getByLabel("Filter", { exact: true })).toHaveValue(
+    `registration.system:eq:${system} registration.status:eq:not_reported`,
+  );
+  const items = page.getByTestId("grid-items");
+  for (const name of Object.keys(left)) {
+    await expect(items.getByRole("link", { name, exact: true }), name).toBeVisible();
+  }
+  await expect(items.getByRole("link", { name: named, exact: true })).toHaveCount(0);
+
+  // Device groups: the list of groups, with the draft among them.
+  job = await preview(page, {
+    file: `device_groups-${id}-list.csv`,
+    records: "device_groups",
+    from: system,
+    complete: true,
+    rows: groupRows(stacks.slice(0, 2)),
+  });
+  await page.getByRole("button", { name: "Apply 2 rows" }).click();
+  await whenApplied(page, 2);
+  await expect(list).toHaveText(
+    `Everything ${system} does not report now, from earlier imports too.`,
+  );
+  await list.getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Groups" })).toBeVisible();
+  const groups = page.getByTestId("grid-device-groups");
+  for (const name of [stacks[2] ?? "", draft]) {
+    await expect(groups.getByRole("link", { name, exact: true }), name).toBeVisible();
+  }
+  await expect(page.getByTestId("grid-total")).toHaveText("2 groups");
   await expectClean(page, seen);
 });
 
