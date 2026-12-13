@@ -4965,6 +4965,8 @@ P-339, P-347, P-351):
   button that opened it. A button that moves a device to the other side keeps it. Once a
   row is removed, or devices are connected, the heading of the section takes it. 0.9.23: a
   device chosen to connect leaves it in the box it was found by, for the next (P-360).
+  Where one alone is chosen, as the item that takes the place of another, Choose another
+  takes it.
 - **A value that cannot be sent.** In every form that changes a record, Save and Undo
   changes can be pressed as soon as anything was typed, also where it is no value the field
   takes, as `abc` in a Priority. Save then sends nothing and says what is wrong under the
@@ -5371,13 +5373,17 @@ the item list does: they stay as typed in the page's address and are sent as the
 and a link from such a view to the item list carries them. The filter boxes of the
 renewals report and of circuit costs take the short form only, as before.
 
-0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes its
-own button away (P-360). After Save in the form of a record it stays in the field that
-Enter was pressed in, or at the foot of the form where Save is. After Apply or Resume on
-the Import page it is on the heading of the job, and the window stays where it was. Where
-the apply or the file is refused it is on the button that was pressed, or in the field
-that was refused. Whoever has put it elsewhere meanwhile keeps it there, and a pointer
-gets no ring where none was.
+0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes
+its own button away (P-360). After Save in the form of a record it stays in the field
+that Enter was pressed in, or at the foot of the form where Save is, and the form stays
+where it stands in the window while the lists above it are read again. The fields stay
+open while a save is under way: what is typed then is kept, is not saved yet, and goes
+with the next save, also where the save is refused. A form that closes once it has
+saved, as one beneath a row does, has its fields disabled meanwhile. After Apply or
+Resume on the Import page it is on the heading of the job, and the window stays where it
+was. Where the apply or the file is refused it is on the button that was pressed, or in
+the field that was refused. Whoever has put it elsewhere meanwhile keeps it there, and a
+pointer gets no ring where none was.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

@@ -40,7 +40,7 @@ import {
   switchesOf,
   zDateHint,
 } from "../lib/circuits";
-import { useLoad, useTitle } from "../lib/hooks";
+import { useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import {
   EVERY,
   useChoices,
@@ -100,12 +100,16 @@ function useNetworkOptions() {
 }
 
 /** The lists the form of a circuit offers, read once for the page. */
-function useCircuitLists() {
+function useCircuitLists(version = 0) {
   const choices = useChoices();
   const vendors = useVendorOptions();
   const owners = useOwnerOptions();
   const tags = useTags();
   const networks = useNetworkOptions();
+  // 0.9.23: quietly, as the record has changed: an owner made meanwhile is offered.
+  useReloadOn(version, () => {
+    for (const list of [choices, vendors, owners, tags, networks]) list.refresh();
+  });
   // The same object while what was read stays the same, so that the fields are made once.
   const lists = useMemo(
     () => ({
@@ -607,7 +611,7 @@ interface CircuitDetailsProps {
 
 /** The form for everything about a circuit but the side it counts at. Only what was changed is sent. */
 function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
-  const { lists, error, ready } = useCircuitLists();
+  const { lists, error, ready } = useCircuitLists(circuit.row_version);
   const specs = useMemo(() => circuitSpecs(lists, circuit, circuit.cost_side), [lists, circuit]);
   const port = circuit.port_mbps ? `${mbpsText(circuit.port_mbps)} Mbps` : "";
   const hints = port

@@ -76,7 +76,7 @@ import {
   takesTheMark,
 } from "../lib/groups";
 import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } from "../lib/health";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
 import {
@@ -760,10 +760,16 @@ function ManagedAsHelp() {
   );
 }
 
-function useGroupLists() {
+function useGroupLists(version = 0) {
   const owners = useOwnerOptions();
   const groups = useGroupOptions();
   const tags = useTags();
+  // 0.9.23: quietly, as the record has changed: an owner made meanwhile is offered.
+  useReloadOn(version, () => {
+    owners.refresh();
+    groups.refresh();
+    tags.refresh();
+  });
   const lists = useMemo(
     () => ({
       owners: owners.data ?? [],
@@ -2006,6 +2012,7 @@ function ChangeMember({
         </p>
       )}
       <EditForm<Member, Schemas["MemberPatch"]>
+        closes
         specs={specs}
         record={member}
         save={(body) =>
@@ -2140,7 +2147,7 @@ interface GroupDetailsProps {
 }
 
 function GroupDetails({ group, onSaved, onReload }: GroupDetailsProps) {
-  const { lists, error, ready } = useGroupLists();
+  const { lists, error, ready } = useGroupLists(group.row_version);
   const specs = useMemo(() => groupSpecs(lists, group, group.type), [lists, group]);
   // A group nested in another has the location and the plan of that group unless it has
   // its own: the form says which it is, and how to have the one from above again.

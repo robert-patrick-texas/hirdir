@@ -1077,6 +1077,7 @@ function ChangeLine({
       <h3 id="change-line">Change {line.name}</h3>
       <Problem error={sites.error} />
       <EditForm<PurchaseLine, Schemas["PurchaseLinePatch"]>
+        closes
         specs={specs}
         record={line}
         save={async (body) => {

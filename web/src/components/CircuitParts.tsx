@@ -636,6 +636,7 @@ function ChangeSegment(props: ChangeSegmentProps) {
       <h3 id="change-segment">Change the segment {segmentName(segment, choices)}</h3>
       <Problem error={vendors.error} />
       <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
+        closes
         key={`${segment.hid} ${segment.row_version}`}
         specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
         record={segment}
@@ -1266,6 +1267,7 @@ function ChangeDevice({ circuit, device, onSaved, onClose, onReload }: ChangeDev
     <section className="panel" aria-labelledby="change-device">
       <h3 id="change-device">The connection of {device.name}</h3>
       <EditForm<Device, Schemas["CircuitDevicePatch"]>
+        closes
         specs={DEVICE_SPECS}
         record={device}
         save={(body) =>

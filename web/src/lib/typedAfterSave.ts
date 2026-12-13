@@ -113,6 +113,8 @@ export interface Left {
   values: FormValues;
   /** The fields kept over a value someone else saved meanwhile. */
   meanwhile: readonly string[];
+  /** 0.9.23: whether a save of it was under way, after which the record is read once more. */
+  saving: boolean;
   at: number;
   /** 0.9.23: where the keyboard was in the form as it went, if it was in it (P-360). */
   keyboard?: KeyboardAt | null;

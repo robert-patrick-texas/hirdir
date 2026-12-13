@@ -17,6 +17,7 @@ import { CONDITION_LIST } from "../lib/health";
 import { useAction, useLoad } from "../lib/hooks";
 import { fewNames, handedOverText, handOverLabel, hostsNothingHint } from "../lib/hostFollows";
 import { hostedListPath, mayHost } from "../lib/hosting";
+import { takeKeyboard } from "../lib/keyboard";
 import { useChoices, useRules, useSystemsOf } from "../lib/lists";
 import { newItemFrom, type SeenInPlace } from "../lib/observedHardware";
 import { choiceLabel, choiceOptions } from "../lib/options";
@@ -295,6 +296,7 @@ export function ReplaceItem({
               <strong>{pickLabel(chosen)}</strong> takes its place.{" "}
               <button
                 type="button"
+                ref={takeKeyboard}
                 onClick={() => choose(null)}
                 disabled={action.busy}
                 // It stands for the field, and takes the focus where the item is refused.

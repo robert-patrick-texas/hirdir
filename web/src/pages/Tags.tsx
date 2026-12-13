@@ -222,6 +222,7 @@ function TagForm({ tag, onSaved, onClose, onReload }: TagFormProps) {
     <section className="panel" aria-labelledby="edit-tag" data-testid="tag-form">
       <h2 id="edit-tag">The tag {tag.label}</h2>
       <EditForm<Tag, Schemas["TagPatch"]>
+        closes
         key={`${tag.hid} ${tag.row_version}`}
         specs={SPECS}
         record={tag}

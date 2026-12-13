@@ -230,6 +230,7 @@ function RuleForm({ rule, states, onClose, onSaved, onReload }: RuleFormProps) {
     <section className="panel" aria-labelledby="edit-rule" data-testid="rule-form">
       <h2 id="edit-rule">The rule of {rule.state}</h2>
       <EditForm<Rule, Schemas["LifecycleRulePatch"]>
+        closes
         specs={specs}
         record={rule}
         save={(body) =>

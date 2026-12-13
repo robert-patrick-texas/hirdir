@@ -123,6 +123,7 @@ describe("what a form left", () => {
     taken: formOf(SPECS, SAVED),
     values: { ...formOf(SPECS, SAVED), comments: "typed" },
     meanwhile: [],
+    saving: false,
     at: 1_000,
   };
 

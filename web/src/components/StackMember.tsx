@@ -12,6 +12,7 @@ import { queryBody } from "../lib/gridQuery";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction, useLoad } from "../lib/hooks";
 import { runsOnHost } from "../lib/hosting";
+import { takeKeyboard } from "../lib/keyboard";
 import { useRules } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import {
@@ -330,7 +331,12 @@ function JoinStack({
         ) : (
           <p data-testid="join-stack-chosen">
             Stack <Link to={groupPath(stack.hid)}>{stack.label}</Link>{" "}
-            <button type="button" onClick={() => setStack(null)} disabled={action.busy}>
+            <button
+              type="button"
+              ref={takeKeyboard}
+              onClick={() => setStack(null)}
+              disabled={action.busy}
+            >
               Choose another
             </button>
           </p>

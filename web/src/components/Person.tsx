@@ -3,7 +3,6 @@
 // nobody; another changes the contact's email and numbers where the user or the
 // operator is shown, which changes them wherever that person is named.
 
-import { useState } from "react";
 import { api, type Schemas } from "../api";
 import { tidier } from "../lib/formats";
 import { useLoad } from "../lib/hooks";
@@ -204,8 +203,7 @@ interface ContactChangesProps {
  * the version the contact is read at here: the contact is read first.
  */
 export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactChangesProps) {
-  const [turn, setTurn] = useState(0);
-  const contact = useLoad(`person ${hid} ${turn}`, (signal) =>
+  const contact = useLoad(`person ${hid}`, (signal) =>
     api.request("get", "/api/v1/contacts/{hid}", { path: { hid }, signal }),
   );
   const record = contact.data;
@@ -233,10 +231,10 @@ export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactCha
         api.request("patch", "/api/v1/contacts/{hid}", { path: { hid: record.hid }, body })
       }
       onSaved={() => {
-        setTurn((count) => count + 1);
+        contact.reload();
         onSaved();
       }}
-      onReload={() => setTurn((count) => count + 1)}
+      onReload={contact.reload}
       submitLabel={submitLabel}
     />
   );
