@@ -1534,7 +1534,10 @@ device group, as after a switch was made into a stack, is of no item: it is an e
 the row, which names the group, and in the mode `update` the row is `unmatched` with a
 note that says the same, so that a tool that sends all it has as items has the rest
 applied. A row of device groups whose identifier is an item's is held to the same. An
-identifier that is live on an item and on a group is an error in every mode. Every other row that is matched or registered so says that the
+identifier that is live on an item and on a group is an error in every mode. A row in the
+mode `update` whose HID names no record is of none, whatever has its identifier: it is
+`unmatched`, and a note names what is registered under the identifier now, with the HID to
+give the system (P-358). Every other row that is matched or registered so says that the
 system reports the item now: its registration is `registered`, with `confirmed_at`
 the moment the import was applied, and `external_id` as given. The audit trail holds
 what changed, and the import's event the count of what was confirmed: a registration
@@ -1562,6 +1565,8 @@ review, `not_reported`, until a person has looked. The next file that names it m
 it `registered` again. A file with a row that was not applied marks nothing, and
 says so. So does one in which no row finds a record that is there: it may be another
 system's, and would mark the whole list (P-350). The preview says how many would be marked, and names the first of them.
+Once it is applied, they are found in the list of items by the system and the status
+`not_reported` together, beside what earlier files of the system marked (P-359).
 `pending` and `removed` registrations are left as they are. Each file marks its own
 kind alone: a file of items marks no device group, and a file of device groups no item.
 Which things a tool sends is the tool's to decide: short-lived containers are left out by what

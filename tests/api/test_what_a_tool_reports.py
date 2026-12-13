@@ -2,6 +2,7 @@
 that system's own identifier, and what a file that is everything the system reports
 does not name is marked `not_reported`."""
 
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -618,3 +619,131 @@ def test_the_command_sends_the_system_and_says_what_the_file_marks(
         "import", str(held), "--entity", "items", "--system", SYSTEM, "--complete", expect=4
     )
     assert f"it marks nothing as not reported by {SYSTEM}: a row is rejected" in preview.stderr
+
+
+# --- the list of what an import marked (P-359) --------------------------------------
+
+
+# Names that a shell, or the short form of a filter, reads otherwise unless they are quoted.
+NAMES = (
+    SYSTEM,
+    'Kim\'s "NMS": $HOME & `site 2` \\ 100%!',
+    "Discovery registration.status:eq:registered",
+    "Net\tWatch",
+)
+
+
+def _known(make: Maker, system: dict[str, Any], whose: str, *records: dict[str, Any]) -> None:
+    """Register items, or groups, with a system by a file, which registers a minor item
+    too, each under its own HID."""
+    rows = [f"{system['hid']},{one['hid']},{one['hid']}" for one in records]
+    text = "\n".join([f"system,{whose},external_id", *rows]) + "\n"
+    Files(make.client, make.headers).load("registrations", text)
+
+
+def _listing(said: str) -> list[str]:
+    """The command that an apply printed, as a shell gives its arguments to `hirdir`."""
+    [line] = [line for line in said.splitlines() if " list --filter " in line]
+    name, *arguments = shlex.split(line)
+    assert name == "hirdir"
+    return arguments
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_command_printed_after_an_apply_lists_every_item_that_it_marked(
+    run: Any, make: Maker, tmp_path: Path, name: str
+) -> None:
+    system, other = _system(make, name), _system(make, "Another")
+    there, before = _vm(make, "there"), _vm(make, "marked before")
+    chassis = _vm(make, "chassis")
+    marked = [
+        _vm(make, "an item"),
+        make.item(name="a minor item", parent_item_hid=chassis["hid"]),
+        make.item(name="a draft", record_status="draft"),
+        make.item(name="an archived item", lifecycle_state="Archived"),
+    ]
+    elsewhere = _vm(make, "known to both")
+    _known(make, system, "item", there, before, *marked, elsewhere)
+    _known(make, other, "item", elsewhere)
+    for item, its in ((before, system), (elsewhere, other)):
+        held = _registration(make, its, item)
+        body = {"row_version": held["row_version"], "status": "not_reported"}
+        make.patch(f"/registrations/{held['hid']}", body)
+    report = tmp_path / "report.csv"
+    rows = [f"{one['hid']},{one['hid']}" for one in (there, elsewhere)]
+    report.write_text("\n".join(["hid,external_id", *rows]) + "\n")
+
+    applied = run(
+        "import", str(report), "--entity", "items", "--system", system["hid"],
+        "--mode", "update", "--complete", "--apply",
+    )  # fmt: skip
+
+    assert "4 marked not reported" in applied.stderr
+    assert " list --filter " not in applied.stdout
+    listed = run(*_listing(applied.stderr), "--columns", "name", "--format", "csv").stdout
+    names = {line.split(",")[1] for line in listed.splitlines()[1:]}
+    assert names == {*(one["name"] for one in marked), "marked before"}
+
+
+def test_the_command_printed_after_a_file_of_groups_lists_the_groups(
+    run: Any, make: Maker, tmp_path: Path
+) -> None:
+    system = _system(make)
+    there = make.group("there", "stack")
+    marked = [make.group("a stack", "stack"), make.group("a draft", "stack", record_status="draft")]
+    _known(make, system, "group", there, *marked)
+    report = tmp_path / "report.csv"
+    report.write_text(f"external_id,name\n{there['hid']},there\n")
+
+    applied = run(
+        "import", str(report), "--entity", "device_groups", "--system", SYSTEM,
+        "--complete", "--apply",
+    )  # fmt: skip
+
+    assert applied.stderr.splitlines()[-3:] == [
+        "applied: 0 created, 0 updated, 1 unchanged, 2 marked not reported",
+        f"everything {SYSTEM} does not report now, from earlier imports too:",
+        "  hirdir groups list --filter 'registration.system:eq:Example vCenter "
+        "registration.status:eq:not_reported' --include-archived --include-drafts",
+    ]
+    listed = run(*_listing(applied.stderr), "--columns", "name", "--format", "csv").stdout
+    names = [line.split(",")[1] for line in listed.splitlines()[1:]]
+    assert names == ["a draft", "a stack"]
+
+
+def test_every_way_an_apply_ends_prints_the_command_and_json_does_not(
+    run: Any, make: Maker, files: Files
+) -> None:
+    _reported(make)
+    text = _csv("vm-1,site2-vm-app,", "vm-2,site2-vm-web,")
+    first, second = (
+        files.preview("items", text, system=SYSTEM, complete="true")["job"]["hid"] for _ in range(2)
+    )
+
+    applied = run("imports", "apply", first)
+    waited = run("imports", "show", first, "--wait")
+
+    for said in (applied, waited):
+        assert "1 marked not reported" in said.stderr
+        assert "site2-vm-db" in run(*_listing(said.stderr)).stdout
+    shown = run("imports", "show", first, "--wait", "--format", "json")
+    assert " list --filter " not in shown.output
+    # The second marks nothing more, and names no list.
+    nothing = run("imports", "apply", second)
+    assert "0 marked not reported" in nothing.stderr
+    assert " list --filter " not in nothing.output
+
+
+@pytest.mark.parametrize("kept", [(), ("--format", "json")])
+def test_an_apply_that_marks_nothing_and_says_why_names_no_list(
+    run: Any, make: Maker, files: Files, kept: tuple[str, ...]
+) -> None:
+    _reported(make)
+    # The first row is the retired item's, which is rejected.
+    text = _csv("vm-4,site2-vm-old,", "vm-1,site2-vm-app,")
+    preview = files.preview("items", text, system=SYSTEM, complete="true")
+
+    applied = run("imports", "apply", preview["job"]["hid"], "--skip-rejected", *kept)
+
+    assert "nothing marked not reported: rejected rows were left out" in applied.stderr
+    assert " list --filter " not in applied.output

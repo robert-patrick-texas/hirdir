@@ -313,6 +313,194 @@ def test_a_record_whose_identifier_stands_beside_the_hid_of_a_deleted_one_is_rep
     ]
 
 
+# The kind of record a file is of, as its route, its registration and a message name it.
+KINDS = {
+    "items": ("/items", "item_hid", "item", "items"),
+    "device_groups": ("/device-groups", "group_hid", "device group", "device groups"),
+}
+
+
+def _known(
+    make: Maker, system: dict[str, Any], kind: str, name: str, ident: str, **more: Any
+) -> dict[str, Any]:
+    """A record of a kind that a system knows under an identifier. A file registers it: a
+    person is refused an identifier that another record has (P-349)."""
+    record = make.item(name=name) if kind == "items" else make.group(name, "stack")
+    values = {"system": system["name"], KINDS[kind][1].removesuffix("_hid"): record["hid"]}
+    row = {**values, "external_id": ident, **more}
+    text = lines(",".join(row), ",".join(str(value) for value in row.values()))
+    Files(make.client, make.headers).load("registrations", text)
+    return record
+
+
+def _deleted(make: Maker, admin: dict[str, str], kind: str) -> str:
+    """The HID of a record of a kind that an Admin deleted."""
+    record = make.item(name="site2-old") if kind == "items" else make.group("site2-old", "stack")
+    _delete(make.client, admin, KINDS[kind][0], [record["hid"]])
+    return record["hid"]
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_a_row_whose_hid_names_no_record_says_which_record_has_its_identifier_now(
+    make: Maker, files: Files, admin: dict[str, str], kind: str
+) -> None:
+    """The tool still sends the HID of a record that was deleted and entered anew, and
+    nothing else says that the two are one (P-358)."""
+    system, route, what = _system(make), KINDS[kind][0], KINDS[kind][2]
+    old = _deleted(make, admin, kind)
+    anew = _known(make, system, kind, "site2-sw-01", "node-1")
+    before = make.get(f"{route}/{anew['hid']}")
+    text = lines(
+        "hid,external_id,observed_status",
+        # Compared without the space at its ends, as a registration is found by it.
+        f"{old}, node-1 ,online",
+        f"{NOWHERE},node-1,online",
+        # Nothing is registered under this one, and these two give none.
+        f"{old},node-9,online",
+        f"{old},,online",
+        f"{old},  ,online",
+    )
+
+    preview = files.preview(kind, text, mode="update", system=SYSTEM)
+
+    note = (
+        f"the {what} site2-sw-01 is registered with {SYSTEM} as node-1: give {SYSTEM} its "
+        f"HID, {anew['hid']}"
+    )
+    assert outcomes(preview) == ["unmatched"] * 5
+    assert [row["notes"] for row in preview["rows"]] == [[note], [note], [], [], []]
+    said = [note, note, None, None, None]
+    assert [one["note"] for one in preview["unmatched_first"]] == said
+    assert [one["note"] for one in preview["job"]["unmatched_first"]] == said
+    # It says the same once it is applied, and nothing of the row is applied to the record.
+    applied = files.apply(preview)
+    assert (applied["applied"], applied["unmatched"]) == (0, 5)
+    assert [one["note"] for one in applied["unmatched_first"]] == said
+    stored = make.get(f"/imports/{applied['hid']}/rows", outcome="unmatched")["items"]
+    assert [row["notes"] for row in stored] == [[note], [note], [], [], []]
+    assert make.get(f"{route}/{anew['hid']}") == before
+
+    # What the note asks for puts it right.
+    right = text.splitlines()[1].replace(old, anew["hid"])
+    corrected = files.preview(
+        kind, lines(text.splitlines()[0], right), mode="update", system=SYSTEM
+    )
+    [row] = corrected["rows"]
+    assert (row["outcome"], row["record_hid"], row["notes"]) == ("update", anew["hid"], [])
+
+
+@pytest.mark.parametrize(("kind", "other"), [tuple(KINDS), tuple(reversed(KINDS))])
+def test_the_record_with_the_identifier_may_be_of_the_other_kind_and_the_row_is_not_rejected(
+    make: Maker, files: Files, admin: dict[str, str], kind: str, other: str
+) -> None:
+    system = _system(make)
+    old = _deleted(make, admin, kind)
+    found = _known(make, system, other, "site2-core", "node-1")
+
+    text = lines("hid,external_id", f"{old},node-1", f"{found['hid']},node-1")
+
+    preview = files.preview(kind, text, mode="update", system=SYSTEM)
+
+    assert outcomes(preview) == ["unmatched", "unmatched"]
+    known = f"the {KINDS[other][2]} site2-core is registered with {SYSTEM} as node-1: "
+    file = f"hat {SYSTEM} reports of it goes in a file of {KINDS[other][3]}"
+    assert [row["notes"] for row in preview["rows"]] == [
+        [f"{known}give {SYSTEM} its HID, {found['hid']}. W{file}"],
+        # A tool that sends all it has in one file has this HID right.
+        [f"{known}w{file}"],
+    ]
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_where_two_records_have_the_identifier_the_note_names_both(
+    make: Maker, files: Files, admin: dict[str, str], kind: str
+) -> None:
+    system = _system(make)
+    old = _deleted(make, admin, kind)
+    what = KINDS[kind][2]
+    second = _known(make, system, kind, "site2-sw-02", "node-1")
+    first = _known(make, system, kind, "site2-sw-01", "node-1")
+    item = _known(make, system, "items", "site2-sw-03", "node-2")
+    group = _known(make, system, "device_groups", "site2-core", "node-2")
+    text = lines("hid,external_id", f"{old},node-1", f"{old},node-2")
+
+    preview = files.preview(kind, text, mode="update", system=SYSTEM)
+
+    assert outcomes(preview) == ["unmatched", "unmatched"]
+    keep = "leave only the right one registered, then give Example vCenter its HID"
+    other = "device groups" if kind == "items" else "items"
+    of_other = "a device group" if kind == "items" else "an item"
+    assert [row["notes"] for row in preview["rows"]] == [
+        [
+            f"the {what} site2-sw-01 ({first['hid']}) and the {what} site2-sw-02 "
+            f"({second['hid']}) are registered with {SYSTEM} as node-1: {keep}"
+        ],
+        [
+            f"the item site2-sw-03 ({item['hid']}) and the device group site2-core "
+            f"({group['hid']}) are registered with {SYSTEM} as node-2: {keep}. What {SYSTEM} "
+            f"reports of {of_other} goes in a file of {other}"
+        ],
+    ]
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_a_registration_that_is_removed_names_no_record_for_the_row(
+    make: Maker, files: Files, admin: dict[str, str], kind: str
+) -> None:
+    system = _system(make)
+    old = _deleted(make, admin, kind)
+    _known(make, system, kind, "site2-sw-01", "node-1", status="removed")
+    _known(make, system, kind, "site2-sw-02", "node-2", status="removed")
+    live = _known(make, system, kind, "site2-sw-03", "node-2", status="not_reported")
+    text = lines("hid,external_id", f"{old},node-1", f"{old},node-2")
+
+    preview = files.preview(kind, text, mode="update", system=SYSTEM)
+
+    first, second = preview["rows"]
+    assert first["notes"] == []
+    # Any that is not removed counts, whatever its status, and it alone is named.
+    [note] = second["notes"]
+    assert "site2-sw-03" in note
+    assert note.endswith(f"give {SYSTEM} its HID, {live['hid']}")
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_a_retired_record_with_the_identifier_is_to_be_brought_back_first(
+    make: Maker, files: Files, admin: dict[str, str], kind: str
+) -> None:
+    """A row that names a retired record is rejected, so its HID alone puts nothing right."""
+    system, route = _system(make), KINDS[kind][0]
+    old = _deleted(make, admin, kind)
+    gone = _known(make, system, kind, "site2-sw-01", "node-1")
+    version = make.get(f"{route}/{gone['hid']}")["row_version"]
+    make.post(f"{route}/{gone['hid']}/retire", {"row_version": version}, 200)
+
+    preview = files.preview(
+        kind, lines("hid,external_id", f"{old},node-1"), mode="update", system=SYSTEM
+    )
+
+    assert outcomes(preview) == ["unmatched"]
+    assert preview["rows"][0]["notes"] == [
+        f"the retired {KINDS[kind][2]} site2-sw-01 is registered with {SYSTEM} as node-1: "
+        f"bring it back, then give {SYSTEM} its HID, {gone['hid']}"
+    ]
+
+
+def test_a_row_is_told_of_the_record_of_its_own_system_alone(
+    make: Maker, files: Files, admin: dict[str, str]
+) -> None:
+    _system(make)
+    other = _system(make, "NetWatch")
+    old = _deleted(make, admin, "items")
+    _known(make, other, "items", "site2-sw-01", "node-1")
+
+    preview = files.preview(
+        "items", lines("hid,external_id", f"{old},node-1"), mode="update", system=SYSTEM
+    )
+
+    assert preview["rows"][0]["notes"] == []
+
+
 @pytest.mark.parametrize("mode", ["update", "upsert"])
 def test_a_complete_file_in_which_no_row_finds_a_record_marks_nothing_and_says_why(
     run: Any, make: Maker, files: Files, tmp_path: Path, mode: str
@@ -372,6 +560,43 @@ def test_a_preview_in_the_background_counts_them_too(make: Maker, files: Files) 
     applied = files.apply(preview, skip_rejected="true")
     assert (applied["status"], applied["applied"], applied["rows_done"]) == ("applied", 1, 121)
     assert make.get(f"/items/{item['hid']}")["observed_status"] == "online"
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_a_preview_in_the_background_says_whose_an_identifier_is_too(
+    make: Maker, files: Files, admin: dict[str, str], kind: str
+) -> None:
+    system = _system(make)
+    old = _deleted(make, admin, kind)
+    anew = _known(make, system, kind, "site2-sw-01", "node-1")
+    there = _known(make, system, kind, "site2-sw-02", "node-2")
+    gone = _known(make, system, kind, "site2-sw-03", "node-3")
+    text = lines(
+        "hid,external_id",
+        *(f"{NOWHERE},other-{number}" for number in range(1, 111)),
+        f"{old},node-1",
+        f"{there['hid']},node-2",
+    )
+
+    preview = files.preview(kind, text, mode="update", system=SYSTEM, complete="true")
+
+    # It marks what it does not name, and not the record that the note is about (P-357).
+    job = preview["job"]
+    assert (job["status"], job["unmatched"], job["not_reported"]) == ("previewed", 111, 1)
+    assert [one["hid"] for one in job["not_reported_first"]] == [gone["hid"]]
+    note = (
+        f"the {KINDS[kind][2]} site2-sw-01 is registered with {SYSTEM} as node-1: give "
+        f"{SYSTEM} its HID, {anew['hid']}"
+    )
+
+    def stored() -> list[list[str]]:
+        rows = make.get(f"/imports/{job['hid']}/rows", outcome="unmatched", limit=200)["items"]
+        return [row["notes"] for row in rows]
+
+    assert stored() == [[]] * 110 + [[note]]
+    applied = files.apply(preview)
+    assert (applied["unmatched"], applied["stale"], applied["not_reported"]) == (111, 0, 1)
+    assert stored() == [[]] * 110 + [[note]]
 
 
 def test_a_record_deleted_after_the_preview_leaves_its_row_stale(
@@ -453,6 +678,23 @@ def test_the_command_says_what_was_unmatched_and_ends_well(
     assert "unmatched" not in plain.output
     shown = json.loads(run(*sent, "--format", "json").stdout)
     assert shown["unmatched_first"] == [{"row": 2, "key": "site2-sw-08", "note": None}]
+
+
+def test_the_command_says_which_record_has_the_identifier_of_a_row(
+    run: Any, make: Maker, admin: dict[str, str], tmp_path: Path
+) -> None:
+    old = _deleted(make, admin, "items")
+    anew = _known(make, _system(make), "items", "site2-sw-01", "node-1")
+    report = tmp_path / "seen.csv"
+    report.write_text(lines("hid,external_id", f"{old},node-1"))
+    sent = ("import", str(report), "--entity", "items", "--mode", "update", "--system", SYSTEM)
+
+    for said in (run(*sent), run(*sent, "--apply")):
+        assert said.stdout.splitlines() == [
+            "row 1  unmatched  node-1",
+            f"    the item site2-sw-01 is registered with {SYSTEM} as node-1: give {SYSTEM} its "
+            f"HID, {anew['hid']}",
+        ]
 
 
 def test_the_command_names_the_first_ten_and_counts_the_rest(
