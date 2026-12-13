@@ -1,12 +1,19 @@
 """Device groups: stacks, clusters, controller domains, nesting and dated membership."""
 
-from fastapi.testclient import TestClient
+from datetime import date
+from typing import Any
 
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from hirdir.db.models import DeviceGroupMember
 from tests.api.inventory import API, Maker, errors
 
 NOBODY = "01900000-0000-7000-8000-000000000000"
 # A day that is after whichever day the test runs on, when a member joins "today".
-LATER, LATER_STILL = "2099-01-01", "2099-01-02"
+AHEAD = "2099-01-01"
+# What a membership that begins or ends on such a day is refused with (P-354).
+HAS_COME = "a day that has come: today or before"
 
 
 def _switches(make: Maker, count: int = 4, prefix: str = "site2-sw-stack1", **more) -> list[dict]:
@@ -157,8 +164,8 @@ def test_members_leave_one_by_one_the_master_among_them(make: Maker) -> None:
 
     # The intended master leaves while the stack has others: nothing stops it, and the
     # stack has no intended master until somebody marks one.
-    ended = _leave(make, stack, master, LATER)
-    assert ended["left_on"] == LATER
+    ended = _leave(make, stack, master, master["joined_on"])
+    assert ended["left_on"] == master["joined_on"]
     after = make.get(f"/device-groups/{stack['hid']}")
     assert (after["member_count"], after["master"], after["serial_number"]) == (2, None, None)
     assert [member["hid"] for member in make.members(stack)] == [second["hid"], third["hid"]]
@@ -167,18 +174,20 @@ def test_members_leave_one_by_one_the_master_among_them(make: Maker) -> None:
     assert [member["hid"] for member in every] == [second["hid"], third["hid"], master["hid"]]
     assert make.get(f"/items/{switches[0]['hid']}")["groups"] == []
     # The rest leave too, and the stack is a shell again.
-    _leave(make, stack, second, LATER)
-    _leave(make, stack, third, LATER)
+    _leave(make, stack, second, second["joined_on"])
+    _leave(make, stack, third, third["joined_on"])
     again = make.get(f"/device-groups/{stack['hid']}")
     assert (again["member_count"], again["record_status"]) == (0, "active")
 
 
 def test_a_membership_that_has_ended_is_corrected_in_its_dates_only(make: Maker) -> None:
     switches = _switches(make, 3)
-    stack = make.stack("site2-sw-stack1", switches)
-    third = make.members(stack)[2]
+    stack = make.stack("site2-sw-stack1", switches[:2])
+    (third,) = make.add(
+        stack, [{"item_hid": switches[2]["hid"], "position": 3, "joined_on": "2026-01-05"}]
+    )
     path = f"/device-groups/{stack['hid']}/members/{third['hid']}"
-    ended = make.patch(path, {"row_version": third["row_version"], "left_on": LATER})
+    ended = make.patch(path, {"row_version": third["row_version"], "left_on": "2026-02-05"})
 
     problem = make.patch(path, {"row_version": ended["row_version"], "role": "master"}, 422)
     assert "only its dates are corrected" in errors(problem)["left_on"]
@@ -186,13 +195,99 @@ def test_a_membership_that_has_ended_is_corrected_in_its_dates_only(make: Maker)
     assert "added again" in errors(problem)["left_on"]
     problem = make.patch(path, {"row_version": ended["row_version"], "left_on": "1999-01-01"}, 422)
     assert errors(problem) == {"left_on": "must not be before the day it joined"}
-    fixed = make.patch(path, {"row_version": ended["row_version"], "left_on": LATER_STILL})
-    assert fixed["left_on"] == LATER_STILL
+    fixed = make.patch(path, {"row_version": ended["row_version"], "left_on": "2026-02-06"})
+    assert fixed["left_on"] == "2026-02-06"
 
     # The item that is back joins again, with a new membership.
     again = make.add(stack, [{"item_hid": switches[2]["hid"], "position": 3}])
     assert again[0]["hid"] != third["hid"]
     assert make.get(f"/device-groups/{stack['hid']}/members", include_past="true")["total"] == 4
+
+
+def test_a_membership_begins_and_ends_on_a_day_that_has_come(make: Maker) -> None:
+    """P-354: an item is a member, or is none, as the request is done. A day to come plans
+    nothing, so it is refused at each date where a person enters one."""
+    switches = _switches(make, 3)
+    stack = make.stack("site2-sw-stack1", switches[:2])
+    first = make.members(stack)[0]
+    path = f"/device-groups/{stack['hid']}/members/{first['hid']}"
+
+    def refused(body: dict) -> dict[str, str]:
+        return errors(make.patch(path, {"row_version": first["row_version"], **body}, 422))
+
+    # A member that is added, to a group or with a new one.
+    joining = [{"item_hid": switches[2]["hid"], "joined_on": AHEAD}]
+    problem = make.add(stack, joining, 422)
+    assert errors(problem) == {"joined_on": HAS_COME}
+    problem = make.post("/device-groups", {"type": "stack", "name": "s", "members": joining}, 422)
+    assert errors(problem) == {"joined_on": HAS_COME}
+    # A membership that is changed, or ended.
+    assert refused({"joined_on": AHEAD}) == {"joined_on": HAS_COME}
+    assert refused({"left_on": AHEAD}) == {"left_on": HAS_COME}
+    both = {"joined_on": AHEAD, "left_on": AHEAD}
+    assert refused(both) == {"joined_on": HAS_COME, "left_on": HAS_COME}
+    assert make.members(stack)[0]["hid"] == first["hid"]
+    assert make.audit(record_hid=first["hid"], action="update") == []
+    # One that has ended, whose dates are corrected.
+    first = _leave(make, stack, first, first["joined_on"])
+    assert refused({"left_on": AHEAD}) == {"left_on": HAS_COME}
+    assert refused({"joined_on": AHEAD}) == {"joined_on": HAS_COME}
+
+
+def _dated(db: Session, member: dict, **dates: str) -> dict:
+    """Give a membership dates that no request may, as an inventory may hold from before."""
+    held = db.get_one(DeviceGroupMember, member["hid"])
+    for name, day in dates.items():
+        setattr(held, name, date.fromisoformat(day))
+    db.commit()
+    return {**member, **dates, "row_version": held.row_version}
+
+
+def test_a_day_to_come_that_is_held_stays_and_is_corrected(make: Maker, db: Session) -> None:
+    switches = _switches(make, 1)
+    stack = make.stack("site2-sw-stack1", switches)
+    member = make.members(stack)[0]
+    today = member["joined_on"]
+    path = f"/device-groups/{stack['hid']}/members/{member['hid']}"
+
+    def changed(expect: int = 200, **body: Any) -> dict:
+        now = make.members(stack, include_past="true")[0]
+        return make.patch(path, {"row_version": now["row_version"], **body}, expect)
+
+    # A change that leaves it as it is passes, with the date said again or not.
+    _dated(db, member, joined_on=AHEAD)
+    assert changed(role="master", joined_on=AHEAD)["joined_on"] == AHEAD
+    # It cannot end before the day it joined, nor on a day to come: that day comes first.
+    first = {"left_on": f"it joined on {AHEAD}, a day to come: correct that first"}
+    assert errors(changed(422, left_on=today)) == first
+    assert errors(changed(422, left_on=AHEAD)) == first
+    # Both at once is one way on, and the one after the other is the other.
+    ended = changed(joined_on=today, left_on=today)
+    assert (ended["joined_on"], ended["left_on"]) == (today, today)
+    _dated(db, member, joined_on=AHEAD, left_on=AHEAD)
+    assert errors(changed(422, left_on=today)) == first
+    assert changed(joined_on="2026-01-05")["left_on"] == AHEAD
+    assert changed(left_on=today)["left_on"] == today
+
+
+def test_what_is_retired_with_a_join_to_come_leaves_on_that_day(make: Maker, db: Session) -> None:
+    """Nobody enters that end: it is the day the membership held, and is not refused."""
+    switches = _switches(make, 2)
+    item = switches[0]
+    stack = make.stack("site2-sw-stack1", switches)
+    for member in make.members(stack):
+        _dated(db, member, joined_on=AHEAD)
+    make.patch(
+        f"/device-groups/{stack['hid']}",
+        {"row_version": stack["row_version"], "observed_master_hid": item["hid"]},
+    )
+    make.post(f"/items/{item['hid']}/retire", {"row_version": item["row_version"]}, 200)
+    (_, left) = make.members(stack, include_past="true")
+    assert (left["item_hid"], left["left_on"]) == (item["hid"], AHEAD)
+    stack = make.get(f"/device-groups/{stack['hid']}")
+    assert (stack["member_count"], stack["observed_master"]) == (1, None)
+    make.post(f"/device-groups/{stack['hid']}/retire", {"row_version": stack["row_version"]}, 200)
+    assert [one["left_on"] for one in make.members(stack, include_past="true")] == [AHEAD, AHEAD]
 
 
 def test_an_item_is_in_one_stack_at_a_time_and_once(make: Maker) -> None:
@@ -556,7 +651,7 @@ def test_the_members_of_a_group_are_sorted_by_the_columns_of_their_table(make: M
     stack = make.stack("site2-sw-stack1", [first, second, third])
     gone = make.item(name="bravo", serial_number="S-05")
     past = make.add(stack, [{"item_hid": gone["hid"], "position": 4}])[0]
-    _leave(make, stack, past, LATER)
+    _leave(make, stack, past, past["joined_on"])
     make.patch(
         f"/device-groups/{stack['hid']}",
         {"row_version": make.get(f"/device-groups/{stack['hid']}")["row_version"]}

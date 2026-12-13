@@ -34,7 +34,7 @@ from hirdir import clock, ids
 from hirdir.auth.roles import Role
 from hirdir.db import dialect, engine
 from hirdir.db.models import AuditEvent, ImportJob, ImportRow, User
-from hirdir.domain import accounts, audit, deleted, held, records, systems
+from hirdir.domain import accounts, audit, deleted, health, held, records, settings, systems
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     AnotherKind,
@@ -804,6 +804,8 @@ def preview(
     if name is not None and len(name) > 255:
         raise Invalid("the file name is too long", {"file_name": "at most 255 characters"})
     system_hid = _read_from(db, parsed, records.clean(system), complete)
+    if system_hid is not None:
+        _by_now(db, parsed)
     return preview_rows(
         db,
         context,
@@ -818,6 +820,26 @@ def preview(
         complete=complete,
         in_background=in_background,
     )
+
+
+def _by_now(db: Session, parsed: files.Parsed) -> None:
+    """Take each moment of a tool's report that is to come as now (P-355): its clock is
+    fast, and what it saw it has seen by now. It is done once, as the report comes in, so
+    that the preview and the apply work the same moment."""
+    zone, now = settings.time_zone(db), clock.now()
+    moments = [column for column in parsed.entity.columns if column.name in records.READINGS]
+    for row in parsed.rows:
+        for column in moments:
+            given = row.values.get(column.name)
+            if given is None:
+                continue
+            try:
+                at = health.moment(cells.typed(column, given), column.name, zone)
+            except Invalid:
+                # The row is refused for it, with why, as it is worked.
+                continue
+            if at > now:
+                row.values[column.name] = cells.plain(column, now)
 
 
 def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: bool) -> str | None:

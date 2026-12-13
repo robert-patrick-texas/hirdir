@@ -162,6 +162,46 @@ def test_a_run_that_is_stopped_stops_its_container_and_takes_its_tag_away(tree: 
     assert len(tree.calls("image")) == 1
 
 
+def test_what_a_stopped_run_did_not_end_is_run_again_whole(tree: Tree) -> None:
+    """A run that is stopped leaves no record of the project it was in, nor of those after
+    it: that is no word that nothing failed."""
+    node = shutil.which("node")
+    assert node is not None
+    (tree.bin / "node").unlink()
+    (tree.bin / "node").symlink_to(node)
+    (tree.path / "web/scripts").mkdir()
+    shutil.copy(ROOT / "web/scripts/e2e-plan.mjs", tree.path / "web/scripts/e2e-plan.mjs")
+    state = tree.path / "dev-data/browser"
+    (state / "last").mkdir(parents=True)
+    for name, text in {".scratch": "", "port": "18999\n", "access-code": "x"}.items():
+        (state / name).write_text(text)
+    names = ("passed", "failed", "stopped", "never-begun", "broken")
+    (state / "plan.tsv").write_text("".join(f"{one}\t{one} alone\te2e/{one}.ts\n" for one in names))
+
+    def left(name: str, status: str, *failed: str) -> None:
+        record = {"status": status, "failedTests": failed}
+        (state / f"last/{name}.json").write_text(json.dumps(record))
+
+    left("passed", "passed")
+    left("failed", "failed", "one", "two")
+    left("stopped", "interrupted", "one")
+    left("broken", "failed")
+
+    status, said = tree.run("--host", "--last-failed", "--plan")
+
+    assert status == 0, said
+    assert [line for line in said.splitlines() if "\t" in line] == [
+        "failed\tfailed alone\t",
+        "stopped\tstopped alone\te2e/stopped.ts",
+        "never-begun\tnever-begun alone\te2e/never-begun.ts",
+        "broken\tbroken alone\te2e/broken.ts",
+    ]
+    for name in names:
+        left(name, "passed")
+    status, said = tree.run("--host", "--last-failed", "--plan")
+    assert (status, "nothing failed in the last run" in said) == (0, True), said
+
+
 def test_a_host_with_no_docker_is_told_the_two_ways_on(tree: Tree) -> None:
     (tree.bin / "docker").unlink()
     status, said = tree.run("--built")

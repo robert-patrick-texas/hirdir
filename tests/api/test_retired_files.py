@@ -316,11 +316,11 @@ def test_a_coverage_of_a_retired_item_is_ended_only_by_a_day_that_has_come(
     assert row["outcome"] == "create", row
 
 
-def test_a_membership_of_a_retired_record_is_ended_only_by_a_day_that_has_come(
+def test_a_membership_of_a_retired_record_has_ended_by_whatever_day_its_row_gives(
     files: Files, make: Maker
 ) -> None:
-    """Second review, 4: a membership whose end is to come is a current one, which no
-    retired item and no retired group takes."""
+    """P-354, in place of the second review's 4: a membership with an end is ended, as it
+    is everywhere else. A row that makes one whose end is to come is taken, and says so."""
     make.group("ex-kit", "custom")
     make.item(name="ex-kept")
     files.load("items", f"hid,name,record_status\n{new_hid()},ex-gone,retired\n")
@@ -333,7 +333,8 @@ def test_a_membership_of_a_retired_record_is_ended_only_by_a_day_that_has_come(
         "ex-old-kit,ex-kept,2026-01-05,2099-02-05",
     ):
         (row,) = files.preview("device_group_members", f"{head}{line}\n")["rows"]
-        assert row["outcome"] == "rejected", (line, row)
+        assert row["outcome"] == "create", (line, row)
+        assert "on 2099-02-05, a day to come: correct the date" in row["notes"][-1], (line, row)
     for line in (
         "ex-kit,ex-gone,2026-01-05,2026-02-05",
         "ex-old-kit,ex-kept,2026-01-05,2026-02-05",

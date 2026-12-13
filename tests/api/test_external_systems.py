@@ -154,6 +154,18 @@ def test_a_short_name_that_is_taken_is_left_blank_and_refused_where_it_is_given(
     assert _change(make, first, name="Archive")["short_name"] == "config-vault"
 
 
+def test_a_short_name_worked_out_is_not_the_name_of_another_system(
+    make: Maker, files: Files
+) -> None:
+    """Net-Watch would be net-watch, which is how a report names the system of that name:
+    it would then name two, and be refused until it gave the HID."""
+    first = make.post(SYSTEMS, {"name": "net-watch", "short_name": "nw"})
+    second = make.post(SYSTEMS, {"name": "Net Watch"})
+    assert second["short_name"] is None
+    preview = files.preview("items", "hostname\nsite2-sw-01\n", system="net-watch")
+    assert preview["job"]["system_hid"] == first["hid"]
+
+
 @pytest.mark.parametrize("short", ["a", "Vakr", "2go", "-x", "a_b", "a b", "a" * 41, "ünit"])
 def test_a_short_name_is_lower_case_letters_digits_and_hyphens(make: Maker, short: str) -> None:
     refused = make.post(SYSTEMS, {"name": "NetWatch", "short_name": short}, 422)

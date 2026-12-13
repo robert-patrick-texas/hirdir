@@ -20,6 +20,7 @@ import uuid
 import zipfile
 from collections.abc import Callable
 from dataclasses import replace
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -32,7 +33,15 @@ from sqlalchemy.orm import Session
 from hirdir.auth.roles import Role
 from hirdir.config import Config
 from hirdir.db.engine import make_engine, make_sessions
-from hirdir.db.models import Item, Location, Registration, Vendor
+from hirdir.db.models import (
+    DeviceGroup,
+    DeviceGroupMember,
+    Item,
+    ItemReplacement,
+    Location,
+    Registration,
+    Vendor,
+)
 from hirdir.domain import (
     addresses,
     audit,
@@ -328,6 +337,93 @@ def _segments(db: Session) -> None:
         )
 
 
+# How far ahead the days to come of the shape below are: far enough that none has come
+# while a test runs.
+AHEAD = timedelta(days=30)
+
+
+def _to_come(db: Session) -> None:
+    """Memberships that end, or begin, on a day to come, as an inventory may hold from
+    before such a day was refused (P-354), each beside one that ended today. No rule makes
+    one any more, so the dates are given to the records themselves."""
+    context = audit.SYSTEM
+    today = groups.today(db)
+    ahead = today + AHEAD
+
+    def stack_of(name: str, *members: str) -> tuple[DeviceGroup, list[Item]]:
+        stack = groups.create_group(db, context, {"type": "stack", "name": name})
+        made = [items.create_item(db, context, {"name": member}) for member in members]
+        groups.add_members(db, context, stack.hid, [{"item_hid": one.hid} for one in made])
+        return stack, made
+
+    def date_of(item: Item, **dates: date) -> None:
+        (member,) = db.scalars(
+            select(DeviceGroupMember).where(DeviceGroupMember.item_hid == item.hid)
+        )
+        for name, day in dates.items():
+            setattr(member, name, day)
+        db.flush()
+
+    def retire(item: Item) -> None:
+        db.refresh(item)
+        items.retire_item(db, context, item.hid, item.row_version)
+
+    # An end to come, the item retired since, and the same today.
+    _, (_, gone, left) = stack_of("ex-st-item", "ex-kept", "ex-gone", "ex-left")
+    date_of(gone, left_on=ahead)
+    date_of(left, left_on=today)
+    retire(gone)
+    retire(left)
+    # A replacement dated ahead, the item that left retired since.
+    _, (old,) = stack_of("ex-st-swap", "ex-old")
+    new = items.create_item(db, context, {"name": "ex-new"})
+    replacements.replace(db, context, old.hid, old.row_version, reason="rma", new_item_hid=new.hid)
+    swap = db.scalars(select(ItemReplacement).where(ItemReplacement.old_item_hid == old.hid)).one()
+    swap.replaced_on = ahead
+    date_of(old, left_on=ahead)
+    date_of(new, joined_on=ahead)
+    retire(old)
+    # An end to come, the group retired since, with one that ended today.
+    stack, (first, second) = stack_of("ex-st-group", "ex-first", "ex-second")
+    date_of(first, left_on=ahead)
+    date_of(second, left_on=today)
+    db.refresh(stack)
+    groups.retire_group(db, context, stack.hid, stack.row_version)
+    # A join to come: of an item that is a member, of one retired since, whose membership
+    # ended on the day it was to begin, and of one whose group was.
+    _, (live, dropped) = stack_of("ex-st-join", "ex-live", "ex-dropped")
+    date_of(live, joined_on=ahead)
+    date_of(dropped, joined_on=ahead)
+    retire(dropped)
+    stack, (last,) = stack_of("ex-st-last", "ex-last")
+    date_of(last, joined_on=ahead)
+    db.refresh(stack)
+    groups.retire_group(db, context, stack.hid, stack.row_version)
+
+
+# The notes of the row of each member of the shape that has one, with AHEAD for the day.
+TO_COME = {
+    "ex-gone": ["ex-gone left ex-st-item on AHEAD, a day to come: correct the date"],
+    "ex-old": ["ex-old left ex-st-swap on AHEAD, a day to come: correct the date"],
+    "ex-new": ["ex-new joined ex-st-swap on AHEAD, a day to come: correct the date"],
+    "ex-first": ["ex-first left ex-st-group on AHEAD, a day to come: correct the date"],
+    "ex-live": ["ex-live joined ex-st-join on AHEAD, a day to come: correct the date"],
+    "ex-dropped": [
+        "ex-dropped joined ex-st-join on AHEAD, a day to come: correct the date",
+        "ex-dropped left ex-st-join on AHEAD, a day to come: correct the date",
+    ],
+    "ex-last": [
+        "ex-last joined ex-st-last on AHEAD, a day to come: correct the date",
+        "ex-last left ex-st-last on AHEAD, a day to come: correct the date",
+    ],
+}
+
+
+@pytest.fixture(scope="module")
+def to_come_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
+    return _built(tmp_path_factory, examples_db, "to-come", _to_come)
+
+
 @pytest.fixture(scope="module")
 def segments_db(tmp_path_factory: pytest.TempPathFactory, examples_db: Path) -> Path:  # noqa: F811
     return _built(tmp_path_factory, examples_db, "segments", _segments)
@@ -382,7 +478,15 @@ def _rejected(client: TestClient, headers: dict[str, str], job: dict[str, Any]) 
 
 @pytest.mark.parametrize(
     "config",
-    ["examples_db", "richer_db", "hosted_db", "retired_db", "handed_db", "segments_db"],
+    [
+        "examples_db",
+        "richer_db",
+        "hosted_db",
+        "retired_db",
+        "handed_db",
+        "segments_db",
+        "to_come_db",
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("format_", FORMATS)
@@ -428,6 +532,38 @@ def test_the_zip_of_every_table_loads_into_an_empty_inventory_as_it_was(
             name,
             list(changed_rows(client, inventory, job))[:3],
         )
+
+
+@pytest.mark.parametrize("config", ["to_come_db"], indirect=True)
+@pytest.mark.parametrize("format_", FORMATS)
+def test_a_membership_with_a_day_to_come_is_loaded_and_its_row_says_so(
+    client: TestClient, inventory: dict[str, str], format_: str
+) -> None:
+    """P-354: an item retired before the day its membership was to end held back the whole
+    file of members. Its row is taken, and asks in its notes for the date to be corrected."""
+    first = _zip(client, inventory, format_)
+    _emptied(client)
+    files = Files(client, inventory)
+    for name in LOAD_ORDER[: LOAD_ORDER.index("device_group_members")]:
+        text = first.read(examples.file_name(name, format_)).decode("utf-8")
+        job = preview(client, inventory, name, format_, text)["job"]
+        files.apply({"job": job})
+    text = first.read(examples.file_name("device_group_members", format_)).decode("utf-8")
+    job = preview(client, inventory, "device_group_members", format_, text)["job"]
+    assert job["rejected"] == 0
+    with make_sessions(cast(FastAPI, client.app).state.engine)() as db:
+        ahead = (groups.today(db) + AHEAD).isoformat()
+
+    def noted(of: dict[str, Any]) -> dict[str, list[str]]:
+        return {
+            row["key"].split()[-1]: [note.replace(ahead, "AHEAD") for note in row["notes"]]
+            for row in changed_rows(client, inventory, of)
+            if any("a day to come" in note for note in row["notes"])
+        }
+
+    assert noted(job) == TO_COME
+    # The job of the apply keeps them.
+    assert noted(files.apply({"job": job})) == TO_COME
 
 
 # --- a row whose HID no record has ---------------------------------------------------

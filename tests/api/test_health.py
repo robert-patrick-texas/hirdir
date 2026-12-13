@@ -330,7 +330,7 @@ def test_the_list_sorts_groups_by_the_health_that_the_record_shows(
     left = make.add(first, [{"item_hid": member("F")["hid"]}])[0]
     make.patch(
         f"/device-groups/{first['hid']}/members/{left['hid']}",
-        {"row_version": left["row_version"], "left_on": "2099-01-01"},
+        {"row_version": left["row_version"], "left_on": left["joined_on"]},
     )
 
     listed = make.get("/device-groups", limit=1000)["items"]

@@ -608,6 +608,10 @@ def checked(
                     "a virtual context or a container is seen on a host"
                 },
             )
+    given_at = fields.get("host_observed_at") is not None
+    if member_seen is not None and given_at and not fields.get("observed_host_hid"):
+        # Seen on the member named, at the moment that the request says.
+        fields = {**fields, "observed_host_hid": member_seen}
     out.update(_observation(db, fields, item, looked_again, zone))
     if member_seen is not None and not fields.get("observed_host_hid"):
         # Seen on the member named, at the moment of the change, unless the request says

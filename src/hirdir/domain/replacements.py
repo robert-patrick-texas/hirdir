@@ -124,8 +124,15 @@ def _coming(
 
 
 def _take_over(db: Session, context: AuditContext, old: Item, new: Item, day: date) -> None:
-    """Give the new item the old one's place in each group it is a current member of."""
+    """Give the new item the old one's place in each group it is a current member of: with
+    the request, so a day to come is refused where there is one (P-354)."""
     for member, group in groups.memberships_of(db, [old.hid])[old.hid]:
+        if day > groups.today(db):
+            raise Invalid(
+                f"{items.shown_name(old)} is a member of {group.name}, and its place is taken "
+                "on the day the replacement is entered",
+                {"replaced_on": ON_THE_DAY},
+            )
         if day < member.joined_on:
             raise Invalid(
                 "the day of the replacement is not acceptable",
@@ -208,11 +215,14 @@ def _hand_over_hosted(
         return
     if day > groups.today(db):
         count = len(running)
-        what = "1 item runs" if count == 1 else f"{count} items run"
+        what, goes, stay = (
+            ("1 item runs", "goes", "it where it is")
+            if count == 1
+            else (f"{count} items run", "go", "them where they are")
+        )
         raise Invalid(
-            f"{what} on {items.shown_name(old)}, and what runs on the item that leaves is "
-            "handed over on the day the replacement is entered, unless hand_over_hosted is "
-            "false",
+            f"{what} on {items.shown_name(old)}, and {goes} to the new one on the day the "
+            f"replacement is entered: choose today or before, or leave {stay}",
             {"replaced_on": ON_THE_DAY},
         )
     why = hosting.why_no_host(db, new, running)

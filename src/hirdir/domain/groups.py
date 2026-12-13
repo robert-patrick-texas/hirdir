@@ -83,6 +83,10 @@ FIELDS = (
     "record_status",
 )
 MEMBER_FIELDS = ("group_hid", "item_hid", "role", "position", "joined_on", "left_on")
+# The dates of a membership, each as a sentence says it, and what one to come is refused
+# with (P-354).
+DATED = {"joined_on": "joined", "left_on": "left"}
+HAS_COME = "a day that has come: today or before"
 OBSERVED_MASTER = ("observed_master_hid", "master_observed_at")
 # The reasons a group is to be looked at (P-350), in the order its record lists them.
 REVIEW_REASONS = (host_rules.NOT_REPORTED, host_rules.MEMBERS_DIFFER)
@@ -935,6 +939,32 @@ def _checked_day(value: Any, field: str) -> date:
     return value
 
 
+def _refuse_to_come(
+    dates: Mapping[str, date | None],
+    day: date,
+    making: tuple[Item, DeviceGroup] | None = None,
+) -> None:
+    """Refuse a membership that begins or ends after `day`, which is today.
+
+    The item is a member, or is none, as the request is done, so a day to come plans
+    nothing (P-354). `making` is given where a membership is made: a row of a file that
+    makes one is taken, and says so in its notes, so that the file of an inventory that
+    holds one from before loads.
+    """
+    wrong = {}
+    for field, given in dates.items():
+        if given is None or given <= day:
+            continue
+        if making is not None:
+            item, group = making
+            what = f"{items.shown_name(item)} {DATED[field]} {group.name} on {given}"
+            if records.noted_in_file(f"{what}, a day to come: correct the date"):
+                continue
+        wrong[field] = HAS_COME
+    if wrong:
+        raise Invalid("the dates are not acceptable", wrong)
+
+
 def _check_joining(db: Session, group: DeviceGroup, item: Item) -> None:
     """Refuse an item that may not be a current member of a group."""
     already = db.scalar(
@@ -1153,9 +1183,12 @@ def add_members(
     day = today(db)
 
     def ended(given: Mapping[str, Any]) -> bool:
-        """A membership entered as one that has ended: by a day that has come (P-311)."""
+        """A membership entered as one that has ended (P-311): in a file by whatever day
+        it gives, as one that is held has ended (P-354)."""
         left = given.get("left_on")
-        return left is not None and _checked_day(left, "left_on") <= day
+        return left is not None and (
+            context.via == "import" or _checked_day(left, "left_on") <= day
+        )
 
     if group.record_status == "retired" and not all(ended(one) for one in members):
         raise Invalid(
@@ -1197,6 +1230,7 @@ def add_members(
             day if given.get("joined_on") is None else _checked_day(given["joined_on"], "joined_on")
         )
         left = None if given.get("left_on") is None else _checked_day(given["left_on"], "left_on")
+        _refuse_to_come({"joined_on": joined, "left_on": left}, day, (item, group))
         if left is None:
             _check_joining(db, group, item)
         elif left < joined:
@@ -1320,17 +1354,19 @@ def update_member(
             "this membership has ended",
             {"left_on": "only its dates are corrected; an item that is back is added again"},
         )
+    day = today(db)
+    if "left_on" in changing and "joined_on" not in changing and joined > day:
+        # No end fits one that is held with a day to come: before it, or to come as well.
+        raise Invalid(
+            "the dates are not acceptable",
+            {"left_on": f"it joined on {joined}, a day to come: correct that first"},
+        )
+    _refuse_to_come({name: values[name] for name in DATED if name in changing}, day)
     if left is not None and left < joined:
         raise Invalid(
             "the dates are not acceptable", {"left_on": "must not be before the day it joined"}
         )
     leaving = left is not None and not ended
-    if back and leaving and left > today(db):
-        # What becomes of the item is done as the request is, and not on a day to come.
-        raise Invalid(
-            "the item is given what becomes of it on the day it leaves",
-            {"left_on": "with item, a day that has come: today or before"},
-        )
     moved = values.get("position") if "position" in changing else None
     if group.type == "stack" and left is None and moved is not None and not held_later:
         # A current member is moved only to a position nobody else holds (P-219). Two
@@ -1413,5 +1449,8 @@ def leave_all(db: Session, context: AuditContext, item_hid: str) -> None:
     """
     day = today(db)
     for member, group in memberships_of(db, [item_hid])[item_hid]:
+        # One held with a day to come as the day it joined ends on that day, which nobody
+        # enters and no rule of a request refuses (P-354).
         left = max(day, member.joined_on)
-        update_member(db, context, group.hid, member.hid, None, {"left_on": left})
+        records.apply(db, context, MEMBER_TYPE, member, None, {"left_on": left})
+        _forget_observed_master(db, context, group, member.item_hid)

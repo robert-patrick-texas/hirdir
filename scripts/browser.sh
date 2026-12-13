@@ -34,7 +34,8 @@
 #                    support.ts or playwright.config.ts every file
 #   --last-failed    only what failed, or did not run after a failure, in the last run,
 #                    on the same inventory and port, each project with Playwright's own
-#                    --last-failed; nothing is made afresh
+#                    --last-failed; a project whose run was stopped, or never begun, is
+#                    run whole; nothing is made afresh
 #   --built          the web UI in src/hirdir/static is current: it is not built again
 #   --host           run on this host, and not in a container
 #   --plan           say which projects and spec files would be run, and run nothing
@@ -423,11 +424,14 @@ run() {
 }
 
 started=$(date +%s)
+# The projects that did not end in the last run, which are run whole.
+declare -A whole=()
 if [ "$again" = 1 ]; then
     plan=
-    while IFS=$'\t' read -r name names _; do
+    while IFS=$'\t' read -r name names files; do
         left=$(cd "$web" && node scripts/e2e-plan.mjs left "$state/last/$name.json")
-        if [ "$left" != 0 ]; then plan+="$name"$'\t'"$names"$'\t'$'\n'; fi
+        if [ "$left" = all ]; then whole[$name]=1; else files=; fi
+        if [ "$left" != 0 ]; then plan+="$name"$'\t'"$names"$'\t'"$files"$'\n'; fi
     done <"$state/plan.tsv"
     [ -n "$plan" ] || { echo "browser: nothing failed in the last run: nothing to run again"; exit 0; }
 else
@@ -451,7 +455,11 @@ echo "browser: inventory $state, served on http://127.0.0.1:$port/ with the back
 
 while IFS=$'\t' read -r name names files; do
     [ -n "$name" ] || continue
-    if [ "$again" = 1 ]; then run "$name" "$names" "" --last-failed; else run "$name" "$names" "$files"; fi
+    if [ "$again" = 1 ] && [ -z "${whole[$name]:-}" ]; then
+        run "$name" "$names" "" --last-failed
+    else
+        run "$name" "$names" "$files"
+    fi
 done <<<"$plan"
 
 stop_server

@@ -7,10 +7,13 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.20](docs/releases/v0.9.20.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.21](docs/releases/v0.9.21.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.21, corrections.** An export loads back whole where a stack member was to leave on
+  a later day, and such a day is refused where a person enters it. A tool whose clock
+  runs fast no longer hides its next reports.
 - **0.9.20, working with other tools.** One box on a device asks a monitoring tool to take
   it, and what the tool sees comes back beside the record. A record links to its page in
   each other system. One file holds what hirdir shares, for vakr and sunstone to read. A
@@ -30,12 +33,12 @@ when it must be replaced.
 - **0.9.15.** An account with no role cannot sign in, a Generate button makes a new
   access code, every page from the menu bar opens at its top, and an address can
   belong to an interface.
-- **0.9.14, people.** A profile page for whoever signs in; retired user accounts; and a
-  person's account, contact and operator retired together.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.14, people.** A profile page for whoever signs in; retired user accounts; and a
+  person's account, contact and operator retired together.
 - **0.9.13, daily work.** A new user made with its contact and operator in one step,
   notes on a user, a colour picker, and every table exported from the Import page.
 - **0.9.10 to 0.9.12.** A health mark in the menu bar and a ceiling past which the server
@@ -58,7 +61,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.20.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.21.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -133,9 +136,8 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.20 is the latest release. How it fits with vakr and sunstone is in
-[Integrations](docs/integrations.md). Next is 0.9.21, for what the use of 0.9.20 and vakr's
-reading of it bring to light. Then 1.0.0: an accessibility pass, complete user
+0.9.21 is the latest release. How it fits with vakr and sunstone is in
+[Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
 and operator documentation, backup and restore checked, and the timing run again on the
 release. The order of work is in the [build plan](docs/build-plan.md).
 

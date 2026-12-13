@@ -306,6 +306,45 @@ test("D-160, D-140: the dates of an earlier term, the history of the agreement, 
   await expectClean(page, seen);
 });
 
+test("D-173: where the contracts of an agreement cannot be read, the form of its renewal says so and reads them again", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.route(/\/api\/v1\/contracts\?/, (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  await openAgreement(page, agreement);
+  await region(page, "Renew").getByRole("button", { name: "Renew", exact: true }).click();
+  const renewal = page.getByTestId("renew-form");
+  await renewal.getByLabel("New period: starts on").fill(earlyStarts);
+  const members = renewal.getByTestId("renew-members");
+  await expect(members).toContainText("The contracts could not be read");
+  await expect(members).not.toContainText("Loading…");
+  const send = renewal.getByRole("button", { name: "Renew the agreement" });
+  await expect(send).toBeDisabled();
+
+  // Read again from there, they are listed, and what was typed is still in the form.
+  await page.unroute(/\/api\/v1\/contracts\?/);
+  await members.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    renewal.getByTestId("renew-members-table").locator(`tr[data-member="${coTermedRenewed}"]`),
+  ).toBeVisible();
+  await expect(renewal.getByLabel("New period: starts on")).toHaveValue(earlyStarts);
+  await expect(send).toBeEnabled();
+
+  // They are asked for as the page opens, and again once the agreement has come.
+  await Promise.all(seen.pending);
+  const unread = seen.failures.filter((one) => /^500 GET .*\/api\/v1\/contracts\?/.test(one));
+  expect(unread.length).toBeGreaterThan(0);
+  await expectClean(
+    page,
+    seen,
+    unread.map(() => "500 GET"),
+  );
+});
+
 test("D-173: the renewal of an agreement waits for its contracts, which the form asks about", async ({
   page,
   account,

@@ -122,6 +122,16 @@ def test_a_replacement_that_would_break_a_group_changes_nothing(make: Maker) -> 
         expect=422,
     )
     assert "after this day" in errors(problem)["replaced_on"]
+    # Or is to come: the place in the group is handed over with the request (P-354).
+    problem = _replace(
+        make,
+        switches[0],
+        replaced_on="2099-01-01",
+        new_item={"catalog_entry_hid": entry["hid"], "serial_number": "FCW0000X999"},
+        expect=422,
+    )
+    assert "today or before" in errors(problem)["replaced_on"]
+    assert "member of site2-sw-stack1" in problem["detail"]
 
     assert make.audit(record_type="item_replacement") == []
     assert make.get("/items", filter="serial_number:eq:FCW0000X999")["total"] == 0

@@ -167,11 +167,12 @@ def without_older(
 ) -> tuple[dict[str, Any], list[str]]:
     """Return the fields of a row that a tool reports without each reading that is older
     than the one on record, and a note for each that says something else than the record
-    does: an older reading takes the place of no newer one (P-350)."""
-    left, notes = dict(fields), []
+    does: an older reading takes the place of no newer one (P-350). A moment on record
+    that is to come says nothing of which is newer, and holds back none (P-355)."""
+    left, notes, now = dict(fields), [], clock.now()
     for name, seen in records.READINGS.items():
         at, held = fields.get(name), getattr(record, name, None)
-        if at is None or held is None or moment(at, name, zone) >= held:
+        if at is None or held is None or held > now or moment(at, name, zone) >= held:
             continue
         del left[name]
         given = {one: left.pop(one) for one in seen if one in left}

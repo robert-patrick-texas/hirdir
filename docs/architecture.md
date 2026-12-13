@@ -1193,7 +1193,9 @@ on the host with its own browsers, as where there is no Docker. Either way:
 
 `make browser ARGS="--last-failed --built"` then runs only what failed, or did not run
 after a failure in its file, on the same inventory and port, project by project with
-Playwright's `--last-failed`: a fix is checked in seconds. `make browser ARGS="<spec
+Playwright's `--last-failed`: a fix is checked in seconds. A project whose run was
+stopped, or that a stopped run never came to, has no record of what failed, and is run
+whole. `make browser ARGS="<spec
 files>"` runs only those files, and `make browser ARGS="--since <commit>"` only the spec
 files that differ from that commit in the tree as it is, with the files that import a
 helper module that differs, and every file when `support.ts` or the configuration does.

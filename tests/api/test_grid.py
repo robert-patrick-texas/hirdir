@@ -256,7 +256,7 @@ def test_a_column_of_several_values_is_sorted_by_the_least_of_them(make: Maker) 
     membership = make.members(left)[0]
     make.patch(
         f"/device-groups/{left['hid']}/members/{membership['hid']}",
-        {"row_version": membership["row_version"], "left_on": "2099-01-01"},
+        {"row_version": membership["row_version"], "left_on": membership["joined_on"]},
     )
 
     def by(field: str) -> tuple[list[str], list[str]]:

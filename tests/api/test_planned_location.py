@@ -419,7 +419,7 @@ def test_a_group_is_moved_and_the_members_that_say_nothing_are_where_it_is(make:
     first = make.members(stack)[0]
     make.patch(
         f"/device-groups/{stack['hid']}/members/{first['hid']}",
-        {"row_version": first["row_version"], "left_on": "2099-01-01"},
+        {"row_version": first["row_version"], "left_on": first["joined_on"]},
     )
     assert make.get(f"/items/{switches[0]['hid']}")["effective"]["location_hid"]["value"] is None
 

@@ -1910,7 +1910,7 @@ function AddMembers({ group, current, taken, onCancel, onAdded }: AddMembersProp
             value={joined}
             onChange={setJoined}
             error={refused.joined_on}
-            hint={`Left blank, today: ${today()}`}
+            hint={`Today or before. Left blank, today: ${today()}`}
           />
         </div>
         {problem && (
@@ -1975,9 +1975,11 @@ function ChangeMember({
               hint: "The member number in a stack",
             },
           ] satisfies FieldSpec[])),
-      { name: "joined_on", label: "Joined on", kind: "date" },
+      { name: "joined_on", label: "Joined on", kind: "date", hint: "Today or before" },
       ...(ended
-        ? ([{ name: "left_on", label: "Left on", kind: "date" }] satisfies FieldSpec[])
+        ? ([
+            { name: "left_on", label: "Left on", kind: "date", hint: "Today or before" },
+          ] satisfies FieldSpec[])
         : []),
     ],
     [group.type, ended],
@@ -2064,7 +2066,7 @@ function EndMembership({
             onChange={setDay}
             required
             error={refused.left_on}
-            hint={`Not before the day it joined, ${member.joined_on}`}
+            hint={`Today or before, and not before the day it joined, ${member.joined_on}`}
           />
         </div>
         {stack && (

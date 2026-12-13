@@ -292,7 +292,23 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
     .click();
   const ending = region(page, `End the membership of ${one}`);
   await expect(ending).toContainText("Any member may leave, the master among them");
+  // It leaves as the request is done: a day to come is refused at the field (P-354).
+  const left = ending.getByLabel("Left on");
+  await expect(left).toHaveAccessibleDescription(/^Today or before/);
+  await left.fill("2099-01-01");
+  await ending.getByRole("button", { name: "End membership" }).click();
+  await expect(left).toHaveAccessibleDescription(/a day that has come: today or before/i);
   await ending.getByRole("button", { name: "Cancel" }).click();
+  // So it is with the day a member joined.
+  await memberRow(page, one)
+    .getByRole("button", { name: `Change the membership of ${one}` })
+    .click();
+  const changing = region(page, `The membership of ${one}`);
+  const joined = changing.getByLabel("Joined on");
+  await joined.fill("2099-01-01");
+  await changing.getByRole("button", { name: "Save membership" }).click();
+  await expect(joined).toHaveAccessibleDescription(/a day that has come: today or before/i);
+  await changing.getByRole("button", { name: "Close" }).click();
 
   // The health of the stack, from its members. Nothing is said of any of them: unknown.
   const health = region(page, "Health").getByTestId("health");
@@ -482,7 +498,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await page.goto(`./items?filter=${encodeURIComponent(`${filter} group.type:eq:stack`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("4 items");
 
-  await expectClean(page, seen);
+  await expectClean(page, seen, ["422 PATCH", "422 PATCH"]);
 });
 
 test("S21: the master of the stack is replaced, and the stack stays the stack", async ({

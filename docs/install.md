@@ -2811,6 +2811,30 @@ A release that changed no schema is gone back from by the first command alone: i
 goes through, nothing is restored and nothing is lost. 0.4.2, 0.6.1, 0.9.1, 0.9.2,
 0.9.4, 0.9.5, 0.9.6, 0.9.7, 0.9.9, 0.9.10, 0.9.12, 0.9.15 and 0.9.16 are such releases. The section of each release above says what its upgrade changed.
 
+### From 0.9.20 to 0.9.21
+
+The schema stays at revision `0021`: 0.9.21 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+scripts that send any of these:
+
+- **A day to come is refused in a membership** (P-354), in `joined_on` and in `left_on`,
+  with a `422` at that field. Send the day it happens, or leave it out for today.
+- **A replacement dated ahead is refused** where the item that leaves is in a stack, a
+  cluster or another group, with a `422` on `replaced_on`.
+- **A `priority` of `null` is refused** for a person of an owner and for a contact of a
+  place, with a `422`. It was answered `200` and changed nothing.
+
+A membership that holds a day to come keeps it. An export that has one loads: the row is
+taken, and its notes ask for the date to be corrected. To correct it, open the group,
+tick Show past memberships, and press Correct dates on the row.
+
+Going back to 0.9.20 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.20_amd64.deb
+```
+
 ## Remove
 
 ```bash

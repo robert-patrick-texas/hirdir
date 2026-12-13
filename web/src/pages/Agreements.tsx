@@ -542,6 +542,8 @@ export function AgreementDetail() {
               key={`renew ${record.hid} ${record.row_version}`}
               agreement={record}
               contracts={contracts.data?.items}
+              unread={contracts.error !== null && !contracts.data}
+              onReadAgain={contracts.reload}
               onReview={(members) => setReview([...members])}
               onChanged={changed}
               onReload={agreement.reload}
@@ -805,6 +807,9 @@ interface AgreementRenewProps {
   agreement: Agreement;
   /** Its contracts, as they were read: the members are those that share its period. */
   contracts: readonly Contract[] | undefined;
+  /** Whether they could not be read, which is said where they are listed on the page. */
+  unread: boolean;
+  onReadAgain: () => void;
   /** Told the members the renewal left to be reviewed. */
   onReview: (members: readonly ContractRef[]) => void;
   onChanged: (text: string) => void;
@@ -818,7 +823,7 @@ interface AgreementRenewProps {
  * and how many coverages of items not to be renewed were left behind.
  */
 function AgreementRenew(props: AgreementRenewProps) {
-  const { agreement, contracts, onReview, onChanged, onReload } = props;
+  const { agreement, contracts, unread, onReadAgain, onReview, onChanged, onReload } = props;
   // What the person chose for each member; until then, the members as they were read,
   // which may arrive after the form was opened.
   const [edited, setEdited] = useState<MemberDraft[] | null>(null);
@@ -852,7 +857,16 @@ function AgreementRenew(props: AgreementRenewProps) {
   const form = (
     <fieldset className="stack" data-testid="renew-members">
       <legend>The contracts that share its period</legend>
-      {contracts === undefined ? (
+      {unread ? (
+        <div className="warning" role="status" data-testid="renew-members-unread">
+          <p>The contracts could not be read, and the renewal asks about each of them.</p>
+          <p>
+            <button type="button" onClick={onReadAgain}>
+              Try again
+            </button>
+          </p>
+        </div>
+      ) : contracts === undefined ? (
         <p role="status" className="muted loading-late">
           Loading…
         </p>

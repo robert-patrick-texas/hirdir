@@ -2,7 +2,8 @@
 // run, in what order and with which spec files, and what each run left failed.
 //
 //   node scripts/e2e-plan.mjs plan [file ...]          the runs, one line each
-//   node scripts/e2e-plan.mjs left <last-run file>     how many tests a run left failed
+//   node scripts/e2e-plan.mjs left <last-run file>     how many tests a run left failed,
+//                                                      or "all" where it did not end
 //   node scripts/e2e-plan.mjs summary <dir> <slug>=<exit code> ...
 //
 // `plan` prints a line for each run, in the order they are made: its slug, its projects
@@ -111,12 +112,16 @@ async function plan(asked) {
   }
 }
 
+/**
+ * What a run left to be run again: the number of tests that failed, or "all" where it did
+ * not end, since nobody can say which of its tests ran. Playwright records a run as it
+ * ends, so one that was stopped, or never begun, has no record, or one that says so.
+ */
 function left(file) {
-  if (!existsSync(file)) {
-    console.log(0);
-    return;
-  }
-  console.log(JSON.parse(readFileSync(file, "utf8")).failedTests?.length ?? 0);
+  const last = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const failed = last.failedTests?.length ?? 0;
+  if (last.status === "passed") console.log(0);
+  else console.log(last.status === "failed" && failed > 0 ? failed : "all");
 }
 
 /** Each test of a report, with the file and the titles it is under. */

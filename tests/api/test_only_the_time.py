@@ -256,6 +256,75 @@ def test_the_other_readings_move_their_moment_alone_and_an_older_one_is_passed_o
     assert len(make.audit(record_hid=made["hid"])) == 3
 
 
+@pytest.mark.parametrize(
+    ("entity", "column", "said", "other", "moment"),
+    [
+        ("items", "observed_status", "online", "unreachable", "observed_at"),
+        ("items", "observed_serial_number", "FOC0000X900", "FOC0000X901", "hardware_observed_at"),
+        ("device_groups", "observed_status", "online", "unreachable", "observed_at"),
+    ],
+)
+def test_a_tool_whose_clock_is_fast_hides_no_later_reading(
+    make: Maker, files: Files, entity: str, column: str, said: str, other: str, moment: str
+) -> None:
+    """A moment that is to come is the moment of the report (P-355): it held back every
+    true reading until that time came."""
+    system = _system(make)
+    if entity == "items":
+        made = make.item(name="site2-sw-01")
+        _register(make, system, made, "node-1")
+    else:
+        made = make.stack("site2-stack", [])
+        register(make, system, made, "node-1")
+    path = f"/{entity.replace('_', '-')}/{made['hid']}"
+
+    def at(**from_now: int) -> str:
+        return (clock.now() + timedelta(**from_now)).isoformat()
+
+    files.load(entity, reading(column, said, moment, at(hours=3)), system=SYSTEM)
+
+    held = datetime.fromisoformat(as_it_is(make, path)[moment])
+    assert abs(clock.now() - held) < timedelta(minutes=5)
+    files.load(entity, reading(column, other, moment, at()), system=SYSTEM)
+    assert as_it_is(make, path)[column] == other
+
+    # One that is held from before, or that a person entered, hides none either.
+    before = as_it_is(make, path)
+    body = {"row_version": before["row_version"], column: said, moment: at(hours=3)}
+    make.patch(path, body)
+    files.load(entity, reading(column, other, moment, at()), system=SYSTEM)
+    assert as_it_is(make, path)[column] == other
+
+
+def test_a_record_that_a_report_makes_is_seen_no_later_than_now(make: Maker, files: Files) -> None:
+    _system(make)
+    ahead = (clock.now() + timedelta(hours=3)).isoformat()
+    text = f"external_id,hostname,observed_status,observed_at\nnode-1,site2-sw-01,online,{ahead}\n"
+    files.load("items", text, system=SYSTEM)
+    (made,) = make.get("/items")["items"]
+    assert abs(clock.now() - datetime.fromisoformat(made["observed_at"])) < timedelta(minutes=5)
+
+
+def test_a_report_of_another_member_as_the_host_is_of_the_moment_it_gives(
+    make: Maker, files: Files
+) -> None:
+    """A member that a report names as the host is what the item was seen on (P-252): at
+    the moment the report gives, and not at the moment of the import."""
+    model = make.entry(make.vendor("Example Virtual"), "VDC", kind="virtual_context")
+    one, two = make.item(name="site2-sw-01"), make.item(name="site2-sw-02")
+    make.stack("site2-stack", [one, two])
+    vdc = make.item(name="site2-vdc-01", catalog_entry_hid=model["hid"])
+    _register(make, _system(make), vdc, "node-1")
+    head = "external_id,host,host_observed_at\n"
+    for member, at in (("site2-sw-01", FIRST), ("site2-sw-02", LATER)):
+        files.load("items", f"{head}node-1,{member},{at}\n", system=SYSTEM)
+        now = as_it_is(make, f"/items/{vdc['hid']}")
+        assert (now["observed_host"]["name"], now["host_observed_at"]) == (member, at)
+    # An older one is passed over, as any older reading is.
+    files.load("items", f"{head}node-1,site2-sw-01,{BEFORE}\n", system=SYSTEM)
+    assert as_it_is(make, f"/items/{vdc['hid']}") == now
+
+
 def test_an_older_report_of_a_host_in_a_stack_does_not_say_where_it_is_seen_now(
     make: Maker, files: Files
 ) -> None:
@@ -319,7 +388,7 @@ def test_each_of_the_moments_is_moved_by_the_one_rule(
 ) -> None:
     made = make.item(hostname="site2-sw-01") if model is Item else make.stack("site2-stack", [])
     record = db.get_one(model, made["hid"])
-    first = clock.now()
+    first = clock.now() - timedelta(hours=3)
     later, earlier = first + timedelta(hours=1), first - timedelta(hours=1)
 
     def reported(at: datetime, **more: Any) -> bool:

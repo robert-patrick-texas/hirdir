@@ -585,14 +585,14 @@ def test_a_position_is_held_by_one_current_member_and_freed_by_its_end(make: Mak
 
     # A member that has left keeps its number and holds nothing: the lowest free one is
     # offered, and a member added with none takes it.
-    _end(make, stack, second, left_on=LATER)
+    _end(make, stack, second, left_on=_day(make, stack))
     assert _next(make, stack) == 2
     spare = _spare(make, 18, places["depot"])
     assert make.add(stack, [{"item_hid": spare["hid"]}])[0]["position"] == 2
     past = make.members(stack, include_past="true")
     assert [
         (one["position"], one["left_on"]) for one in past if one["item_hid"] == second["hid"]
-    ] == [(2, LATER)]
+    ] == [(2, _day(make, stack))]
     assert _next(make, stack) == 4
 
 

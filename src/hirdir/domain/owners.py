@@ -239,7 +239,7 @@ def update_member(
                 {"role": "make another member the primary, and this one is an alternate"},
             )
         values["role"] = role
-    if fields.get("priority") is not None:
+    if "priority" in fields:
         values["priority"] = _checked_priority(fields["priority"])
     if values.get("role") == PRIMARY and member.role != PRIMARY:
         if member.row_version != row_version:

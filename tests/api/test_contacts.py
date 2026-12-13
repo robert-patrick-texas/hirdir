@@ -81,6 +81,9 @@ def test_a_contact_is_assigned_to_one_place_in_a_role(make: Maker) -> None:
         {"row_version": second["row_version"], "role": "escalation", "priority": 1},
     )
     assert (moved["role"], moved["priority"]) == ("escalation", 1)
+    nowhere = {"row_version": moved["row_version"], "priority": None}
+    refused = make.patch(f"/contact-assignments/{second['hid']}", nowhere, 422)
+    assert set(errors(refused)) == {"priority"}
     listed = make.get("/contact-assignments", filter=f"region_hid:eq:{places['americas']['hid']}")
     assert [(one["role"], one["contact"]["name"]) for one in listed["items"]] == [
         ("escalation", "Robin Achterberg"),
@@ -388,6 +391,8 @@ def test_an_owner_has_one_primary_among_its_people(make: Maker) -> None:
         f"{path}/{third['hid']}", {"row_version": promoted["row_version"], "role": "alternate"}, 422
     )
     assert "role" in errors(refused)
+    nowhere = {"row_version": promoted["row_version"], "priority": None}
+    assert set(errors(make.patch(f"{path}/{third['hid']}", nowhere, 422))) == {"priority"}
     assert (
         make.client.delete(f"/api/v1{path}/{third['hid']}", headers=make.headers).status_code == 409
     )

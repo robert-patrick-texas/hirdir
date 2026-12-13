@@ -306,7 +306,7 @@ its host.
   `host_observed_at`: a machine moves between the hosts of a cluster with or without
   anybody's doing, so this is an observation, set by hand or by an import and LATER
   by a tool. Clearing it clears its moment; a moment more than a day ahead is
-  refused. No rule depends on it. `host_differs` on the record is true where both are
+  refused, and one that a tool's report gives for later than now is taken as now. No rule depends on it. `host_differs` on the record is true where both are
   known and the item seen is neither the host named nor a current member of the stack
   or cluster named, which is no fault.
 - **What may be a host.** An item of the kind `hardware` or `virtual_machine`, or with
@@ -608,7 +608,7 @@ that was loaded has none. The audit event of the replacement keeps what the file
 | `item_hid` | reference | |
 | `role` | choice | stack: `master`, `member`. cluster: `active`, `standby`, `member`. controller domain: `controller`, `endpoint`. custom: `member` |
 | `position` | integer | stack member number. The members of a stack are numbered: one added with none takes the lowest free number from 1, and a number is held by one current member (P-219) |
-| `joined_on`, `left_on` | date | `joined_on` left out is today. `left_on` blank means current |
+| `joined_on`, `left_on` | date | `joined_on` left out is today. `left_on` blank means current. Each is today or before: an item is a member, or is none, from the moment it is entered, so a day to come is refused (P-354) |
 
 Rules, checked on every write:
 
@@ -1370,7 +1370,7 @@ taken back by lowering its quantity to what was received.
 | Field | Type | Notes |
 |---|---|---|
 | `external_systems.name` | text, unique | required: the installation's own name for it |
-| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none or one that is taken. A change of the name leaves it. A registered system has one. A system is named by its HID, its name or its short name, and a text that is the name of one and the short name of another names neither |
+| `external_systems.short_name` | text, unique | what a bundle written for the system calls it (P-349): 2 to 40 lower-case letters, digits and hyphens that begin with a letter. Left out when the system is made, it is worked out from the name, `config-vault` of "Config Vault", and is blank where that gives none, or one that another system has as its short name or as its name. A change of the name leaves it. A registered system has one. A system is named by its HID, its name or its short name, and a text that is the name of one and the short name of another names neither |
 | `external_systems.kind` | choice | a value of the `system_kind` list: `monitoring`, `config_backup`, `access_control`, `sdn_controller`, `cloud_service`, `dns`, `discovery` or `other` unless a site changes it. Left out, `other` while it is an active value of the list, and otherwise refused (P-170) |
 | `external_systems.integration` | choice | how far `hirdir` works with it: `general`, `linked` or `registered`. Left out, `general`. See below |
 | `external_systems.identifies` | choice | what the system knows a thing by, the `node` or the `hardware` (P-332). Left out, `hardware` for the kinds `cloud_service` and `sdn_controller` and `node` for the others; an Admin changes it, and a later change of the kind leaves it |
@@ -1500,7 +1500,7 @@ replacement takes over. A cloud dashboard knows the hardware, by its serial numb
 - A `removed` registration is not handed on. One with a system that identifies the
   hardware stays with its item, and so does one with a retired system.
 - A replacement with a day to come is refused where there is one to hand on, as it is
-  for what runs on the item (P-247).
+  for what runs on the item (P-247) and for its place in a group (P-354).
 - `keep_registrations`, true, in the request of a replacement leaves every one where it
   is.
 - A stack is registered as itself: the replacement of a member does not touch its
@@ -2421,7 +2421,8 @@ one that was read from another tool earlier; left out, it is the moment of the c
 A moment that names no zone is in the application's time zone, the `time_zone` setting,
 which is America/New_York until it is changed: it is typed as it is read on a page. A
 moment that names its zone, or ends in `Z`, is that moment. One more than a day ahead is
-refused: nothing is seen in the future. A person who states again what is observed, as it is, has looked again,
+refused: nothing is seen in the future. A moment in a tool's report that is later than
+now is taken as the moment the report came in: the tool's clock is fast (P-355). A person who states again what is observed, as it is, has looked again,
 and the moment is now: a second walk round the store room is on record. A file that
 states it again, with no moment, changes nothing, so that the same file loaded twice
 changes nothing. A file that a tool reports moves the moment alone with no event: see

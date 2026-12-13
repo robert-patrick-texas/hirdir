@@ -423,6 +423,35 @@ def test_a_file_changes_the_master_and_ends_a_membership(make: Maker, files: Fil
     assert cluster["member_count"] == 0
 
 
+def test_a_file_dates_a_membership_to_come_only_where_it_makes_it(
+    make: Maker, files: Files
+) -> None:
+    """P-354: a row that makes a membership is taken, as the file of an inventory that
+    holds one loads back, and its notes ask for the date to be corrected. A row that
+    changes one that is there is refused as a person is."""
+    _inventory(make)
+    files.load("device_groups", GROUPS)
+    files.load("device_group_members", MEMBERS)
+    head = "group,item,joined_on,left_on\n"
+    for line, field in (
+        ("site2-wlc-ha,AT-000104,2024-05-06,2099-01-01", "left_on"),
+        ("site2-sw-stack1,AT-000103,2024-03-18,2099-01-01", "left_on"),
+    ):
+        (row,) = files.preview("device_group_members", f"{head}{line}\n")["rows"]
+        assert reasons(row) == {field: "a day that has come: today or before"}, line
+    member = make.members(make.get("/device-groups", filter="name:eq:site2-wlc-ha")["items"][0])[0]
+    text = f"hid,joined_on\n{member['hid']},2099-01-01\n"
+    (row,) = files.preview("device_group_members", text)["rows"]
+    assert reasons(row) == {"joined_on": "a day that has come: today or before"}
+
+    text = f"{head}site2-wlc-ha,AT-000105,2099-01-01,\n"
+    preview = files.preview("device_group_members", text)
+    assert preview["rows"][0]["notes"] == [
+        "FCW0000X005 joined site2-wlc-ha on 2099-01-01, a day to come: correct the date"
+    ]
+    assert counts(files.apply(preview)) == (1, 0, 0, 0)
+
+
 def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files) -> None:
     _inventory(make)
     files.load("device_groups", GROUPS)

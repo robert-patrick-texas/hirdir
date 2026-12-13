@@ -2096,7 +2096,9 @@ class MemberAdd(Model):
             "stack takes the lowest free one from 1, the stack's `next_position` (P-219)."
         ),
     )
-    joined_on: date | None = Field(default=None, description="Left out, today.")
+    joined_on: date | None = Field(
+        default=None, description="Today or before (P-354). Left out, today."
+    )
     drop_identity: bool = Field(
         default=False,
         description=(
@@ -2184,7 +2186,13 @@ class Replace(Model):
     reference: Name | None = Field(
         default=None, description="An RMA, service request or ticket number."
     )
-    replaced_on: date | None = Field(default=None, description="Left out, today.")
+    replaced_on: date | None = Field(
+        default=None,
+        description=(
+            "Left out, today. Today or before where the item that leaves is a current "
+            "member of a group (P-354)."
+        ),
+    )
     drop_identity: bool = Field(
         default=False,
         description=(
@@ -2275,8 +2283,10 @@ class MemberPatch(Model):
         le=10_000,
         description="In a stack, one that no other current member holds (P-219).",
     )
-    joined_on: date | None = None
-    left_on: date | None = Field(default=None, description="Given, the membership ends.")
+    joined_on: date | None = Field(default=None, description="Today or before (P-354).")
+    left_on: date | None = Field(
+        default=None, description="Given, the membership ends. Today or before (P-354)."
+    )
     item: LeavingItem | None = Field(
         default=None,
         description=(

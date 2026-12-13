@@ -508,7 +508,7 @@ def _twin_enterprise_id(db: Session, key: str, own: str | None) -> None:
     if twin is not None:
         raise Conflict(
             f"there is already a circuit with the enterprise circuit ID "
-            f"{twin.enterprise_circuit_id}: {twin.hid}",
+            f"{twin.enterprise_circuit_id}: {twin.name}",
             {"enterprise_circuit_id": "another circuit has this enterprise circuit ID"},
             Existing(RECORD_TYPE, twin.hid, twin.enterprise_circuit_id or twin.name),
         )
@@ -1122,10 +1122,12 @@ def _checked_cost(
         hid = fields["vendor_hid"] or None
         carriers = {circuit.carrier_hid, *_vendors_named(db, circuit.hid)} - {None}
         if hid is not None and (line is None or hid != line.vendor_hid) and hid not in carriers:
+            vendor = db.get(Vendor, hid)
+            named = vendor.name if vendor is not None else f"the vendor {hid}, which is not there,"
             raise Invalid(
                 "the vendor is not a carrier of the circuit",
                 {
-                    "vendor_hid": f"{hid} is neither the circuit's primary carrier nor one "
+                    "vendor_hid": f"{named} is neither the circuit's primary carrier nor one "
                     "of its other carriers; blank is the primary carrier"
                 },
             )

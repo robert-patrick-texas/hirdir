@@ -193,11 +193,14 @@ def test_what_a_circuit_refuses(desk: Desk, places: dict[str, dict[str, Any]]) -
         carrier_hid=telecom["hid"],
         carrier_circuit_id="ABC-1",
     )
-    assert "enterprise_circuit_id" in errors(
-        desk.circuit(
-            "Second", 409, a_location_hid=room, z_note="x", enterprise_circuit_id="ec-0001"
-        )
+    taken = desk.circuit(
+        "Second", 409, a_location_hid=room, z_note="x", enterprise_circuit_id="ec-0001"
     )
+    assert "enterprise_circuit_id" in errors(taken)
+    # The circuit that has it is named by its name, and by its HID only where a page links.
+    assert "EC-0001: First" in taken["detail"]
+    assert taken["existing"]["hid"] == first["hid"]
+    assert first["hid"] not in taken["detail"]
     assert "carrier_circuit_id" in errors(
         desk.circuit(
             "Third",
@@ -446,14 +449,16 @@ def test_the_monthly_cost_is_the_sum_of_the_lines_in_date_and_the_annual_twelve_
     assert "description" in errors(
         desk.part(made, "costs", {"description": "port", "monthly_cost": "1"}, 409)
     )
-    assert "vendor_hid" in errors(
+    said = errors(
         desk.part(
             made,
             "costs",
             {"description": "Access", "monthly_cost": "1", "vendor_hid": stranger["hid"]},
             422,
         )
-    )
+    )["vendor_hid"]
+    # The vendor is named as a person knows it.
+    assert said.startswith(f"{stranger['name']} is neither the circuit's primary carrier")
     assert "ends_on" in errors(
         desk.part(
             made,

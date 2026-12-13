@@ -13728,7 +13728,7 @@ export interface components {
       /** Given, whether the item is expected online from this change, as the rule of its lifecycle state allows. Left out, it stays as it is. */
       expected_online?: boolean | null;
       item_hid: string;
-      /** Left out, today. */
+      /** Today or before (P-354). Left out, today. */
       joined_on?: string | null;
       /** In a stack, one that no other current member holds. Left out, a member of a stack takes the lowest free one from 1, the stack's `next_position` (P-219). */
       position?: number | null;
@@ -13778,8 +13778,9 @@ export interface components {
     MemberPatch: {
       /** Given with left_on on a current membership: what the item is to have from the end, changed with it (P-218). */
       item?: components["schemas"]["LeavingItem"] | null;
+      /** Today or before (P-354). */
       joined_on?: string | null;
-      /** Given, the membership ends. */
+      /** Given, the membership ends. Today or before (P-354). */
       left_on?: string | null;
       /** In a stack, one that no other current member holds (P-219). */
       position?: number | null;
@@ -15187,7 +15188,7 @@ export interface components {
       reason: string;
       /** An RMA, service request or ticket number. */
       reference?: string | null;
-      /** Left out, today. */
+      /** Left out, today. Today or before where the item that leaves is a current member of a group (P-354). */
       replaced_on?: string | null;
       /** The version of the item that leaves. */
       row_version: number;

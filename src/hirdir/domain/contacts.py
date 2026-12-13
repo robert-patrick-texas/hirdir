@@ -711,7 +711,8 @@ def _checked_assignment(
                 "this contact is already assigned here in this role",
                 {"contact_hid": "a contact is assigned once to one place in one role"},
             )
-    if fields.get("priority") is not None:
+    # Left out or null, it is worked out for a new assignment, and for no other.
+    if fields.get("priority") is not None or (assignment is not None and "priority" in fields):
         values["priority"] = _checked_priority(fields["priority"])
     elif assignment is None:
         values["priority"] = 1 + max((other.priority for other in beside), default=0)

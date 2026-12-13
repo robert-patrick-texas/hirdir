@@ -338,14 +338,17 @@ def _checked_short_name(db: Session, value: Any, system: ExternalSystem | None) 
 
 def _short_name_of(db: Session, name: str) -> str | None:
     """Return the short name worked out from the name of a new system: `config-vault` of
-    Config Vault. None where the name gives none, or one that another system has."""
+    Config Vault. None where the name gives none, or one that another system has, as its
+    short name or as its name: a report sent under that would then name two."""
     parts = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
     short = parts[:SHORT_NAME_LENGTH].strip("-")
     if not SHORT_NAME.fullmatch(short):
         return None
     dialect.hold_other_writers(db)
-    taken = select(ExternalSystem.hid).where(ExternalSystem.short_name == short)
-    return short if db.scalar(taken) is None else None
+    taken = select(ExternalSystem.hid).where(
+        or_(ExternalSystem.short_name == short, ExternalSystem.name_key == short)
+    )
+    return short if db.scalar(taken.limit(1)) is None else None
 
 
 def _is_site(site: str) -> bool:
