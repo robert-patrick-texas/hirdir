@@ -2567,9 +2567,13 @@ page says the rules, and this says how a file carries them.
   rejected, and names the first ten in `not_reported_first`, each `{hid, label}`, on the
   job (`GET /imports/{hid}` and the list of jobs, worked out when the job is read) as on
   the preview's answer, the
-  item's; once applied, `not_reported_first` is empty. `pending` and `removed`
-  registrations are left as they are. Each file marks its own kind alone: the groups a
-  system reports no more are marked by its file of device groups.
+  item's; once applied, `not_reported_first` is empty. What was marked is then found in
+  the list of its kind, by a filter on the system, `registration.system`, and on
+  `registration.status`, `not_reported`, with `include_archived` and `include_drafts`.
+  That list is everything the system does not report now, from earlier imports too
+  (P-359). `pending` and `removed` registrations are left as they are. Each file marks its
+  own kind alone: the groups a system reports no more are marked by its file of device
+  groups.
   A `complete` file of no rows is refused before the preview, a `422` on `complete`:
   a file that is everything a system reports names at least one thing. What stays
   possible is a file cut short, that names some and not the rest: it marks what it does
@@ -2602,6 +2606,11 @@ page says the rules, and this says how a file carries them.
   next file of the system that names the item makes it `registered` again.
 - **The CLI.** `hirdir import items.csv --entity items --system "Example vCenter"
   --complete` sends both, and prints how many the file marks, with the first of them.
+  After an apply that marked any, it prints the command for the list of everything the
+  system does not report now, from earlier imports too (P-359): `hirdir items list`, or
+  `hirdir groups list`, with the filter above, `--include-archived` and
+  `--include-drafts`. `hirdir imports apply` and `hirdir imports show HID --wait` print
+  it too. With `--format json` none of them does.
 
 ## Reports
 

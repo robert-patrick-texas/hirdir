@@ -1565,6 +1565,8 @@ review, `not_reported`, until a person has looked. The next file that names it m
 it `registered` again. A file with a row that was not applied marks nothing, and
 says so. So does one in which no row finds a record that is there: it may be another
 system's, and would mark the whole list (P-350). The preview says how many would be marked, and names the first of them.
+Once it is applied, they are found in the list of items by the system and the status
+`not_reported` together, beside what earlier files of the system marked (P-359).
 `pending` and `removed` registrations are left as they are. Each file marks its own
 kind alone: a file of items marks no device group, and a file of device groups no item.
 Which things a tool sends is the tool's to decide: short-lived containers are left out by what
