@@ -426,7 +426,7 @@ export function ContactDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<Contact, Schemas["ContactPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={specs}
                 record={record}
                 save={(body) =>

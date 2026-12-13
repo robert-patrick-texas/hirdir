@@ -559,7 +559,7 @@ export function AgreementDetail() {
                 of them.
               </p>
               <EditForm<Agreement, Schemas["AgreementPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={specs}
                 record={record}
                 labels={{ next_ends_on: "The end of the next term" }}

@@ -438,7 +438,7 @@ export function OperatorDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<Operator, Schemas["OperatorPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={specs}
                 record={record}
                 save={(body) =>

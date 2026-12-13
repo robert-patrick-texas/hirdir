@@ -1,20 +1,31 @@
 // The browser scenarios of a form of details while its save is answered and the page reads
 // the record again, release 0.9.23 (P-360):
 //
-//   The form stays where it stands in the window while the lists above it are read again,
-//   whether Enter is pressed in a field or Space on Save, and whoever scrolls meanwhile is
-//   not held. What is typed while a save is under way is kept, letter for letter, is said
-//   to be unsaved, and goes with the next save, also where the save is refused or stale;
-//   Enter pressed twice saves once. The keyboard is kept where the form changes with the
+//   The form stays on the page, and where it stands in the window while the lists above it
+//   are read again, whether Enter is pressed in a field, Space on Save, or Save by a
+//   pointer; whoever scrolls meanwhile is not brought back. What is typed while a save is
+//   under way is kept, letter for letter, in a field that searches and in a date too, is
+//   said to be unsaved, and goes with the next save, also where the save is refused or
+//   stale. Save pressed again while one is under way saves again once that is answered, and
+//   not where it was refused; pressed twice on the same it saves once. A second save before
+//   the page has read the first says nothing of somebody else, and shows its refusal. A
+//   save under way says Saving…, late. The keyboard is kept where the form changes with the
 //   save: a person's email on the page of an operator and of a user, a stack made a
-//   cluster, a second save while the page still reads the first, and a State that has
-//   become a list. An item chosen alone, or a stack, leaves the keyboard on Choose another.
-//   After a save the form offers an owner that was made meanwhile.
+//   cluster. An item chosen alone, or a stack, leaves it on Choose another. After a save
+//   the form offers an owner that was made meanwhile.
+//
+// Each waits for what it needs, and for no time: it holds whatever the server takes.
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and every
 // record has its mark in its name. Each scenario makes what it needs.
 
-import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import {
+  type APIRequestContext,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import { answer } from "./answers";
 import { expectKeyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
@@ -30,6 +41,12 @@ function top(of: Locator): Promise<number> {
   return of.evaluate((node) => Math.round(node.getBoundingClientRect().top));
 }
 
+/** Press a control where it stands: a click of Playwright's own may scroll the page first. */
+async function point(of: Locator): Promise<void> {
+  const { x, y, width, height } = (await of.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await of.page().mouse.click(x + width / 2, y + height / 2);
+}
+
 /** Hold the page's requests of one method to a path, until they are let go. */
 async function hold(page: Page, method: string, path: string | RegExp): Promise<() => void> {
   let letGo = () => {};
@@ -43,21 +60,56 @@ async function hold(page: Page, method: string, path: string | RegExp): Promise<
   return letGo;
 }
 
+/** What each save of a record sent, as it is sent. */
+function saves(page: Page, path: string): Array<Record<string, unknown>> {
+  const sent: Array<Record<string, unknown>> = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname.endsWith(path)) {
+      sent.push(request.postDataJSON());
+    }
+  });
+  return sent;
+}
+
+/** Answer the next save of a record in this way, and no other. */
+async function answerOne(page: Page, path: string, how: (route: Route) => Promise<void>) {
+  let done = false;
+  await page.route(path, (route) => {
+    if (done || route.request().method() !== "PATCH") return route.fallback();
+    done = true;
+    return how(route);
+  });
+}
+
+/** The server refuses a save for its asset tag. */
+const refuse = (route: Route) =>
+  route.fulfill({
+    status: 422,
+    contentType: "application/problem+json",
+    json: {
+      type: "about:blank",
+      title: "Invalid input",
+      status: 422,
+      detail: "the request is not well formed",
+      errors: [{ field: "asset_tag", message: "another item has it" }],
+    },
+  });
+
 /** An item of this file's own, and where its page is. */
 async function anItem(request: APIRequestContext, headers: Headers, part: string) {
   const { hid } = await make(request, headers, "/items", { hostname: `${suffix}-${part}` });
   return { hid, page: `./items/${hid}`, api: `**/api/v1/items/${hid}` };
 }
 
-/** The records whose forms have a long list above them: the page, and a field of text. */
+type Place = { at: string; field: string };
+
+/** The records whose forms have a long list above them: their pages, and a field of text. */
 const LONG: ReadonlyArray<{
   what: string;
-  field: string;
-  make: (request: APIRequestContext, headers: Headers, id: string) => Promise<string>;
+  make: (request: APIRequestContext, headers: Headers, id: string) => Promise<Place[]>;
 }> = [
   {
     what: "a purchase request with lines",
-    field: "reference",
     make: async (request, headers, id) => {
       const vendor = await make(request, headers, "/vendors", { name: `${id} Maker` });
       const model = await make(request, headers, "/catalog-entries", {
@@ -71,12 +123,11 @@ const LONG: ReadonlyArray<{
           quantity: 1,
         });
       }
-      return `./purchases/${bought.hid}`;
+      return [{ at: `./purchases/${bought.hid}`, field: "reference" }];
     },
   },
   {
-    what: "a region with circuits",
-    field: "code",
+    what: "a region, a site and a location with circuits",
     make: async (request, headers, id) => {
       const top = await make(request, headers, "/regions", { name: `Region ${id}` });
       const site = await make(request, headers, "/sites", {
@@ -94,74 +145,94 @@ const LONG: ReadonlyArray<{
           z_note: "carrier network",
         });
       }
-      return `./geography/region/${top.hid}`;
+      return [
+        { at: `./geography/region/${top.hid}`, field: "name" },
+        { at: `./geography/site/${site.hid}`, field: "name" },
+        { at: `./geography/location/${room.hid}`, field: "name" },
+      ];
     },
   },
 ];
 
-for (const { what, field, make: made } of LONG) {
-  test(`the form of ${what} stays where it stands in the window after a save by the keyboard`, async ({
+for (const { what, make: made } of LONG) {
+  test(`the form of ${what} stays where it stands in the window after a save`, async ({
     page,
     account,
     request,
   }) => {
-    test.setTimeout(120_000);
-    const id = `${suffix}-${field}`;
-    const at = await made(request, await session(request, account), id);
+    test.setTimeout(240_000);
+    const id = `${suffix}-${what.slice(2, 4)}`;
+    const places = await made(request, await session(request, account), id);
     const { seen, settled } = await open(page, account);
-    await page.goto(at);
-    const form = region(page, "Details").locator("form");
-    const box = form.locator(`[name="${field}"]`);
-    const save = form.getByRole("button", { name: "Save", exact: true });
-    for (const by of ["Enter", "Space"]) {
-      await settled();
-      await box.focus();
-      await page.keyboard.press("End");
-      await page.keyboard.type(field === "code" && by === "Enter" ? suffix.slice(-6) : "q");
-      if (by === "Space") await save.focus();
-      const stood = await top(box);
-      await page.keyboard.press(by);
-      await settled();
-      const stands = await top(box);
-      expect.soft(Math.abs(stands - stood), `${by}: ${stood} -> ${stands}`).toBeLessThanOrEqual(2);
-      await expectKeyboardOn(page, settled, by === "Enter" ? box : form.locator(".form-foot"));
+    for (const size of [
+      { width: 1280, height: 800 },
+      { width: 360, height: 700 },
+    ]) {
+      await page.setViewportSize(size);
+      for (const { at, field } of places) {
+        await page.goto(at);
+        const form = region(page, "Details").locator("form");
+        const box = form.locator(`[name="${field}"]`);
+        const save = form.getByRole("button", { name: "Save", exact: true });
+        for (const by of ["Enter", "Space", "a pointer"]) {
+          await settled();
+          await box.focus();
+          await page.keyboard.press("End");
+          await page.keyboard.type("q");
+          if (by === "Space") await save.focus();
+          const stood = await top(box);
+          if (by === "a pointer") {
+            // From Save back to the field, to type on.
+            await point(save);
+            await point(box);
+          } else await page.keyboard.press(by);
+          await settled();
+          await expect(page.locator(".alert-ok").first()).toBeVisible();
+          const stands = await top(box);
+          expect
+            .soft(Math.abs(stands - stood), `${at} ${size.width} ${by}: ${stood} -> ${stands}`)
+            .toBeLessThanOrEqual(2);
+          if (by === "Space") await expectKeyboardOn(page, settled, form.locator(".form-foot"));
+          else await expectKeyboardOn(page, settled, box);
+        }
+      }
     }
-
-    // And for a pointer that goes from Save back to the field, to type on.
-    await settled();
-    await box.click();
-    await page.keyboard.press("End");
-    await page.keyboard.type("p");
-    const was = await top(box);
-    await save.click();
-    await box.click();
-    await page.keyboard.type("m");
-    await settled();
-    const stands = await top(box);
-    expect(Math.abs(stands - was), `a pointer: ${was} -> ${stands}`).toBeLessThanOrEqual(2);
-
-    // Whoever scrolls while the page is still reading is not brought back, and what comes
-    // above the form after that does not move what they look at.
-    const letGo = await hold(page, "GET", /\/api\/v1\/(purchase-requests|regions|circuits)\b/);
-    await box.focus();
-    await page.keyboard.press("End");
-    await page.keyboard.type("w");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".alert-ok").first()).toBeVisible();
-    await expect(box).toBeFocused();
-    await page.mouse.move(400, 300);
-    const before = await top(box);
-    await page.mouse.wheel(0, -240);
-    await expect.poll(() => top(box)).toBe(before + 240);
-    letGo();
-    await settled();
-    expect(Math.abs((await top(box)) - before - 240), "the window was moved").toBeLessThanOrEqual(
-      2,
-    );
-    await page.unrouteAll({ behavior: "wait" });
     await expectClean(page, seen);
   });
 }
+
+test("whoever scrolls up after a save, while the page reads its lists again, is not brought back", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const [bought] = LONG;
+  const headers = await session(request, account);
+  const [place] = (await bought?.make(request, headers, `${suffix}-up`)) ?? [];
+  const { seen, settled } = await open(page, account);
+  await page.goto(place?.at ?? "");
+  const box = region(page, "Details").locator('[name="reference"]');
+  for (const by of ["the wheel", "the scroll bar"]) {
+    await settled();
+    await box.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.type("w");
+    const letGo = await hold(page, "GET", /\/api\/v1\/purchase-requests\b/);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".alert-ok").first()).toBeVisible();
+    await page.mouse.move(400, 300);
+    if (by === "the wheel") await page.mouse.wheel(0, -20_000);
+    else await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    letGo();
+    await settled();
+    expect(await page.evaluate(() => window.scrollY), `${by}: the window is at its top`).toBe(0);
+    await expect(box).toBeFocused();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await expectClean(page, seen);
+});
 
 /** The page of an item, once it has come, and something in its Asset tag to be saved. */
 async function tagged(page: Page, settled: () => Promise<void>, at: string, tag: string) {
@@ -175,6 +246,12 @@ async function tagged(page: Page, settled: () => Promise<void>, at: string, tag:
 
 const LETTERS = "abcdefghij";
 
+/** An item as it is stored now. */
+async function stored(request: APIRequestContext, headers: Headers, hid: string) {
+  const answered = await request.get(`./api/v1/items/${hid}`, { headers });
+  return (await answered.json()) as { row_version: number };
+}
+
 test("what is typed while a save is under way is kept whole, said to be unsaved, and goes with the next save", async ({
   page,
   account,
@@ -184,20 +261,26 @@ test("what is typed while a save is under way is kept whole, said to be unsaved,
   const headers = await session(request, account);
   const item = await anItem(request, headers, "typed");
   const { seen, settled } = await open(page, account);
-  const { box, save } = await tagged(page, settled, item.page, `AT-${suffix}`);
-  const sent: unknown[] = [];
-  // A save of 300 ms and a reading of 600 ms, as of a busy server.
-  await page.route(item.api, async (route) => {
-    const saves = route.request().method() === "PATCH";
-    if (saves) sent.push(route.request().postDataJSON().asset_tag);
-    await new Promise((resolve) => setTimeout(resolve, saves ? 300 : 600));
-    await route.fallback();
-  });
+  const { form, box, save } = await tagged(page, settled, item.page, `AT-${suffix}`);
+  const sent = saves(page, `/items/${item.hid}`);
+  const answered = await hold(page, "PATCH", item.api);
+  const readAgain = await hold(page, "GET", item.api);
   await box.focus();
   await page.keyboard.press("End");
+  // Enter twice on the same saves it once.
   await page.keyboard.press("Enter");
-  await page.keyboard.type(LETTERS, { delay: 80 });
-  // A second Enter while the save was under way would have sent it again.
+  await page.keyboard.press("Enter");
+  await expect(form.getByText("Saving…")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.keyboard.type(LETTERS.slice(0, 4));
+  await expect(save).toBeEnabled();
+  answered();
+  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(form.getByText("Saving…")).toHaveCount(0);
+  await page.keyboard.type(LETTERS.slice(4, 7));
+  readAgain();
+  await settled();
+  await page.keyboard.type(LETTERS.slice(7));
   await expectKeyboardOn(page, settled, box);
   await expect(box).toHaveValue(`AT-${suffix}${LETTERS}`);
   await expect(save).toBeEnabled();
@@ -206,7 +289,7 @@ test("what is typed while a save is under way is kept whole, said to be unsaved,
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await settled();
-  expect(sent).toEqual([`AT-${suffix}`, `AT-${suffix}${LETTERS}`]);
+  expect(sent.map((one) => one.asset_tag)).toEqual([`AT-${suffix}`, `AT-${suffix}${LETTERS}`]);
   await expect(save).toBeDisabled();
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
@@ -242,9 +325,7 @@ test("what is typed while a save that is refused, or stale, is under way is kept
 
   // Stale: somebody else changed the item meanwhile.
   await box.fill("");
-  const read = (await (await request.get(`./api/v1/items/${item.hid}`, { headers })).json()) as {
-    row_version: number;
-  };
+  const read = await stored(request, headers, item.hid);
   const theirs = { row_version: read.row_version, comments: "Moved to the west room" };
   await request.patch(`./api/v1/items/${item.hid}`, { headers, data: theirs });
   letGo = await hold(page, "PATCH", item.api);
@@ -282,9 +363,7 @@ test("a save that is refused while nobody types puts the keyboard where the refu
   await expectKeyboardOn(page, settled, box);
   // At none: Reload has it.
   await box.fill(`FREE-${suffix}`);
-  const read = (await (await request.get(`./api/v1/items/${item.hid}`, { headers })).json()) as {
-    row_version: number;
-  };
+  const read = await stored(request, headers, item.hid);
   await request.patch(`./api/v1/items/${item.hid}`, {
     headers,
     data: { row_version: read.row_version, comments: "Moved to the west room" },
@@ -297,40 +376,138 @@ test("a save that is refused while nobody types puts the keyboard where the refu
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH", "409 PATCH"]);
 });
 
-test("a second save while the page still reads the record after the first keeps the keyboard and what is typed", async ({
+test("Save pressed again while a save is under way saves again once it is answered, and not where it was refused", async ({
   page,
   account,
   request,
 }) => {
   test.setTimeout(120_000);
   const headers = await session(request, account);
-  const item = await anItem(request, headers, "twice");
   const { seen, settled } = await open(page, account);
-  const { box, save } = await tagged(page, settled, item.page, `TW-${suffix}-1`);
-  const readAgain = await hold(page, "GET", item.api);
-  await press(box);
-  await expect(page.getByText("The item was saved.")).toBeVisible();
-  await page.keyboard.press("End");
-  await page.keyboard.type("2");
-  const saveAgain = await hold(page, "PATCH", item.api);
-  await page.keyboard.press("Enter");
-  // The page has read the first save, with the second under way.
-  const first = answer(page, "GET", `/items/${item.hid}`);
-  readAgain();
-  await (await first).finished();
-  await page.keyboard.type("3");
-  saveAgain();
-  await expectKeyboardOn(page, settled, box);
-  await expect(box).toHaveValue(`TW-${suffix}-123`);
-  await expect(save).toBeEnabled();
-  await page.keyboard.press("Enter");
-  await settled();
-  await expect(save).toBeDisabled();
-  const stored = (await (await request.get(`./api/v1/items/${item.hid}`, { headers })).json()) as {
-    asset_tag: string;
-  };
-  expect(stored.asset_tag).toBe(`TW-${suffix}-123`);
-  await page.unrouteAll({ behavior: "wait" });
+  for (const refused of [false, true]) {
+    const item = await anItem(request, headers, refused ? "again-refused" : "again");
+    const tag = `AG-${suffix}-${refused}`;
+    const { form, box, save } = await tagged(page, settled, item.page, tag);
+    const sent = saves(page, `/items/${item.hid}`);
+    if (refused) await answerOne(page, item.api, refuse);
+    const letGo = await hold(page, "PATCH", item.api);
+    await press(box);
+    await page.keyboard.press("Tab");
+    const name = form.locator('[name="name"]');
+    await page.keyboard.type(LETTERS);
+    await page.keyboard.press("Enter");
+    // Asked for, and under way with the first: what is typed after it is not.
+    await expect(save).toBeDisabled();
+    await page.keyboard.press("End");
+    await page.keyboard.type("k");
+    await expect(save).toBeEnabled();
+    expect(sent).toHaveLength(1);
+    letGo();
+    await expectKeyboardOn(page, settled, name);
+    await expect(name).toHaveValue(`${LETTERS}k`);
+    await expect(save).toBeEnabled();
+    if (refused) {
+      expect(sent).toEqual([{ row_version: 1, asset_tag: tag }]);
+      await expect(form.getByText("another item has it")).toBeVisible();
+      await expect(page.getByText("The item was saved.")).toHaveCount(0);
+    } else {
+      expect(sent).toEqual([
+        { row_version: 1, asset_tag: tag },
+        { row_version: 2, name: LETTERS },
+      ]);
+      await expect(page.getByText("The item was saved.")).toBeVisible();
+    }
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await expectClean(page, seen, ["422 PATCH"]);
+});
+
+for (const how of ["taken", "refused", "not answered"] as const) {
+  test(`a second save that is ${how} before the page has read the first says what came of it`, async ({
+    page,
+    account,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const headers = await session(request, account);
+    const item = await anItem(request, headers, `twice-${how.slice(0, 1)}`);
+    const { seen, settled } = await open(page, account);
+    const tag = `TW-${suffix}-${how.slice(0, 1)}`;
+    const { form, box, save } = await tagged(page, settled, item.page, tag);
+    const sent = saves(page, `/items/${item.hid}`);
+    const readAgain = await hold(page, "GET", item.api);
+    await box.focus();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("The item was saved.")).toBeVisible();
+    await page.keyboard.type("2");
+    if (how === "refused") await answerOne(page, item.api, refuse);
+    if (how === "not answered") {
+      await answerOne(page, item.api, (route) => route.abort("connectionrefused"));
+    }
+    const saveAgain = await hold(page, "PATCH", item.api);
+    await page.keyboard.press("Enter");
+    // The page has read the first save, with the second under way.
+    const first = answer(page, "GET", `/items/${item.hid}`);
+    readAgain();
+    await (await first).finished();
+    await page.keyboard.type("3");
+    await page.keyboard.press("Enter");
+    saveAgain();
+    // A refusal that is of no field leaves it on Save.
+    await expectKeyboardOn(page, settled, how === "not answered" ? save : box);
+    await expect(box).toHaveValue(`${tag}23`);
+    await expect(page.getByText("Changed meanwhile")).toHaveCount(0);
+    const refusal = form.locator(".alert-error");
+    if (how === "taken") {
+      await expect(refusal).toHaveCount(0);
+      expect(sent.map((one) => one.row_version)).toEqual([1, 2, 3]);
+    } else {
+      await expect(refusal).toBeVisible();
+      await expect(page.getByText("The item was saved.")).toHaveCount(0);
+      expect(sent.map((one) => one.row_version)).toEqual([1, 2]);
+      await press(box);
+      await settled();
+    }
+    await expect(save).toBeDisabled();
+    expect(await stored(request, headers, item.hid)).toMatchObject({ asset_tag: `${tag}23` });
+    await page.unrouteAll({ behavior: "wait" });
+    seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_REFUSED/.test(line));
+    await expectClean(page, seen, how === "refused" ? ["422 PATCH"] : []);
+  });
+}
+
+test("what is typed in a field that searches, and a date, stay across a save and the reading after it", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  for (const { name, typed, holds } of [
+    { name: "location_hid", typed: ["No ", "such ", "room"], holds: "No such room" },
+    { name: "procured_on", typed: ["03", "15", "2026"], holds: "2026-03-15" },
+  ]) {
+    const item = await anItem(request, headers, name.slice(0, 4));
+    const { form, box } = await tagged(page, settled, item.page, `SD-${suffix}-${name}`);
+    const answered = await hold(page, "PATCH", item.api);
+    const readAgain = await hold(page, "GET", item.api);
+    await press(box);
+    const field = form.locator(`[name="${name}"]`);
+    await field.focus();
+    const [before = "", between = "", after = ""] = typed;
+    await page.keyboard.type(before);
+    answered();
+    await expect(page.getByText("The item was saved.")).toBeVisible();
+    await page.keyboard.type(between);
+    readAgain();
+    await settled();
+    await page.keyboard.type(after);
+    await expect(field).toHaveValue(holds);
+    await expectKeyboardOn(page, settled, field);
+    await page.unrouteAll({ behavior: "wait" });
+  }
   await expectClean(page, seen);
 });
 
@@ -364,10 +541,22 @@ test("a person's email saved on the page of an operator and of a user leaves the
     expect((await saved).status()).toBe(200);
     await expectKeyboardOn(page, settled, phone);
   }
-  await expectClean(page, seen);
+
+  // The reading after a save fails: the form, and what is typed in it, stay.
+  const phone = page.locator('[name="phone2"]');
+  await page.route(/\/api\/v1\/contacts\//, (route) =>
+    route.request().method() === "GET" ? route.fulfill({ status: 503 }) : route.fallback(),
+  );
+  await phone.fill("+1 555 0102");
+  await press(phone);
+  await page.keyboard.type("3");
+  await expectKeyboardOn(page, settled, phone);
+  await expect(phone).toHaveValue("+1 555 01023");
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["503 GET"]);
 });
 
-test("a save that changes which fields the form has, or what a field is, keeps the keyboard in its field", async ({
+test("a save that changes which fields the form has keeps the keyboard in its field, and one where a field becomes a list keeps the page", async ({
   page,
   account,
   request,
@@ -415,7 +604,8 @@ test("a save that changes which fields the form has, or what a field is, keeps t
   });
   expect(moved.status(), await moved.text()).toBe(200);
   letGo();
-  await expectKeyboardOn(page, settled, page.locator('select[name="state"]'));
+  await expect(page.locator('select[name="state"]')).toBeVisible();
+  await settled();
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });

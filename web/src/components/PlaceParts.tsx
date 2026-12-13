@@ -420,7 +420,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
               <section aria-labelledby="place-details">
                 <h3 id="place-details">Details</h3>
                 <EditForm<Place, PlacePatch>
-                  key={`${record.hid} ${record.row_version}`}
+                  key={record.hid}
                   specs={specs}
                   record={record}
                   {...(notes ? { notes } : {})}
@@ -439,7 +439,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                   place is changed here.
                 </p>
                 <EditForm<Place, PlacePatch>
-                  key={`rename ${record.hid} ${record.row_version}`}
+                  key={`rename ${record.hid}`}
                   specs={specs.filter((spec) => spec.name === "name")}
                   record={record}
                   save={(body) => patchPlace(level, record.hid, body)}

@@ -654,7 +654,6 @@ function EntryDetails({ entry, choices, onSaved, onReload }: EntryDetailsProps) 
       {!ready && <p role="status">Loading…</p>}
       {ready && (
         <EditForm<Entry, Schemas["CatalogEntryPatch"]>
-          key={entry.row_version}
           specs={specs}
           record={entry}
           hints={hints}

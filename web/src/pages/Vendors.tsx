@@ -270,7 +270,7 @@ export function VendorDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<Vendor, Schemas["VendorPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={SPECS}
                 record={record}
                 save={(body) =>

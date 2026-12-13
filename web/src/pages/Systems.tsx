@@ -547,7 +547,7 @@ export function SystemDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<ExternalSystem, Schemas["ExternalSystemPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={systemSpecs(
                   choices.data,
                   vendors.data,

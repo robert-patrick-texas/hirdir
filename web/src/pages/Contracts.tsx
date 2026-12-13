@@ -828,7 +828,7 @@ export function ContractDetail() {
                 and its new period, use Renew, which keeps the term before as history.
               </p>
               <EditForm<Contract, Schemas["ContractPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={specs}
                 record={record}
                 labels={{ next_ends_on: "The end of the next term" }}

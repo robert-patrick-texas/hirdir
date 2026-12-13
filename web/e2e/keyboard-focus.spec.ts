@@ -2,20 +2,20 @@
 // or form away, release 0.9.23 (P-360):
 //
 //   Save in the form of details of an item, a device group, a site, a circuit, a contract
-//   or a model: the keyboard stays in the field that Enter was pressed in, also where the
-//   page makes the form anew, and follows whoever moves on to another field meanwhile;
-//   pressed on the button Save, it stays at the foot of the form. Replace this item opens
-//   its form with the keyboard in it. A device chosen to connect to a circuit leaves it in
-//   the box it was found by, for the next. Apply, and Resume of an apply that stopped, put
-//   it on the job; one that is refused leaves it on its button. A bulk edit that closes
-//   gives it back to the button Bulk edit. A preview that is refused leaves it on the
-//   button that asked, or in the field that was refused.
+//   or a model: the keyboard stays in the field that Enter was pressed in, and follows
+//   whoever moves on to another field meanwhile; pressed on the button Save, it stays at
+//   the foot of the form. Replace this item opens its form with the keyboard in it. A
+//   device chosen to connect to a circuit leaves it in the box it was found by, for the
+//   next. Apply, and Resume of an apply that stopped, put it on the job; one that is
+//   refused leaves it on its button. A bulk edit that closes gives it back to the button
+//   Bulk edit. A preview that is refused leaves it on the button that asked, or in the
+//   field that was refused.
 //   Whoever has gone elsewhere meanwhile, or scrolled away, is left there, and a pointer
 //   gets no ring where none was.
 //
 // Each is done by the keyboard alone, and looked at once the page has read all that it
-// reads after it, not in the next frame: a form that is made anew a moment later loses
-// the keyboard again. What has it must be on show too, and not beneath a bar that stays at
+// reads after it, not in the next frame: what is made anew a moment later loses the
+// keyboard again. What has it must be on show too, and not beneath a bar that stays at
 // the edge of the window.
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and every
@@ -540,7 +540,15 @@ for (const { why, name, says, refusals } of [
   test(`a file ${why} leaves the keyboard on the button Preview`, async ({ page, account }) => {
     test.setTimeout(120_000);
     const { seen, settled } = await open(page, account);
+    // Beneath the notice of the renewals, which a page has or not by what other files made.
+    await page.route("**/api/v1/renewals/alert", async (route) => {
+      const response = await route.fetch();
+      const ending = { count: 3, new: 3, section: "ending" };
+      await route.fulfill({ response, json: { ...(await response.json()), show: true, ending } });
+    });
     await page.goto("./import");
+    await expect(page.getByTestId("renewal-alert")).toBeVisible();
+    await settled();
     await page.getByLabel("File", { exact: true }).setInputFiles({
       name: `contacts-${suffix}-refused.${name}`,
       mimeType: "text/plain",
@@ -551,6 +559,7 @@ for (const { why, name, says, refusals } of [
     const refusal = region(page, "Preview a file").locator(".alert-error");
     await expect(refusal).toContainText(says);
     await expectKeyboardOn(page, settled, send);
+    await page.unrouteAll({ behavior: "wait" });
     await expectClean(page, seen, refusals);
   });
 }

@@ -96,14 +96,6 @@ export function savedRecord<R extends { row_version: number }>(
   return { ...record, ...body, row_version: version };
 }
 
-/** 0.9.23: where the keyboard is in a form, to be put there again (P-360). */
-export interface KeyboardAt {
-  /** What finds it in the form: a field by its name, or the foot that holds its buttons. */
-  selector: string;
-  /** The caret of a field of text: where the next letter typed goes. */
-  caret: readonly [start: number, end: number] | null;
-}
-
 /** What a form held when it went, kept for the form that takes its place (P-202). */
 export interface Left {
   /** The record as the form last took it, and the values it filled the form with. */
@@ -113,11 +105,7 @@ export interface Left {
   values: FormValues;
   /** The fields kept over a value someone else saved meanwhile. */
   meanwhile: readonly string[];
-  /** 0.9.23: whether a save of it was under way, after which the record is read once more. */
-  saving: boolean;
   at: number;
-  /** 0.9.23: where the keyboard was in the form as it went, if it was in it (P-360). */
-  keyboard?: KeyboardAt | null;
 }
 
 // How long what a form held is kept for the form that takes its place, in milliseconds:
@@ -129,12 +117,6 @@ const left = new Map<string, Left>();
 /** What a form that has saved holds now, for a form that may take its place. */
 export function leave(key: string, held: Left): void {
   left.set(key, held);
-}
-
-/** 0.9.23: where the keyboard is in a form that has saved, as the form goes (P-360). */
-export function leaveKeyboard(key: string, keyboard: KeyboardAt | null): void {
-  const held = left.get(key);
-  if (held) held.keyboard = keyboard;
 }
 
 /**
