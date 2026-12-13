@@ -2033,7 +2033,7 @@ that names no zone is in the application's time zone, as before.
 | Entities | Every record type on the data model page, including memberships, coverage, assignments and registrations. Tags are among them. Choices, settings, lifecycle rules and the access records are not carried by files; the lists of countries and states are, since 0.9.18, though they are kept under Choices (P-321) |
 | Sending a file | The file is the body of `POST /imports/preview`, as `text/csv` or `application/json`, with `entity`, `mode` and `file_name` beside it in the URL. A JSON file names its entity and mode in its envelope, and the URL may leave them out; the two must not disagree |
 | Modes | `create` refuses a row that matches an existing record. `upsert` creates or updates. `update` changes only the records that are there, for every kind of file (P-334). There is no mode that deletes |
-| What is not there, in `update` | A row is `unmatched` where its `hid` names no record, or one that was deleted; where nothing is found by its key; where its key names a record that is not there, as a coverage of an unknown item; and where its `external_id` is that of a record of the other kind, a stack in a file of items, which a note on the row names. It is neither applied nor rejected, and is no error: it holds back neither the apply nor what `complete` marks, and what is registered under its `external_id` is not marked (P-357). The job counts such rows in `unmatched`, and names the first ten in `unmatched_first`, each `{row, key, note}`, before the apply and after it. `key` is what the row named: what it is known by, or else its `external_id`, or its `hid`. `GET /imports/{hid}/rows?outcome=unmatched` lists them all. A row that finds several records, or that a rule refuses, is rejected as in any mode. A bulk edit holds the same word as its mode and is not changed: a record that has gone is rejected there |
+| What is not there, in `update` | A row is `unmatched` where its `hid` names no record, or one that was deleted; where nothing is found by its key; where its key names a record that is not there, as a coverage of an unknown item; and where its `external_id` is that of a record of the other kind, a stack in a file of items, which a note on the row names. It is neither applied nor rejected, and is no error: it holds back neither the apply nor what `complete` marks, and what is registered under its `external_id` is not marked (P-357). Where a row of a file read from a system gives a `hid` that names no record, and another record is registered with the system under its `external_id`, a note on the row names that record, an item or a device group, with its HID, which is the one to give the system (P-358). The note names each where several have the identifier, says which file a record of the other kind goes in, and says that a retired one is brought back first. A registration that is `removed` names none. The job counts such rows in `unmatched`, and names the first ten in `unmatched_first`, each `{row, key, note}`, before the apply and after it. `key` is what the row named: what it is known by, or else its `external_id`, or its `hid`. `GET /imports/{hid}/rows?outcome=unmatched` lists them all. A row that finds several records, or that a rule refuses, is rejected as in any mode. A bulk edit holds the same word as its mode and is not changed: a record that has gone is rejected there |
 | Matching | By `hid` when given, otherwise by the entity's key: a country's code, a state's code within its country, a tag's label, a vendor's name or alias, a catalog entry's vendor and PID or an alias of the PID, which does not rename the entry, an owner's label, an operator's label, a network's label, a device group's name, or else, in a file read from an external system alone, the host name of a stack or a cluster that is not retired, where no group has the name and one alone has the host name (P-333). A region is found by its path, which is `parent` and `name`; a site by `region` and `name`; a location by `site`, `parent` and `name`. A contact is found by its email address, and a row with none by a name that one contact alone has, retired or not; of several of one name, such a row is the one that has no email address. An assignment is found by its place, its role and its contact, or as the one that stops inheritance for its place and role; a member of an owner by the owner and the contact. An agreement is found by its name. A contract is found by its number, with `vendor` where two vendors use one number; a contact of an agreement or of a contract by that record, its role and its contact; a coverage by its contract, its item and `starts_on`, or with no `starts_on` the one that is not ended; a purchase request by its reference and a line by its request and `line`; an external system by its name; a registration by its system and its item or group; an ID in an external system by the system and the record; a capacity line by its side and its name; a replacement by the item that left. A
 contact of a vendor is found by its vendor, its role and its contact; a circuit group by
 its name; a circuit, and a segment of a circuit, by the rules under "Circuits" below; a
@@ -2551,10 +2551,11 @@ page says the rules, and this says how a file carries them.
   the status `registered`, is not retired, and that no row of the file named, is given
   the status `not_reported`. A row names the item it finds. One that is `unmatched` names
   the item registered under its `external_id`, as where its `hid` is that of a record
-  deleted since (P-357). Each mark is an `update` of the registration that is the
-  import's, `via` `import` as the events of its rows are, with the request ID of the
-  apply, or of its resumption, and an entry `import` whose `new` is the job's HID; the job's `not_reported` is then how many were marked, and the `apply`
-  event of the job holds it. A file with a row that was not applied marks nothing, and its
+  deleted since (P-357), and a note on the row says which item that is (P-358). Each mark
+  is an `update` of the registration that is the import's, `via` `import` as the events of
+  its rows are, with the request ID of the apply, or of its resumption, and an entry
+  `import` whose `new` is the job's HID; the job's `not_reported` is then how many were
+  marked, and the `apply` event of the job holds it. A file with a row that was not applied marks nothing, and its
   `not_reported` is 0, and the job says why in `not_reported_held`: `rejected`, a row the
   preview rejected or the apply refused; `skipped`, rejected rows left out by
   `skip_rejected`; `stale`, a row left out because its record changed since the preview;
@@ -2566,9 +2567,13 @@ page says the rules, and this says how a file carries them.
   rejected, and names the first ten in `not_reported_first`, each `{hid, label}`, on the
   job (`GET /imports/{hid}` and the list of jobs, worked out when the job is read) as on
   the preview's answer, the
-  item's; once applied, `not_reported_first` is empty. `pending` and `removed`
-  registrations are left as they are. Each file marks its own kind alone: the groups a
-  system reports no more are marked by its file of device groups.
+  item's; once applied, `not_reported_first` is empty. What was marked is then found in
+  the list of its kind, by a filter on the system, `registration.system`, and on
+  `registration.status`, `not_reported`, with `include_archived` and `include_drafts`.
+  That list is everything the system does not report now, from earlier imports too
+  (P-359). `pending` and `removed` registrations are left as they are. Each file marks its
+  own kind alone: the groups a system reports no more are marked by its file of device
+  groups.
   A `complete` file of no rows is refused before the preview, a `422` on `complete`:
   a file that is everything a system reports names at least one thing. What stays
   possible is a file cut short, that names some and not the rest: it marks what it does
@@ -2601,6 +2606,11 @@ page says the rules, and this says how a file carries them.
   next file of the system that names the item makes it `registered` again.
 - **The CLI.** `hirdir import items.csv --entity items --system "Example vCenter"
   --complete` sends both, and prints how many the file marks, with the first of them.
+  After an apply that marked any, it prints the command for the list of everything the
+  system does not report now, from earlier imports too (P-359): `hirdir items list`, or
+  `hirdir groups list`, with the filter above, `--include-archived` and
+  `--include-drafts`. `hirdir imports apply` and `hirdir imports show HID --wait` print
+  it too. With `--format json` none of them does.
 
 ## Reports
 

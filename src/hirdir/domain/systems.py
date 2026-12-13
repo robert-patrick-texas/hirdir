@@ -963,6 +963,64 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
     )
 
 
+def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: str) -> str | None:
+    """Return what is said of a row of a file of items or of groups, as `field` names them,
+    whose HID, `hid`, names no such record: which record the system knows under the row's
+    identifier now, and that its HID is what to give the system (P-358). None where no
+    registration that has not ended has the identifier.
+
+    Unlike `registered_as` it refuses nothing, whatever it finds: a record of either kind, a
+    retired one, or several that have the identifier by mistake, each of which it names."""
+    given = external_id.strip()
+    if not given:
+        return None
+    found = db.execute(
+        select(Item, DeviceGroup)
+        .select_from(Registration)
+        .outerjoin(Item, Item.hid == Registration.item_hid)
+        .outerjoin(DeviceGroup, DeviceGroup.hid == Registration.group_hid)
+        .where(
+            Registration.system_hid == system_hid,
+            Registration.external_id == given,
+            Registration.status != REMOVED,
+        )
+    )
+    holders: list[Item | DeviceGroup] = sorted(
+        (item or group for item, group in found),
+        key=lambda one: (isinstance(one, DeviceGroup), records.key(holder_name(one)), one.hid),
+    )
+    if not holders:
+        return None
+    system = get_system(db, system_hid).name
+    said = [
+        f"the {'retired ' if one.record_status == 'retired' else ''}"
+        f"{'device group' if isinstance(one, DeviceGroup) else 'item'} {holder_name(one)}"
+        for one in holders
+    ]
+    model, _ = HOLDERS[field]
+    where = next(files for other, files in FILE_OF.items() if other != field)
+    if len(holders) == 1:
+        [holder] = holders
+        note = f"{said[0]} is registered with {system} as {given}: "
+        if holder.hid == hid:
+            # The system has its HID already, and sends it in the file of the other kind.
+            return f"{note}what {system} reports of it goes in a file of {where}"
+        # A row that names a retired record is refused, whatever HID it gives.
+        first = "bring it back, then " if holder.record_status == "retired" else ""
+        note += f"{first}give {system} its HID, {holder.hid}"
+        of_it = "it"
+    else:
+        named = " and ".join(
+            f"{one} ({holder.hid})" for one, holder in zip(said, holders, strict=True)
+        )
+        note = f"{named} are registered with {system} as {given}: leave only the right one "
+        note += f"registered, then give {system} its HID"
+        of_it = "a device group" if model is Item else "an item"
+    if all(isinstance(one, model) for one in holders):
+        return note
+    return f"{note}. What {system} reports of {of_it} goes in a file of {where}"
+
+
 def _holder_said(db: Session, registration: Registration) -> str:
     """Return the record a registration is of, with its kind: `the item site2-sw-01`."""
     field = "item_hid" if registration.item_hid else "group_hid"
