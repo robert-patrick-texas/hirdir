@@ -499,8 +499,8 @@ def _work(
     # Most files are worked in their own order. An entity whose rows lean on one another
     # says in which order they are to be worked: an item before what is in it.
     typed = {number: _typed(which, rows[number - 1].values) for number in workable}
-    # What a file of items cannot change is looked up once for it (P-324).
-    with held.holding(db) if which.holds else nullcontext():
+    # What a file of items or of models cannot change is looked up once for it (P-324).
+    with held.holding(db, which.holds_not) if which.holds else nullcontext():
         places = which.order(run, [typed[number] for number in workable])
         for worked, place in enumerate(places, start=1):
             number = workable[place - 1]
@@ -1430,10 +1430,10 @@ def _apply_batch(
                 raise RoleLost
             run.role = now
             run.later = _Later(run, which) if together else None
-            # What a file of items cannot change is looked up once for the batch, which
-            # holds the writer's place, and again for the next: another request may
-            # change any of it between two batches (P-324).
-            with held.holding(db) if which.holds else nullcontext():
+            # What a file of items or of models cannot change is looked up once for the
+            # batch, which holds the writer's place, and again for the next: another request
+            # may change any of it between two batches (P-324).
+            with held.holding(db, which.holds_not) if which.holds else nullcontext():
                 if run.later is not None:
                     # The records the preview found for the rows are read before them,
                     # and what the rows look up, together.
@@ -1583,7 +1583,7 @@ def _plan(
     values = [typed[was.row] for was in waiting]
     # Within the one transaction that reads, what a file of items cannot change is looked
     # up once (P-324).
-    with held.holding(db) if which.holds else nullcontext():
+    with held.holding(db, which.holds_not) if which.holds else nullcontext():
         places = which.order(run, values)
         keys = which.together(run, values)
     ordered = [waiting[place - 1].row for place in places]

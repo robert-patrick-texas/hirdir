@@ -204,10 +204,12 @@ def test_a_row_that_no_longer_does_what_was_previewed_is_left_out_before_the_row
     assert {item["serial_number"] for item in make.get("/items")["items"]} == {"S-A", "S-D"}
 
 
-def test_only_a_file_of_items_is_read_back_together_and_holds_what_it_cannot_change() -> None:
+def test_only_a_file_of_items_is_read_back_together_and_two_hold_what_they_cannot_change() -> None:
     together = {name for name, which in entities.ENTITIES.items() if which.reads_together}
-    holding = {name for name, which in entities.ENTITIES.items() if which.holds}
-    assert together == holding == {"items"}
+    holding = {name: which.holds_not for name, which in entities.ENTITIES.items() if which.holds}
+    assert together == {"items"}
+    # A file of models changes the kinds of them, and holds all the rest (P-361).
+    assert holding == {"items": frozenset(), "catalog_entries": frozenset({"kinds"})}
 
 
 def test_a_record_read_before_its_batch_is_read_again_where_an_earlier_row_changed_it(

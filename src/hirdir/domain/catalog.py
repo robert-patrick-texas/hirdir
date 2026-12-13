@@ -8,6 +8,7 @@ import re
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 from sqlalchemy import ColumnElement, false, or_, select, true
@@ -207,34 +208,62 @@ def models_named(db: Session, text: str, vendor_hid: str | None = None) -> list[
     as their PID, or where there is none, those with it among their aliases (P-337)."""
     wanted = records.key(text)
     found = models_where(db, CatalogEntry.pid_key == wanted, vendor_hid)
-    if found or (held.of(db) is not None and wanted not in _aliased(db)):
+    if found or _none_lists(db, CatalogEntry.pid_aliases, wanted):
         return found
     return models_where(db, has_alias(db, [wanted]), vendor_hid)
 
 
 def has_alias(db: Session, keys: Sequence[str]) -> ColumnElement[bool]:
     """Return the test that a model has one of keys among the aliases of its PID."""
+    return _lists(db, CatalogEntry.pid_aliases, keys)
+
+
+def _lists(
+    db: Session, column: Any, keys: Sequence[str], own: str | None = None
+) -> ColumnElement[bool]:
+    """Return the test that a model has one of keys in a list of its own, its aliases or its
+    SNMP identifiers; whether the model `own` has one is not asked. While what is looked up
+    is held, the models are known, but for a key that a row of the file has given or taken
+    since: that one is looked for as it stands (P-361)."""
     if held.of(db) is None:
-        return dialect.lists_text(CatalogEntry.pid_aliases, keys)
-    aliased = _aliased(db)
-    found = {hid for key in keys for hid in aliased.get(key, ())}
-    return CatalogEntry.hid.in_(found) if found else false()
+        return dialect.lists_text(column, keys)
+    listed, since = _listed(db, column), _touched(db)
+    found = {hid for key in keys if key not in since for hid in listed.get(key, ())} - {own}
+    again = [key for key in keys if key in since]
+    tests: list[ColumnElement[bool]] = [CatalogEntry.hid.in_(found)] if found else []
+    if again:
+        tests.append(dialect.lists_text(column, again))
+    return or_(*tests) if tests else false()
 
 
-def _aliased(db: Session) -> dict[str, list[str]]:
-    """Return the HIDs of the models that have each alias, as it is compared: read once
-    while a file of items is worked or a page is shaped, neither of which changes one, so
-    that the lists of every model are not searched for each PID that none has."""
+def _none_lists(db: Session, column: Any, key: str) -> bool:
+    """Say whether what is held tells that no model has key in a list of its own."""
+    if held.of(db) is None:
+        return False
+    return key not in _listed(db, column) and key not in _touched(db)
+
+
+def _listed(db: Session, column: Any) -> dict[str, list[str]]:
+    """Return the HIDs of the models that have each text in a list, as it is compared: read
+    once while a file of items or of models is worked or a page is shaped, so that the lists
+    of every model are not searched for each text that none has. What a row of a file of
+    models changes of them since is in `_touched`."""
 
     def read() -> dict[str, list[str]]:
-        one = dialect.list_values(CatalogEntry.pid_aliases).table_valued("value")
+        one = dialect.list_values(column).table_valued("value")
         listed = select(dialect.folded(one.c.value), CatalogEntry.hid).join(one, true())
         found: dict[str, list[str]] = {}
-        for alias, hid in db.execute(listed):
-            found.setdefault(alias, []).append(hid)
+        for text, hid in db.execute(listed):
+            found.setdefault(text, []).append(hid)
         return found
 
-    return held.kept(db, "pid_aliases", read)
+    return held.kept(db, column.key, read)
+
+
+def _touched(db: Session) -> set[str]:
+    """Return the aliases and the SNMP identifiers that a row of the file has given a model
+    or taken off one while what is held stands (P-361)."""
+    return held.kept(db, "touched_spellings", set)
 
 
 def models_where(
@@ -281,7 +310,7 @@ def _refuse_taken(
     keys = [records.key(text) for text in texts]
     if not keys:
         return
-    has_one = or_(CatalogEntry.pid_key.in_(keys), has_alias(db, keys))
+    has_one = or_(CatalogEntry.pid_key.in_(keys), _lists(db, CatalogEntry.pid_aliases, keys, own))
     if all(taken.hid == own for taken in models_where(db, has_one, vendor_hid)):
         return
     for text in texts:
@@ -343,9 +372,11 @@ def _refuse_identifiers(
                     f"{vendor.name}"
                 },
             )
-        has_it = dialect.lists_text(CatalogEntry.sys_object_ids, [identifier])
-        for taken in models_where(db, has_it):
-            if entry is not None and taken.hid == entry.hid:
+        if _none_lists(db, CatalogEntry.sys_object_ids, identifier):
+            continue
+        own = entry.hid if entry is not None else None
+        for taken in models_where(db, _lists(db, CatalogEntry.sys_object_ids, [identifier], own)):
+            if taken.hid == own:
                 continue
             label = _label(db, taken)
             raise Conflict(
@@ -386,6 +417,13 @@ def _recognized(
         identifiers = _checked_identifiers(given)
         _refuse_identifiers(db, identifiers, vendor_hid, entry)
         values["sys_object_ids"] = identifiers
+    if held.of(db) is not None:
+        # Before the write, and left so where the row is undone after it: what was touched
+        # is looked for as it stands, which is right either way (P-361).
+        for name in ("pid_aliases", "sys_object_ids"):
+            if name in values:
+                old = map(records.key, getattr(entry, name, None) or ())
+                _touched(db).update({*old} ^ {*map(records.key, values[name])})
 
 
 # --- end of how a tool recognizes a model ---
@@ -458,7 +496,12 @@ def _checked_entry(
             given = records.clean(fields[name])
             unchanged = entry is not None and given == getattr(entry, name)
             if given is not None and not unchanged:
-                given = choices.checked(db, list_name, given, name)
+                # Looked up once while a file of models is worked, which changes no choice.
+                given = held.kept(
+                    db,
+                    ("choice", list_name, records.key(given)),
+                    partial(choices.checked, db, list_name, given, name),
+                )
             values[name] = given
     if "stack_discount_pct" in fields:
         values["stack_discount_pct"] = _amount(
@@ -501,7 +544,7 @@ def create_entry(db: Session, context: AuditContext, fields: dict[str, Any]) -> 
         RECORD_TYPE,
         entry,
         ENTRY_FIELDS,
-        then=lambda: tags.set_labels(db, RECORD_TYPE, entry.hid, labels),
+        then=(lambda: tags.set_labels(db, RECORD_TYPE, entry.hid, labels)) if labels else None,
     )
     return entry
 
