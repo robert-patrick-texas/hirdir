@@ -19,7 +19,7 @@ import { TableExports } from "../components/TableExports";
 import { Time } from "../components/Time";
 import { countText, plural } from "../lib/format";
 import { toApiError, useLoad, useReloadOn, useTitle } from "../lib/hooks";
-import { completeHint, notReportedText } from "../lib/hostFollows";
+import { completeHint, notReportedList, notReportedText } from "../lib/hostFollows";
 import { Keys, withKey } from "../lib/idempotency";
 import {
   ENTITIES,
@@ -460,6 +460,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, again }: OneJobProps) {
 /**
  * 0.9.8: what a file that is everything a system reports marks, or marked, as not
  * reported (P-248): how many, and the first of them as links where the preview named them.
+ * 0.9.23: once applied, the list that holds them, as a link (P-359).
  */
 function NotReported({ job }: { job: Job }) {
   // 0.9.19: nothing is known of them until the file is previewed whole (P-325).
@@ -472,6 +473,7 @@ function NotReported({ job }: { job: Job }) {
       : [];
   const text = notReportedText(job, named.length > 0);
   if (!text) return null;
+  const list = notReportedList(job);
   return (
     <div
       className="not-reported-preview"
@@ -491,6 +493,12 @@ function NotReported({ job }: { job: Job }) {
             <li className="muted">and {plural(job.not_reported - named.length, "more")}</li>
           )}
         </ul>
+      )}
+      {list && (
+        <p data-testid="not-reported-list">
+          <Link to={list.path}>{list.link}</Link>
+          {list.after}
+        </p>
       )}
     </div>
   );

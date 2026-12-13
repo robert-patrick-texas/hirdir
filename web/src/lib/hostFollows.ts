@@ -3,7 +3,7 @@
 // answered or is asked.
 
 import { plural } from "./format";
-import { REGISTRATION_STATUSES } from "./systems";
+import { notReportedPath, REGISTRATION_STATUSES } from "./systems";
 
 /** The box of Replace (P-247): "The 3 things that run on it go to the new one". */
 export function handOverLabel(count: number): string {
@@ -117,6 +117,26 @@ export function notReportedText(
       : `${plural(count, `${one} was`, `${many} were`)} marked as not reported by ${system}, each to be looked at.`;
   }
   return "Nothing is marked as not reported until the file is applied whole.";
+}
+
+/**
+ * 0.9.23: once an import is applied and has marked any, the way to the list of what its
+ * system does not report now (P-359): the words of the link and what follows it. Null
+ * where it marked none, and where the system is gone.
+ */
+export function notReportedList(job: {
+  entity: string;
+  status: string;
+  not_reported: number;
+  system: { name: string } | null;
+}): { path: string; link: string; after: string } | null {
+  if (job.status !== "applied" || job.not_reported === 0 || !job.system) return null;
+  const { name } = job.system;
+  return {
+    path: notReportedPath(job.entity === "device_groups" ? "groups" : "items", name),
+    link: `Everything ${name} does not report now`,
+    after: ", from earlier imports too.",
+  };
 }
 
 // --- what is to be looked at (P-249) -----------------------------------------------------

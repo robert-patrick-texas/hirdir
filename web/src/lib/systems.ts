@@ -3,7 +3,7 @@
 // that ends is given the status `removed`, and is never deleted.
 
 import type { Schemas } from "../api/client";
-import { filterText } from "./filter";
+import { all, filterText } from "./filter";
 import { countText, itemName, listed } from "./format";
 import type { Option } from "./patch";
 
@@ -131,6 +131,25 @@ export function registeredWith(
 export function registeredPath(list: "items" | "groups", systemName: string): string {
   const filter = filterText({ field: "registration.system", op: "eq", value: systemName });
   return `/${list}?filter=${encodeURIComponent(filter)}${list === "items" ? "&minor=1" : ""}`;
+}
+
+/**
+ * 0.9.23: the items, or the device groups, that a system does not report now, in their
+ * grid (P-359): everything that an import can mark, so with the minor items, the drafts and
+ * what is archived, as the command line asks for it.
+ */
+export function notReportedPath(list: "items" | "groups", systemName: string): string {
+  const filter = all(
+    { field: "registration.system", op: "eq", value: systemName },
+    { field: "registration.status", op: "eq", value: NOT_REPORTED },
+  );
+  const query = new URLSearchParams({
+    filter: filterText(filter),
+    ...(list === "items" ? { minor: "1" } : {}),
+    archived: "1",
+    drafts: "1",
+  });
+  return `/${list}?${query.toString()}`;
 }
 
 // --- 0.9.20: how far hirdir works with a system, and the box (P-341, P-349) ---

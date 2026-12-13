@@ -5,6 +5,7 @@ import {
   handedOverText,
   handOverLabel,
   hostsNothingHint,
+  notReportedList,
   notReportedText,
   registrationStatusText,
   reviewReasonParts,
@@ -12,6 +13,7 @@ import {
   toReviewPath,
   toReviewText,
 } from "./hostFollows";
+import { notReportedPath } from "./systems";
 
 describe("the box of Replace for what runs on the item that leaves (P-247)", () => {
   it("says how many go to the new one", () => {
@@ -127,6 +129,34 @@ describe("what a tool's report marks as not reported (P-248)", () => {
   it("says nothing of a file that is not everything a system reports", () => {
     expect(notReportedText({ ...job, complete: false })).toBe("");
     expect(notReportedText({ ...job, complete: null, system: null })).toBe("");
+  });
+});
+
+describe("the list of what a system does not report now, after an import (P-359)", () => {
+  const job = {
+    entity: "items",
+    status: "applied",
+    not_reported: 2,
+    system: { name: "Example NMS" },
+  };
+
+  it("is linked once the import is applied and marked any, of the items or of the groups", () => {
+    expect(notReportedList(job)).toEqual({
+      path: notReportedPath("items", "Example NMS"),
+      link: "Everything Example NMS does not report now",
+      after: ", from earlier imports too.",
+    });
+    expect(notReportedList({ ...job, entity: "device_groups" })).toMatchObject({
+      path: notReportedPath("groups", "Example NMS"),
+    });
+  });
+
+  it("is not linked before the apply, where none was marked, and where the system is gone", () => {
+    for (const status of ["previewed", "applying", "stopped", "failed"]) {
+      expect(notReportedList({ ...job, status })).toBeNull();
+    }
+    expect(notReportedList({ ...job, not_reported: 0 })).toBeNull();
+    expect(notReportedList({ ...job, system: null })).toBeNull();
   });
 });
 
