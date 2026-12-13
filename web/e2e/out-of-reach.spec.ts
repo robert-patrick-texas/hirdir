@@ -160,9 +160,10 @@ async function hear(page: Page, part: "job" | "list"): Promise<() => Promise<str
     );
 }
 
-/** Nothing else went wrong: the reads that were let go are on the console, and are no fault. */
+/** Nothing else went wrong: the reads let go, or answered by a proxy, are no fault. */
 async function cleanButForReach(page: Page, seen: Watch, refusals: string[] = []): Promise<void> {
-  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_REFUSED/.test(line));
+  seen.console = seen.console.filter((line) => !/ERR_CONNECTION_REFUSED|status of 502/.test(line));
+  seen.failures = seen.failures.filter((line) => !line.startsWith("502 "));
   await expectClean(page, seen, refusals);
 }
 
@@ -191,8 +192,12 @@ test("a job whose reads fail says so in its own part, once, and the past imports
   reads.job = "out of reach";
   const words = job.getByTestId("trying");
   await expect(words).toHaveText(trying("import"));
-  await reads.more("job", 4);
-  await reads.more("list", 2);
+  await reads.more("job", 3);
+  // While the server starts again, a proxy before it answers: shown, and not heard anew.
+  reads.job = { status: 502, title: "Bad gateway" };
+  await expect(words).toContainText("The import could not be read. Bad gateway.");
+  await reads.more("list", 1);
+  reads.job = "out of reach";
 
   // Said in the job's part and not in the list, heard once, and the job as it was last read.
   await expect(words).toHaveText(trying("import"));
