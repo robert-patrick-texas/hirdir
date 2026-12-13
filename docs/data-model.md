@@ -1559,9 +1559,10 @@ A person's own change, and a file that names no system, set a moment as they say
 With `complete`, the file is everything that system reports. Once it has been applied
 whole, with no row rejected, left out or stale, every item whose registration with
 the system is `registered` and which no row of the file named is given the status
-`not_reported`, with an audit event each that names the import. Nothing else of the
-item changes: it is not retired, not moved and not unregistered, and is marked for
-review, `not_reported`, until a person has looked. The next file that names it makes
+`not_reported`, with an audit event each that names the import. An `unmatched` row names
+what is registered under its identifier, which so counts as reported (P-357). Nothing
+else of the item changes: it is not retired, not moved and not unregistered, and is marked
+for review, `not_reported`, until a person has looked. The next file that names it makes
 it `registered` again. A file with a row that was not applied marks nothing, and
 says so. So does one in which no row finds a record that is there: it may be another
 system's, and would mark the whole list (P-350). The preview says how many would be marked, and names the first of them.
