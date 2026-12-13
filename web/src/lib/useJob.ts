@@ -27,6 +27,8 @@ export interface FollowedJob {
    * answer, and after a reading that failed too (P-360).
    */
   underWay: boolean;
+  /** 0.9.23: how many answers have come, good or bad. */
+  answers: number;
   loading: boolean;
   /** Read it again now. */
   reload: () => void;
@@ -138,6 +140,7 @@ export function useJob(
     job,
     error: state.hid === hid ? state.error : null,
     underWay: working,
+    answers: state.answers,
     loading: state.hid === hid ? state.loading : first === undefined,
     reload,
     started,

@@ -58,7 +58,7 @@ import {
 } from "../lib/preview";
 import { fieldErrors } from "../lib/problems";
 import { useSite } from "../lib/product";
-import { type Following, failuresNext, listSays, NO_FAILURES } from "../lib/readAgain";
+import { type Following, failuresNext, listSays, NO_FAILURES, triesAgain } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { systemPath } from "../lib/systems";
 import { IMPORTS_SORT } from "../lib/tableSorts";
@@ -403,7 +403,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowing, again }: One
   });
   const job: Job | undefined = followed.job;
   const bulk = job?.source === "bulk";
-  const following = !followed.underWay ? null : followed.error ? "unread" : "read";
+  const following = !followed.underWay ? null : followed.error ? "unread" : followed.answers;
   useEffect(() => {
     onFollowing(following);
     return () => onFollowing(null);
@@ -560,34 +560,38 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
   // The server pages this list and sorts it, over every job and not the page on show: a
   // header asks for the list in its order, from the first page.
   const sort = useServerSort<Job>({ fields: IMPORTS_SORT, onChange: () => setOffset(0) });
-  const jobs = sort.held(
-    useLoad(`imports ${source} ${offset} ${sort.param ?? ""}`, (signal) =>
-      api.request("get", "/api/v1/imports", {
-        query: {
-          source,
-          ...sort.query,
-          limit: JOBS_PAGE,
-          offset,
-        },
-        signal,
-      }),
-    ),
+  const asked = `imports ${source} ${offset} ${sort.param ?? ""}`;
+  const read = useLoad(asked, (signal) =>
+    api.request("get", "/api/v1/imports", {
+      query: {
+        source,
+        ...sort.query,
+        limit: JOBS_PAGE,
+        offset,
+      },
+      signal,
+    }),
   );
+  const { loading, reload, error } = read;
+  // 0.9.23: each reading takes the last one's error away, so its failures are kept here
+  // until one is answered, to be said once (P-360).
+  const [failures, setFailures] = useState(NO_FAILURES);
+  const failed = failuresNext(failures, asked, error, loading, following);
+  if (failed !== failures) setFailures(failed);
+  const says = listSays(failed, following);
+  // Where the list could not be read in another order, the rows in the order before do not
+  // come back on show each time it is tried again.
+  const held = sort.held(read);
+  const jobs = failed.last === null ? held : read;
   const items = jobs.data?.items ?? [];
   const holdsAll = jobs.data ? jobs.data.total === items.length : false;
   // A job of the list that is being previewed or applied is followed here too: the list
   // is read again a moment after each answer, until none of those on show is under way;
   // and after the answer of a busy server, no sooner than it says (P-265).
+  // 0.9.23: and while a job is followed on the page, a reading that failed is tried again
+  // whatever the list holds, as where it holds nothing yet (P-360).
   const underWay = items.some(isUnderWay);
-  const { loading, reload, error } = jobs;
-  // 0.9.23: each reading takes the last one's error away, so its failures are kept here
-  // until one is answered, to be said once (P-360). Where a job is followed on the page, a
-  // reading that failed is tried again whatever the list holds.
-  const [failures, setFailures] = useState(NO_FAILURES);
-  const failed = failuresNext(failures, error, loading, following);
-  if (failed !== failures) setFailures(failed);
-  const says = jobs.data ? listSays(failed, following) : error;
-  const tries = underWay || (jobs.data && following !== null && failed.last !== null);
+  const tries = underWay || triesAgain(failed, following);
   // 0.9.19: a job that began or ended on the page is read again with the rest of the
   // list, which stays on show meanwhile, and is not said to be loading (review P5).
   useReloadOn(turn, reload);
@@ -599,7 +603,9 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
 
   return (
     <section aria-labelledby="import-jobs">
-      <h2 id="import-jobs">Past imports</h2>
+      <h2 id="import-jobs" tabIndex={-1} data-job-home="">
+        Past imports
+      </h2>
       <div className="inline">
         <SelectField
           label="Show"
@@ -615,8 +621,8 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
         </SelectField>
       </div>
       <Problem error={tries ? null : says} />
-      <GoesOnTrying what="list" error={tries ? says : null} />
-      {jobs.loading && !jobs.data && (
+      <GoesOnTrying what="list" error={tries ? says : null} shown={jobs.data !== undefined} />
+      {(loading || tries) && !says && !jobs.data && (
         <p role="status" className="muted loading-late">
           Loading…
         </p>
