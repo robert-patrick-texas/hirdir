@@ -5295,7 +5295,8 @@ class UnmatchedRow(Model):
     key: str = Field(description="What the row named: a name, a host name, an ID.")
     note: str | None = Field(
         description="What more there is to say of it, as that its `external_id` is that of a "
-        "stack in a file of items. Null where there is nothing."
+        "stack in a file of items, or which record has that identifier now where its `hid` "
+        "names none (P-358). Null where there is nothing."
     )
 
 
