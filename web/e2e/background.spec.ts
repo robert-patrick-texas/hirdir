@@ -128,13 +128,16 @@ test("an apply is followed, left and come back to, and one that stopped is resum
   // it, and is disabled while it waits.
   const ivy = await createAccount(request, `e2e-${suffix}-ivy`, "inventory");
   const asIvy = await signedIn(request, ivy);
+  // Signed in before the files are asked for: a sign-in takes time, and the small file may
+  // be applied meanwhile.
+  const asAdmin = await signedIn(request, account);
   const many = await preview(request, asIvy, `contacts-${suffix}-many.csv`, range(MANY));
   const few = await preview(request, asIvy, `contacts-${suffix}-few.csv`, [MANY + 1, MANY + 2]);
   const first = await apply(request, asIvy, many);
   expect(first.status, "an apply waits to be taken up by the background work").toBe("queued");
   const second = await apply(request, asIvy, few);
   expect(second.status, "the small file waits behind the large one").toBe("queued");
-  await disable(request, await signedIn(request, account), ivy);
+  await disable(request, asAdmin, ivy);
 
   await signIn(page, account);
 
