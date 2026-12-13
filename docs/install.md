@@ -2858,6 +2858,29 @@ Going back to 0.9.21 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.21_amd64.deb
 ```
 
+### From 0.9.22 to 0.9.23
+
+The schema stays at revision `0021`: 0.9.23 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+scripts that read this:
+
+- **The `note` of an `unmatched` row** (P-358). It may now name the record that the system
+  knows under the row's identifier, where the row gives the HID of no record. It was null.
+- **What the command line prints of an import** (P-358, P-359). After a preview and after an
+  apply it prints, on standard output, the note of each of the first ten `unmatched` rows
+  that has one, also in a file of more than a hundred rows. `hirdir imports apply HID` and
+  `hirdir imports show HID --wait` printed nothing there for such a file. Where a file that
+  is everything its system reports marked any record, two lines follow the counts on the
+  error output: what the list is, and the command that prints it. `--format json` prints
+  none of these.
+
+Going back to 0.9.22 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.22_amd64.deb
+```
+
 ## Remove
 
 ```bash
