@@ -121,8 +121,10 @@ export function notReportedText(
 
 /**
  * 0.9.23: once an import is applied and has marked any, the way to the list of what its
- * system does not report now (P-359): the words of the link and what follows it. Null
- * where it marked none, and where the system is gone.
+ * system does not report now (P-359): the words of the link and what follows it. The list
+ * of items finds an item by the registration of its stack or its cluster too, whose members
+ * the system may report themselves, so its words name both. Null where the import marked
+ * none, and where the system is gone.
  */
 export function notReportedList(job: {
   entity: string;
@@ -132,11 +134,17 @@ export function notReportedList(job: {
 }): { path: string; link: string; after: string } | null {
   if (job.status !== "applied" || job.not_reported === 0 || !job.system) return null;
   const { name } = job.system;
-  return {
-    path: notReportedPath(job.entity === "device_groups" ? "groups" : "items", name),
-    link: `Everything ${name} does not report now`,
-    after: ", from earlier imports too.",
-  };
+  return job.entity === "device_groups"
+    ? {
+        path: notReportedPath("groups", name),
+        link: `Everything ${name} does not report now`,
+        after: ", from earlier imports too.",
+      }
+    : {
+        path: notReportedPath("items", name),
+        link: `Every item ${name} does not report now`,
+        after: ", or whose stack or cluster it does not report, from earlier imports too.",
+      };
 }
 
 // --- what is to be looked at (P-249) -----------------------------------------------------

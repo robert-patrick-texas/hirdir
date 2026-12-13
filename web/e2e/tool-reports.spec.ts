@@ -461,9 +461,9 @@ test("an import that marked any leads to the list of all that its system does no
   await page.getByRole("button", { name: "Apply 1 row" }).click();
   await whenApplied(page, 1);
   await expect(list).toHaveText(
-    `Everything ${system} does not report now, from earlier imports too.`,
+    `Every item ${system} does not report now, or whose stack or cluster it does not report, from earlier imports too.`,
   );
-  await list.getByRole("link").click();
+  await list.getByRole("link", { name: `Every item ${system} does not report now` }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
   await expect(page.getByLabel("Filter", { exact: true })).toHaveValue(
     `registration.system:eq:${system} registration.status:eq:not_reported`,

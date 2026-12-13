@@ -143,11 +143,13 @@ describe("the list of what a system does not report now, after an import (P-359)
   it("is linked once the import is applied and marked any, of the items or of the groups", () => {
     expect(notReportedList(job)).toEqual({
       path: notReportedPath("items", "Example NMS"),
+      link: "Every item Example NMS does not report now",
+      after: ", or whose stack or cluster it does not report, from earlier imports too.",
+    });
+    expect(notReportedList({ ...job, entity: "device_groups" })).toEqual({
+      path: notReportedPath("groups", "Example NMS"),
       link: "Everything Example NMS does not report now",
       after: ", from earlier imports too.",
-    });
-    expect(notReportedList({ ...job, entity: "device_groups" })).toMatchObject({
-      path: notReportedPath("groups", "Example NMS"),
     });
   });
 
