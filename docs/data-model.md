@@ -1500,7 +1500,8 @@ replacement takes over. A cloud dashboard knows the hardware, by its serial numb
 - A `removed` registration is not handed on. One with a system that identifies the
   hardware stays with its item, and so does one with a retired system.
 - A replacement with a day to come is refused where there is one to hand on, as it is
-  for what runs on the item (P-247) and for its place in a group (P-354).
+  for what runs on the item (P-247), for its place in a group (P-354) and for its circuits
+  (P-356).
 - `keep_registrations`, true, in the request of a replacement leaves every one where it
   is.
 - A stack is registered as itself: the replacement of a member does not touch its

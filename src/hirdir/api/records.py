@@ -2190,7 +2190,7 @@ class Replace(Model):
         default=None,
         description=(
             "Left out, today. Today or before where the item that leaves is a current "
-            "member of a group (P-354)."
+            "member of a group (P-354) or is connected to a circuit (P-356)."
         ),
     )
     drop_identity: bool = Field(

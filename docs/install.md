@@ -2835,6 +2835,23 @@ Going back to 0.9.20 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.20_amd64.deb
 ```
 
+### From 0.9.21 to 0.9.22
+
+The schema stays at revision `0021`: 0.9.22 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+scripts that send this:
+
+- **A replacement dated ahead is refused** where the item that leaves is connected to a
+  circuit that is not retired (P-356), with a `422` on `replaced_on`. Send it on the day it
+  is made, or later with its own day.
+
+Going back to 0.9.21 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.21_amd64.deb
+```
+
 ## Remove
 
 ```bash

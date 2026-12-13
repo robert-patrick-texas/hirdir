@@ -195,6 +195,29 @@ def what_stays(db: Session, old: Item) -> str:
     return " and ".join([", ".join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)
 
 
+def _hand_over_circuits(
+    db: Session, context: AuditContext, old: Item, new: Item, day: date
+) -> None:
+    """Give the new item the circuits the old one is connected to, on the same sides
+    (P-147): with the request, so a day to come is refused where there is one (P-356).
+    The connections of a retired circuit stay as they were."""
+    if day > groups.today(db):
+        connected = circuit_records.connections_of(db, "item_hid", [old.hid])[old.hid]
+        live = [circuit.name for _, circuit in connected if circuit.record_status != "retired"]
+        if live:
+            what, go = (
+                (f"the circuit {live[0]}", "goes")
+                if len(live) == 1
+                else (f"{len(live)} circuits", "go")
+            )
+            raise Invalid(
+                f"{items.shown_name(old)} is on {what}, which {go} to the new one on the day "
+                "the replacement is entered",
+                {"replaced_on": ON_THE_DAY},
+            )
+    circuit_records.hand_over(db, context, old.hid, new.hid)
+
+
 def _hand_over_hosted(
     db: Session, context: AuditContext, old: Item, new: Item, replacement_hid: str, day: date
 ) -> None:
@@ -371,7 +394,7 @@ def replace(
     if back_in_service is None:
         _take_over(db, context, old, new, day)
         # And the circuits it was connected to, on the same sides (P-147).
-        circuit_records.hand_over(db, context, old.hid, new.hid)
+        _hand_over_circuits(db, context, old, new, day)
         # And what runs on it, unless the request says otherwise (P-247).
         if hand_over_hosted:
             _hand_over_hosted(db, context, old, new, replacement.hid, day)

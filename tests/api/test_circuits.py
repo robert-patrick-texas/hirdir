@@ -613,6 +613,48 @@ def test_a_replacement_hands_the_circuits_of_the_old_item_to_the_new_one(
     assert [(one["name"], one["side"]) for one in handed] == [("Site-2 internet", "a")]
 
 
+def test_a_replacement_on_a_day_to_come_hands_no_circuit_over(
+    desk: Desk, places: dict[str, dict[str, Any]]
+) -> None:
+    """P-356: the circuits go to the new item as the replacement is entered, so one dated
+    ahead is refused where there is one to hand over, as it is for a place in a group."""
+    old, new = desk.item(hostname="site2-rtr-01"), desk.item(hostname="site2-rtr-02")
+    made, second = (
+        desk.circuit(name, a_location_hid=places["room"]["hid"], z_note="carrier network")
+        for name in ("Site-2 internet", "Site-2 backup")
+    )
+    path = f"/items/{old['hid']}/replace"
+    body = {"reason": "rma", "new_item_hid": new["hid"], "replaced_on": "2099-01-01"}
+
+    def version(item: dict[str, Any]) -> int:
+        return desk.get(f"/items/{item['hid']}")["row_version"]
+
+    def connect(circuit: dict[str, Any]) -> None:
+        desk.part(circuit, "devices", {"devices": [{"item_hid": old["hid"], "side": "a"}]})
+
+    for circuit, said in (
+        (made, "site2-rtr-01 is on the circuit Site-2 internet, which goes to the new one"),
+        (second, "site2-rtr-01 is on 2 circuits, which go to the new one"),
+    ):
+        connect(circuit)
+        refused = desk.post(path, {"row_version": version(old), **body}, 422)
+        assert errors(refused) == {
+            "replaced_on": "what a replacement changes of either item is done on the day it is "
+            "entered: a day that has come, today or before"
+        }
+        assert said in refused["detail"]
+    assert desk.get(f"/items/{old['hid']}")["replacements"] == []
+    assert len(desk.get(f"/items/{old['hid']}")["circuits"]) == 2
+    assert desk.get(f"/items/{new['hid']}")["circuits"] == []
+
+    # A retired circuit stays where it was, so a day to come asks nothing of it.
+    for circuit in (made, second):
+        now = desk.again(circuit)["row_version"]
+        desk.post(f"/circuits/{circuit['hid']}/retire", {"row_version": now}, 200)
+    desk.post(path, {"row_version": version(old), **body})
+    assert len(desk.get(f"/items/{old['hid']}")["circuits"]) == 2
+
+
 def test_the_list_of_circuits_filters_and_sorts_by_what_it_answers(
     desk: Desk, places: dict[str, dict[str, Any]]
 ) -> None:

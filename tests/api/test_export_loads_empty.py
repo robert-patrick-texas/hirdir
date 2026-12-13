@@ -399,6 +399,27 @@ def _to_come(db: Session) -> None:
     date_of(last, joined_on=ahead)
     db.refresh(stack)
     groups.retire_group(db, context, stack.hid, stack.row_version)
+    # A replacement dated ahead of an item that had nothing to hand on, put on a circuit
+    # since: its row tells of one that was made, and is not asked to hand it over (P-356).
+    router, spare = (
+        items.create_item(db, context, {"name": name}) for name in ("ex-rtr-old", "ex-rtr-new")
+    )
+    db.flush()
+    replacements.replace(
+        db,
+        context,
+        router.hid,
+        router.row_version,
+        reason="rma",
+        new_item_hid=spare.hid,
+        replaced_on=ahead,
+    )
+    room = db.scalars(select(Location).order_by(Location.hid)).first()
+    assert room is not None
+    circuit = circuit_records.create_circuit(
+        db, context, {"name": "ex-ahead", "a_location_hid": room.hid, "z_note": "carrier network"}
+    )
+    circuit_records.add_devices(db, context, circuit.hid, [{"item_hid": router.hid, "side": "a"}])
 
 
 # The notes of the row of each member of the shape that has one, with AHEAD for the day.

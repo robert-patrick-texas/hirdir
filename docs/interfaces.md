@@ -1108,8 +1108,9 @@ with its `row_version`, and records that another took its place (P-241, P-242):
   role and position, and its connections of circuits, on the same sides (P-147). A
   refusal of its joining, where it is a minor item or a current member of another stack
   or cluster or of the same group already, names `new_item_hid`. Where the item that
-  leaves is a current member of a group, `replaced_on` has come, today or before: with a
-  day to come it is refused, a `422` on `replaced_on` (P-354).
+  leaves is a current member of a group (P-354), or is connected to a circuit that is not
+  retired (P-356), `replaced_on` has come, today or before: with a day to come it is
+  refused, a `422` on `replaced_on`.
 - `drop_identity`, true, is for the replacement of a current member of a stack: in the
   same change the item that comes gives up its own `hostname` and `fqdn`, its
   addresses, each removed as `DELETE /addresses/{hid}` removes it, and its own

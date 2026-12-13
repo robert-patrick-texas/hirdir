@@ -15188,7 +15188,7 @@ export interface components {
       reason: string;
       /** An RMA, service request or ticket number. */
       reference?: string | null;
-      /** Left out, today. Today or before where the item that leaves is a current member of a group (P-354). */
+      /** Left out, today. Today or before where the item that leaves is a current member of a group (P-354) or is connected to a circuit (P-356). */
       replaced_on?: string | null;
       /** The version of the item that leaves. */
       row_version: number;

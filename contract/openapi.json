@@ -31508,7 +31508,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left out, today. Today or before where the item that leaves is a current member of a group (P-354).",
+            "description": "Left out, today. Today or before where the item that leaves is a current member of a group (P-354) or is connected to a circuit (P-356).",
             "title": "Replaced On"
           },
           "row_version": {
