@@ -560,7 +560,7 @@ export function CircuitDetail() {
           />
           {open && (
             <CircuitDetails
-              key={`details ${record.hid} ${record.row_version}`}
+              key={`details ${record.hid}`}
               circuit={record}
               onSaved={() => changed("The circuit was saved.")}
               onReload={circuit.reload}
@@ -627,6 +627,7 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
       {!ready && <p role="status">Loading…</p>}
       {ready && (
         <EditForm<Circuit, Schemas["CircuitPatch"]>
+          key={circuit.row_version}
           specs={specs}
           record={circuit}
           {...(hints ? { hints } : {})}

@@ -303,7 +303,7 @@ export function ItemDetail() {
           />
           {mayEdit && record.record_status !== "retired" && (
             <Details
-              key={`details ${record.hid} ${record.row_version}`}
+              key={`details ${record.hid}`}
               item={record}
               onSaved={() => changed("The item was saved.")}
               onReload={item.reload}
@@ -1590,6 +1590,7 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
       {!ready && <p role="status">Loading…</p>}
       {ready && (
         <EditForm<Item & { [HOST_FIELD]: string }, Schemas["ItemPatch"]>
+          key={item.row_version}
           specs={specs}
           // 0.9.8: what it runs on as one field, an item or a group (P-250).
           record={{ ...item, [HOST_FIELD]: hostValue(item) }}

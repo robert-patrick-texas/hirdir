@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { type ApiError, api } from "../api";
 import { useAuth } from "../auth";
@@ -14,6 +14,7 @@ import {
   Unmatched,
 } from "../components/Preview";
 import { Problem } from "../components/Problem";
+import { useShownRefusal } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
 import { TableExports } from "../components/TableExports";
 import { Time } from "../components/Time";
@@ -37,6 +38,7 @@ import {
   type ReadFrom,
   readsFromSystem,
 } from "../lib/imports";
+import { keyboardLost } from "../lib/keyboard";
 import { useSystems } from "../lib/lists";
 import {
   countsText,
@@ -220,15 +222,28 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
     onChosen();
   }
 
+  // 0.9.23: the form is disabled while a file is sent, so that the keyboard is on nothing
+  // when the file is refused: it goes to the field that was refused, or to Preview (P-360).
+  const [form, refusedNow] = useShownRefusal();
+  const pressed = useRef(false);
+  const answered = useEffectEvent(() => {
+    if (pressed.current && error && keyboardLost()) refusedNow();
+    pressed.current = false;
+  });
+  useEffect(() => {
+    if (!busy) answered();
+  }, [busy]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
+    pressed.current = true;
     if (file) onPreview(file, entity, mode, reads ? from : FROM_NONE);
   }
 
   return (
     <section className="panel" aria-labelledby="import-file">
       <h2 id="import-file">Preview a file</h2>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={error} shown={known} />
         <div className="fields">
           <div className="field">

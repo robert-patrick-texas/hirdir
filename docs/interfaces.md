@@ -4953,7 +4953,8 @@ P-339, P-347, P-351):
   away from it, and the form says it beneath Rate down and Rate up.
 - **The focus.** A form of a segment or of a device that closes gives the focus back to the
   button that opened it. A button that moves a device to the other side keeps it. Once a
-  row is removed, or devices are connected, the heading of the section takes it.
+  row is removed, or devices are connected, the heading of the section takes it. 0.9.23: a
+  device chosen to connect leaves it in the box it was found by, for the next (P-360).
 - **A value that cannot be sent.** In every form that changes a record, Save and Undo
   changes can be pressed as soon as anything was typed, also where it is no value the field
   takes, as `abc` in a Priority. Save then sends nothing and says what is wrong under the
@@ -5196,7 +5197,9 @@ One grid component is used on every list page.
   edit says that the preview is still worked out to its end and kept among the imports,
   not applied, and that the changed edit is previewed after it. When the preview takes
   the place of the form, the keyboard is put on the sentence that opens it, and when
-  Change the edit brings the form back, on the form's first field.
+  Change the edit brings the form back, on the form's first field. 0.9.23: so it is after
+  Apply; and as the panel closes, it goes back to the button Bulk edit, or, where no row is
+  ticked any more, to the first button beside it (P-360).
 - An inherited value is shown in a lighter style with its source on hover. Editing it
   creates an override; clearing an override returns it to inheriting.
 - Archived and retired records are hidden until "Include archived" is on, then greyed.
@@ -5357,6 +5360,14 @@ management report, the scoreboard, Geography, coverage and end of life, takes wo
 the item list does: they stay as typed in the page's address and are sent as their tree,
 and a link from such a view to the item list carries them. The filter boxes of the
 renewals report and of circuit costs take the short form only, as before.
+
+0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes its
+own button away (P-360). After Save in the form of a record it stays in the field that
+Enter was pressed in, or at the foot of the form where Save is. After Apply or Resume on
+the Import page it is on the heading of the job, and the window stays where it was. Where
+the apply or the file is refused it is on the button that was pressed, or in the field
+that was refused. Whoever has put it elsewhere meanwhile keeps it there, and a pointer
+gets no ring where none was.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

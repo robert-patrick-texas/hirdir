@@ -1002,7 +1002,7 @@ export function DeviceGroupDetail() {
           />
           {open && (
             <GroupDetails
-              key={`details ${record.hid} ${record.row_version}`}
+              key={`details ${record.hid}`}
               group={record}
               onSaved={() => changed("The group was saved.")}
               onReload={group.reload}
@@ -2154,6 +2154,7 @@ function GroupDetails({ group, onSaved, onReload }: GroupDetailsProps) {
       {ready && group.type === "cluster" && <ManagedAsHelp />}
       {ready && (
         <EditForm<DeviceGroup, Schemas["DeviceGroupPatch"]>
+          key={group.row_version}
           specs={specs}
           record={group}
           hints={hints}

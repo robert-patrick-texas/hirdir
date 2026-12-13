@@ -489,7 +489,7 @@ export function CatalogEntryDetail() {
           </References>
           {mayEdit && record.record_status !== "retired" && (
             <EntryDetails
-              key={`details ${record.hid} ${record.row_version}`}
+              key={`details ${record.hid}`}
               entry={record}
               choices={choices.data}
               onSaved={() => changed("The catalog entry was saved.")}
@@ -649,6 +649,7 @@ function EntryDetails({ entry, choices, onSaved, onReload }: EntryDetailsProps) 
       {!ready && <p role="status">Loading…</p>}
       {ready && (
         <EditForm<Entry, Schemas["CatalogEntryPatch"]>
+          key={entry.row_version}
           specs={specs}
           record={entry}
           hints={hints}

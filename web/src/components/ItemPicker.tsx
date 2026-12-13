@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { api, type Schemas } from "../api";
 import { all, type FilterNode } from "../lib/filter";
 import { plural } from "../lib/format";
@@ -60,6 +60,7 @@ export function ItemPicker({
   const id = useId();
   const [typed, setTyped] = useState("");
   const { asked, again, askNow, forget } = useAsked(typed);
+  const box = useRef<HTMLInputElement>(null);
 
   const filter = itemSearch(asked, only);
   // A few more than are offered, to make up for those that are taken already.
@@ -102,6 +103,7 @@ export function ItemPicker({
         <label htmlFor={id}>{label}</label>
         <input
           id={id}
+          ref={box}
           type="search"
           value={typed}
           disabled={disabled}
@@ -138,7 +140,10 @@ export function ItemPicker({
                   type="button"
                   disabled={disabled || Boolean(said?.refused)}
                   aria-describedby={said ? factsId : undefined}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // 0.9.23: the offers go with the press: the keyboard is put in the
+                    // box again, for the next one (P-360). A pointer gets no ring there.
+                    if (event.currentTarget.matches(":focus-visible")) box.current?.focus();
                     onPick(item);
                     setTyped("");
                     forget();
