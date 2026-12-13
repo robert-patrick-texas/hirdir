@@ -7,7 +7,7 @@
 // and the rest are changed. 0.9.19: a bulk edit of more than a hundred items is
 // previewed in the background too, and followed here until its preview has come (P-325).
 
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type ApiError, api, type Schemas } from "../api";
 import {
   type BulkField,
@@ -25,6 +25,7 @@ import { CONDITION_LIST, OBSERVED_CHOICES } from "../lib/health";
 import { toApiError } from "../lib/hooks";
 import { hostSeen } from "../lib/hosting";
 import { Keys, withKey } from "../lib/idempotency";
+import { keyboardLost } from "../lib/keyboard";
 import { useOwnerOptions, useSystems, useTags } from "../lib/lists";
 import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import type { FormValue, Option } from "../lib/patch";
@@ -281,6 +282,26 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
     firstField(form.current)?.focus();
   }, [back, preview, form]);
 
+  // 0.9.23: as the panel closes, by a button in it, the keyboard goes back to the button
+  // that opened it; or, where no row is ticked any more, as after an apply, to the first
+  // of those beside it, which tick the rows of the next (P-360).
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    const shown = panel.current;
+    return () => {
+      const closed = document.activeElement;
+      if (!(opener instanceof HTMLButtonElement) || !shown?.contains(closed)) return;
+      requestAnimationFrame(() => {
+        if (!keyboardLost()) return;
+        const next = opener.disabled
+          ? opener.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")
+          : opener;
+        (next ?? opener.closest("main"))?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+
   const count = chosenCount(rows);
   // Every item the list shows: the reader set no filter, whatever a switch of the grid adds.
   const whole = rows.kind === "all" && (view.filter === null || view.unfiltered === true);
@@ -368,7 +389,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
       : `all ${plural(count, "item")} that match the filter`;
 
   return (
-    <section className="panel" aria-labelledby="bulk-edit" data-testid="bulk-edit">
+    <section className="panel" aria-labelledby="bulk-edit" data-testid="bulk-edit" ref={panel}>
       <h2 id="bulk-edit">Bulk edit</h2>
       <Problem error={owners.error ?? tags.error ?? systems.error} />
       {!preview && (

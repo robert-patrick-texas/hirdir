@@ -9,10 +9,12 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { useAction } from "../lib/hooks";
+import { keyboardLost } from "../lib/keyboard";
 import {
   atFields,
   buildCreate,
@@ -30,7 +32,9 @@ import {
   carryTyped,
   changedMeanwhile,
   forgetLeft,
+  type KeyboardAt,
   leave,
+  leaveKeyboard,
   meanwhileNote,
   peekLeft,
   savedRecord,
@@ -69,6 +73,43 @@ export function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => voi
   return [form, () => setRefusals((count) => count + 1)];
 }
 
+/** 0.9.23: where the keyboard is in a form: in a field, or on a button at the foot (P-360). */
+function keyboardIn(form: HTMLElement | null): KeyboardAt | null {
+  const at = document.activeElement;
+  if (!at || !form?.contains(at)) return null;
+  // Whoever pressed Save with a pointer saw no ring on it, and gets none at the foot.
+  if (at.closest(".form-foot")) {
+    return at.matches(":focus-visible") ? { selector: ".form-foot", caret: null } : null;
+  }
+  const name = at.getAttribute("name");
+  if (name === null) return null;
+  // The boxes of one set have one name, and each its value.
+  const value = at.matches("[type=checkbox][value]") ? at.getAttribute("value") : null;
+  const selector = `[name="${CSS.escape(name)}"]`;
+  const { selectionStart: start = null, selectionEnd: end = null } = at as HTMLInputElement;
+  return {
+    selector: value === null ? selector : `${selector}[value="${CSS.escape(value)}"]`,
+    caret: start === null || end === null ? null : [start, end],
+  };
+}
+
+/** Whether the keyboard is in a field that is in the window. The foot stays there by itself. */
+function fieldInSight(): boolean {
+  const at = document.activeElement;
+  if (!at?.matches("input, select, textarea")) return false;
+  const { top, bottom } = at.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
+/** Put the keyboard there again, where it was lost, and say what has it then. */
+function putKeyboard(form: HTMLElement | null, place: KeyboardAt | null | undefined) {
+  if (!place || !keyboardLost()) return null;
+  const at = form?.querySelector<HTMLElement>(place.selector) ?? null;
+  at?.focus({ preventScroll: true });
+  if (place.caret) (at as HTMLInputElement | null)?.setSelectionRange(...place.caret);
+  return at;
+}
+
 interface EditFormProps<R, B> {
   specs: readonly FieldSpec[];
   /** The record as it was read. Its `row_version` goes with the change. */
@@ -100,6 +141,9 @@ interface EditFormProps<R, B> {
  * handed what the form before it held. A kept field that someone else changed meanwhile
  * says so beneath it, with what the record now has: saving replaces that, and the person
  * is told before, never after.
+ *
+ * 0.9.23: after a save the keyboard is where it was, in the field that Enter was pressed
+ * in or at the foot where Save is, also in a form made anew (P-360).
  */
 export function EditForm<R extends { row_version: number }, B extends { row_version: number }>(
   props: EditFormProps<R, B>,
@@ -172,6 +216,17 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // Once it has saved, what the form holds is kept for a form of the same record that
   // takes its place: the page makes that one as it renders, before this one has gone.
   const saved = useRef(false);
+  // 0.9.23: and so is where the keyboard is as it goes, which the next form, made by then,
+  // reads as it comes to the page (P-360). A field in sight until now stays in sight: the
+  // words that the record was saved, above the form, would push it beneath the foot.
+  const [inSight] = useState(() => held !== null && fieldInSight());
+  useLayoutEffect(() => {
+    if (leftKey === null) return;
+    const shown = form.current;
+    const at = putKeyboard(shown, held?.keyboard);
+    if (inSight) at?.scrollIntoView({ block: "nearest" });
+    return () => leaveKeyboard(leftKey, keyboardIn(shown));
+  }, [leftKey, form, held, inSight]);
   useEffect(() => {
     if (leftKey !== null) forgetLeft(leftKey);
   }, [leftKey]);
@@ -180,6 +235,14 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
     const record = base.record as R & Readonly<Record<string, unknown>>;
     leave(leftKey, { record, taken: base.taken, values, meanwhile, at: Date.now() });
   });
+
+  // 0.9.23: the fields and the buttons are disabled while a change is sent, so that the
+  // keyboard is on none of them when the answer comes (P-360).
+  const keyboard = useRef<KeyboardAt | null>(null);
+  const [saves, setSaves] = useState(0);
+  useLayoutEffect(() => {
+    if (saves > 0) putKeyboard(form.current, keyboard.current);
+  }, [saves, form]);
 
   function change(name: string, value: FormValue) {
     setValues((was) => changedValues(specs, was, name, value));
@@ -197,6 +260,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       refusedNow();
       return;
     }
+    keyboard.current = keyboardIn(form.current);
     const sent = values;
     const result = await action.run(() => save(built.body));
     if (result.ok) {
@@ -204,6 +268,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       const after = savedRecord(base.record, built.body, result.value);
       if (after !== base.record) setBase({ record: after, taken: sent });
       setMeanwhile([]);
+      setSaves((count) => count + 1);
       onSaved();
     } else refusedNow();
   }
@@ -230,7 +295,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         disabled={action.busy}
       />
       {/* 0.9.5: at the foot of the window while the form runs on below it (P-190). */}
-      <p className="actions form-foot">
+      <p className="actions form-foot" tabIndex={-1}>
         <button type="submit" className="primary" disabled={action.busy || !holdsChange(built)}>
           {submitLabel}
         </button>

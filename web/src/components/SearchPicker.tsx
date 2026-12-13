@@ -121,7 +121,10 @@ export function SearchPicker(props: SearchPickerProps) {
                 <button
                   type="button"
                   disabled={disabled}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // 0.9.23: the offers go with the press: the keyboard is put in the
+                    // box again, for the next one (P-360). A pointer gets no ring there.
+                    if (event.currentTarget.matches(":focus-visible")) box.current?.focus();
                     onPick(offer);
                     setTyped("");
                     forget();

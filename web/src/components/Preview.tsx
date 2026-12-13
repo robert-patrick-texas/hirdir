@@ -5,13 +5,14 @@
 // it left out, each with why. 0.9.19: a preview of more than a hundred rows is worked in
 // the background too, and followed as an apply is, until it is shown (P-325).
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { countText, plural } from "../lib/format";
 import { toApiError, useLoad } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
+import { keyboardLost } from "../lib/keyboard";
 import {
   appliedLabel,
   appliedText,
@@ -534,10 +535,23 @@ export function LeftOutOf({ job, turn = 0 }: { job: Job; turn?: number }) {
 }
 
 /**
+ * Put the keyboard, where what had it has gone, on the first button that a preview offers,
+ * or on the heading of the job, the element marked `data-job-home` in its section or panel.
+ */
+function toPreview(box: HTMLElement | null): void {
+  if (!box?.isConnected || !keyboardLost()) return;
+  const home = box.closest<HTMLElement>("section, .bulk-preview");
+  const next =
+    box.querySelector<HTMLElement>("button:not(:disabled)") ??
+    home?.querySelector<HTMLElement>("[data-job-home]");
+  next?.focus({ preventScroll: true });
+}
+
+/**
  * 0.9.19: a block that is shown while a preview or an apply goes on, and goes when it
  * ends. Where the keyboard was in it, on its link, it is not lost to the page with it:
- * it is put on the first button of the preview left, or on the heading of the job, the
- * element marked `data-job-home` in its section or panel (P-325, review R8).
+ * it is put on the first button of the preview left, or on the heading of the job (P-325,
+ * review R8).
  */
 function WhileUnderWay({ testId, children }: { testId: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -547,15 +561,7 @@ function WhileUnderWay({ testId, children }: { testId: string; children: ReactNo
     return () => {
       if (!block?.contains(document.activeElement)) return;
       const box = block.closest<HTMLElement>(".apply-preview");
-      const home = block.closest<HTMLElement>("section, .bulk-preview");
-      requestAnimationFrame(() => {
-        const now = document.activeElement;
-        if (!box?.isConnected || (now !== null && now !== document.body)) return;
-        const next =
-          box.querySelector<HTMLElement>("button:not(:disabled)") ??
-          home?.querySelector<HTMLElement>("[data-job-home]");
-        next?.focus({ preventScroll: true });
-      });
+      requestAnimationFrame(() => toPreview(box));
     };
   }, []);
   return (
@@ -634,8 +640,20 @@ export function ApplyPreview(props: ApplyPreviewProps) {
   const said = useSaid([jobSaid(job, noun), note].filter(Boolean).join(" "), isUnderWay(job));
   const alarm = useSaid(jobAlarm(job), false);
 
+  // 0.9.23: a button pressed here is disabled until the answer comes, and gone once the
+  // apply is under way: the keyboard is put on the button again where it was refused, and
+  // on the job where not (P-360).
+  const box = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (working || !pressed.current) return;
+    pressed.current = false;
+    toPreview(box.current);
+  }, [working]);
+
   /** Ask for the apply, or for a stopped one to go on: the answer is the job, at once. */
   async function apply(skipRejected: boolean) {
+    pressed.current = true;
     const options = {
       path: { hid: job.hid },
       query: skipRejected ? { skip_rejected: true } : {},
@@ -664,13 +682,20 @@ export function ApplyPreview(props: ApplyPreviewProps) {
 
   const againButton = (label: string) =>
     again ? (
-      <button type="button" onClick={again} disabled={working}>
+      <button
+        type="button"
+        onClick={() => {
+          pressed.current = true;
+          again();
+        }}
+        disabled={working}
+      >
         {label}
       </button>
     ) : null;
 
   return (
-    <div className="apply-preview" data-testid="apply" data-status={job.status}>
+    <div className="apply-preview" data-testid="apply" data-status={job.status} ref={box}>
       <Problem error={error} />
       <p className="visually-hidden" role="status" aria-live="polite" data-testid="job-said">
         {said}
