@@ -988,7 +988,7 @@ volume.
 | `make test` | the Python tests of `make check`, alone |
 | `make test-changed` | only the Python tests that what has changed since their last run can reach; for use while working, never in place of `make check` |
 | `make acceptance` | the scenarios in [build-plan.md](build-plan.md) against a running server, with the process of the background work beside it |
-| `make browser` | the browser scenarios on the host, against a fresh scratch inventory, with one list of every scenario that failed; `ARGS="--last-failed"`, `ARGS="--since <commit>"` or spec files, see "The browser scenarios on the host" below |
+| `make browser` | the browser scenarios in a container with no network, against a fresh scratch inventory, with one list of every scenario that failed; `ARGS="--last-failed"`, `ARGS="--since <commit>"`, `ARGS="--host"` or spec files, see "The browser scenarios by themselves" below |
 | `make e2e` | `make package-test`, with Playwright through nginx and a prefix against the fresh install |
 | `make deb` | builds the web UI and the documentation, then the package with both inside, and writes its SHA-256 and lintian's report beside it |
 | `make package-test` | installs the package in containers and exercises it: upgraded from the previous release, with a migration that fails, fresh, and fresh again for the short browser check through nginx |
@@ -1160,8 +1160,15 @@ and items that it took from the scenarios before it, and what the three do alike
 work held the host: the one file took 2.6 minutes; the three, run together, 1.5, 1.2
 and 0.8 minutes, and in a run of the whole suite 2.3, 1.8 and 1.3.
 
-**The browser scenarios on the host.** `make browser` (`scripts/browser.sh`) runs them
-on the build host in one pass that reports every failure:
+**The browser scenarios by themselves.** `make browser` (`scripts/browser.sh`) runs them
+on the build host, without the package, in one pass that reports every failure. It runs
+them in a container that has no network but its own loopback (P-353): each container that
+starts or stops on a Docker bridge changes the network of the host, and Chromium then
+ends the requests it is making, so that a scenario fails by somebody else's container.
+The container is made of `scripts/browser.Dockerfile`, Playwright's image of the version
+in `web/package.json`. The tree is mounted in it at its own path, and is all it can write;
+`uv` and the Python of `.venv` are the host's, read alone. `ARGS="--host"` runs the same
+on the host with its own browsers, as where there is no Docker. Either way:
 
 1. It makes a fresh scratch inventory in `dev-data/browser/`, git-ignored, with one
    Admin, `e2e-admin`, the Admin of the environment, as the package test does; the
@@ -1172,7 +1179,10 @@ on the build host in one pass that reports every failure:
    interrupted, it stops that server by its port and the second process with it; the
    inventory is kept until the next run.
 2. It waits for a quiet host and takes the number of files at once from `E2E_WORKERS`,
-   or one fewer than `scripts/test_load.py` says, the server needing a processor too.
+   or one fewer than `scripts/test_load.py` says, the server needing a processor too, and
+   six at the most: one process serves them all, whatever the host has. Measured at 0.9.20
+   on a host of 64 processors, with 12 files at once 16 scenarios waited longer for the
+   server than they allow, and with 6 none did.
 3. It runs the ordinary project, and then each project that runs alone, in the order of
    `playwright.config.ts`, each with `--no-deps`, whatever failed before. Playwright's
    own dependencies would leave a project that runs alone unrun after one failure of
@@ -3033,8 +3043,9 @@ refused. `tests/api/test_statement_depth.py` asks the heaviest lists and reports
 half the depth allowed, and the sort by every field with 800. What still counts once
 for each mention is the table of the contracts, `contract_today`: each condition or
 sort on a field of an item's contracts adds 20 to 59, so a filter of eighteen such
-conditions, or of thirteen beside all four walks, is refused on SQLite 3.54.1. That is
-left as it is in 0.9.20, and put right after it (P-345).
+conditions, or of thirteen beside all four walks, is refused on SQLite 3.54.1. SQLite
+3.55.0, which the package ships since 0.9.20, answers them to the hundred a filter may
+hold, and the same test holds that (P-345, closed).
 
 The statements of `listing.page` and of the summary alone, on the fixture of 50,000
 items, in milliseconds of processor time, median and least of 9 after 2, two runs

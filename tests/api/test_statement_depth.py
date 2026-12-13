@@ -146,6 +146,23 @@ def test_the_heaviest_lists_and_reports_are_answered_with_half_the_depth_allowed
         assert page["total"] == 5
 
 
+@pytest.mark.parametrize(
+    ("path", "condition"),
+    [
+        ("/items", "covered:eq:true"),
+        ("/device-groups", "review:eq:not_reported"),
+        ("/device-groups", "members_differ:eq:true"),
+    ],
+)
+def test_a_filter_of_every_condition_it_may_hold_is_answered(
+    make: Maker, path: str, condition: str
+) -> None:
+    """Each condition names a worked-out table again, and SQLite 3.54.1 refused these from
+    18, 65 and 75 conditions (P-345). The SQLite that is shipped answers them."""
+    _inventory(make)
+    assert make.get(path, filter=" ".join([condition] * filters.MAX_CONDITIONS))["total"] == 0
+
+
 def test_a_statement_deeper_than_is_allowed_is_refused(
     make: Maker, client: TestClient, allow: Callable[[int], None]
 ) -> None:

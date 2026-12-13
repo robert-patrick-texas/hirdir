@@ -58,7 +58,7 @@ time-import:    ## time a preview and an apply of 10,000 new items, on a copy of
 acceptance:     ## the scenarios of docs/build-plan.md against a server started from an empty database
 	$(PYTEST) tests/acceptance
 
-browser:        ## the browser scenarios on this host, on a fresh scratch inventory, with one list of every failure; ARGS="--last-failed", "--since <commit>", "--built", "--plan" or spec files
+browser:        ## the browser scenarios in a container with no network, on a fresh scratch inventory, with one list of every failure; ARGS="--last-failed", "--since <commit>", "--built", "--plan", "--host" or spec files
 	scripts/browser.sh $(ARGS)
 
 e2e:            ## package-test, with the browser scenarios run against the fresh install

@@ -53,7 +53,7 @@ table, not as rows in it.
 | Format, lint, type-check, test | `make check` |
 | Python tests that a change can reach, while working | `make test-changed` |
 | Acceptance scenarios | `make acceptance` |
-| Browser scenarios on the host, one list of every failure | `make browser` (`ARGS="--since <commit>"`, `ARGS="--last-failed --built"`, or spec files) |
+| Browser scenarios in a container with no network, one list of every failure | `make browser` (`ARGS="--since <commit>"`, `ARGS="--last-failed --built"`, `ARGS="--host"` to run on the host, or spec files) |
 | Build the web UI | `make web` |
 | Build the package | `make deb` |
 | Install and exercise the package in a container | `make package-test` |

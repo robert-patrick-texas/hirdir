@@ -50,13 +50,13 @@ A hold is never left in place silently.
    packaging; anything else is an **ordinary release**. While it is built, a lane runs
    `make test-changed` and the spec files it touches; what follows is run once, on the
    commit that is packaged.
-4. `make check` and `make acceptance`. Then the browser scenarios on the host: for a
+4. `make check` and `make acceptance`. Then the browser scenarios, in their container: for a
    small change the spec files it reaches (`make browser ARGS="<spec files>"`), for an
    ordinary release `make browser ARGS="--since v<previous version>"`, which runs on a
    fresh scratch inventory only the spec files that changed since the previous
    release, every project that runs alone among them whatever failed before, and ends
    with one list of every scenario that failed; `make browser ARGS="--last-failed
-   --built"` checks a fix ("The browser scenarios on the host" in
+   --built"` checks a fix ("The browser scenarios by themselves" in
    [architecture.md](architecture.md#testing)).
 5. `make facts > /tmp/facts.md`, and write `docs/releases/v<version>.md` from the
    template below. With no package of the version built yet, `make facts` reads the

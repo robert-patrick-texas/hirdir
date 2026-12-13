@@ -1,9 +1,16 @@
 #!/bin/bash
-# The browser scenarios of web/e2e on this host, in one pass that reports every failure.
+# The browser scenarios of web/e2e, in one pass that reports every failure.
 #
-#   scripts/browser.sh [--built] [--port N] [spec ...]
-#   scripts/browser.sh --since <commit> [--built] [--port N]
-#   scripts/browser.sh --last-failed [--built]
+#   scripts/browser.sh [--host] [--built] [--port N] [spec ...]
+#   scripts/browser.sh [--host] --since <commit> [--built] [--port N]
+#   scripts/browser.sh [--host] --last-failed [--built]
+#
+# They run in a container that has no network but its own loopback (P-353): each container
+# that starts or stops on a Docker bridge changes the host's network, and Chromium then
+# ends the requests it is making (net::ERR_NETWORK_CHANGED), so that on a host shared with
+# other work a scenario fails by somebody else's container. The tree is mounted in it, and
+# the web UI is built before it starts. With --host they run on this host, with its own
+# browsers.
 #
 # It makes a fresh scratch inventory in dev-data/browser/ (git-ignored), with the Admin of
 # the environment, e2e-admin, and an access code of its own; builds the web UI, unless
@@ -29,12 +36,14 @@
 #                    on the same inventory and port, each project with Playwright's own
 #                    --last-failed; nothing is made afresh
 #   --built          the web UI in src/hirdir/static is current: it is not built again
+#   --host           run on this host, and not in a container
 #   --plan           say which projects and spec files would be run, and run nothing
 #   --port N         serve on this port, which must be free
 #
 # How many files run at once is E2E_WORKERS if it is set, or one fewer than what
-# scripts/test_load.py says of the host, the server needing a processor too; and a busy
-# host is waited for first,
+# scripts/test_load.py says of the host, the server needing a processor too, and six at
+# the most: all of them are served by that one process, whatever the host has. A busy host
+# is waited for first,
 # ten minutes at the most, as `make acceptance` does (HIRDIR_TEST_WAIT=0 does not wait).
 # Temporary files go to TMPDIR, by default dev-data/pytmp of this tree.
 set -euo pipefail
@@ -44,9 +53,14 @@ web=$root/web
 state=$root/dev-data/browser
 admin=e2e-admin
 self=scripts/browser.sh
+# With 12 files at once 16 scenarios of 344 waited longer for the server than they allow,
+# and with 6 none did (0.9.20).
+most_files=6
+# Set by this script for itself, in the container that it starts.
+inside=${HIRDIR_BROWSER_INSIDE:-}
 
 usage() {
-    echo "usage: $self [--built] [--plan] [--port N] [--since <commit> | --last-failed | spec ...]" >&2
+    echo "usage: $self [--host] [--built] [--plan] [--port N] [--since <commit> | --last-failed | spec ...]" >&2
     exit 2
 }
 
@@ -56,6 +70,7 @@ die() {
 }
 
 build=1
+on_host=0
 only_plan=0
 again=0
 since=
@@ -64,6 +79,7 @@ specs=()
 while [ $# -gt 0 ]; do
     case $1 in
         --built) build=0 ;;
+        --host) on_host=1 ;;
         --plan) only_plan=1 ;;
         --last-failed) again=1 ;;
         --since) [ $# -ge 2 ] || usage; since=$2; shift ;;
@@ -87,9 +103,12 @@ fi
 export TMPDIR=${TMPDIR:-$root/dev-data/pytmp}
 mkdir -p "$TMPDIR" "$root/dev-data"
 
-# One run at a time in a tree: the next would empty the inventory under this one.
-exec 9>"$root/dev-data/browser.lock"
-flock -n 9 || die "another run of $self is going on in this tree"
+# One run at a time in a tree: the next would empty the inventory under this one. The run
+# that started the container holds the lock for what goes on in it.
+if [ -z "$inside" ]; then
+    exec 9>"$root/dev-data/browser.lock"
+    flock -n 9 || die "another run of $self is going on in this tree"
+fi
 
 # ---- which spec files ------------------------------------------------------------------
 
@@ -150,6 +169,81 @@ else
     for spec in "${specs[@]}"; do chosen+=("$(spec_name "$spec")"); done
 fi
 
+# ---- what a run needs, wherever it goes ------------------------------------------------
+
+child=
+
+interrupted() {
+    echo "browser: interrupted" >&2
+    if [ -n "$child" ]; then
+        kill -TERM "$child" 2>/dev/null || true
+        wait "$child" 2>/dev/null || true
+    fi
+    exit 130
+}
+
+# One fewer at once than the host has free: the server that the browsers drive is one
+# process, and needs a processor of its own (docs/architecture.md, "How long the tests
+# take").
+count_files() {
+    workers=$(cd "$root" && uv run python scripts/test_load.py --wait)
+    if [ "$workers" -gt 1 ]; then workers=$((workers - 1)); fi
+    if [ "$workers" -gt "$most_files" ]; then workers=$most_files; fi
+    if [[ ${E2E_WORKERS:-} =~ ^[1-9][0-9]*$ ]]; then workers=$E2E_WORKERS; fi
+}
+
+build_web() {
+    echo "browser: building the web UI"
+    npm --prefix "$web" run build >"$root/dev-data/browser-build.log" 2>&1 ||
+        { tail -n 30 "$root/dev-data/browser-build.log" >&2; die "the web UI did not build"; }
+}
+
+# ---- the container ---------------------------------------------------------------------
+
+# This script again, in a container with no network: the same files, at the same paths, so
+# that what it keeps in dev-data/browser/ is there for --last-failed and for a reader. uv
+# and the Python of the tree's environment are the host's, read alone; Node and the
+# browsers are the image's. The image has a tag of this run's own beside the one that the
+# next build starts from: another run may build at the same time, and Docker forgets an
+# image whose last tag moves to the next (docs/architecture.md).
+in_container() {
+    local version tag pythons uv status=0
+    local -a again_with=(--host --built)
+    command -v docker >/dev/null ||
+        die "docker is not here: install it, or give --host to run the browsers on this host"
+    version=$(sed -n 's/.*"@playwright\/test": *"\([^"]*\)".*/\1/p' "$web/package.json")
+    [ -n "$version" ] || die "web/package.json names no version of @playwright/test"
+    if [ -n "$port" ]; then again_with+=(--port "$port"); fi
+    if [ "$again" = 1 ]; then again_with+=(--last-failed); fi
+    count_files
+    if [ "$build" = 1 ]; then build_web; fi
+    uv=$(readlink -f "$(command -v uv)")
+    pythons=$(uv python dir)
+    tag=run-$(date +%s)-$$
+    trap 'docker image rm "hirdir-browser:${tag:?}" >/dev/null 2>&1 || true' EXIT
+    trap 'interrupted' INT TERM
+    docker build --quiet --build-arg "PLAYWRIGHT=$version" --tag "hirdir-browser:$version" \
+        --tag "hirdir-browser:$tag" - <"$root/scripts/browser.Dockerfile" >/dev/null ||
+        die "the container for the browsers was not built"
+    echo "browser: in a container with no network, Playwright $version"
+    docker run --rm --init --network none --user "$(id -u):$(id -g)" \
+        --volume "$root:$root" --volume "$uv:/usr/local/bin/uv:ro" \
+        --volume "$pythons:$pythons:ro" --workdir "$root" \
+        --env "HOME=$root/dev-data/pytmp" --env "TMPDIR=$root/dev-data/pytmp" \
+        --env UV_NO_SYNC=1 --env UV_OFFLINE=1 --env HIRDIR_TEST_WAIT=0 \
+        --env "E2E_WORKERS=$workers" --env E2E_FIREFOX --env HIRDIR_BROWSER_INSIDE=1 \
+        "hirdir-browser:$tag" "$self" "${again_with[@]}" "${chosen[@]}" 9>&- &
+    child=$!
+    wait "$child" || status=$?
+    child=
+    exit "$status"
+}
+
+if [ "$on_host" = 0 ] && [ "$only_plan" = 0 ]; then
+    mkdir -p "$root/dev-data/pytmp"
+    in_container
+fi
+
 # ---- the inventory and its port --------------------------------------------------------
 
 listening() {
@@ -181,7 +275,7 @@ hirdir_admin() {
 fresh_inventory() {
     if [ -d "$state" ]; then
         [ -f "$state/.scratch" ] || die "$state was not made by $self: move it out of the way"
-        rm -rf "$state"
+        (cd "${root:?}" && rm -rf dev-data/browser)
     fi
     mkdir -p "$state/runs" "$state/last"
     touch "$state/.scratch"
@@ -200,7 +294,6 @@ fresh_inventory() {
 
 server=
 worker=
-child=
 
 # The processes that listen on the port and were started in the inventory's folder: the
 # server this script started, and nothing of anybody else.
@@ -257,15 +350,6 @@ stop_server() {
     wait "$server" 2>/dev/null || true
     server=
     echo "browser: the server on 127.0.0.1:$port and the process of the background work are stopped; the inventory is kept in $state"
-}
-
-interrupted() {
-    echo "browser: interrupted" >&2
-    if [ -n "$child" ]; then
-        kill -TERM "$child" 2>/dev/null || true
-        wait "$child" 2>/dev/null || true
-    fi
-    exit 130
 }
 
 trap 'stop_server' EXIT
@@ -326,7 +410,7 @@ run() {
     if [ "${4:-}" = --last-failed ]; then args+=(--last-failed); fi
     read -ra given <<<"$files"
     args+=("${given[@]}")
-    rm -f "$state/runs/$name.json"
+    (cd "${root:?}" && rm -f "dev-data/browser/runs/${name:?}.json")
     printf '\n==== browser: %s%s\n' "${names//|/, }" "${4:+, what failed last time}${files:+: $files}"
     (cd "$web" && exec env E2E_BASE_URL="http://127.0.0.1:$port/" E2E_USERNAME="$admin" \
         E2E_ACCESS_CODE="$(cat "$state/access-code")" E2E_WORKERS="$workers" \
@@ -355,18 +439,8 @@ if [ "$only_plan" = 1 ]; then
     exit 0
 fi
 
-# One fewer at once than the host has free: the server that the browsers drive is one
-# process, and needs a processor of its own (docs/architecture.md, "How long the tests
-# take").
-workers=$(cd "$root" && uv run python scripts/test_load.py --wait)
-if [ "$workers" -gt 1 ]; then workers=$((workers - 1)); fi
-if [[ ${E2E_WORKERS:-} =~ ^[1-9][0-9]*$ ]]; then workers=$E2E_WORKERS; fi
-
-if [ "$build" = 1 ]; then
-    echo "browser: building the web UI"
-    npm --prefix "$web" run build >"$root/dev-data/browser-build.log" 2>&1 ||
-        { tail -n 30 "$root/dev-data/browser-build.log" >&2; die "the web UI did not build"; }
-fi
+count_files
+if [ "$build" = 1 ]; then build_web; fi
 if [ "$again" = 0 ]; then
     fresh_inventory
     printf '%s\n' "$plan" >"$state/plan.tsv"
