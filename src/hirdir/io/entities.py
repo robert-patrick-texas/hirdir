@@ -747,8 +747,10 @@ class Entity:
     # Whether a run of a file of this entity holds what it cannot change, looked up once
     # for the file and not for each row (`hirdir.domain.held`, P-324): the places, the
     # operators, the settings, the lifecycle rules and the kinds of the models. An entity
-    # whose rows write any of them holds nothing.
+    # whose rows write any of them holds nothing, or names in `holds_not` what they write,
+    # which is looked up each time (P-361).
     holds: ClassVar[bool] = False
+    holds_not: ClassVar[frozenset[str]] = frozenset()
 
     def shown(self, run: Run, record: Any) -> Shown:
         """Return what the read of a record shows of other records (P-324)."""
@@ -1941,6 +1943,10 @@ class CatalogEntries(Entity):
     record_type = "catalog_entry"
     model = CatalogEntry
     listing = fields.CATALOG_ENTRIES
+    # A row of a file of models changes no place, operator, setting or lifecycle rule, and
+    # it does change the kind of a model. The spellings it changes, `catalog` keeps in step.
+    holds = True
+    holds_not = frozenset({"kinds"})
     _discount = Column("stack_discount_pct", "number", inherits=True)
     columns = (
         HID,
@@ -2091,7 +2097,8 @@ class CatalogEntries(Entity):
             # An import does not turn an inherited value into an override: the entry
             # has no discount of its own, and the row holds the very one it inherits.
             del given["stack_discount_pct"]
-        run.renamed()
+        # A row of models renames no vendor: those found by name stay found (P-361).
+        run._entries.clear()
         if record is None:
             return catalog.create_entry(run.db, run.context, _new(given))
         if not values.get("hid") and records.key(values.get("pid") or "") != record.pid_key:

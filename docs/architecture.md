@@ -390,7 +390,12 @@ upload, by its extension and by its first bytes.
   name, so a look reads every item, and one look serves the batch. An item that a row
   before it in the batch renamed is looked for as it stands. Which models have which
   other spellings of a PID is read once too (P-337), for a batch, for every 500 rows of a
-  preview and for a page. A value a row leaves blank is not
+  preview and for a page. Since 0.9.23 a file of models holds the same (P-361), but for
+  the kinds of the models, which its rows write. They write the spellings and the SNMP
+  identifiers of the models too, and those are held all the same. Each one that a row
+  gives a model or takes off one is noted before the row is written. From then on it is
+  looked for among the models as they stand, which is right also where the row is undone.
+  A value a row leaves blank is not
   looked up; the items that have the serial numbers of a file are read together when
   the order of its rows is worked out, which writes nothing; and a transaction that
   took the writer's place outside a savepoint holds it until it ends, and is not given
@@ -3196,7 +3201,7 @@ records, reports, bundles and exports, and what seven files say and do row for r
   With 10,000 models of two aliases each, a row of items that names one by its alias took
   10.0 ms to preview and takes 2.9; one that names a model the catalog has not took 45.8,
   where 0.9.19 took 3.8, and takes 4.4. Named by its PID a model costs 2.3 to 2.5, as
-  before. The catalog itself, 10,000 rows, took 124 s to preview, and takes 78 s, where
+  before. The catalog itself, 10,000 rows, took 124 s to preview, and took 78 s then, where
   0.9.19, which holds no aliases, took 29 s. A new model is made in 11 ms, with two aliases
   and an SNMP identifier in 21.
 - **A page of device groups reads its registrations once, and works out once what differs
@@ -3209,12 +3214,11 @@ records, reports, bundles and exports, and what seven files say and do row for r
   where 0.9.19 took 72 to 86, and they take 64 to 91 now.
 - **A page of items reads the models of its items once** for what was seen of them: 131 ms
   with the hardware of every one seen, and 123 now, beside 119 at 0.9.19.
+- **A file of models reads the spellings and the SNMP identifiers of every model once**,
+  since 0.9.23 (P-361): 10,000 models are previewed in 21 to 22 s, as the table below says.
 
 What was looked at and left:
 
-- A file of 10,000 models takes nearly three times what it did. Each spelling is looked
-  for among those of every model of its vendor, which no index serves, since they are a
-  list in a column. A table of the spellings would have one.
 - A file that names items by a text in another table than theirs, as a file of
   registrations does, looks through every item for each row: 17 to 34 ms for a row that
   gives an HID and 65 for one as an export writes it, at 0.9.19 and now.
@@ -3224,6 +3228,45 @@ What was looked at and left:
   statement that asks what the members of every group disagree on.
 - The item list sorted by `review` works out of each item seen whether its hardware
   differs, and pays some 30 ms for it over 15,000 of them.
+
+**A catalog file at 0.9.23** (P-361). The file has 10,000 models of five vendors, each with
+two aliases, one in five with an SNMP identifier and one in eight with a successor, some of
+them named by an alias. It was previewed and applied in three ways by the functions of the
+worker, with the code of 0.9.22 and with that of 0.9.23. Each number is the median of three
+runs at once, but where it says one run. Other work shared the host of 64 cores: the load
+average was 3 to 11 for 0.9.22 and 9 to 17 for 0.9.23, and 6 to 27 for the single runs.
+
+| 10,000 models | Preview, 0.9.22 | 0.9.23 | Apply, 0.9.22 | 0.9.23 |
+|---|--:|--:|--:|--:|
+| into an empty catalog | 70.1 s | 21.8 s | 74.2 s | 29.2 s |
+| over the same models, nothing changed | 79.2 s | 18.0 s | 78.5 s | 26.9 s |
+| over the same models, one in ten changed | 77.9 s | 18.7 s | 80.1 s | 28.5 s |
+| into an empty catalog, all of one vendor, one run | 182.9 s | 20.6 s | 156.8 s | 26.0 s |
+| the first, asked of a server, one run | 80.8 s | 24.1 s | 86.7 s | 30.4 s |
+
+Two things took the time. A row looked through the lists of the models two or three times,
+and SQLite read every model of the vendor for each look, or every model there is for an SNMP
+identifier. And each statement costs time in Python, whatever it finds. So this changed:
+
+- The aliases and the SNMP identifiers of all models are read once, in 23 ms, and again every
+  500 rows of a preview and for each batch of an apply. A row whose aliases no other model has
+  asks for the PIDs alone, by their index.
+- A choice, a setting and a vendor found by its name are looked up once, as no row of the
+  file changes them; and a new model with no tags is not asked for its tags before it has any.
+  A new model takes 8 statements in place of 14, and one that is there 7 in place of 9.
+
+Every row of these files says and does what it did, and so does every row of 2,000 random files,
+with the audit events and the catalog they leave. Files of items and bulk edits cost what they
+did: 3,000 new items 5.2 s to preview and 6.3 s to apply, where they took 5.3 and 6.3, and a
+bulk edit of 3,000 items 4.3 and 4.2 s, where it took 4.1 and 4.1, at a load of 10.
+
+What was looked at and left then:
+
+- A file of a few models pays for the one read: on a catalog of 10,000, a preview of one row
+  takes 31 ms where it took 15. From five rows on it is as fast or faster: 100 rows take
+  0.2 s where they took 0.9 to 1.0.
+- A row that names a model by an alias that an earlier row gave still looks through the models
+  of the vendor. A table of the spellings would have an index, and needs a migration.
 
 ## Configuration
 

@@ -9,6 +9,11 @@ every so many rows, or until the batch of an apply ends, after which another req
 have changed any of them. What is kept is no record of its own: it is thrown away with
 the run, and outside `holding`, or for another session, every lookup is made as always.
 
+A file of models holds the same but the kinds of the models, which its rows write (P-361).
+They write the aliases and the SNMP identifiers of the models too, which are held all the
+same: `hirdir.domain.catalog` notes each that a row gives or takes, and looks it up as it
+stands from then on.
+
 A page of records shaped for one request opens `reading` instead, for the length of the
 shaping, which writes nothing: it holds the same, and besides it what a row of a file
 might change but a page never does, such as the groups of each item (P-326).
@@ -24,11 +29,15 @@ from sqlalchemy.orm import Session
 
 class Held:
     """What is held for the work of one session. `reading` is true while a page of
-    records is shaped, which writes nothing (P-326)."""
+    records is shaped, which writes nothing (P-326). `but` names what is looked up each
+    time all the same, since the work writes it (P-361)."""
 
-    def __init__(self, db: Session, reading: bool = False) -> None:
+    def __init__(
+        self, db: Session, reading: bool = False, but: frozenset[str] = frozenset()
+    ) -> None:
         self.db = db
         self.reading = reading
+        self.but = but
         self.values: dict[Any, Any] = {}
 
     def drop(self) -> None:
@@ -40,9 +49,10 @@ _HELD: ContextVar[Held | None] = ContextVar("held_for_a_file", default=None)
 
 
 @contextmanager
-def holding(db: Session) -> Generator[Held]:
-    """Hold, for the work of a session while the block lasts, what is looked up once."""
-    held = Held(db)
+def holding(db: Session, but: frozenset[str] = frozenset()) -> Generator[Held]:
+    """Hold, for the work of a session while the block lasts, what is looked up once: all
+    but what is named in `but`."""
+    held = Held(db, but=but)
     token = _HELD.set(held)
     try:
         yield held
@@ -59,7 +69,7 @@ def of(db: Session) -> Held | None:
 def kept[T](db: Session, key: Any, look_up: Callable[[], T]) -> T:
     """Return what `look_up` returns, looked up once while the session's work holds."""
     held = of(db)
-    if held is None:
+    if held is None or key in held.but:
         return look_up()
     if key not in held.values:
         held.values[key] = look_up()
@@ -72,7 +82,7 @@ def kept_many[T](
     """Return what `look_up` returns for each of several HIDs, each looked up once while
     the session's work holds: only those not held yet are asked for, together."""
     held = of(db)
-    if held is None:
+    if held is None or key in held.but:
         return look_up(wanted)
     known: dict[str, T] = held.values.setdefault(key, {})
     missing = {hid for hid in wanted if hid not in known}
