@@ -397,7 +397,9 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
             record = None
     result.key = which.key(values, record)
     if record is None and run.only_there:
-        _not_here(result, values)
+        # Whose the identifier of a row with the HID of no record is now (P-358).
+        tells = hid and isinstance(which, Reported)
+        _not_here(result, values, which.known_now(run, values) if tells else None)
         return
     # A record that an earlier row made for a reference is this row's to describe.
     claimed = record is not None and record.hid in run.stubs

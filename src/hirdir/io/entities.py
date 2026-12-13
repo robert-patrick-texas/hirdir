@@ -889,6 +889,15 @@ class Reported(Entity):
             systems.refuse_known_otherwise(known, self.holder, given)
         return found
 
+    def known_now(self, run: Run, values: Mapping[str, Any]) -> str | None:
+        """Return the note on a row whose HID names no record: which record the file's
+        system knows under the row's identifier now (P-358). None for a row that gives no
+        identifier, and in a file of no system."""
+        given = values.get("external_id")
+        if run.system_hid is None or not given:
+            return None
+        return systems.known_now(run.db, run.system_hid, self.holder, given, values["hid"])
+
     def _registered(self, run: Run, record: Any, values: Mapping[str, Any]) -> None:
         """Say that the file's system reports the record now, under the row's identifier:
         its registration, made where it has none, is `registered` and confirmed at this

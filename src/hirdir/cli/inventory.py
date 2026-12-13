@@ -7,6 +7,7 @@ print what it answers.
 
 import csv
 import json
+import shlex
 import sys
 import time
 import uuid
@@ -20,6 +21,7 @@ from hirdir import clock
 from hirdir.cli import client, people
 from hirdir.cli.client import Target
 from hirdir.domain import settings
+from hirdir.io import filters
 from hirdir.io.columns import unguarded
 
 Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
@@ -1100,6 +1102,32 @@ def _marked(job: dict[str, Any]) -> str:
     return f", {job['not_reported']} marked not reported"
 
 
+# The command whose list has the records of a file that its system reports.
+LISTED_BY = {"items": "items", "device_groups": "groups"}
+
+
+def _say_list_of_marked(job: dict[str, Any]) -> None:
+    """Say which command lists what the system of an import does not report now, where the
+    import marked any (P-359): what earlier imports marked too, since a record stays marked
+    until it is reported again. Everything that can be marked is asked for: a minor item is
+    listed as any item, and a draft and an archived item only where they are asked for."""
+    if not job.get("complete") or not job["not_reported"]:
+        return
+    system = job["system"]["name"]
+    tree = filters.both(
+        filters.where("registration.system", "eq", system),
+        filters.where("registration.status", "eq", "not_reported"),
+    )
+    # A character that is not printed as it is, such as a tab, is escaped in JSON.
+    wanted = filters.as_text(tree) if system.isprintable() else json.dumps(tree)
+    client.say(f"everything {system} does not report now, from earlier imports too:", err=True)
+    client.say(
+        f"  hirdir {LISTED_BY[job['entity']]} list --filter {shlex.quote(wanted)} "
+        "--include-archived --include-drafts",
+        err=True,
+    )
+
+
 def _say_not_reported(preview: dict[str, Any]) -> None:
     """Say how many items, or device groups, a file that is everything its system reports
     would mark as reported no more, with the first of them (P-248)."""
@@ -1276,6 +1304,8 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool) -> None:
             f"{job['unchanged']} unchanged{left}{_marked(job)}",
             err=True,
         )
+        if not as_json:
+            _say_list_of_marked(job)
         return
     rows = []
     for outcome in ("stale", "rejected"):

@@ -15857,7 +15857,7 @@ export interface components {
     UnmatchedRow: {
       /** What the row named: a name, a host name, an ID. */
       key: string;
-      /** What more there is to say of it, as that its `external_id` is that of a stack in a file of items. Null where there is nothing. */
+      /** What more there is to say of it, as that its `external_id` is that of a stack in a file of items, or which record has that identifier now where its `hid` names none (P-358). Null where there is nothing. */
       note: string | null;
       /** Its number in the file, from 1. */
       row: number;

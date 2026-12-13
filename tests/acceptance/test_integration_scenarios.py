@@ -1,13 +1,16 @@
-"""Scenarios S66 to S73 of docs/build-plan.md, against a real server process: what hirdir
+"""Scenarios S66 to S75 of docs/build-plan.md, against a real server process: what hirdir
 and the tools beside it tell each other. The three levels of an external system and the
 box on a record, what a tool reports and what a registration follows through a replacement
 and into a stack, the hardware that is seen, how a model is recognized, the segments of a
 circuit and the port it lands on, the bundle that another tool reads, held to the shared
-format by that format's own checker, and the upgrade of an inventory of 0.9.19."""
+format by that format's own checker, the upgrade of an inventory of 0.9.19, whose the
+identifier of a record that was deleted is now, and the list of what a system does not
+report."""
 
 import csv
 import io
 import json
+import re
 import subprocess
 import sys
 import zipfile
@@ -1107,3 +1110,294 @@ def test_s73_an_inventory_of_0_9_19_is_upgraded_and_a_saved_file_loads_once_rena
         assert counts(preview["job"]) == (1, 0, 1, 0, 0), preview["rows"]
         desk.apply(preview)
         assert desk.names(filter="carrier_circuit_id:eq:EXT/10002/000/EXTL") == ["Site-1 voice"]
+
+
+# --- S74: the HID of a record that was deleted ----------------------------------------
+
+# An HID as the server makes one, which no record has.
+NOWHERE = "01900000-0000-7000-8000-000000000000"
+
+
+def _notes(desk: Desk, answer: dict[str, Any], row: int) -> list[str | None]:
+    """The one note of a row that found no record, or None, in each place that tells of
+    it: in the rows and in the first ten, as a preview answers them and as they are read
+    afterwards. `answer` is a preview, or the job of one that was applied."""
+    job = answer.get("job", answer)
+    read = desk.get(f"/imports/{job['hid']}")
+    rows = [desk.get(f"/imports/{job['hid']}/rows", limit=100)["items"]]
+    firsts = [job["unmatched_first"], read["unmatched_first"]]
+    if answer is not job:
+        rows.append(answer["rows"])
+        firsts.append(answer["unmatched_first"])
+    found: list[str | None] = []
+    for listed in rows:
+        [one] = [one for one in listed if one["row"] == row]
+        assert (one["outcome"], one["record_hid"], one["changes"], one["reasons"]) == (
+            "unmatched",
+            None,
+            [],
+            [],
+        )
+        assert len(one["notes"]) <= 1, one["notes"]
+        found.append(one["notes"][0] if one["notes"] else None)
+    for first in firsts:
+        [told] = [one for one in first if one["row"] == row]
+        found.append(told["note"])
+    return found
+
+
+@pytest.mark.parametrize("entity", ["items", "device_groups"])
+def test_s74_a_row_with_the_hid_of_a_deleted_record_says_whose_its_identifier_is_now(
+    server: Server, admin: Desk, desk: Desk, tmp_path: Path, entity: str
+) -> None:
+    monitor = admin.monitor()
+    vault = admin.system("Config Vault", "registered", kind="other")
+    serials = iter(range(1, 100))
+
+    def entered(
+        kind: str, name: str, external_id: str, system: dict[str, Any] = monitor
+    ) -> dict[str, Any]:
+        """Enter an item, or a stack of one switch, and register it with a system."""
+        if kind == "items":
+            record = desk.switch(f"FCW0000X{next(serials):03d}", None, hostname=name)
+        else:
+            member = desk.switch(f"FCW0000X{next(serials):03d}", None)
+            record = desk.stack(name, name, [member])
+        holder = "item_hid" if kind == "items" else "group_hid"
+        desk.registered(system, **{holder: record["hid"]}, external_id=external_id)
+        return record
+
+    other_kind = "device_groups" if entity == "items" else "items"
+    route = entity.replace("_", "-")
+    head = ("hid", "external_id", "observed_status")
+    old, there = entered(entity, "site2-sw-01", "node-1"), entered(entity, "site2-sw-02", "node-2")
+
+    def report(hid: str) -> str:
+        """The monitor's complete file, which gives the HID it holds for its node-1."""
+        return table(head, (hid, "node-1", "online"), (there["hid"], "node-2", "online"))
+
+    job = desk.apply(desk.reports(entity, report(old["hid"])))
+    assert (counts(job), job["not_reported"]) == ((0, 2, 0, 0, 0), 0)
+
+    # An Admin deletes the first, and it is entered anew under the same identifier. The
+    # monitor holds the old HID still.
+    admin.post(f"/{route}/delete", {"hids": [old["hid"]], "reason": "entered twice"}, 200)
+    anew = entered(entity, "site2-sw-01", "node-1")
+    before = desk.registration(route, anew)
+    preview = desk.reports(entity, report(old["hid"]))
+    assert counts(preview["job"])[3:] == (0, 1)
+    assert preview["job"]["not_reported"] == 0
+    for note in _notes(desk, preview, 1):
+        assert note is not None
+        assert anew["hid"] in note
+        assert "site2-sw-01" in note
+        assert old["hid"] not in note
+    job = desk.apply(preview)
+    assert (job["unmatched"], job["not_reported"], job["not_reported_held"]) == (1, 0, None)
+    assert set(_notes(desk, job, 1)) == set(_notes(desk, preview, 1))
+    # The new record is not marked, and nothing of the row is applied to it.
+    assert desk.registration(route, anew) == before
+    assert desk.get(f"/{route}/{anew['hid']}")["observed_status"] is None
+    # The command prints the HID that the monitor is to be given.
+    path = tmp_path / "report.csv"
+    path.write_text(report(old["hid"]), encoding="utf-8")
+    token = desk.client.headers["authorization"].removeprefix("Bearer ")
+    said = _cli(
+        server, token, "import", str(path), "--entity", entity, "--mode", "update",
+        "--system", MONITOR, "--complete",
+    )  # fmt: skip
+    assert said.returncode == 0, said.stderr
+    assert anew["hid"] in said.stdout + said.stderr
+
+    # Given that HID, the row finds the record, and confirms it.
+    preview = desk.reports(entity, report(anew["hid"]))
+    assert counts(preview["job"])[3:] == (0, 0)
+    assert (preview["rows"][0]["record_hid"], preview["rows"][0]["notes"]) == (anew["hid"], [])
+    desk.apply(preview)
+    assert desk.registration(route, anew)["confirmed_at"] is not None
+    assert desk.get(f"/{route}/{anew['hid']}")["observed_status"] == "online"
+
+    # Whose each identifier is: the registration that is live, of whichever kind, with the
+    # system that the file was read from.
+    entered(entity, "site2-sw-07", "node-7", system=vault)
+    left = entered(entity, "site2-sw-08", "node-8")
+    also_left = entered(entity, "site2-sw-09", "node-9")
+    for record in (left, also_left):
+        registration = desk.registration(route, record)
+        desk.patch(
+            f"/registrations/{registration['hid']}",
+            {"row_version": registration["row_version"], "status": "removed"},
+        )
+    taken_up = entered(entity, "site2-sw-10", "node-9")
+    of_other_kind = entered(other_kind, "site2-sw-11", "node-11")
+    retired = entered(entity, "site2-sw-12", "node-12")
+    desk.post(
+        f"/{route}/{retired['hid']}/retire",
+        {"row_version": desk.get(f"/{route}/{retired['hid']}")["row_version"]},
+        200,
+    )
+    gone = old["hid"]
+    rows: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
+        (NOWHERE, "node-1", anew),  # an HID that no record ever had
+        (gone, "node-77", None),  # nobody has it
+        (gone, "node-7", None),  # only a record of another system has it
+        (gone, "node-8", None),  # only a registration that is removed has it
+        (gone, "node-9", taken_up),  # a removed one, and one that is live
+        (gone, "node-11", of_other_kind),
+        (gone, "node-12", retired),
+        (gone, "", None),
+        ("", "node-77", None),
+    )
+    preview = desk.reports(entity, table(head, *((*row[:2], "online") for row in rows)))
+    assert counts(preview["job"]) == (0, 0, 0, 0, len(rows))
+    for number, (_, identifier, whose) in enumerate(rows, start=1):
+        for note in _notes(desk, preview, number):
+            if whose is None:
+                assert note is None, (identifier, note)
+                continue
+            assert note is not None, identifier
+            assert whose["hid"] in note
+            assert whose["hostname"] in note
+            # A retired one is brought back first, which the others need not be.
+            assert ("retired" in note) == (whose is retired), note
+            assert left["hid"] not in note
+            assert also_left["hid"] not in note
+
+
+# --- S75: the list of what a system does not report -----------------------------------
+
+
+def _printed(said: subprocess.CompletedProcess[str], command: str) -> list[str]:
+    """Each command that begins so, as it is printed: to the end of its line, or to the
+    mark that closes it."""
+    return re.findall(rf"hirdir {command} list [^`\n]*", said.stdout + said.stderr)
+
+
+def test_s75_what_an_import_marked_is_found_by_the_list_of_what_its_system_does_not_report(
+    server: Server, admin: Desk, desk: Desk, tmp_path: Path
+) -> None:
+    night = "Site-2's Night Watch"
+    # It follows the hardware, so that a power supply in a switch is registered with it too.
+    watch = admin.system(night, "registered", kind="monitoring", identifies="hardware")
+    monitor = admin.monitor()
+    token = desk.client.headers["authorization"].removeprefix("Bearer ")
+
+    chassis = desk.switch("FCW0000X001", None, hostname="site2-sw-01")
+    supply = desk.entry("PWR-C1-715WAC")
+    records = {
+        "night-1": chassis,
+        "night-2": desk.switch("FCW0000X002", None, hostname="site2-sw-02"),
+        "night-3": desk.switch("FCW0000X003", None, hostname="site2-sw-03", record_status="draft"),
+        "night-4": desk.switch(
+            "FCW0000X004", None, hostname="site2-sw-04", lifecycle_state="Archived"
+        ),
+        "night-5": desk.post(
+            "/items",
+            {
+                "catalog_entry_hid": supply["hid"],
+                "serial_number": "PSU0000X005",
+                "hostname": "site2-psu-05",
+                "parent_item_hid": chassis["hid"],
+            },
+        ),
+    }
+    of_the_other = desk.switch("FCW0000X009", None, hostname="site2-sw-09")
+    for external_id, record in records.items():
+        desk.registered(watch, item_hid=record["hid"], external_id=external_id)
+    desk.registered(monitor, item_hid=of_the_other["hid"], external_id="node-9")
+    # The other system knows one of them too, and reports it still.
+    desk.registered(monitor, item_hid=chassis["hid"], external_id="node-1")
+
+    def names(*external_ids: str) -> str:
+        return table(("external_id",), *((one,) for one in external_ids))
+
+    def listed(system: str, path: str = "/items") -> set[str]:
+        """What the list holds of what a system does not report, with every record that
+        can be marked on show."""
+        conditions = f"registration.system:eq:{system} registration.status:eq:not_reported"
+        found = desk.get(
+            path, filter=conditions, include_archived=True, include_drafts=True, limit=100
+        )
+        assert found["total"] == len(found["items"])
+        return {one["hid"] for one in found["items"]}
+
+    def sent(content: str, entity: str = "items") -> subprocess.CompletedProcess[str]:
+        """Send a complete file by the command line, and apply it."""
+        path = tmp_path / "night.csv"
+        path.write_text(content, encoding="utf-8")
+        done = _cli(
+            server, token, "import", str(path), "--entity", entity, "--mode", "update",
+            "--system", night, "--complete", "--apply",
+        )  # fmt: skip
+        assert done.returncode == 0, done.stderr
+        return done
+
+    def as_printed(line: str) -> subprocess.CompletedProcess[str]:
+        """Run a command as a person would who copies it into a shell."""
+        done = subprocess.run(  # noqa: S603 - a command that our own command printed
+            ["/bin/bash", "-c", line],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={
+                **server.env,
+                "PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin",
+                "XDG_CONFIG_HOME": str(tmp_path),
+                "HIRDIR_URL": server.url.removesuffix("/api/v1"),
+                "HIRDIR_TOKEN": token,
+            },
+        )
+        assert done.returncode == 0, (line, done.stderr)
+        return done
+
+    # Another system's complete file marks what it does not name, and an import of each
+    # system before the last one marks the first of its own.
+    preview = desk.reports("items", names("node-1"))
+    assert desk.apply(preview)["not_reported"] == 1
+    everything = {"mode": "update", "system": night, "complete": "true"}
+    preview = desk.preview("items", names("night-1", "night-3", "night-4", "night-5"), **everything)
+    assert desk.apply(preview)["not_reported"] == 1
+    assert listed(night) == {records["night-2"]["hid"]}
+
+    # The last file marks a draft, an item in Archived and a minor item, and the list holds
+    # them with the one of the import before: not what the other system does not report.
+    done = sent(names("night-1"))
+    unreported = {records[one]["hid"] for one in ("night-2", "night-3", "night-4", "night-5")}
+    assert listed(night) == unreported
+    assert listed(MONITOR) == {of_the_other["hid"]}
+
+    # The command prints that list as a command to run. Run as it is printed it names each
+    # record, and no other; and written as a file it holds the very records of the list.
+    [command] = _printed(done, "items")
+    table_of_it = as_printed(command).stdout
+    for external_id, record in records.items():
+        assert (record["hostname"] in table_of_it) == (external_id != "night-1"), external_id
+    assert of_the_other["hostname"] not in table_of_it
+    rows = csv.DictReader(io.StringIO(as_printed(f"{command} --format csv").stdout))
+    assert {one["hid"] for one in rows} == unreported
+
+    # A record leaves the list once it is reported again, and an import that marks nothing
+    # prints no list.
+    done = sent(names(*records))
+    assert listed(night) == set()
+    assert _printed(done, "items") == []
+
+    # So with device groups.
+    stacks = {}
+    for number in (1, 2, 3):
+        member = desk.switch(f"FCW0000X01{number}", None)
+        name = f"Site-2 access {number}"
+        stacks[f"stack-{number}"] = desk.stack(name, f"site2-sw-stack{number}", [member])
+    for external_id, stack in stacks.items():
+        desk.registered(watch, group_hid=stack["hid"], external_id=external_id)
+    preview = desk.preview("device_groups", names("stack-1", "stack-2"), **everything)
+    assert desk.apply(preview)["not_reported"] == 1
+    done = sent(names("stack-1"), "device_groups")
+    unreported = {stacks[one]["hid"] for one in ("stack-2", "stack-3")}
+    assert listed(night, "/device-groups") == unreported
+    [command] = _printed(done, "groups")
+    table_of_it = as_printed(command).stdout
+    for external_id, stack in stacks.items():
+        assert (stack["name"] in table_of_it) == (external_id != "stack-1"), external_id
+    rows = csv.DictReader(io.StringIO(as_printed(f"{command} --format csv").stdout))
+    assert {one["hid"] for one in rows} == unreported
