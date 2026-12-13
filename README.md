@@ -7,10 +7,13 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.21](docs/releases/v0.9.21.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.22](docs/releases/v0.9.22.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.22, corrections.** A replacement dated ahead no longer moves the circuits of the
+  old device at once: it is refused until its day. A device that a tool still reports is
+  no longer marked as not reported.
 - **0.9.21, corrections.** An export loads back whole where a stack member was to leave on
   a later day, and such a day is refused where a person enters it. A tool whose clock
   runs fast no longer hides its next reports.
@@ -30,13 +33,13 @@ when it must be replaced.
   and are marked in the audit trail. A user's page says where each of its roles comes
   from. Export everything loads back whole into an empty inventory.
 - **0.9.16.** `hirdir admin create-user --group` puts a new user in groups.
-- **0.9.15.** An account with no role cannot sign in, a Generate button makes a new
-  access code, every page from the menu bar opens at its top, and an address can
-  belong to an interface.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.15.** An account with no role cannot sign in, a Generate button makes a new
+  access code, every page from the menu bar opens at its top, and an address can
+  belong to an interface.
 - **0.9.14, people.** A profile page for whoever signs in; retired user accounts; and a
   person's account, contact and operator retired together.
 - **0.9.13, daily work.** A new user made with its contact and operator in one step,
@@ -61,7 +64,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.21.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.22.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -136,11 +139,11 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.21 is the latest release. How it fits with vakr and sunstone is in
-[Integrations](docs/integrations.md). Next is 0.9.22 and then
-0.9.23, for further corrections. Later comes 1.0.0: an accessibility pass, complete user
-and operator documentation, backup and restore checked, and the timing run again on the
-release. The order of work is in the [build plan](docs/build-plan.md).
+0.9.22 is the latest release. How it fits with vakr and sunstone is in
+[Integrations](docs/integrations.md). Next is 0.9.23, for further corrections. Later comes
+1.0.0: an accessibility pass, complete user and operator documentation, backup and restore
+checked, and the timing run again on the release. The order of work is in the
+[build plan](docs/build-plan.md).
 
 Every example in this repository is fictional.
 
