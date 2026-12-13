@@ -9,9 +9,13 @@
 //   2. The server goes as Apply is pressed, with no job of the list under way yet: the
 //      job's part alone says it, and the list is read again once the server is back.
 //   3. The past imports alone: with no job open, they say it, once; with a job open that
-//      can be read, they say that the list could not be.
-//   4. A busy server keeps its own words and its wait, with Try again. A job that the
-//      server has no more, and a session that ended, are not tried again.
+//      can be read, they say that the list could not be. Asked for another list while the
+//      server is away, they leave it to the job's part all the same, and are read again as
+//      soon as the job is; where no job is followed and no list ever came, they say why, and
+//      not that the page goes on trying, since it does not.
+//   4. A busy server keeps its own words and its wait, with Try again, and the keyboard that
+//      pressed it goes to the heading as the button goes, unless it was put elsewhere. A job
+//      that the server has no more, and a session that ended, are not tried again.
 //   5. The panel of a bulk edit says it as the Import page does.
 //
 // The reads fail here by the page's requests being let go. The job is one of this file's
@@ -22,13 +26,18 @@
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
 // in the name of every file and record it makes.
 
-import { type APIRequestContext, expect, type Page, type Route } from "@playwright/test";
+import { type APIRequestContext, expect as expects, type Page, type Route } from "@playwright/test";
 import { region, whenApplied } from "./structure";
 import { type Account, expectClean, mark, signIn, test, type Watch, watch } from "./support";
+
+// What the page says comes with a later read, or with the second one after it: on a slow
+// host that is longer than the 5 seconds an expectation waits by default.
+const expect = expects.configure({ timeout: 20_000 });
 
 const suffix = mark("out-of-reach");
 const trying = (what: string) =>
   `The ${what} could not be read. The server could not be reached. This page goes on trying, and shows it as last read.`;
+const BUSY = "The server is busy and did not answer this. Try again in 60 seconds.";
 
 type Headers = { Authorization: string };
 type Job = { hid: string; status: string; file_name: string | null; source: string };
@@ -86,10 +95,13 @@ interface Refusal {
 /** How a read of the page is answered: as the server does, as under way, not at all, or refused. */
 type Answer = "as it is" | "under way" | "out of reach" | Refusal;
 
+/** An answer, or what gives it once a read has come: at once, or after something else. */
+type Answering = Answer | (() => Answer | Promise<Answer>);
+
 /** What the page is answered of its reads of one job and of the past imports, and how many it sent. */
 class Reads {
-  job: Answer = "under way";
-  list: Answer = "under way";
+  job: Answering = "under way";
+  list: Answering = "under way";
   sent = { job: 0, list: 0 };
 
   constructor(
@@ -105,7 +117,8 @@ class Reads {
         if (route.request().method() !== "GET") return route.fallback();
         const which = /imports$/.test(new URL(route.request().url()).pathname) ? "list" : "job";
         this.sent[which] += 1;
-        await this.answer(route, this[which]);
+        const how = this[which];
+        await this.answer(route, typeof how === "function" ? await how() : how);
       },
     );
   }
@@ -121,11 +134,9 @@ class Reads {
     const read = (await response.json()) as Job | { items: Job[] };
     const changed = (job: Job) =>
       how === "under way" ? { ...job, status: "applying", rows_done: 1, applied: 1 } : job;
-    const json =
-      "items" in read
-        ? { ...read, items: read.items.filter(this.mine).map(changed), total: 1 }
-        : changed(read);
-    return route.fulfill({ response, json });
+    if (!("items" in read)) return route.fulfill({ response, json: changed(read) });
+    const items = read.items.filter(this.mine).map(changed);
+    return route.fulfill({ response, json: { ...read, items, total: items.length } });
   }
 
   /** Wait until the page has read either so many times more. */
@@ -139,6 +150,15 @@ class Reads {
 
 const jobPart = (page: Page) => page.getByTestId("import-job");
 const pastImports = (page: Page) => region(page, "Past imports");
+
+/** A server past its ceiling, which asks to be left alone for a minute. */
+const busy: Refusal = {
+  status: 503,
+  title: "Busy",
+  detail: "the server is busy",
+  headers: { "Retry-After": "60" },
+  busy: { health: "busy", because: ["response_ms"], refusing: "reads", retry_after: 60 },
+};
 
 /** Note every change of the live region of a part from here on: what a screen reader hears. */
 async function hear(page: Page, part: "job" | "list"): Promise<() => Promise<string[]>> {
@@ -162,6 +182,8 @@ async function hear(page: Page, part: "job" | "list"): Promise<() => Promise<str
 
 /** Nothing else went wrong: the reads let go, or answered by a proxy, are no fault. */
 async function cleanButForReach(page: Page, seen: Watch, refusals: string[] = []): Promise<void> {
+  // A read still on its way is let go: its answer would come after the page has gone.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   seen.console = seen.console.filter((line) => !/ERR_CONNECTION_REFUSED|status of 502/.test(line));
   seen.failures = seen.failures.filter((line) => !line.startsWith("502 "));
   await expectClean(page, seen, refusals);
@@ -186,17 +208,18 @@ test("a job whose reads fail says so in its own part, once, and the past imports
   const heardOfJob = await hear(page, "job");
   const heardOfList = await hear(page, "list");
 
-  // The list is the first to find the server gone: it waits for the job's next read.
+  // The list is the first to find the server gone, and the job's next read the second: the
+  // list has waited for it, however long the answers take.
+  const before = reads.sent.list;
+  reads.job = () => (reads.sent.list > before ? "out of reach" : "under way");
   reads.list = "out of reach";
-  await reads.more("list", 1);
-  reads.job = "out of reach";
   const words = job.getByTestId("trying");
   await expect(words).toHaveText(trying("import"));
   await reads.more("job", 3);
   // While the server starts again, a proxy before it answers: shown, and not heard anew.
   reads.job = { status: 502, title: "Bad gateway" };
   await expect(words).toContainText("The import could not be read. Bad gateway.");
-  await reads.more("list", 1);
+  await reads.more("list", 2);
   reads.job = "out of reach";
 
   // Said in the job's part and not in the list, heard once, and the job as it was last read.
@@ -210,10 +233,13 @@ test("a job whose reads fail says so in its own part, once, and the past imports
   expect(await heardOfList()).toEqual([]);
 
   // The job is the first to be read again: the list's own last failure does not come out.
-  reads.job = "under way";
+  let back = 0;
+  reads.job = () => {
+    back += 1;
+    return "under way";
+  };
+  reads.list = () => (back > 0 ? "under way" : "out of reach");
   await expect(words).toHaveCount(0);
-  await reads.more("job", 1);
-  reads.list = "under way";
   await reads.more("list", 2);
   reads.job = "as it is";
   reads.list = "as it is";
@@ -293,6 +319,118 @@ test("the past imports say it, once, where no job is open and one of them is und
   await cleanButForReach(page, seen);
 });
 
+test("another list asked for while the server is away is left to the job's part, and is read as soon as the job is, not at its end", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  const { hid, file } = await applied(request, await session(request, account), "other");
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const reads = new Reads(page, (job) => job.file_name === file);
+  await reads.hold();
+  await page.goto(`./import/${hid}`);
+  const job = jobPart(page);
+  const past = pastImports(page);
+  await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
+  reads.job = "out of reach";
+  reads.list = "out of reach";
+  await expect(job.getByTestId("trying")).toHaveText(trying("import"));
+
+  // Nothing of it is here: neither an error beside the job's, nor rows of the other list.
+  await past.getByLabel("Show", { exact: true }).selectOption("bulk");
+  await reads.more("list", 3);
+  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(page.getByTestId("trying")).toHaveCount(1);
+  await expect(past.getByTestId("import-jobs")).toHaveCount(0);
+  await expect(past).toContainText("Loading…");
+
+  // The server is back, and the job is still under way: the list is there.
+  reads.job = "under way";
+  reads.list = "under way";
+  await expect(past).toContainText("No bulk edit has been previewed.");
+  await expect(past).not.toContainText("Loading…");
+  await expect(page.getByTestId("trying")).toHaveCount(0);
+  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(job).toHaveAttribute("data-status", "applying");
+  await cleanButForReach(page, seen);
+});
+
+test("where no job is followed and no list ever came, the past imports say why, and not that the page goes on trying", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const reads = new Reads(page, () => true);
+  reads.list = "out of reach";
+  await reads.hold();
+  await page.goto("./import");
+  const past = pastImports(page);
+  await expect(past.locator(".alert-error")).toHaveText(
+    "The server could not be reached. Check the connection and try again.",
+  );
+  // It is not read again by itself, and nothing says that it is.
+  const sent = reads.sent.list;
+  await page.waitForTimeout(3_000);
+  expect(reads.sent.list, "reads of a list that never came").toBe(sent);
+  await expect(past.locator(".alert-error")).toHaveCount(1);
+  await expect(page.getByTestId("trying")).toHaveCount(0);
+  await expect(past).not.toContainText("Loading…");
+  await cleanButForReach(page, seen);
+});
+
+test("the keyboard that pressed Try again is on the heading once the button goes, the job's or the list's, unless it was put elsewhere", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  const { hid, file } = await applied(request, await session(request, account), "keys");
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const reads = new Reads(page, (job) => job.file_name === file);
+  await reads.hold();
+  const past = pastImports(page);
+  const refusals: string[] = [];
+  for (const [where, part, heading] of [
+    [`./import/${hid}`, jobPart(page), `Preview of ${file}`],
+    ["./import", past, "Past imports"],
+  ] as const) {
+    for (const elsewhere of [false, true]) {
+      reads.job = "under way";
+      reads.list = "under way";
+      await page.goto(where);
+      await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
+      reads.job = busy;
+      reads.list = busy;
+      const again = part.getByRole("button", { name: "Try again" });
+      await expect(again).toBeVisible();
+      refusals.push(...(part === past ? ["503 GET"] : ["503 GET", "503 GET"]));
+      await expect.poll(() => seen.failures.length).toBe(refusals.length);
+      // The answer waits until the keyboard has been looked at.
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      reads.job = () => held.then(() => "under way");
+      reads.list = () => held.then(() => "under way");
+      await again.focus();
+      await page.keyboard.press("Enter");
+      await expect(again, "while the server is asked").toBeFocused();
+      const show = past.getByLabel("Show", { exact: true });
+      if (elsewhere) await show.focus();
+      answer();
+      await expect(again).toHaveCount(0);
+      await expect(
+        elsewhere ? show : part.getByRole("heading", { level: 2, name: heading }),
+      ).toBeFocused();
+    }
+  }
+  await cleanButForReach(page, seen, refusals);
+});
+
 test("a busy server keeps its words and its wait, and Try again asks at once; a job that is gone and a session that ended are not tried again", async ({
   page,
   account,
@@ -310,28 +448,26 @@ test("a busy server keeps its words and its wait, and Try again asks at once; a 
   await expect(job).toHaveAttribute("data-status", "applying");
   await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
 
-  const busy: Refusal = {
-    status: 503,
-    title: "Busy",
-    detail: "the server is busy",
-    headers: { "Retry-After": "60" },
-    busy: { health: "busy", because: ["response_ms"], refusing: "reads", retry_after: 60 },
-  };
   reads.job = busy;
   reads.list = busy;
   const words = job.getByTestId("trying");
-  await expect(words.locator("p").first()).toHaveText(
-    "The server is busy and did not answer this. Try again in 60 seconds.",
-  );
+  await expect(words.locator("p").first()).toHaveText(BUSY);
   // Left alone for as long as it says, where a job is read every second.
   await expect.poll(() => seen.failures.length).toBe(2);
   const sent = { ...reads.sent };
   await page.waitForTimeout(4_000);
   expect(reads.sent, "reads of a busy server that asked for a minute").toEqual(sent);
   await expect(past.getByTestId("trying")).toHaveCount(0);
-  reads.job = "under way";
+  // Busy no more, but out of reach: that is shown, and heard too.
+  const heard = job.getByTestId("trying-said");
+  await expect(heard).toHaveText(BUSY);
+  const again = words.getByRole("button", { name: "Try again" });
+  reads.job = "out of reach";
   reads.list = "under way";
-  await words.getByRole("button", { name: "Try again" }).click();
+  await again.click();
+  await expect(words).toHaveText(trying("import"));
+  await expect(heard).toHaveText(trying("import"));
+  reads.job = "under way";
   await expect(page.getByTestId("trying")).toHaveCount(0);
   await reads.more("list", 1);
 
