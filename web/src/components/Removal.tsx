@@ -47,8 +47,7 @@ export interface Asked {
 
 /** What a request did, as its answer says. */
 export type Outcome =
-  | { what: "retire"; answer: RetiredMany }
-  | { what: "delete"; answer: DeletedMany };
+  { what: "retire"; answer: RetiredMany } | { what: "delete"; answer: DeletedMany };
 
 function retire(
   kind: RemovalKind,

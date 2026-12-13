@@ -442,9 +442,7 @@ export function toConfirm(draft: Pick<MemberDraft, "current">): boolean {
 
 /** What "Update selected" does to each contract selected. */
 export type Update =
-  | { kind: "status"; status: ContractStatus }
-  | { kind: "take_out" }
-  | { kind: "retire" };
+  { kind: "status"; status: ContractStatus } | { kind: "take_out" } | { kind: "retire" };
 
 /** What became of each contract of an update of several, as it was sent one by one. */
 export interface Updated {

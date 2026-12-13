@@ -154,11 +154,7 @@ export function toReviewText(
 
 /** The reasons a record is to be looked at, in the order the first page says them. */
 export type ReviewReasonName =
-  | "no_host"
-  | "host_gone"
-  | "not_reported"
-  | "hardware_differs"
-  | "members_differ";
+  "no_host" | "host_gone" | "not_reported" | "hardware_differs" | "members_differ";
 export const REVIEW_ORDER: Readonly<Record<Reviewed, readonly ReviewReasonName[]>> = {
   items: ["no_host", "host_gone", "not_reported", "hardware_differs"],
   groups: ["not_reported", "members_differ"],
