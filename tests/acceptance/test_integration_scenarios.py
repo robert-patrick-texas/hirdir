@@ -1230,6 +1230,12 @@ def test_s74_a_row_with_the_hid_of_a_deleted_record_says_whose_its_identifier_is
         )
     taken_up = entered(entity, "site2-sw-10", "node-9")
     of_other_kind = entered(other_kind, "site2-sw-11", "node-11")
+    retired = entered(entity, "site2-sw-12", "node-12")
+    desk.post(
+        f"/{route}/{retired['hid']}/retire",
+        {"row_version": desk.get(f"/{route}/{retired['hid']}")["row_version"]},
+        200,
+    )
     gone = old["hid"]
     rows: tuple[tuple[str, str, dict[str, Any] | None], ...] = (
         (NOWHERE, "node-1", anew),  # an HID that no record ever had
@@ -1238,6 +1244,7 @@ def test_s74_a_row_with_the_hid_of_a_deleted_record_says_whose_its_identifier_is
         (gone, "node-8", None),  # only a registration that is removed has it
         (gone, "node-9", taken_up),  # a removed one, and one that is live
         (gone, "node-11", of_other_kind),
+        (gone, "node-12", retired),
         (gone, "", None),
         ("", "node-77", None),
     )
@@ -1251,6 +1258,8 @@ def test_s74_a_row_with_the_hid_of_a_deleted_record_says_whose_its_identifier_is
             assert note is not None, identifier
             assert whose["hid"] in note
             assert whose["hostname"] in note
+            # A retired one is brought back first, which the others need not be.
+            assert ("retired" in note) == (whose is retired), note
             assert left["hid"] not in note
             assert also_left["hid"] not in note
 
