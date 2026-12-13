@@ -343,6 +343,7 @@ export function Networks() {
         <section className="panel" aria-labelledby="edit-network">
           <h2 id="edit-network">The network {open.label}</h2>
           <EditForm<Network, Schemas["NetworkPatch"]>
+            closes
             key={`${open.hid} ${open.row_version}`}
             specs={SPECS}
             record={open}

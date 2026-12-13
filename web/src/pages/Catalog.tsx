@@ -15,7 +15,7 @@ import { effectiveText, inheritHint, isInherited, sourceHint, sourceLabel } from
 import { itemsPath } from "../lib/filter";
 import { formatTime } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { useChoices, useTags, useVendorOptions, withCurrent } from "../lib/lists";
 import {
   CATALOG_KINDS,
@@ -619,6 +619,11 @@ interface EntryDetailsProps {
 function EntryDetails({ entry, choices, onSaved, onReload }: EntryDetailsProps) {
   const vendors = useVendorOptions();
   const tags = useTags();
+  // 0.9.23: quietly, as the record has changed: a vendor made meanwhile is offered.
+  useReloadOn(entry.row_version, () => {
+    vendors.refresh();
+    tags.refresh();
+  });
   const specs = useMemo(
     () =>
       entrySpecs({

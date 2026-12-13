@@ -10,6 +10,7 @@ import { itemsPath } from "../lib/filter";
 import { itemName, plural } from "../lib/format";
 import { groupTypeLabel, membershipText } from "../lib/groups";
 import { useAction, useLoad } from "../lib/hooks";
+import { takeKeyboard } from "../lib/keyboard";
 import { choiceLabel } from "../lib/options";
 import { pickLabel } from "../lib/pick";
 import { nameOf } from "../lib/places";
@@ -134,7 +135,12 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
             {chosen ? (
               <p data-testid="chosen-parent">
                 To be put in <strong>{pickLabel(chosen)}</strong>.{" "}
-                <button type="button" onClick={() => setChosen(null)} disabled={action.busy}>
+                <button
+                  type="button"
+                  ref={takeKeyboard}
+                  onClick={() => setChosen(null)}
+                  disabled={action.busy}
+                >
                   Choose another
                 </button>
               </p>

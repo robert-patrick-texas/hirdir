@@ -329,6 +329,7 @@ function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddr
     <section className="panel" aria-labelledby="edit-address">
       <h3 id="edit-address">The address {address.address}</h3>
       <EditForm<Address, Schemas["AddressPatch"]>
+        closes
         specs={specs}
         record={address}
         save={(body) =>

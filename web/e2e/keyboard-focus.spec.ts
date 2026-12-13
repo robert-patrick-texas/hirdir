@@ -30,69 +30,16 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
+import { expectKeyboardOn, keyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { region, whenApplied } from "./structure";
-import { type Account, expectClean, mark, signIn, test, watch } from "./support";
+import { expectClean, mark, test } from "./support";
 
 const suffix = mark("keyboard-focus");
 /** More than a hundred: the server previews it in the background. */
 const MANY = 120;
 
 type Job = { hid: string; status: string; file_name: string | null };
-
-/** Sign in on a page that is watched, and know when it has read all that it reads. */
-async function open(page: Page, account: Account) {
-  const seen = await watch(page.context());
-  let asked = 0;
-  let last = Date.now();
-  page.on("request", () => {
-    asked += 1;
-    last = Date.now();
-  });
-  const ended = () => {
-    asked -= 1;
-    last = Date.now();
-  };
-  page.on("requestfinished", ended);
-  page.on("requestfailed", ended);
-  await signIn(page, account);
-  /** The page waits for no answer, and has asked for nothing for half a second. */
-  const settled = () =>
-    expect
-      .poll(() => asked === 0 && Date.now() - last > 500, {
-        message: "the page has read all that it reads",
-        timeout: 30_000,
-      })
-      .toBe(true);
-  return { seen, settled };
-}
-
-/** What has the keyboard, by its role and its name: null where nothing on the page has it. */
-async function keyboardOn(page: Page): Promise<string | null> {
-  const at = page.locator(":focus");
-  if ((await at.count()) === 0) return null;
-  return (await at.ariaSnapshot()).split("\n")[0] ?? "";
-}
-
-/**
- * The keyboard is on what it is expected on, now that the page has settled, and that is
- * on show: in the window, with nothing over it.
- */
-async function expectKeyboardOn(page: Page, settled: () => Promise<void>, where: Locator) {
-  await settled();
-  expect(await keyboardOn(page), "the keyboard is lost to the page").not.toBeNull();
-  await expect(where).toBeFocused();
-  await expect(where).toBeInViewport();
-  const covered = await where.evaluate((node) => {
-    const box = node.getBoundingClientRect();
-    const top = document.elementFromPoint(
-      Math.min(box.left + box.width / 2, window.innerWidth - 1),
-      box.top + box.height / 2,
-    );
-    return !node.contains(top);
-  });
-  expect(covered, "what has the keyboard is beneath something else").toBe(false);
-}
 
 /**
  * The keyboard is on the heading of a job, or on the sentence that opens the preview of a
@@ -109,12 +56,6 @@ async function expectKeyboardOnJob(
   expect(await keyboardOn(page), "the keyboard is lost to the page").not.toBeNull();
   await expect(heading).toBeFocused();
   await expect(cameTo).toBeInViewport();
-}
-
-/** Press a key on a control, as whoever came to it with the Tab key does. */
-async function press(control: Locator, key = "Enter") {
-  await control.focus();
-  await control.page().keyboard.press(key);
 }
 
 /** The items of these hostnames, through the API, and their HIDs. */
@@ -222,6 +163,8 @@ for (const kind of DETAILS) {
     const at = await kind.make(request, await session(request, account));
     const { seen, settled } = await open(page, account);
     await page.goto(at);
+    // What comes above a field once it was taken would push it out of the window.
+    await settled();
     const form = region(page, "Details").locator("form");
     const field = form.locator(`[name="${kind.field}"]`);
     const value = kind.field === "time_zone" ? "America/Chicago" : `${suffix}-one`;
@@ -262,6 +205,7 @@ test("whoever moves on to another field while the page reads the record again st
   const [hid = ""] = await items(request, headers, `${suffix}-moved-on`);
   const { seen, settled } = await open(page, account);
   await page.goto(`./items/${hid}`);
+  await settled();
   const form = region(page, "Details").locator("form");
   const tag = form.locator('[name="asset_tag"]');
   await tag.fill(`AT-${suffix}`);
@@ -292,6 +236,7 @@ test("whoever scrolls away from the form while the page reads the record again i
   const [hid = ""] = await items(request, headers, `${suffix}-scrolled`);
   const { seen, settled } = await open(page, account);
   await page.goto(`./items/${hid}`);
+  await settled();
   const tag = region(page, "Details").locator('[name="asset_tag"]');
   await tag.fill(`SC-${suffix}`);
   const letGo = await holdReads(page, hid);
@@ -316,6 +261,7 @@ test("the button Save, pressed with the keyboard, leaves it at the foot of the f
   const [hid = ""] = await items(request, headers, `${suffix}-button`);
   const { seen, settled } = await open(page, account);
   await page.goto(`./items/${hid}`);
+  await settled();
   const form = region(page, "Details").locator("form");
   await form.locator('[name="asset_tag"]').fill(`BT-${suffix}`);
   const saved = answer(page, "PATCH", `/items/${hid}`);
@@ -346,11 +292,12 @@ test("whoever goes elsewhere while a save or an apply is answered is left there"
   const find = page.getByRole("searchbox", { name: "Find an item" });
 
   await page.goto(`./items/${hid}`);
+  await settled();
   const tag = region(page, "Details").locator('[name="asset_tag"]');
   await tag.fill(`ET-${suffix}`);
   await page.route(`**/api/v1/items/${hid}`, hold);
   await press(tag);
-  await expect(tag).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Undo changes" })).toBeDisabled();
   await find.focus();
   letGo();
   await expect(page.getByText("The item was saved.")).toBeVisible();
@@ -384,6 +331,7 @@ test("a pointer gets no ring where none was: Save, a device chosen, Apply and Cl
   const ring = page.locator(":focus-visible");
 
   await page.goto(`./items/${hid}`);
+  await settled();
   const details = region(page, "Details");
   await details.locator('[name="asset_tag"]').fill(`PT-${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();

@@ -565,6 +565,7 @@ function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditP
     <section className="panel" aria-labelledby={heading} data-testid={testId}>
       <h2 id={heading}>{title}</h2>
       <EditForm<R, { row_version: number; code?: string | null; name?: string | null }>
+        closes
         key={`${record.hid} ${record.row_version}`}
         specs={specs}
         record={record}
