@@ -631,6 +631,30 @@ tr.dim th {
   background: var(--surface);
 }
 
+/* 0.9.23: Saving…, beside the buttons. In a narrow window it takes no room, and runs back
+   from the edge: a row of its own would cover the field above (P-360). Not by `position`,
+   for which Firefox would let go of what it holds in its place (`useHeldInView`). */
+.form-foot [role="status"] {
+  align-self: center;
+}
+
+@media (max-width: 480px) {
+  .form-foot [role="status"] {
+    display: flex;
+    justify-content: flex-end;
+    width: 0;
+    margin-left: auto;
+    white-space: nowrap;
+  }
+}
+
+/* 0.9.23: nothing before what has the keyboard is what the browser keeps in its place as the
+   page changes (`useHeldInView`, P-360). */
+:has(~ [data-held]),
+:has(~ * [data-held]) {
+  overflow-anchor: none;
+}
+
 /* 0.9.5: under an item's name, links to the sections of its page (P-189). Not sticky. */
 .section-links ul {
   display: flex;

@@ -2173,7 +2173,6 @@ function GroupDetails({ group, onSaved, onReload }: GroupDetailsProps) {
       {ready && group.type === "cluster" && <ManagedAsHelp />}
       {ready && (
         <EditForm<DeviceGroup, Schemas["DeviceGroupPatch"]>
-          key={group.row_version}
           specs={specs}
           record={group}
           hints={hints}

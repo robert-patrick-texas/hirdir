@@ -534,7 +534,7 @@ export function PurchaseDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<PurchaseRequest, Schemas["PurchaseRequestPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={REQUEST_SPECS}
                 record={record}
                 save={(body) =>

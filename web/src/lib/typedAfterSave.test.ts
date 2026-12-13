@@ -5,7 +5,6 @@ import {
   changedMeanwhile,
   forgetLeft,
   leave,
-  leaveKeyboard,
   meanwhileNote,
   peekLeft,
   savedRecord,
@@ -123,7 +122,6 @@ describe("what a form left", () => {
     taken: formOf(SPECS, SAVED),
     values: { ...formOf(SPECS, SAVED), comments: "typed" },
     meanwhile: [],
-    saving: false,
     at: 1_000,
   };
 
@@ -139,16 +137,6 @@ describe("what a form left", () => {
     leave("ITM-000001 name", held);
     expect(peekLeft("ITM-000001 name", { row_version: 3 }, 2_000)).toBeNull();
     expect(peekLeft("ITM-000001 name", { row_version: 5 }, 1_000 + 121_000)).toBeNull();
-    forgetLeft("ITM-000001 name");
-  });
-
-  it("holds where the keyboard was as the form went, for a form that has saved alone (P-360)", () => {
-    const keyboard = { selector: '[name="name"]', caret: [2, 2] } as const;
-    leaveKeyboard("ITM-000001 name", keyboard);
-    expect(peekLeft("ITM-000001 name", { row_version: 5 }, 2_000)).toBeNull();
-    leave("ITM-000001 name", { ...held });
-    leaveKeyboard("ITM-000001 name", keyboard);
-    expect(peekLeft("ITM-000001 name", { row_version: 5 }, 2_000)?.keyboard).toEqual(keyboard);
     forgetLeft("ITM-000001 name");
   });
 });

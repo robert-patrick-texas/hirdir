@@ -9,12 +9,12 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useAction } from "../lib/hooks";
-import { holdInView, keyboardLost } from "../lib/keyboard";
+import { keyboardLost, useHeldInView } from "../lib/keyboard";
 import {
   atFields,
   buildCreate,
@@ -32,9 +32,7 @@ import {
   carryTyped,
   changedMeanwhile,
   forgetLeft,
-  type KeyboardAt,
   leave,
-  leaveKeyboard,
   meanwhileNote,
   peekLeft,
   savedRecord,
@@ -50,7 +48,8 @@ import { Problem } from "./Problem";
  * version, is scrolled into view.
  *
  * 0.9.20: what had the focus is disabled while a change is sent, and so has lost it. Where
- * no input was refused, the button of the refusal, Reload, takes it, or else the form's.
+ * no input was refused, the button of the refusal, Reload, takes it, or else the form's,
+ * which the refusal may have pushed out of the window (0.9.23, P-360).
  */
 export function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => void] {
   const form = useRef<HTMLFormElement>(null);
@@ -68,37 +67,9 @@ export function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => voi
     const button =
       refused.querySelector<HTMLElement>(".alert-error button") ??
       refused.querySelector<HTMLElement>('button[type="submit"]');
-    button?.focus({ preventScroll: true });
+    button?.focus();
   }, [refusals]);
   return [form, () => setRefusals((count) => count + 1)];
-}
-
-/** 0.9.23: where the keyboard is in a form: in a field, or at the foot (P-360). */
-function keyboardIn(form: HTMLElement): KeyboardAt | null {
-  const at = document.activeElement;
-  if (!at || !form.contains(at)) return null;
-  if (at.closest(".form-foot")) return { selector: ".form-foot", caret: null };
-  const name = at.getAttribute("name");
-  if (name === null) return null;
-  // The boxes of one set have one name, and each its value.
-  const value = at.matches("[type=checkbox][value]") ? at.getAttribute("value") : null;
-  const selector = `[name="${CSS.escape(name)}"]`;
-  const { selectionStart: start = null, selectionEnd: end = null } = at as HTMLInputElement;
-  return {
-    selector: value === null ? selector : `${selector}[value="${CSS.escape(value)}"]`,
-    caret: start === null || end === null ? null : [start, end],
-  };
-}
-
-/** Put the keyboard there in the form made anew, where it was lost. */
-function putKeyboard(form: HTMLElement, place: KeyboardAt): void {
-  const at = form.querySelector<HTMLElement>(place.selector);
-  if (!at || !keyboardLost()) return;
-  at.focus({ preventScroll: true });
-  // A field of text may have become a list, or a box that has no caret to speak of.
-  if (place.caret && typeof (at as HTMLInputElement).selectionStart === "number") {
-    (at as HTMLInputElement).setSelectionRange(...place.caret);
-  }
 }
 
 interface EditFormProps<R, B> {
@@ -138,10 +109,10 @@ interface EditFormProps<R, B> {
  * says so beneath it, with what the record now has: saving replaces that, and the person
  * is told before, never after.
  *
- * 0.9.23: the fields stay open while a save is under way, and what is typed then is kept
- * as what is typed after it is; a refusal takes the keyboard only from whoever has not
- * gone on. The keyboard stays where it is, in its field or at the foot where Save is, also
- * in a form made anew, and the form where it stands in the window (P-360).
+ * 0.9.23: a page keys the form by the record alone, so that the form stays, with the
+ * keyboard, the caret and a search half typed in it. Its fields stay open while a save is
+ * under way, and what is typed then is kept as what is typed after it is. Save pressed
+ * again meanwhile saves what the form holds then, once the first is answered (P-360).
  */
 export function EditForm<R extends { row_version: number }, B extends { row_version: number }>(
   props: EditFormProps<R, B>,
@@ -149,10 +120,9 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const { specs, record, hints, notes, save, onSaved, onReload, submitLabel = "Save" } = props;
   const { labels, closes = false } = props;
   const stored = record as R & Readonly<Record<string, unknown>>;
+  const names = specs.map((spec) => spec.name);
   const hid = typeof stored.hid === "string" ? stored.hid : null;
-  // 0.9.23: the page and the record, and not the fields: a save may change which there are.
-  const [page] = useState(() => window.location.pathname);
-  const leftKey = hid === null ? null : `${page} ${hid}`;
+  const leftKey = hid === null ? null : `${hid} ${names.join(" ")}`;
   // The record the form compares with, and the values it filled the form with from it.
   const [base, setBase] = useState<{ record: R; taken: FormValues }>(() => ({
     record,
@@ -178,24 +148,31 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const [given, setGiven] = useState(`${hid} ${record.row_version}`);
   const [found, setFound] = useState<Record<string, string>>({});
   const action = useAction();
-  const built = buildPatch<B>(specs, base.record as R & Readonly<Record<string, unknown>>, values);
+  // 0.9.23: while a save is under way, the record as it will be: Save and Undo changes are
+  // for what is typed since (P-360).
+  const [saving, setSaving] = useState<R | null>(null);
+  const against = saving ?? base.record;
+  const built = buildPatch<B>(specs, against as R & Readonly<Record<string, unknown>>, values);
   // 0.9.8: a field sent as other fields of the request shows their refusals (P-250).
   const sent = sentNames(specs);
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
+  useHeldInView(form);
 
-  // The page read the record again: what was typed since the form took it stays.
+  // The page read the record again: what was typed since the form took it stays. 0.9.23:
+  // one that comes while a save is under way waits for the answer, which says whether a
+  // value in it is the person's own.
   const now = `${hid} ${record.row_version}`;
-  if (now !== given) {
+  if (now !== given && saving === null) {
     setGiven(now);
-    // 0.9.20: the record as someone else changed it is here: a word to reload it has gone.
-    if (action.error?.stale) action.clear();
     if ((base.record as { hid?: unknown }).hid !== hid) {
       setBase({ record, taken: formOf(specs, stored) });
       setValues(formOf(specs, stored));
       setMeanwhile([]);
     } else if (record.row_version >= base.record.row_version) {
-      const changed = changedMeanwhile(specs, base.taken, values, stored);
+      // 0.9.23: at the version that a save was answered, it is as that save left it.
+      const others = record.row_version > base.record.row_version;
+      const changed = others ? changedMeanwhile(specs, base.taken, values, stored) : [];
       setBase({ record, taken: formOf(specs, stored) });
       setValues(carryTyped(specs, base.taken, values, stored));
       if (changed.length > 0) setMeanwhile((was) => [...new Set([...was, ...changed])]);
@@ -214,29 +191,25 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
 
   // Once it has saved, what the form holds is kept for a form of the same record that
   // takes its place: the page makes that one as it renders, before this one has gone.
-  // 0.9.23: and so it is where the form before it went with a save under way, after which
-  // the page reads the record once more and makes another (P-360).
-  const saved = useRef(held?.saving === true);
-  // 0.9.23: where the keyboard is as the form goes is left too, which the next form, made by
-  // then, reads as it comes to the page (P-360).
-  useLayoutEffect(() => {
-    const shown = form.current;
-    if (leftKey === null || !shown) return;
-    if (held?.keyboard) putKeyboard(shown, held.keyboard);
-    if (held) holdInView(shown);
-    return () => leaveKeyboard(leftKey, keyboardIn(shown));
-  }, [leftKey, form, held]);
+  const saved = useRef(false);
   useEffect(() => {
     if (leftKey !== null) forgetLeft(leftKey);
   }, [leftKey]);
   useEffect(() => {
     if (leftKey === null || !saved.current) return;
-    const record = base.record as R & Readonly<Record<string, unknown>>;
-    const saving = action.busy;
-    leave(leftKey, { record, taken: base.taken, values, meanwhile, saving, at: Date.now() });
+    // 0.9.23: until the page has read the record again, with this form still in its place.
+    if (record.row_version >= base.record.row_version) {
+      saved.current = false;
+      forgetLeft(leftKey);
+      return;
+    }
+    const held = base.record as R & Readonly<Record<string, unknown>>;
+    leave(leftKey, { record: held, taken: base.taken, values, meanwhile, at: Date.now() });
   });
 
-  // 0.9.23: whether somebody has typed since a save was sent (P-360).
+  // 0.9.23: what the form held when Save was pressed, until that is sent, and what had the
+  // keyboard; and whether somebody has typed since (P-360).
+  const wanted = useRef<{ values: FormValues; at: Element | null } | null>(null);
   const typed = useRef(false);
 
   function change(name: string, value: FormValue) {
@@ -248,43 +221,69 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
     });
   }
 
+  function undo() {
+    setValues(base.taken);
+    setFound({});
+    setMeanwhile([]);
+    action.clear();
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (action.busy) return;
     setFound(built.errors);
     if (Object.keys(built.errors).length > 0) {
       action.clear();
       refusedNow();
       return;
     }
-    // 0.9.23: Save is disabled while it is under way: the keyboard that pressed it stays at
-    // the foot (P-360). A pointer had no ring on it, and gets none there.
+    // 0.9.23: Save is disabled once it is pressed: the keyboard that pressed it stays at the
+    // foot (P-360). A pointer had no ring on it, and gets none there.
     if (document.activeElement?.matches(".form-foot :focus-visible")) {
       form.current?.querySelector<HTMLElement>(".form-foot")?.focus({ preventScroll: true });
     }
-    const at = document.activeElement;
     typed.current = false;
-    if (form.current) holdInView(form.current);
-    const sent = values;
-    const result = await action.run(() => save(built.body));
-    if (result.ok) {
-      saved.current = true;
-      const after = savedRecord(base.record, built.body, result.value);
-      if (after !== base.record) setBase({ record: after, taken: sent });
-      setMeanwhile([]);
-      if (form.current) holdInView(form.current);
-      onSaved();
-    } else if (!typed.current && (keyboardLost() || document.activeElement === at)) {
-      if (at instanceof HTMLElement) at.blur();
-      refusedNow();
+    wanted.current = { values, at: document.activeElement };
+    setSaving({ ...against, ...built.body });
+    if (saving !== null) return;
+    let after: R & Readonly<Record<string, unknown>> = base.record;
+    while (wanted.current) {
+      const { values: sent, at } = wanted.current;
+      wanted.current = null;
+      const { body, changed } = buildPatch<B>(specs, after, sent);
+      if (changed.length === 0) break;
+      const result = await action.run(() => save(body));
+      if (result.ok) {
+        saved.current = true;
+        after = savedRecord(after, body, result.value);
+        setBase({ record: after, taken: sent });
+        setMeanwhile([]);
+        onSaved();
+        // The page hears that this one is done before it hears that the next is sent.
+        await new Promise((heard) => window.setTimeout(heard));
+      } else {
+        wanted.current = null;
+        // Whoever has gone on meanwhile keeps the keyboard.
+        if (!typed.current && (keyboardLost() || document.activeElement === at)) {
+          if (at instanceof HTMLElement) at.blur();
+          refusedNow();
+        }
+      }
     }
+    // At once, so that the next press of Save finds the form as it now is.
+    flushSync(() => setSaving(null));
   }
   return (
     <form onSubmit={submit} className="stack" noValidate ref={form}>
       <Problem
         error={action.error}
         shown={sent}
-        onReload={onReload}
+        // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
+        // page, which makes it anew for the record read again, or keeps it as it is.
+        onReload={() => {
+          if (closes) action.clear();
+          else undo();
+          onReload();
+        }}
         {...(labels ? { labels } : {})}
       />
       {told.length > 0 && (
@@ -299,25 +298,21 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         errors={{ ...refused, ...found }}
         hints={said}
         {...(notes ? { notes } : {})}
-        disabled={closes && action.busy}
+        disabled={closes && saving !== null}
       />
       {/* 0.9.5: at the foot of the window while the form runs on below it (P-190). */}
       <p className="actions form-foot" tabIndex={-1}>
-        <button type="submit" className="primary" disabled={action.busy || !holdsChange(built)}>
+        <button type="submit" className="primary" disabled={!holdsChange(built)}>
           {submitLabel}
         </button>
-        <button
-          type="button"
-          disabled={action.busy || !holdsChange(built)}
-          onClick={() => {
-            setValues(base.taken);
-            setFound({});
-            setMeanwhile([]);
-            action.clear();
-          }}
-        >
+        <button type="button" disabled={saving !== null || !holdsChange(built)} onClick={undo}>
           Undo changes
         </button>
+        {saving !== null && (
+          <span role="status" className="muted loading-late">
+            Saving…
+          </span>
+        )}
       </p>
     </form>
   );

@@ -631,7 +631,6 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
       {!ready && <p role="status">Loading…</p>}
       {ready && (
         <EditForm<Circuit, Schemas["CircuitPatch"]>
-          key={circuit.row_version}
           specs={specs}
           record={circuit}
           {...(hints ? { hints } : {})}

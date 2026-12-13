@@ -52,7 +52,7 @@ import {
   hostValue,
   sentHost,
 } from "../lib/hosting";
-import { holdInView } from "../lib/keyboard";
+import { useHeldInView } from "../lib/keyboard";
 import {
   DISPOSITIONS,
   dispositionsIn,
@@ -432,7 +432,8 @@ const CHANGE_WAIT = 10_000;
  * moves to the field and the keyboard is put in it, a list to choose from or a box to
  * search in alike. Nothing is changed here; the form, its checks and its audit stay the
  * one way. Where the form is still being made ready, the window moves to it and the keyboard
- * follows when the field is there. It is a
+ * follows when the field is there. The form then holds the field where it stands, while the
+ * parts of the page above it come (`useHeldInView`). It is a
  * button that reads as a link: it moves within the page and leaves its address as it is.
  */
 function ChangeLink({
@@ -459,7 +460,6 @@ function ChangeLink({
       if (input) {
         input.scrollIntoView({ block: "center" });
         input.focus({ preventScroll: true });
-        if (form) holdInView(form);
         return;
       }
       if (form && !moved) {
@@ -1188,6 +1188,8 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const [reason, setReason] = useState("");
   const [disposition, setDisposition] = useState("");
   const [online, setOnline] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  useHeldInView(form);
   const action = useAction();
   const targets = nextStates(rules, item.lifecycle_state, force);
   const target = targets.includes(to) ? to : "";
@@ -1227,7 +1229,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
           </p>
         )
       )}
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={action.error} shown={known} onReload={onReload} />
         <div className="fields">
           <SelectField
@@ -1565,7 +1567,6 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
       {!ready && <p role="status">Loading…</p>}
       {ready && (
         <EditForm<Item & { [HOST_FIELD]: string }, Schemas["ItemPatch"]>
-          key={item.row_version}
           specs={specs}
           // 0.9.8: what it runs on as one field, an item or a group (P-250).
           record={{ ...item, [HOST_FIELD]: hostValue(item) }}

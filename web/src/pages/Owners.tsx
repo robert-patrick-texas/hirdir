@@ -273,7 +273,7 @@ export function OwnerDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<Owner, Schemas["OwnerPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={specs}
                 record={record}
                 save={(body) =>

@@ -658,7 +658,7 @@ export function CapacityLineDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<ReturnType<typeof lineForForm>, Schemas["CapacityLinePatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={specs}
                 record={lineForForm(record)}
                 save={(body) =>

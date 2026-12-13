@@ -5375,15 +5375,23 @@ renewals report and of circuit costs take the short form only, as before.
 
 0.9.23: the keyboard's focus is not lost to the page where Save, Apply or Resume takes
 its own button away (P-360). After Save in the form of a record it stays in the field
-that Enter was pressed in, or at the foot of the form where Save is, and the form stays
-where it stands in the window while the lists above it are read again. The fields stay
-open while a save is under way: what is typed then is kept, is not saved yet, and goes
-with the next save, also where the save is refused. A form that closes once it has
-saved, as one beneath a row does, has its fields disabled meanwhile. After Apply or
-Resume on the Import page it is on the heading of the job, and the window stays where it
-was. Where the apply or the file is refused it is on the button that was pressed, or in
-the field that was refused. Whoever has put it elsewhere meanwhile keeps it there, and a
-pointer gets no ring where none was.
+that Enter was pressed in, or at the foot of the form where Save is. What has it stays
+where it stands in the window while the lists above are read again, and whoever scrolls
+meanwhile is not brought back. After Apply or Resume on the Import page it is on the
+heading of the job, and the window stays where it was. Where the apply or the file is
+refused it is on the button that was pressed, or in the field that was refused. Whoever
+has put it elsewhere meanwhile keeps it there, and a pointer gets no ring where none
+was.
+
+0.9.23: the form of a record's details stays on the page through a save, and its fields
+stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
+and goes with the next save, also where the save is refused. Save, or Enter, pressed
+again meanwhile saves what the form holds then, once the first save is answered, and
+sends nothing where the first was refused. A save that takes longer than a moment says
+Saving… beside the buttons. A refusal is shown at the top of the form and under its field;
+it takes the keyboard only from somebody who has not gone on. Reload, after a save that
+was stale, drops what was typed and reads the record again. A form that closes once it
+has saved, as one beneath a row does, has its fields disabled meanwhile.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

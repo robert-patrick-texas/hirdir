@@ -207,7 +207,7 @@ export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactCha
     api.request("get", "/api/v1/contacts/{hid}", { path: { hid }, signal }),
   );
   const record = contact.data;
-  if (contact.error) return <Problem error={contact.error} />;
+  if (contact.error && !record) return <Problem error={contact.error} />;
   if (!record) {
     return (
       <p role="status" className="muted loading-late">
@@ -223,19 +223,22 @@ export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactCha
     );
   }
   return (
-    <EditForm<Contact, Schemas["ContactPatch"]>
-      key={`${record.hid} ${record.row_version}`}
-      specs={fields.map((field) => PERSON_SPECS[field])}
-      record={record}
-      save={(body) =>
-        api.request("patch", "/api/v1/contacts/{hid}", { path: { hid: record.hid }, body })
-      }
-      onSaved={() => {
-        contact.reload();
-        onSaved();
-      }}
-      onReload={contact.reload}
-      submitLabel={submitLabel}
-    />
+    <>
+      <Problem error={contact.error} />
+      <EditForm<Contact, Schemas["ContactPatch"]>
+        key={record.hid}
+        specs={fields.map((field) => PERSON_SPECS[field])}
+        record={record}
+        save={(body) =>
+          api.request("patch", "/api/v1/contacts/{hid}", { path: { hid: record.hid }, body })
+        }
+        onSaved={() => {
+          contact.reload();
+          onSaved();
+        }}
+        onReload={contact.reload}
+        submitLabel={submitLabel}
+      />
+    </>
   );
 }

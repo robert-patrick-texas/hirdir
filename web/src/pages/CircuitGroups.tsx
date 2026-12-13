@@ -292,7 +292,7 @@ export function CircuitGroupDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <EditForm<CircuitGroup, Schemas["CircuitGroupPatch"]>
-                key={`${record.hid} ${record.row_version}`}
+                key={record.hid}
                 specs={groupSpecs(lists.owners, lists.vendors, lists.tags, record)}
                 record={record}
                 save={(body) =>
