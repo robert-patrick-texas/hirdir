@@ -1047,6 +1047,10 @@ itself is done once.
   that has none, is done before anything is asked. The acceptance scenarios
   (`tests/acceptance/conftest.py`) and `make browser` do so; the package test has the
   two units. Each stops the second process with the server.
+- **A port of its own for each scenario.** The acceptance scenarios run several at once,
+  and two that drew one port would use one server. So `tests/acceptance/ports.py` claims
+  each port it gives with a UDP socket on the same number, until its worker ends. Two
+  runs at once on one host are kept apart in the same way.
 - **Only what a change can reach, while working.** `make test-changed` keeps a record,
   in `.testmondata`, of the lines of Python each test runs, and runs the tests whose
   lines have changed since. It does not see a change to a file that is not Python, such

@@ -1,6 +1,6 @@
 """What the acceptance scenarios share: a real server process on an empty database.
 
-The server is started on a free port, and the first Admin is made with `hirdir admin`,
+The server is started on a port of its own, and the first Admin is made with `hirdir admin`,
 exactly as on a new installation. Beside the server runs what the package starts beside
 it: the process of the background work, `hirdir admin work`, on the same state (P-267).
 One thing is not as there: the server starts with no ceiling on its load, as
@@ -8,8 +8,6 @@ One thing is not as there: the server starts with no ceiling on its load, as
 """
 
 import os
-import secrets
-import socket
 import subprocess
 import sys
 import time
@@ -20,6 +18,8 @@ from pathlib import Path
 
 import httpx2
 import pytest
+
+from tests.acceptance.ports import own_port
 
 HIRDIR = [sys.executable, "-m", "hirdir.cli.main"]
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,20 +63,6 @@ class Server:
         return httpx2.Client(base_url=self.url, headers={"Authorization": f"Bearer {token}"})
 
 
-def _free_port() -> int:
-    """Return a port that nothing listens on, below those the system gives out by itself
-    (from 32768): one of those may be a connection of another run before the server
-    starts on it."""
-    while True:
-        port = 20000 + secrets.randbelow(12000)
-        with socket.socket() as probe:
-            try:
-                probe.bind(("127.0.0.1", port))
-            except OSError:
-                continue
-        return port
-
-
 @pytest.fixture
 def server(tmp_path: Path) -> Iterator[Server]:
     """Start a server on an empty database and create its first Admin."""
@@ -90,7 +76,7 @@ def configured(tmp_path: Path) -> Server:
     tmp_path.mkdir(parents=True, exist_ok=True)
     config = tmp_path / "config.toml"
     if not config.is_file():
-        config.write_text(f'[server]\nlisten = "127.0.0.1:{_free_port()}"\nstate_dir = "."\n')
+        config.write_text(f'[server]\nlisten = "127.0.0.1:{own_port()}"\nstate_dir = "."\n')
     port = int(config.read_text().split('listen = "127.0.0.1:')[1].split('"')[0])
     env = {**os.environ, "HIRDIR_CONFIG": str(config)}
     return Server(url=f"http://127.0.0.1:{port}/api/v1", env=env)
