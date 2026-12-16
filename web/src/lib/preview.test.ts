@@ -20,6 +20,7 @@ import {
   kindPath,
   leftOutCount,
   leftOutQuery,
+  notedQuery,
   outcomeCount,
   outcomeLabel,
   outcomeOptions,
@@ -39,6 +40,7 @@ import {
   rowsToApply,
   statusLabel,
   stoppedText,
+  unmatchedMore,
   unmatchedText,
   valueText,
   waitsItsTurn,
@@ -520,6 +522,49 @@ describe("the jobs ahead of a preview (0.9.24, P-366)", () => {
     expect(jobSaid(job({ status: "queued", ahead: 2 }), "running")).toBe(
       "Waiting to be applied, in its turn.",
     );
+  });
+});
+
+describe("the unmatched rows with a note, further on in the file (0.9.24, P-364)", () => {
+  const first = (count: number, noted: number[] = []) =>
+    Array.from({ length: count }, (_, at) => ({
+      row: at + 1,
+      key: `sw-${at + 1}`,
+      note: noted.includes(at + 1) ? "the item sw is registered with the system" : null,
+    }));
+
+  it("reads the rows with a note that follow those the job names, where it names not all", () => {
+    expect(notedQuery(job({ unmatched: 5_000, unmatched_first: first(10) }))).toEqual({
+      outcome: "unmatched",
+      noted: true,
+      offset: 0,
+      limit: 10,
+    });
+    // Those among the first ten are listed already: the next are read after them.
+    expect(notedQuery(job({ unmatched: 5_000, unmatched_first: first(10, [2, 7]) }))).toEqual({
+      outcome: "unmatched",
+      noted: true,
+      offset: 2,
+      limit: 10,
+    });
+  });
+
+  it("reads nothing where the job names every unmatched row", () => {
+    expect(notedQuery(job({ unmatched: 10, unmatched_first: first(10, [3]) }))).toBeNull();
+    expect(notedQuery(job({ unmatched: 0 }))).toBeNull();
+  });
+
+  it("says how many rows are not listed, and how many of them have a note", () => {
+    expect(unmatchedMore(12, 5_000, 0)).toBe(
+      "and 4,988 more: choose Not found here under Rows to see every one",
+    );
+    expect(unmatchedMore(20, 5_000, 17)).toBe(
+      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one",
+    );
+    expect(unmatchedMore(11, 12, 1)).toBe(
+      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one",
+    );
+    expect(unmatchedMore(10, 10, 0)).toBe("");
   });
 });
 

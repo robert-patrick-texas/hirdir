@@ -34,6 +34,7 @@ import {
   leftOutQuery,
   NO_REASON,
   NOT_APPLIED_LEAD,
+  notedQuery,
   OLD_FAILURE,
   type Outcome,
   outcomeLabel,
@@ -54,6 +55,7 @@ import {
   STOPPED_LEAD,
   saysUnmatched,
   stoppedText,
+  unmatchedMore,
   unmatchedText,
   waitsItsTurn,
   workerNote,
@@ -156,31 +158,66 @@ export function ApplyCounts({ job }: { job: Job }) {
  * 0.9.20: what the rows that found no record named, the first ten of them (P-334): there
  * is no record to lead to, so each is the words of the file, with the number of its row.
  * The gap between what a tool sees and what is recorded, before the apply and after it.
+ * 0.9.24: then the next ten that have a note, further on in the file, so that the note
+ * that matters is shown wherever its row is (P-364).
  */
 export function Unmatched({ job }: { job: Job }) {
-  if (!hasPreview(job) || job.unmatched === 0) return null;
-  const more = job.unmatched - job.unmatched_first.length;
+  return hasPreview(job) && job.unmatched > 0 ? <UnmatchedRows job={job} /> : null;
+}
+
+function UnmatchedRows({ job }: { job: Job }) {
+  const query = notedQuery(job);
+  const noted = useLoad(`noted ${job.hid} ${query?.offset ?? "none"}`, (signal) =>
+    query
+      ? api.request("get", "/api/v1/imports/{hid}/rows", { path: { hid: job.hid }, query, signal })
+      : Promise.resolve(null),
+  );
+  const further = noted.data?.items ?? [];
+  const notedLeft = noted.data ? noted.data.total - (query?.offset ?? 0) - further.length : 0;
+  const more = unmatchedMore(job.unmatched_first.length + further.length, job.unmatched, notedLeft);
+  // Said once the rows with a note are read, or could not be: it counts them.
+  const moreLine = more && !noted.loading && <li className="muted">{more}</li>;
   return (
     <div className="unmatched-preview" data-testid="import-unmatched" data-count={job.unmatched}>
       <p>{unmatchedText(job)}</p>
       <ul>
         {job.unmatched_first.map((one) => (
-          <li key={one.row} data-row={one.row}>
-            {one.key && <strong>{one.key}</strong>}{" "}
-            <span className="muted">
-              {one.key ? "· " : ""}row {countText(one.row)}
-              {/* As that the tool's identifier is that of a stack, in a file of items. */}
-              {one.note && ` · ${one.note}`}
-            </span>
-          </li>
+          <UnmatchedRow key={one.row} row={one.row} name={one.key} note={one.note} />
         ))}
-        {more > 0 && (
-          <li className="muted">
-            and {countText(more)} more: choose Not found here under Rows to see every one
-          </li>
-        )}
+        {further.length === 0 && moreLine}
       </ul>
+      <Problem error={noted.error} />
+      {further.length > 0 && (
+        <>
+          <p>Further on, rows with a note:</p>
+          <ul data-testid="import-unmatched-noted">
+            {further.map((one) => (
+              <UnmatchedRow
+                key={one.row}
+                row={one.row}
+                name={one.key}
+                note={one.notes.join(" ") || null}
+              />
+            ))}
+            {moreLine}
+          </ul>
+        </>
+      )}
     </div>
+  );
+}
+
+/** One row that found no record: what it named, its number, and its note where it has one. */
+function UnmatchedRow({ row, name, note }: { row: number; name: string; note: string | null }) {
+  return (
+    <li data-row={row}>
+      {name && <strong>{name}</strong>}{" "}
+      <span className="muted">
+        {name ? "· " : ""}row {countText(row)}
+        {/* As that the tool's identifier is that of a stack, in a file of items. */}
+        {note && ` · ${note}`}
+      </span>
+    </li>
   );
 }
 

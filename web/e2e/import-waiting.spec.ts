@@ -1,24 +1,29 @@
 // The browser scenarios of the Import page in 0.9.24, on a slow server:
 //
-//   A preview in the background with nothing ahead of it says at once that it has begun,
-//   Previewing 0 of 120 rows, and never that it waits its turn. One with a job ahead of it
-//   says that it waits, until the background work takes it up (P-366).
+//   1. A preview in the background with nothing ahead of it says at once that it has
+//      begun, Previewing 0 of 120 rows, and never that it waits its turn. One with a job
+//      ahead of it says that it waits, until the background work takes it up (P-366).
+//   2. A tool's file whose rows find no record names the first ten of them, and then the
+//      rows further on that have a note, each with its note: the note that matters is
+//      shown wherever its row is in the file (P-364).
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's (`late`). How
 // many jobs are ahead of a preview is the server's to count, and the imports of other files
-// change it, as the moment the background work takes the preview up does. So the
+// change it, as the moment the background work takes the preview up does. So the first
 // scenario answers the page's reads of its job as the server answers them, but with the
 // count and the state it needs, as preview-background.spec.ts answers how far a preview
 // has got.
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
-// is in the name of every file it makes.
+// is in the name of every record and file it makes. The system of the second scenario is
+// registered, so it shows a box on every item and group: it is retired at its end.
 
-import type { Page, Route } from "@playwright/test";
+import type { APIRequestContext, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen, said } from "./heard";
 import { late } from "./keyboardSteps";
+import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -143,4 +148,80 @@ test("a preview with nothing ahead of it says at once that it has begun, and one
   as.delete(behind);
   await expect(job).toHaveAttribute("data-status", "previewed", { timeout: 120_000 });
   await expectClean(page, seen);
+});
+
+/** Retire the system of a scenario, so that its box shows on no page of another file. */
+async function retire(request: APIRequestContext, headers: Headers, hid: string): Promise<void> {
+  const found = await request.get(`./api/v1/external-systems/${hid}`, { headers });
+  const { row_version } = (await found.json()) as { row_version: number };
+  const retired = await request.post(`./api/v1/external-systems/${hid}/retire`, {
+    headers,
+    data: { row_version },
+  });
+  expect(retired.status(), await retired.text()).toBe(200);
+}
+
+test("a tool's file names its first unmatched rows, and then those further on that have a note (P-364)", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const headers = await session(request, account);
+  const known = `${suffix}-sw-1`;
+  const item = await make(request, headers, "/items", { hostname: known });
+  const systemName = `Example NMS ${suffix}`;
+  const system = await make(request, headers, "/external-systems", {
+    name: systemName,
+    kind: "monitoring",
+    integration: "registered",
+  });
+  try {
+    await make(request, headers, "/registrations", {
+      system_hid: system.hid,
+      item_hid: item.hid,
+      external_id: `n-${known}`,
+      status: "registered",
+    });
+    const seen = await watch(page.context());
+    await signIn(page, account);
+    await late(page);
+    // Seventeen groups the tool sees and hirdir does not hold. The fifteenth gives the
+    // identifier of an item: only it has a note.
+    const groups = Array.from({ length: 17 }, (_, at) => `${suffix}-stack-${at + 1}`);
+    const rows = [
+      "name,external_id,observed_status",
+      ...groups.map((name, at) => `${name},${at === 14 ? `n-${known}` : ""},online`),
+    ];
+    await page.goto("./import");
+    await page.getByLabel("File", { exact: true }).setInputFiles({
+      name: `device_groups-${suffix}.csv`,
+      mimeType: "text/csv",
+      buffer: Buffer.from(`${rows.join("\n")}\n`, "utf8"),
+    });
+    await expect(page.getByLabel("Records")).toHaveValue("device_groups");
+    await page.getByLabel("Mode").selectOption({ label: "Update only" });
+    await page.getByLabel("Read from").selectOption({ label: systemName });
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    const job = page.getByTestId("import-job");
+    await expect(job).toHaveAttribute("data-status", "previewed", { timeout: 30_000 });
+
+    const gap = job.getByTestId("import-unmatched");
+    await expect(gap.locator("p").first()).toHaveText(
+      "17 rows find no device group here. They are left out, and nothing is added:",
+    );
+    await expect(gap.locator("ul").first().locator("li[data-row]")).toHaveCount(10);
+    const noted = gap.getByTestId("import-unmatched-noted");
+    await expect(gap.locator("p").nth(1)).toHaveText("Further on, rows with a note:");
+    await expect(noted.locator("li[data-row]")).toHaveCount(1);
+    const fifteenth = noted.locator('li[data-row="15"]');
+    await expect(fifteenth).toContainText(`${groups[14]} · row 15 · `);
+    await expect(fifteenth).toContainText(`${known} is registered with the system under this`);
+    await expect(noted.locator("li").last()).toHaveText(
+      "and 6 more: choose Not found here under Rows to see every one",
+    );
+    await expectClean(page, seen);
+  } finally {
+    await retire(request, headers, system.hid);
+  }
 });

@@ -197,6 +197,32 @@ export function unmatchedText(job: Job): string {
     : `${rows} ${one ? "finds" : "find"} no ${what} here. ${one ? "It is" : "They are"} left out, and nothing is added:`;
 }
 
+/** How many of the unmatched rows that have a note a page reads after those a job names. */
+export const NOTED_PAGE = 10;
+
+/**
+ * The query of `GET /imports/{hid}/rows` for the unmatched rows that have a note and come
+ * after those the job names, `unmatched_first`, which are the first of the file and show
+ * their notes already: so the note of row 5,000 is shown too (P-364). Null where the job
+ * names every unmatched row.
+ */
+export function notedQuery(job: Pick<Job, "unmatched" | "unmatched_first">) {
+  if (job.unmatched <= job.unmatched_first.length) return null;
+  const told = job.unmatched_first.filter((one) => one.note).length;
+  return { outcome: "unmatched" as const, noted: true, offset: told, limit: NOTED_PAGE };
+}
+
+/**
+ * The last line under the unmatched rows, where not all are listed: how many are not, and
+ * how many of those have a note. Empty where every one is listed.
+ */
+export function unmatchedMore(listed: number, unmatched: number, notedLeft: number): string {
+  const more = unmatched - listed;
+  if (more <= 0) return "";
+  const noted = notedLeft > 0 ? `, ${countText(notedLeft)} of them with a note` : "";
+  return `and ${countText(more)} more${noted}: choose Not found here under Rows to see every one`;
+}
+
 /** What the rows of a tool's file are of, where they find none. */
 const SOUGHT: Readonly<Record<string, string>> = { items: "item", device_groups: "device group" };
 
