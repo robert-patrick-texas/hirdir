@@ -18,6 +18,12 @@
 //      that the server has no more, and a session that ended, are not tried again.
 //   5. The panel of a bulk edit says it as the Import page does.
 //
+// And of 0.9.24 (P-366):
+//
+//   6. A job opened while the server is away says so in its own part, once, and that the
+//      page goes on trying; it is read by itself once the server answers, and the past
+//      imports with it.
+//
 // The reads fail here by the page's requests being let go. The job is one of this file's
 // own, applied through the API; its reads are answered as being applied until the page has
 // been looked at, and the past imports hold it alone, so that no job of another file is
@@ -35,8 +41,8 @@ import { type Account, expectClean, mark, signIn, test, type Watch, watch } from
 const expect = expects.configure({ timeout: 20_000 });
 
 const suffix = mark("out-of-reach");
-const trying = (what: string) =>
-  `The ${what} could not be read. The server could not be reached. This page goes on trying, and shows it as last read.`;
+const trying = (what: string, shown = true) =>
+  `The ${what} could not be read. The server could not be reached. This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
 const BUSY = "The server is busy and did not answer this. Try again in 60 seconds.";
 
 type Headers = { Authorization: string };
@@ -354,6 +360,47 @@ test("another list asked for while the server is away is left to the job's part,
   await expect(page.getByTestId("trying")).toHaveCount(0);
   await expect(page.locator("main .alert-error")).toHaveCount(0);
   await expect(job).toHaveAttribute("data-status", "applying");
+  await cleanButForReach(page, seen);
+});
+
+test("0.9.24: a job opened while the server is away says so, once, and is read by itself once the server answers (P-366)", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(150_000);
+  const { hid, file } = await applied(request, await session(request, account), "opened");
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const reads = new Reads(page, (job) => job.file_name === file);
+  reads.job = "out of reach";
+  reads.list = "out of reach";
+  await reads.hold();
+  await page.goto(`./import/${hid}`);
+  const job = jobPart(page);
+  const past = pastImports(page);
+
+  // Said in the job's part, with nothing of the job to show, and heard once.
+  const words = job.getByTestId("trying");
+  await expect(words).toHaveText(trying("import", false));
+  await expect(job.getByTestId("trying-said")).toHaveText(trying("import", false));
+  const heard = await hear(page, "job");
+  await reads.more("job", 2);
+  await expect(words).toHaveText(trying("import", false));
+  await expect(page.getByTestId("trying")).toHaveCount(1);
+  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(past).toContainText("Loading…");
+  expect(await heard()).toEqual([]);
+
+  // The server answers: the past imports, which were tried again too, and then the job.
+  reads.list = "as it is";
+  await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applied");
+  reads.job = "as it is";
+  await expect(job).toHaveAttribute("data-status", "applied");
+  await expect(page.getByTestId("import-status")).toHaveText(/^Applied/);
+  await expect(page.getByTestId("trying")).toHaveCount(0);
+  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  expect(await heard()).toEqual([""]);
   await cleanButForReach(page, seen);
 });
 

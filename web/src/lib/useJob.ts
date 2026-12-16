@@ -7,7 +7,8 @@
 // same way while it is previewing (P-325). A page that is left and come back to reads
 // the job afresh, and follows it again if it is still under way. 0.9.23: a reading that
 // fails keeps the job as it was last read, and is tried again; a job that the server has
-// no more is let go (P-360).
+// no more is let go (P-360). 0.9.24: so is a job that could not be read at all, as one
+// opened while the server is away, until it is (P-366).
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ApiError, api } from "../api";
@@ -23,10 +24,11 @@ export interface FollowedJob {
   job: Job | undefined;
   error: ApiError | null;
   /**
-   * 0.9.23: its preview or its apply is under way: it is read again a moment after each
-   * answer, and after a reading that failed too (P-360).
+   * It is read again a moment after each answer, and after a reading that failed too:
+   * its preview or its apply is under way (0.9.23, P-360), or it has not been read yet
+   * and the server has not said that it has it no more (0.9.24, P-366).
    */
-  underWay: boolean;
+  follows: boolean;
   /** 0.9.23: how many answers have come, good or bad. */
   answers: number;
   loading: boolean;
@@ -108,17 +110,18 @@ export function useJob(
   }, [hid, turn]);
 
   const job = state.hid === hid ? state.job : first;
-  const working = job !== undefined && isUnderWay(job);
+  const error = state.hid === hid ? state.error : null;
+  const follows = job === undefined ? error !== null && error.status !== 404 : isUnderWay(job);
 
-  // While the preview or the apply is under way, the job is read again a moment after
-  // each answer, and after a read that failed too: the server may have been busy then.
-  // Each answer is a new state, which times the next read from itself. 0.9.10: a server
-  // past its ceiling says how long to leave it alone, and is left alone that long (P-265).
+  // While it is followed, the job is read again a moment after each answer, and after a
+  // read that failed too: the server may have been busy or away then. Each answer is a
+  // new state, which times the next read from itself. 0.9.10: an answer that says how
+  // long to leave the server alone is waited for that long (P-265).
   useEffect(() => {
-    if (!working || state.loading) return;
+    if (!follows || state.loading) return;
     const timer = setTimeout(() => setTurn((count) => count + 1), waitAsTold(POLL_MS, state.error));
     return () => clearTimeout(timer);
-  }, [working, state]);
+  }, [follows, state]);
 
   // A preview or an apply that was under way and is no longer has ended, whichever way.
   useEffect(() => {
@@ -138,8 +141,8 @@ export function useJob(
   }, []);
   return {
     job,
-    error: state.hid === hid ? state.error : null,
-    underWay: working,
+    error,
+    follows,
     answers: state.answers,
     loading: state.hid === hid ? state.loading : first === undefined,
     reload,
