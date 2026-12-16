@@ -127,7 +127,7 @@ def deciding_column(day: str, model: Any = Circuit) -> ColumnElement[Any]:
 COSTED = ("active", "draft")
 
 
-def costed_dates(circuit: Any) -> tuple[date | None, date | None] | None:
+def costed_dates(circuit: Circuit) -> tuple[date | None, date | None] | None:
     """Return the activation and the disconnection between which a circuit is costed, a
     blank being open, or nothing where it is costed on no day (P-145, P-320, P-362).
 
@@ -142,7 +142,7 @@ def costed_dates(circuit: Any) -> tuple[date | None, date | None] | None:
     return None
 
 
-def costed_on(circuit: Any, day: date) -> bool:
+def costed_on(circuit: Circuit, day: date) -> bool:
     """Say whether a circuit's lines count on a day: it is in service, or a draft
     within its dates, at what it will cost (P-362)."""
     found = costed_dates(circuit)
@@ -152,7 +152,7 @@ def costed_on(circuit: Any, day: date) -> bool:
     return (activated is None or activated <= day) and (disconnected is None or day <= disconnected)
 
 
-def in_service_on(circuit: Any, day: date) -> bool:
+def in_service_on(circuit: Circuit, day: date) -> bool:
     """Say whether a circuit is in service on a day: costed, and not a draft, which is not
     yet in service (P-145, P-362)."""
     return circuit.record_status != "draft" and costed_on(circuit, day)

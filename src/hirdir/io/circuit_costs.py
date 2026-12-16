@@ -80,7 +80,7 @@ def billed(
     return total
 
 
-def service_in(circuit: Circuit, first: date, last: date) -> tuple[date, date] | None:
+def costed_in(circuit: Circuit, first: date, last: date) -> tuple[date, date] | None:
     """Return the days from `first` to `last` on which a circuit is costed, as one range,
     or nothing (P-145, P-320). A draft is held only where drafts are asked for, and is
     costed at what it will cost (P-362)."""
@@ -163,9 +163,9 @@ def _condition(by: str, key: str | None, label: str | None) -> dict[str, Any]:
 
 def _window_of(side: str, first: date, last: date) -> dict[str, Any]:
     """Return the condition of the circuit list that keeps the circuits counted by one
-    side's dates that are in service on some day from `first` to `last`, as
-    `service_in` has it: activated by the last day, not disconnected before the first,
-    and, retired, with a disconnection. The Z side's are those in force (P-320)."""
+    side's dates that are costed on some day from `first` to `last`, as `costed_in` has
+    it: activated by the last day, not disconnected before the first, and, retired, with
+    a disconnection. The Z side's are those in force (P-320)."""
     activated, disconnected = (
         ("a_activated_on", "a_disconnected_on")
         if side == "a"
@@ -197,8 +197,8 @@ def _window_of(side: str, first: date, last: date) -> dict[str, Any]:
 
 
 def _window(first: date, last: date) -> dict[str, Any]:
-    """Return the condition of the circuit list that keeps the circuits in service on
-    some day from `first` to `last`, each by the dates of the side `cost_side` names."""
+    """Return the condition of the circuit list that keeps the circuits costed on some
+    day from `first` to `last`, each by the dates of the side `cost_side` names."""
     return {"or": [_window_of(side, first, last) for side in rules.SIDES]}
 
 
@@ -264,7 +264,7 @@ def circuit_costs(
     totals = _Tally()
     tallies: dict[str | None, _Tally] = defaultdict(_Tally)
     for circuit in held:
-        served = service_in(circuit, first, last)
+        served = costed_in(circuit, first, last)
         if served is None:
             continue
         on_day = rules.costed_on(circuit, as_of)
@@ -298,7 +298,7 @@ def circuit_costs(
             tallies[key].monthly += whole.monthly
 
     labels = _labels(db, atlas, by, [key for key in tallies if key is not None])
-    # The filters list the circuits in service on some day of the year (P-151).
+    # The filters list the circuits costed on some day of the year (P-151).
     in_year = filters.both(asked, _window(first, last))
     rows = [
         _row(by, key, labels.get(key) if key is not None else None, tally, in_year)

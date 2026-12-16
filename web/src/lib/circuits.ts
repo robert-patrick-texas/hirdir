@@ -564,13 +564,14 @@ export function notInServiceText(
   const It = side === "z" ? "Its Z side" : "It";
   if (circuit.record_status === "draft") {
     const draft = "A draft is not yet in service.";
+    const kept = "Its lines keep their amounts.";
     if (costedBy(circuit, side, day)) {
       return `${draft} Its monthly and annual cost show what it will cost.`;
     }
-    const zero = activated && activated > day ? `until ${it} is activated on ${activated}` : "";
-    return zero
-      ? `${draft} It costs 0.00 ${zero}. Its lines keep their amounts.`
-      : `${draft} ${It} was disconnected on ${disconnected}, so it costs 0.00. Its lines keep their amounts.`;
+    if (activated && activated > day) {
+      return `${draft} It costs 0.00 until ${it} is activated on ${activated}. ${kept}`;
+    }
+    return `${draft} ${It} was disconnected on ${disconnected}, so it costs 0.00. ${kept}`;
   }
   if (activated && activated > day) {
     return `It is not in service until ${it} is activated on ${activated}. ${then}`;
