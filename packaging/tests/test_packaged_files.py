@@ -1518,8 +1518,8 @@ def test_what_git_ignores_is_never_packed() -> None:
     build = (PACKAGING / "build-deb.sh").read_text(encoding="utf-8")
     assert 'git ls-files -z --cached --others --exclude-standard -- "${paths[@]}" |\n' in build
     assert '} | tar --create --file="$stage/source.tar" --null --files-from=-\n' in build
-    # That of what git ignores only the web UI is packed, and the pages are built anew,
-    # test_packaging_scripts.py proves by running the script.
+    # test_packaging_scripts.py runs the script. It proves that the web UI is the one
+    # thing git ignores that is packed, and that the pages are built anew.
     # The wheel is hatchling's, which leaves out what .gitignore names: the file goes
     # into the container with the source.
     assert "paths=(.python-version .gitignore pyproject.toml " in build
