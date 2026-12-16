@@ -598,14 +598,24 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
     make: Maker, files: Files, kind: str, from_system: bool
 ) -> None:
     """By its HID alone a row changed a retired record, which the same row with its
-    identifier beside the HID was refused (P-363). Every such row is refused, and says
-    what P-358's note says: the record is brought back first."""
+    identifier beside the HID was refused (P-363), and so did a row that found it by an
+    asset tag or a name. Every such row is refused, and says what P-358's note says: the
+    record is brought back first."""
     route, what = KINDS[kind][0], KINDS[kind][2]
     gone = _known(make, _system(make), kind, "site2-sw-01", "node-1")
+    path = f"{route}/{gone['hid']}"
+    # What else it is known by: an item by its asset tag, a group by its name.
+    key, value = ("asset_tag", "AT-0001") if kind == "items" else ("name", "site2-sw-01")
+    if kind == "items":
+        make.patch(path, {"row_version": make.get(path)["row_version"], key: value})
     _retire(make, kind, gone)
-    before = make.get(f"{route}/{gone['hid']}")
+    before = make.get(path)
     said = f"the {what} site2-sw-01 is retired: bring it back first"
-    given = [("hid,observed_status", f"{gone['hid']},online", "hid")]
+    given = [
+        ("hid,observed_status", f"{gone['hid']},online", "hid"),
+        # Found with no HID, the row as a whole is refused.
+        (f"{key},observed_status", f"{value},online", ""),
+    ]
     if from_system:
         given += [
             ("hid,external_id,observed_status", f"{gone['hid']},node-1,online", "hid"),
@@ -619,7 +629,7 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
         [one] = preview["rows"]
         assert (one["outcome"], one["reasons"]) == ("rejected", [{"field": field, "message": said}])
 
-    assert make.get(f"{route}/{gone['hid']}") == before
+    assert make.get(path) == before
     # A plain file that makes records changes it by its HID, as before (P-311).
     if not from_system:
         assert outcomes(files.preview(kind, lines(*given[0][:2]), mode="upsert")) == ["update"]

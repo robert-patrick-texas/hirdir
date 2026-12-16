@@ -1537,8 +1537,8 @@ applied. A row of device groups whose identifier is an item's is held to the sam
 identifier that is live on an item and on a group is an error in every mode. A row in the
 mode `update` whose HID names no record is of none, whatever has its identifier: it is
 `unmatched`, and a note names what is registered under the identifier now, with the HID to
-give the system (P-358). A row in the mode `update` that finds a retired item or group, by
-its HID or by its identifier, is an error that says it is brought back first: a file
+give the system (P-358). A row in the mode `update` that finds a retired item or group,
+whatever it names it by, is an error that says it is brought back first: a file
 that changes only what is there changes no retired record (P-363). Every other row that is matched or registered so says that the
 system reports the item now: its registration is `registered`, with `confirmed_at`
 the moment the import was applied, and `external_id` as given. The audit trail holds
