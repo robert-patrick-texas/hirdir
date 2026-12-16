@@ -166,11 +166,15 @@ def test_no_route_sets_a_cookie_whatever_the_method_or_the_outcome(
     "pattern",
     ["(?:a{1000}){1000}", "(?:a{2500}){2500}", "[a-z]{2000000}", "a{4294967294}", "((a{9}){9}){9}"],
 )
-def test_pattern_that_is_costly_to_compile_is_refused_at_once(make: Maker, pattern: str) -> None:
-    dialect.compile_pattern.cache_clear()
-    started = time.perf_counter()
+def test_pattern_that_is_costly_to_compile_is_refused_before_it_is_compiled(
+    make: Maker, pattern: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The rule, not the clock: a busy host is slow, and a compile of these is never quick.
+    def compile_(*args: object, **named: object) -> None:
+        raise AssertionError(f"{pattern} was compiled")
+
+    monkeypatch.setattr(dialect.regex, "compile", compile_)
     problem = make.get("/items", 422, filter=f"name:regex:{pattern}")
-    assert time.perf_counter() - started < 0.5
     assert "counted repeats" in errors(problem)["filter"]
 
 

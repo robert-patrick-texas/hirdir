@@ -4,13 +4,16 @@ an import: scripts/seed_fixture.py, scripts/time_filters.py and scripts/time_imp
 import importlib.util
 import json
 import re
+import socket
 import sys
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
 
+import httpx2
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -386,3 +389,15 @@ def test_an_import_is_timed_on_a_copy_and_the_fixture_is_left_as_it_was(
     with make_sessions(engine)() as db:
         assert db.scalar(select(func.count()).select_from(Item)) == facts["counts"]["items"]
     engine.dispose()
+
+
+def test_the_server_of_the_timing_holds_its_port_from_the_start() -> None:
+    """From before the server starts on it: nothing else can take it meanwhile."""
+    served = time_import.Served(FastAPI())
+    with socket.socket() as other, pytest.raises(OSError, match="in use"):
+        other.bind(("127.0.0.1", served.port))
+    # The server answers on that port, and lets it go when it stops.
+    with served as base:
+        assert httpx2.get(f"{base}/openapi.json").status_code == 200
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", served.port))

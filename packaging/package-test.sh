@@ -422,6 +422,7 @@ port=""
 prefix=""
 token=""
 code=""
+answered=""
 web_ui=no
 
 browser=hirdir-package-test-browser-$run_id
@@ -469,6 +470,10 @@ contains() { case $1 in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 
 # Run a command in the container, as root.
 inside() { docker exec --env DEBIAN_FRONTEND=noninteractive "$container" "$@"; }
+
+# fed_inside COMMAND...: the same, with the input of this script given to the command:
+# a script for bash -s, or an access code, which a command line would show to others.
+fed_inside() { docker exec --interactive --env DEBIAN_FRONTEND=noninteractive "$container" "$@"; }
 
 # request METHOD PATH [curl options]: one request from the host through nginx. It sets
 # $status, leaves the body in $work/body, and keeps the headers of every response of
@@ -808,10 +813,11 @@ has_worker() { inside test -e /usr/lib/systemd/system/hirdir-worker.service; }
 # stale are worked out only once the change is as old as the setting says, so whoever
 # needs them worked out asks, with wait_ahead, and does not take it from this.
 worker_under_way() {
-    inside bash -c 'id=$(systemctl show --property InvocationID --value hirdir-worker.service) &&
-        [ -n "$id" ] &&
-        journalctl --quiet --no-pager --output cat _SYSTEMD_INVOCATION_ID="$id" | grep -q "is under way\$"' \
-        >/dev/null 2>&1
+    fed_inside bash -s >/dev/null 2>&1 <<'SH'
+id=$(systemctl show --property InvocationID --value hirdir-worker.service) &&
+    [ -n "$id" ] &&
+    journalctl --quiet --no-pager --output cat _SYSTEMD_INVOCATION_ID="$id" | grep -q 'is under way$'
+SH
 }
 
 # wait_worker: where the installation has the second process, wait until it is under
@@ -863,7 +869,7 @@ print(listening)' "$1" 2>&1
 # unit that runs. Prints "nothing", or what is left. For a purge, and for going back to
 # a release that has no such unit.
 worker_left() {
-    inside bash -c '
+    fed_inside bash -s 2>&1 <<'SH'
 left=""
 pgrep -f "[h]irdir admin work" >/dev/null && left="$left a process"
 [ -e /usr/lib/systemd/system/hirdir-worker.service ] && left="$left the unit file"
@@ -871,7 +877,8 @@ pgrep -f "[h]irdir admin work" >/dev/null && left="$left a process"
 [ -e /etc/systemd/system/hirdir.service.wants ] && left="$left hirdir.service.wants"
 [ -n "$(find /var/lib/systemd/deb-systemd-helper-enabled /var/lib/systemd/deb-systemd-helper-masked -name "hirdir-worker*" 2>/dev/null)" ] && left="$left what the helper of the package remembers of it"
 [ "$(systemctl is-active hirdir-worker.service 2>/dev/null)" = active ] && left="$left an active unit"
-echo "${left:-nothing}"' 2>&1
+echo "${left:-nothing}"
+SH
 }
 
 # ---- the long reports, worked out ahead ---------------------------------------------------
@@ -3917,7 +3924,7 @@ previous_release() {
     witness_kept
     # A previous release whose snippet sets no limit leaves nginx at its own, a megabyte.
     # The same file is sent again after the upgrade, when nginx must let it through.
-    if ! shipped_snippet "$previous" | grep -q client_max_body_size; then
+    if ! grep -q client_max_body_size < <(shipped_snippet "$previous"); then
         large_file "$work/large-upgraded.csv" "Upgrade Witness Networks" UW-48P
         send "/imports/preview?entity=items&file_name=large-upgraded.csv" "$work/large-upgraded.csv"
         expect "pkg behind the nginx snippet of $previous_version a file of $(megabytes "$work/large-upgraded.csv") is refused by nginx, with its 413 page" \
@@ -4980,7 +4987,7 @@ files() {
     # hirdir admin load-examples loads the examples into the empty inventory that the
     # reset left, from the copy inside the application, which a host whose dpkg leaves
     # out /usr/share/doc has too, and a reset takes them again (P-166).
-    local example_files loaded_files name left_out=""
+    local example_files loaded_files name left_out="" differing
     example_files=$(inside bash -c 'ls /usr/share/doc/hirdir/examples/*.csv | wc -l')
     loaded_files=$example_files
     # From 0.9.18 it leaves out the lists that a reset keeps (P-321).
@@ -4995,8 +5002,13 @@ files() {
     expect "pkg hirdir admin load-examples loads each of the $loaded_files files of the examples${left_out:+ but${left_out}, the lists that every inventory has and a reset keeps}, from inside the application, into the inventory that the reset emptied" \
         "$code $(grep -c '^loading the examples from /opt/hirdir/.*/hirdir/examples:$' "$work/load-examples.out") $(grep -cE '^ +[0-9,]+  [a-z-]+[.]csv$' "$work/load-examples.out") $(grep -cE "^ +[0-9,]+  (${held_lists[*]// /|})[.]csv$" "$work/load-examples.out") $(grep -c '^loaded [0-9,]* records of the examples$' "$work/load-examples.out")" \
         "0 1 $loaded_files 0 1"
-    expect "pkg the examples inside the application are those in /usr/share/doc/hirdir/examples" \
-        "$(inside bash -c 'cd /usr/share/doc/hirdir/examples && for f in *.csv; do cmp -s "$f" /opt/hirdir/venv/lib/python*/site-packages/hirdir/examples/"$f" || echo "$f"; done; echo same')" same
+    differing=$(fed_inside bash -s <<'SH'
+cd /usr/share/doc/hirdir/examples &&
+    for f in *.csv; do cmp -s "$f" /opt/hirdir/venv/lib/python*/site-packages/hirdir/examples/"$f" || echo "$f"; done
+echo same
+SH
+)
+    expect "pkg the examples inside the application are those in /usr/share/doc/hirdir/examples" "$differing" same
     code=0
     inside hirdir admin load-examples >"$work/load-examples.out" 2>&1 || code=$?
     expect "pkg a second hirdir admin load-examples refuses, since the inventory holds the examples, and changes nothing" \
@@ -5371,8 +5383,9 @@ own_and_retired() {
         "$made $code $(head -n 1 "$work/cli.whoami") | $(matches '^operator +PKO3  #1f6feb$' "$work/cli.whoami")" \
         '0 1 1 1 0 True 0 [null, ["PKO3"]] 0 pkg-own  role: viewer  groups: - | 1'
     code=0
-    inside env XDG_CONFIG_HOME=/tmp/pkg-own HIRDIR_URL=http://127.0.0.1:8715 HIRDIR_TOKEN="$mine" \
-        bash -c 'printf "%s\n" "$1" "$2" "$2" | hirdir profile access-code' _ "$own_new" "$own_cli" >"$work/cli.code" 2>"$work/cli.err" || code=$?
+    printf '%s\n' "$own_new" "$own_cli" "$own_cli" |
+        fed_inside env XDG_CONFIG_HOME=/tmp/pkg-own HIRDIR_URL=http://127.0.0.1:8715 HIRDIR_TOKEN="$mine" \
+            hirdir profile access-code >"$work/cli.code" 2>"$work/cli.err" || code=$?
     made="$code $(matches 'the access code of pkg-own is changed; every other session has ended, and this one goes on until ' "$work/cli.code") $(matches 'the token given by --token or HIRDIR_TOKEN has ended: use the one kept' "$work/cli.err")"
     api GET /auth/me
     made="$made $status"
@@ -5474,7 +5487,8 @@ own_and_retired() {
     api GET /auth/me
     made="$made $(json '[d["role"], d["groups"]]')"
     code=0
-    inside env XDG_CONFIG_HOME=/tmp/pkg-leaver bash -c 'printf "%s\n" "$1" | hirdir sign-in --url http://127.0.0.1:8715 --username pkg-leaver' _ "$back" >"$work/cli.sign-in" 2>"$work/cli.err" || code=$?
+    printf '%s\n' "$back" | fed_inside env XDG_CONFIG_HOME=/tmp/pkg-leaver \
+        hirdir sign-in --url http://127.0.0.1:8715 --username pkg-leaver >"$work/cli.sign-in" 2>"$work/cli.err" || code=$?
     made="$made $code $(matches 'signed in as pkg-leaver \(viewer\) until ' "$work/cli.sign-in")"
     inside rm -rf /tmp/pkg-leaver
     token=$admin_token
@@ -5633,7 +5647,8 @@ roles_and_codes() {
     sign_in pkg-stores "$stores_code"
     made="$status $(json '[d["title"], d["detail"], d["help"], "token" in d]')"
     code=0
-    inside env XDG_CONFIG_HOME=/tmp/pkg-stores bash -c 'printf "%s\n" "$1" | hirdir sign-in --url http://127.0.0.1:8715 --username pkg-stores' _ "$stores_code" >"$work/cli.sign-in" 2>"$work/cli.err" || code=$?
+    printf '%s\n' "$stores_code" | fed_inside env XDG_CONFIG_HOME=/tmp/pkg-stores \
+        hirdir sign-in --url http://127.0.0.1:8715 --username pkg-stores >"$work/cli.sign-in" 2>"$work/cli.err" || code=$?
     made="$made | $code $(matches '^hirdir: this account holds no role, and so cannot sign in: an Admin gives it one$' "$work/cli.err") $(matches '^whom to ask: Example Service Desk, service.desk@example.net, \+1 555 0190, https://help.example.net/desk$' "$work/cli.err") $(matches 'signed in' "$work/cli.sign-in") $( (inside find /tmp/pkg-stores -type f 2>/dev/null || true) | wc -l)"
     inside rm -rf /tmp/pkg-stores
     token=$admin_token
@@ -5769,8 +5784,9 @@ roles_and_codes() {
     # alone and prints the code it set once.
     sign_in pkg-coder "$typed"
     code=0
-    inside env XDG_CONFIG_HOME=/tmp/pkg-coder HIRDIR_URL=http://127.0.0.1:8715 HIRDIR_TOKEN="$token" \
-        bash -c 'printf "%s\n" "$1" | hirdir profile access-code --generate' _ "$typed" >"$work/cli.code" 2>"$work/cli.err" || code=$?
+    printf '%s\n' "$typed" |
+        fed_inside env XDG_CONFIG_HOME=/tmp/pkg-coder HIRDIR_URL=http://127.0.0.1:8715 HIRDIR_TOKEN="$token" \
+            hirdir profile access-code --generate >"$work/cli.code" 2>"$work/cli.err" || code=$?
     again=$(sed -n 's/^new access code, shown this once: //p' "$work/cli.code")
     made="$code $(matches 'the access code of pkg-coder is changed; every other session has ended, and this one goes on until ' "$work/cli.code") ${#again}"
     inside rm -rf /tmp/pkg-coder
@@ -6366,6 +6382,25 @@ cli_run() {
     cli "$@" >"$out" 2>"$work/cli.err" || code=$?
 }
 
+# one_day PATH COMMAND...: run COMMAND, which reads what GET PATH answers in another way,
+# such as by the command line, between two reads of GET PATH, and set $answered to the
+# JSON of the second. A report counts by the day of the application, so a midnight
+# between the reads would make them differ: where the two answers differ, all three are
+# read again, which a second midnight is a day away from. The last answer is left in
+# $work/body.
+one_day() {
+    local path=$1 before
+    shift
+    for _ in 1 2; do
+        api GET "$path"
+        before=$(json 'd')
+        "$@"
+        api GET "$path"
+        answered=$(json 'd')
+        if [ "$answered" = "$before" ]; then return 0; fi
+    done
+}
+
 client_commands() {
     section "the client commands of the package: hirdir import, export, items, groups, report, geography, locations, regions, sites, operators, agreements, contracts, purchases, systems, registrations, capacity and vendors"
     local filter=$1 code=0 hid serial
@@ -6466,12 +6501,10 @@ client_commands() {
     cp "$work/cli-summary.json" "$work/body"
     expect "pkg hirdir report summary --by health, as json, has the rows that GET /reports/summary has by health" \
         "$code $(json '[[r["key"], r["component_count"]] for r in d["rows"]]')" "0 $wanted"
-    api GET '/reports/management?by=owner'
-    wanted=$(json 'd')
-    cli_run "$work/cli-management.json" report management --by owner --format json
+    one_day '/reports/management?by=owner' cli_run "$work/cli-management.json" report management --by owner --format json
     cp "$work/cli-management.json" "$work/body"
     expect "pkg hirdir report management --by owner, as json, is what GET /reports/management gives: the value and the cost of each owner's items" \
-        "$code $(json 'd')" "0 $wanted"
+        "$code $(json 'd')" "0 $answered"
     cli_run "$work/cli.management" report management --by owner
     expect "pkg and on a terminal it is a table with a line for each owner and one for all: the counts and the money, and no health" \
         "$code $(head -n 1 "$work/cli.management" | xargs) $(grep -c '^(all) ' "$work/cli.management")" \
@@ -7527,12 +7560,10 @@ client_places() {
     cli_run "$work/cli.move" sites move 'Americas > East > Site-9' 'Americas > Central'
     expect "pkg a site that there is not exits with 4, and nothing is moved" "$code" 4
 
-    api GET /reports/management
-    wanted=$(json 'd')
-    cli_run "$work/cli-management.json" report management --format json
+    one_day /reports/management cli_run "$work/cli-management.json" report management --format json
     cp "$work/cli-management.json" "$work/body"
     expect "pkg hirdir report management with no --by, as json, is what GET /reports/management gives, which is by site" \
-        "$code $(json_field by) $(json 'd')" "0 site $wanted"
+        "$code $(json_field by) $(json 'd')" "0 site $answered"
     cli_run "$work/cli.management" report management
     expect "pkg and on a terminal it is a table with a line for the one site that has items, by its path, one for the items that are nowhere, and one for all" \
         "$code $(head -n 1 "$work/cli.management" | xargs) $(grep -c '^Americas > Central > Site-2 ' "$work/cli.management") $(grep -c '^(none) ' "$work/cli.management") $(grep -c '^(all) ' "$work/cli.management")" \
@@ -7566,12 +7597,10 @@ client_places() {
     cli_run "$work/cli.release" operators release NO-SUCH-LABEL
     expect "pkg hirdir operators release retires a label, which then stands for nothing; a label that there is not exits with 4" \
         "$wanted $code" "0 retired 4"
-    api GET '/reports/summary?by=site&operators=true'
-    wanted=$(json 'd')
-    cli_run "$work/cli-summary.json" report summary --by site --operators --format json
+    one_day '/reports/summary?by=site&operators=true' cli_run "$work/cli-summary.json" report summary --by site --operators --format json
     cp "$work/cli-summary.json" "$work/body"
     expect "pkg hirdir report summary --by site --operators, as json, is what GET /reports/summary gives with operators=true: each site with the operators in force among its items" \
-        "$code $(json 'd')" "0 $wanted"
+        "$code $(json 'd')" "0 $answered"
     cli_run "$work/cli.summary" report summary --by site --operators
     expect "pkg and on a terminal the table has a column of them at its end, each label with the support weight it carries, the most first" \
         "$code $(head -n 1 "$work/cli.summary" | awk '{print $NF}') $(grep -c '^Americas > Central > Site-2 .* TL [0-9.]*, PR ' "$work/cli.summary")" \
@@ -7784,14 +7813,13 @@ client_cover() {
     expect "pkg hirdir report replacements lists the one replacement of the examples, the switch that left and the one that took its place, with the count of each reason beneath, $received of them a refresh, as GET /reports/replacements counts; with --filter, as csv, it is those rows, the examples' CHG0031877 among them" \
         "$made | $code $(table '[head, sorted(r["reference"] for r in rows)]' "$work/cli-replacements.csv") $(contains "$wanted" '"CHG0031877"' && echo listed)" \
         "0 1 1 | 0 [[\"replaced_on\", \"old_item\", \"new_item\", \"reason\", \"reference\"], $wanted] listed"
-    api GET /reports/capacity
-    wanted=$(json 'd')
-    said=$(json '" ".join(d[v][k] for k in ("supply", "balance") for v in ("active", "with_drafts"))')
-    received=$(json 'len(d["active"]["by_category"])')
-    cli_run "$work/cli-capacity.json" report capacity --format json
+    one_day /reports/capacity cli_run "$work/cli-capacity.json" report capacity --format json
+    wanted=$answered
     cp "$work/cli-capacity.json" "$work/body"
     made="$code $(json 'd')"
-    cli_run "$work/cli.capacity" report capacity
+    one_day /reports/capacity cli_run "$work/cli.capacity" report capacity
+    said=$(json '" ".join(d[v][k] for k in ("supply", "balance") for v in ("active", "with_drafts"))')
+    received=$(json 'len(d["active"]["by_category"])')
     expect "S39 hirdir report capacity, as json, is what GET /reports/capacity answers; on a terminal it is a table of the measures, without the drafts and with them, the supply and the balance of the examples among them, and a line for the supply of each of the $received categories that supply" \
         "$made | $code $(head -n 1 "$work/cli.capacity" | xargs) | $(awk '$1 == "supply" || $1 == "balance" {print $2, $3}' "$work/cli.capacity" | xargs) | $(grep -c '^supply: ' "$work/cli.capacity")" \
         "0 $wanted | 0 MEASURE ACTIVE WITH_DRAFTS | $said | $received"
@@ -9275,7 +9303,7 @@ reinstall() {
     # hirdir-setup --upgrade is how an operator installs a newer package: it checks the
     # file and hands over to apt with no question left to answer. Given the package
     # that is installed, it installs it again.
-    local code=0
+    local code=0 when
     inside hirdir-setup --upgrade /srv/debs/hirdir-new.deb --yes >"$work/setup-upgrade.log" 2>&1 </dev/null || code=$?
     expect "pkg hirdir-setup --upgrade PACKAGE.deb, with nobody to answer, installs the package through apt" \
         "$code $(grep -c "^hirdir $version -> $version\$" "$work/setup-upgrade.log") $(grep -c '^hirdir: the database as it was before this upgrade is kept at' "$work/setup-upgrade.log")" \
@@ -9292,10 +9320,13 @@ reinstall() {
         "$(inside systemctl is-enabled hirdir-upgrade.timer 2>&1) $(inside systemctl is-active hirdir-upgrade.timer 2>&1)" \
         "disabled inactive"
     inside systemctl enable --now hirdir-upgrade.timer >/dev/null 2>&1 || true
-    expect "pkg turned on, it waits for a time between 21:00 and 03:00 in the host's local time" \
-        "$(inside bash -c 'next=$(systemctl show hirdir-upgrade.timer --property=NextElapseUSecRealtime --value)
-            hour=$(date --date="$next" +%-H); if [ "$hour" -ge 21 ] || [ "$hour" -lt 3 ]; then echo late at night; else echo "at $next"; fi' 2>&1)" \
-        "late at night"
+    when=$(fed_inside bash -s 2>&1 <<'SH'
+next=$(systemctl show hirdir-upgrade.timer --property=NextElapseUSecRealtime --value)
+hour=$(date --date="$next" +%-H)
+if [ "$hour" -ge 21 ] || [ "$hour" -lt 3 ]; then echo late at night; else echo "at $next"; fi
+SH
+)
+    expect "pkg turned on, it waits for a time between 21:00 and 03:00 in the host's local time" "$when" "late at night"
     expect "pkg and what it will run is hirdir-setup --upgrade --yes" \
         "$(inside systemctl show hirdir-upgrade.service --property=ExecStart --value 2>&1 | grep -c 'argv\[\]=/usr/sbin/hirdir-setup --upgrade --yes ')" 1
     inside systemctl disable --now hirdir-upgrade.timer >/dev/null 2>&1 || true
@@ -9438,7 +9469,7 @@ second_process() {
     code=0
     inside bash -c 'echo no | hirdir admin reset' >"$work/worker-alone.out" 2>&1 || code=$?
     expect "pkg with the process of the background work alone running, hirdir admin reset refuses, names it and not the server, and says that systemctl stop hirdir stops both" \
-        "$(units_are) $code $(grep -c 'the service is running, the process of the background work (hirdir-worker.service): stop it first, with `sudo systemctl stop hirdir`, which stops the server and the process of the background work' "$work/worker-alone.out") $(grep -c 'the server on' "$work/worker-alone.out")" \
+        "$(units_are) $code $(grep -c "the service is running, the process of the background work (hirdir-worker.service): stop it first, with \`sudo systemctl stop hirdir\`, which stops the server and the process of the background work" "$work/worker-alone.out") $(grep -c 'the server on' "$work/worker-alone.out")" \
         "inactive active 1 1 0"
     check "pkg systemctl stop hirdir-worker" inside systemctl stop hirdir-worker.service
     code=0
@@ -9659,18 +9690,20 @@ sys.exit(0 if "e2e" in json.load(open("web/package.json", encoding="utf-8")).get
 # A browser for the scenarios. It runs in Playwright's own container image, at the
 # version of the Playwright package in web/, so the test does not depend on which
 # libraries the host happens to have. E2E_HOST_BROWSER=1 uses the host's browser
-# instead, and a PW_TEST_CONNECT_WS_ENDPOINT already set is left alone.
+# instead, and a PW_TEST_CONNECT_WS_ENDPOINT already set is left alone. It listens on a
+# port that is claimed as make acceptance claims one, by a process that holds the claim
+# until this script ends: no other test on the host draws it meanwhile.
 start_browser() {
     local playwright browser_port
     if [ -n "${PW_TEST_CONNECT_WS_ENDPOINT:-}" ] || [ "${E2E_HOST_BROWSER:-0}" = 1 ]; then return 0; fi
     playwright=$(python3 -c '
 import json
 print(json.load(open("web/node_modules/@playwright/test/package.json", encoding="utf-8"))["version"])')
-    browser_port=$(python3 -c '
-import socket
-with socket.socket() as probe:
-    probe.bind(("127.0.0.1", 0))
-    print(probe.getsockname()[1])')
+    coproc claim { exec python3 tests/acceptance/ports.py; }
+    read -r browser_port <&"${claim[0]}" || {
+        echo "package-test: no port could be claimed for the browser" >&2
+        exit 1
+    }
     docker run --detach --name "$browser" --network host --ipc host \
         "mcr.microsoft.com/playwright:v$playwright" \
         npx --yes "playwright@$playwright" run-server \

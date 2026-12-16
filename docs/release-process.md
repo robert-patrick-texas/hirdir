@@ -25,15 +25,20 @@ ruff, ty and the build tools.
 
 `make upgrade` does the work:
 
-1. `uv python install` the newest production CPython, and set it in `.python-version`.
-2. `uv lock --upgrade`, then `uv sync --all-groups`.
-3. Every npm dependency to its `latest` release, saved exact, by
+1. `uv --version` says which uv makes the lock. uv is a tool of the host, and
+   `make upgrade` does not move it, since that would change the host: whoever keeps
+   the host moves uv to its latest release before the upgrade.
+2. `uv python install` the newest production CPython, and set it in `.python-version`.
+3. `uv lock --upgrade`, then `uv sync --all-groups`.
+4. Every npm dependency to its `latest` release, saved exact, by
    `scripts/latest_npm.py`. It asks the registry through the npm that builds the web
    UI and writes the new versions into `web/package.json`; `npm install` then resolves
    them together, and installs only the packages themselves: no upgrade tool is
    downloaded and run. A `latest` that is a pre-release is left as it is, and said so.
-4. Rebuild the web UI.
-5. `make check`.
+   `npm update` then moves each package that those bring in to the newest release that
+   they allow, in `web/package-lock.json`.
+5. Rebuild the web UI.
+6. `make check`.
 
 **Waiver.** If a new version causes a fault in testing that is not readily overcome, it
 is held at the last good version for this release only, and the release notes say so
@@ -419,9 +424,10 @@ ignores is not in the repository and is never published (P-342).
   ignores (`git check-ignore`, which reads `.gitignore` and the clone's own
   `.git/info/exclude`) and leaves those out: a status file or notes kept beside the
   tree are no pages. A new page that is not added yet is rendered and its links are
-  checked. Where git cannot be asked in a work tree, the build stops. `make deb` packs
-  `html/` only when no page in it is of a file git ignores, and the package test looks
-  at the package for the same.
+  checked. Where git cannot be asked in a work tree, the build stops. `make deb` builds
+  the pages anew for the package, pictures and all, and never packs the `html/` of the
+  tree, which an earlier build may have left with files removed since or ignored now.
+  The package test looks at the package for a page of a file git ignores.
 - Navigation order is the `LEADING` and `TRAILING` lists at the top of the script.
   Examples comes after Interfaces, which describes the files. A page that is in neither
   list follows the leading ones, by its path. Release notes are listed newest first

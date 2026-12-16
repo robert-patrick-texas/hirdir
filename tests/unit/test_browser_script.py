@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import time
 from itertools import pairwise
@@ -30,10 +31,21 @@ if sys.argv[1] == "run":
         time.sleep(60)
     sys.exit(int(os.environ.get("ENDS_WITH", "0")))
 """
+# As the inventory is made, in its folder, it says whether the port there is claimed:
+# whether another run, or a scenario of make acceptance, could draw it too.
 UV = """#!/usr/bin/env bash
 case "$*" in
     "python dir") echo /opt/pythons ;;
     *test_load.py*) echo "${FREE:-62}" ;;
+    *"hirdir admin migrate")
+        python3 -c 'import socket
+with socket.socket(type=socket.SOCK_DGRAM) as other:
+    try:
+        other.bind(("127.0.0.1", int(open("port").read())))
+        print("the port is not claimed")
+    except OSError:
+        print("the port is claimed")'
+        exit 1 ;;
     *) echo "not here: uv $*" >&2; exit 1 ;;
 esac
 """
@@ -51,6 +63,8 @@ class Tree:
         self.bin.mkdir()
         for name in ("browser.sh", "browser.Dockerfile"):
             shutil.copy(ROOT / "scripts" / name, self.path / "scripts" / name)
+        (self.path / "tests/acceptance").mkdir(parents=True)
+        shutil.copy(ROOT / "tests/acceptance/ports.py", self.path / "tests/acceptance/ports.py")
         versions = {"devDependencies": {"@playwright/test": "1.2.3", "vite": "9.9.9"}}
         (self.path / "web/package.json").write_text(json.dumps(versions, indent=2))
         for name in ("circuits", "stack"):
@@ -218,3 +232,22 @@ def test_on_the_host_and_for_a_plan_alone_no_container_is_made(tree: Tree) -> No
     status, said = tree.run("--plan")
     assert (status, tree.calls("run")) == (0, []), said
     assert "ordinary" in said
+
+
+def test_the_port_drawn_is_claimed_until_the_run_ends(tree: Tree) -> None:
+    status, said = tree.run("--host", "--built")
+    assert status == 1
+    assert "the port is claimed" in said
+    port = int((tree.path / "dev-data/browser/port").read_text())
+    # Below the ports that the system gives out by itself, as make acceptance draws one.
+    assert 20000 <= port < 32768
+    # Let go once the run has ended.
+    until = time.monotonic() + 10
+    while True:
+        with socket.socket(type=socket.SOCK_DGRAM) as other:
+            try:
+                other.bind(("127.0.0.1", port))
+                break
+            except OSError:
+                assert time.monotonic() < until, "the claim outlived the run"
+        time.sleep(0.05)

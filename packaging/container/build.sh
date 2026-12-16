@@ -4,7 +4,7 @@
 # because it installs into /opt/hirdir.
 #
 # Inputs:
-#   /in/source.tar        the source tree, with examples, and src/hirdir/static and html when built
+#   /in/source.tar        the source tree, with examples, html, and src/hirdir/static when built
 #   HIRDIR_VERSION        the version, as "make -s version" prints it
 #   SOURCE_DATE_EPOCH     the time every packaged file is given
 #   HOST_UID, HOST_GID    the owner of the file written to /out
@@ -219,13 +219,10 @@ stage_files() {
     local examples=(examples/*.csv examples/*.json)
     [ -f "${examples[0]}" ] || die "there is no examples/ directory with its CSV files"
     install -Dm644 -t "$doc/examples" "${examples[@]}"
-    if [ -f html/index.html ]; then
-        cp -r html "$doc/html"
-        # A marker for the site that publishes these pages; it means nothing here.
-        rm -f "$doc/html/.nojekyll"
-    else
-        log "NOTE: there is no html/ directory, so the package has no HTML documentation (make docs)"
-    fi
+    [ -f html/index.html ] || die "there is no html/ directory with the HTML documentation"
+    cp -R html "$doc/html"
+    # A marker for the site that publishes these pages; it means nothing here.
+    rm -f "${doc:?}/html/.nojekyll"
 }
 
 normalize_tree() {
