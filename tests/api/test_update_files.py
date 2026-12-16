@@ -592,15 +592,18 @@ def test_a_retired_record_with_the_identifier_is_to_be_brought_back_first(
     assert _found(files, kind, gone, "node-1")
 
 
+@pytest.mark.parametrize("mode", ["create", "update", "upsert"])
 @pytest.mark.parametrize("from_system", [False, True])
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
-    make: Maker, files: Files, kind: str, from_system: bool
+    make: Maker, files: Files, kind: str, from_system: bool, mode: str
 ) -> None:
     """By its HID alone a row changed a retired record, which the same row with its
     identifier beside the HID was refused (P-363), and so did a row that found it by an
     asset tag or a name. Every such row is refused, and says what P-358's note says: the
-    record is brought back first."""
+    record is brought back first. So in a file that changes only what is there, and in a
+    tool's file in every mode, since a tool's report changes no retired record (P-248).
+    In create a row that names the record is refused as one that exists already."""
     route, what = KINDS[kind][0], KINDS[kind][2]
     gone = _known(make, _system(make), kind, "site2-sw-01", "node-1")
     path = f"{route}/{gone['hid']}"
@@ -623,21 +626,29 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
             ("external_id,observed_status", "node-1,online", "external_id"),
         ]
     system: dict[str, Any] = {"system": SYSTEM} if from_system else {}
+    # Where the mode makes records, a row that its identifier alone finds may make one.
+    anew = ", or remove its registration so that the row makes a new record"
 
     for head, row, field in given:
-        preview = files.preview(kind, lines(head, row), mode="update", **system)
+        preview = files.preview(kind, lines(head, row), mode=mode, **system)
         [one] = preview["rows"]
-        assert (one["outcome"], one["reasons"]) == ("rejected", [{"field": field, "message": said}])
+        if mode == "upsert" and not from_system:
+            # A plain file that makes records changes it, as before (P-311).
+            assert (one["outcome"], one["reasons"]) == ("update", [])
+            continue
+        more = anew if mode != "update" and field == "external_id" else ""
+        reason = {"field": field, "message": said + more}
+        if mode == "create" and field != "external_id":
+            reason = {"field": "", "message": "this record exists already, and the mode is create"}
+        assert (one["outcome"], one["reasons"]) == ("rejected", [reason])
 
     assert make.get(path) == before
-    # A plain file that makes records changes it by its HID, as before (P-311).
-    if not from_system:
-        assert outcomes(files.preview(kind, lines(*given[0][:2]), mode="upsert")) == ["update"]
-    # Brought back, the same rows change it.
+    # Brought back, the same rows change it. In create they are still refused, since that
+    # mode only makes records.
     _bring_back(make, kind, gone)
     for head, row, _ in given:
-        preview = files.preview(kind, lines(head, row), mode="update", **system)
-        assert outcomes(preview) == ["update"]
+        preview = files.preview(kind, lines(head, row), mode=mode, **system)
+        assert outcomes(preview) == ["rejected" if mode == "create" else "update"]
 
 
 def test_a_row_is_told_of_the_record_of_its_own_system_alone(
