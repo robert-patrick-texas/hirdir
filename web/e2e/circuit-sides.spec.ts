@@ -63,11 +63,14 @@ async function chooseSide(form: Locator, side: "a" | "z", typed: string, path: s
 }
 
 async function openCircuit(page: Page, path = made.circuit, name = branch) {
-  await page.goto(path);
+  await page.goto(`.${path}`);
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(`^${name}`) })).toBeVisible();
 }
 
 const hidOf = (path: string) => path.split("/").at(-1) ?? "";
+
+/** The page on show as a path within the app, its kind and HID, also under a prefix. */
+const inApp = (page: Page) => `/${new URL(page.url()).pathname.split("/").slice(-2).join("/")}`;
 
 test("P-320: a network is made with its carrier, and a circuit's Z side reaches it, with the dates of each side", async ({
   page,
@@ -108,7 +111,7 @@ test("P-320: a network is made with its carrier, and a circuit's Z side reaches 
   await expect(
     page.getByTestId("group-carrier").getByRole("link", { name: carrier }),
   ).toBeVisible();
-  made.network = new URL(page.url()).pathname;
+  made.network = inApp(page);
 
   // A circuit from the room to the network: only carrier networks are offered for the Z
   // side, each by its name under its carrier, a draft marked so.
@@ -147,7 +150,7 @@ test("P-320: a network is made with its carrier, and a circuit's Z side reaches 
   await expect(
     page.getByRole("heading", { level: 1, name: new RegExp(`^${branch}`) }),
   ).toBeVisible();
-  made.circuit = new URL(page.url()).pathname;
+  made.circuit = inApp(page);
 
   // The page: the Z side names the carrier network, a link; each side has its dates.
   const zSide = page.getByTestId("side-z");
@@ -284,7 +287,7 @@ test("P-320: a network lists the circuits its Z side brings, marked so, and is n
   await signIn(page, account);
 
   // Each once: the two put in by hand, and the one its Z side alone brings.
-  await page.goto(made.network);
+  await page.goto(`.${made.network}`);
   await expect(page.getByTestId("group-circuits")).toHaveText("3");
   const grid = page.getByTestId("grid-circuit-group-circuits");
   await expect(grid.locator("[row-id]")).toHaveCount(3);
@@ -357,7 +360,7 @@ test("P-320: a network lists the circuits its Z side brings, marked so, and is n
   );
 
   // Not retired while a circuit names it: the page says why, with the circuits as links.
-  await page.goto(made.network);
+  await page.goto(`.${made.network}`);
   const retire = region(page, "Retire");
   await expect(retire).toContainText(
     "A carrier network is not retired while a circuit that is not retired names it on its Z side.",
@@ -405,7 +408,7 @@ test("P-320: a circuit whose carrier network is retired is brought back only wit
   expect(gone.status(), await gone.text()).toBe(200);
   const seen = await watch(page.context());
   await signIn(page, account);
-  await page.goto(`${made.later}?archived=1`);
+  await page.goto(`.${made.later}?archived=1`);
   await expect(
     page.getByRole("heading", { level: 1, name: new RegExp(`^${later}`) }),
   ).toBeVisible();

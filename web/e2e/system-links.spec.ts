@@ -246,7 +246,7 @@ test("the form of a system asks for what its integration has, and its page shows
 
   // The Inventory role changes the rest of it, and reads what it knows an item by.
   const inventory = await createAccount(request, keeper, "inventory");
-  const kept = await openAs(browser, inventory, new URL(page.url()).pathname);
+  const kept = await openAs(browser, inventory, `/systems/${hid(dash)}`);
   const details = region(kept.page, "Details");
   await expect(details.getByTestId("shown-identifies")).toContainText(
     "Its hardware. An Admin changes it.",
