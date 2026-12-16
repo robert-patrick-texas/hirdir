@@ -2071,9 +2071,29 @@ class CatalogEntries(Entity):
                     {"successor_vendor": "name the vendor of the successor"},
                 )
             maker = vendor.hid
+        if self._names_itself(run, record, values, vendor, maker, pid):
+            raise catalog.replaces_itself()
         successor = run.entry(maker, pid, create=True, field="successor_pid")
         assert successor is not None  # noqa: S101 - made when it was not there
         return {"successor_hid": successor.hid}
+
+    @staticmethod
+    def _names_itself(
+        run: Run,
+        record: Any | None,
+        values: Mapping[str, Any],
+        vendor: Vendor | None,
+        maker: str,
+        pid: str,
+    ) -> bool:
+        """Say whether a successor that no model has yet is spelled as the row leaves its
+        own model, of its vendor: made for the reference, it would be that model (P-365)."""
+        aliases = values.get("pid_aliases", getattr(record, "pid_aliases", None)) or ()
+        own = {values.get("pid", getattr(record, "pid", None)), *aliases}
+        if vendor is None or records.key(pid) not in {records.key(text) for text in own if text}:
+            return False
+        named = run.vendor(maker)
+        return named is not None and named.hid == vendor.hid and run.entry(maker, pid) is None
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = {**_plain_fields(values, self._direct), **_status(values, record)}

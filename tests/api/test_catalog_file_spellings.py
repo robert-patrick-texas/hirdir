@@ -665,12 +665,15 @@ def test_a_model_made_for_a_reference_is_described_by_its_own_row(
 
 
 @apart_or_not
-def test_a_model_that_names_itself_as_its_successor_is_refused_and_leaves_nothing(
+def test_a_model_that_names_itself_as_its_successor_is_told_so_and_leaves_nothing(
     files: Files, make: Maker, model: Callable, apart: int
 ) -> None:
-    """By its PID or by a spelling of its own: where the row makes it, the model made for
-    the reference stands in its way, and goes with the row."""
+    """By its PID or by a spelling of its own, as the row leaves them, and by any name of the
+    vendor: the row is told so, and no model is made for the reference (P-365). A spelling
+    that another model has names that model."""
     model("SW-1", "SW-1-A")
+    there, moved = model("SW-6"), model("SW-7")
+    model("SW-9", "SW-9-A")
     answers, _ = worked(
         files,
         make,
@@ -678,16 +681,28 @@ def test_a_model_that_names_itself_as_its_successor_is_refused_and_leaves_nothin
             row("SW-1", successor_pid="SW-1-A"),
             row("SW-2", "SW-2-A", successor_pid="SW-2"),
             row("SW-3", "SW-3-A", successor_pid="SW-3-A"),
-            row("SW-4", "SW-2;SW-2-A;SW-3-A"),
+            row("SW-5", "SW-5-A", successor_vendor=NETWORKS_INC, successor_pid="sw-5-a"),
+            of(there, pid_aliases="SW-6-A", successor_pid="SW-6-A"),
+            # Its successor is of the vendor it goes to, where it is the model itself.
+            of(moved, vendor=OPTICS, successor_pid="SW-7"),
+            row("SW-8", "SW-9-A", successor_pid="SW-9-A"),
+            row("SW-4", "SW-2;SW-2-A;SW-3-A;SW-5-A;SW-6-A"),
         ],
         apart,
     )
+    itself = refused("successor_pid", "a model does not replace itself")
     assert answers == [
-        refused("successor_pid", "a model does not replace itself"),
-        refused("pid", "this vendor already has an entry with this PID"),
-        has_pid("SW-3-A", "SW-3-A"),
-        made("SW-4", "SW-2", "SW-2-A", "SW-3-A"),
+        *[itself] * 6,
+        has_alias("SW-9-A", "SW-9"),
+        made("SW-4", "SW-2", "SW-2-A", "SW-3-A", "SW-5-A", "SW-6-A"),
     ]
+    assert catalog(make) == {
+        "Example Networks SW-1": ["SW-1-A"],
+        "Example Networks SW-4": ["SW-2", "SW-2-A", "SW-3-A", "SW-5-A", "SW-6-A"],
+        "Example Networks SW-6": [],
+        "Example Networks SW-7": [],
+        "Example Networks SW-9": ["SW-9-A"],
+    }
 
 
 @pytest.mark.parametrize("last", ["refused", "unmatched", "unreadable"])

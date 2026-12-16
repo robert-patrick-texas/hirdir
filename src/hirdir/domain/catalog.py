@@ -511,10 +511,7 @@ def _checked_entry(
         successor = fields["successor_hid"] or None
         if successor is not None:
             if entry is not None and successor == entry.hid:
-                raise Invalid(
-                    "the successor is not acceptable",
-                    {"successor_hid": "a model does not replace itself"},
-                )
+                raise replaces_itself()
             if db.get(CatalogEntry, successor) is None:
                 raise Invalid(
                     "the successor is not acceptable",
@@ -532,6 +529,13 @@ def _checked_entry(
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
     return values
+
+
+def replaces_itself() -> Invalid:
+    """Return the refusal of a model named as its own successor."""
+    return Invalid(
+        "the successor is not acceptable", {"successor_hid": "a model does not replace itself"}
+    )
 
 
 def create_entry(db: Session, context: AuditContext, fields: dict[str, Any]) -> CatalogEntry:
