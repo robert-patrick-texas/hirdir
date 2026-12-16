@@ -8,12 +8,13 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { useAction } from "../lib/hooks";
+import { toApiError, useAction } from "../lib/hooks";
 import { keyboardLost, useHeldInView } from "../lib/keyboard";
 import {
   atFields,
@@ -28,18 +29,16 @@ import {
   sentNames,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
+import { useSaid } from "../lib/said";
 import {
   carryTyped,
   changedMeanwhile,
-  forgetLeft,
-  leave,
   meanwhileNote,
-  peekLeft,
   savedRecord,
   touched,
 } from "../lib/typedAfterSave";
 import { FormFields } from "./FormFields";
-import { Problem } from "./Problem";
+import { Problem, StaleCause } from "./Problem";
 
 /**
  * Bring a refusal to the reader. A form can be longer than the window, with its button at
@@ -103,16 +102,19 @@ interface EditFormProps<R, B> {
  * (P-202). The form compares what it holds with the record as it last took it: after a
  * save that is the record as saved, with the version the server answered, so that the
  * next save is not refused as stale; once the page has read the record again, a field
- * the person has changed keeps what was typed and the others take what was read. A page
- * that makes a new form for the record it read again, by a `key` with its version, is
- * handed what the form before it held. A kept field that someone else changed meanwhile
- * says so beneath it, with what the record now has: saving replaces that, and the person
- * is told before, never after.
+ * the person has changed keeps what was typed and the others take what was read. A kept
+ * field that someone else changed meanwhile says so beneath it, with what the record now
+ * has: saving replaces that, and the person is told before, never after.
  *
  * 0.9.23: a page keys the form by the record alone, so that the form stays, with the
  * keyboard, the caret and a search half typed in it. Its fields stay open while a save is
  * under way, and what is typed then is kept as what is typed after it is. Save pressed
  * again meanwhile saves what the form holds then, once the first is answered (P-360).
+ *
+ * 0.9.24: no page makes the form anew for the record read again, so no form hands on what
+ * it held. A record read again by the Reload of another form takes away what a stale save
+ * said here. A save whose answer was lost may have been stored: a stale refusal after it
+ * says so (P-366).
  */
 export function EditForm<R extends { row_version: number }, B extends { row_version: number }>(
   props: EditFormProps<R, B>,
@@ -120,30 +122,15 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const { specs, record, hints, notes, save, onSaved, onReload, submitLabel = "Save" } = props;
   const { labels, closes = false } = props;
   const stored = record as R & Readonly<Record<string, unknown>>;
-  const names = specs.map((spec) => spec.name);
   const hid = typeof stored.hid === "string" ? stored.hid : null;
-  const leftKey = hid === null ? null : `${hid} ${names.join(" ")}`;
   // The record the form compares with, and the values it filled the form with from it.
   const [base, setBase] = useState<{ record: R; taken: FormValues }>(() => ({
     record,
     taken: formOf(specs, stored),
   }));
-  const [held] = useState(() => (leftKey === null ? null : peekLeft(leftKey, record, Date.now())));
-  const [values, setValues] = useState<FormValues>(() => {
-    const taken = formOf(specs, stored);
-    return held ? carryTyped(specs, held.taken, held.values, stored) : taken;
-  });
+  const [values, setValues] = useState<FormValues>(base.taken);
   // The kept fields whose value someone else changed meanwhile (P-202).
-  const [meanwhile, setMeanwhile] = useState<readonly string[]>(() =>
-    held
-      ? [
-          ...new Set([
-            ...held.meanwhile,
-            ...changedMeanwhile(specs, held.taken, held.values, stored),
-          ]),
-        ]
-      : [],
-  );
+  const [meanwhile, setMeanwhile] = useState<readonly string[]>([]);
   // The record as the page last gave it, to see when it has been read again.
   const [given, setGiven] = useState(`${hid} ${record.row_version}`);
   const [found, setFound] = useState<Record<string, string>>({});
@@ -158,6 +145,19 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
+  // 0.9.24: whether a save got no answer since the last one taken. The server may have
+  // stored it, and then the version the form holds is old (P-366).
+  const [unanswered, setUnanswered] = useState(false);
+  const cause = useContext(StaleCause);
+
+  // 0.9.24: a newer record, read again whatever asked for it, takes away what a stale save
+  // said: there is nothing to reload (P-366). One that comes while a save is under way
+  // comes before its answer, which may still be stale.
+  const [version, setVersion] = useState(record.row_version);
+  if (record.row_version !== version) {
+    setVersion(record.row_version);
+    if (action.error?.stale) action.clear();
+  }
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a
@@ -189,24 +189,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
     told.push(`${spec.label}: ${note}`);
   }
 
-  // Once it has saved, what the form holds is kept for a form of the same record that
-  // takes its place: the page makes that one as it renders, before this one has gone.
-  const saved = useRef(false);
-  useEffect(() => {
-    if (leftKey !== null) forgetLeft(leftKey);
-  }, [leftKey]);
-  useEffect(() => {
-    if (leftKey === null || !saved.current) return;
-    // 0.9.23: until the page has read the record again, with this form still in its place.
-    if (record.row_version >= base.record.row_version) {
-      saved.current = false;
-      forgetLeft(leftKey);
-      return;
-    }
-    const held = base.record as R & Readonly<Record<string, unknown>>;
-    leave(leftKey, { record: held, taken: base.taken, values, meanwhile, at: Date.now() });
-  });
-
   // 0.9.23: what the form held when Save was pressed, until that is sent, and what had the
   // keyboard; and whether somebody has typed since (P-360).
   const wanted = useRef<{ values: FormValues; at: Element | null } | null>(null);
@@ -225,6 +207,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
     setValues(base.taken);
     setFound({});
     setMeanwhile([]);
+    setUnanswered(false);
     action.clear();
   }
 
@@ -251,9 +234,14 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       wanted.current = null;
       const { body, changed } = buildPatch<B>(specs, after, sent);
       if (changed.length === 0) break;
-      const result = await action.run(() => save(body));
+      const result = await action.run(() =>
+        save(body).catch((thrown: unknown) => {
+          if (toApiError(thrown).status === 0) setUnanswered(true);
+          throw thrown;
+        }),
+      );
       if (result.ok) {
-        saved.current = true;
+        setUnanswered(false);
         after = savedRecord(after, body, result.value);
         setBase({ record: after, taken: sent });
         setMeanwhile([]);
@@ -274,18 +262,20 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   }
   return (
     <form onSubmit={submit} className="stack" noValidate ref={form}>
-      <Problem
-        error={action.error}
-        shown={sent}
-        // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
-        // page, which makes it anew for the record read again, or keeps it as it is.
-        onReload={() => {
-          if (closes) action.clear();
-          else undo();
-          onReload();
-        }}
-        {...(labels ? { labels } : {})}
-      />
+      <StaleCause value={unanswered ? UNANSWERED : cause}>
+        <Problem
+          error={action.error}
+          shown={sent}
+          // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
+          // page, which makes it anew for the record read again, or keeps it as it is.
+          onReload={() => {
+            if (closes) action.clear();
+            else undo();
+            onReload();
+          }}
+          {...(labels ? { labels } : {})}
+        />
+      </StaleCause>
       {told.length > 0 && (
         <p role="status" className="visually-hidden" data-testid="changed-meanwhile">
           {told.join(" ")}
@@ -308,13 +298,26 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         <button type="button" disabled={saving !== null || !holdsChange(built)} onClick={undo}>
           Undo changes
         </button>
-        {saving !== null && (
-          <span role="status" className="muted loading-late">
-            Saving…
-          </span>
-        )}
+        {saving !== null && <SavingSaid />}
       </p>
     </form>
+  );
+}
+
+/** Why a save is refused as stale after one whose answer was lost (P-366). */
+const UNANSWERED =
+  "Your save before this one got no answer, but the server may have stored it, so this one was not saved.";
+
+/**
+ * 0.9.24: Saving…, in a live region that comes onto the page empty and is given its words a
+ * moment later, as `said.ts` has it: so it is heard, and a quick save shows nothing (P-366).
+ */
+function SavingSaid() {
+  const said = useSaid("Saving…", true);
+  return (
+    <span role="status" className="muted">
+      {said}
+    </span>
   );
 }
 

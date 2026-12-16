@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
-import { CheckField, TextAreaField, TextField } from "../components/Field";
+import { TextField } from "../components/Field";
 import { GenerateCode } from "../components/GenerateCode";
 import { GroupBoxes } from "../components/GroupBoxes";
 import { MakeOperator } from "../components/MakeOperator";
@@ -12,6 +12,7 @@ import { ContactChanges, PersonChooser } from "../components/Person";
 import { PersonChain } from "../components/PersonChain";
 import { PersonUserField } from "../components/PersonUserField";
 import { Notice, Problem } from "../components/Problem";
+import { EditForm } from "../components/RecordForm";
 import { BringBackUser, RetirePerson } from "../components/RetirePerson";
 import { SecretBox } from "../components/SecretBox";
 import { AdminNav } from "../components/Shell";
@@ -31,7 +32,7 @@ import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { userState } from "../lib/linked";
 import { useSettings } from "../lib/lists";
 import { accessCodeHint, behindOperator, briefMark, leastCodeLength } from "../lib/onboarding";
-import type { Option } from "../lib/patch";
+import type { FieldSpec, Option } from "../lib/patch";
 import { type PersonChoice, personChoice, personLabel, readPerson } from "../lib/people";
 import type { BroughtBack } from "../lib/person";
 import { roleLabel } from "../lib/roles";
@@ -101,11 +102,8 @@ function UserPage({ hid }: { hid: string }) {
               {accountWords(user.data.kind).retiredAlert}
             </p>
           )}
-          <Details
-            key={`${user.data.hid} ${user.data.row_version}`}
-            user={user.data}
-            reload={user.reload}
-          />
+          {/* 0.9.24: keyed by the account alone, as every form of details (P-366). */}
+          <Details key={`details ${user.data.hid}`} user={user.data} reload={user.reload} />
           {/* 0.9.13: its groups, a box to each, changed at once (P-282). */}
           {!retired && (
             <GroupBoxes
@@ -125,11 +123,7 @@ function UserPage({ hid }: { hid: string }) {
             <Answerable key={`answerable ${user.data.hid}`} user={user.data} reload={user.reload} />
           )}
           {user.data.kind === "person" && (
-            <Person
-              key={`person ${user.data.hid} ${user.data.row_version}`}
-              user={user.data}
-              reload={user.reload}
-            />
+            <Person key={`person ${user.data.hid}`} user={user.data} reload={user.reload} />
           )}
           {!retired && user.data.kind === "person" && (
             <AccessCode user={user.data} reload={user.reload} />
@@ -494,85 +488,63 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
 /**
  * The username and whether the user may sign in. 0.9.3: an Admin gives a user another
  * username, which the person signs in with from then on; the user is the same record,
- * with its contact, its groups, its roles, its sessions and its tokens (P-173).
+ * with its contact, its groups, its roles, its sessions and its tokens (P-173). 0.9.24: a
+ * form of details as every record has, so that what is typed in it stays while the account
+ * is read again (P-366).
  */
 function Details({ user, reload }: { user: User; reload: () => void }) {
   const auth = useAuth();
-  // 0.9.14: of a retired account only the username and the notes are changed (P-296).
-  const retired = userState(user) === "Retired";
-  const [username, setUsername] = useState(user.username);
-  const [disabled, setDisabled] = useState(user.disabled);
-  const [notes, setNotes] = useState(user.notes ?? "");
-  const action = useAction();
-  const fields = action.error?.fields ?? {};
-  const renamed = username.trim() !== user.username;
-  const noted = notes.trim() !== (user.notes ?? "");
-  const changed = renamed || disabled !== user.disabled || noted;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    // Only what changed is sent, with the version this form was filled from.
-    const body: Schemas["UserPatch"] = { row_version: user.row_version };
-    if (renamed) body.username = username.trim();
-    if (disabled !== user.disabled) body.disabled = disabled;
-    // 0.9.13: blank clears them (P-281).
-    if (noted) body.notes = notes.trim() || null;
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/users/{hid}", { path: { hid: user.hid }, body }),
-    );
-    if (!result.ok) return;
-    // An Admin who renames themselves keeps signing in: the header says the new name.
-    if (renamed && auth.user.hid === user.hid) auth.refresh();
-    reload();
-  }
-
+  const own = auth.user.hid === user.hid;
   return (
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={["username", "disabled", "notes"]} onReload={reload} />
-        <TextField
-          label="Username"
-          name="username"
-          value={username}
-          onChange={setUsername}
-          required
-          maxLength={64}
-          autoComplete="off"
-          hint={
-            retired
-              ? "A retired account keeps its username, which no other account takes. Give it another one here to free the name for somebody new."
-              : accountWords(user.kind).usernameHint
-          }
-          error={fields.username}
-        />
-        {!retired && (
-          <CheckField
-            label="Disabled"
-            name="disabled"
-            checked={disabled}
-            onChange={setDisabled}
-            hint={accountWords(user.kind).disabledHint}
-            error={fields.disabled}
-          />
-        )}
-        <TextAreaField
-          label="Notes"
-          name="notes"
-          value={notes}
-          onChange={setNotes}
-          maxLength={10000}
-          hint="The account's: what it is for, who asked for it, when it is to end. The person's own are on the contact."
-          error={fields.notes}
-        />
-        <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !changed}>
-            Save
-          </button>
-        </p>
-      </form>
+      <EditForm<User, Schemas["UserPatch"]>
+        specs={detailSpecs(user)}
+        record={user}
+        save={async (body) => {
+          const saved = await api.request("patch", "/api/v1/users/{hid}", {
+            path: { hid: user.hid },
+            body,
+          });
+          // An Admin who renames themselves keeps signing in: the header says the new name.
+          if (own && body.username !== undefined) auth.refresh();
+          return saved;
+        }}
+        onSaved={reload}
+        onReload={reload}
+      />
     </section>
   );
+}
+
+/** The fields of an account's Details: a retired account is not disabled (P-296). */
+function detailSpecs(user: User): FieldSpec[] {
+  const words = accountWords(user.kind);
+  const retired = userState(user) === "Retired";
+  const username: FieldSpec = {
+    name: "username",
+    label: "Username",
+    kind: "text",
+    required: true,
+    maxLength: 64,
+    hint: retired
+      ? "A retired account keeps its username, which no other account takes. Give it another one here to free the name for somebody new."
+      : words.usernameHint,
+  };
+  const disabled: FieldSpec = {
+    name: "disabled",
+    label: "Disabled",
+    kind: "boolean",
+    hint: words.disabledHint,
+  };
+  const notes: FieldSpec = {
+    name: "notes",
+    label: "Notes",
+    kind: "longtext",
+    maxLength: 10000,
+    hint: "The account's: what it is for, who asked for it, when it is to end. The person's own are on the contact.",
+  };
+  return retired ? [username, notes] : [username, disabled, notes];
 }
 
 /**
@@ -630,7 +602,8 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
       {retired ? (
         contact && <TakeContact user={user} reload={reload} />
       ) : (
-        <GiveContact user={user} reload={reload} />
+        // 0.9.24: begins again once the user has another contact, or none (P-366).
+        <GiveContact key={contact?.hid ?? ""} user={user} reload={reload} />
       )}
     </section>
   );

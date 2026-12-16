@@ -27,7 +27,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
-import { expectKeyboardOn, open, press } from "./keyboardSteps";
+import { expectKeyboardOn, hold, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
@@ -45,19 +45,6 @@ function top(of: Locator): Promise<number> {
 async function point(of: Locator): Promise<void> {
   const { x, y, width, height } = (await of.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   await of.page().mouse.click(x + width / 2, y + height / 2);
-}
-
-/** Hold the page's requests of one method to a path, until they are let go. */
-async function hold(page: Page, method: string, path: string | RegExp): Promise<() => void> {
-  let letGo = () => {};
-  const held = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
-  await page.route(path, async (route) => {
-    if (route.request().method() === method) await held;
-    await route.fallback();
-  });
-  return letGo;
 }
 
 /** What each save of a record sent, as it is sent. */

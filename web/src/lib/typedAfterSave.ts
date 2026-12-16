@@ -2,6 +2,8 @@
 // is kept (P-202). A field the person has changed since the form last took the record
 // keeps what was typed; every other field takes what the record now has. The next save
 // goes with the version of the record as it was read, so that it is not refused as stale.
+// 0.9.24: what a form held is no longer handed to a form made anew in its place, since no
+// page makes one: the form stays through a save and the reading after it (P-360, P-367).
 
 import { type FieldSpec, type FormValue, type FormValues, formOf } from "./patch";
 
@@ -94,43 +96,4 @@ export function savedRecord<R extends { row_version: number }>(
       : undefined;
   if (typeof version !== "number") return record;
   return { ...record, ...body, row_version: version };
-}
-
-/** What a form held when it went, kept for the form that takes its place (P-202). */
-export interface Left {
-  /** The record as the form last took it, and the values it filled the form with. */
-  record: Stored & { row_version: number };
-  taken: FormValues;
-  /** What the form held. */
-  values: FormValues;
-  /** The fields kept over a value someone else saved meanwhile. */
-  meanwhile: readonly string[];
-  at: number;
-}
-
-// How long what a form held is kept for the form that takes its place, in milliseconds:
-// a busy server reads the record again late.
-const KEPT_FOR = 120_000;
-
-const left = new Map<string, Left>();
-
-/** What a form that has saved holds now, for a form that may take its place. */
-export function leave(key: string, held: Left): void {
-  left.set(key, held);
-}
-
-/**
- * What the form that went before held, if it was of the same record, saved, and the
- * record read now is no older than the one it held.
- */
-export function peekLeft(key: string, record: { row_version: number }, now: number): Left | null {
-  const held = left.get(key);
-  if (!held) return null;
-  if (now - held.at > KEPT_FOR || record.row_version < held.record.row_version) return null;
-  return held;
-}
-
-/** What the form before held has been taken by the one in its place. */
-export function forgetLeft(key: string): void {
-  left.delete(key);
 }
