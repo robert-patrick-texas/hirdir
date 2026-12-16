@@ -198,7 +198,7 @@ export function unmatchedText(job: Job): string {
 }
 
 /** How many of the unmatched rows that have a note a page reads after those a job names. */
-export const NOTED_PAGE = 10;
+const NOTED_PAGE = 10;
 
 /**
  * The query of `GET /imports/{hid}/rows` for the unmatched rows that have a note and come
