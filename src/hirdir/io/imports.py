@@ -416,10 +416,11 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
                 "the record exists already",
                 {"": "this record exists already, and the mode is create"},
             )
-        if run.only_there and isinstance(which, Reported):
+        if isinstance(which, Reported) and (run.only_there or run.system_hid is not None):
             # A file that changes only what is there changes no retired item or group,
-            # whatever the row names it by (P-363). A row that a system's identifier found
-            # was refused when it was found.
+            # whatever the row names it by, and nor does a file read from a system, in any
+            # mode (P-248, P-363). A row that a system's identifier found was refused when
+            # it was found.
             systems.refuse_retired(record, "hid" if hid else "")
     elif run.mode == "update":
         raise Invalid("there is no such record", {"hid": "a bulk edit changes records that exist"})
