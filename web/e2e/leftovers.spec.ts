@@ -3,7 +3,8 @@
 //   A label of 40 characters, as long as a label may be, stays inside the colour
 //   picker's sample on a window 360 pixels wide: on the form of a new operator, on the
 //   Details of an operator, and on the Profile of the person behind it. The page scrolls
-//   nowhere sideways.
+//   nowhere sideways: since 0.9.24 the page of an operator neither, the label of one long
+//   word in its heading, in the chain of its person and among its facts (P-366).
 //
 // They keep to the rules of support.ts: an account of their own, and a person, a
 // contact and the labels of their own, each with the file's mark in its name. The person
@@ -29,11 +30,9 @@ function picker(form: Locator): Locator {
 
 /**
  * Where the sample of a picker ends, beside where the picker and the window end, and
- * whether the page scrolls sideways: the sample is inside both, and, where `page` is
- * asked, nothing scrolls. The page of an operator scrolls at 360 pixels by its facts,
- * its HID and its times, which are no part of the picker: it is not asked of it.
+ * whether the page scrolls sideways: the sample is inside both, and nothing scrolls.
  */
-async function sampleFits(colour: Locator, label: string, page = true): Promise<void> {
+async function sampleFits(colour: Locator, label: string): Promise<void> {
   const sample = colour.locator(".colour-sample");
   await expect(sample).toHaveText(label);
   const found = await colour.evaluate((fieldset) => {
@@ -60,7 +59,6 @@ async function sampleFits(colour: Locator, label: string, page = true): Promise<
   expect(found.sample, "the sample ends inside the picker").toBeLessThanOrEqual(found.picker + 0.5);
   expect(found.picker, "the picker ends inside the window").toBeLessThanOrEqual(found.window + 0.5);
   expect(found.own, "nothing of the picker is cut off").toBe(false);
-  if (!page) return;
   expect(found.scrolls, `the page scrolls nowhere sideways: ${found.past.join(" | ")}`).toBe(false);
 }
 
@@ -111,7 +109,7 @@ test("P-311: a label of 40 characters stays inside the colour picker's sample at
 
   // Its Details: the same picker, with the label it has.
   const details = region(page, "Details");
-  await sampleFits(picker(details), label, false);
+  await sampleFits(picker(details), label);
 
   // The Profile of a person behind a label as long.
   const person = await createAccount(request, `e2e-${suffix}-kim`, "viewer", {
