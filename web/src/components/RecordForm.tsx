@@ -134,7 +134,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // The record as the page last gave it, to see when it has been read again.
   const [given, setGiven] = useState(`${hid} ${record.row_version}`);
   const [found, setFound] = useState<Record<string, string>>({});
-  const action = useAction();
+  // 0.9.24: a newer record takes away what a stale save said (P-366).
+  const action = useAction(record.row_version);
   // 0.9.23: while a save is under way, the record as it will be: Save and Undo changes are
   // for what is typed since (P-360).
   const [saving, setSaving] = useState<R | null>(null);
@@ -149,15 +150,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // stored it, and then the version the form holds is old (P-366).
   const [unanswered, setUnanswered] = useState(false);
   const cause = useContext(StaleCause);
-
-  // 0.9.24: a newer record, read again whatever asked for it, takes away what a stale save
-  // said: there is nothing to reload (P-366). One that comes while a save is under way
-  // comes before its answer, which may still be stale.
-  const [version, setVersion] = useState(record.row_version);
-  if (record.row_version !== version) {
-    setVersion(record.row_version);
-    if (action.error?.stale) action.clear();
-  }
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a

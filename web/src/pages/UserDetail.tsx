@@ -433,7 +433,8 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
   const [chosen, setChosen] = useState("");
   const [name, setName] = useState("");
   const [done, setDone] = useState("");
-  const action = useAction();
+  // 0.9.24: the user read again takes away a stale refusal (P-366).
+  const action = useAction(user.row_version);
   const fields = action.error?.fields ?? {};
 
   async function hand(event: FormEvent) {
@@ -614,7 +615,8 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
  * (P-296), after which the account is brought back by itself, whatever its contact is.
  */
 function TakeContact({ user, reload }: { user: User; reload: () => void }) {
-  const action = useAction();
+  // 0.9.24: the user read again takes away a stale refusal (P-366).
+  const action = useAction(user.row_version);
 
   async function take() {
     const result = await action.run(() =>
@@ -667,7 +669,8 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
   const [found, setFound] = useState<Record<string, string>>({});
   // The contact made here, by its name as a search offers it, where the change was not.
   const [made, setMade] = useState<Option | null>(null);
-  const action = useAction();
+  // 0.9.24: the user read again takes away a stale refusal (P-366).
+  const action = useAction(user.row_version);
   const fields: Readonly<Record<string, string | undefined>> = {
     ...action.error?.fields,
     ...found,

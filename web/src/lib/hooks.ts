@@ -295,10 +295,22 @@ export interface Action {
   clear: () => void;
 }
 
-/** Track one change being sent to the server: whether it is under way, and how it failed. */
-export function useAction(): Action {
+/**
+ * Track one change being sent to the server: whether it is under way, and how it failed.
+ *
+ * 0.9.24: `version` is that of the record the change is sent with, as the page has it. A
+ * newer one, read again whatever asked for it, takes away a stale refusal: there is nothing
+ * to reload (P-366). One that comes while a change is under way comes before its answer,
+ * which may still be stale.
+ */
+export function useAction(version?: number): Action {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [seen, setSeen] = useState(version);
+  if (version !== seen) {
+    setSeen(version);
+    if (error?.stale) setError(null);
+  }
   const run = useCallback<Action["run"]>(async (change) => {
     setBusy(true);
     setError(null);

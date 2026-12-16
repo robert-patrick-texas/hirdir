@@ -19,6 +19,8 @@
 //   8. What is typed in a group's name and description stays while the group is read again,
 //      after its own save and after someone else's change; a blank clears the description,
 //      and a blank name is refused in the page, before anything is sent.
+//   9. On a user's page, a stale refusal under the contact forms, Another contact, or none,
+//      Take its contact away and Answerable to, goes once Reload reads the user again.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -26,12 +28,13 @@
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
 // in the name of every record it makes. Each scenario makes what it needs.
 
-import { expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { choosePerson } from "./agentSteps";
 import { answer } from "./answers";
 import { heardOn, listen } from "./heard";
 import { hold, late, open } from "./keyboardSteps";
-import { make, session } from "./referenceSteps";
-import { change, read } from "./retiredSteps";
+import { type Headers, make, session } from "./referenceSteps";
+import { change, makePerson, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
@@ -459,4 +462,163 @@ test("what is typed in a group's name and description stays while the group is r
   });
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
+});
+
+interface StaleUnderForm {
+  page: Page;
+  settled: () => Promise<void>;
+  request: APIRequestContext;
+  headers: Headers;
+  /** The user, under /api/v1. */
+  path: string;
+  /** The form whose press is refused. */
+  form: Locator;
+  press: () => Promise<void>;
+}
+
+/**
+ * Somebody else changes the notes of the user whose page is open, and a press under a form
+ * of the page is refused as stale. Reload there reads the user again: the page shows the
+ * new notes, and the form no longer says that the record has changed.
+ */
+async function staleUntilReload({
+  page,
+  settled,
+  request,
+  headers,
+  path,
+  form,
+  press,
+}: StaleUnderForm) {
+  const notes = `Changed by another admin ${suffix}`;
+  await change(request, headers, "patch", path, { notes });
+  const refused = answer(page, "PATCH", path);
+  await press();
+  expect((await refused).status()).toBe(409);
+  await expect(form.getByText("This record has changed.")).toBeVisible();
+  const readAgain = answer(page, "GET", path);
+  await form.getByRole("button", { name: "Reload" }).click();
+  await readAgain;
+  await settled();
+  await expect(page.getByTestId("user-notes")).toHaveText(notes);
+  await expect(form.getByText("This record has changed.")).toHaveCount(0);
+}
+
+/** A person's account, with a contact of its own, made through the API. */
+async function aUser(request: APIRequestContext, headers: Headers, key: string) {
+  const name = `${key.charAt(0).toUpperCase()}${key.slice(1)} Example ${suffix}`;
+  const made = (await make(request, headers, "/users", {
+    username: `e2e-${suffix}-${key}`,
+    role: "viewer",
+    contact: { name, email: `${key}.example.${suffix}@example.org` },
+  })) as unknown as { user: { hid: string; username: string } };
+  return { ...made.user, name };
+}
+
+test("on a user's page, a stale refusal under Another contact, or none goes once Reload reads the user again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const ray = await aUser(request, headers, "ray");
+  const path = `/users/${ray.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./admin/users/${ray.hid}`);
+  await settled();
+  const another = region(page, "Another contact, or none");
+  const take = another.getByRole("button", { name: "Take its contact away" });
+  await staleUntilReload({
+    page,
+    settled,
+    request,
+    headers,
+    path,
+    form: another,
+    press: async () => {
+      await another.getByRole("radio", { name: "None", exact: true }).check();
+      await take.click();
+    },
+  });
+  // None is still chosen: pressed again, it goes with the version read again.
+  await take.click();
+  await expect(page.getByTestId("user-person")).toContainText(`${ray.username} has no contact`);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("a stale refusal under Take its contact away, of a retired account, goes once Reload reads it again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const mia = await makePerson(request, headers, suffix, "mia");
+  const [label] = mia.labels as [{ hid: string; label: string }];
+  await change(request, headers, "post", `/users/${mia.user.hid}/retire`, {
+    linked: { contact: "keep", operators: [{ hid: label.hid, action: "keep" }] },
+  });
+  const path = `/users/${mia.user.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./admin/users/${mia.user.hid}`);
+  await settled();
+  const take = region(page, "Take its contact away");
+  const press = async () => {
+    await take.getByRole("button", { name: "Take its contact away" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Take its contact away" }).click();
+  };
+  await staleUntilReload({ page, settled, request, headers, path, form: take, press });
+  // Pressed again, it goes with the version read again.
+  await press();
+  await expect(page.getByTestId("user-person")).toContainText("has no contact");
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("a stale refusal under Answerable to, of an agent, goes once Reload reads the agent again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const tia = await aUser(request, headers, "tia");
+  const jan = await aUser(request, headers, "jan");
+  const made = (await make(request, headers, "/users", {
+    username: `e2e-${suffix}-bot`,
+    kind: "agent",
+    answerable_hid: tia.hid,
+    role: "viewer",
+  })) as unknown as { user: { hid: string; username: string } };
+  const agent = made.user;
+  const path = `/users/${agent.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./admin/users/${agent.hid}`);
+  await settled();
+  const hand = region(page, "Answerable to");
+  const handTo = hand.getByRole("button", { name: `Hand ${agent.username} to ${jan.name}` });
+  await staleUntilReload({
+    page,
+    settled,
+    request,
+    headers,
+    path,
+    form: hand,
+    press: async () => {
+      await choosePerson(page, `Person to hand ${agent.username} to`, jan.name);
+      await handTo.click();
+    },
+  });
+  // Jan is still chosen: pressed again, it goes with the version read again.
+  await handTo.click();
+  await expect(
+    page.getByTestId("user-answerable").getByRole("link", { name: jan.name }),
+  ).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["409 PATCH"]);
 });
