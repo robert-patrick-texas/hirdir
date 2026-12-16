@@ -100,6 +100,44 @@ def test_built_files_are_kept_by_the_browser_and_pages_are_not(
         assert "immutable" not in missing.headers.get("cache-control", "")
 
 
+def test_a_compressed_file_offers_no_range_and_its_tag_is_weak(
+    config: Config, tmp_path, monkeypatch
+) -> None:
+    """A browser resumes a cut download by a range of the bytes it holds. Bytes of the file
+    as it is on disk never continue its compressed form, so a compressed answer offers no
+    range, and its tag is weak, which a resumed request never matches (P-369)."""
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text('<html><head><base href="/" /></head></html>')
+    (static / "assets" / "app-abc123.js").write_text("console.log(1);" * 500)
+    monkeypatch.setattr(app_module, "STATIC", static)
+    with TestClient(create_app(config)) as ui:
+        packed = ui.get("/assets/app-abc123.js")
+        assert packed.headers["content-encoding"] == "gzip"
+        assert "accept-ranges" not in packed.headers
+        assert packed.headers["etag"].startswith('W/"')
+        resumed = ui.get(
+            "/assets/app-abc123.js",
+            headers={"Range": "bytes=100-", "If-Range": packed.headers["etag"]},
+        )
+        assert resumed.status_code == 200
+        assert resumed.text == "console.log(1);" * 500
+        # As it is on disk, the file is still offered by ranges, with a strong tag.
+        plain = ui.get("/assets/app-abc123.js", headers={"Accept-Encoding": "identity"})
+        assert plain.headers["accept-ranges"] == "bytes"
+        assert plain.headers["etag"].startswith('"')
+        part = ui.get(
+            "/assets/app-abc123.js",
+            headers={
+                "Accept-Encoding": "identity",
+                "Range": "bytes=100-",
+                "If-Range": plain.headers["etag"],
+            },
+        )
+        assert part.status_code == 206
+        assert part.text == ("console.log(1);" * 500)[100:]
+
+
 def test_a_large_answer_is_compressed_and_a_small_one_is_left_alone(
     client: TestClient, admin: dict
 ) -> None:

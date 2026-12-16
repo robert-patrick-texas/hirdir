@@ -194,7 +194,10 @@ A built file's name changes whenever its content does, so it is served with
 each release. The page itself and every answer of the API are `no-store`. Any answer
 larger than a kilobyte is compressed with gzip when the browser accepts it, by the
 application itself, at level 6, so no nginx setting is needed for it. A page of a list shrinks to
-about a tenth.
+about a tenth. A compressed answer offers no range of its bytes, and its `ETag` is weak: a
+browser that resumes a cut download asks for a range of the bytes it holds, and a range of
+the file as it is on disk never continues its compressed form (P-369). An answer that is not
+compressed keeps its ranges.
 
 ### Browser hardening
 

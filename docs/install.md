@@ -2915,6 +2915,9 @@ the scripts that read this:
   for a turn counts in the server's measures, saves and lists asked for with `POST`
   included. So a long burst turns the mark red and may refuse reads. `/health/live`
   waits for no turn, so a monitor gets its answer at once.
+- **A compressed answer offers no byte ranges, and its `ETag` is weak** (P-369). A browser
+  that resumes a cut download of the web UI asks for the whole file again. An answer that
+  is not compressed keeps `Accept-Ranges: bytes` and its strong `ETag`.
 
 Going back to 0.9.23 needs no backup, because the schema is the same:
 

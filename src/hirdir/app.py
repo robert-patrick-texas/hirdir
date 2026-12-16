@@ -123,6 +123,39 @@ NOT_COMPRESSED = (
 )
 
 
+class OneEncoding:
+    """A compressed answer offers no range of its bytes, and its tag is weak (P-369).
+
+    A browser resumes a download that was cut, as when a page moves on, by asking for
+    the rest of the bytes it holds, if the tag is still the one it holds. Compressed on
+    the fly, the bytes it holds are of the compressed form, while a range is answered
+    from the file as it is on disk: the two never join, and the browser asks again until
+    it gives up and the page cannot be drawn. A weak tag is never matched by such a
+    request, so the browser asks for the whole. An answer that is not compressed keeps
+    its ranges and its tag.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def sending(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if "content-encoding" in headers:
+                    del headers["accept-ranges"]
+                    tag = headers.get("etag")
+                    if tag and not tag.startswith("W/"):
+                        headers["etag"] = f"W/{tag}"
+            await send(message)
+
+        await self.app(scope, receive, sending)
+
+
 class Gateway:
     """Wraps every request: the proxy's forwarded facts in, hirdir's headers out.
 
@@ -538,6 +571,7 @@ def create_app(config: Config, scheduled: bool = False, work: bool = True) -> Fa
         exclude_content_types=NOT_COMPRESSED,
         compresslevel=COMPRESS_LEVEL,
     )
+    app.add_middleware(OneEncoding)
     app.add_middleware(
         Gateway,
         trusted_proxies=config.trusted_proxies,
