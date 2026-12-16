@@ -298,11 +298,14 @@ function CostsTables({ report }: { report: CircuitCosts }) {
         </table>
       </div>
       {ROWS_SAY[by] && <p className="hint">{ROWS_SAY[by]}</p>}
-      <p className="hint">
+      <p className="hint" data-testid="circuit-costs-counts">
         A row leads to the circuits it counted, in the circuit grid: those in service on a day of
         the year, retired ones among them, greyed, since a circuit that was disconnected during the
-        year counts for the days it was in service. Every sum is worked out exactly and rounded to
-        two places once.
+        year counts for the days it was in service.{" "}
+        {/* 0.9.24: a draft is never in service (P-362, P-366). */}
+        {report.include_drafts &&
+          "Drafts are counted too, at their planned cost: each draft whose dates hold a day of the year. A draft is not in service. "}
+        Every sum is worked out exactly and rounded to two places once.
       </p>
     </section>
   );
