@@ -566,6 +566,44 @@ def test_a_retired_record_with_the_identifier_is_to_be_brought_back_first(
     assert _found(files, kind, gone, "node-1")
 
 
+@pytest.mark.parametrize("from_system", [False, True])
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
+    make: Maker, files: Files, kind: str, from_system: bool
+) -> None:
+    """By its HID alone a row changed a retired record, which the same row with its
+    identifier beside the HID was refused (P-363). Every such row is refused, and says
+    what P-358's note says: the record is brought back first."""
+    route, what = KINDS[kind][0], KINDS[kind][2]
+    gone = _known(make, _system(make), kind, "site2-sw-01", "node-1")
+    _retire(make, kind, gone)
+    before = make.get(f"{route}/{gone['hid']}")
+    said = f"the {what} site2-sw-01 is retired: bring it back first"
+    given = [("hid,observed_status", f"{gone['hid']},online", "hid")]
+    if from_system:
+        given += [
+            ("hid,external_id,observed_status", f"{gone['hid']},node-1,online", "hid"),
+            # Its identifier alone: in a file that makes nothing, no new record either.
+            ("external_id,observed_status", "node-1,online", "external_id"),
+        ]
+    system: dict[str, Any] = {"system": SYSTEM} if from_system else {}
+
+    for head, row, field in given:
+        preview = files.preview(kind, lines(head, row), mode="update", **system)
+        [one] = preview["rows"]
+        assert (one["outcome"], one["reasons"]) == ("rejected", [{"field": field, "message": said}])
+
+    assert make.get(f"{route}/{gone['hid']}") == before
+    # A plain file that makes records changes it by its HID, as before (P-311).
+    if not from_system:
+        assert outcomes(files.preview(kind, lines(*given[0][:2]), mode="upsert")) == ["update"]
+    # Brought back, the same rows change it.
+    _bring_back(make, kind, gone)
+    for head, row, _ in given:
+        preview = files.preview(kind, lines(head, row), mode="update", **system)
+        assert outcomes(preview) == ["update"]
+
+
 def test_a_row_is_told_of_the_record_of_its_own_system_alone(
     make: Maker, files: Files, admin: dict[str, str]
 ) -> None:

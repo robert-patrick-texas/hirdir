@@ -880,8 +880,9 @@ class Reported(Entity):
             )
         if registered:
             record = run.db.get_one(self.model, getattr(registered[0], self.holder))
-            # A retired record is not changed by what a tool reports (P-248).
-            systems.refuse_retired(record, given)
+            # A retired record is not changed by what a tool reports (P-248). Where the
+            # mode makes records, the row may make a new one instead.
+            systems.refuse_retired(record, "external_id", anew=not run.only_there)
             return record
         found = self._find(run, values)
         if found is not None:

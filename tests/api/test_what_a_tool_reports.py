@@ -176,9 +176,10 @@ def test_a_row_the_system_reports_for_a_retired_item_is_rejected_and_changes_not
     [row] = preview["rows"]
     assert row["outcome"] == "rejected"
     assert {reason["field"] for reason in row["reasons"]} == {"external_id"}
-    message = row["reasons"][0]["message"]
-    assert "site2-vm-app01, which is retired here" in message
-    assert "bring it back, or remove its registration" in message
+    assert row["reasons"][0]["message"] == (
+        "the item site2-vm-app01 is retired: bring it back first, or remove its registration "
+        "so that the row makes a new record"
+    )
     files.apply(preview, skip_rejected="true")
     assert make.get(f"/items/{app['hid']}") == before
     kept = make.get(f"/registrations/{registration['hid']}")

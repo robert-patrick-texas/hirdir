@@ -416,6 +416,10 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
                 "the record exists already",
                 {"": "this record exists already, and the mode is create"},
             )
+        if run.only_there and hid and isinstance(which, Reported):
+            # A file that changes only what is there changes no retired item or group,
+            # whether the row names it by its HID or by what a system reports (P-363).
+            systems.refuse_retired(record, "hid")
     elif run.mode == "update":
         raise Invalid("there is no such record", {"hid": "a bulk edit changes records that exist"})
     new = record is None or claimed

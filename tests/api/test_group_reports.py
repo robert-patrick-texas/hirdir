@@ -177,7 +177,8 @@ def test_the_errors_of_an_identifier_are_those_of_an_item(make: Maker, files: Fi
         "the device group this row finds is registered with the system as node-2"
         in (said[1]["message"])
     )
-    assert "site2-stack-c, which is retired here" in said[2]["message"]
+    # A file that makes nothing makes no new group in its place either (P-363).
+    assert said[2]["message"] == "the device group site2-stack-c is retired: bring it back first"
 
 
 def test_a_removed_registration_of_a_stack_stays_removed(make: Maker, files: Files) -> None:
