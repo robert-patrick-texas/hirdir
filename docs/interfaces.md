@@ -3618,7 +3618,9 @@ how many it has, `in_service`, how many of them are in service today, and their
 added to it and those whose Z side names it (P-320). `GET /circuit-groups/{hid}/members`
 lists its circuits by name, paged, each once, with its `circuit` and `z_side`, true
 where the circuit names the group on its Z side, and `hid` and `created_at`, the
-membership's, which are `null` for a circuit that is there by its Z side alone;
+membership's, which are `null` for a circuit that is there by its Z side alone. Each
+`circuit` has `in_service` and `monthly_cost` as the list of circuits with drafts has
+them: a draft is not in service, and shows what it will cost (P-362).
 `POST` adds circuits,
 `circuit_hids`, several at a time, each once, a circuit already added to the group being a
 `409`, and one that names the group on its Z side being added and kept, so that it

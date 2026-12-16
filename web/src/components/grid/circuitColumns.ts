@@ -54,7 +54,7 @@ export const DRAFT_COST =
   "A draft, not yet in service: what it will cost, and 0.00 on a day outside its dates.";
 
 /** What the cost of a circuit says on hover: `billed` while it is in service. */
-export function costHint(circuit: Circuit, billed: string): string {
+function costHint(circuit: Circuit, billed: string): string {
   if (circuit.in_service) return billed;
   return circuit.record_status === "draft" ? DRAFT_COST : NOT_IN_SERVICE;
 }
