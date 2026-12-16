@@ -311,8 +311,9 @@ const UNANSWERED =
 /**
  * 0.9.24: Saving…, in a live region that comes onto the page empty and is given its words a
  * moment later, as `said.ts` has it: so it is heard, and a quick save shows nothing (P-366).
+ * The Try of the capacity report says it so too.
  */
-function SavingSaid() {
+export function SavingSaid() {
   const said = useSaid("Saving…", true);
   return (
     <span role="status" className="muted">
