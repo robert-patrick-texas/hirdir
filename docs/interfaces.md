@@ -5423,7 +5423,7 @@ its form say what the place has now. A user's Details is a form of details as ev
 record's is, with Undo changes. It keeps what is typed while the user is read again, and
 so does the form of its contact. So does a group's Name and description, now a form of
 details with Undo changes too. Saving… of the settings tried on the Capacity page is said
-as a form's is.
+as a form's is, and so is what became of that save: the settings saved and those refused.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

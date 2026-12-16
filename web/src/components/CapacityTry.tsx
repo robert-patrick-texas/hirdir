@@ -343,9 +343,11 @@ function refusalText(error: ApiError): string {
   return sentence([error.message, ...fields].filter(Boolean).join(": "));
 }
 
-/** Which settings were saved and which were refused, each with why. */
+/**
+ * Which settings were saved and which were refused, each with why. 0.9.24: both regions are
+ * on the page before the words come, so that a screen reader says them (P-366).
+ */
 function SavedList({ saved }: { saved: readonly Saved[] }) {
-  if (saved.length === 0) return null;
   const good = saved.filter((one) => one.ok);
   const bad = saved.filter((one) => !one.ok);
   return (
@@ -357,20 +359,22 @@ function SavedList({ saved }: { saved: readonly Saved[] }) {
             : ""
         }
       />
-      {bad.length > 0 && (
-        <div className="alert alert-error" data-testid="try-refused">
-          <p>
-            <strong>Not saved:</strong>
-          </p>
-          <ul>
-            {bad.map((one) => (
-              <li key={one.key} data-setting={one.key}>
-                <span className="mono">{one.key}</span>: {one.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <div aria-live="assertive" aria-atomic="true">
+        {bad.length > 0 && (
+          <div className="alert alert-error" data-testid="try-refused">
+            <p>
+              <strong>Not saved:</strong>
+            </p>
+            <ul>
+              {bad.map((one) => (
+                <li key={one.key} data-setting={one.key}>
+                  <span className="mono">{one.key}</span>: {one.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

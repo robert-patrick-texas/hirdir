@@ -14,7 +14,8 @@
 //   6. A save that the server stored, but whose answer was lost, says that the server could
 //      not be reached; the next save is stale against it, and says so, not that someone else
 //      changed the record.
-//   7. Saving… of the settings tried on Capacity is heard too, by the same live region.
+//   7. Saving… of the settings tried on Capacity is heard too, by the same live region,
+//      and so is what became of the save, refused or saved.
 //   8. What is typed in a group's name and description stays while the group is read again,
 //      after its own save and after someone else's change; a blank clears the description,
 //      and a blank name is refused.
@@ -334,7 +335,7 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   await expectClean(page, seen, ["409 PATCH"]);
 });
 
-test("Saving… of the settings tried is heard too: its region is on the page, empty, before the words come", async ({
+test("Saving… of the settings tried is heard too, and so is what became of the save: each region is on the page, empty, before the words come", async ({
   page,
   account,
 }) => {
@@ -372,6 +373,25 @@ test("Saving… of the settings tried is heard too: its region is on the page, e
   expect(
     saying.filter((one) => one.came),
     "Saving… came onto the page with its words, which nobody hears",
+  ).toEqual([]);
+
+  // What became of the save is heard too, refused or saved. The second answer is made up
+  // as well, and nothing is stored.
+  await page.route("**/api/v1/settings/*", async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+  });
+  await panel.getByRole("button", { name: "Save these settings" }).click();
+  await expect(panel.getByTestId("try-saved")).toContainText("Saved: default_site_weight at");
+  await settled();
+  const outcome = (await heardOn(page)).heard.filter((one) => /^(Not saved|Saved:)/.test(one.text));
+  expect(
+    outcome.map((one) => one.text.split(":")[0]),
+    "the refusal and the save were said",
+  ).toEqual(["Not saved", "Saved"]);
+  expect(
+    outcome.filter((one) => one.came),
+    "what became of the save came onto the page with its words, which nobody hears",
   ).toEqual([]);
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["409 PUT"]);
