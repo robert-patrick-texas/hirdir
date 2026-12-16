@@ -2881,6 +2881,44 @@ Going back to 0.9.22 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.22_amd64.deb
 ```
 
+### From 0.9.23 to 0.9.24
+
+The schema stays at revision `0021`: 0.9.24 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. The worker's
+unit, `hirdir-worker.service`, gains words in its description and nothing else. Look at
+the scripts that read this:
+
+- **`in_service` of a draft circuit is false** (P-362), on the list of circuits, on its
+  record, in a file of circuits and in the report of circuit costs. It was true in a view
+  that included drafts. Its `monthly_cost` and `annual_cost` are still what it will cost,
+  where drafts are shown. `GET /circuit-groups/{hid}/members` and
+  `hirdir circuit-groups show` now give a draft member's planned cost, where they gave
+  0.00. A group's own count and cost still leave drafts out.
+- **A row that names a retired record is rejected** (P-363). In the mode `update` it is
+  rejected however the row names the record: by its HID, its serial number, its asset tag
+  or its name. In a file read from a system it is rejected in `upsert` too. Its words say
+  to bring the record back first. Such a row was applied before. A file with rejected rows
+  ends the command with exit code 4, as before.
+- **What the command line prints of an import** (P-364). After a preview and after an
+  apply it prints the first ten `unmatched` rows that have a note, wherever they are in
+  the file. It printed the notes among the first ten `unmatched` rows only. A command that
+  it prints for a person to run next names the server with `--url`, where `--url` was
+  given.
+- **New in the API, nothing taken away:** `noted=true` on `GET /imports/{hid}/rows`, and
+  `ahead` on an import job and a bulk edit's job: how many jobs the background work takes
+  before it.
+- **A catalog file is applied in the order of its preview** (P-365), and the words of a
+  `stale` row say what is in its way.
+- **Many requests at once wait their turn** (P-368). A burst of requests is answered in
+  turn, where 100 or more at once stalled for 30 s and many were answered 500.
+
+Going back to 0.9.23 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.23_amd64.deb
+```
+
 ## Remove
 
 ```bash
