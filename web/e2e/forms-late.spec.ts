@@ -15,6 +15,9 @@
 //      not be reached; the next save is stale against it, and says so, not that someone else
 //      changed the record.
 //   7. Saving… of the settings tried on Capacity is heard too, by the same live region.
+//   8. What is typed in a group's name and description stays while the group is read again,
+//      after its own save and after someone else's change; a blank clears the description,
+//      and a blank name is refused.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -372,4 +375,86 @@ test("Saving… of the settings tried is heard too: its region is on the page, e
   ).toEqual([]);
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["409 PUT"]);
+});
+
+test("what is typed in a group's name and description stays while the group is read again, after a save and after someone else's change", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const group = await make(request, headers, "/user-groups", {
+    name: `Team ${suffix}`,
+    description: "First",
+  });
+  const made = (await make(request, headers, "/users", {
+    username: `e2e-${suffix}-lee`,
+    role: "viewer",
+    contact: { name: `Ada Example ${suffix}`, email: `ada.example.${suffix}@example.org` },
+  })) as unknown as { user: { hid: string } };
+  const path = `/user-groups/${group.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./admin/groups/${group.hid}`);
+  await settled();
+  const form = region(page, "Name and description").locator("form");
+  const name = form.locator('[name="name"]');
+  const description = form.locator('[name="description"]');
+  const save = form.getByRole("button", { name: "Save", exact: true });
+
+  // Typed while the group is read again after a save: it stays, to be saved next.
+  const readAgain = await hold(page, "GET", `**/api/v1${path}`);
+  await description.fill("Second");
+  const saved = answer(page, "PATCH", path);
+  await save.click();
+  expect((await saved).status()).toBe(200);
+  await description.press("End");
+  await page.keyboard.type(", then third");
+  const read = answer(page, "GET", path);
+  readAgain();
+  await read;
+  await settled();
+  await expect(description).toHaveValue("Second, then third");
+  await expect(save).toBeEnabled();
+
+  // Someone else renames the group, and the page reads it again as a member is added: the
+  // form takes the new name, and what is typed in it stays.
+  await changedElsewhere(request, headers, path, { name: `Crew ${suffix}` });
+  const members = region(page, "Members");
+  await members.getByLabel("Add a member").selectOption({ value: made.user.hid });
+  const again = answer(page, "GET", path);
+  await members.getByRole("button", { name: "Add", exact: true }).click();
+  await again;
+  await settled();
+  await expect(name).toHaveValue(`Crew ${suffix}`);
+  await expect(description).toHaveValue("Second, then third");
+
+  // It saves with the version read again.
+  const last = answer(page, "PATCH", path);
+  await save.click();
+  expect((await last).status()).toBe(200);
+  expect(await stored(request, headers, path)).toMatchObject({
+    name: `Crew ${suffix}`,
+    description: "Second, then third",
+  });
+  await settled();
+
+  // A blank clears the description, and a blank name is refused at its field.
+  await description.fill("");
+  const cleared = answer(page, "PATCH", path);
+  await save.click();
+  expect((await cleared).status()).toBe(200);
+  await settled();
+  await name.fill("");
+  const refused = answer(page, "PATCH", path);
+  await save.click();
+  expect((await refused).status()).toBe(422);
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  expect(await stored(request, headers, path)).toMatchObject({
+    name: `Crew ${suffix}`,
+    description: "",
+  });
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["422 PATCH"]);
 });

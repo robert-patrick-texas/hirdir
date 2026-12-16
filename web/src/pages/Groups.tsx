@@ -5,11 +5,13 @@ import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { SelectField, TextField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
+import { EditForm } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { kindWord, noRoleWords } from "../lib/accounts";
 import { plural } from "../lib/format";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
+import type { FieldSpec } from "../lib/patch";
 import { roleLabel } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
 
@@ -166,11 +168,8 @@ export function GroupDetail() {
             <dt>Members</dt>
             <dd>{group.data.member_count}</dd>
           </dl>
-          <GroupForm
-            key={`${group.data.hid} ${group.data.row_version}`}
-            group={group.data}
-            reload={group.reload}
-          />
+          {/* 0.9.24: keyed by the group alone, as every form of details (P-366). */}
+          <GroupForm key={group.data.hid} group={group.data} reload={group.reload} />
           {/* 0.9.17: the roles it grants, each revoked here, saying first whom that leaves
               with no role (P-314 (4)). */}
           <GroupGrants group={group.data} reload={group.reload} />
@@ -182,55 +181,45 @@ export function GroupDetail() {
   );
 }
 
+/**
+ * A group's name and description. 0.9.24: a form of details as every record's (`EditForm`),
+ * so that what is typed in it stays while the group is read again (P-366).
+ */
 function GroupForm({ group, reload }: { group: Group; reload: () => void }) {
-  const [name, setName] = useState(group.name);
-  const [description, setDescription] = useState(group.description);
-  const action = useAction();
-  const fields = action.error?.fields ?? {};
-  const changed = name !== group.name || description !== group.description;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const body: Schemas["GroupPatch"] = { row_version: group.row_version };
-    if (name !== group.name) body.name = name.trim();
-    if (description !== group.description) body.description = description;
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/user-groups/{hid}", { path: { hid: group.hid }, body }),
-    );
-    if (result.ok) reload();
-  }
-
   return (
     <section aria-labelledby="group-details">
       <h2 id="group-details">Name and description</h2>
-      <form onSubmit={submit} className="stack">
-        <Problem error={action.error} shown={["name", "description"]} onReload={reload} />
-        <TextField
-          label="Name"
-          name="name"
-          value={name}
-          onChange={setName}
-          required
-          maxLength={100}
-          autoComplete="off"
-          error={fields.name}
-        />
-        <TextField
-          label="Description"
-          name="description"
-          value={description}
-          onChange={setDescription}
-          autoComplete="off"
-          error={fields.description}
-        />
-        <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || !changed}>
-            Save
-          </button>
-        </p>
-      </form>
+      <EditForm<Group, Schemas["GroupPatch"]>
+        specs={GROUP_SPECS}
+        record={group}
+        save={(body) =>
+          api.request("patch", "/api/v1/user-groups/{hid}", {
+            path: { hid: group.hid },
+            body: blanksSent(body),
+          })
+        }
+        onSaved={reload}
+        onReload={reload}
+      />
     </section>
   );
+}
+
+const GROUP_SPECS: FieldSpec[] = [
+  { name: "name", label: "Name", kind: "text", required: true, maxLength: 100 },
+  { name: "description", label: "Description", kind: "text" },
+];
+
+/**
+ * The change as the server takes it, which reads null as no change: a blank is sent as
+ * itself, so that the description is cleared and a blank name refused, as before.
+ */
+function blanksSent(body: Schemas["GroupPatch"]): Schemas["GroupPatch"] {
+  return {
+    ...body,
+    ...(body.name === null ? { name: "" } : {}),
+    ...(body.description === null ? { description: "" } : {}),
+  };
 }
 
 /**
