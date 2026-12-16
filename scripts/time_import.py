@@ -264,22 +264,21 @@ class Spans:
 
 
 class Served:
-    """An application served by uvicorn on a free port of 127.0.0.1, in a thread."""
+    """An application served by uvicorn on a free port of 127.0.0.1, in a thread.
+
+    The port is bound here and handed to uvicorn, so that it is held from the start: one
+    that is let go before the server takes it may be taken by something else meanwhile.
+    """
 
     def __init__(self, app: FastAPI) -> None:
-        with closing(socket.socket()) as probe:
-            probe.bind(("127.0.0.1", 0))
-            self.port = probe.getsockname()[1]
-        config = uvicorn.Config(
-            app,
-            host="127.0.0.1",
-            port=self.port,
-            log_level="warning",
-            server_header=False,
-            proxy_headers=False,
-        )
+        held = socket.socket()
+        held.bind(("127.0.0.1", 0))
+        self.port = held.getsockname()[1]
+        config = uvicorn.Config(app, log_level="warning", server_header=False, proxy_headers=False)
         self.server = uvicorn.Server(config)
-        self.thread = threading.Thread(target=self.server.run, name="uvicorn", daemon=True)
+        self.thread = threading.Thread(
+            target=self.server.run, kwargs={"sockets": [held]}, name="uvicorn", daemon=True
+        )
 
     def __enter__(self) -> str:
         self.thread.start()

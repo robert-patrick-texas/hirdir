@@ -88,3 +88,26 @@ def test_a_server_listens_on_a_port_that_is_claimed() -> None:
         server.listen()
         with socket.create_connection(("127.0.0.1", port), timeout=5):
             pass
+
+
+def test_a_script_holds_a_claim_in_a_process_of_its_own_until_its_input_ends() -> None:
+    """How scripts/browser.sh and packaging/package-test.sh claim the port of a server."""
+    with subprocess.Popen(  # noqa: S603 - our own file, no argument
+        [sys.executable, str(ROOT / "tests/acceptance/ports.py")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as claim:
+        assert claim.stdin is not None
+        assert claim.stdout is not None
+        port = int(claim.stdout.readline())
+        # Below the ports that the system gives out by itself.
+        assert 20000 <= port < 32768
+        with socket.socket(type=socket.SOCK_DGRAM) as other, pytest.raises(OSError, match="in use"):
+            other.bind(("127.0.0.1", port))
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", port))
+        claim.stdin.close()
+        assert claim.wait(timeout=10) == 0
+    with socket.socket(type=socket.SOCK_DGRAM) as other:
+        other.bind(("127.0.0.1", port))

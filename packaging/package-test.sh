@@ -9659,18 +9659,20 @@ sys.exit(0 if "e2e" in json.load(open("web/package.json", encoding="utf-8")).get
 # A browser for the scenarios. It runs in Playwright's own container image, at the
 # version of the Playwright package in web/, so the test does not depend on which
 # libraries the host happens to have. E2E_HOST_BROWSER=1 uses the host's browser
-# instead, and a PW_TEST_CONNECT_WS_ENDPOINT already set is left alone.
+# instead, and a PW_TEST_CONNECT_WS_ENDPOINT already set is left alone. It listens on a
+# port that is claimed as make acceptance claims one, by a process that holds the claim
+# until this script ends: no other test on the host draws it meanwhile.
 start_browser() {
     local playwright browser_port
     if [ -n "${PW_TEST_CONNECT_WS_ENDPOINT:-}" ] || [ "${E2E_HOST_BROWSER:-0}" = 1 ]; then return 0; fi
     playwright=$(python3 -c '
 import json
 print(json.load(open("web/node_modules/@playwright/test/package.json", encoding="utf-8"))["version"])')
-    browser_port=$(python3 -c '
-import socket
-with socket.socket() as probe:
-    probe.bind(("127.0.0.1", 0))
-    print(probe.getsockname()[1])')
+    coproc claim { exec python3 tests/acceptance/ports.py; }
+    read -r browser_port <&"${claim[0]}" || {
+        echo "package-test: no port could be claimed for the browser" >&2
+        exit 1
+    }
     docker run --detach --name "$browser" --network host --ipc host \
         "mcr.microsoft.com/playwright:v$playwright" \
         npx --yes "playwright@$playwright" run-server \

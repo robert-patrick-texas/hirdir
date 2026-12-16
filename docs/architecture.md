@@ -1055,7 +1055,12 @@ itself is done once.
 - **A port of its own for each scenario.** The acceptance scenarios run several at once,
   and two that drew one port would use one server. So `tests/acceptance/ports.py` claims
   each port it gives with a UDP socket on the same number, until its worker ends. Two
-  runs at once on one host are kept apart in the same way.
+  runs at once on one host are kept apart in the same way. The port is drawn below 32768,
+  where the system gives out none by itself. A shell script claims the port of its
+  server, or of its browser, by the same file, run as a process of its own that holds
+  the claim until the script ends (`make browser`, the package test).
+  `make time-import` binds its port and hands it to the server. None lets a port go
+  before its server takes it.
 - **Only what a change can reach, while working.** `make test-changed` keeps a record,
   in `.testmondata`, of the lines of Python each test runs, and runs the tests whose
   lines have changed since. It does not see a change to a file that is not Python, such
@@ -1183,7 +1188,7 @@ on the host with its own browsers, as where there is no Docker. Either way:
    Admin, `e2e-admin`, the Admin of the environment, as the package test does; the
    examples are not loaded, since every spec file makes what it needs. It builds the web
    UI, unless `--built` says the build is current, and serves it with
-   `hirdir admin serve --dev` on a free port, never 8715, with `hirdir admin work`
+   `hirdir admin serve --dev` on a port of its own, never 8715, with `hirdir admin work`
    beside it on the same inventory, as the package runs the two. When it ends, or is
    interrupted, it stops that server by its port and the second process with it; the
    inventory is kept until the next run.

@@ -14,8 +14,8 @@
 #
 # It makes a fresh scratch inventory in dev-data/browser/ (git-ignored), with the Admin of
 # the environment, e2e-admin, and an access code of its own; builds the web UI, unless
-# --built says the build is current; serves it with `hirdir admin serve --dev` on a free
-# port, never 8715, with `hirdir admin work` beside it on the same inventory, the two
+# --built says the build is current; serves it with `hirdir admin serve --dev` on a port
+# of its own, never 8715, with `hirdir admin work` beside it on the same inventory, the two
 # processes that the package runs (P-267); and stops that server, by its port, and the
 # second process with it, when it ends or is interrupted.
 # The examples are not loaded: every spec file makes what it needs, as it does on the
@@ -248,22 +248,17 @@ fi
 # ---- the inventory and its port --------------------------------------------------------
 
 listening() {
-    ss -ltnH "sport = :$1" 2>/dev/null | grep -q .
-}
-
-free_port() {
-    python3 -c '
-import socket
-with socket.socket() as probe:
-    probe.bind(("127.0.0.1", 0))
-    print(probe.getsockname()[1])'
+    [ -n "$(ss -ltnH "sport = :$1" 2>/dev/null)" ]
 }
 
 if [ "$again" = 1 ]; then
     [ -f "$state/.scratch" ] && [ -f "$state/plan.tsv" ] || die "no earlier run to take up: run $self first"
     port=$(cat "$state/port")
 elif [ -z "$port" ]; then
-    port=$(free_port)
+    # Claimed as make acceptance claims a port, by a process that holds the claim until
+    # this script ends: no other run draws it meanwhile, and the server still takes it.
+    coproc claim { exec python3 "$root/tests/acceptance/ports.py" 9>&-; }
+    read -r port <&"${claim[0]}" || die "no port could be claimed for the server"
 fi
 [[ $port =~ ^[1-9][0-9]*$ ]] || die "--port takes a number"
 [ "$port" != 8715 ] || die "port 8715 is the development server's: choose another"
