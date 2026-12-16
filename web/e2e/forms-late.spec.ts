@@ -22,7 +22,7 @@
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen } from "./heard";
-import { open } from "./keyboardSteps";
+import { hold, open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
@@ -37,19 +37,6 @@ async function late(page: Page): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 150 + ((turn * 113) % 351)));
     await route.fallback();
   });
-}
-
-/** Hold the page's requests of one method to a path, until they are let go. */
-async function hold(page: Page, method: string, path: string): Promise<() => void> {
-  let letGo = () => {};
-  const held = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
-  await page.route(path, async (route) => {
-    if (route.request().method() === method) await held;
-    await route.fallback();
-  });
-  return letGo;
 }
 
 /** A record as it is stored now. */

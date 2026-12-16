@@ -1,6 +1,7 @@
 // What the scenarios of where the keyboard is share (0.9.23, P-360): a page that is watched
 // and known to have read all that it reads, what has the keyboard and whether that is on
-// show, and a press of a control by the keyboard.
+// show, a request held back, and a press of a control by the keyboard. 0.9.24: the scenarios
+// of the forms on a slow server share them too (P-366).
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type Account, signIn, watch } from "./support";
@@ -57,6 +58,19 @@ export async function expectKeyboardOn(page: Page, settled: () => Promise<void>,
     return !node.contains(top);
   });
   expect(covered, "what has the keyboard is beneath something else").toBe(false);
+}
+
+/** Hold the page's requests of one method to a path, until they are let go. */
+export async function hold(page: Page, method: string, path: string | RegExp): Promise<() => void> {
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  await page.route(path, async (route) => {
+    if (route.request().method() === method) await held;
+    await route.fallback();
+  });
+  return letGo;
 }
 
 /** Press a key on a control, as whoever came to it with the Tab key does. */
