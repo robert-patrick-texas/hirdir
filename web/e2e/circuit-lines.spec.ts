@@ -7,8 +7,9 @@
 //   that. A line given an end in the past is no longer billed, and leaves the sum. The
 //   second is given a line of its own; both are put into one group, several at once, and
 //   the group shows what they cost as one sum, each circuit once. One taken out of the
-//   group leaves its cost. An ordered circuit, a draft, shows what it will cost; one
-//   disconnected keeps its lines' amounts and costs nothing today, and says why.
+//   group leaves its cost. An ordered circuit, a draft, is not yet in service and shows
+//   what it will cost (P-362); one disconnected keeps its lines' amounts and costs nothing
+//   today, and says why.
 //
 // It keeps to the rules of support.ts: an account and names of its own, and nothing
 // changed that another file reads.
@@ -234,14 +235,17 @@ test("S48: the monthly cost of a circuit is the sum of its lines, and the annual
   await expect(page.getByTestId("grid-total")).toHaveText("1 circuit");
   await expect(grid.getByRole("link", { name: first, exact: true })).toBeVisible();
 
-  // An ordered circuit, a draft, is shown at what it will cost; a link that asks for
-  // drafts by the list's own name for it finds it.
+  // An ordered circuit, a draft, is not yet in service and is shown at what it will cost
+  // (P-362); a link that asks for drafts by the list's own name for it finds it.
   await openCircuit(page, orderedId, ordered, "include_drafts=true");
   await expect(page.getByTestId("circuit-status")).toHaveText("Draft");
   await addLine(page, "Port", "75");
   await expect(page.getByTestId("monthly-cost")).toHaveText("75.00");
   await expect(page.getByTestId("annual-cost")).toHaveText("900.00");
-  await expect(page.getByTestId("not-in-service")).toHaveCount(0);
+  await expect(page.getByTestId("in-service")).toHaveText("No");
+  await expect(page.getByTestId("not-in-service")).toHaveText(
+    "A draft is not yet in service. Its monthly and annual cost show what it will cost.",
+  );
 
   // One disconnected keeps the amounts of its lines and costs nothing today, and says why.
   await openCircuit(page, oldId, old, "archived=1");

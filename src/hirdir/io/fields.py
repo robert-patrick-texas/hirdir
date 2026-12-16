@@ -2862,12 +2862,11 @@ _BILLED_BY: Any = union_all(
 ).subquery("billed_by")
 _ANY_BILLER = _one_of(select(_BILLED_BY.c.vendor_hid), _BILLED_BY.c.circuit_hid == Circuit.hid)
 # What a circuit costs a month today: the sum of its lines in date (D-158, P-150), and
-# nothing on a day it is not in service. A draft is in service in a view of drafts, the
-# only view that lists one.
-_IN_SERVICE = circuit_records.in_service_column(include_drafts=True)
+# nothing on a day it is not costed. A draft, which a view of drafts alone lists, is
+# costed at what it will cost, though not in service (P-362).
 _CIRCUIT_MONTHLY = case(
     (
-        _IN_SERVICE,
+        circuits.costed_column(),
         select(circuit_records.hundredths_of_lines())
         .where(CircuitCost.circuit_hid == Circuit.hid, circuit_records.line_in_date_column())
         .correlate(Circuit)
@@ -2975,7 +2974,7 @@ CIRCUITS = Listing(
         "annual_cost": Field(
             "number", circuit_records.as_money(_CIRCUIT_MONTHLY, circuit_records.MONTHS)
         ),
-        "in_service": Field("boolean", _IN_SERVICE),
+        "in_service": Field("boolean", circuits.in_service_column()),
         "tags": _tags(circuit_records.RECORD_TYPE, Circuit),
     },
     joined=lambda query: (
@@ -3031,10 +3030,10 @@ def _of_group(total: Any, *where: ColumnElement[bool], lines: bool = False) -> C
 # How many circuits a group has, how many of them are in service today, and what those
 # in service cost today, each circuit once.
 _GROUP_CIRCUITS = _of_group(func.count())
-_GROUP_IN_SERVICE = _of_group(func.count(), circuit_records.in_service_column(_MEMBER_CIRCUIT))
+_GROUP_IN_SERVICE = _of_group(func.count(), circuits.in_service_column(_MEMBER_CIRCUIT))
 _GROUP_MONTHLY = _of_group(
     circuit_records.hundredths_of_lines(),
-    circuit_records.in_service_column(_MEMBER_CIRCUIT),
+    circuits.in_service_column(_MEMBER_CIRCUIT),
     circuit_records.line_in_date_column(),
     lines=True,
 )

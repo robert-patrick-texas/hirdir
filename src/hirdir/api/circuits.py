@@ -50,9 +50,7 @@ def _circuits(db: Db, listed: lists.ListRequest) -> Page[c.CircuitOut]:
     )
     return lists.narrowed(
         Page(
-            items=circuit_shapes.circuits_out(
-                db, page, parts=parts, include_drafts=listed.include_drafts
-            ),
+            items=circuit_shapes.circuits_out(db, page, parts=parts),
             total=total,
             limit=listed.limit,
             offset=listed.offset,

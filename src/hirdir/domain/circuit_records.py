@@ -293,14 +293,11 @@ def monthly_cost(lines: Sequence[CircuitCost], day: date) -> Decimal:
     return sum((line.monthly_cost for line in lines if in_date(line, day)), Decimal("0.00"))
 
 
-def in_service_column(
-    model: Any = Circuit, include_drafts: bool = False, day: Any = None
-) -> ColumnElement[bool]:
-    """Return, as SQL, whether a circuit is in service on a day, today unless given, as
-    `hirdir.domain.circuits.in_service_on` says it: by the dates of the side its
-    `cost_side` names (P-320)."""
-    when = dialect.today() if day is None else day
-    return circuits.in_service_column(model, include_drafts, when)
+def cost_on(circuit: Circuit, lines: Sequence[CircuitCost], day: date) -> Decimal:
+    """Return what a circuit costs a month on a day: its lines billed that day where it is
+    costed, and nothing where it is not. A draft is read only where drafts are shown, at
+    what it will cost (P-362)."""
+    return monthly_cost(lines, day) if circuits.costed_on(circuit, day) else Decimal("0.00")
 
 
 def line_in_date_column(line: Any = CircuitCost, day: Any = None) -> ColumnElement[bool]:

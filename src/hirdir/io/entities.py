@@ -5916,11 +5916,7 @@ class Circuits(Entity):
             network = networks.get(circuit.z_group_hid or "")
             weight = weights.of_circuit(circuit, figures)
             z_dates = circuits.z_dates_in_force(circuit)
-            monthly = (
-                circuit_records.monthly_cost(lines[circuit.hid], day)
-                if circuits.in_service_on(circuit, day, True)
-                else Decimal("0.00")
-            )
+            monthly = circuit_records.cost_on(circuit, lines[circuit.hid], day)
             rows.append(
                 {
                     **_kept(circuit),
@@ -5954,7 +5950,7 @@ class Circuits(Entity):
                     "owner_exception_reason": owner.exception_reason
                     if owner is not None and owner.is_external
                     else None,
-                    "in_service": circuits.in_service_on(circuit, day, True),
+                    "in_service": circuits.in_service_on(circuit, day),
                 }
             )
         return rows

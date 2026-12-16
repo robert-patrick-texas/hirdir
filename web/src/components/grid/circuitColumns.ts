@@ -48,7 +48,16 @@ const DAYS: ReadonlyArray<[side: Side, name: SideDate, header: string]> = [
 
 /** What the cost of a circuit that is not in service today says on hover. */
 export const NOT_IN_SERVICE =
-  "Not in service today, so 0.00: an ordered draft, or one disconnected. Its lines keep their amounts.";
+  "Not in service today, so 0.00: not yet activated, or disconnected. Its lines keep their amounts.";
+/** What the cost of a draft says on hover: it is not yet in service (P-362). */
+export const DRAFT_COST =
+  "A draft, not yet in service: what it will cost, and 0.00 on a day outside its dates.";
+
+/** What the cost of a circuit says on hover: `billed` while it is in service. */
+function costHint(circuit: Circuit, billed: string): string {
+  if (circuit.in_service) return billed;
+  return circuit.record_status === "draft" ? DRAFT_COST : NOT_IN_SERVICE;
+}
 
 /** The IDs its carriers give a circuit, each once: its own first, then its segments'. */
 export function carrierCircuitIds(circuit: Circuit): string {
@@ -175,8 +184,7 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       header: "Monthly cost",
       kind: "number",
       value: (circuit) => moneyText(circuit.monthly_cost),
-      hint: (circuit) =>
-        circuit.in_service ? "The sum of its cost lines that are billed today" : NOT_IN_SERVICE,
+      hint: (circuit) => costHint(circuit, "The sum of its cost lines that are billed today"),
       numeric: true,
       width: 140,
     },
@@ -185,7 +193,7 @@ export function circuitColumns(choices: readonly Choice[] | undefined): GridColu
       header: "Annual cost",
       kind: "number",
       value: (circuit) => moneyText(circuit.annual_cost),
-      hint: (circuit) => (circuit.in_service ? "Twelve times the monthly cost" : NOT_IN_SERVICE),
+      hint: (circuit) => costHint(circuit, "Twelve times the monthly cost"),
       numeric: true,
       width: 140,
     },
