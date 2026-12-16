@@ -26,36 +26,16 @@
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
 // in the name of every record it makes. Each scenario makes what it needs.
 
-import { type APIRequestContext, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen } from "./heard";
 import { hold, late, open } from "./keyboardSteps";
-import { type Headers, make, session } from "./referenceSteps";
+import { make, session } from "./referenceSteps";
+import { change, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
 const suffix = mark("forms-late");
-
-/** A record as it is stored now. */
-async function stored(request: APIRequestContext, headers: Headers, path: string) {
-  const answered = await request.get(`./api/v1${path}`, { headers });
-  return (await answered.json()) as Record<string, unknown> & { row_version: number };
-}
-
-/** Somebody else changes a record, through the API. */
-async function changedElsewhere(
-  request: APIRequestContext,
-  headers: Headers,
-  path: string,
-  data: Record<string, unknown>,
-) {
-  const now = await stored(request, headers, path);
-  const answered = await request.patch(`./api/v1${path}`, {
-    headers,
-    data: { row_version: now.row_version, ...data },
-  });
-  expect(answered.status(), await answered.text()).toBe(200);
-}
 
 test("after a stale save, Reload under another form reads the item again, and Details no longer says it has changed", async ({
   page,
@@ -69,7 +49,7 @@ test("after a stale save, Reload under another form reads the item again, and De
   await late(page);
   await page.goto(`./items/${item.hid}`);
   await settled();
-  await changedElsewhere(request, headers, `/items/${item.hid}`, {
+  await change(request, headers, "patch", `/items/${item.hid}`, {
     comments: "Moved to the west room",
   });
 
@@ -98,7 +78,7 @@ test("after a stale save, Reload under another form reads the item again, and De
   await details.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   await expect(page.getByText("The item was saved.")).toBeVisible();
-  expect(await stored(request, headers, `/items/${item.hid}`)).toMatchObject({
+  expect(await read(request, headers, `/items/${item.hid}`)).toMatchObject({
     asset_tag: `AT-${suffix}`,
     comments: "Moved to the west room",
   });
@@ -165,7 +145,7 @@ test("Reload reads again what a place has in force: the note above its shipping 
   await expect(note).toContainText("100 Example Way");
 
   // Somebody else gives the site a shipping address of its own; a save here is stale.
-  await changedElsewhere(request, headers, `/sites/${site.hid}`, {
+  await change(request, headers, "patch", `/sites/${site.hid}`, {
     ship_address1: "200 Sample Street",
     ship_city: "Riverton",
     ship_country: "US",
@@ -218,9 +198,9 @@ test("what is typed for a user's contact stays when the user is changed, and so 
   // Typed in Details while the user is read again after the save.
   await notes.press("End");
   await page.keyboard.type(" Then ask.");
-  const read = answer(page, "GET", `/users/${user}`);
+  const reread = answer(page, "GET", `/users/${user}`);
   readAgain();
-  await read;
+  await reread;
   await settled();
   await expect(page.getByTestId("user-notes")).toHaveText("Until the end of the project.");
   await expect(notes).toHaveValue("Until the end of the project. Then ask.");
@@ -303,7 +283,7 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   });
   await tag.press("Enter");
   await expect(refusal).toContainText("The server could not be reached.");
-  expect(await stored(request, headers, `/items/${item.hid}`)).toMatchObject({
+  expect(await read(request, headers, `/items/${item.hid}`)).toMatchObject({
     asset_tag: `LOST-${suffix}`,
   });
 
@@ -421,16 +401,16 @@ test("what is typed in a group's name and description stays while the group is r
   expect((await saved).status()).toBe(200);
   await description.press("End");
   await page.keyboard.type(", then third");
-  const read = answer(page, "GET", path);
+  const reread = answer(page, "GET", path);
   readAgain();
-  await read;
+  await reread;
   await settled();
   await expect(description).toHaveValue("Second, then third");
   await expect(save).toBeEnabled();
 
   // Someone else renames the group, and the page reads it again as a member is added: the
   // form takes the new name, and what is typed in it stays.
-  await changedElsewhere(request, headers, path, { name: `Crew ${suffix}` });
+  await change(request, headers, "patch", path, { name: `Crew ${suffix}` });
   const members = region(page, "Members");
   await members.getByLabel("Add a member").selectOption({ value: made.user.hid });
   const again = answer(page, "GET", path);
@@ -444,7 +424,7 @@ test("what is typed in a group's name and description stays while the group is r
   const last = answer(page, "PATCH", path);
   await save.click();
   expect((await last).status()).toBe(200);
-  expect(await stored(request, headers, path)).toMatchObject({
+  expect(await read(request, headers, path)).toMatchObject({
     name: `Crew ${suffix}`,
     description: "Second, then third",
   });
@@ -461,7 +441,7 @@ test("what is typed in a group's name and description stays while the group is r
   await save.click();
   expect((await refused).status()).toBe(422);
   await expect(name).toHaveAttribute("aria-invalid", "true");
-  expect(await stored(request, headers, path)).toMatchObject({
+  expect(await read(request, headers, path)).toMatchObject({
     name: `Crew ${suffix}`,
     description: "",
   });
