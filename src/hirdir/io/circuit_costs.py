@@ -80,19 +80,6 @@ def billed(
     return total
 
 
-def costed_in(circuit: Circuit, first: date, last: date) -> tuple[date, date] | None:
-    """Return the days from `first` to `last` on which a circuit is costed, as one range,
-    or nothing (P-145, P-320). A draft is held only where drafts are asked for, and is
-    costed at what it will cost (P-362)."""
-    found = rules.costed_dates(circuit)
-    if found is None:
-        return None
-    activated, disconnected = found
-    start = max(first, activated) if activated else first
-    end = min(last, disconnected) if disconnected else last
-    return (start, end) if start <= end else None
-
-
 @dataclass
 class Row:
     """One row of the report: the circuits of one value of `by`, and what they cost."""
@@ -163,9 +150,9 @@ def _condition(by: str, key: str | None, label: str | None) -> dict[str, Any]:
 
 def _window_of(side: str, first: date, last: date) -> dict[str, Any]:
     """Return the condition of the circuit list that keeps the circuits counted by one
-    side's dates that are costed on some day from `first` to `last`, as `costed_in` has
-    it: activated by the last day, not disconnected before the first, and, retired, with
-    a disconnection. The Z side's are those in force (P-320)."""
+    side's dates that are costed on some day from `first` to `last`, as
+    `rules.costed_between` has it: activated by the last day, not disconnected before the
+    first, and, retired, with a disconnection. The Z side's are those in force (P-320)."""
     activated, disconnected = (
         ("a_activated_on", "a_disconnected_on")
         if side == "a"
@@ -264,7 +251,7 @@ def circuit_costs(
     totals = _Tally()
     tallies: dict[str | None, _Tally] = defaultdict(_Tally)
     for circuit in held:
-        served = costed_in(circuit, first, last)
+        served = rules.costed_between(circuit, first, last)
         if served is None:
             continue
         on_day = rules.costed_on(circuit, as_of)
