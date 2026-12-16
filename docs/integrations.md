@@ -335,13 +335,18 @@ From vakr's report to hirdir's `observed_status`:
 
 From hirdir's intent to what vakr polls and what sunstone counts:
 
-| hirdir says | In the bundle | vakr's `admin_state` | sunstone |
+| hirdir says | In the bundle | hirdir's state in vakr | sunstone |
 |---|---|---|---|
 | expected online | `admin_state` `enabled` | `enabled` | counted as usual |
 | not expected online, with the reason `maintenance` | `admin_state` `maintenance` | `maintenance` | `priority: ignored` |
 | not expected online, for any other reason | `admin_state` `disabled` | `disabled` | `priority: ignored` |
 | nothing, where an item has no lifecycle state | no `admin_state`: hirdir does not know | vakr's own to say | sunstone's own to say |
 | Released, Archived, or retired | no device, but a tombstone, `retired` | `retired` | left out |
+
+In vakr, this state stands beside vakr's own and does not replace it. A person can also
+stop a device in vakr, or put it in maintenance there. Neither side undoes the other's
+stop: the stricter of the two states counts, in the order `retired`, `disabled`,
+`maintenance`, `enabled`.
 
 A stack and a cluster have no intent of their own. Each is watched as the most watched of
 its members is: `enabled`, then `maintenance`, then `disabled`.
