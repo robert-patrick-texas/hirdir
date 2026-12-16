@@ -11,8 +11,8 @@
 //          contact, on the label it stands behind and in the list of contacts; an Admin
 //          alone opens the user's page from there.
 //   P-173  An Admin renames a user, who signs in under the new name from then on, and
-//          not under the old; a name the rule does not take, or another user's, is
-//          refused on the field.
+//          not under the old; a blank, a name the rule does not take, or another user's,
+//          is refused on the field (the blank in the page, since 0.9.24, P-366).
 //
 // They keep to the rules of support.ts: an account of their own, and users, contacts
 // and labels of their own with the file's mark in their names, found in every list by
@@ -214,7 +214,12 @@ test("P-173: an Admin renames a user, who signs in under the new name and not th
   const details = region(page, "Details");
   const field = details.getByLabel("Username");
 
-  // A name the rule does not take, and another user's, are refused on the field.
+  // A blank, a name the rule does not take, and another user's, are refused on the field.
+  // 0.9.24: a blank in the page, since the server takes no username as no change (P-366).
+  await field.fill("");
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(details).toContainText("Must not be blank.");
   await field.fill("not a name");
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(field).toHaveAttribute("aria-invalid", "true");

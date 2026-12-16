@@ -18,7 +18,7 @@
 //      and so is what became of the save, refused or saved.
 //   8. What is typed in a group's name and description stays while the group is read again,
 //      after its own save and after someone else's change; a blank clears the description,
-//      and a blank name is refused.
+//      and a blank name is refused in the page, before anything is sent.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -26,7 +26,7 @@
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
 // in the name of every record it makes. Each scenario makes what it needs.
 
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen } from "./heard";
 import { hold, late, open } from "./keyboardSteps";
@@ -36,6 +36,15 @@ import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
 const suffix = mark("forms-late");
+
+/** The paths that the page sends a PATCH to from now on. */
+function patches(page: Page): () => string[] {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") sent.push(new URL(request.url()).pathname);
+  });
+  return () => [...sent];
+}
 
 test("after a stale save, Reload under another form reads the item again, and Details no longer says it has changed", async ({
   page,
@@ -430,21 +439,24 @@ test("what is typed in a group's name and description stays while the group is r
   });
   await settled();
 
-  // A blank clears the description, and a blank name is refused at its field.
+  // A blank clears the description. A blank name is refused at its field, in the page's
+  // words, and nothing is sent.
   await description.fill("");
   const cleared = answer(page, "PATCH", path);
   await save.click();
   expect((await cleared).status()).toBe(200);
   await settled();
+  const sent = patches(page);
   await name.fill("");
-  const refused = answer(page, "PATCH", path);
   await save.click();
-  expect((await refused).status()).toBe(422);
   await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(form).toContainText("Must not be blank.");
+  await settled();
+  expect(sent(), "a blank name was sent").toEqual([]);
   expect(await read(request, headers, path)).toMatchObject({
     name: `Crew ${suffix}`,
     description: "",
   });
   await page.unrouteAll({ behavior: "wait" });
-  await expectClean(page, seen, ["422 PATCH"]);
+  await expectClean(page, seen);
 });

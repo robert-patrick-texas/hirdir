@@ -213,6 +213,21 @@ describe("buildPatch", () => {
       ).toBeDefined();
     }
   });
+
+  it("refuses a required field made blank before sending anything, as a new record does (P-366)", () => {
+    const specs: FieldSpec[] = [
+      { name: "username", label: "Username", kind: "text", required: true },
+      { name: "notes", label: "Notes", kind: "longtext" },
+    ];
+    const user = { row_version: 3, username: "kim-lee", notes: "Night shift" };
+    const built = buildPatch(specs, user, { username: "  ", notes: "" });
+    expect(built.errors).toEqual({ username: "Must not be blank." });
+    expect(built.body).toEqual({ row_version: 3, notes: null });
+    expect(holdsChange(built)).toBe(true);
+    // A record that holds none is no change while the field is left blank.
+    const none = { ...user, username: null };
+    expect(buildPatch(specs, none, formOf(specs, none)).errors).toEqual({});
+  });
 });
 
 describe("buildCreate", () => {

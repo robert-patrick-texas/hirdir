@@ -328,11 +328,12 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   // Nothing was changed: the menu bar says the name as it was.
   await expect(who(page)).toHaveAttribute("title", `${kim.name}: your profile`);
 
-  // A name left blank is refused at its field, and the rest stays as typed.
+  // A name left blank is refused at its field, and the rest stays as typed. 0.9.24: in the
+  // page, before anything is sent, as in a new record (P-366).
   await name.fill("");
   await email.fill(kim.email);
   await saveDetails.click();
-  await expect(details.locator(".alert-error")).toHaveAttribute("data-status", "422");
+  await expect(details.locator(".field-error")).toHaveText("Must not be blank.");
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toBeFocused();
   await expect(email).not.toHaveAttribute("aria-invalid", "true");
@@ -519,7 +520,7 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   });
   expect(now.status(), "the new code signs in").toBe(200);
 
-  await expectClean(page, seen, ["409 PATCH", "422 PATCH", "409 PATCH", "422 POST", "422 POST"]);
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH", "422 POST", "422 POST"]);
   await disable(request, headers, [viewer]);
 });
 

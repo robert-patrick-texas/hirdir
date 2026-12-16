@@ -41,7 +41,7 @@ describe("the forms of a person's own profile (P-294)", () => {
     expect(built.body).toEqual({ row_version: 4, name: "Kim A. Lee", phone: null });
   });
 
-  it("sends a name left blank as none, which is the server's to refuse at the field", () => {
+  it("refuses a name left blank at the field, before anything is sent (P-366)", () => {
     const contact = { name: "Kim Lee", email: null, phone: null, phone2: null, row_version: 1 };
     const built = buildPatch(DETAIL_SPECS, contact, {
       name: " ",
@@ -50,8 +50,8 @@ describe("the forms of a person's own profile (P-294)", () => {
       phone2: "",
       organization: "",
     });
-    expect(built.errors).toEqual({});
-    expect(built.body).toEqual({ row_version: 1, name: null });
+    expect(built.errors).toEqual({ name: "Must not be blank." });
+    expect(built.body).toEqual({ row_version: 1 });
   });
 
   it("asks the label and the colour of an operator and nothing else, the colour in lower case", () => {
