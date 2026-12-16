@@ -3,10 +3,7 @@ import { buildPatch, type FieldSpec, formOf } from "./patch";
 import {
   carryTyped,
   changedMeanwhile,
-  forgetLeft,
-  leave,
   meanwhileNote,
-  peekLeft,
   savedRecord,
   touched,
 } from "./typedAfterSave";
@@ -113,30 +110,5 @@ describe("savedRecord", () => {
   it("leaves the record as it was when the answer has no version", () => {
     expect(savedRecord(SAVED, { row_version: 4, name: "x" }, null)).toBe(SAVED);
     expect(savedRecord(SAVED, { row_version: 4, name: "x" }, { ok: true })).toBe(SAVED);
-  });
-});
-
-describe("what a form left", () => {
-  const held = {
-    record: SAVED,
-    taken: formOf(SPECS, SAVED),
-    values: { ...formOf(SPECS, SAVED), comments: "typed" },
-    meanwhile: [],
-    at: 1_000,
-  };
-
-  it("is found by the form of the same record read again, until it is taken", () => {
-    leave("ITM-000001 name", held);
-    expect(peekLeft("ITM-000001 name", { row_version: 5 }, 2_000)).toBe(held);
-    expect(peekLeft("ITM-000002 name", { row_version: 5 }, 2_000)).toBeNull();
-    forgetLeft("ITM-000001 name");
-    expect(peekLeft("ITM-000001 name", { row_version: 5 }, 2_000)).toBeNull();
-  });
-
-  it("is not found for an older record, or long after", () => {
-    leave("ITM-000001 name", held);
-    expect(peekLeft("ITM-000001 name", { row_version: 3 }, 2_000)).toBeNull();
-    expect(peekLeft("ITM-000001 name", { row_version: 5 }, 1_000 + 121_000)).toBeNull();
-    forgetLeft("ITM-000001 name");
   });
 });
