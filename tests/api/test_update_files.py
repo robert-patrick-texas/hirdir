@@ -933,6 +933,38 @@ def test_the_command_prints_the_first_ten_notes_however_many_rows_find_nothing_b
     said(run("imports", "apply", hid))
 
 
+def test_the_notes_that_follow_a_preview_are_those_it_did_not_print(
+    run: Any, make: Maker, admin: dict[str, str], tmp_path: Path
+) -> None:
+    """The notes printed with the rows of a preview took the place of the ten that follow
+    it, so a note after the hundredth row was not printed, and the count said that fewer
+    were shown than were (P-364)."""
+    system = _system(make)
+    old = _deleted(make, admin, "items")
+    _known(make, system, "items", "site2-sw-01", "node-1")
+    noted, head = f"{old},node-1,", "hid,external_id,hostname"
+    short, long = tmp_path / "short.csv", tmp_path / "long.csv"
+    short.write_text(lines(head, *[noted] * 12))
+    unnoted = (f",,site9-sw-{number:03d}" for number in range(1, 101))
+    long.write_text(lines(head, *[noted] * 15, *unnoted, *[noted] * 5))
+    sent = ("--entity", "items", "--mode", "update", "--system", SYSTEM)
+
+    def printed(result: Any) -> list[int]:
+        rows = [line.split() for line in result.stdout.splitlines()]
+        return [int(row[1]) for row in rows if row[-1:] == ["node-1"]]
+
+    for said in (run("import", str(short), *sent), run("import", str(short), *sent, "--apply")):
+        assert printed(said) == list(range(1, 13))
+        assert "with a note are shown" not in said.stderr
+    said = run("import", str(long), *sent)
+    assert printed(said) == [*range(1, 16), *range(116, 121)]
+    assert "with a note are shown" not in said.stderr
+    # An apply of more rows than a preview prints prints the first ten.
+    said = run("import", str(long), *sent, "--apply")
+    assert printed(said) == list(range(1, 11))
+    assert "the first 10 of 20 unmatched rows with a note are shown" in said.stderr
+
+
 def test_an_apply_with_a_row_left_out_prints_the_notes_too(
     run: Any, make: Maker, files: Files, admin: dict[str, str]
 ) -> None:
