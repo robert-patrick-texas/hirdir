@@ -667,20 +667,20 @@ page. This is how it is built, and why so.
   whatever answered it, and tells the meter when each arrives and ends, with its
   status. The meter is kept on the application's state, where `bind` puts everything of
   one installation, so an application has one for each installation it is bound to.
-- **What the time of a request is.** The time it waits for the server: from its
-  arrival to the last byte of its answer, less each wait of the application for a
-  piece of its body. `Gateway` sees each such wait by standing between the two, and
-  tells the meter when it begins and ends. What a slow sender takes to send is the
-  network's time and not the server's. And a request whose body never comes, five
-  sign-ins of which only the headers were sent, would otherwise wait for ever with the
-  others in flight and hold the server busy for good: while the application waits for
-  its body it is counted as in flight, which it is, and is in neither measure. The
-  wait for a turn at the database is the server's time, whether the body has come or
-  not (P-368). Until 0.9.24 the time of a request with a body began at the last piece
-  of the body, which the application reads only after its turn: so a burst of saves,
-  or of pages of the item list asked for with `POST`, was never slow in the measures,
-  and the ceiling never refused it. nginx reads a body whole before it passes it on,
-  so behind it no piece is waited for.
+- **What the time of a request is.** The time it waits for the server: from its arrival
+  to the last byte of its answer, less each wait for a piece of its body. Every piece
+  passes through `Gateway`, on its way to the application or, for a body too large, to
+  be thrown away. So `Gateway` sees each such wait, and tells the meter when it begins
+  and ends. What a slow sender takes to send is the network's time and not the server's.
+  And a request whose body never comes, five sign-ins of which only the headers were
+  sent, would otherwise wait for ever with the others in flight and hold the server busy
+  for good: while the server waits for its body it is counted as in flight, which it is,
+  and is in neither measure. The wait for a turn at the database is the server's time,
+  whether the body has come or not (P-368). Until 0.9.24 the time of a request with a
+  body began at the last piece of the body, which the application reads only after its
+  turn: so a burst of saves, or of pages of the item list asked for with `POST`, was
+  never slow in the measures, and the ceiling never refused it. nginx reads a body whole
+  before it passes it on, so behind it no piece is waited for.
 - **Every way out is counted.** A request leaves the meter when the last byte of its
   answer is sent, and otherwise when `Gateway` is left: by an answer cut short after it
   began, by a client that went away, by a request that was given up, by an error before

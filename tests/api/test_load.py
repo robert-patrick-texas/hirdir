@@ -1299,7 +1299,7 @@ def test_a_request_that_is_given_up_leaves_nothing_in_flight(ticking: Clock) -> 
     assert counted(meter, ticking) == (0, 0, 1, 0)
 
 
-def test_a_request_refused_as_too_large_is_counted_from_its_arrival(ticking: Clock) -> None:
+def test_a_request_refused_as_too_large_is_timed_by_the_server_s_part(ticking: Clock) -> None:
     async def inner(scope: Scope, receive: Receive, send: Send) -> None:
         raise AssertionError("a request that is too large reaches no application")
 
@@ -1322,7 +1322,9 @@ def test_a_request_refused_as_too_large_is_counted_from_its_arrival(ticking: Clo
     through(inner, wire)
     assert wire.status == 413
     assert counted(meter, ticking) == (0, 1, 0, 0)
-    assert meter.picture(*ticking()).response_ms.high == 3000.0
+    # The three seconds the proxy took to send what was thrown away are not in it.
+    assert ticking.now == 3
+    assert meter.picture(*ticking()).response_ms.high == 0.0
 
 
 def test_the_time_of_an_upload_is_the_server_s_part_of_it(ticking: Clock) -> None:
@@ -1352,12 +1354,21 @@ def test_the_time_of_an_upload_is_the_server_s_part_of_it(ticking: Clock) -> Non
     assert picture.response_ms == load.Spread(250.0, 250.0, 250.0)
 
 
+@pytest.mark.parametrize(
+    ("path", "length"),
+    [
+        (f"{API}/auth/sign-in", 40),
+        # Too large: the gateway reads the body to throw it away before it answers.
+        (f"{API}/items/query", 101),
+    ],
+)
 def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up(
-    ticking: Clock,
+    ticking: Clock, path: str, length: int
 ) -> None:
-    """Twenty senders give the headers of a sign-in and no body. They are in flight
-    for as long as they hold on, and the server is not busy for them. The hour they
-    waited for their senders is not the server's time."""
+    """Twenty-one senders give the headers of a sign-in, or of a page of a list that is
+    too large, and no body. They are in flight for as long as they hold on, and the
+    server is not busy for them. The hour they waited for their senders is not the
+    server's time."""
 
     async def inner(scope: Scope, receive: Receive, send: Send) -> None:
         await receive()
@@ -1367,10 +1378,7 @@ def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up
 
     async def an_hour() -> None:
         gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
-        wires = [
-            Wire(meter, method="POST", path=f"{API}/auth/sign-in", length=40, pieces=())
-            for _ in range(20)
-        ]
+        wires = [Wire(meter, method="POST", path=path, length=length, pieces=()) for _ in range(21)]
         held = [
             asyncio.ensure_future(gateway(wire.scope, wire.receive, wire.send)) for wire in wires
         ]
@@ -1379,7 +1387,7 @@ def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up
             ticking.now += 5
             picture = meter.picture(*ticking())
             assert picture.reading.health == load.GOOD
-            assert (picture.in_flight, picture.oldest_ms) == (20, None)
+            assert (picture.in_flight, picture.oldest_ms) == (21, None)
             assert meter.reading(*ticking()).refusing == load.NOTHING
         for one in held:
             one.cancel()
@@ -1387,7 +1395,7 @@ def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up
 
     asyncio.run(an_hour())
     assert ticking.now == 3600
-    assert counted(meter, ticking) == (0, 0, 20, 0)
+    assert counted(meter, ticking) == (0, 0, 21, 0)
     assert meter.picture(*ticking()).response_ms == load.Spread(0.0, 0.0, 0.0)
 
 

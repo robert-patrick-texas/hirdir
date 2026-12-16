@@ -512,7 +512,7 @@ class _Flight:
     # Whether it is a sign-in or a change that is stored: in the measure of time, and
     # not among the reads, by which what is refused is decided.
     kept: bool = False
-    # Since when the application has waited for a piece of its body, while it waits.
+    # Since when the server has waited for a piece of its body, while it waits.
     # The request then waits for its sender and not for the server: it is in flight,
     # in neither measure, and has no age.
     sending: float | None = None
@@ -585,17 +585,17 @@ class Meter:
             return self._tokens
 
     def listens(self, token: int, now: float, cpu: float) -> None:
-        """Note that the application waits for a piece of the body of a request. From
-        now the request waits for its sender, and not for the server."""
+        """Note that the server waits for a piece of the body of a request. From now
+        the request waits for its sender, and not for the server."""
         with self._lock:
             flight = self._flights.get(token)
             if flight is not None:
                 flight.sending = self._advance(now, cpu)
 
     def heard(self, token: int, now: float, cpu: float) -> None:
-        """Note that the piece of the body the application waited for was handed to
-        it, or that the sender went away. The request waits for the server again, and
-        its time begins later by the wait: what a sender takes is not the server's."""
+        """Note that the piece of the body the server waited for has come, or that the
+        sender went away. The request waits for the server again, and its time begins
+        later by the wait: what a sender takes is not the server's."""
         with self._lock:
             flight = self._flights.get(token)
             if flight is None or flight.sending is None:
@@ -701,9 +701,9 @@ class Meter:
 
     def picture(self, now: float, cpu: float, but: int | None = None) -> Picture:
         """Return everything the meter says now, the measures read afresh. `but` is the
-        request that asks, which is not counted among those in flight. One whose
-        application waits for a piece of its body is counted, and has no age: it waits
-        for its sender."""
+        request that asks, which is not counted among those in flight. One for which the
+        server waits for a piece of its body is counted, and has no age: it waits for
+        its sender."""
         with self._lock:
             now = self._advance(now, cpu)
             reading = self._read(now)

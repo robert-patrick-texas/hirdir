@@ -1479,9 +1479,9 @@ each wait of the server for a piece of its body (P-368). So what a sender, or th
 network, takes to send is in no time. The wait for a turn at the database is in it,
 whether the body has come or not. While the server waits for a piece of the body, the
 request is in flight, is in neither measure and has no age: a request whose body never
-comes makes nothing busy. One given up so is timed to when that wait began. One refused
-as too large is timed from its arrival, since the server reads the rest of its body
-before it answers.
+comes makes nothing busy. One given up so is timed to when that wait began. The same
+holds for one refused as too large, whose body the server reads and throws away before
+it answers.
 
 **What a request is.** Each route of the API is one of four, by the route and not by
 its method alone:
