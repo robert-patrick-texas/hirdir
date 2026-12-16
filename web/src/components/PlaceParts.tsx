@@ -195,7 +195,8 @@ export function PlaceDetail(props: PlaceDetailProps) {
   const kind = record && isLocation(record) ? record.kind : null;
   const { lists, choices, error: listsError, ready } = usePlaceLists(kind);
   const [done, setDone] = useState("");
-  // Counts the changes made here, so that what is in force is read again after each.
+  // Counts the changes made here, so that the parts below that read for themselves, the
+  // contacts given here and the circuits here, read again after each.
   const [turn, setTurn] = useState(0);
   const [adding, setAdding] = useState<Level | null>(null);
   // A draft place is made active by the action of its own, which asks first: its form
@@ -209,11 +210,11 @@ export function PlaceDetail(props: PlaceDetailProps) {
   );
   const to: To = (toLevel, toHid) => ({ pathname: placePath(toLevel, toHid), search });
   // What the place has in force: shown on the page, and said in the form above the
-  // inputs it bears on. Read again after every change made here.
+  // inputs it bears on. Read again with the place, after every change made here and on
+  // Reload.
   const effective = useLoad(`effective ${level} ${hid}`, (signal) =>
     readEffective(level, hid, signal),
   );
-  useReloadOn(turn, effective.reload);
   const again = useAction();
   // What is planned for the place, and the change that puts a draft place in use.
   const planned = usePlanned(record);
@@ -231,17 +232,17 @@ export function PlaceDetail(props: PlaceDetailProps) {
     if (siteHid) showSite(siteHid);
   }, [siteHid]);
 
-  function changed(text: string, tree = true) {
-    setDone(text);
-    setTurn((count) => count + 1);
-    place.reload();
-    if (tree) onTreeChanged();
-  }
-
   /** 0.9.24: Reload reads what is in force here again too, which the forms say (P-366). */
   function reload() {
     place.reload();
     effective.reload();
+  }
+
+  function changed(text: string, tree = true) {
+    setDone(text);
+    setTurn((count) => count + 1);
+    reload();
+    if (tree) onTreeChanged();
   }
 
   /** Give up something of the place's own, so that what the level above has is in force again. */
