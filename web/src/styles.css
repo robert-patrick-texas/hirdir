@@ -1628,9 +1628,12 @@ main:has(.geography) {
   white-space: nowrap;
 }
 
-/* A label of one long word breaks in the heading of its page and in the chain of its
-   person, where the window is narrower than it (0.9.24, P-366). */
+/* A long label breaks where the window is narrower than it: in the heading of its page,
+   in a paragraph, among the facts of a page and in the chain of its person (0.9.24,
+   P-366). */
 h1 .operator-mark,
+p .operator-mark,
+.facts .operator-mark,
 .person-chain .operator-mark {
   white-space: normal;
   overflow-wrap: anywhere;

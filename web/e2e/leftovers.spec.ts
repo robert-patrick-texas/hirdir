@@ -3,8 +3,8 @@
 //   A label of 40 characters, as long as a label may be, stays inside the colour
 //   picker's sample on a window 360 pixels wide: on the form of a new operator, on the
 //   Details of an operator, and on the Profile of the person behind it. The page scrolls
-//   nowhere sideways: since 0.9.24 the page of an operator neither, the label of one long
-//   word in its heading, in the chain of its person and among its facts (P-366).
+//   nowhere sideways: since 0.9.24 the page of an operator neither, nor the page of the
+//   contact behind it, with a label of one long word (P-366).
 //
 // They keep to the rules of support.ts: an account of their own, and a person, a
 // contact and the labels of their own, each with the file's mark in its name. The person
@@ -28,9 +28,27 @@ function picker(form: Locator): Locator {
   return form.getByRole("group", { name: "Colour", exact: true });
 }
 
+/** That the page scrolls nowhere sideways, with what runs past the window where it does. */
+async function fitsTheWindow(page: Page): Promise<void> {
+  const found = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    return {
+      scrolls: document.documentElement.scrollWidth > width,
+      past: [...document.querySelectorAll("main *")]
+        .filter((part) => part.getBoundingClientRect().right > width + 0.5)
+        .slice(-3)
+        .map(
+          (part) =>
+            `${part.tagName.toLowerCase()}.${part.className}: ${(part.textContent ?? "").slice(0, 60)}`,
+        ),
+    };
+  });
+  expect(found.scrolls, `the page scrolls nowhere sideways: ${found.past.join(" | ")}`).toBe(false);
+}
+
 /**
- * Where the sample of a picker ends, beside where the picker and the window end, and
- * whether the page scrolls sideways: the sample is inside both, and nothing scrolls.
+ * Where the sample of a picker ends, beside where the picker and the window end: the
+ * sample is inside both, and the page scrolls nowhere sideways.
  */
 async function sampleFits(colour: Locator, label: string): Promise<void> {
   const sample = colour.locator(".colour-sample");
@@ -42,24 +60,13 @@ async function sampleFits(colour: Locator, label: string): Promise<void> {
       sample: right(shown),
       picker: right(fieldset),
       window: document.documentElement.clientWidth,
-      scrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       own: fieldset.scrollWidth > fieldset.clientWidth,
-      // What runs past the window, where something does: said with the failure.
-      past: [...document.querySelectorAll("main *")]
-        .filter(
-          (part) => part.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5,
-        )
-        .slice(-3)
-        .map(
-          (part) =>
-            `${part.tagName.toLowerCase()}.${part.className}: ${(part.textContent ?? "").slice(0, 60)}`,
-        ),
     };
   });
   expect(found.sample, "the sample ends inside the picker").toBeLessThanOrEqual(found.picker + 0.5);
   expect(found.picker, "the picker ends inside the window").toBeLessThanOrEqual(found.window + 0.5);
   expect(found.own, "nothing of the picker is cut off").toBe(false);
-  expect(found.scrolls, `the page scrolls nowhere sideways: ${found.past.join(" | ")}`).toBe(false);
+  await fitsTheWindow(colour.page());
 }
 
 /** A record read through the API, as the file's own Admin. */
@@ -136,6 +143,22 @@ test("P-311: a label of 40 characters stays inside the colour picker's sample at
     await sampleFits(picker(part), own);
     await expectClean(theirs, seenTheirs);
     await context.close();
+
+    // 0.9.24: a label of one long word, with no hyphen to break at, on the page of its
+    // operator and on the page of the contact behind it (P-366).
+    const word = `${suffix.replaceAll("-", "_")}_${"w".repeat(40)}`.slice(0, 40);
+    const operator = await make(request, headers, "/operators", {
+      label: word,
+      contact_hid: user.contact.hid,
+    });
+    await page.goto(`./operators/${operator.hid}`);
+    await expect(page.getByTestId("operator-heading")).toContainText(word);
+    await expect(page.locator(".person-chain")).toContainText(word);
+    await fitsTheWindow(page);
+    await page.goto(`./contacts/${user.contact.hid}`);
+    await expect(page.locator(".facts")).toContainText(word);
+    await expect(page.getByTestId("contact-operators")).toContainText(word);
+    await fitsTheWindow(page);
   } finally {
     await disable(request, headers, person);
   }
