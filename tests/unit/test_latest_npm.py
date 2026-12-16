@@ -1,9 +1,10 @@
-"""The helper that moves the web UI's npm dependencies for `make upgrade`."""
+"""`make upgrade`, and the helper that moves the web UI's npm dependencies for it."""
 
 import importlib.util
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "latest_npm.py"
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "latest_npm.py"
 
 
 def _load():
@@ -40,3 +41,18 @@ def test_nothing_to_move_when_every_package_is_latest() -> None:
     module = _load()
     assert module.behind(MANIFEST, latest) == {}
     assert module.prereleases(MANIFEST, latest) == []
+
+
+def test_make_upgrade_moves_what_other_packages_bring_in_and_leaves_the_host_alone() -> None:
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    recipe = makefile.split("\nupgrade:", 1)[1].split("\n\n", 1)[0].splitlines()[1:]
+    steps = [line.strip() for line in recipe]
+    # Installed as package.json names them, then every package that they bring in moved
+    # within what each allows, before the build.
+    install = steps.index("npm --prefix web install")
+    assert steps[install + 1 : install + 3] == [
+        "npm --prefix web update",
+        "npm --prefix web run build",
+    ]
+    # uv is a tool of the host, which a target of the project does not change.
+    assert not [step for step in steps if "uv self" in step]

@@ -83,12 +83,13 @@ release-body:   ## print the release notes as the GitHub release takes them: eac
 	@uv run python scripts/release_body.py $(VERSION)
 
 upgrade:        ## move every dependency to its latest production release, then check
-	-uv self update
+	uv --version
 	uv python install "$$(uv run python scripts/latest_python.py)"
 	uv python pin "$$(uv run python scripts/latest_python.py)"
 	uv lock --upgrade
 	uv sync --all-groups
 	uv run python scripts/latest_npm.py
 	npm --prefix web install
+	npm --prefix web update
 	npm --prefix web run build
 	$(MAKE) check
