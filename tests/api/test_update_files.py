@@ -466,6 +466,27 @@ def test_a_retired_record_of_the_other_kind_is_to_be_brought_back_whichever_hid_
     assert _found(files, other, gone, "node-1")
 
 
+@pytest.mark.parametrize(("kind", "other"), [tuple(KINDS), tuple(reversed(KINDS))])
+def test_a_row_with_no_hid_is_told_too_that_the_record_of_the_other_kind_is_retired(
+    make: Maker, files: Files, kind: str, other: str
+) -> None:
+    """It was told only which file the record goes in, where it is refused as retired
+    (P-364)."""
+    gone = _known(make, _system(make), other, "site2-core", "node-1")
+    _retire(make, other, gone)
+    text = lines("external_id,observed_status", "node-1,online")
+
+    updating = files.preview(kind, text, mode="update", system=SYSTEM)
+    making = files.preview(kind, text, system=SYSTEM)
+
+    said = (
+        f"the retired {KINDS[other][2]} site2-core is registered with the system under this: "
+        f"bring it back first. What the system reports of it goes in a file of {KINDS[other][3]}"
+    )
+    assert (outcomes(updating), updating["rows"][0]["notes"]) == (["unmatched"], [said])
+    assert making["rows"][0]["reasons"] == [{"field": "external_id", "message": said}]
+
+
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_where_two_records_have_the_identifier_the_note_names_both(
     make: Maker, files: Files, admin: dict[str, str], kind: str

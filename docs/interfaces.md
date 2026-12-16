@@ -2523,7 +2523,10 @@ page says the rules, and this says how a file carries them.
   item is registered with the system under, and an item that the system knows under
   another identifier. An identifier that is live on a device group rejects the row too,
   naming the group; in the mode `update` the row is `unmatched` in place of that, with a
-  note that names the group and the file it goes in, and nothing of it is applied. A file
+  note that names the group and the file it goes in, and nothing of it is applied. A
+  retired group is named so, and is brought back first: `the retired device group
+  site2-core is registered with the system under this: bring it back first. What the
+  system reports of it goes in a file of device groups` (P-364). A file
   of device groups is held to the same where the identifier is an item's. A row matched or registered so
   makes its registration `registered`, with `confirmed_at` the moment it is applied. A
   row that makes the registration, or brings it back from `not_reported` or

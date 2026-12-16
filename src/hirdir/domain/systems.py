@@ -947,18 +947,22 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
     others = [one for one in live if getattr(one, field) is None]
     if not others:
         return live or [one for one in found[:1] if getattr(one, field)]
-    named = " and ".join(sorted((_holder_said(db, one) for one in live), reverse=True))
+    holders = [_holder(db, one) for one in live]
+    named = " and ".join(sorted((said_of(one) for one in holders), reverse=True))
     if len(others) < len(live):
         raise Invalid(
             f"more than one record is registered as {given}",
             {"external_id": f"{named} are both registered with the system under this"},
         )
     where = next(kind for other, kind in FILE_OF.items() if other != field)
+    # A retired one is brought back first, since its own file refuses it (P-364).
+    retired = any(one.record_status == "retired" for one in holders)
+    first = "bring it back first. What" if retired else "what"
     raise AnotherKind(
         f"{named} is registered as {given}",
         {
-            "external_id": f"{named} is registered with the system under this: what the system "
-            f"reports of it goes in a file of {where}"
+            "external_id": f"{named} is registered with the system under this: {first} the "
+            f"system reports of it goes in a file of {where}"
         },
     )
 
@@ -1019,11 +1023,10 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
     return f"{note}. What {system} reports of {of_it} goes in a file of {where}"
 
 
-def _holder_said(db: Session, registration: Registration) -> str:
-    """Return the record a registration is of, with its kind: `the item site2-sw-01`."""
+def _holder(db: Session, registration: Registration) -> Item | DeviceGroup:
+    """Return the item or the group a registration is of."""
     field = "item_hid" if registration.item_hid else "group_hid"
-    model, what = HOLDERS[field]
-    return f"the {what} {holder_name(db.get_one(model, getattr(registration, field)))}"
+    return db.get_one(HOLDERS[field][0], getattr(registration, field))
 
 
 def of_system(
