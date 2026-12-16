@@ -3,11 +3,12 @@
 import logging
 import re
 from collections.abc import AsyncGenerator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from html import escape
 from pathlib import Path
 from typing import Any
 
+import anyio
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
@@ -41,7 +42,7 @@ from hirdir.api import (
 from hirdir.auth import tokens
 from hirdir.auth.throttle import Throttle
 from hirdir.config import Config
-from hirdir.db.engine import make_engine, make_sessions
+from hirdir.db.engine import POOL, make_engine, make_sessions
 from hirdir.domain import file_kinds, load, product
 from hirdir.ids import new_hid
 from hirdir.io import background, fields, measures, tables
@@ -138,6 +139,9 @@ class Gateway:
     as failed. And it is where a server whose health is very slow or busy answers what
     it refuses, at once, on the event loop: before the request waits for a thread or
     for the database.
+    A request of the API that it lets on waits here for its turn at the database: as
+    many have a turn at once as the pool keeps connections, and the rest wait on the
+    event loop, holding no thread and no connection (P-368).
     Every answer of the API says the health of the server and what it refuses, in
     `X-Hirdir-Health`, as they are when the answer begins, its own time counted.
     """
@@ -272,7 +276,8 @@ class Gateway:
                 await refused(scope, receive, send_with_headers)
                 return
             try:
-                await self.app(scope, heard, send_with_headers)
+                async with scope["app"].state.turns if is_api else nullcontext():
+                    await self.app(scope, heard, send_with_headers)
             except Exception:
                 log.exception(
                     "request %s failed: %s %s", request_id, scope["method"], scope["path"]
@@ -422,8 +427,8 @@ def bind(app: FastAPI, config: Config) -> None:
     """Give the application everything it holds of one installation.
 
     That is its settings, its database, the key that signs sessions, the count of
-    failed sign-ins and the meter of its own load: all of it is here, and none in the
-    routes. The tests rely on that.
+    failed sign-ins, the meter of its own load and the turns at its database: all of it
+    is here, and none in the routes. The tests rely on that.
     They build the routes once and bind them to the state of each test in turn, which
     `create_app` does once, for the server.
     """
@@ -438,6 +443,9 @@ def bind(app: FastAPI, config: Config) -> None:
     # The server's own measures of its last ten minutes, which start empty, and the
     # ceiling as the settings of this database have it (P-265).
     measures.start(app.state)
+    # The turns of the requests of the API at the database, one for each connection
+    # that the pool keeps (P-368).
+    app.state.turns = anyio.Semaphore(POOL["pool_size"])
 
 
 # --- what runs beside the requests --------------------------------------------------

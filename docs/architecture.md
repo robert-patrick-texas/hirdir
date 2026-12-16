@@ -451,6 +451,23 @@ upload, by its extension and by its first bytes.
   stored at once, in a transaction of its own as the request is recognised, and is not
   kept where the writer's place cannot be had in time (P-277): stored with the
   request, it held the writer's place for as long as the request took.
+- **Many requests at once** (P-368). The server answers in 40 threads, and its pool
+  keeps 40 connections to the database, with 10 more to open beside them. A request of
+  the API waits in `Gateway` for its turn at the database, on the event loop, as it
+  comes. 40 have a turn at once, one for each connection the pool keeps, and the rest
+  wait in the order they came, holding no thread and no connection. A request keeps its
+  turn until its answer is sent. One with a turn holds one connection at a time, so the
+  pool never runs out, however many come at once. The 10 more are for the page, the
+  background work, and a request that reads through a session of its own, such as a
+  bundle. The page and its files take no turn, and what the ceiling refuses is refused
+  before the turn. Until 0.9.24 nothing held back how many went in: each request took a
+  connection as its sign-in was checked, and kept it while it waited for a thread to
+  run its route and then to check its answer. With 100 or more at once, every
+  connection was held by a request that waited for a thread, and every thread by a
+  request that waited for a connection, until the pool gave up after 30 s and the
+  request was answered 500. A client that sends its body or reads its answer slowly
+  keeps its turn as long. In the package nginx stands in front, which reads a body whole
+  before it passes it on and takes an answer as fast as the server gives it.
 - **What is done by the clock.** A few things are done at set times, and not by a
   request: the record of the capacity balance each Monday a minute after midnight, and
   each night five minutes after midnight the long reports worked out ahead and kept,

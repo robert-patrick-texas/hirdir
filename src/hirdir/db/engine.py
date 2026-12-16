@@ -31,7 +31,10 @@ SQLITE_PRAGMAS = {
 # a few more to open beside them for what works in the background. With the five that
 # SQLAlchemy keeps of itself, a page that asks for a dozen things at once had connections
 # opened and thrown away for it, each set up anew, and with it what SQLite had prepared
-# for each statement.
+# for each statement. As many requests of the API as connections are kept have a turn at
+# the database at once (`app.Gateway`), so that the pool never runs out: the 10 more are
+# for the page, the background work, and a request that reads through a second session,
+# such as a bundle (P-368).
 POOL = {"pool_size": 40, "max_overflow": 10}
 
 
