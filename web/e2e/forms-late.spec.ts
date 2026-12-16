@@ -28,28 +28,25 @@
 // the forms of 0.9.23 showed only so (`late`).
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
-// in the name of every record it makes. Each scenario makes what it needs.
+// in the name of every record it makes. Each scenario makes what it needs, and the accounts
+// it makes are put away when the file ends.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
-import { choosePerson } from "./agentSteps";
+import { choosePerson, makeAgent } from "./agentSteps";
 import { answer } from "./answers";
 import { heardOn, listen } from "./heard";
-import { hold, late, open } from "./keyboardSteps";
+import { hold, late, open, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
-import { change, makePerson, read } from "./retiredSteps";
+import { change, makePerson, putAway, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
 const suffix = mark("forms-late");
+const madeAccounts: string[] = [];
 
-/** The paths that the page sends a PATCH to from now on. */
-function patches(page: Page): () => string[] {
-  const sent: string[] = [];
-  page.on("request", (request) => {
-    if (request.method() === "PATCH") sent.push(new URL(request.url()).pathname);
-  });
-  return () => [...sent];
-}
+test.afterAll(async ({ request, accounts }) => {
+  await putAway(request, await session(request, await accounts.of("forms-late")), madeAccounts);
+});
 
 test("after a stale save, Reload under another form reads the item again, and Details no longer says it has changed", async ({
   page,
@@ -191,6 +188,7 @@ test("what is typed for a user's contact stays when the user is changed, and so 
     contact: { name: `Kim Lee ${suffix}`, email: `kim.lee.${suffix}@example.org` },
   })) as unknown as { user: { hid: string } };
   const user = made.user.hid;
+  madeAccounts.push(user);
   const { seen, settled } = await open(page, account);
   await late(page);
   await page.goto(`./admin/users/${user}`);
@@ -245,6 +243,7 @@ test("once a user's contact is taken away, or another is given, the choice of it
     role: "viewer",
     contact: { name: `Sam Roe ${suffix}`, email: `sam.roe.${suffix}@example.org` },
   })) as unknown as { user: { hid: string } };
+  madeAccounts.push(made.user.hid);
   const { seen, settled } = await open(page, account);
   await late(page);
   await page.goto(`./admin/users/${made.user.hid}`);
@@ -397,6 +396,7 @@ test("what is typed in a group's name and description stays while the group is r
     role: "viewer",
     contact: { name: `Ada Example ${suffix}`, email: `ada.example.${suffix}@example.org` },
   })) as unknown as { user: { hid: string } };
+  madeAccounts.push(made.user.hid);
   const path = `/user-groups/${group.hid}`;
   const { seen, settled } = await open(page, account);
   await late(page);
@@ -451,13 +451,13 @@ test("what is typed in a group's name and description stays while the group is r
   await save.click();
   expect((await cleared).status()).toBe(200);
   await settled();
-  const sent = patches(page);
+  const sent = saves(page, path);
   await name.fill("");
   await save.click();
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(form).toContainText("Must not be blank.");
   await settled();
-  expect(sent(), "a blank name was sent").toEqual([]);
+  expect(sent, "a blank name was sent").toEqual([]);
   expect(await read(request, headers, path)).toMatchObject({
     name: `Crew ${suffix}`,
     description: "",
@@ -506,17 +506,6 @@ async function staleUntilReload({
   await expect(form.getByText("This record has changed.")).toHaveCount(0);
 }
 
-/** A person's account, with a contact of its own, made through the API. */
-async function aUser(request: APIRequestContext, headers: Headers, key: string) {
-  const name = `${key.charAt(0).toUpperCase()}${key.slice(1)} Example ${suffix}`;
-  const made = (await make(request, headers, "/users", {
-    username: `e2e-${suffix}-${key}`,
-    role: "viewer",
-    contact: { name, email: `${key}.example.${suffix}@example.org` },
-  })) as unknown as { user: { hid: string; username: string } };
-  return { ...made.user, name };
-}
-
 test("on a user's page, a stale refusal under Another contact, or none goes once Reload reads the user again", async ({
   page,
   account,
@@ -524,7 +513,8 @@ test("on a user's page, a stale refusal under Another contact, or none goes once
 }) => {
   test.setTimeout(120_000);
   const headers = await session(request, account);
-  const ray = await aUser(request, headers, "ray");
+  const { user: ray } = await makePerson(request, headers, suffix, "ray");
+  madeAccounts.push(ray.hid);
   const path = `/users/${ray.hid}`;
   const { seen, settled } = await open(page, account);
   await late(page);
@@ -588,22 +578,19 @@ test("a stale refusal under Answerable to, of an agent, goes once Reload reads t
 }) => {
   test.setTimeout(120_000);
   const headers = await session(request, account);
-  const tia = await aUser(request, headers, "tia");
-  const jan = await aUser(request, headers, "jan");
-  const made = (await make(request, headers, "/users", {
-    username: `e2e-${suffix}-bot`,
-    kind: "agent",
-    answerable_hid: tia.hid,
-    role: "viewer",
-  })) as unknown as { user: { hid: string; username: string } };
-  const agent = made.user;
+  const tia = await makePerson(request, headers, suffix, "tia");
+  const jan = await makePerson(request, headers, suffix, "jan");
+  madeAccounts.push(tia.user.hid, jan.user.hid);
+  const agent = await makeAgent(request, headers, suffix, "bot", tia.user, "viewer", madeAccounts);
   const path = `/users/${agent.hid}`;
   const { seen, settled } = await open(page, account);
   await late(page);
   await page.goto(`./admin/users/${agent.hid}`);
   await settled();
   const hand = region(page, "Answerable to");
-  const handTo = hand.getByRole("button", { name: `Hand ${agent.username} to ${jan.name}` });
+  const handTo = hand.getByRole("button", {
+    name: `Hand ${agent.username} to ${jan.contact.name}`,
+  });
   await staleUntilReload({
     page,
     settled,
@@ -612,14 +599,14 @@ test("a stale refusal under Answerable to, of an agent, goes once Reload reads t
     path,
     form: hand,
     press: async () => {
-      await choosePerson(page, `Person to hand ${agent.username} to`, jan.name);
+      await choosePerson(page, `Person to hand ${agent.username} to`, jan.contact.name);
       await handTo.click();
     },
   });
   // Jan is still chosen: pressed again, it goes with the version read again.
   await handTo.click();
   await expect(
-    page.getByTestId("user-answerable").getByRole("link", { name: jan.name }),
+    page.getByTestId("user-answerable").getByRole("link", { name: jan.contact.name }),
   ).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["409 PATCH"]);

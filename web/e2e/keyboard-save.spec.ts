@@ -27,7 +27,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
-import { expectKeyboardOn, hold, open, press } from "./keyboardSteps";
+import { expectKeyboardOn, hold, open, press, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, read } from "./retiredSteps";
 import { region } from "./structure";
@@ -46,17 +46,6 @@ function top(of: Locator): Promise<number> {
 async function point(of: Locator): Promise<void> {
   const { x, y, width, height } = (await of.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   await of.page().mouse.click(x + width / 2, y + height / 2);
-}
-
-/** What each save of a record sent, as it is sent. */
-function saves(page: Page, path: string): Array<Record<string, unknown>> {
-  const sent: Array<Record<string, unknown>> = [];
-  page.on("request", (request) => {
-    if (request.method() === "PATCH" && new URL(request.url()).pathname.endsWith(path)) {
-      sent.push(request.postDataJSON());
-    }
-  });
-  return sent;
 }
 
 /** Answer the next save of a record in this way, and no other. */
