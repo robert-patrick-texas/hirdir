@@ -2911,7 +2911,10 @@ the scripts that read this:
 - **A catalog file is applied in the order of its preview** (P-365), and the words of a
   `stale` row say what is in its way.
 - **Many requests at once wait their turn** (P-368). A burst of requests is answered in
-  turn, where 100 or more at once stalled for 30 s and many were answered 500.
+  turn, where 100 or more at once stalled for 30 s and many were answered 500. The wait
+  for a turn counts in the server's measures, saves and lists asked for with `POST`
+  included. So a long burst turns the mark red and may refuse reads. `/health/live`
+  waits for no turn, so a monitor gets its answer at once.
 
 Going back to 0.9.23 needs no backup, because the schema is the same:
 
