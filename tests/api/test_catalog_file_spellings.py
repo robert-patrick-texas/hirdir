@@ -1131,7 +1131,12 @@ def applied_as(make: Maker, job: dict[str, Any], at: Sequence[int]) -> list[Any]
     ]
 
 
-MADE_SINCE = ["a record it would make was made since the preview: preview it again"]
+def taken_now(text: str, pid: str) -> list[str]:
+    """Why the apply leaves out a row of a new model: a spelling that it gives is another
+    model's now. No record was made since the preview (P-365)."""
+    return [f"{text} is an alias of {NETWORKS} {pid}: preview it again"]
+
+
 DOES_OTHERWISE = ["would no longer do what was previewed: preview it again"]
 CHANGED_SINCE = ["changed since the preview: preview it again"]
 
@@ -1167,7 +1172,7 @@ def changes_what_they_rest_on(make: Maker, model: Callable) -> Callable[[], None
 
 
 AFTER_THE_CHANGE = [
-    MADE_SINCE,
+    taken_now("SW-1-A", "OLD-4"),
     "create",
     DOES_OTHERWISE,
     DOES_OTHERWISE,
@@ -1359,7 +1364,8 @@ def test_a_row_that_is_left_out_as_stale_gives_nothing_and_frees_nothing(
         DOES_OTHERWISE,
         # Nobody changed its model, but the successor it names is another now.
         DOES_OTHERWISE,
-        MADE_SINCE,
+        # Its spelling is still the model's that the row before would have taken it off.
+        taken_now("OLD-2-A", "OLD-2"),
         "create",
     ]
     assert catalog(make) == {
@@ -1397,7 +1403,7 @@ def test_what_a_preview_gave_is_nobodys_once_it_ends(
     answers, _ = worked(files, make, [row("SW-3", "SW-1-A"), row("SW-3", "SW-2-A")], apart)
     assert answers == [has_alias("SW-1-A", "SW-1"), has_alias("SW-2-A", "SW-4")]
     job = files.apply(preview)
-    assert applied_as(make, job, at) == ["update", MADE_SINCE]
+    assert applied_as(make, job, at) == ["update", taken_now("SW-2-A", "SW-4")]
 
 
 @apart_or_not

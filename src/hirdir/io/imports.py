@@ -1356,8 +1356,9 @@ def _apply_row(run: Run, which: Entity, was: _Stored, values: dict[str, Any]) ->
             was, replace(result, outcome=was.outcome, changes=was.changes, notes=was.notes)
         )
         if moved is None and was.outcome == "create" and isinstance(error, Conflict):
-            # What the row would make has been made since the preview, by somebody else.
-            moved = "a record it would make was made since the preview: preview it again"
+            # What the row would make collides with what is there now: a record made since
+            # the preview, or a spelling given to a model. The conflict says which (P-365).
+            moved = f"{error}: preview it again"
         if moved is not None:
             return _Done("stale", [reason("", moved)])
         return _Done("rejected", _reasons(which, error))
