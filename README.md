@@ -144,10 +144,10 @@ A host with an earlier release is upgraded by installing the new package.
 ## Status
 
 0.9.23 is the latest release. How it fits with vakr and sunstone is in
-[Integrations](docs/integrations.md). 0.9.24 may follow, for smaller faults. Later comes
-1.0.0: an accessibility pass, complete user and operator documentation, backup and restore
-checked, and the timing run again on the release. The order of work is in the
-[build plan](docs/build-plan.md).
+[Integrations](docs/integrations.md). Next is 0.9.24, for smaller faults, tests and tools,
+then 0.9.25, to make the code simpler. Later comes 1.0.0: an accessibility pass, complete
+user and operator documentation, backup and restore checked, and the timing run again on
+the release. The order of work is in the [build plan](docs/build-plan.md).
 
 Every example in this repository is fictional.
 
