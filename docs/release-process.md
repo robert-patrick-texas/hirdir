@@ -424,9 +424,10 @@ ignores is not in the repository and is never published (P-342).
   ignores (`git check-ignore`, which reads `.gitignore` and the clone's own
   `.git/info/exclude`) and leaves those out: a status file or notes kept beside the
   tree are no pages. A new page that is not added yet is rendered and its links are
-  checked. Where git cannot be asked in a work tree, the build stops. `make deb` packs
-  `html/` only when no page in it is of a file git ignores, and the package test looks
-  at the package for the same.
+  checked. Where git cannot be asked in a work tree, the build stops. `make deb` builds
+  the pages anew for the package, pictures and all, and never packs the `html/` of the
+  tree, which an earlier build may have left with files removed since or ignored now.
+  The package test looks at the package for a page of a file git ignores.
 - Navigation order is the `LEADING` and `TRAILING` lists at the top of the script.
   Examples comes after Interfaces, which describes the files. A page that is in neither
   list follows the leading ones, by its path. Release notes are listed newest first

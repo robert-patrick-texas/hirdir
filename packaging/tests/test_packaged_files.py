@@ -1513,12 +1513,12 @@ def test_what_git_ignores_is_never_packed() -> None:
     build = (PACKAGING / "build-deb.sh").read_text(encoding="utf-8")
     assert 'git ls-files -z --cached --others --exclude-standard -- "${paths[@]}" |\n' in build
     assert '} | tar --create --file="$stage/source.tar" --null --files-from=-\n' in build
-    # Of what git ignores, only the two directories that are built are named, and the
-    # pages are refused when one of them is of a file git ignores.
-    assert re.findall(r"built\+=\((.+?)\)", build) == ["src/hirdir/static", "html"]
-    guard, packed = build.index("git -C .. check-ignore --stdin"), build.index("built+=(html)")
-    assert guard < build.index("html/ holds pages of files that git ignores") < packed
-    assert build[guard:packed].count("exit 1") == 2
+    # Of what git ignores, only the web UI that is built is named, and the pages are
+    # built anew, by the build of the documentation, which leaves out what git ignores
+    # (test_packaging_scripts.py runs it).
+    assert "printf '%s\\0' src/hirdir/static; fi\n" in build
+    assert 'python scripts/build_docs.py --out "$stage/html" ||' in build
+    assert 'tar --append --file="$stage/source.tar" --directory="$stage" html\n' in build
     # The wheel is hatchling's, which leaves out what .gitignore names: the file goes
     # into the container with the source.
     assert "paths=(.python-version .gitignore pyproject.toml " in build

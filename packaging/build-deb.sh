@@ -12,15 +12,17 @@
 #
 # The container is given the files the build reads and nothing else: the Python
 # source with the built web UI in src/hirdir/static, the lock, packaging/, examples/, and
-# the HTML documentation in html/ when "make docs" has produced it. packaging/container/
-# build.sh does the work there, and writes lintian's full report beside the package.
-# The package's SHA-256 is written beside it as well, as <package>.sha256.
+# the HTML documentation. packaging/container/build.sh does the work there, and writes
+# lintian's full report beside the package. The package's SHA-256 is written beside it
+# as well, as <package>.sha256.
 #
 # No file that git ignores goes in (P-342): a status file, notes or a database kept
 # beside the tree is never packed. The source is taken as git lists it, the files it
-# tracks and the new ones it does not ignore. The two built directories, which git
-# ignores as build output, are named outright, and html/ is refused when it holds a page
-# of a file git ignores, as an earlier "make docs" may have left one there.
+# tracks and the new ones it does not ignore, and the built web UI, which git ignores as
+# build output, is named outright. The HTML documentation is built anew from the tree, as
+# "make docs" builds it, which leaves out what git ignores (P-367): the html/ of the tree
+# is never packed, since an earlier build may have left in it pages and pictures of files
+# that were removed since, or that git ignores now.
 #
 # Packages of other versions in OUTPUT_DIR are left alone: the package test upgrades
 # from the previous release's package, which it looks for there.
@@ -51,46 +53,27 @@ else
     echo "build-deb: WARNING: src/hirdir/static/index.html does not exist." >&2
     echo "build-deb: WARNING: this package will have NO WEB UI. Run 'make web' first, or 'make deb'." >&2
 fi
-if [ ! -f html/index.html ]; then
-    echo "build-deb: note: html/ does not exist, so the package gets no HTML documentation (make docs)." >&2
-fi
-
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
+uv run --only-group docs python scripts/build_docs.py --out "$stage/html" || {
+    echo "build-deb: the HTML documentation did not build" >&2
+    exit 1
+}
 if [ -e .git ]; then
-    built=()
-    if [ -d src/hirdir/static ]; then built+=(src/hirdir/static); fi
-    if [ -f html/index.html ]; then
-        # Each page's source: X.html is of X.md, and a directory's index.html of its
-        # README.md. git check-ignore prints those it ignores, and exits 1 for none.
-        private=$(cd html && find . -name '*.html' -printf '%P\n' |
-            sed -E 's:(^|/)index\.html$:\1README.md:; s:\.html$:.md:' |
-            git -C .. check-ignore --stdin) || [ $? -eq 1 ] || {
-            echo "build-deb: git check-ignore failed, so html/ cannot be checked" >&2
-            exit 1
-        }
-        if [ -n "$private" ]; then
-            echo "build-deb: html/ holds pages of files that git ignores:" >&2
-            echo "build-deb:   ${private//$'\n'/$'\n'build-deb:   }" >&2
-            echo "build-deb: they must not be packed. Run 'make docs' to write html/ again, or 'make deb'." >&2
-            exit 1
-        fi
-        built+=(html)
-    fi
     {
         git ls-files -z --cached --others --exclude-standard -- "${paths[@]}" |
             while IFS= read -r -d '' path; do
                 # A tracked file that is deleted in the working directory is not built.
                 if [ -e "$path" ]; then printf '%s\0' "$path"; fi
             done
-        if [ ${#built[@]} -gt 0 ]; then printf '%s\0' "${built[@]}"; fi
+        if [ -d src/hirdir/static ]; then printf '%s\0' src/hirdir/static; fi
     } | tar --create --file="$stage/source.tar" --null --files-from=-
 else
     # Not a git work tree, an unpacked archive of the source: there is nothing to ask.
-    if [ -f html/index.html ]; then paths+=(html); fi
     tar --create --file="$stage/source.tar" --exclude=__pycache__ --exclude='*.pyc' \
         --exclude=.pytest_cache --exclude=.ruff_cache "${paths[@]}"
 fi
+tar --append --file="$stage/source.tar" --directory="$stage" html
 cp packaging/container/build.sh "$stage/build.sh"
 
 # A unique tag, so that two builds at once do not replace each other's image. The

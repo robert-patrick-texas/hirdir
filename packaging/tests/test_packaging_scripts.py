@@ -1,5 +1,6 @@
-"""Parts of packaging/package-test.sh, each run by itself in bash, with stand-ins for the
-tools that it calls. `make package-test` runs the whole on a package."""
+"""packaging/build-deb.sh, and parts of packaging/package-test.sh, run with stand-ins for
+docker and the other tools that they call. `make deb` and `make package-test` run them
+whole."""
 
 import json
 import re
@@ -113,3 +114,85 @@ def test_a_report_and_the_command_line_are_read_on_one_day(
     )
     printed = (tmp_path / "out.json").read_text()
     assert said.split(" ", 2) == [str(reads), "0", printed]
+
+
+# docker build reads its Dockerfile; docker run lists what the build is given and makes
+# the package where it is to be.
+BUILDER = """#!/usr/bin/env python3
+import os, subprocess, sys
+if sys.argv[1] == "build":
+    sys.stdin.read()
+if sys.argv[1] == "run":
+    volumes = {}
+    for option, value in zip(sys.argv, sys.argv[1:]):
+        if option == "--volume":
+            outside, inside = value.split(":")[:2]
+            volumes[inside] = outside
+    listed = subprocess.run(
+        ["tar", "--list", "--file", os.path.join(volumes["/in"], "source.tar")],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    open(os.environ["LISTED"], "w").write(listed)
+    for arg in sys.argv:
+        if arg.startswith("HIRDIR_VERSION="):
+            name = "hirdir_" + arg.split("=")[1] + "_amd64.deb"
+            open(os.path.join(volumes["/out"], name), "w").write("")
+"""
+# The documentation as make docs builds it from the tree, into the folder it is given.
+DOCS = """#!/usr/bin/env bash
+if [ "$1" = --version ]; then echo "uv 0.13.15"; exit 0; fi
+while [ "$1" != --out ]; do shift; done
+mkdir -p "$2/images"
+echo built anew >"$2/index.html"
+echo built anew >"$2/images/shown.png"
+touch "$2/.nojekyll"
+"""
+
+
+def test_the_pages_and_pictures_that_a_package_ships_are_built_anew(tmp_path: Path) -> None:
+    """Never the html/ that an earlier make docs left in the tree: its pages and pictures
+    may be of files that were removed since, or that git ignores (P-342)."""
+    tree = tmp_path / "tree"
+    for name in ("build-deb.sh", "container/build.sh", "container/Dockerfile.build"):
+        (tree / "packaging" / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(PACKAGING / name, tree / "packaging" / name)
+    files = {
+        ".gitignore": "/html/\n/dist/\n/src/hirdir/static/\n/images/private.png\n",
+        "README.md": "# hirdir\n",
+        "images/shown.png": "a picture\n",
+        "images/private.png": "a picture that git ignores\n",
+        "src/hirdir/__init__.py": "",
+        "src/hirdir/static/index.html": "the web UI\n",
+        # What an earlier make docs left.
+        "html/index.html": "stale\n",
+        "html/gone.html": "the page of a file removed since\n",
+        "html/images/shown.png": "stale\n",
+        "html/images/private.png": "a picture that git ignores\n",
+        "html/.nojekyll": "",
+    }
+    for name, text in files.items():
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (tree / name).write_text(text)
+    git = [
+        "git",
+        "-C",
+        str(tree),
+        "-c",
+        "user.name=Ada Example",
+        "-c",
+        "user.email=ada@example.com",
+    ]
+    subprocess.run([*git, "init", "--quiet"], check=True)  # noqa: S603 - fixed arguments
+    subprocess.run([*git, "add", "."], check=True)  # noqa: S603 - fixed arguments
+    subprocess.run([*git, "commit", "--quiet", "-m", "x"], check=True)  # noqa: S603
+    run(
+        tmp_path,
+        f"cd {tree}\nexport LISTED={tmp_path}/listed HIRDIR_UV_CACHE=\n"
+        f"packaging/build-deb.sh {tmp_path}/out\n",
+        {"docker": BUILDER, "uv": DOCS, "make": "#!/bin/sh\necho 1.2.3\n"},
+    )
+    listed = (tmp_path / "listed").read_text().split()
+    shipped = sorted(name for name in listed if name.startswith("html/") and not name.endswith("/"))
+    assert shipped == ["html/.nojekyll", "html/images/shown.png", "html/index.html"]
+    assert "src/hirdir/static/index.html" in listed
+    assert "images/private.png" not in listed
