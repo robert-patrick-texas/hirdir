@@ -33,6 +33,7 @@ import { useSorting } from "../lib/useSorting";
 import { TriedBeside } from "./CapacityParts";
 import { CheckField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
+import { SavingSaid } from "./RecordForm";
 import { SortTh } from "./SortTh";
 
 type Setting = Schemas["SettingOut"];
@@ -323,9 +324,10 @@ function TryForm({ inForce, staff, maySave, onSaving, onSaved }: TryFormProps) {
                 saved: it is entered under Lines to keep it.
               </p>
             )}
+            {/* 0.9.24: heard, as the Saving… of a record's form is (P-366). */}
             {saving && (
-              <p role="status" className="muted">
-                Saving…
+              <p>
+                <SavingSaid />
               </p>
             )}
           </section>

@@ -14,6 +14,7 @@
 //   6. A save that the server stored, but whose answer was lost, says that the server could
 //      not be reached; the next save is stale against it, and says so, not that someone else
 //      changed the record.
+//   7. Saving… of the settings tried on Capacity is heard too, by the same live region.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -328,4 +329,47 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("Saving… of the settings tried is heard too: its region is on the page, empty, before the words come", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(120_000);
+  await listen(page.context());
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto("./capacity");
+  await settled();
+  const panel = page.getByRole("region", { name: "Try", exact: true });
+  const siteDefault = panel.getByLabel("Default weight of a site", { exact: true });
+  await siteDefault.fill((await siteDefault.inputValue()) === "7" ? "8" : "7");
+  await panel.getByRole("button", { name: "Try", exact: true }).click();
+  await expect(panel.getByTestId("try-changed")).toContainText("default_site_weight at");
+
+  // Every other file reads the settings, so none is changed here: the server's answer to
+  // the save is a refusal made up by the scenario, after it is held back.
+  await page.route("**/api/v1/settings/*", async (route) => {
+    if (route.request().method() !== "PUT") return route.fallback();
+    await route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      body: JSON.stringify({ type: "about:blank", title: "Stale version", status: 409 }),
+    });
+  });
+  const letGo = await hold(page, "PUT", "**/api/v1/settings/*");
+  await panel.getByRole("button", { name: "Save these settings" }).click();
+  await expect(panel.getByText("Saving…", { exact: true })).toBeVisible();
+  letGo();
+  await expect(panel.getByTestId("try-refused")).toContainText("default_site_weight");
+  await expect(panel.getByText("Saving…", { exact: true })).toHaveCount(0);
+  const { heard } = await heardOn(page);
+  const saying = heard.filter((one) => one.text === "Saving…");
+  expect(saying, "Saving… was on the page").not.toEqual([]);
+  expect(
+    saying.filter((one) => one.came),
+    "Saving… came onto the page with its words, which nobody hears",
+  ).toEqual([]);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["409 PUT"]);
 });
