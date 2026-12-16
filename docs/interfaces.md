@@ -5393,6 +5393,16 @@ it takes the keyboard only from somebody who has not gone on. Reload, after a sa
 was stale, drops what was typed and reads the record again. A form that closes once it
 has saved, as one beneath a row does, has its fields disabled meanwhile.
 
+0.9.24 (P-366): a screen reader says Saving…: its live region comes onto the page empty,
+and is given the words a moment later. A stale refusal goes from a form once the page
+reads the record again, also by the Reload of another form; what was typed in the form
+stays. A save whose answer is lost on the way may have been stored: the next save is
+then stale against it, and says so, and not that someone else changed the record.
+Reload on the page of a place reads what is in force there too, so the notes of its form
+say what the place has now. A user's Details is a form of details as every record's,
+with Undo changes, and it keeps what is typed while the user is read again; so does the
+form of its contact.
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
