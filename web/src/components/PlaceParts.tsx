@@ -238,6 +238,12 @@ export function PlaceDetail(props: PlaceDetailProps) {
     if (tree) onTreeChanged();
   }
 
+  /** 0.9.24: Reload reads what is in force here again too, which the forms say (P-366). */
+  function reload() {
+    place.reload();
+    effective.reload();
+  }
+
   /** Give up something of the place's own, so that what the level above has is in force again. */
   async function inheritAgain(body: Record<string, unknown>, text: string) {
     if (!record) return;
@@ -360,7 +366,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
               to={to}
               onInheritAgain={inheritAgain}
               action={again}
-              onReload={place.reload}
+              onReload={reload}
             />
             {/*
               0.9.0: its references and those of the places above it, each under the place
@@ -384,7 +390,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                   patchPlace(level, record.hid, { row_version: record.row_version, links })
                 }
                 onSaved={() => changed("The links were saved.", false)}
-                onReload={place.reload}
+                onReload={reload}
               />
             </References>
             {/* 0.9.20: its links into external systems, and its ID in each (P-341). */}
@@ -413,7 +419,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                 place={record}
                 activate={makeActive}
                 action={activating}
-                onReload={place.reload}
+                onReload={reload}
               />
             )}
             {editable && ready && (
@@ -426,7 +432,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                   {...(notes ? { notes } : {})}
                   save={(body) => patchPlace(level, record.hid, body)}
                   onSaved={() => changed(`The ${level} was saved.`)}
-                  onReload={place.reload}
+                  onReload={reload}
                 />
               </section>
             )}
@@ -444,7 +450,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                   record={record}
                   save={(body) => patchPlace(level, record.hid, body)}
                   onSaved={() => changed(`The ${level} was renamed.`)}
-                  onReload={place.reload}
+                  onReload={reload}
                   submitLabel="Rename"
                 />
               </section>
@@ -455,7 +461,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                 level={level}
                 place={record}
                 onMoved={changed}
-                onReload={place.reload}
+                onReload={reload}
               />
             )}
             {mayEdit && (
@@ -464,7 +470,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                 level={level}
                 place={record}
                 onChanged={changed}
-                onReload={place.reload}
+                onReload={reload}
               />
             )}
           </>
