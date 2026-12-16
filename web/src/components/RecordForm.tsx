@@ -114,7 +114,7 @@ interface EditFormProps<R, B> {
  * 0.9.24: no page makes the form anew for the record read again, so no form hands on what
  * it held. A record read again by the Reload of another form takes away what a stale save
  * said here. A save whose answer was lost may have been stored: a stale refusal after it
- * says so (P-366).
+ * says so, until a newer record is read (P-366).
  */
 export function EditForm<R extends { row_version: number }, B extends { row_version: number }>(
   props: EditFormProps<R, B>,
@@ -146,8 +146,9 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
-  // 0.9.24: whether a save got no answer since the last one taken. The server may have
-  // stored it, and then the version the form holds is old (P-366).
+  // 0.9.24: whether a save got no answer since the form last took the record, from a save
+  // or read again. The server may have stored it, and then the version the form holds is
+  // old (P-366).
   const [unanswered, setUnanswered] = useState(false);
   const cause = useContext(StaleCause);
 
@@ -168,6 +169,9 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       setBase({ record, taken: formOf(specs, stored) });
       setValues(carryTyped(specs, base.taken, values, stored));
       if (changed.length > 0) setMeanwhile((was) => [...new Set([...was, ...changed])]);
+      // 0.9.24: a newer record holds what a save whose answer was lost may have stored
+      // (P-366).
+      if (others) setUnanswered(false);
     }
   }
   // Said while the field still holds something other than what the record has.

@@ -21,6 +21,8 @@
 //      and a blank name is refused in the page, before anything is sent.
 //   9. On a user's page, a stale refusal under the contact forms, Another contact, or none,
 //      Take its contact away and Answerable to, goes once Reload reads the user again.
+//  10. Once a record is read again after a save whose answer was lost, a later stale save
+//      says that someone else changed the record, not that the lost save may have.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -621,4 +623,57 @@ test("a stale refusal under Answerable to, of an agent, goes once Reload reads t
   ).toBeVisible();
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("once the item is read again after a save whose answer was lost, a later stale save says that someone else changed it", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `${suffix}-lost-read` });
+  const path = `/items/${item.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./items/${item.hid}`);
+  await settled();
+  const details = region(page, "Details").locator("form");
+  const tag = details.locator('[name="asset_tag"]');
+  const refusal = details.locator(".alert-error");
+  await tag.fill(`KEPT-${suffix}`);
+  // The server stores the save, and its answer is lost on the way.
+  let lost = false;
+  await page.route(`**/api/v1${path}`, async (route) => {
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await tag.press("Enter");
+  await expect(refusal).toContainText("The server could not be reached.");
+
+  // The condition is saved with the version the page holds, and is stale against that
+  // save. Reload under it reads the item again, with the save in it.
+  const condition = region(page, "Record the condition");
+  await condition.getByLabel("Condition").selectOption({ index: 1 });
+  await condition.getByRole("button", { name: "Save condition" }).click();
+  await expect(condition.getByText("This record has changed.")).toBeVisible();
+  const readAgain = answer(page, "GET", path);
+  await condition.getByRole("button", { name: "Reload" }).click();
+  await readAgain;
+  await settled();
+  await expect(details.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+
+  // Somebody else changes the item: the next save in Details is stale against their change.
+  await change(request, headers, "patch", path, { comments: "Moved to the west room" });
+  await tag.fill(`NEXT-${suffix}`);
+  const stale = answer(page, "PATCH", path);
+  await tag.press("Enter");
+  expect((await stale).status()).toBe(409);
+  await expect(refusal).toContainText("Someone changed it after you opened it");
+  await expect(refusal).not.toContainText("got no answer");
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
 });
