@@ -103,6 +103,9 @@ CONTENT_SECURITY_POLICY = (
     "default-src 'self'; img-src 'self' blob:; base-uri 'self'; form-action 'self'; "
     "frame-ancestors 'none'"
 )
+# The health word that a monitor asks for reads no database, so it waits for no turn at
+# it: a busy server still answers it at once, and is not taken for one that is down.
+NO_TURN = f"{API_PREFIX}/health/live"
 # The routes whose body is a reference file, which may be larger than an import.
 UPLOADS = re.compile(r"/api/v1/reference-files(/[0-9a-f-]{36}/content)?")
 # A download is not compressed again: what is not text is compressed already, or gains
@@ -142,7 +145,8 @@ class Gateway:
     loop: before the request waits for a thread or for the database.
     A request of the API that it lets on waits here for its turn at the database: as
     many have a turn at once as the pool keeps connections, and the rest wait on the
-    event loop, holding no thread and no connection (P-368).
+    event loop, holding no thread and no connection (P-368). `/health/live` waits for
+    none, since it reads no database.
     Every answer of the API says the health of the server and what it refuses, in
     `X-Hirdir-Health`, as they are when the answer begins, its own time counted.
     """
@@ -276,7 +280,8 @@ class Gateway:
                 await refused(scope, receive, send_with_headers)
                 return
             try:
-                async with scope["app"].state.turns if is_api else nullcontext():
+                turn = is_api and route != NO_TURN
+                async with scope["app"].state.turns if turn else nullcontext():
                     await self.app(scope, heard, send_with_headers)
             except Exception:
                 log.exception(

@@ -463,7 +463,10 @@ upload, by its extension and by its first bytes.
   page and for the background work. So the pool runs short only where more than 10 of
   these begin at the same moment, and then the next waits until one of them gives a
   connection back. The page and its files take no turn, and what the ceiling refuses is
-  refused before the turn. Until 0.9.24 nothing held back how many went in: each request
+  refused before the turn. `/health/live` takes none either: it reads no database and
+  runs on the event loop, so it needs no thread, and a busy server answers it at once.
+  A monitor that asks it with a short timeout then does not take a busy server for one
+  that is down. `/health/ready` reads the database, so it waits for its turn. Until 0.9.24 nothing held back how many went in: each request
   took a connection as its sign-in was checked, and kept it while it waited for a thread
   to run its route and then to check its answer. With 100 or more at once, every
   connection was held by a request that waited for a thread, and every thread by a

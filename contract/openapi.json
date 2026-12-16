@@ -45673,7 +45673,7 @@
     },
     "/api/v1/health/live": {
       "get": {
-        "description": "Say that the process is running. Needs no sign-in.",
+        "description": "Say that the process is running. Needs no sign-in. It reads no database and runs\non the event loop, so it waits for no turn and no thread: a busy server answers it\nat once (P-368).",
         "operationId": "live_api_v1_health_live_get",
         "responses": {
           "200": {

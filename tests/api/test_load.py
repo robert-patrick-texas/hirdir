@@ -28,7 +28,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from hirdir.api import busy
 from hirdir.app import API_PREFIX, ROUTERS, Gateway
 from hirdir.config import Config
-from hirdir.db.engine import make_engine, make_sessions
+from hirdir.db.engine import POOL, make_engine, make_sessions
 from hirdir.domain import accounts, audit, load, settings
 from hirdir.domain.load import Ceiling
 from hirdir.io import measures
@@ -1410,8 +1410,9 @@ def test_a_request_that_declares_no_body_is_whole_when_it_arrives(ticking: Clock
 
 
 def test_a_request_of_the_api_waits_its_turn_at_the_database(ticking: Clock) -> None:
-    """One turn at the database, which a read holds. Two reads that come next wait for
-    it, in the order they came, and the page waits for nothing."""
+    """One turn at the database, which a read holds. Three reads that come next wait for
+    it, in the order they came, `/health/ready` among them. The page and `/health/live`,
+    which reads no database, wait for nothing."""
     meter = a_meter()
     turns = anyio.Semaphore(1)
     entered: list[str] = []
@@ -1431,18 +1432,20 @@ def test_a_request_of_the_api_waits_its_turn_at_the_database(ticking: Clock) -> 
             Wire(meter, turns=turns),
             Wire(meter, path=f"{API}/items", turns=turns),
             Wire(meter, path="/items", turns=turns),
+            Wire(meter, path=f"{API}/health/live", turns=turns),
             Wire(meter, path=f"{API}/users", turns=turns),
+            Wire(meter, path=f"{API}/health/ready", turns=turns),
         ]
         held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
-        await until(lambda: turns.statistics().tasks_waiting == 2 and len(entered) == 2)
-        assert set(entered) == {f"{API}/tags", "/items"}
+        await until(lambda: turns.statistics().tasks_waiting == 3 and len(entered) == 3)
+        assert set(entered) == {f"{API}/tags", "/items", f"{API}/health/live"}
         let_go.set()
         await asyncio.gather(*held)
         return wires
 
     wires = asyncio.run(scene())
-    assert entered[2:] == [f"{API}/items", f"{API}/users"]
-    assert [wire.status for wire in wires] == [200] * 4
+    assert entered[3:] == [f"{API}/items", f"{API}/users", f"{API}/health/ready"]
+    assert [wire.status for wire in wires] == [200] * 6
     assert turns.value == 1
 
 
@@ -1491,6 +1494,36 @@ def test_the_wait_for_a_turn_is_in_the_time_of_a_request_with_a_body(ticking: Cl
 
     asyncio.run(scene())
     assert meter.picture(*ticking()).response_ms == load.Spread(5000.0, 5000.0, 5000.0)
+
+
+def test_the_health_word_of_a_monitor_needs_no_turn_and_no_thread(
+    config: Config, built: tuple[FastAPI, Config]
+) -> None:
+    """Every turn at the database and every thread of the server are taken, as in a
+    burst. `GET /health/live` is answered all the same, so that a monitor that asks it
+    with a short timeout does not take a busy server for one that is down."""
+    app = application(config, built)
+
+    async def scene() -> Wire:
+        threads = anyio.to_thread.current_default_thread_limiter()
+        holders = [object() for _ in range(int(threads.total_tokens))]
+        for holder in holders:
+            await threads.acquire_on_behalf_of(holder)
+        for _ in range(POOL["pool_size"]):
+            await app.state.turns.acquire()
+        wire = Wire(app.state.load, path=f"{API}/health/live")
+        asked = asyncio.ensure_future(app(wire.scope, wire.receive, wire.send))
+        try:
+            await until(asked.done)
+        finally:
+            asked.cancel()
+            for holder in holders:
+                threads.release_on_behalf_of(holder)
+        return wire
+
+    wire = asyncio.run(scene())
+    assert wire.status == 200
+    assert wire.sent[-1]["body"] == b'{"status":"ok","detail":""}'
 
 
 # --- the settings of the ceiling -----------------------------------------------------

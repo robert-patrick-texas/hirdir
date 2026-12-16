@@ -36,8 +36,10 @@ meta = APIRouter(tags=["About"])
 
 
 @health.get("/live")
-def live() -> schemas.Health:
-    """Say that the process is running. Needs no sign-in."""
+async def live() -> schemas.Health:
+    """Say that the process is running. Needs no sign-in. It reads no database and runs
+    on the event loop, so it waits for no turn and no thread: a busy server answers it
+    at once (P-368)."""
     return schemas.Health(status="ok")
 
 
