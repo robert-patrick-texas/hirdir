@@ -501,20 +501,21 @@ class _Step:
 class _Flight:
     """A request that is being answered."""
 
-    # When the server had the request: when it arrived, or when the last piece of its
-    # body that came was handed to the application.
+    # When its time began: when it arrived, made later by each wait for a piece of its
+    # body, which is its sender's time and not the server's.
     began: float
     # Whether its time is in the measure of time.
     measured: bool
-    # Whether the server has the whole of it. One whose body has not all come waits
-    # for its sender and not for the server: it is in flight, and in neither measure.
-    whole: bool
     # Whether it is long by nature, and whether it is of the API at all.
     long: bool = False
     api: bool = True
     # Whether it is a sign-in or a change that is stored: in the measure of time, and
     # not among the reads, by which what is refused is decided.
     kept: bool = False
+    # Since when the server has waited for a piece of its body, while it waits.
+    # The request then waits for its sender and not for the server: it is in flight,
+    # in neither measure, and has no age.
+    sending: float | None = None
 
 
 @dataclass
@@ -567,34 +568,41 @@ class Meter:
         now: float,
         cpu: float,
         measured: bool,
-        whole: bool = True,
         long: bool = False,
         api: bool = True,
         kept: bool = False,
     ) -> int:
         """Note that a request arrived, and return what to end it with. `measured` says
         whether its time is in the measure of time, as that of a read or a change of
-        the API is, and `whole` whether the server has all of it: a request that
-        declares a body is not whole until the body has come. `long` says that it is
-        long by nature, `api` that it is of the API, whose requests are counted for
-        who asked them, and `kept` that it is a sign-in or a change that is stored,
-        which is never refused and is not among the reads."""
+        the API is. `long` says that it is long by nature, `api` that it is of the
+        API, whose requests are counted for who asked them, and `kept` that it is a
+        sign-in or a change that is stored, which is never refused and is not among
+        the reads. From now it waits for the server, its turn at the database too."""
         with self._lock:
             now = self._advance(now, cpu)
             self._tokens += 1
-            self._flights[self._tokens] = _Flight(now, measured, whole, long, api, kept)
+            self._flights[self._tokens] = _Flight(now, measured, long, api, kept)
             return self._tokens
 
-    def heard(self, token: int, now: float, cpu: float, whole: bool) -> None:
-        """Note that a piece of the body of a request was handed to the application,
-        and whether it was the last. The time of the request begins here, at the last
-        piece that came: what its sender took to send it is not the server's time."""
+    def listens(self, token: int, now: float, cpu: float) -> None:
+        """Note that the server waits for a piece of the body of a request. From now
+        the request waits for its sender, and not for the server."""
         with self._lock:
             flight = self._flights.get(token)
-            if flight is None or flight.whole:
+            if flight is not None:
+                flight.sending = self._advance(now, cpu)
+
+    def heard(self, token: int, now: float, cpu: float) -> None:
+        """Note that the piece of the body the server waited for has come, or that the
+        sender went away. The request waits for the server again, and its time begins
+        later by the wait: what a sender takes is not the server's."""
+        with self._lock:
+            flight = self._flights.get(token)
+            if flight is None or flight.sending is None:
                 return
-            flight.began = self._advance(now, cpu)
-            flight.whole = whole
+            now = self._advance(now, cpu)
+            flight.began += now - flight.sending
+            flight.sending = None
 
     def ended(
         self,
@@ -608,13 +616,15 @@ class Meter:
         """Note that the last byte of the answer to a request was sent, with its
         status; and for a request of the API who asked, where the check of the sign-in
         found an account, and what was asked. It costs the request a few additions:
-        the lists are worked out when they are asked for."""
+        the lists are worked out when they are asked for. One given up while it waited
+        for a piece of its body is timed to when that wait began."""
         with self._lock:
             flight = self._flights.pop(token, None)
             if flight is None:
                 return
             now = self._advance(now, cpu)
-            taken_ms = (now - flight.began) * 1000
+            until = now if flight.sending is None else flight.sending
+            taken_ms = (until - flight.began) * 1000
             step = self._steps[-1]
             step.count(status, taken_ms, flight.measured)
             if flight.measured:
@@ -682,7 +692,7 @@ class Meter:
             if self._read_at is None or not 0 <= now - self._read_at < READ_EVERY_SECONDS:
                 return self._read(self._advance(now, cpu))
             flight = self._flights.get(token)
-            if flight is not None and flight.measured and flight.whole:
+            if flight is not None and flight.measured and flight.sending is None:
                 taken_ms = (now - flight.began) * 1000
                 band = band_of(taken_ms, bounds_of(self.ceiling.response_ms))
                 if band > HEALTHS.index(self._reading.health):
@@ -691,13 +701,14 @@ class Meter:
 
     def picture(self, now: float, cpu: float, but: int | None = None) -> Picture:
         """Return everything the meter says now, the measures read afresh. `but` is the
-        request that asks, which is not counted among those in flight. One whose body
-        has not all come is counted, and has no age: it waits for its sender."""
+        request that asks, which is not counted among those in flight. One for which the
+        server waits for a piece of its body is counted, and has no age: it waits for
+        its sender."""
         with self._lock:
             now = self._advance(now, cpu)
             reading = self._read(now)
             flying = [flight for token, flight in self._flights.items() if token != but]
-            waits = [(now - flight.began) * 1000 for flight in flying if flight.whole]
+            waits = [(now - flight.began) * 1000 for flight in flying if flight.sending is None]
             # What the steps count is taken as it stands, under the lock.
             steps = [copy(step) for step in self._steps]
             ceiling = self.ceiling
@@ -846,9 +857,9 @@ class Meter:
         """Return the times that how long requests take is read of, in order: of the
         requests of the measure that came in the last `over_seconds`, whatever each
         took, with the time waited so far by those in flight, however long ago they
-        came; and the same of the reads alone. A request is in them from when the
-        server had the whole of it, so one leaves `over_seconds` after it came and not
-        after it was answered: a stall that is over is not read as one that lasts.
+        came; and the same of the reads alone. A request is in them from when its time
+        began, so one leaves `over_seconds` after that and not after it was answered: a
+        stall that is over is not read as one that lasts.
         Those in flight are in them so that a server from which nothing comes back is
         not taken for an idle one."""
         since = now - self.ceiling.over_seconds
@@ -860,7 +871,7 @@ class Meter:
                 if read:
                     reads.append(taken)
         for flight in self._flights.values():
-            if flight.measured and flight.whole:
+            if flight.measured and flight.sending is None:
                 waited = (now - flight.began) * 1000
                 every.append(waited)
                 if not flight.kept:

@@ -1474,14 +1474,14 @@ are in the database at once, since the database works without holding the others
 A stretch in which nothing was asked is filled, when something next asks, with the
 processor time used in it, spread evenly.
 
-**The time of a request** begins when the server has the whole of it and ends at the
-last byte of its answer. A request that declares no body is whole when it arrives. One
-that declares a body is whole when the last piece of the body has been handed to the
-application, so what a sender, or the network, takes to send is in no time. Until then
-it is in flight, and is in neither measure and has no age: a request whose body never
-comes holds nothing busy. One that is answered before its body has all come, as a
-request that is not signed in is, is timed from the last piece that did come, or from
-its arrival; one refused as too large, from its arrival.
+**The time of a request** runs from its arrival to the last byte of its answer, less
+each wait of the server for a piece of its body (P-368). So what a sender, or the
+network, takes to send is in no time. The wait for a turn at the database is in it,
+whether the body has come or not. While the server waits for a piece of the body, the
+request is in flight, is in neither measure and has no age: a request whose body never
+comes makes nothing busy. One given up so is timed to when that wait began. The same
+holds for one refused as too large, whose body the server reads and throws away before
+it answers.
 
 **What a request is.** Each route of the API is one of four, by the route and not by
 its method alone:
@@ -1491,7 +1491,7 @@ its method alone:
 | Long by nature: everything under `/reports`, with `POST /reports/capacity/try`; `POST /exports`, `POST /exports/all`, `POST /users/export`, and `GET /exports/netops` with `GET /exports/netops/left-out`, which is found by writing the bundle (P-352); the previews, `POST /imports/preview` and `POST /items/bulk-update`, also where one stores a preview of more than a hundred rows for the background work and answers at once, since what it begins is long (P-325); and `POST /kept-answers/check`. Seconds of one say nothing of the server | no | while the health is `very_slow` or `busy` |
 | A read: every other `GET` of the API, the pages of lists among them, and the `POST .../query` that asks for a page of a list | yes | while the health is `busy` |
 | Kept: `POST /auth/sign-in` and the rest of `/auth`, and every request that stores a change, which is every other `POST`, `PUT`, `PATCH` and `DELETE`, applying a preview among them. A save that takes four seconds is a slow server | yes | never |
-| Apart: `/health/live` and `/health/ready`; `GET /about` and `GET /about/load`; `GET /settings`, so that an Admin who set the ceiling too low can set it again; `GET /openapi.json`; and a request that no route answers. They are asked for by the clock and answered at once | no | never |
+| Apart: `/health/live` and `/health/ready`; `GET /about` and `GET /about/load`; `GET /settings`, so that an Admin who set the ceiling too low can set it again; `GET /openapi.json`; and a request that no route answers. They are asked for by the clock. `/health/live` reads no database, and is answered at once. The rest wait for their turn at the database with every other request of the API (P-368) | no | never |
 
 The page itself and its files are not of the API: never refused, and in no measure.
 
@@ -1499,7 +1499,7 @@ The page itself and its files are not of the API: never refused, and in no measu
 
 | Measure | What it is | Its ceiling |
 |---|---|---|
-| `response_ms` | how long requests take: the 95th percentile, in milliseconds, of the time taken by the requests of the measure that came in that time, whatever each took, and of the time waited so far by those still in flight, however long ago they came. With no such request there is no measure. The percentile is one of the times, by the nearest rank from the top: the k-th slowest, where k is five in a hundred of them rounded up, and one at the least. So of twenty or fewer it is the slowest, of twenty-one to forty the second slowest, and of a hundred the fifth: on a quiet server one slow answer is the measure for as long as it is in it, which is what the person who waited for it met. A request is in it from when the server had the whole of it: it leaves the measure `busy_over_seconds` after it came, not after it was answered, so a stall that is over is not read as one that lasts. Those in flight are in it so that a server from which nothing comes back is not taken for an idle one | `busy_response_ms`, 3000 unless set |
+| `response_ms` | how long requests take: the 95th percentile, in milliseconds, of the time taken by the requests of the measure that came in that time, whatever each took, and of the time waited so far by those still in flight, however long ago they came. With no such request there is no measure. The percentile is one of the times, by the nearest rank from the top: the k-th slowest, where k is five in a hundred of them rounded up, and one at the least. So of twenty or fewer it is the slowest, of twenty-one to forty the second slowest, and of a hundred the fifth: on a quiet server one slow answer is the measure for as long as it is in it, which is what the person who waited for it met. A request is in it from when its time began: it leaves the measure `busy_over_seconds` after that, not after it was answered, so a stall that is over is not read as one that lasts. Those in flight are in it so that a server from which nothing comes back is not taken for an idle one | `busy_response_ms`, 3000 unless set |
 | `cpu_percent` | the processor: the processor time the process used in that time, every thread of it, as a percentage of that time on one processor. It is near 100 where the server works without a pause, and passes it where several requests are in the database at once: four at once read about 200. A server that started later than that used nothing before | `busy_cpu_percent`, 95 unless set |
 
 **The health of the server** is one word, for a mark that is green, yellow, orange or
@@ -1613,12 +1613,12 @@ kilobytes, so that it can be asked every few seconds:
 | `started_at`, `at` | when the server started, and its measures with it; when this was read |
 | `totals` | over the window: `requests`, and of them `ok`, `not_accepted`, `failed` and `busy`, those refused; `response_ms` and `cpu_percent`, each with `low`, `average` and `high`; and `bands`. `low`, `average` and `high` of `response_ms` are of every answer but an answer of busy; its `p50`, `p95` and `p99` are of the requests of the measure, the reads and the changes of the API, answered in the window. The times are null where nothing was answered. Those of the processor are of the steps that are whole, the one under way being read only while there is no other, and each may pass 100 |
 | `totals.bands` | the requests of the measure answered in the window, counted by how long each took: `bounds_ms`, three bounds in milliseconds, a third of `busy_response_ms`, two thirds of it and the ceiling, `[1000, 2000, 3000]` unless set, and those of 3000 where the setting is 0; and `counts`, four numbers: under the first bound, from it to under the second, from the second to the third, and past the third |
-| `in_flight` | `count`, the requests being answered now, this one not counted and those whose body has not all come counted, and `oldest_ms`, how long the oldest has waited since the server had the whole of it, null with none |
+| `in_flight` | `count`, the requests being answered now, this one not counted and those that wait for a piece of their body counted, and `oldest_ms`, the time of the oldest so far, null with none |
 | `process` | `memory_bytes`, the memory the server's process holds |
 | `host` | `memory_total_bytes`, `memory_used_bytes` and `memory_free_bytes`, free being what a new process could have; `disk_total_bytes` and `disk_free_bytes`, of the disk the inventory is kept on; `processors`; and `load_1m`, the load average of the last minute. Each is null where the host does not say |
 | `worker` | whether the background work is being done: `running`, by the process of its own; `not_running`; or `in_process`, by the server itself (P-267) |
 | `points` | the steps of the window, the oldest first, as lists side by side, for a graph: `at`, when the first began, and `requests`, `average_ms`, `high_ms`, `p50_ms`, `p95_ms`, `cpu_percent` and `busy`, entry `i` of each being the step that began `i` times `step_seconds` after `at`. There are as many as the server has run steps, 120 at the most, and the last is under way. A step in which nothing was answered has null for its times, one in which nothing of the measure was has null for `p50_ms` and `p95_ms`, and the step under way has null for `cpu_percent` until a second of it has passed. `cpu_percent` may pass 100 |
-| `slowest` | the ten slowest requests of the measure answered in the window, the slowest first, those in flight not among them. Each has `at`, when the server had the whole of it; `method`; `route`, the route as its pattern, `/api/v1/items/{hid}`, and null for a request that no route answers; `ms`, how long its answer took; `status`; `request_id`, as the log has it; and `who`, with `kind`, `hid` and `username` |
+| `slowest` | the ten slowest requests of the measure answered in the window, the slowest first, those in flight not among them. Each has `at`, when its time began; `method`; `route`, the route as its pattern, `/api/v1/items/{hid}`, and null for a request that no route answers; `ms`, how long its answer took; `status`; `request_id`, as the log has it; and `who`, with `kind`, `hid` and `username` |
 | `slowest_long` | the five slowest of what is long by nature, the reports, the exports and the previews, with the same members: kept apart, since they are in no measure |
 | `people` | who asked anything of the API in the window, and what each met: `kind`, `hid` and `username`; `requests`, every request, those refused among them; `bands`, its requests of the measure by how long each took, four counts as in `totals.bands`; `slowest_ms`, the longest of them, null with none; `busy`, how many were answered `503` as busy; `failed`, how many failed, `5xx`; and `last_at`, when the last came |
 

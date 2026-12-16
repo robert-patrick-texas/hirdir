@@ -463,14 +463,18 @@ upload, by its extension and by its first bytes.
   page and for the background work. So the pool runs short only where more than 10 of
   these begin at the same moment, and then the next waits until one of them gives a
   connection back. The page and its files take no turn, and what the ceiling refuses is
-  refused before the turn. Until 0.9.24 nothing held back how many went in: each request
-  took a connection as its sign-in was checked, and kept it while it waited for a thread
-  to run its route and then to check its answer. With 100 or more at once, every
-  connection was held by a request that waited for a thread, and every thread by a
-  request that waited for a connection, until the pool gave up after 30 s and the
-  request was answered 500. A client that sends its body or reads its answer slowly
-  keeps its turn as long. In the package nginx stands in front, which reads a body whole
-  before it passes it on and takes an answer as fast as the server gives it.
+  refused before the turn. `/health/live` takes none either: it reads no database and
+  runs on the event loop, so it needs no thread, and a busy server answers it at once.
+  A monitor that asks it with a short timeout then does not take a busy server for one
+  that is down. `/health/ready` reads the database, so it waits for its turn. Until
+  0.9.24 nothing held back how many went in: each request took a connection as its
+  sign-in was checked, and kept it while it waited for a thread to run its route and
+  then to check its answer. With 100 or more at once, every connection was held by a
+  request that waited for a thread, and every thread by a request that waited for a
+  connection, until the pool gave up after 30 s and the request was answered 500. A
+  client that sends its body or reads its answer slowly keeps its turn as long. In the
+  package nginx stands in front, which reads a body whole before it passes it on and
+  takes an answer as fast as the server gives it.
 - **What is done by the clock.** A few things are done at set times, and not by a
   request: the record of the capacity balance each Monday a minute after midnight, and
   each night five minutes after midnight the long reports worked out ahead and kept,
@@ -663,15 +667,20 @@ page. This is how it is built, and why so.
   whatever answered it, and tells the meter when each arrives and ends, with its
   status. The meter is kept on the application's state, where `bind` puts everything of
   one installation, so an application has one for each installation it is bound to.
-- **When the time of a request begins.** When the server has the whole of it: at its
-  arrival where it declares no body, and otherwise when the last piece of its body is
-  handed to the application, which `Gateway` sees by standing between the two. What a
-  slow sender takes to send is the network's time and not the server's. And a request
-  whose body never comes, five sign-ins of which only the headers were sent, would
-  otherwise wait for ever with the others in flight and hold the server busy for
-  good: until it is whole it is counted as in flight, which it is, and is in neither
-  measure. nginx reads a body whole before it passes it on, so behind it the two
-  moments are the same.
+- **What the time of a request is.** The time it waits for the server: from its arrival
+  to the last byte of its answer, less each wait for a piece of its body. Every piece
+  passes through `Gateway`, on its way to the application or, for a body too large, to
+  be thrown away. So `Gateway` sees each such wait, and tells the meter when it begins
+  and ends. What a slow sender takes to send is the network's time and not the server's.
+  And a request whose body never comes, five sign-ins of which only the headers were
+  sent, would otherwise wait for ever with the others in flight and hold the server busy
+  for good: while the server waits for its body it is counted as in flight, which it is,
+  and is in neither measure. The wait for a turn at the database is the server's time,
+  whether the body has come or not (P-368). Until 0.9.24 the time of a request with a
+  body began at the last piece of the body, which the application reads only after its
+  turn: so a burst of saves, or of pages of the item list asked for with `POST`, was
+  never slow in the measures, and the ceiling never refused it. nginx reads a body whole
+  before it passes it on, so behind it no piece is waited for.
 - **Every way out is counted.** A request leaves the meter when the last byte of its
   answer is sent, and otherwise when `Gateway` is left: by an answer cut short after it
   began, by a client that went away, by a request that was given up, by an error before

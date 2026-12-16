@@ -103,6 +103,9 @@ CONTENT_SECURITY_POLICY = (
     "default-src 'self'; img-src 'self' blob:; base-uri 'self'; form-action 'self'; "
     "frame-ancestors 'none'"
 )
+# The health word that a monitor asks for reads no database, so it waits for no turn at
+# it: a busy server still answers it at once, and is not taken for one that is down.
+NO_TURN = f"{API_PREFIX}/health/live"
 # The routes whose body is a reference file, which may be larger than an import.
 UPLOADS = re.compile(r"/api/v1/reference-files(/[0-9a-f-]{36}/content)?")
 # A download is not compressed again: what is not text is compressed already, or gains
@@ -131,17 +134,19 @@ class Gateway:
 
     It is the outermost layer, so it is where the server measures itself (P-265): every
     request is timed to the last byte of its answer and counted by its status, in the
-    meter of the application. Its time begins when the server has the whole of it: when
-    it arrives, where it declares no body, and otherwise when the last piece of its body
-    is handed to the application, so that what a sender takes to send is never the
-    server's time, and a request whose body never comes holds nothing busy. An answer
-    that was not sent to its last byte, cut short, never begun or given up, is counted
-    as failed. And it is where a server whose health is very slow or busy answers what
-    it refuses, at once, on the event loop: before the request waits for a thread or
-    for the database.
+    meter of the application. Its time runs from when it arrives, less each wait for a
+    piece of its body, here or in the application: what a sender takes to send is
+    never the server's time, and the wait for a turn at the database is (P-368). So a
+    request whose body never comes makes the measures say nothing busy. It keeps its
+    turn at the database all the same: only nginx in front, which reads a body whole
+    before it passes it on, keeps that short. An answer that was not sent to its last
+    byte, cut short, never begun or given up, is counted as failed. And it is where a
+    server whose health is very slow or busy answers what it refuses, at once, on the
+    event loop: before the request waits for a thread or for the database.
     A request of the API that it lets on waits here for its turn at the database: as
     many have a turn at once as the pool keeps connections, and the rest wait on the
-    event loop, holding no thread and no connection (P-368).
+    event loop, holding no thread and no connection (P-368). `/health/live` waits for
+    none, since it reads no database.
     Every answer of the API says the health of the server and what it refuses, in
     `X-Hirdir-Health`, as they are when the answer begins, its own time counted.
     """
@@ -208,14 +213,13 @@ class Gateway:
                 now,
                 cpu,
                 measured=load.measured(kind),
-                whole=not has_body,
                 long=kind == load.LONG,
                 api=is_api,
                 kept=kind == load.KEPT,
             )
             scope["state"]["in_flight"] = flight
             refused = self._too_large(scope, headers, root)
-            if has_body and refused is None:
+            if has_body:
                 heard = self._hearing(receive, meter, flight)
 
         started = False
@@ -270,13 +274,14 @@ class Gateway:
                 # The rest of the body is read and thrown away before the answer, so
                 # that a proxy that is still sending it is answered rather than cut off.
                 while True:
-                    message = await receive()
+                    message = await heard()
                     if message["type"] != "http.request" or not message.get("more_body"):
                         break
                 await refused(scope, receive, send_with_headers)
                 return
             try:
-                async with scope["app"].state.turns if is_api else nullcontext():
+                turn = is_api and route != NO_TURN
+                async with scope["app"].state.turns if turn else nullcontext():
                     await self.app(scope, heard, send_with_headers)
             except Exception:
                 log.exception(
@@ -318,21 +323,20 @@ class Gateway:
 
     @staticmethod
     def _hearing(receive: Receive, meter: load.Meter, flight: int) -> Receive:
-        """Return what hands the body of a request to the application and tells the
-        meter of each piece: the time of the request begins at the last piece that
-        came, and it is whole once the last piece of all has. A sender that goes away
-        leaves it as it was."""
+        """Return what hands the body of a request on, to the application or to be
+        thrown away, and tells the meter while each piece is waited for: that wait is
+        the sender's time, and not the server's. Once the last piece has come, or the
+        sender has gone, nothing more is told."""
         over = False
 
         async def heard() -> Message:
             nonlocal over
+            if over:
+                return await receive()
+            meter.listens(flight, *measures.clock())
             message = await receive()
-            if not over:
-                if message["type"] == "http.request":
-                    over = not message.get("more_body")
-                    meter.heard(flight, *measures.clock(), whole=over)
-                else:
-                    over = True
+            meter.heard(flight, *measures.clock())
+            over = message["type"] != "http.request" or not message.get("more_body")
             return message
 
         return heard
