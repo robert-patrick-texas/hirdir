@@ -3,6 +3,8 @@
 //
 //   1. Reload reads again what a place has in force, as well as the place: the note above
 //      its shipping address says what the place has now.
+//   2. What is typed for a user's contact stays when the user is changed and read again,
+//      and so does what is typed in its Details while the user is read again after a save.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -27,6 +29,19 @@ async function late(page: Page): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 150 + ((turn * 113) % 351)));
     await route.fallback();
   });
+}
+
+/** Hold the page's requests of one method to a path, until they are let go. */
+async function hold(page: Page, method: string, path: string): Promise<() => void> {
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
+  await page.route(path, async (route) => {
+    if (route.request().method() === method) await held;
+    await route.fallback();
+  });
+  return letGo;
 }
 
 /** A record as it is stored now. */
@@ -94,4 +109,58 @@ test("Reload reads again what a place has in force: the note above its shipping 
   await expect(note).not.toContainText("100 Example Way");
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("what is typed for a user's contact stays when the user is changed, and so does what is typed in its Details after a save", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const made = (await make(request, headers, "/users", {
+    username: `e2e-${suffix}-kim`,
+    role: "viewer",
+    contact: { name: `Kim Lee ${suffix}`, email: `kim.lee.${suffix}@example.org` },
+  })) as unknown as { user: { hid: string } };
+  const user = made.user.hid;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./admin/users/${user}`);
+  await settled();
+  const contact = page.locator("form", {
+    has: page.getByRole("button", { name: "Save on the contact" }),
+  });
+  const email = contact.locator('[name="email"]');
+  await email.fill(`kim.new.${suffix}@example.org`);
+
+  // The user is changed, and read again: what is typed for the contact stays.
+  const details = region(page, "Details").locator("form");
+  const notes = details.getByLabel("Notes");
+  const readAgain = await hold(page, "GET", `**/api/v1/users/${user}`);
+  await notes.fill("Until the end of the project.");
+  const saved = answer(page, "PATCH", `/users/${user}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  // Typed in Details while the user is read again after the save.
+  await notes.press("End");
+  await page.keyboard.type(" Then ask.");
+  const read = answer(page, "GET", `/users/${user}`);
+  readAgain();
+  await read;
+  await settled();
+  await expect(page.getByTestId("user-notes")).toHaveText("Until the end of the project.");
+  await expect(notes).toHaveValue("Until the end of the project. Then ask.");
+  await expect(details.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await expect(email).toHaveValue(`kim.new.${suffix}@example.org`);
+
+  // Each saves what was typed in it.
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByTestId("user-notes")).toHaveText(
+    "Until the end of the project. Then ask.",
+  );
+  await contact.getByRole("button", { name: "Save on the contact" }).click();
+  await expect(page.getByTestId("person-email")).toHaveText(`kim.new.${suffix}@example.org`);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
 });
