@@ -456,7 +456,7 @@ upload, by its extension and by its first bytes.
   the API waits in `Gateway` for its turn at the database, on the event loop, as it
   comes. 40 have a turn at once, one for each connection the pool keeps, and the rest
   wait in the order they came, holding no thread and no connection. A request keeps its
-  turn until its answer is sent. One with a turn holds one connection at a time, but for
+  turn until its answer is sent. One with a turn holds one connection at a time, except
   one that also reads through a session of its own: an export, a bundle, or what a
   bundle leaves out. That one holds a second connection while its route reads, for an
   export or a bundle while it writes the first piece. The 10 more are for these, for the
