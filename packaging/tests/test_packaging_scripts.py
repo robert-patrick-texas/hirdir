@@ -173,18 +173,9 @@ def test_the_pages_and_pictures_that_a_package_ships_are_built_anew(tmp_path: Pa
     for name, text in files.items():
         (tree / name).parent.mkdir(parents=True, exist_ok=True)
         (tree / name).write_text(text)
-    git = [
-        "git",
-        "-C",
-        str(tree),
-        "-c",
-        "user.name=Ada Example",
-        "-c",
-        "user.email=ada@example.com",
-    ]
-    subprocess.run([*git, "init", "--quiet"], check=True)  # noqa: S603 - fixed arguments
-    subprocess.run([*git, "add", "."], check=True)  # noqa: S603 - fixed arguments
-    subprocess.run([*git, "commit", "--quiet", "-m", "x"], check=True)  # noqa: S603
+    # Added, not committed: a commit would need a name and the host's way of signing.
+    for command in (["init", "--quiet"], ["add", "."]):
+        subprocess.run(["git", "-C", str(tree), *command], check=True)  # noqa: S603, S607
     run(
         tmp_path,
         f"cd {tree}\nexport LISTED={tmp_path}/listed HIRDIR_UV_CACHE=\n"
