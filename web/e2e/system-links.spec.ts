@@ -129,10 +129,17 @@ const box = (page: Page, system: string): Locator =>
     .getByRole("group", { name: "Registered with" })
     .getByRole("checkbox", { name: system, exact: true });
 
+/**
+ * The form of a new system, with a kind chosen: system-kinds.spec.ts makes `other`, the
+ * kind a form starts with, inactive for a moment while it runs beside this file, and a
+ * system of a kind that is not offered is refused (support.ts, rule 5).
+ */
 async function newSystem(page: Page): Promise<Locator> {
   await page.goto("./systems");
   await page.getByRole("button", { name: "New system" }).click();
-  return region(page, "New external system");
+  const form = region(page, "New external system");
+  await form.getByLabel("Kind").selectOption({ label: "Discovery" });
+  return form;
 }
 
 test("the form of a system asks for what its integration has, and its page shows it (P-341)", async ({
