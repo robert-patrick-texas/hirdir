@@ -239,6 +239,11 @@ def test_the_units_run_the_commands_the_architecture_page_names() -> None:
     worker = (PACKAGING / "systemd" / "hirdir-worker.service").read_text(encoding="utf-8")
     assert "\nUser=hirdir\n" in worker
     assert "\nExecStart=/opt/hirdir/venv/bin/hirdir admin work\n" in worker
+    # What systemctl status says of it: the long work it does, the previews too (P-325).
+    assert (
+        "\nDescription=hirdir background work: imports and bulk edits previewed (over a hundred"
+        " rows) and applied, what is done by the clock, and the long reports worked out ahead\n"
+    ) in worker
     backup = (PACKAGING / "systemd" / "hirdir-backup.service").read_text(encoding="utf-8")
     assert "\nUser=hirdir\n" in backup
     assert "\nExecStart=/opt/hirdir/venv/bin/hirdir admin backup\n" in backup
