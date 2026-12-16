@@ -9,7 +9,9 @@
 //      its shipping address says what the place has now.
 //   4. What is typed for a user's contact stays when the user is changed and read again,
 //      and so does what is typed in its Details while the user is read again after a save.
-//   5. A save that the server stored, but whose answer was lost, says that the server could
+//   5. Once a user's contact is taken away, or another is given, the choice of its contact
+//      begins again.
+//   6. A save that the server stored, but whose answer was lost, says that the server could
 //      not be reached; the next save is stale against it, and says so, not that someone else
 //      changed the record.
 //
@@ -237,6 +239,45 @@ test("what is typed for a user's contact stays when the user is changed, and so 
   );
   await contact.getByRole("button", { name: "Save on the contact" }).click();
   await expect(page.getByTestId("person-email")).toHaveText(`kim.new.${suffix}@example.org`);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
+
+test("once a user's contact is taken away, or another is given, the choice of its contact begins again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const username = `e2e-${suffix}-sam`;
+  const made = (await make(request, headers, "/users", {
+    username,
+    role: "viewer",
+    contact: { name: `Sam Roe ${suffix}`, email: `sam.roe.${suffix}@example.org` },
+  })) as unknown as { user: { hid: string } };
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./admin/users/${made.user.hid}`);
+  await settled();
+  const facts = page.getByTestId("user-person");
+
+  // None: the choice offers a contact again, and no longer to take one away.
+  const another = region(page, "Another contact, or none");
+  await another.getByRole("radio", { name: "None", exact: true }).check();
+  await another.getByRole("button", { name: "Take its contact away" }).click();
+  await expect(facts).toContainText(`${username} has no contact`);
+  const give = region(page, "Give it a contact");
+  await expect(give.getByRole("radio", { name: "A contact there is" })).toBeChecked();
+  await expect(give.getByRole("button", { name: "Give it this contact" })).toBeEnabled();
+
+  // A new contact: once given, it is not offered again.
+  await give.getByRole("radio", { name: "A new contact" }).check();
+  await give.getByLabel("Name (required)").fill(`Rex Example ${suffix}`);
+  await give.getByRole("button", { name: "Give it this contact" }).click();
+  await expect(facts.getByRole("link", { name: `Rex Example ${suffix}` })).toBeVisible();
+  await expect(another.getByRole("radio", { name: "A contact there is" })).toBeChecked();
+  await expect(another.getByTestId("chosen-give-contact")).toHaveText("No contact chosen");
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });

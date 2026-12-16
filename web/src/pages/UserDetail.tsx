@@ -602,7 +602,8 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
       {retired ? (
         contact && <TakeContact user={user} reload={reload} />
       ) : (
-        <GiveContact user={user} reload={reload} />
+        // 0.9.24: begins again once the user has another contact, or none (P-366).
+        <GiveContact key={contact?.hid ?? ""} user={user} reload={reload} />
       )}
     </section>
   );
