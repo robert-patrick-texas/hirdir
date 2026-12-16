@@ -4,7 +4,7 @@ A circuit shares what the inventory holds: its two sides are locations, its carr
 vendors, its contacts contact records, its owner an owner, the network its Z side
 reaches a circuit group, and its devices items and device groups. This module holds the
 rules of a circuit that the reports, the capacity balance and the records all read:
-which side it counts at, the dates of each side, and when it is in service.
+which side it counts at, the dates of each side, and when it is costed and in service.
 
 Each side has its dates (P-317, P-320): the A side's are `a_installed_on`,
 `a_activated_on` and `a_disconnected_on`, and the Z side's, `z_installed_on` and the
@@ -18,6 +18,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, and_, case, func, or_
 
+from hirdir.db import dialect
 from hirdir.db.models import Circuit
 from hirdir.domain.inheritance import NOTHING, Effective
 
@@ -119,49 +120,64 @@ def deciding_column(day: str, model: Any = Circuit) -> ColumnElement[Any]:
     )
 
 
-# --- in service and the weight -------------------------------------------------------
+# --- costed, in service and the weight ---------------------------------------------
+
+# The record statuses of a circuit that is costed between its dates: an active one, and a
+# draft at what it will cost, which only a view of drafts and its own record show (P-362).
+COSTED = ("active", "draft")
 
 
-def counted_status(include_drafts: bool) -> tuple[str, ...]:
-    """Return the record statuses of a circuit that a view counts."""
-    return ("active", "draft") if include_drafts else ("active",)
+def costed_dates(circuit: Any) -> tuple[date | None, date | None] | None:
+    """Return the activation and the disconnection between which a circuit is costed, a
+    blank being open, or nothing where it is costed on no day (P-145, P-320, P-362).
 
-
-def in_service_on(circuit: Circuit, day: date, include_drafts: bool = False) -> bool:
-    """Say whether a circuit is in service on a day (P-145, P-320).
-
-    It is on a day that is not before the activation and not after the disconnection of
-    the side `cost_side` names, as they are in force, a blank being open, while it is
-    active, or a draft in a view that includes drafts. A retired circuit that has a
-    disconnection there was in service until then; one retired with none was taken out,
-    and is in service on no day.
+    They are those in force of the side `cost_side` names. An active circuit and a draft
+    are costed between them. A retired circuit that has a disconnection there was costed
+    until then; one retired with none was taken out, and is costed on no day.
     """
     activated, disconnected = deciding_dates(circuit)
-    if circuit.record_status == "retired":
-        if disconnected is None:
-            return False
-    elif circuit.record_status not in counted_status(include_drafts):
-        return False
-    if activated is not None and day < activated:
-        return False
-    return not (disconnected is not None and day > disconnected)
+    retired_after = circuit.record_status == "retired" and disconnected is not None
+    if circuit.record_status in COSTED or retired_after:
+        return activated, disconnected
+    return None
 
 
-def in_service_column(
-    model: Any = Circuit, include_drafts: bool = False, day: Any = None
-) -> ColumnElement[bool]:
-    """Return, as SQL, whether a circuit is in service on a day, as `in_service_on` says
-    it. `day` is a date, or the SQL of one."""
+def costed_on(circuit: Any, day: date) -> bool:
+    """Say whether a circuit's lines count on a day: it is in service, or a draft
+    within its dates, at what it will cost (P-362)."""
+    found = costed_dates(circuit)
+    if found is None:
+        return False
+    activated, disconnected = found
+    return (activated is None or activated <= day) and (disconnected is None or day <= disconnected)
+
+
+def in_service_on(circuit: Any, day: date) -> bool:
+    """Say whether a circuit is in service on a day: costed, and not a draft, which is not
+    yet in service (P-145, P-362)."""
+    return circuit.record_status != "draft" and costed_on(circuit, day)
+
+
+def costed_column(model: Any = Circuit, day: Any = None) -> ColumnElement[bool]:
+    """Return, as SQL, whether a circuit is costed on a day, today unless given, as
+    `costed_on` says it. `day` is a date, or the SQL of one."""
+    when = dialect.today() if day is None else day
     activated = deciding_column("activated_on", model)
     disconnected = deciding_column("disconnected_on", model)
     return and_(
         or_(
-            model.record_status.in_(counted_status(include_drafts)),
+            model.record_status.in_(COSTED),
             and_(model.record_status == "retired", disconnected.is_not(None)),
         ),
-        or_(activated.is_(None), activated <= day),
-        or_(disconnected.is_(None), disconnected >= day),
+        or_(activated.is_(None), activated <= when),
+        or_(disconnected.is_(None), disconnected >= when),
     )
+
+
+def in_service_column(model: Any = Circuit, day: Any = None) -> ColumnElement[bool]:
+    """Return, as SQL, whether a circuit is in service on a day, today unless given, as
+    `in_service_on` says it."""
+    return and_(model.record_status != "draft", costed_column(model, day))
 
 
 def carries_weight_column(today: date, include_drafts: bool = False) -> ColumnElement[bool]:
@@ -173,6 +189,6 @@ def carries_weight_column(today: date, include_drafts: bool = False) -> ColumnEl
     """
     disconnected = deciding_column("disconnected_on")
     return and_(
-        Circuit.record_status.in_(counted_status(include_drafts)),
+        Circuit.record_status.in_(("active", "draft") if include_drafts else ("active",)),
         or_(disconnected.is_(None), disconnected >= today),
     )

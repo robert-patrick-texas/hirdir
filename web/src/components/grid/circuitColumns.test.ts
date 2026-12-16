@@ -6,7 +6,9 @@ import {
   CIRCUIT_GROUP_COLUMNS,
   carrierCircuitIds,
   circuitColumns,
+  DRAFT_COST,
   howInColumn,
+  NOT_IN_SERVICE,
   speedHint,
 } from "./circuitColumns";
 import { cellHint, columnDefaults, queryColumns } from "./columns";
@@ -140,6 +142,17 @@ describe("the circuit grid", () => {
     expect(cellHint(byId("z_location.name"), circuit)).toBe(
       "Americas > Central > Site-2 > Building 1",
     );
+  });
+
+  // P-362: a draft is not in service, and its cost is what it will cost.
+  it("says on hover what a cost is: billed today, a draft's as planned, or 0.00 out of service", () => {
+    const hint = (row: Partial<Circuit>) => cellHint(byId("monthly_cost"), { ...circuit, ...row });
+    expect(hint({ in_service: true })).toBe("The sum of its cost lines that are billed today");
+    expect(hint({ in_service: false, record_status: "draft" })).toBe(DRAFT_COST);
+    expect(hint({ in_service: false })).toBe(NOT_IN_SERVICE);
+    expect(
+      cellHint(byId("annual_cost"), { ...circuit, in_service: false, record_status: "draft" }),
+    ).toBe(DRAFT_COST);
   });
 
   // 0.9.18: the network a Z side reaches, and the dates of each side (P-320).

@@ -11210,9 +11210,9 @@ export interface components {
       /** The groups it is in, by name, each once: those it was added to, and the network its Z side names, with z_side true. */
       groups: components["schemas"]["CircuitGroupRef"][] | null;
       hid: string;
-      /** It is in service today: active, or a draft in a view of drafts or read by itself, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). */
+      /** It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). A draft is not yet in service (P-362). */
       in_service: boolean;
-      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not; a draft is in service in a view of drafts, and when it is read by itself. */
+      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates (P-362). */
       monthly_cost: string;
       name: string;
       notes: string | null;
@@ -11288,9 +11288,9 @@ export interface components {
       circuit_type: string | null;
       enterprise_circuit_id: string | null;
       hid: string;
-      /** It is in service today: active, or a draft in a view of drafts or read by itself, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). */
+      /** It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). A draft is not yet in service (P-362). */
       in_service: boolean;
-      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not; a draft is in service in a view of drafts, and when it is read by itself. */
+      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates (P-362). */
       monthly_cost: string;
       name: string;
       record_status: "draft" | "active" | "retired";

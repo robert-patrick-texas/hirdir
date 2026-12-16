@@ -541,13 +541,14 @@ export function zDateHint(typedZ: string, typedA: string): string | undefined {
 }
 
 /**
- * Why a circuit costs nothing today, though its lines have their amounts: it is not in
- * service. One activated later than today is not yet in service; one disconnected, or
- * retired with no day it was disconnected, no longer is. A draft, an ordered circuit, is
- * read as a view of drafts reads it: in service, at what it will cost. Blank for a
- * circuit in service. `day` is today, as the application's time zone has it. 0.9.18: the
- * dates are those of the side `cost_side` names, the Z side's in force where it is `z`,
- * whether or not that side is a location (P-320 (4)).
+ * Why a circuit is not in service today, and what its cost then says. One activated later
+ * than today is not yet in service; one disconnected, or retired with no day it was
+ * disconnected, no longer is: each costs nothing, though its lines have their amounts. A
+ * draft, an ordered circuit, is not yet in service, and shows what it will cost on the
+ * days of its dates (P-362). Blank for a circuit in service. `day` is today, as the
+ * application's time zone has it. 0.9.18: the dates are those of the side `cost_side`
+ * names, the Z side's in force where it is `z`, whether or not that side is a location
+ * (P-320 (4)).
  */
 export function notInServiceText(
   circuit: CircuitDates & Pick<Circuit, "in_service" | "record_status" | "cost_side">,
@@ -561,6 +562,16 @@ export function notInServiceText(
   const disconnected = dateInForce(circuit, side, "disconnected_on").value;
   const it = side === "z" ? "its Z side" : "it";
   const It = side === "z" ? "Its Z side" : "It";
+  if (circuit.record_status === "draft") {
+    const draft = "A draft is not yet in service.";
+    if (costedBy(circuit, side, day)) {
+      return `${draft} Its monthly and annual cost show what it will cost.`;
+    }
+    const zero = activated && activated > day ? `until ${it} is activated on ${activated}` : "";
+    return zero
+      ? `${draft} It costs 0.00 ${zero}. Its lines keep their amounts.`
+      : `${draft} ${It} was disconnected on ${disconnected}, so it costs 0.00. Its lines keep their amounts.`;
+  }
   if (activated && activated > day) {
     return `It is not in service until ${it} is activated on ${activated}. ${then}`;
   }
@@ -671,12 +682,12 @@ export function letsGoOf(other: string): (value: FormValue, before: FormValues) 
 }
 
 /**
- * Whether a circuit is in service on a day by the dates of one side (P-320 (4)): active or
- * a draft, on a day not before that side's activation and not after its disconnection, a
- * blank being open; retired, only until a disconnection that side has. The Z side's are
- * those in force.
+ * Whether a circuit's lines count on a day by the dates of one side (P-320 (4), P-362):
+ * active or a draft, on a day not before that side's activation and not after its
+ * disconnection, a blank being open; retired, only until a disconnection that side has.
+ * The Z side's are those in force. A draft counts at what it will cost.
  */
-export function inServiceBy(
+export function costedBy(
   circuit: CircuitDates & Pick<Circuit, "record_status">,
   side: Side,
   day: string,
@@ -685,6 +696,15 @@ export function inServiceBy(
   const disconnected = dateInForce(circuit, side, "disconnected_on").value;
   if (circuit.record_status === "retired" && disconnected === null) return false;
   return (activated === null || activated <= day) && (disconnected === null || disconnected >= day);
+}
+
+/** Whether a circuit is in service on a day by the dates of one side: costed, and not a draft (P-362). */
+export function inServiceBy(
+  circuit: CircuitDates & Pick<Circuit, "record_status">,
+  side: Side,
+  day: string,
+): boolean {
+  return circuit.record_status !== "draft" && costedBy(circuit, side, day);
 }
 
 /** Whether the two sides differ in the dates that decide service: the activation, the disconnection. */

@@ -36,6 +36,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import circuits as rules
 from hirdir.domain import contracts, settings
+from hirdir.domain.circuit_records import in_date
 from hirdir.domain.errors import Invalid
 from hirdir.domain.geography import Atlas
 from hirdir.io import fields, filters, listing
@@ -79,25 +80,14 @@ def billed(
     return total
 
 
-def _in_date(line: CircuitCost, day: date) -> bool:
-    return not (line.starts_on and day < line.starts_on) and not (
-        line.ends_on and day > line.ends_on
-    )
-
-
-def service_in(
-    circuit: Circuit, first: date, last: date, include_drafts: bool
-) -> tuple[date, date] | None:
-    """Return the days from `first` to `last` on which a circuit is in service, as one
-    range, or nothing: the activation and the disconnection of the side `cost_side` names
-    bound it, as they are in force (P-320), and a retired circuit with no disconnection
-    there was taken out (P-145)."""
-    activated, disconnected = rules.deciding_dates(circuit)
-    if circuit.record_status == "retired":
-        if disconnected is None:
-            return None
-    elif circuit.record_status not in rules.counted_status(include_drafts):
+def service_in(circuit: Circuit, first: date, last: date) -> tuple[date, date] | None:
+    """Return the days from `first` to `last` on which a circuit is costed, as one range,
+    or nothing (P-145, P-320). A draft is held only where drafts are asked for, and is
+    costed at what it will cost (P-362)."""
+    found = rules.costed_dates(circuit)
+    if found is None:
         return None
+    activated, disconnected = found
     start = max(first, activated) if activated else first
     end = min(last, disconnected) if disconnected else last
     return (start, end) if start <= end else None
@@ -253,9 +243,9 @@ def circuit_costs(
     # The places, the carrier and the owner a filter may name are joined as the
     # circuit list joins them: without them each named one would be a cross join, which
     # neither narrows the circuits nor counts each once.
-    query = fields.CIRCUITS.joined(select(Circuit))
-    if asked is not None:
-        query = query.where(*listing.where_of(db, fields.CIRCUITS, asked, True, include_drafts, ()))
+    query = fields.CIRCUITS.joined(select(Circuit)).where(
+        *listing.where_of(db, fields.CIRCUITS, asked, True, include_drafts, ())
+    )
     held = list(db.scalars(query))
     lines: dict[str, list[CircuitCost]] = defaultdict(list)
     for line in db.scalars(
@@ -274,10 +264,10 @@ def circuit_costs(
     totals = _Tally()
     tallies: dict[str | None, _Tally] = defaultdict(_Tally)
     for circuit in held:
-        served = service_in(circuit, first, last, include_drafts)
+        served = service_in(circuit, first, last)
         if served is None:
             continue
-        on_day = rules.in_service_on(circuit, as_of, include_drafts)
+        on_day = rules.costed_on(circuit, as_of)
         totals.circuits.add(circuit.hid)
         by_carrier: dict[str | None, _Tally] = defaultdict(_Tally)
         whole = _Tally()
@@ -287,7 +277,7 @@ def circuit_costs(
                 continue
             cost = billed(line.monthly_cost, served[0], served[1], line.starts_on, line.ends_on)
             monthly = (
-                Fraction(line.monthly_cost) if on_day and _in_date(line, as_of) else Fraction(0)
+                Fraction(line.monthly_cost) if on_day and in_date(line, as_of) else Fraction(0)
             )
             carrier = by_carrier[line.vendor_hid or circuit.carrier_hid]
             carrier.cost += cost

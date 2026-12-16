@@ -1,6 +1,8 @@
 """What the review of 0.8.0's server found: each defect as a test that failed before its
 correction."""
 
+import csv
+import io
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -113,21 +115,76 @@ def test_a_retired_group_keeps_its_row_and_the_blank_row_lists_what_it_counted(
     assert _listed(client, viewer, found, rows[None]) == {"Loose"}
 
 
-def test_a_draft_is_in_service_in_a_view_of_drafts(
+def test_a_draft_is_not_in_service_and_a_view_of_drafts_shows_what_it_will_cost(
     places: dict[str, Any], db: Session, make: Maker
 ) -> None:
-    draft = _circuit(db, "Ordered", a_location_hid=places["hub_room"]["hid"], record_status="draft")
+    # P-362: a draft is in service nowhere; where drafts are shown, it is costed as planned.
+    room = places["hub_room"]["hid"]
+    draft = _circuit(db, "Ordered", a_location_hid=room, record_status="draft")
     _line(db, draft, "Port", "100")
+    live = _circuit(db, "Live", a_location_hid=room)
+    _line(db, live, "Port", "40")
+    group = CircuitGroup(name="Ring", name_key="ring")
+    db.add(group)
+    db.flush()
+    for one in (draft, live):
+        db.add(CircuitGroupMember(group_hid=group.hid, circuit_hid=one.hid))
     db.commit()
-    listed = make.get("/circuits", include_drafts=True, filter="in_service:eq:true")
-    assert [(one["name"], one["in_service"], one["monthly_cost"]) for one in listed["items"]] == [
-        ("Ordered", True, "100.00")
-    ]
-    # Read by itself it is read as a view of drafts reads it: what it will cost.
+    planned = ("Ordered", False, "100.00", "1200.00")
+
+    # The list with drafts, filtered by in_service or not; without drafts it has none.
+    shown = "name,in_service,monthly_cost,annual_cost"
+    listed = make.get("/circuits", include_drafts=True, fields=shown, filter="name:eq:Ordered")
+    assert [tuple(one[name] for name in shown.split(",")) for one in listed["items"]] == [planned]
+    in_service = make.get("/circuits", include_drafts=True, filter="in_service:eq:true")
+    assert [one["name"] for one in in_service["items"]] == ["Live"]
+    assert [one["name"] for one in make.get("/circuits")["items"]] == ["Live"]
+
+    # Its record, read by itself.
     alone = make.get(f"/circuits/{draft.hid}")
-    assert (alone["in_service"], alone["monthly_cost"]) == (True, "100.00")
-    # In a view of what is active it is not listed at all.
-    assert make.get("/circuits", filter="in_service:eq:true")["total"] == 0
+    assert (alone["in_service"], alone["monthly_cost"], alone["annual_cost"]) == planned[1:]
+
+    # A group counts no draft member, in service or in its cost; its list of circuits
+    # holds the draft at what it will cost.
+    whole = make.get(f"/circuit-groups/{group.hid}")
+    assert (whole["circuits"], whole["in_service"], whole["monthly_cost"]) == (2, 1, "40.00")
+    listed_groups = make.get("/circuit-groups", fields="name,circuits,in_service,monthly_cost")
+    assert [
+        (one["circuits"], one["in_service"], one["monthly_cost"]) for one in listed_groups["items"]
+    ] == [(2, 1, "40.00")]
+    members = make.get(f"/circuit-groups/{group.hid}/members")["items"]
+    assert {
+        one["circuit"]["name"]: (one["circuit"]["in_service"], one["circuit"]["monthly_cost"])
+        for one in members
+    } == {"Ordered": (False, "100.00"), "Live": (True, "40.00")}
+
+    # A file of circuits with drafts.
+    exported = make.client.post(
+        f"{API}/exports",
+        json={
+            "entity": "circuits",
+            "format": "csv",
+            "include_drafts": True,
+            "columns": shown.split(","),
+        },
+        headers=make.headers,
+    )
+    assert exported.status_code == 200, exported.text
+    rows = {row["name"]: row for row in csv.DictReader(io.StringIO(exported.text))}
+    assert tuple(rows["Ordered"][name] for name in shown.split(",")) == (
+        "Ordered",
+        "false",
+        "100.00",
+        "1200.00",
+    )
+
+    # The report of this year adds what a draft will cost only where drafts are asked for.
+    found = _report(make.client, make.headers)
+    drafts = _report(make.client, make.headers, include_drafts=True)
+    assert (found["totals"]["monthly_cost"], drafts["totals"]["monthly_cost"]) == (
+        "40.00",
+        "140.00",
+    )
 
 
 def test_a_disconnected_circuit_costs_nothing_today(

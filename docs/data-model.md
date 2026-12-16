@@ -1773,9 +1773,9 @@ activation is refused at `z_activated_on` (P-320).
 **In service.** The dates that decide are those of the side `cost_side` names, the Z
 side's in force where it is `z`, whether or not that side is a location (P-320). A
 circuit is in service on a day that is not before that side's activation and not after
-its disconnection, a blank being open, while it is active, or a draft in a view that
-includes drafts. A retired circuit that has a disconnection on that side was in
-service until then; one retired with none was taken out, and is in service on no day.
+its disconnection, a blank being open, while it is active. A retired circuit that has a
+disconnection on that side was in service until then; one retired with none was taken
+out, and is in service on no day. A draft is not yet in service (P-362).
 A circuit whose Z side has no dates of its own is so read by the A side's dates,
 whichever side it counts at, as every circuit was before 0.9.18.
 
@@ -1792,9 +1792,10 @@ read: a change of the default is for new circuits only (P-150).
 service, by the dates of the side `cost_side` names, and nothing on a day it is not,
 and `annual_cost`, twelve times that, both worked out when they are read (D-158,
 P-320). The months of the report of what circuits cost are counted by the same dates. The lines keep their amounts, so a circuit that
-is disconnected shows what it cost line by line. A draft is in service in a view that
-includes drafts, and so is its record read by itself: an ordered circuit shows what it
-will cost.
+is disconnected shows what it cost line by line. A draft, an ordered circuit, is costed
+as planned: on the days of its dates, a view that includes drafts and its own record
+show what it will cost, though it is not in service. A circuit group counts no draft
+member among those in service or in its cost (P-362).
 
 ### `circuit_carriers`
 

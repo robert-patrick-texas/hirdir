@@ -11,6 +11,7 @@ import {
   circuitsWithin,
   connectedHids,
   contactSourcePath,
+  costedBy,
   countingSide,
   dateInForce,
   devicePath,
@@ -165,12 +166,18 @@ describe("a circuit that is not in service", () => {
 
   it("says why it costs nothing today, though its lines keep their amounts", () => {
     expect(notInServiceText({ ...base, in_service: true }, day)).toBe("");
-    // An ordered circuit, a draft, is read at what it will cost: in service, as the server
-    // answers it, unless it is to be activated later.
-    expect(notInServiceText({ ...base, in_service: true, record_status: "draft" }, day)).toBe("");
-    expect(
-      notInServiceText({ ...base, record_status: "draft", a_activated_on: "2027-05-01" }, day),
-    ).toMatch(/^It is not in service until it is activated on 2027-05-01\. Its lines keep/);
+    // P-362: an ordered circuit, a draft, is not yet in service, and shows what it will
+    // cost on the days of its dates; before them it costs nothing.
+    const draft = { ...base, record_status: "draft" as const };
+    expect(notInServiceText(draft, day)).toBe(
+      "A draft is not yet in service. Its monthly and annual cost show what it will cost.",
+    );
+    expect(notInServiceText({ ...draft, a_activated_on: "2027-05-01" }, day)).toBe(
+      "A draft is not yet in service. It costs 0.00 until it is activated on 2027-05-01. Its lines keep their amounts.",
+    );
+    expect(notInServiceText({ ...draft, a_disconnected_on: "2027-03-31" }, day)).toBe(
+      "A draft is not yet in service. It was disconnected on 2027-03-31, so it costs 0.00. Its lines keep their amounts.",
+    );
     expect(notInServiceText({ ...base, a_disconnected_on: "2027-03-31" }, day)).toMatch(
       /^It was disconnected on 2027-03-31\./,
     );
@@ -587,6 +594,17 @@ describe("whether a circuit is in service by the dates of one side (P-320 (4))",
     expect(inServiceBy(circuit, "z", "2027-04-10")).toBe(false);
     expect(inServiceBy(circuit, "z", "2027-06-01")).toBe(true);
     expect(inServiceBy({ ...circuit, record_status: "retired" }, "a", "2027-04-10")).toBe(false);
+  });
+
+  // P-362: a draft is never in service; within its dates it is costed at what it will cost.
+  it("holds a draft out of service, and costed within its dates", () => {
+    const draft = { ...circuit, record_status: "draft" as const };
+    expect(inServiceBy(draft, "a", "2027-04-10")).toBe(false);
+    expect(costedBy(draft, "a", "2027-04-10")).toBe(true);
+    expect(costedBy(draft, "z", "2027-04-10")).toBe(false);
+    expect(
+      switchServiceText({ ...draft, cost_side: "a", in_service: false }, "2027-04-10"),
+    ).toMatch(/it is not in service today either way\.$/);
   });
 
   // Review of 0.9.18, finding 4: one press can take it out of service today.

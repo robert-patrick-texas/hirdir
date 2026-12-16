@@ -130,6 +130,25 @@ def test_the_side_cost_side_names_decides_whether_a_circuit_is_in_service() -> N
     assert circuits.in_service_on(by_z, date(2027, 7, 16)) is False
 
 
+def test_a_draft_is_costed_within_its_dates_and_is_never_in_service() -> None:
+    # P-362: a draft shows what it will cost where drafts are shown, and is not yet in service.
+    draft = _circuit(a_activated_on=date(2027, 4, 10), a_disconnected_on=date(2027, 9, 20))
+    draft.record_status = "draft"
+    assert circuits.costed_dates(draft) == (date(2027, 4, 10), date(2027, 9, 20))
+    assert [circuits.costed_on(draft, day) for day in (date(2027, 4, 9), date(2027, 4, 10))] == [
+        False,
+        True,
+    ]
+    assert circuits.in_service_on(draft, date(2027, 4, 10)) is False
+    # Made active, it is in service on the days it is costed.
+    draft.record_status = "active"
+    assert circuits.in_service_on(draft, date(2027, 4, 10)) is True
+    # Retired with no disconnection, it was taken out: costed on no day.
+    taken_out = _circuit()
+    taken_out.record_status = "retired"
+    assert circuits.costed_dates(taken_out) is None
+
+
 def test_a_circuit_counted_at_its_z_side_with_no_dates_there_is_read_as_before() -> None:
     # As every circuit of cost_side z was before 0.9.18, which gave the Z side none.
     circuit = _circuit(a_activated_on=date(2027, 4, 10), a_disconnected_on=date(2027, 9, 20))
