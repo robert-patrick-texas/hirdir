@@ -466,14 +466,15 @@ upload, by its extension and by its first bytes.
   refused before the turn. `/health/live` takes none either: it reads no database and
   runs on the event loop, so it needs no thread, and a busy server answers it at once.
   A monitor that asks it with a short timeout then does not take a busy server for one
-  that is down. `/health/ready` reads the database, so it waits for its turn. Until 0.9.24 nothing held back how many went in: each request
-  took a connection as its sign-in was checked, and kept it while it waited for a thread
-  to run its route and then to check its answer. With 100 or more at once, every
-  connection was held by a request that waited for a thread, and every thread by a
-  request that waited for a connection, until the pool gave up after 30 s and the
-  request was answered 500. A client that sends its body or reads its answer slowly
-  keeps its turn as long. In the package nginx stands in front, which reads a body whole
-  before it passes it on and takes an answer as fast as the server gives it.
+  that is down. `/health/ready` reads the database, so it waits for its turn. Until
+  0.9.24 nothing held back how many went in: each request took a connection as its
+  sign-in was checked, and kept it while it waited for a thread to run its route and
+  then to check its answer. With 100 or more at once, every connection was held by a
+  request that waited for a thread, and every thread by a request that waited for a
+  connection, until the pool gave up after 30 s and the request was answered 500. A
+  client that sends its body or reads its answer slowly keeps its turn as long. In the
+  package nginx stands in front, which reads a body whole before it passes it on and
+  takes an answer as fast as the server gives it.
 - **What is done by the clock.** A few things are done at set times, and not by a
   request: the record of the capacity balance each Monday a minute after midnight, and
   each night five minutes after midnight the long reports worked out ahead and kept,
