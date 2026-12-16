@@ -134,7 +134,17 @@ def started(tmp_path: Path, first_admin: bool = True) -> Generator[Server]:
         if worker is not None:
             worker.terminate()
         process.terminate()
-        process.wait(timeout=10)
+        wait_or_kill(process, 10)
         if worker is not None:
             # It stops after the batch it is applying, which it is given a minute for.
-            worker.wait(timeout=70)
+            wait_or_kill(worker, 70)
+
+
+def wait_or_kill(process: subprocess.Popen[bytes], seconds: float) -> None:
+    """Wait for a process that was told to stop, and kill it where it has not stopped in
+    time, so that no server or background work is left running after a scenario."""
+    try:
+        process.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
