@@ -598,12 +598,12 @@ def about_load(_: SignedIn, request: Request) -> schemas.Load:
     answer took, the processor time it used, the requests in flight, the memory and the
     disk of the host, whether the background work is being done, the ten minutes step
     by step, for a graph, the slowest requests of them, and who asked in them with
-    what each met. The time of a request begins when the server has the
-    whole of it, its body with it, so what a sender takes to send is in no time; and
-    the share of the processor is of one processor, which the process passes where
-    several requests are in the database at once. Kept in memory and read from there:
-    it asks nothing of the database but who is signed in, and it is never refused
-    (P-265, P-266)."""
+    what each met. The time of a request leaves out each wait for a piece of its
+    body, so what a sender takes to send is in no time, and holds its wait for a turn
+    at the database. The share of the processor is of one processor, which the
+    process passes where several requests are in the database at once. Kept in memory
+    and read from there: it asks nothing of the database but who is signed in, and it
+    is never refused (P-265, P-266)."""
     state = request.app.state
     picture = state.load.picture(*measures.clock(), but=getattr(request.state, "in_flight", None))
     return views.load_out(

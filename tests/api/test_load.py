@@ -1070,11 +1070,14 @@ class Wire:
         self.pieces = list(pieces)
         self.sent: list[Message] = []
         self.gone = asyncio.Event()
+        # Whether the application waits for a piece that does not come.
+        self.waiting = False
 
     async def receive(self) -> Message:
         if self.pieces:
             return self.pieces.pop(0)
         # Nothing more comes, for as long as the request lasts.
+        self.waiting = True
         await self.gone.wait()
         return {"type": "http.disconnect"}
 
@@ -1097,6 +1100,16 @@ def through(inner: ASGIApp, wire: Wire) -> None:
         asyncio.run(gateway(wire.scope, wire.receive, wire.send))
     finally:
         assert wire.turns.value == 1, "the turn at the database was not given back"
+
+
+async def until(done: Callable[[], bool]) -> None:
+    """Let the other tasks run until something has come to pass, and fail where it does
+    not."""
+    for _ in range(1000):
+        if done():
+            return
+        await asyncio.sleep(0)
+    raise AssertionError("it did not come to pass")
 
 
 def counted(meter: load.Meter, clock: Clock) -> tuple[int, int, int, int]:
@@ -1246,12 +1259,19 @@ def test_an_application_that_answers_nothing_leaves_nothing_in_flight(ticking: C
 
 def test_a_client_that_goes_away_mid_request_leaves_nothing_in_flight(ticking: Clock) -> None:
     async def inner(scope: Scope, receive: Receive, send: Send) -> None:
-        # It reads the body, as a route does, until the sender is gone.
+        # It reads the body, as a route does, until the sender is gone, and takes two
+        # seconds over each piece.
         while (await receive())["type"] == "http.request":
             ticking.now += 2
 
+    class Slow(Wire):
+        async def receive(self) -> Message:
+            # Each piece, and the end of the sender, takes a second to come.
+            ticking.now += 1
+            return await super().receive()
+
     meter = a_meter()
-    wire = Wire(
+    wire = Slow(
         meter,
         method="POST",
         length=100,
@@ -1264,8 +1284,9 @@ def test_a_client_that_goes_away_mid_request_leaves_nothing_in_flight(ticking: C
     through(inner, wire)
     assert wire.sent == []
     assert counted(meter, ticking) == (0, 0, 1, 0)
-    # Its time is from the last piece that came: what its sender took is not in it.
-    assert meter.picture(*ticking()).response_ms.high == 2000.0
+    # Its time is the server's part: what its sender took is not in it.
+    assert ticking.now == 7
+    assert meter.picture(*ticking()).response_ms.high == 4000.0
 
 
 def test_a_request_that_is_given_up_leaves_nothing_in_flight(ticking: Clock) -> None:
@@ -1335,7 +1356,8 @@ def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up
     ticking: Clock,
 ) -> None:
     """Twenty senders give the headers of a sign-in and no body. They are in flight
-    for as long as they hold on, and the server is not busy for them."""
+    for as long as they hold on, and the server is not busy for them. The hour they
+    waited for their senders is not the server's time."""
 
     async def inner(scope: Scope, receive: Receive, send: Send) -> None:
         await receive()
@@ -1352,7 +1374,7 @@ def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up
         held = [
             asyncio.ensure_future(gateway(wire.scope, wire.receive, wire.send)) for wire in wires
         ]
-        await asyncio.sleep(0)
+        await until(lambda: all(wire.waiting for wire in wires))
         for _ in range(720):
             ticking.now += 5
             picture = meter.picture(*ticking())
@@ -1366,6 +1388,7 @@ def test_requests_whose_body_never_comes_hold_nothing_busy_and_end_when_given_up
     asyncio.run(an_hour())
     assert ticking.now == 3600
     assert counted(meter, ticking) == (0, 0, 20, 0)
+    assert meter.picture(*ticking()).response_ms == load.Spread(0.0, 0.0, 0.0)
 
 
 def test_a_request_that_declares_no_body_is_whole_when_it_arrives(ticking: Clock) -> None:
@@ -1403,13 +1426,6 @@ def test_a_request_of_the_api_waits_its_turn_at_the_database(ticking: Clock) -> 
             await _begin(send)
             await send({"type": "http.response.body", "body": b"[]"})
 
-        async def until(done: Callable[[], bool]) -> None:
-            for _ in range(1000):
-                if done():
-                    return
-                await asyncio.sleep(0)
-            raise AssertionError(f"it did not come to pass: {entered}")
-
         gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
         wires = [
             Wire(meter, turns=turns),
@@ -1426,8 +1442,55 @@ def test_a_request_of_the_api_waits_its_turn_at_the_database(ticking: Clock) -> 
 
     wires = asyncio.run(scene())
     assert entered[2:] == [f"{API}/items", f"{API}/users"]
-    assert [wire.status for wire in wires] == [200, 200, 200, 200]
+    assert [wire.status for wire in wires] == [200] * 4
     assert turns.value == 1
+
+
+def test_the_wait_for_a_turn_is_in_the_time_of_a_request_with_a_body(ticking: Clock) -> None:
+    """One turn at the database, which a read holds for five seconds. Twenty-one pages
+    of the item list asked for with `POST`, each with its whole body, wait for it. They
+    wait for the server, as a read with no body does: each has an age while it waits, so
+    the server is busy and refuses the reads, and each is timed from its arrival."""
+    meter = load.Meter(0.0, 0.0, started_at=STARTED, ceiling=Ceiling())
+    turns = anyio.Semaphore(1)
+    body = b'{"limit":1}'
+
+    async def scene() -> None:
+        let_go = asyncio.Event()
+
+        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+            if scope["method"] == "GET":
+                await let_go.wait()
+            while (await receive()).get("more_body"):
+                pass
+            await _begin(send)
+            await send({"type": "http.response.body", "body": b"[]"})
+
+        gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
+        pages = [
+            Wire(
+                meter,
+                method="POST",
+                path=f"{API}/items/query",
+                length=len(body),
+                pieces=({"type": "http.request", "body": body, "more_body": False},),
+                turns=turns,
+            )
+            for _ in range(21)
+        ]
+        wires = [Wire(meter, turns=turns), *pages]
+        held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
+        await until(lambda: turns.statistics().tasks_waiting == 21)
+        ticking.now += 5
+        picture = meter.picture(*ticking())
+        assert (picture.in_flight, picture.reading.reads) == (22, 22)
+        assert (picture.reading.health, picture.reading.refusing) == (load.BUSY, load.THE_READS)
+        let_go.set()
+        await asyncio.gather(*held)
+        assert [wire.status for wire in wires] == [200] * 22
+
+    asyncio.run(scene())
+    assert meter.picture(*ticking()).response_ms == load.Spread(5000.0, 5000.0, 5000.0)
 
 
 # --- the settings of the ceiling -----------------------------------------------------

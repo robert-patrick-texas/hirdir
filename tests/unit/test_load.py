@@ -692,7 +692,7 @@ def test_requests_whose_body_never_comes_hold_nothing_busy() -> None:
     measured = meter(Ceiling())
     # Twenty senders give the headers of a sign-in and no body.
     for _ in range(20):
-        measured.began(0.0, 0.0, measured=True, whole=False)
+        measured.listens(measured.began(0.0, 0.0, measured=True), 0.0, 0.0)
     for at in range(5, 3605, 5):
         picture = measured.picture(float(at), 0.0)
         assert picture.reading.health == load.GOOD, at
@@ -706,26 +706,29 @@ def test_requests_whose_body_never_comes_hold_nothing_busy() -> None:
     assert stuck.picture(3600.0, 0.0).oldest_ms == pytest.approx(3_600_000.0)
 
 
-def test_the_time_of_a_request_begins_when_the_server_has_the_whole_of_it() -> None:
+def test_the_time_of_a_request_leaves_out_what_its_sender_takes() -> None:
     measured = meter(SLOW)
-    # An upload that takes its sender nine seconds, and the server a fifth of one.
-    token = measured.began(0.0, 0.0, measured=True, whole=False)
-    measured.heard(token, 3.0, 0.0, whole=False)
-    measured.heard(token, 6.0, 0.0, whole=False)
-    assert measured.picture(8.0, 0.0).oldest_ms is None
-    measured.heard(token, 9.0, 0.0, whole=True)
-    # Whole, it waits for the server, from there.
+    # An upload that takes its sender nine seconds, in three pieces, and the server a
+    # quarter of one.
+    token = measured.began(0.0, 0.0, measured=True)
+    for at in (0.0, 3.0, 6.0):
+        measured.listens(token, at, 0.0)
+        assert measured.picture(at + 2.0, 0.0).oldest_ms is None
+        measured.heard(token, at + 3.0, 0.0)
+    # With the whole of it, it waits for the server, from there.
     assert measured.picture(9.125, 0.0).oldest_ms == pytest.approx(125.0)
-    # A piece told again changes nothing of one that is whole.
-    measured.heard(token, 9.2, 0.0, whole=True)
+    # A piece told again changes nothing of one that waits for the server.
+    measured.heard(token, 9.2, 0.0)
     measured.ended(token, 9.25, 0.0, status=201)
     picture = measured.picture(9.25, 0.0)
     assert picture.response_ms.low == picture.response_ms.high == pytest.approx(250.0)
     assert picture.percentiles.p95 == pytest.approx(250.0)
     # Twenty more of them at once, and the measure is of the server's part alone.
-    slow = [measured.began(9.5, 0.0, measured=True, whole=False) for _ in range(20)]
+    slow = [measured.began(9.5, 0.0, measured=True) for _ in range(20)]
     for token in slow:
-        measured.heard(token, 19.0, 0.0, whole=True)
+        measured.listens(token, 9.5, 0.0)
+    for token in slow:
+        measured.heard(token, 19.0, 0.0)
     for token in slow:
         measured.ended(token, 19.25, 0.0, status=201)
     reading = measured.picture(19.5, 0.0).reading
@@ -733,19 +736,25 @@ def test_the_time_of_a_request_begins_when_the_server_has_the_whole_of_it() -> N
     assert said(reading) == (load.GOOD, (), load.NOTHING)
 
 
-def test_an_answer_given_before_the_body_came_is_timed_from_what_did_come() -> None:
+def test_an_answer_given_before_the_body_came_is_timed_by_the_server_s_part() -> None:
     measured = meter()
     # Not signed in: answered at once, with nothing of the body read.
-    refused = measured.began(0.0, 0.0, measured=True, whole=False)
+    refused = measured.began(0.0, 0.0, measured=True)
     measured.ended(refused, 0.25, 0.0, status=401)
-    # A sender that went away after its second piece.
-    gone = measured.began(1.0, 0.0, measured=True, whole=False)
-    measured.heard(gone, 3.0, 0.0, whole=False)
+    # A sender that went away after a piece that took it two seconds.
+    gone = measured.began(1.0, 0.0, measured=True)
+    measured.listens(gone, 1.0, 0.0)
+    measured.heard(gone, 3.0, 0.0)
     measured.ended(gone, 3.5, 0.0, status=500)
-    picture = measured.picture(4.0, 0.0)
+    # One given up while it waited a minute for its body, which the server asked for
+    # after a quarter of a second.
+    given_up = measured.began(4.0, 0.0, measured=True)
+    measured.listens(given_up, 4.25, 0.0)
+    measured.ended(given_up, 64.25, 0.0, status=500)
+    picture = measured.picture(65.0, 0.0)
     assert picture.response_ms.low == pytest.approx(250.0)
     assert picture.response_ms.high == pytest.approx(500.0)
-    assert (picture.not_accepted, picture.failed, picture.in_flight) == (1, 1, 0)
+    assert (picture.not_accepted, picture.failed, picture.in_flight) == (1, 2, 0)
 
 
 # --- the percentiles and the bands of the ten minutes --------------------------------

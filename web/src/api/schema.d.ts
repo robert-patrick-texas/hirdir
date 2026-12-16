@@ -30,12 +30,12 @@ export interface paths {
      * answer took, the processor time it used, the requests in flight, the memory and the
      * disk of the host, whether the background work is being done, the ten minutes step
      * by step, for a graph, the slowest requests of them, and who asked in them with
-     * what each met. The time of a request begins when the server has the
-     * whole of it, its body with it, so what a sender takes to send is in no time; and
-     * the share of the processor is of one processor, which the process passes where
-     * several requests are in the database at once. Kept in memory and read from there:
-     * it asks nothing of the database but who is signed in, and it is never refused
-     * (P-265, P-266).
+     * what each met. The time of a request leaves out each wait for a piece of its
+     * body, so what a sender takes to send is in no time, and holds its wait for a turn
+     * at the database. The share of the processor is of one processor, which the
+     * process passes where several requests are in the database at once. Kept in memory
+     * and read from there: it asks nothing of the database but who is signed in, and it
+     * is never refused (P-265, P-266).
      */
     get: {
       parameters: {
@@ -13313,9 +13313,9 @@ export interface components {
     };
     /** The requests being answered now. The request that asks is not counted. */
     LoadInFlight: {
-      /** Those whose body has not all come are counted: they wait for their sender, are in neither measure, and have no age. */
+      /** Those that wait for a piece of their body are counted: they wait for their sender, are in neither measure, and have no age. */
       count: number;
-      /** How long the oldest has waited since the server had the whole of it, in milliseconds. Null with none. */
+      /** The time of the oldest so far, in milliseconds, counted as an answer's is. Null with none. */
       oldest_ms: number | null;
     };
     /** The two measures as the ceiling reads them now, over the last `over_seconds`. */
@@ -13328,7 +13328,7 @@ export interface components {
       reads_ms: number | null;
       /** How many requests `response_ms` is of. */
       requests: number;
-      /** How long requests take: the 95th percentile, in milliseconds, of the time taken by the reads and the changes of the API that came in that time, whatever each took, and of the time waited so far by those in flight, however long ago they came. It is the longest of twenty or fewer, the second longest of twenty-one to forty, and so on. Reports, exports and previews are not in it. A request's time begins when the server has the whole of it, its body with it. Null with no request. */
+      /** How long requests take: the 95th percentile, in milliseconds, of the time taken by the reads and the changes of the API that came in that time, whatever each took, and of the time waited so far by those in flight, however long ago they came. It is the longest of twenty or fewer, the second longest of twenty-one to forty, and so on. Reports, exports and previews are not in it. A request's time leaves out each wait for a piece of its body, and holds its wait for a turn at the database. Null with no request. */
       response_ms: number | null;
     };
     /** What one account met in the last ten minutes. */
@@ -13384,7 +13384,7 @@ export interface components {
      * and its query are not kept: no identifier and no word of a search.
      */
     LoadSlow: {
-      /** When the server had the whole of it. */
+      /** When its time began: when it came, later by each wait for a piece of its body. */
       at: string;
       method: string;
       /** How long its answer took, in milliseconds. */
@@ -13435,7 +13435,7 @@ export interface components {
       ok: number;
       /** Every request answered: the four below together. */
       requests: number;
-      /** The time of an answer, in milliseconds, from when the server had the whole request, its body with it, to the last byte of its answer. An answer of busy is not in it. */
+      /** The time of an answer, in milliseconds, from when its request came to the last byte of the answer, less each wait for a piece of the request's body. An answer of busy is not in it. */
       response_ms: components["schemas"]["LoadTimes"];
     };
     /**

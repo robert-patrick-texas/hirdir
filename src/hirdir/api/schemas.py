@@ -832,8 +832,8 @@ class LoadMeasures(Model):
         "whatever each took, and of the time waited so far by those in flight, however "
         "long ago they came. It is the longest of twenty or fewer, the second longest "
         "of twenty-one to forty, and so on. Reports, exports and previews are not in "
-        "it. A request's time begins when the server has the whole of it, its body "
-        "with it. Null with no request."
+        "it. A request's time leaves out each wait for a piece of its body, and holds "
+        "its wait for a turn at the database. Null with no request."
     )
     requests: int = Field(description="How many requests `response_ms` is of.")
     reads_ms: float | None = Field(
@@ -899,9 +899,9 @@ class LoadTotals(Model):
     )
     busy: int = Field(description="Answered 503 as busy, by a server past its ceiling.")
     response_ms: LoadTimes = Field(
-        description="The time of an answer, in milliseconds, from when the server had "
-        "the whole request, its body with it, to the last byte of its answer. An answer "
-        "of busy is not in it."
+        description="The time of an answer, in milliseconds, from when its request "
+        "came to the last byte of the answer, less each wait for a piece of the "
+        "request's body. An answer of busy is not in it."
     )
     bands: LoadBands
     cpu_percent: LoadSpread = Field(
@@ -915,12 +915,12 @@ class LoadInFlight(Model):
     """The requests being answered now. The request that asks is not counted."""
 
     count: int = Field(
-        description="Those whose body has not all come are counted: they wait for their "
-        "sender, are in neither measure, and have no age."
+        description="Those that wait for a piece of their body are counted: they wait "
+        "for their sender, are in neither measure, and have no age."
     )
     oldest_ms: float | None = Field(
-        description="How long the oldest has waited since the server had the whole of "
-        "it, in milliseconds. Null with none."
+        description="The time of the oldest so far, in milliseconds, counted as an "
+        "answer's is. Null with none."
     )
 
 
@@ -983,7 +983,9 @@ class LoadSlow(Model):
     """One of the slowest requests of the last ten minutes. Its path as it was asked
     and its query are not kept: no identifier and no word of a search."""
 
-    at: datetime = Field(description="When the server had the whole of it.")
+    at: datetime = Field(
+        description="When its time began: when it came, later by each wait for a piece of its body."
+    )
     method: str
     route: str | None = Field(
         description="The route as its pattern, `/api/v1/items/{hid}`. Null for a "
