@@ -331,17 +331,30 @@ export function jobNoun(job: Pick<Job, "source">): [one: string, many: string] {
   return job.source === "bulk" ? ["item", "items"] : ["row", "rows"];
 }
 
-/**
- * A preview in the background that waits its turn, behind another job or for the
- * background work to be running: none of its rows has been worked yet (review R1).
- */
-export function previewWaiting(job: Pick<Job, "status" | "rows_previewed">): boolean {
+/** A preview in the background with none of its rows counted yet. */
+function noneCounted(job: Pick<Job, "status" | "rows_previewed">): boolean {
   return isPreviewing(job) && job.rows_previewed <= 0;
 }
 
-/** Whether a job waits for the background work to take it up: a preview or an apply. */
+/**
+ * A preview in the background that waits its turn: a job is ahead of it, `ahead`, or the
+ * background work that takes it up is not running, as `worker` of `GET /about/load` says
+ * (review R1). One with nothing ahead has begun, with none of its rows counted yet (P-366).
+ */
+export function previewWaiting(
+  job: Pick<Job, "status" | "rows_previewed" | "ahead">,
+  worker?: unknown,
+): boolean {
+  return noneCounted(job) && (job.ahead > 0 || worker === "not_running");
+}
+
+/**
+ * Whether a job may still wait for the background work to take it up: a preview with none
+ * of its rows counted, or an apply that waits. The page asks whether that work runs while
+ * it may.
+ */
 export function waitsItsTurn(job: Pick<Job, "status" | "rows_previewed">): boolean {
-  return previewWaiting(job) || job.status === "queued";
+  return noneCounted(job) || job.status === "queued";
 }
 
 /**
@@ -379,12 +392,17 @@ function quarterText(
  * What the page says aloud of a job, politely: each change of its state, and between,
  * how far it has got by the quarter, so that a preview or an apply of 10,000 rows is not
  * read out at every reading of it, while its numbers on show move at each (review R2).
- * A stop and a failure are said by `jobAlarm`.
+ * A stop and a failure are said by `jobAlarm`. `worker` is what `GET /about/load` said of
+ * the background work, where the page asked.
  */
-export function jobSaid(job: Job, noun: [one: string, many: string] = jobNoun(job)): string {
+export function jobSaid(
+  job: Job,
+  worker?: unknown,
+  noun: [one: string, many: string] = jobNoun(job),
+): string {
   switch (job.status) {
     case "previewing":
-      if (previewWaiting(job)) return "Waiting to be previewed, in its turn.";
+      if (previewWaiting(job, worker)) return "Waiting to be previewed, in its turn.";
       return (
         quarterText(job.rows_previewed, job.row_count, noun, "previewed") || "Being previewed."
       );

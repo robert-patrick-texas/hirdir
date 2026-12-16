@@ -1,7 +1,8 @@
 // What the scenarios of where the keyboard is share (0.9.23, P-360): a page that is watched
 // and known to have read all that it reads, what has the keyboard and whether that is on
 // show, a request held back, and a press of a control by the keyboard. 0.9.24: the scenarios
-// of the forms on a slow server share them too (P-366).
+// of the forms on a slow server share them too, and with the Import page every answer made
+// late (P-366).
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type Account, signIn, watch } from "./support";
@@ -71,6 +72,16 @@ export async function hold(page: Page, method: string, path: string | RegExp): P
     await route.fallback();
   });
   return letGo;
+}
+
+/** Every answer of the API comes late, from 150 to 500 ms, as a busy server's. */
+export async function late(page: Page): Promise<void> {
+  let turn = 0;
+  await page.route("**/api/v1/**", async (route) => {
+    turn += 1;
+    await new Promise((resolve) => setTimeout(resolve, 150 + ((turn * 113) % 351)));
+    await route.fallback();
+  });
 }
 
 /** Press a key on a control, as whoever came to it with the Tab key does. */

@@ -506,6 +506,84 @@ def test_previews_and_applies_are_worked_in_the_order_they_were_asked_for(
     assert statuses == {first: "previewed", apply: "applied", last: "previewed"}
 
 
+def test_a_job_that_waits_says_how_many_jobs_are_taken_up_before_it(
+    make: Maker, client: TestClient, catalog: dict, hold, db
+) -> None:
+    """`ahead` counts the jobs that the background work takes up before a job, in the
+    order of `next_job`, and is 0 once the job is taken up: so a page tells a preview
+    that waits its turn from one taken up with none of its rows counted yet (P-366)."""
+    loaded = previewed(client, make.headers, send(make, csv(switches(101))).json())
+    assert loaded["job"]["ahead"] == 0
+    assert make.apply(f"/imports/{loaded['job']['hid']}/apply")["status"] == "applied"
+    worker = cast(FastAPI, client.app).state.worker
+    worker.stop()
+
+    first = send(make, csv(switches(101, first=201))).json()["job"]
+    assert (first["status"], first["ahead"]) == ("previewing", 0)
+    tags = send(make, "label\nlab\n", entity="tags").json()["job"]
+    assert (tags["status"], tags["ahead"]) == ("previewed", 0)
+    queued = client.post(f"{API}/imports/{tags['hid']}/apply", headers=make.headers)
+    assert queued.status_code == 202, queued.text
+    assert (queued.json()["status"], queued.json()["ahead"]) == ("queued", 1)
+    # A bulk edit is a job of the same queue.
+    bulk = client.post(
+        f"{API}/items/bulk-update",
+        json={"all_rows": True, "set": {"comments": "x"}},
+        headers=make.headers,
+    )
+    assert bulk.status_code == 202, bulk.text
+    assert bulk.json()["job"]["ahead"] == 2
+    ahead = {job["hid"]: job["ahead"] for job in make.get("/imports", limit=10)["items"]}
+    assert ahead == {first["hid"]: 0, tags["hid"]: 1, loaded["job"]["hid"]: 0}
+    assert make.get("/imports", source="bulk")["items"][0]["ahead"] == 2
+
+    # The first is worked: each behind it moves up one.
+    assert imports.next_job(db) == first["hid"]
+    db.rollback()
+    assert imports.work(db, first["hid"]) == "previewed"
+    assert make.get(f"/imports/{first['hid']}")["ahead"] == 0
+    assert make.get(f"/imports/{tags['hid']}")["ahead"] == 0
+    assert make.get(f"/imports/{bulk.json()['job']['hid']}")["ahead"] == 1
+    assert imports.work(db, tags["hid"]) == "applied"
+
+    # Taken up, with none of its rows counted yet, the bulk edit has none ahead of it; a
+    # preview sent meanwhile has it ahead.
+    taken, go_on = hold()
+    worker.start()
+    assert taken.wait(30)
+    held = make.get(f"/imports/{bulk.json()['job']['hid']}")
+    assert (held["status"], held["rows_previewed"], held["ahead"]) == ("previewing", 0, 0)
+    later = send(make, csv(switches(101, first=401))).json()["job"]
+    assert (later["status"], later["ahead"]) == ("previewing", 1)
+    go_on.set()
+    assert wait_for_job(client, make.headers, later["hid"])["ahead"] == 0
+
+
+def test_how_many_are_ahead_is_one_count_read_only_while_a_job_waits(
+    make: Maker, client: TestClient, catalog: dict, db
+) -> None:
+    """A job that waits for nothing is read with no statement for `ahead`, and one that
+    waits with one."""
+    from sqlalchemy import event
+
+    cast(FastAPI, client.app).state.worker.stop()
+    waiting = db.get_one(ImportJob, send(make, csv(switches(101))).json()["job"]["hid"])
+    done = db.get_one(ImportJob, send(make, "label\nlab\n", entity="tags").json()["job"]["hid"])
+    statements: list[str] = []
+
+    def heard(_connection: Any, _cursor: Any, statement: str, *_: Any) -> None:
+        statements.append(statement)
+
+    event.listen(db.get_bind(), "before_cursor_execute", heard)
+    try:
+        assert imports.ahead(db, done) == 0
+        assert statements == []
+        assert imports.ahead(db, waiting) == 0
+        assert len(statements) == 1
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", heard)
+
+
 def test_a_preview_waits_out_another_change_that_holds_the_writer_too_long(
     make: Maker, client: TestClient, catalog: dict, monkeypatch
 ) -> None:

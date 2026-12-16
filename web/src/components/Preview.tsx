@@ -636,8 +636,12 @@ export function ApplyPreview(props: ApplyPreviewProps) {
   const working = busy || props.busy === true;
   const rest = rowsToApply(job);
   const mayApply = allows(user.role, "inventory");
-  const note = workerNote(job, useWorker(waitsItsTurn(job)));
-  const said = useSaid([jobSaid(job, noun), note].filter(Boolean).join(" "), isUnderWay(job));
+  const worker = useWorker(waitsItsTurn(job));
+  const note = workerNote(job, worker);
+  const said = useSaid(
+    [jobSaid(job, worker, noun), note].filter(Boolean).join(" "),
+    isUnderWay(job),
+  );
   const alarm = useSaid(jobAlarm(job), false);
 
   // 0.9.23: a button pressed here is disabled until the answer comes, and gone once the
@@ -712,7 +716,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         {isPreviewing(job) && (
           <WhileUnderWay testId="preview-progress">
             <p>
-              {previewWaiting(job) ? (
+              {previewWaiting(job, worker) ? (
                 <strong data-testid="preview-progress-state">
                   Waiting to be previewed, in its turn.
                 </strong>

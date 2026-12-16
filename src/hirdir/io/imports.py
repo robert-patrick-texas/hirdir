@@ -26,9 +26,10 @@ from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
-from sqlalchemy import case, delete, func, insert, select, update
+from sqlalchemy import case, delete, func, insert, select, tuple_, update
 from sqlalchemy.exc import OperationalError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
+from sqlalchemy.sql import ColumnExpressionArgument
 
 from hirdir import clock, ids
 from hirdir.auth.roles import Role
@@ -1140,16 +1141,45 @@ def recover(db: Session) -> list[str]:
     return found
 
 
+# The jobs in line for the background work, the first of them being worked: those applied
+# or waiting to be, and the previews.
+_IN_LINE = (*BUSY, PREVIEWING)
+
+
+def _turn(job: type[ImportJob]) -> tuple[ColumnExpressionArgument[Any], ...]:
+    """The order the background work takes its jobs up in: the one applying, else the one
+    asked for first, of the previews that wait, by when the file was sent (P-325), and the
+    applies that wait, by when the apply was asked for."""
+    asked = case((job.status == PREVIEWING, job.created_at), else_=job.applied_at)
+    return case((job.status == "applying", 0), else_=1), asked, job.hid
+
+
 def next_job(db: Session) -> str | None:
-    """Return the job to work next: the one applying, else the one asked for first, of
-    the previews that wait for the background work, by when the file was sent (P-325),
-    and the applies that wait, by when the apply was asked for."""
-    asked = case((ImportJob.status == PREVIEWING, ImportJob.created_at), else_=ImportJob.applied_at)
+    """Return the job to work next, the first in its turn (`_turn`)."""
     return db.scalar(
         select(ImportJob.hid)
-        .where(ImportJob.status.in_((*BUSY, PREVIEWING)))
-        .order_by(case((ImportJob.status == "applying", 0), else_=1), asked, ImportJob.hid)
+        .where(ImportJob.status.in_(_IN_LINE))
+        .order_by(*_turn(ImportJob))
         .limit(1)
+    )
+
+
+def ahead(db: Session, job: ImportJob) -> int:
+    """Return how many jobs the background work takes up before a job that waits for it, in
+    their turn (`_turn`): one count, made only while the job is `queued`, or `previewing`
+    with no row counted. A job it has taken up is the first in its turn, and has none ahead,
+    and so does a job that waits for nothing (P-366)."""
+    if not (job.status == "queued" or (job.status == PREVIEWING and job.rows_previewed == 0)):
+        return 0
+    this = aliased(ImportJob)
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(ImportJob)
+            .join(this, this.hid == job.hid)
+            .where(ImportJob.status.in_(_IN_LINE), tuple_(*_turn(ImportJob)) < tuple_(*_turn(this)))
+        )
+        or 0
     )
 
 

@@ -4,11 +4,12 @@
 //   A bulk edit of more than a hundred items is answered at once, 202, with its job being
 //   previewed. The panel says how far the preview has got, Previewing 50 of 120 items,
 //   offers nothing to apply meanwhile, and says where the job is found, its page among
-//   the imports, which lists it with its items too. The keyboard, whose button went with
-//   the form, is on the sentence that opens the preview; Change the edit says what it
-//   leaves behind and puts the keyboard on the form's first field; and the keyboard on the
-//   link that goes when the preview comes is put on the apply. Once it is previewed it is
-//   shown as a preview answered at once is, and is applied.
+//   the imports, which lists it with its items too. 0.9.24: with nothing ahead of it, it
+//   says that it has begun, before any item is counted (P-366). The keyboard, whose
+//   button went with the form, is on the sentence that opens the preview; Change the edit
+//   says what it leaves behind and puts the keyboard on the form's first field; and the
+//   keyboard on the link that goes when the preview comes is put on the apply. Once it is
+//   previewed it is shown as a preview answered at once is, and is applied.
 //
 // The items are loaded by a file of more than a hundred rows, which is itself previewed
 // in the background. How far the bulk edit's preview has got shows for only a moment, so
@@ -44,15 +45,22 @@ function readsJobs(url: URL): boolean {
 
 /**
  * Answer every page's reads of the bulk edits this file's account made, while `held` says
- * so, as the server answers them but being previewed, 50 of their items worked.
+ * so, as the server answers them but being previewed, with nothing ahead of them and
+ * `counted` of their items worked.
  */
-async function holdBulk(context: BrowserContext, by: string, held: () => boolean) {
+async function holdBulk(
+  context: BrowserContext,
+  by: string,
+  held: () => boolean,
+  counted: () => number,
+) {
   const changed = (job: Job) =>
     held() && job.source === "bulk" && job.created_by_name === by
       ? {
           ...job,
           status: "previewing",
-          rows_previewed: 50,
+          rows_previewed: counted(),
+          ahead: 0,
           created: 0,
           updated: 0,
           unchanged: 0,
@@ -97,7 +105,13 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
   await comments.fill(`Edited in bulk ${suffix}`);
 
   let held = true;
-  await holdBulk(page.context(), account.username, () => held);
+  let counted = 0;
+  await holdBulk(
+    page.context(),
+    account.username,
+    () => held,
+    () => counted,
+  );
   let previewed = answer(page, "POST", "/items/bulk-update");
   await bulk.getByRole("button", { name: "Preview the change" }).click();
   let answered = await previewed;
@@ -115,6 +129,13 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
     `What the change would do to all ${MANY} items that match the filter, row by row, once it is previewed. Nothing has been changed yet.`,
   );
   const progress = shown.getByTestId("preview-progress");
+  // 0.9.24: nothing ahead of it, it has begun, though none of its items is counted yet
+  // (P-366).
+  await expect(progress.getByTestId("preview-progress-state")).toHaveText("Being previewed.");
+  await expect(progress.getByTestId("preview-progress-text")).toHaveText(
+    `Previewing 0 of ${MANY} items`,
+  );
+  counted = 50;
   await expect(progress.getByTestId("preview-progress-text")).toHaveText(
     `Previewing 50 of ${MANY} items`,
   );
