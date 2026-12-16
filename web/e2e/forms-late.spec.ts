@@ -1,10 +1,17 @@
 // The browser scenarios of the forms of a record's page on a slow server, release 0.9.24
 // (P-366):
 //
-//   1. Reload reads again what a place has in force, as well as the place: the note above
+//   1. After a stale save in Details, Reload pressed under another form of the page reads
+//      the record again, and Details no longer says that the record has changed: what was
+//      typed in it stays, and saves.
+//   2. Saving… is heard: its live region is on the page, empty, before the words come.
+//   3. Reload reads again what a place has in force, as well as the place: the note above
 //      its shipping address says what the place has now.
-//   2. What is typed for a user's contact stays when the user is changed and read again,
+//   4. What is typed for a user's contact stays when the user is changed and read again,
 //      and so does what is typed in its Details while the user is read again after a save.
+//   5. A save that the server stored, but whose answer was lost, says that the server could
+//      not be reached; the next save is stale against it, and says so, not that someone else
+//      changed the record.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -14,6 +21,7 @@
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { heardOn, listen } from "./heard";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { region } from "./structure";
@@ -64,6 +72,87 @@ async function changedElsewhere(
   });
   expect(answered.status(), await answered.text()).toBe(200);
 }
+
+test("after a stale save, Reload under another form reads the item again, and Details no longer says it has changed", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `${suffix}-stale` });
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./items/${item.hid}`);
+  await settled();
+  await changedElsewhere(request, headers, `/items/${item.hid}`, {
+    comments: "Moved to the west room",
+  });
+
+  // Details is refused as stale, and then the condition is.
+  const details = region(page, "Details").locator("form");
+  const tag = details.locator('[name="asset_tag"]');
+  await tag.fill(`AT-${suffix}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details.getByText("This record has changed.")).toBeVisible();
+  const condition = region(page, "Record the condition");
+  await condition.getByLabel("Condition").selectOption({ index: 1 });
+  await condition.getByRole("button", { name: "Save condition" }).click();
+  await expect(condition.getByText("This record has changed.")).toBeVisible();
+
+  // Reload under the condition reads the item again, for every form of the page.
+  const readAgain = answer(page, "GET", `/items/${item.hid}`);
+  await condition.getByRole("button", { name: "Reload" }).click();
+  await readAgain;
+  await settled();
+  await expect(details.locator('[name="comments"]')).toHaveValue("Moved to the west room");
+  await expect(details.getByText("This record has changed.")).toHaveCount(0);
+  await expect(tag).toHaveValue(`AT-${suffix}`);
+
+  // What was typed in Details goes with the version read again.
+  const saved = answer(page, "PATCH", `/items/${item.hid}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByText("The item was saved.")).toBeVisible();
+  expect(await stored(request, headers, `/items/${item.hid}`)).toMatchObject({
+    asset_tag: `AT-${suffix}`,
+    comments: "Moved to the west room",
+  });
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
+});
+
+test("Saving… is heard: its region is on the page, empty, before the words come", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `${suffix}-saving` });
+  await listen(page.context());
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./items/${item.hid}`);
+  await settled();
+  const details = region(page, "Details").locator("form");
+  await details.locator('[name="asset_tag"]').fill(`SV-${suffix}`);
+  const letGo = await hold(page, "PATCH", `**/api/v1/items/${item.hid}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details.getByText("Saving…")).toBeVisible();
+  letGo();
+  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(details.getByText("Saving…")).toHaveCount(0);
+  const { heard } = await heardOn(page);
+  const saying = heard.filter((one) => one.text === "Saving…");
+  expect(saying, "Saving… was on the page").not.toEqual([]);
+  expect(
+    saying.filter((one) => one.came),
+    "Saving… came onto the page with its words, which nobody hears",
+  ).toEqual([]);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});
 
 test("Reload reads again what a place has in force: the note above its shipping address says what it has now", async ({
   page,
@@ -163,4 +252,52 @@ test("what is typed for a user's contact stays when the user is changed, and so 
   await expect(page.getByTestId("person-email")).toHaveText(`kim.new.${suffix}@example.org`);
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
+});
+
+test("a save that was stored but whose answer was lost is not blamed on someone else at the next save", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `${suffix}-lost` });
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./items/${item.hid}`);
+  await settled();
+  const details = region(page, "Details").locator("form");
+  const tag = details.locator('[name="asset_tag"]');
+  const refusal = details.locator(".alert-error");
+  await tag.fill(`LOST-${suffix}`);
+  // The server stores the save, and its answer is lost on the way.
+  let lost = false;
+  await page.route(`**/api/v1/items/${item.hid}`, async (route) => {
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await tag.press("Enter");
+  await expect(refusal).toContainText("The server could not be reached.");
+  expect(await stored(request, headers, `/items/${item.hid}`)).toMatchObject({
+    asset_tag: `LOST-${suffix}`,
+  });
+
+  // Saved again, it is stale against its own save: the page says that it may be so.
+  const again = answer(page, "PATCH", `/items/${item.hid}`);
+  await tag.press("Enter");
+  expect((await again).status()).toBe(409);
+  await expect(refusal).toContainText(
+    "Your save before this one got no answer, but the server may have stored it, so this one was not saved.",
+  );
+  await expect(refusal).not.toContainText("Someone changed it");
+  await refusal.getByRole("button", { name: "Reload" }).click();
+  await settled();
+  await expect(refusal).toHaveCount(0);
+  await expect(tag).toHaveValue(`LOST-${suffix}`);
+  await expect(details.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PATCH"]);
 });
