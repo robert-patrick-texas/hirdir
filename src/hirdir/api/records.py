@@ -5326,6 +5326,13 @@ class ImportJobOut(Model):
         description="How many rows the preview has worked so far: `row_count` once it is "
         "previewed (P-325)."
     )
+    ahead: int = Field(
+        description="How many jobs the background work takes up before this one, in the order "
+        "it takes them: the job being applied, then the previews and the applies that wait, "
+        "each by when it was asked for. Counted only while the job waits, `queued`, or "
+        "`previewing` with no row counted yet. 0 where nothing is ahead of it: the background "
+        "work has taken it up, or takes it up next (P-366)."
+    )
     created: int = Field(description="Rows that create a record, as the preview found.")
     updated: int = Field(description="Rows that change a record, as the preview found.")
     unchanged: int = Field(description="Rows that find their record as the row has it.")

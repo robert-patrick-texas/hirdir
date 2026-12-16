@@ -21,25 +21,15 @@
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
 // in the name of every record it makes. Each scenario makes what it needs.
 
-import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { type APIRequestContext, expect } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen } from "./heard";
-import { hold, open } from "./keyboardSteps";
+import { hold, late, open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
 const suffix = mark("forms-late");
-
-/** Every answer of the API comes late, from 150 to 500 ms, as a busy server's. */
-async function late(page: Page): Promise<void> {
-  let turn = 0;
-  await page.route("**/api/v1/**", async (route) => {
-    turn += 1;
-    await new Promise((resolve) => setTimeout(resolve, 150 + ((turn * 113) % 351)));
-    await route.fallback();
-  });
-}
 
 /** A record as it is stored now. */
 async function stored(request: APIRequestContext, headers: Headers, path: string) {

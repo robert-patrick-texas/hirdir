@@ -1671,6 +1671,10 @@ def rule_out(rule: LifecycleRule) -> shapes.LifecycleRuleOut:
     return shapes.LifecycleRuleOut.model_validate(rule)
 
 
+# The fields of a job that are worked out when it is read, and not stored on it.
+_WORKED_OUT = ("system", "not_reported_held", "not_reported_first", "unmatched_first", "ahead")
+
+
 def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
     """Return a stored preview with the username of whoever made it."""
     maker = db.get(User, job.created_by) if job.created_by else None
@@ -1680,9 +1684,9 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
         **{
             name: getattr(job, name)
             for name in shapes.ImportJobOut.model_fields
-            if not name.endswith("_by_name")
-            and name not in ("system", "not_reported_held", "not_reported_first", "unmatched_first")
+            if not name.endswith("_by_name") and name not in _WORKED_OUT
         },
+        ahead=imports.ahead(db, job),
         system=_system_ref(system) if system is not None else None,
         not_reported_held=imports.not_reported_held(job),
         not_reported_first=_labelled(imports.not_reported_first(db, job)),

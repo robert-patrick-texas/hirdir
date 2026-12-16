@@ -12594,6 +12594,8 @@ export interface components {
     };
     /** A stored preview of an import or a bulk edit, and what became of it. */
     ImportJobOut: {
+      /** How many jobs the background work takes up before this one, in the order it takes them: the job being applied, then the previews and the applies that wait, each by when it was asked for. Counted only while the job waits, `queued`, or `previewing` with no row counted yet. 0 where nothing is ahead of it: the background work has taken it up, or takes it up next (P-366). */
+      ahead: number;
       /** How many rows the apply applied as they were previewed. */
       applied: number;
       /** When it was last asked to be applied. */

@@ -20,6 +20,7 @@ import {
   kindPath,
   leftOutCount,
   leftOutQuery,
+  notedQuery,
   outcomeCount,
   outcomeLabel,
   outcomeOptions,
@@ -39,6 +40,7 @@ import {
   rowsToApply,
   statusLabel,
   stoppedText,
+  unmatchedMore,
   unmatchedText,
   valueText,
   waitsItsTurn,
@@ -57,6 +59,7 @@ function job(more: Partial<Job> = {}): Job {
     file_sha256: null,
     row_count: 9,
     rows_previewed: 9,
+    ahead: 0,
     created: 2,
     updated: 3,
     unchanged: 3,
@@ -473,6 +476,98 @@ describe("a preview in the background (P-325)", () => {
   });
 });
 
+describe("the jobs ahead of a preview (0.9.24, P-366)", () => {
+  const begun = (more: Partial<Job> = {}) =>
+    job({
+      status: "previewing",
+      row_count: 120,
+      rows_previewed: 0,
+      ahead: 0,
+      created: 0,
+      updated: 0,
+      unchanged: 0,
+      rejected: 0,
+      ...more,
+    });
+
+  it("a preview with nothing ahead of it has begun, though none of its rows is counted yet", () => {
+    for (const worker of ["running", "in_process", undefined]) {
+      expect(previewWaiting(begun(), worker)).toBe(false);
+      expect(jobSaid(begun(), worker)).toBe("Being previewed.");
+    }
+    expect(jobSaid(begun({ source: "bulk" }), "running")).toBe("Being previewed.");
+  });
+
+  it("one with a job ahead of it, or with no background work running to take it up, waits", () => {
+    expect(previewWaiting(begun({ ahead: 2 }), "running")).toBe(true);
+    expect(jobSaid(begun({ ahead: 1 }), "running")).toBe("Waiting to be previewed, in its turn.");
+    expect(previewWaiting(begun(), "not_running")).toBe(true);
+    expect(jobSaid(begun(), "not_running")).toBe("Waiting to be previewed, in its turn.");
+    expect(workerNote(begun(), "not_running")).toBe(
+      "The background work is not running: the preview waits for it to be started.",
+    );
+  });
+
+  it("the page asks whether the background work runs while a job may still wait for it", () => {
+    expect(waitsItsTurn(begun())).toBe(true);
+    expect(waitsItsTurn(begun({ ahead: 3 }))).toBe(true);
+    expect(waitsItsTurn(begun({ rows_previewed: 50 }))).toBe(false);
+    expect(waitsItsTurn(job({ status: "queued" }))).toBe(true);
+  });
+
+  it("an apply that waits keeps its words: its status says it is not taken up yet", () => {
+    expect(jobSaid(job({ status: "queued", ahead: 0 }), "running")).toBe(
+      "Waiting to be applied, in its turn.",
+    );
+    expect(jobSaid(job({ status: "queued", ahead: 2 }), "running")).toBe(
+      "Waiting to be applied, in its turn.",
+    );
+  });
+});
+
+describe("the unmatched rows with a note, further on in the file (0.9.24, P-364)", () => {
+  const first = (count: number, noted: number[] = []) =>
+    Array.from({ length: count }, (_, at) => ({
+      row: at + 1,
+      key: `sw-${at + 1}`,
+      note: noted.includes(at + 1) ? "the item sw is registered with the system" : null,
+    }));
+
+  it("reads the rows with a note that follow those the job names, where it names not all", () => {
+    expect(notedQuery(job({ unmatched: 5_000, unmatched_first: first(10) }))).toEqual({
+      outcome: "unmatched",
+      noted: true,
+      offset: 0,
+      limit: 10,
+    });
+    // Those among the first ten are listed already: the next are read after them.
+    expect(notedQuery(job({ unmatched: 5_000, unmatched_first: first(10, [2, 7]) }))).toEqual({
+      outcome: "unmatched",
+      noted: true,
+      offset: 2,
+      limit: 10,
+    });
+  });
+
+  it("reads nothing where the job names every unmatched row", () => {
+    expect(notedQuery(job({ unmatched: 10, unmatched_first: first(10, [3]) }))).toBeNull();
+    expect(notedQuery(job({ unmatched: 0 }))).toBeNull();
+  });
+
+  it("says how many rows are not listed, and how many of them have a note", () => {
+    expect(unmatchedMore(12, 5_000, 0)).toBe(
+      "and 4,988 more: choose Not found here under Rows to see every one",
+    );
+    expect(unmatchedMore(20, 5_000, 17)).toBe(
+      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one",
+    );
+    expect(unmatchedMore(11, 12, 1)).toBe(
+      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one",
+    );
+    expect(unmatchedMore(10, 10, 0)).toBe("");
+  });
+});
+
 describe("the review of the preview in the background (0.9.19)", () => {
   const big = (more: Partial<Job> = {}) =>
     job({
@@ -487,10 +582,10 @@ describe("the review of the preview in the background (0.9.19)", () => {
     });
 
   it("R1: a preview that waits its turn says so, and how far once it moves", () => {
-    expect(previewWaiting(big())).toBe(true);
-    expect(previewWaiting(big({ rows_previewed: 50 }))).toBe(false);
-    expect(previewWaiting(job({ status: "queued" }))).toBe(false);
-    expect(jobSaid(big())).toBe("Waiting to be previewed, in its turn.");
+    expect(previewWaiting(big({ ahead: 1 }))).toBe(true);
+    expect(previewWaiting(big({ ahead: 1, rows_previewed: 50 }))).toBe(false);
+    expect(previewWaiting(job({ status: "queued", ahead: 1 }))).toBe(false);
+    expect(jobSaid(big({ ahead: 1 }))).toBe("Waiting to be previewed, in its turn.");
     expect(jobSaid(big({ rows_previewed: 50 }))).toBe("Being previewed.");
     expect(waitsItsTurn(big())).toBe(true);
     expect(waitsItsTurn(job({ status: "queued" }))).toBe(true);
@@ -522,7 +617,10 @@ describe("the review of the preview in the background (0.9.19)", () => {
     expect(quarterOf(5, 0)).toBe(0);
     // A preview of 10,000 rows read every 300 rows, and its apply: a handful of words each.
     const readings = Array.from({ length: 35 }, (_, at) => Math.min(10_000, at * 300));
-    const previewing = new Set(readings.map((done) => jobSaid(big({ rows_previewed: done }))));
+    // A job is ahead of it until it moves.
+    const previewing = new Set(
+      readings.map((done) => jobSaid(big({ rows_previewed: done, ahead: done === 0 ? 1 : 0 }))),
+    );
     expect([...previewing]).toEqual([
       "Waiting to be previewed, in its turn.",
       "Being previewed.",
