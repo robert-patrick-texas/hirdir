@@ -273,6 +273,20 @@ class CircuitEffective(Model):
     )
 
 
+# What a circuit's `in_service` and `monthly_cost` say, on its record and where a group
+# names it (P-362).
+IN_SERVICE = (
+    "It is in service today: active, or retired with a disconnection, and not before its "
+    "activation or after its disconnection, those of the side cost_side names, the Z side's "
+    "in force where it is z (P-320). A draft is not yet in service (P-362)."
+)
+MONTHLY_COST = (
+    "The sum of its cost lines in date today while it is in service, and nothing on a day "
+    "it is not. A draft, not yet in service, shows what it will cost on the days of its "
+    "dates (P-362)."
+)
+
+
 class CircuitOut(Model):
     """A telecommunication circuit, with what is worked out when it is read.
 
@@ -333,18 +347,9 @@ class CircuitOut(Model):
     owner: OwnerRef | None
     owner_exception: bool = Field(description="Its owner is outside the operations team.")
     owner_exception_reason: str | None = Field(description="That owner's reason.")
-    monthly_cost: SignedMoneySum = Field(
-        description="The sum of its cost lines in date today while it is in service, and "
-        "nothing on a day it is not. A draft, not yet in service, shows what it will cost "
-        "on the days of its dates (P-362)."
-    )
+    monthly_cost: SignedMoneySum = Field(description=MONTHLY_COST)
     annual_cost: SignedMoneySum = Field(description="Twelve times the monthly cost.")
-    in_service: bool = Field(
-        description="It is in service today: active, or retired with a disconnection, and "
-        "not before its activation or after its disconnection, those of the side cost_side "
-        "names, the Z side's in force where it is z (P-320). A draft is not yet in service "
-        "(P-362)."
-    )
+    in_service: bool = Field(description=IN_SERVICE)
     carriers: list[CircuitCarrierOut] | None = Field(
         description="The segments of its path, each with its carrier, by priority (P-347)."
     )
@@ -450,17 +455,8 @@ class CircuitRef(Model):
     enterprise_circuit_id: str | None
     circuit_type: str | None
     speed: str | None
-    in_service: bool = Field(
-        description="It is in service today: active, or retired with a disconnection, and "
-        "not before its activation or after its disconnection, those of the side cost_side "
-        "names, the Z side's in force where it is z (P-320). A draft is not yet in service "
-        "(P-362)."
-    )
-    monthly_cost: SignedMoneySum = Field(
-        description="The sum of its cost lines in date today while it is in service, and "
-        "nothing on a day it is not. A draft, not yet in service, shows what it will cost "
-        "on the days of its dates (P-362)."
-    )
+    in_service: bool = Field(description=IN_SERVICE)
+    monthly_cost: SignedMoneySum = Field(description=MONTHLY_COST)
     record_status: RecordStatus
 
 

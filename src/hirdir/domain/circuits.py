@@ -142,14 +142,22 @@ def costed_dates(circuit: Circuit) -> tuple[date | None, date | None] | None:
     return None
 
 
+def costed_between(circuit: Circuit, first: date, last: date) -> tuple[date, date] | None:
+    """Return the days from `first` to `last` on which a circuit is costed, as one range,
+    or nothing (P-145, P-320, P-362)."""
+    found = costed_dates(circuit)
+    if found is None:
+        return None
+    activated, disconnected = found
+    start = max(first, activated) if activated else first
+    end = min(last, disconnected) if disconnected else last
+    return (start, end) if start <= end else None
+
+
 def costed_on(circuit: Circuit, day: date) -> bool:
     """Say whether a circuit's lines count on a day: it is in service, or a draft
     within its dates, at what it will cost (P-362)."""
-    found = costed_dates(circuit)
-    if found is None:
-        return False
-    activated, disconnected = found
-    return (activated is None or activated <= day) and (disconnected is None or day <= disconnected)
+    return costed_between(circuit, day, day) is not None
 
 
 def in_service_on(circuit: Circuit, day: date) -> bool:

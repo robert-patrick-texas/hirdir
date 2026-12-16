@@ -456,13 +456,16 @@ upload, by its extension and by its first bytes.
   the API waits in `Gateway` for its turn at the database, on the event loop, as it
   comes. 40 have a turn at once, one for each connection the pool keeps, and the rest
   wait in the order they came, holding no thread and no connection. A request keeps its
-  turn until its answer is sent. One with a turn holds one connection at a time, so the
-  pool never runs out, however many come at once. The 10 more are for the page, the
-  background work, and a request that reads through a session of its own, such as a
-  bundle. The page and its files take no turn, and what the ceiling refuses is refused
-  before the turn. Until 0.9.24 nothing held back how many went in: each request took a
-  connection as its sign-in was checked, and kept it while it waited for a thread to
-  run its route and then to check its answer. With 100 or more at once, every
+  turn until its answer is sent. One with a turn holds one connection at a time, except
+  one that also reads through a session of its own: an export, a bundle, or what a
+  bundle leaves out. That one holds a second connection while its route reads, for an
+  export or a bundle while it writes the first piece. The 10 more are for these, for the
+  page and for the background work. So the pool runs short only where more than 10 of
+  these begin at the same moment, and then the next waits until one of them gives a
+  connection back. The page and its files take no turn, and what the ceiling refuses is
+  refused before the turn. Until 0.9.24 nothing held back how many went in: each request
+  took a connection as its sign-in was checked, and kept it while it waited for a thread
+  to run its route and then to check its answer. With 100 or more at once, every
   connection was held by a request that waited for a thread, and every thread by a
   request that waited for a connection, until the pool gave up after 30 s and the
   request was answered 500. A client that sends its body or reads its answer slowly

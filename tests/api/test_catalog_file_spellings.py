@@ -1224,7 +1224,7 @@ def changes_what_they_rest_on(make: Maker, model: Callable) -> Callable[[], None
 AFTER_THE_CHANGE = [
     taken_now("SW-1-A", "OLD-4"),
     "create",
-    DOES_OTHERWISE,
+    taken_now("SW-3-A", "OLD-4"),
     DOES_OTHERWISE,
     DOES_OTHERWISE,
     DOES_OTHERWISE,

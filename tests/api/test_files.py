@@ -259,6 +259,27 @@ def test_a_record_changed_after_the_preview_is_left_out_and_the_rest_are_applied
     assert make.get(f"/items/{one['hid']}")["comments"] == "first"
 
 
+@pytest.mark.parametrize("mode", ["upsert", "create"])
+def test_a_row_that_would_make_an_item_names_the_item_its_key_finds_since(
+    files: Files, make: Maker, mode: str
+) -> None:
+    """P-365 (2): a record of a kind with no words of its own is named by its kind and what
+    it is known by."""
+    entry = make.entry(make.vendor("Example Networks"), "SW-48")
+    text = "vendor,pid,serial_number\nExample Networks,SW-48,SN-1\n"
+    preview = files.preview("items", text, mode=mode)
+    assert counts(preview["job"]) == (1, 0, 0, 0)
+    make.item(catalog_entry_hid=entry["hid"], serial_number="SN-1", name="site2-sw-09")
+    job = files.apply(preview)
+    assert (job["applied"], job["stale"]) == (0, 1), job
+    (row,) = make.get(f"/imports/{job['hid']}/rows")["items"]
+    (why,) = row["applied_reasons"]
+    assert (
+        why["message"]
+        == "Example Networks SW-48 SN-1 is the item site2-sw-09 now: preview it again"
+    )
+
+
 def test_a_row_that_was_unchanged_must_still_be_as_it_was_previewed(
     files: Files, make: Maker, catalog: dict
 ) -> None:

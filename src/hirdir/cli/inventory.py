@@ -1072,8 +1072,7 @@ def _finish(
         if not wait and not apply:
             if as_json:
                 typer.echo(json.dumps(preview, indent=2))
-            waits = client.command(target, "imports", "show", job["hid"], "--wait")
-            applies = client.command(target, "imports", "apply", job["hid"])
+            waits, applies = _next_steps(target, job["hid"])
             client.say(
                 f"previewing: the server previews its {job['row_count']} rows; `{waits}` waits "
                 f"for it, and `{applies}` applies it once it is previewed",
@@ -1160,8 +1159,7 @@ def _say_list_of_marked(target: Target, job: dict[str, Any]) -> None:
         else f"everything {system} does not report now"
     )
     client.say(f"{said}, from earlier imports too:", err=True)
-    listed = (LISTED_BY[job["entity"]], "list", "--filter", wanted)
-    shown = client.command(target, *listed, "--include-archived", "--include-drafts")
+    shown = client.list_command(target, LISTED_BY[job["entity"]], wanted)
     client.say(f"  {shown}", err=True)
 
 
@@ -1303,6 +1301,15 @@ def _show_applied(rows: list[dict[str, Any]]) -> None:
             client.say(f"    {where}{reason['message']}")
 
 
+def _next_steps(target: Target, hid: str) -> tuple[str, str]:
+    """Return the commands, as a person runs them next, that wait for a job and that
+    apply it."""
+    return (
+        client.command(target, "imports", "show", hid, "--wait"),
+        client.command(target, "imports", "apply", hid),
+    )
+
+
 def _ended(
     target: Target, job: dict[str, Any], *, as_json: bool, printed: Sequence[dict[str, Any]] = ()
 ) -> None:
@@ -1310,9 +1317,7 @@ def _ended(
     background did, which was waited for (P-325). The command has printed the rows of
     `printed` already, the first of the file."""
     hid = job["hid"]
-    # What a person runs next, as the command printed it.
-    waits = client.command(target, "imports", "show", hid, "--wait")
-    applies = client.command(target, "imports", "apply", hid)
+    waits, applies = _next_steps(target, hid)
     if as_json:
         typer.echo(json.dumps(job, indent=2))
     if job["status"] == "previewed":

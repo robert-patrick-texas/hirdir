@@ -249,6 +249,25 @@ def test_a_row_that_an_apply_undoes_once_it_is_written_leaves_the_aliases_as_the
     }
 
 
+@pytest.mark.parametrize("mode", ["upsert", "create"])
+def test_a_row_that_would_make_a_model_names_the_model_its_pid_finds_since(
+    make: Maker, files: Files, maker: dict[str, Any], mode: str
+) -> None:
+    """P-365 (2): in the words that refuse a new model of that PID, in either mode."""
+    preview = files.preview(
+        "catalog_entries", f"vendor,pid\n{MAKER},SW-9\n{MAKER},SW-1-A\n", mode=mode
+    )
+    assert counts(preview["job"]) == (2, 0, 0, 0)
+    make.entry(maker, "SW-9")
+    make.entry(maker, "SW-1", pid_aliases=["SW-1-A"])
+    job = files.apply(preview)
+    rows = make.get(f"/imports/{job['hid']}/rows")["items"]
+    assert [[why["message"] for why in row["applied_reasons"]] for row in rows] == [
+        ["this vendor already has the PID SW-9: preview it again"],
+        [f"SW-1-A is an alias of {MAKER} SW-1: preview it again"],
+    ]
+
+
 def test_the_spellings_of_a_row_undone_once_it_is_written_whole_are_not_believed(
     make: Maker, maker: dict[str, Any], db: Session
 ) -> None:

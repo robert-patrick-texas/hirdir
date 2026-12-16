@@ -300,19 +300,20 @@ def _checked_aliases(given: Any, own_key: str) -> list[str]:
     return list(aliases.values())
 
 
-def _refuse_taken(
+def spelling_taken(
     db: Session, field: str, texts: Sequence[str], vendor_hid: str, entry: CatalogEntry | None
-) -> None:
-    """Refuse a PID, or the first of several aliases, that another model of the vendor has,
-    as its PID or as an alias, saying which model and the way on. Whether another model has
-    any of them is asked once for all, and most often none has."""
+) -> Conflict | None:
+    """Return the refusal of a PID, or the first of several aliases, that another model of
+    the vendor has, as its PID or as an alias, saying which model and the way on; or None.
+    Whether another model has any of them is asked once for all, and most often none has.
+    A file names in these words a model that stands in the way of a row (P-365)."""
     own = entry.hid if entry is not None else None
     keys = [records.key(text) for text in texts]
     if not keys:
-        return
+        return None
     has_one = or_(CatalogEntry.pid_key.in_(keys), _lists(db, CatalogEntry.pid_aliases, keys, own))
     if all(taken.hid == own for taken in models_where(db, has_one, vendor_hid)):
-        return
+        return None
     for text in texts:
         for taken in models_named(db, text, vendor_hid):
             if taken.hid == own:
@@ -329,7 +330,8 @@ def _refuse_taken(
                     else f"{text} is the PID of {label}: to use it here, give that model another "
                     "PID, and retire it"
                 )
-            raise Conflict(found, {field: said}, Existing(RECORD_TYPE, taken.hid, label))
+            return Conflict(found, {field: said}, Existing(RECORD_TYPE, taken.hid, label))
+    return None
 
 
 def _checked_identifiers(given: Any) -> list[str]:
@@ -406,11 +408,15 @@ def _recognized(
 
     vendor_hid, moved = final("vendor_hid"), "vendor_hid" in values
     if moved or "pid" in values:
-        _refuse_taken(db, "pid", [final("pid")], vendor_hid, entry)
+        refused = spelling_taken(db, "pid", [final("pid")], vendor_hid, entry)
+        if refused is not None:
+            raise refused
     if moved or "pid" in values or "pid_aliases" in fields:
         given = fields.get("pid_aliases", getattr(entry, "pid_aliases", None))
         aliases = _checked_aliases(given, final("pid_key"))
-        _refuse_taken(db, "pid_aliases", aliases, vendor_hid, entry)
+        refused = spelling_taken(db, "pid_aliases", aliases, vendor_hid, entry)
+        if refused is not None:
+            raise refused
         values["pid_aliases"] = aliases
     if moved or "sys_object_ids" in fields:
         given = fields.get("sys_object_ids", getattr(entry, "sys_object_ids", None))

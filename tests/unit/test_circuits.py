@@ -149,6 +149,28 @@ def test_a_draft_is_costed_within_its_dates_and_is_never_in_service() -> None:
     assert circuits.costed_dates(taken_out) is None
 
 
+def test_one_rule_gives_the_days_a_circuit_is_costed_on_a_day_and_in_a_year() -> None:
+    # The list's cost on a day and the report's cost of a year read one window (P-362).
+    circuit = _circuit(a_activated_on=date(2027, 4, 10), a_disconnected_on=date(2027, 9, 20))
+    year = (date(2027, 1, 1), date(2027, 12, 31))
+    assert circuits.costed_between(circuit, *year) == (date(2027, 4, 10), date(2027, 9, 20))
+    assert circuits.costed_between(circuit, date(2027, 9, 20), date(2028, 3, 1)) == (
+        date(2027, 9, 20),
+        date(2027, 9, 20),
+    )
+    assert circuits.costed_between(circuit, date(2027, 9, 21), date(2028, 3, 1)) is None
+    assert circuits.costed_between(circuit, date(2027, 1, 1), date(2027, 4, 9)) is None
+    for day in (date(2027, 4, 9), date(2027, 4, 10), date(2027, 9, 20), date(2027, 9, 21)):
+        assert circuits.costed_on(circuit, day) is (
+            circuits.costed_between(circuit, day, day) is not None
+        )
+    # A blank date is open; a circuit taken out is costed on no day of the year.
+    assert circuits.costed_between(_circuit(), *year) == year
+    taken_out = _circuit()
+    taken_out.record_status = "retired"
+    assert circuits.costed_between(taken_out, *year) is None
+
+
 def test_a_circuit_counted_at_its_z_side_with_no_dates_there_is_read_as_before() -> None:
     # As every circuit of cost_side z was before 0.9.18, which gave the Z side none.
     circuit = _circuit(a_activated_on=date(2027, 4, 10), a_disconnected_on=date(2027, 9, 20))
