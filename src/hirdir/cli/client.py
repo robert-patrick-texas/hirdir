@@ -65,6 +65,14 @@ def command(target: Target, *words: str) -> str:
     return shlex.join(("hirdir", *words, *server))
 
 
+def list_command(target: Target, what: str, wanted: str) -> str:
+    """Return the command that lists what the filter `wanted` finds of `what`, the
+    retired and the drafts too, as a file finds them (P-315, P-359)."""
+    return command(
+        target, what, "list", "--filter", wanted, "--include-archived", "--include-drafts"
+    )
+
+
 def save_target(target: Target) -> Path:
     """Write the target to the settings file, readable only by its owner."""
     path = settings_path()

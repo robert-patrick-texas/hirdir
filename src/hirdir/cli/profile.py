@@ -114,9 +114,7 @@ def same_name_line(target: client.Target, contact: dict[str, Any]) -> str | None
         return None
     name = contact["name"]
     who = "another contact is" if others == 1 else f"{others} other contacts are"
-    # Every one of them is listed, the retired and the drafts too, as a file finds them.
-    listed = ("contacts", "list", "--filter", name_filter(name))
-    lists = client.command(target, *listed, "--include-archived", "--include-drafts")
+    lists = client.list_command(target, "contacts", name_filter(name))
     return (
         f"{who} named {name}: a file tells you apart by your email or your HID; {lists} lists them"
     )
