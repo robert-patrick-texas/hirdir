@@ -6,6 +6,8 @@
 //   2. A tool's file whose rows find no record names the first ten of them, and then the
 //      rows further on that have a note, each with its note: the note that matters is
 //      shown wherever its row is in the file (P-364).
+//   3. Reading the file… is heard: its live region is on the page, empty, before the words
+//      come, as Saving… of a form's (P-366).
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's (`late`). How
 // many jobs are ahead of a preview is the server's to count, and the imports of other files
@@ -22,7 +24,7 @@ import type { APIRequestContext, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen, said } from "./heard";
-import { late } from "./keyboardSteps";
+import { hold, late } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -224,4 +226,40 @@ test("a tool's file names its first unmatched rows, and then those further on th
   } finally {
     await retire(request, headers, system.hid);
   }
+});
+
+test("Reading the file… is heard: its region is on the page, empty, before the words come (P-366)", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(120_000);
+  const seen = await watch(page.context());
+  await listen(page.context());
+  await signIn(page, account);
+  await late(page);
+  await page.goto("./import");
+  await page.getByLabel("File", { exact: true }).setInputFiles({
+    name: `contacts-${suffix}-reading.csv`,
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      `name,email\nImport Waiting ${suffix} Reading,iw-${suffix}-reading@example.org\n`,
+    ),
+  });
+  await expect(page.getByLabel("Records", { exact: true })).toHaveValue("contacts");
+  const letGo = await hold(page, "POST", "**/api/v1/imports/preview**");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const reading = page.getByText("Reading the file…", { exact: true });
+  await expect(reading).toBeVisible();
+  letGo();
+  await expect(page.getByTestId("import-job")).toHaveAttribute("data-status", "previewed", {
+    timeout: 30_000,
+  });
+  await expect(reading).toHaveCount(0);
+  const saying = (await heardOn(page)).heard.filter((one) => one.text === "Reading the file…");
+  expect(saying, "Reading the file… was on the page").not.toEqual([]);
+  expect(
+    saying.filter((one) => one.came),
+    "Reading the file… came onto the page with its words, which nobody hears",
+  ).toEqual([]);
+  await expectClean(page, seen);
 });

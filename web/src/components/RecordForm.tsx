@@ -294,7 +294,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         <button type="button" disabled={saving !== null || !holdsChange(built)} onClick={undo}>
           Undo changes
         </button>
-        {saving !== null && <SavingSaid />}
+        {saving !== null && <UnderWay words="Saving…" />}
       </p>
     </form>
   );
@@ -305,12 +305,12 @@ const UNANSWERED =
   "Your save before this one got no answer, but the server may have stored it, so this one was not saved.";
 
 /**
- * 0.9.24: Saving…, in a live region that comes onto the page empty and is given its words a
- * moment later, as `said.ts` has it: so it is heard, and a quick save shows nothing (P-366).
- * The Try of the capacity report says it so too.
+ * 0.9.24: what is under way, as Saving…, in a live region that comes onto the page empty and
+ * is given its words a moment later, as `said.ts` has it: so it is heard, and a quick save
+ * shows nothing (P-366). The Try of the capacity report and the Import page say so too.
  */
-export function SavingSaid() {
-  const said = useSaid("Saving…", true);
+export function UnderWay({ words }: { words: string }) {
+  const said = useSaid(words, true);
   return (
     <span role="status" className="muted">
       {said}
