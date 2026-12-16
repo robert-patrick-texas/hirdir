@@ -787,6 +787,14 @@ class Entity:
         """Return how a row names its record, for a person to read."""
         raise NotImplementedError
 
+    def found_now(self, run: Run, values: Mapping[str, Any], record: Any) -> str:
+        """Say what stands in the way of a row that was previewed to make its record, now
+        that its key finds `record`: that record, by its kind and what it is known by, its
+        key with no row, or else its HID (P-365)."""
+        kind = self.record_type.replace("_", " ")
+        known = self.key({}, record) or record.hid
+        return f"{self.key(values, record)} is the {kind} {known} now"
+
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         """Create the record of a row, or change the one it matched. Return it.
 
@@ -2051,6 +2059,15 @@ class CatalogEntries(Entity):
     def key(self, values: Mapping[str, Any], record: Any | None) -> str:
         named = " ".join(part for part in (values.get("vendor"), values.get("pid")) if part)
         return named or (record.pid if record is not None else "")
+
+    def found_now(self, run: Run, values: Mapping[str, Any], record: Any) -> str:
+        """Say it in the words that refuse a new model of the row's PID: an alias of
+        another model, or another's PID (P-365)."""
+        pid = values.get("pid")
+        refused = (
+            catalog.spelling_taken(run.db, "pid", [pid], record.vendor_hid, None) if pid else None
+        )
+        return super().found_now(run, values, record) if refused is None else str(refused)
 
     def _successor(
         self, run: Run, record: Any | None, values: Mapping[str, Any], vendor: Vendor | None

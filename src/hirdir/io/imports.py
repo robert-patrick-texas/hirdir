@@ -1373,6 +1373,12 @@ def _stale(was: _Stored, now: Result) -> str | None:
     return None
 
 
+def _found_now(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
+    """Say why a row that was previewed to make its record is stale, where its key finds
+    the record `hid` now: what that record is (P-365)."""
+    return f"{which.found_now(run, values, run.db.get_one(which.model, hid))}: preview it again"
+
+
 def _apply_row(run: Run, which: Entity, was: _Stored, values: dict[str, Any]) -> _Done:
     """Work one row again as it was previewed, and keep it only when it comes out so.
 
@@ -1396,9 +1402,14 @@ def _apply_row(run: Run, which: Entity, was: _Stored, values: dict[str, Any]) ->
             was, replace(result, outcome=was.outcome, changes=was.changes, notes=was.notes)
         )
         if moved is None and was.outcome == "create" and isinstance(error, Conflict):
-            # What the row would make collides with what is there now: a record made since
-            # the preview, or a spelling given to a model. The conflict says which (P-365).
-            moved = f"{error}: preview it again"
+            # What the row would make collides with what is there now: a record that its key
+            # finds, as in the mode create, or a spelling or a key that it gives besides its
+            # own, which the conflict says. Each is named (P-365).
+            moved = (
+                f"{error}: preview it again"
+                if result.record_hid is None
+                else _found_now(run, which, values, result.record_hid)
+            )
         if moved is not None:
             return _Done("stale", [reason("", moved)])
         return _Done("rejected", _reasons(which, error))
@@ -1414,6 +1425,9 @@ def _apply_row(run: Run, which: Entity, was: _Stored, values: dict[str, Any]) ->
         if result.record_hid is not None and run.seen.get(result.record_hid) == was.row:
             del run.seen[result.record_hid]
             run.made.discard(result.record_hid)
+        if was.outcome == "create" and known.outcome != "create" and result.record_hid:
+            # The row's key finds a record now, which it would change (P-365).
+            why = _found_now(run, which, values, result.record_hid)
         return _Done("stale", [reason("", why)])
     savepoint.commit()
     done = _Done(result.outcome, record_hid=result.record_hid)

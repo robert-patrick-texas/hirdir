@@ -268,12 +268,6 @@ def test_an_update_file_applies_in_the_order_of_the_preview_past_an_unmatched_ro
 # (2) What stands in the way of a row left out as stale.
 
 
-@pytest.mark.xfail(
-    reason="tester-stale-reason-not-named: a row previewed as a create whose own key finds a "
-    "record now is left out as stale with the words 'would no longer do what was previewed', "
-    "which name nothing of what stands in its way",
-    strict=True,
-)
 def test_a_spelling_given_since_the_preview_is_named_as_what_stands_in_the_way(
     files: Files, make: Maker, vendor: dict[str, Any]
 ) -> None:
@@ -294,12 +288,6 @@ def test_a_spelling_given_since_the_preview_is_named_as_what_stands_in_the_way(
     assert messages == ["SW-1-A is an alias of Example Networks SW-1: preview it again"], messages
 
 
-@pytest.mark.xfail(
-    reason="tester-stale-reason-not-named: a row previewed as a create whose own key finds a "
-    "record now is left out as stale with the words 'would no longer do what was previewed', "
-    "which name nothing of what stands in its way",
-    strict=True,
-)
 def test_a_model_made_since_the_preview_is_named_as_what_stands_in_the_way(
     files: Files, make: Maker, vendor: dict[str, Any]
 ) -> None:
