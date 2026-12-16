@@ -10,12 +10,14 @@ give the application a meter with a ceiling, so that none of them waits.
 import asyncio
 import os
 import threading
+from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import anyio
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -1049,8 +1051,11 @@ class Wire:
         path: str = f"{API}/tags",
         length: int | None = None,
         pieces: tuple[Message, ...] = ({"type": "http.request", "body": b"", "more_body": False},),
+        turns: anyio.Semaphore | None = None,
     ) -> None:
         headers = [] if length is None else [(b"content-length", str(length).encode())]
+        # The turns at the database (P-368): one of its own, unless it shares them.
+        self.turns = anyio.Semaphore(1) if turns is None else turns
         self.scope: Scope = {
             "type": "http",
             "method": method,
@@ -1060,7 +1065,7 @@ class Wire:
             "query_string": b"",
             "headers": headers,
             "client": ("192.0.2.10", 40000),
-            "app": SimpleNamespace(state=SimpleNamespace(load=meter)),
+            "app": SimpleNamespace(state=SimpleNamespace(load=meter, turns=self.turns)),
         }
         self.pieces = list(pieces)
         self.sent: list[Message] = []
@@ -1085,9 +1090,13 @@ KINDS = busy.Kinds(ROUTERS, API_PREFIX)
 
 
 def through(inner: ASGIApp, wire: Wire) -> None:
-    """Send one request through the gateway to an application, to its end."""
+    """Send one request through the gateway to an application, to its end, and see that
+    its turn at the database is given back, however it ended (P-368)."""
     gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
-    asyncio.run(gateway(wire.scope, wire.receive, wire.send))
+    try:
+        asyncio.run(gateway(wire.scope, wire.receive, wire.send))
+    finally:
+        assert wire.turns.value == 1, "the turn at the database was not given back"
 
 
 def counted(meter: load.Meter, clock: Clock) -> tuple[int, int, int, int]:
@@ -1372,6 +1381,53 @@ def test_a_request_that_declares_no_body_is_whole_when_it_arrives(ticking: Clock
     through(inner, Wire(meter))
     through(inner, Wire(meter, method="POST", length=0))
     assert seen == [3000.0, 3000.0]
+
+
+# --- a turn at the database (P-368) --------------------------------------------------
+
+
+def test_a_request_of_the_api_waits_its_turn_at_the_database(ticking: Clock) -> None:
+    """One turn at the database, which a read holds. Two reads that come next wait for
+    it, in the order they came, and the page waits for nothing."""
+    meter = a_meter()
+    turns = anyio.Semaphore(1)
+    entered: list[str] = []
+
+    async def scene() -> list[Wire]:
+        let_go = asyncio.Event()
+
+        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+            entered.append(scope["path"])
+            if scope["path"] == f"{API}/tags":
+                await let_go.wait()
+            await _begin(send)
+            await send({"type": "http.response.body", "body": b"[]"})
+
+        async def until(done: Callable[[], bool]) -> None:
+            for _ in range(1000):
+                if done():
+                    return
+                await asyncio.sleep(0)
+            raise AssertionError(f"it did not come to pass: {entered}")
+
+        gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
+        wires = [
+            Wire(meter, turns=turns),
+            Wire(meter, path=f"{API}/items", turns=turns),
+            Wire(meter, path="/items", turns=turns),
+            Wire(meter, path=f"{API}/users", turns=turns),
+        ]
+        held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
+        await until(lambda: turns.statistics().tasks_waiting == 2 and len(entered) == 2)
+        assert set(entered) == {f"{API}/tags", "/items"}
+        let_go.set()
+        await asyncio.gather(*held)
+        return wires
+
+    wires = asyncio.run(scene())
+    assert entered[2:] == [f"{API}/items", f"{API}/users"]
+    assert [wire.status for wire in wires] == [200, 200, 200, 200]
+    assert turns.value == 1
 
 
 # --- the settings of the ceiling -----------------------------------------------------

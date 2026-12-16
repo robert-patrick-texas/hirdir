@@ -132,9 +132,19 @@ async function people(request: APIRequestContext, account: Account): Promise<voi
  */
 async function settled(page: Page): Promise<void> {
   await expect(page.locator("main h1").first()).toBeVisible();
-  if ((await page.locator("main .ag-root-wrapper").count()) > 0) {
-    await expect(page.getByTestId("grid-total").first()).not.toBeEmpty();
-  }
+  // The page left can stay on the screen for a moment after the address changes. So
+  // whether the page has a list, and whether the list shows its count, are read again
+  // together, until the page has no list or its list shows a count.
+  await expect
+    .poll(
+      async () => {
+        if ((await page.locator("main .ag-root-wrapper").count()) === 0) return true;
+        const [total = ""] = await page.getByTestId("grid-total").allTextContents();
+        return total !== "";
+      },
+      { message: "the list of the page has read its first rows" },
+    )
+    .toBe(true);
   await page.waitForLoadState("networkidle");
   await page.evaluate(
     () =>
