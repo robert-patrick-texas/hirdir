@@ -1009,13 +1009,15 @@ def list_rows(
     offset: int,
     arrange: records.Arrange | None = None,
     applied_outcome: str | None = None,
+    noted: bool = False,
 ) -> tuple[list[ImportRow], int]:
     """Return a page of the rows of a preview in the order of the file, and their number.
 
     `outcome` keeps to the rows the preview found so, and `applied_outcome` to those
-    the apply did so with. `arrange` sorts them as was asked for, and the order of the
-    file settles what that leaves tied. The rows of a job that is still `previewing` are
-    not listed: nothing is known of them yet (P-325).
+    the apply did so with; `noted` to those that have a note, which a few rows among many
+    unmatched ones may have (P-364). `arrange` sorts them as was asked for, and the order
+    of the file settles what that leaves tied. The rows of a job that is still
+    `previewing` are not listed: nothing is known of them yet (P-325).
     """
     job = get_job(db, hid)
     if job.status == PREVIEWING:
@@ -1037,6 +1039,8 @@ def list_rows(
                 {"applied_outcome": f"one of {', '.join(APPLIED_OUTCOMES)}"},
             )
         query = query.where(ImportRow.applied_outcome == applied_outcome)
+    if noted:
+        query = query.where(func.json_array_length(ImportRow.notes) > 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     if arrange is not None:
         query = arrange(query)

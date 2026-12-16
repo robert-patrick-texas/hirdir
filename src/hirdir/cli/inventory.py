@@ -992,14 +992,30 @@ def _say_unmatched(preview: dict[str, Any]) -> None:
     client.say(f"{count} {said} left out: {named}{more}", err=True)
 
 
-def _say_notes(job: dict[str, Any], after: int = 0) -> None:
-    """Print the note of each of the first rows that found no record, such as whose its
-    identifier is now (P-350, P-358), as the rows of a preview are printed. The rows up to
-    `after` have been printed already, each with its note."""
-    for one in job["unmatched_first"]:
-        if one["note"] and one["row"] > after:
-            client.say(f"row {one['row']}  unmatched  {one['key']}")
-            client.say(f"    {one['note']}")
+# How many of the rows that found no record and have a note the command prints (P-364).
+FIRST_NOTES = 10
+
+
+def _say_notes(target: Target, job: dict[str, Any], after: int = 0) -> None:
+    """Print the first rows that found no record and have a note, such as whose their
+    identifier is now (P-350, P-358), however many rows with none come before them
+    (P-364), as the rows of a preview are printed. The rows up to `after` have been printed
+    already, each with its note."""
+    if not job["unmatched"]:
+        return
+    page = client.call(
+        target,
+        "GET",
+        f"/imports/{job['hid']}/rows",
+        params={"outcome": "unmatched", "noted": "true", "limit": FIRST_NOTES},
+    )
+    rows = [row for row in page["items"] if row["row"] > after]
+    _show_rows(rows, len(rows))
+    if page["total"] > FIRST_NOTES:
+        client.say(
+            f"the first {FIRST_NOTES} of {page['total']} unmatched rows with a note are shown",
+            err=True,
+        )
 
 
 def _value(value: Any) -> str:
@@ -1073,7 +1089,7 @@ def _finish(
                 f"preview: {_counts(job)}. Nothing was changed; --apply applies it.", err=True
             )
             _say_unmatched(preview)
-            _say_notes(job, len(preview["rows"]))
+            _say_notes(target, job, len(preview["rows"]))
             _say_not_reported(preview)
         if job["rejected"]:
             raise typer.Exit(client.EXIT_INVALID)
@@ -1295,7 +1311,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
             err=True,
         )
         if not as_json:
-            _say_notes(job)
+            _say_notes(target, job)
         return
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
@@ -1330,7 +1346,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
             err=True,
         )
         if not as_json:
-            _say_notes(job, shown)
+            _say_notes(target, job, shown)
             _say_list_of_marked(job)
         return
     rows = []
@@ -1348,7 +1364,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
             if not page["items"] or offset >= page["total"]:
                 break
     if not as_json:
-        _say_notes(job, shown)
+        _say_notes(target, job, shown)
         _show_applied(sorted(rows, key=lambda row: row["row"]))
     said = [f"applied: {job['applied']} of {job['row_count']} rows"]
     if job["stale"]:

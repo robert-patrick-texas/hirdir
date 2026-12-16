@@ -402,6 +402,11 @@ def test_a_row_whose_hid_names_no_record_says_which_record_has_its_identifier_no
     assert [one["note"] for one in applied["unmatched_first"]] == said
     stored = make.get(f"/imports/{applied['hid']}/rows", outcome="unmatched")["items"]
     assert [row["notes"] for row in stored] == [[note], [note], [], [], []]
+    # Those that have a note are found among many (P-364).
+    noted = make.get(f"/imports/{applied['hid']}/rows", outcome="unmatched", noted="true")
+    assert ([row["row"] for row in noted["items"]], noted["total"]) == ([1, 2], 2)
+    noted = make.get(f"/imports/{applied['hid']}/rows", noted="false")
+    assert noted["total"] == 5
     assert make.get(f"{route}/{anew['hid']}") == before
 
     # What the note asks for puts it right.
@@ -863,6 +868,38 @@ def test_the_command_prints_each_note_once_where_the_file_is_too_long_for_its_ro
         plain = run(*command, "--format", "json")
         assert json.loads(plain.stdout)["unmatched_first"][1]["row"] == 102
         assert "site2-new" not in plain.stderr
+
+
+def test_the_command_prints_the_first_ten_notes_however_many_rows_find_nothing_before_them(
+    run: Any, make: Maker, files: Files, admin: dict[str, str], tmp_path: Path
+) -> None:
+    """A tool that reports many devices that hirdir does not hold hid the note that
+    matters: the command printed the notes of the first ten unmatched rows alone (P-364)."""
+    system = _system(make)
+    old = _deleted(make, admin, "items")
+    _known(make, system, "items", "site2-sw-01", "node-1")
+    report = tmp_path / "seen.csv"
+    report.write_text(
+        lines(
+            "hid,external_id,hostname",
+            *(f",,site9-sw-{number:03d}" for number in range(1, 102)),
+            *[f"{old},node-1,"] * 11,
+        )
+    )
+    sent = ("import", str(report), "--entity", "items", "--mode", "update", "--system", SYSTEM)
+    noted = [f"row {number}  unmatched  node-1" for number in range(102, 112)]
+
+    def said(result: Any) -> None:
+        printed = result.stdout.splitlines()
+        assert [line for line in printed if line.endswith("  node-1")] == noted
+        assert printed[printed.index(noted[0]) + 1].startswith("    the item site2-sw-01 is ")
+        assert "the first 10 of 11 unmatched rows with a note are shown" in result.stderr
+
+    said(run(*sent))
+    said(run(*sent, "--apply"))
+    hid = files.preview("items", report.read_text(), mode="update", system=SYSTEM)["job"]["hid"]
+    said(run("imports", "show", hid, "--wait"))
+    said(run("imports", "apply", hid))
 
 
 def test_an_apply_with_a_row_left_out_prints_the_notes_too(
