@@ -46355,6 +46355,18 @@
             }
           },
           {
+            "description": "Only rows that have a note (P-364).",
+            "in": "query",
+            "name": "noted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only rows that have a note (P-364).",
+              "title": "Noted",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "What to sort by: `row`, `key`, `outcome`, `applied_outcome`. `-` in front for descending. Repeat or separate by commas.",
             "in": "query",
             "name": "sort",

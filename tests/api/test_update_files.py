@@ -402,6 +402,11 @@ def test_a_row_whose_hid_names_no_record_says_which_record_has_its_identifier_no
     assert [one["note"] for one in applied["unmatched_first"]] == said
     stored = make.get(f"/imports/{applied['hid']}/rows", outcome="unmatched")["items"]
     assert [row["notes"] for row in stored] == [[note], [note], [], [], []]
+    # Those that have a note are found among many (P-364).
+    noted = make.get(f"/imports/{applied['hid']}/rows", outcome="unmatched", noted="true")
+    assert ([row["row"] for row in noted["items"]], noted["total"]) == ([1, 2], 2)
+    noted = make.get(f"/imports/{applied['hid']}/rows", noted="false")
+    assert noted["total"] == 5
     assert make.get(f"{route}/{anew['hid']}") == before
 
     # What the note asks for puts it right.
@@ -459,6 +464,27 @@ def test_a_retired_record_of_the_other_kind_is_to_be_brought_back_whichever_hid_
     assert not _found(files, other, gone, "node-1")
     _bring_back(make, other, gone)
     assert _found(files, other, gone, "node-1")
+
+
+@pytest.mark.parametrize(("kind", "other"), [tuple(KINDS), tuple(reversed(KINDS))])
+def test_a_row_with_no_hid_is_told_too_that_the_record_of_the_other_kind_is_retired(
+    make: Maker, files: Files, kind: str, other: str
+) -> None:
+    """It was told only which file the record goes in, where it is refused as retired
+    (P-364)."""
+    gone = _known(make, _system(make), other, "site2-core", "node-1")
+    _retire(make, other, gone)
+    text = lines("external_id,observed_status", "node-1,online")
+
+    updating = files.preview(kind, text, mode="update", system=SYSTEM)
+    making = files.preview(kind, text, system=SYSTEM)
+
+    said = (
+        f"the retired {KINDS[other][2]} site2-core is registered with the system under this: "
+        f"bring it back first. What the system reports of it goes in a file of {KINDS[other][3]}"
+    )
+    assert (outcomes(updating), updating["rows"][0]["notes"]) == (["unmatched"], [said])
+    assert making["rows"][0]["reasons"] == [{"field": "external_id", "message": said}]
 
 
 @pytest.mark.parametrize("kind", list(KINDS))
@@ -564,6 +590,54 @@ def test_a_retired_record_with_the_identifier_is_to_be_brought_back_first(
     assert not _found(files, kind, gone, "node-1")
     _bring_back(make, kind, gone)
     assert _found(files, kind, gone, "node-1")
+
+
+@pytest.mark.parametrize("from_system", [False, True])
+@pytest.mark.parametrize("kind", list(KINDS))
+def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
+    make: Maker, files: Files, kind: str, from_system: bool
+) -> None:
+    """By its HID alone a row changed a retired record, which the same row with its
+    identifier beside the HID was refused (P-363), and so did a row that found it by an
+    asset tag or a name. Every such row is refused, and says what P-358's note says: the
+    record is brought back first."""
+    route, what = KINDS[kind][0], KINDS[kind][2]
+    gone = _known(make, _system(make), kind, "site2-sw-01", "node-1")
+    path = f"{route}/{gone['hid']}"
+    # What else it is known by: an item by its asset tag, a group by its name.
+    key, value = ("asset_tag", "AT-0001") if kind == "items" else ("name", "site2-sw-01")
+    if kind == "items":
+        make.patch(path, {"row_version": make.get(path)["row_version"], key: value})
+    _retire(make, kind, gone)
+    before = make.get(path)
+    said = f"the {what} site2-sw-01 is retired: bring it back first"
+    given = [
+        ("hid,observed_status", f"{gone['hid']},online", "hid"),
+        # Found with no HID, the row as a whole is refused.
+        (f"{key},observed_status", f"{value},online", ""),
+    ]
+    if from_system:
+        given += [
+            ("hid,external_id,observed_status", f"{gone['hid']},node-1,online", "hid"),
+            # Its identifier alone: in a file that makes nothing, no new record either.
+            ("external_id,observed_status", "node-1,online", "external_id"),
+        ]
+    system: dict[str, Any] = {"system": SYSTEM} if from_system else {}
+
+    for head, row, field in given:
+        preview = files.preview(kind, lines(head, row), mode="update", **system)
+        [one] = preview["rows"]
+        assert (one["outcome"], one["reasons"]) == ("rejected", [{"field": field, "message": said}])
+
+    assert make.get(path) == before
+    # A plain file that makes records changes it by its HID, as before (P-311).
+    if not from_system:
+        assert outcomes(files.preview(kind, lines(*given[0][:2]), mode="upsert")) == ["update"]
+    # Brought back, the same rows change it.
+    _bring_back(make, kind, gone)
+    for head, row, _ in given:
+        preview = files.preview(kind, lines(head, row), mode="update", **system)
+        assert outcomes(preview) == ["update"]
 
 
 def test_a_row_is_told_of_the_record_of_its_own_system_alone(
@@ -825,6 +899,70 @@ def test_the_command_prints_each_note_once_where_the_file_is_too_long_for_its_ro
         plain = run(*command, "--format", "json")
         assert json.loads(plain.stdout)["unmatched_first"][1]["row"] == 102
         assert "site2-new" not in plain.stderr
+
+
+def test_the_command_prints_the_first_ten_notes_however_many_rows_find_nothing_before_them(
+    run: Any, make: Maker, files: Files, admin: dict[str, str], tmp_path: Path
+) -> None:
+    """A tool that reports many devices that hirdir does not hold hid the note that
+    matters: the command printed the notes of the first ten unmatched rows alone (P-364)."""
+    system = _system(make)
+    old = _deleted(make, admin, "items")
+    _known(make, system, "items", "site2-sw-01", "node-1")
+    report = tmp_path / "seen.csv"
+    report.write_text(
+        lines(
+            "hid,external_id,hostname",
+            *(f",,site9-sw-{number:03d}" for number in range(1, 102)),
+            *[f"{old},node-1,"] * 11,
+        )
+    )
+    sent = ("import", str(report), "--entity", "items", "--mode", "update", "--system", SYSTEM)
+    noted = [f"row {number}  unmatched  node-1" for number in range(102, 112)]
+
+    def said(result: Any) -> None:
+        printed = result.stdout.splitlines()
+        assert [line for line in printed if line.endswith("  node-1")] == noted
+        assert printed[printed.index(noted[0]) + 1].startswith("    the item site2-sw-01 is ")
+        assert "the first 10 of 11 unmatched rows with a note are shown" in result.stderr
+
+    said(run(*sent))
+    said(run(*sent, "--apply"))
+    hid = files.preview("items", report.read_text(), mode="update", system=SYSTEM)["job"]["hid"]
+    said(run("imports", "show", hid, "--wait"))
+    said(run("imports", "apply", hid))
+
+
+def test_the_notes_that_follow_a_preview_are_those_it_did_not_print(
+    run: Any, make: Maker, admin: dict[str, str], tmp_path: Path
+) -> None:
+    """The notes printed with the rows of a preview took the place of the ten that follow
+    it, so a note after the hundredth row was not printed, and the count said that fewer
+    were shown than were (P-364)."""
+    system = _system(make)
+    old = _deleted(make, admin, "items")
+    _known(make, system, "items", "site2-sw-01", "node-1")
+    noted, head = f"{old},node-1,", "hid,external_id,hostname"
+    short, long = tmp_path / "short.csv", tmp_path / "long.csv"
+    short.write_text(lines(head, *[noted] * 12))
+    unnoted = (f",,site9-sw-{number:03d}" for number in range(1, 101))
+    long.write_text(lines(head, *[noted] * 15, *unnoted, *[noted] * 5))
+    sent = ("--entity", "items", "--mode", "update", "--system", SYSTEM)
+
+    def printed(result: Any) -> list[int]:
+        rows = [line.split() for line in result.stdout.splitlines()]
+        return [int(row[1]) for row in rows if row[-1:] == ["node-1"]]
+
+    for said in (run("import", str(short), *sent), run("import", str(short), *sent, "--apply")):
+        assert printed(said) == list(range(1, 13))
+        assert "with a note are shown" not in said.stderr
+    said = run("import", str(long), *sent)
+    assert printed(said) == [*range(1, 16), *range(116, 121)]
+    assert "with a note are shown" not in said.stderr
+    # An apply of more rows than a preview prints prints the first ten.
+    said = run("import", str(long), *sent, "--apply")
+    assert printed(said) == list(range(1, 11))
+    assert "the first 10 of 20 unmatched rows with a note are shown" in said.stderr
 
 
 def test_an_apply_with_a_row_left_out_prints_the_notes_too(

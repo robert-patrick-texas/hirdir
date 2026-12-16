@@ -371,6 +371,47 @@ def test_an_apply_is_waited_for_or_left_to_the_server_and_a_stopped_one_resumed(
     assert {item["comments"] for item in make.get("/items")["items"]} == {"third", "fourth", None}
 
 
+def test_a_command_printed_to_run_next_names_the_server_given_by_url_and_never_the_token(
+    run, make: Maker, switches: list, monkeypatch, tmp_path: Path
+) -> None:
+    """Pasted, a command printed without the --url its own command was given said that no
+    server is set, or asked another server (P-364)."""
+    from hirdir.io import imports
+
+    token = make.headers["Authorization"].removeprefix("Bearer ")
+    given = ("--url", "http://testserver", "--token", token)
+    seen = tmp_path / "seen.csv"
+    seen.write_text("hostname\n" + "".join(f"site9-sw-{number:03d}\n" for number in range(101)))
+    left = run("import", str(seen), "--entity", "items", "--mode", "update", "--no-wait", *given)
+    first = make.get("/imports")["items"][0]["hid"]
+    previewed = run("imports", "show", first, "--wait", *given)
+    file = tmp_path / "comments.csv"
+    file.write_text("hostname,comments\nsite2-sw-1,first\n")
+    queued = run("import", str(file), "--entity", "items", "--apply", "--no-wait", *given)
+    second = make.get("/imports")["items"][0]["hid"]
+    run("imports", "show", second, "--wait")
+    monkeypatch.setattr(imports, "_apply_row", lambda *_: 1 / 0)
+    file.write_text("hostname,comments\nsite2-sw-1,second\n")
+    stopped = run("import", str(file), "--entity", "items", "--apply", *given, expect=6)
+    third = make.get("/imports")["items"][0]["hid"]
+
+    server = "--url http://testserver"
+    assert (
+        f"`hirdir imports show {first} --wait {server}` waits for it, and "
+        f"`hirdir imports apply {first} {server}` applies it once it is previewed"
+    ) in left.stderr
+    assert f"`hirdir imports apply {first} {server}` applies it" in previewed.stderr
+    assert f"`hirdir imports show {second} --wait {server}` waits for its end" in queued.stderr
+    assert f"`hirdir imports apply {third} {server}` resumes it" in stopped.stderr
+    for said in (left, previewed, queued, stopped):
+        assert token not in said.output
+    # A server given otherwise, by HIRDIR_URL or by `hirdir sign-in`, is not named.
+    assert (
+        f"`hirdir imports apply {third}` resumes it"
+        in run("imports", "apply", third, expect=6).stderr
+    )
+
+
 def test_exit_codes_tell_access_from_a_conflict_from_no_server(
     run, client: TestClient, make: Maker, admin: dict, switches: list, monkeypatch, tmp_path: Path
 ) -> None:

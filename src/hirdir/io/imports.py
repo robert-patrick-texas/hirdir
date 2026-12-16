@@ -416,6 +416,11 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
                 "the record exists already",
                 {"": "this record exists already, and the mode is create"},
             )
+        if run.only_there and isinstance(which, Reported):
+            # A file that changes only what is there changes no retired item or group,
+            # whatever the row names it by (P-363). A row that a system's identifier found
+            # was refused when it was found.
+            systems.refuse_retired(record, "hid" if hid else "")
     elif run.mode == "update":
         raise Invalid("there is no such record", {"hid": "a bulk edit changes records that exist"})
     new = record is None or claimed
@@ -994,13 +999,15 @@ def list_rows(
     offset: int,
     arrange: records.Arrange | None = None,
     applied_outcome: str | None = None,
+    noted: bool = False,
 ) -> tuple[list[ImportRow], int]:
     """Return a page of the rows of a preview in the order of the file, and their number.
 
     `outcome` keeps to the rows the preview found so, and `applied_outcome` to those
-    the apply did so with. `arrange` sorts them as was asked for, and the order of the
-    file settles what that leaves tied. The rows of a job that is still `previewing` are
-    not listed: nothing is known of them yet (P-325).
+    the apply did so with; `noted` to those that have a note, which a few rows among many
+    unmatched ones may have (P-364). `arrange` sorts them as was asked for, and the order
+    of the file settles what that leaves tied. The rows of a job that is still
+    `previewing` are not listed: nothing is known of them yet (P-325).
     """
     job = get_job(db, hid)
     if job.status == PREVIEWING:
@@ -1022,6 +1029,8 @@ def list_rows(
                 {"applied_outcome": f"one of {', '.join(APPLIED_OUTCOMES)}"},
             )
         query = query.where(ImportRow.applied_outcome == applied_outcome)
+    if noted:
+        query = query.where(func.json_array_length(ImportRow.notes) > 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     if arrange is not None:
         query = arrange(query)

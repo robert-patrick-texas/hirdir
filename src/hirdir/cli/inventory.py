@@ -7,10 +7,10 @@ print what it answers.
 
 import csv
 import json
-import shlex
 import sys
 import time
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -992,14 +992,31 @@ def _say_unmatched(preview: dict[str, Any]) -> None:
     client.say(f"{count} {said} left out: {named}{more}", err=True)
 
 
-def _say_notes(job: dict[str, Any], after: int = 0) -> None:
-    """Print the note of each of the first rows that found no record, such as whose its
-    identifier is now (P-350, P-358), as the rows of a preview are printed. The rows up to
-    `after` have been printed already, each with its note."""
-    for one in job["unmatched_first"]:
-        if one["note"] and one["row"] > after:
-            client.say(f"row {one['row']}  unmatched  {one['key']}")
-            client.say(f"    {one['note']}")
+# How many of the rows that found no record and have a note the command prints (P-364).
+FIRST_NOTES = 10
+
+
+def _say_notes(target: Target, job: dict[str, Any], printed: Sequence[dict[str, Any]] = ()) -> None:
+    """Print the rows that found no record and have a note, such as whose their identifier
+    is now (P-350, P-358), as the rows of a preview are printed: the first ten that are not
+    among `printed`, the first rows of the file, printed already each with its note,
+    however many rows with no note come before them (P-364)."""
+    if not job["unmatched"] or len(printed) >= job["row_count"]:
+        return
+    told = sum(1 for row in printed if row["outcome"] == "unmatched" and row["notes"])
+    page = client.call(
+        target,
+        "GET",
+        f"/imports/{job['hid']}/rows",
+        params={"outcome": "unmatched", "noted": "true", "offset": told, "limit": FIRST_NOTES},
+    )
+    _show_rows(page["items"], len(page["items"]))
+    shown = told + len(page["items"])
+    if page["total"] > shown:
+        client.say(
+            f"the first {shown} of {page['total']} unmatched rows with a note are shown",
+            err=True,
+        )
 
 
 def _value(value: Any) -> str:
@@ -1055,10 +1072,11 @@ def _finish(
         if not wait and not apply:
             if as_json:
                 typer.echo(json.dumps(preview, indent=2))
+            waits = client.command(target, "imports", "show", job["hid"], "--wait")
+            applies = client.command(target, "imports", "apply", job["hid"])
             client.say(
-                f"previewing: the server previews its {job['row_count']} rows; "
-                f"`hirdir imports show {job['hid']} --wait` waits for it, and "
-                f"`hirdir imports apply {job['hid']}` applies it once it is previewed",
+                f"previewing: the server previews its {job['row_count']} rows; `{waits}` waits "
+                f"for it, and `{applies}` applies it once it is previewed",
                 err=True,
             )
             return
@@ -1073,7 +1091,7 @@ def _finish(
                 f"preview: {_counts(job)}. Nothing was changed; --apply applies it.", err=True
             )
             _say_unmatched(preview)
-            _say_notes(job, len(preview["rows"]))
+            _say_notes(target, job, preview["rows"])
             _say_not_reported(preview)
         if job["rejected"]:
             raise typer.Exit(client.EXIT_INVALID)
@@ -1088,12 +1106,12 @@ def _finish(
             "or apply the rest with --skip-rejected",
             client.EXIT_INVALID,
         )
-    shown = 0
+    printed: list[dict[str, Any]] = []
     if not as_json and job["row_count"] <= len(preview["rows"]):
-        _show_rows(preview["rows"], job["row_count"])
-        shown = job["row_count"]
+        printed = preview["rows"]
+        _show_rows(printed, job["row_count"])
     path = apply_path.format(hid=job["hid"])
-    _apply_job(target, path, skip_rejected, as_json=as_json, wait=wait, shown=shown)
+    _apply_job(target, path, skip_rejected, as_json=as_json, wait=wait, printed=printed)
 
 
 # Why a file that is everything its system reports marks nothing, as the job says.
@@ -1120,7 +1138,7 @@ def _marked(job: dict[str, Any]) -> str:
 LISTED_BY = {"items": "items", "device_groups": "groups"}
 
 
-def _say_list_of_marked(job: dict[str, Any]) -> None:
+def _say_list_of_marked(target: Target, job: dict[str, Any]) -> None:
     """Say which command lists what the system of an import does not report now, where the
     import marked any (P-359): what earlier imports marked too, since a record stays marked
     until it is reported again. Everything that can be marked is asked for: a minor item is
@@ -1142,11 +1160,9 @@ def _say_list_of_marked(job: dict[str, Any]) -> None:
         else f"everything {system} does not report now"
     )
     client.say(f"{said}, from earlier imports too:", err=True)
-    client.say(
-        f"  hirdir {LISTED_BY[job['entity']]} list --filter {shlex.quote(wanted)} "
-        "--include-archived --include-drafts",
-        err=True,
-    )
+    listed = (LISTED_BY[job["entity"]], "list", "--filter", wanted)
+    shown = client.command(target, *listed, "--include-archived", "--include-drafts")
+    client.say(f"  {shown}", err=True)
 
 
 def _say_not_reported(preview: dict[str, Any]) -> None:
@@ -1195,16 +1211,22 @@ STILL_FOR = 10.0
 
 
 def _apply_job(
-    target: Target, path: str, skip_rejected: bool, *, as_json: bool, wait: bool, shown: int = 0
+    target: Target,
+    path: str,
+    skip_rejected: bool,
+    *,
+    as_json: bool,
+    wait: bool,
+    printed: Sequence[dict[str, Any]] = (),
 ) -> None:
     """Ask for a job to be applied, or resumed, and wait for its end unless told not to.
-    `shown` is as for `_ended`."""
+    `printed` is as for `_ended`."""
     job = client.call(
         target, "POST", path, params={"skip_rejected": "true"} if skip_rejected else None
     )
     if wait:
         job = _wait(target, job, quiet=as_json)
-    _ended(target, job, as_json=as_json, shown=shown)
+    _ended(target, job, as_json=as_json, printed=printed)
 
 
 def _how_far(job: dict[str, Any]) -> str:
@@ -1281,42 +1303,38 @@ def _show_applied(rows: list[dict[str, Any]]) -> None:
             client.say(f"    {where}{reason['message']}")
 
 
-def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0) -> None:
+def _ended(
+    target: Target, job: dict[str, Any], *, as_json: bool, printed: Sequence[dict[str, Any]] = ()
+) -> None:
     """Say how an apply ended, and exit with the code for it: or how a preview in the
-    background did, which was waited for (P-325). The command has printed the first `shown`
-    rows already."""
+    background did, which was waited for (P-325). The command has printed the rows of
+    `printed` already, the first of the file."""
     hid = job["hid"]
+    # What a person runs next, as the command printed it.
+    waits = client.command(target, "imports", "show", hid, "--wait")
+    applies = client.command(target, "imports", "apply", hid)
     if as_json:
         typer.echo(json.dumps(job, indent=2))
     if job["status"] == "previewed":
         client.say(
-            f"preview: {_counts(job)}. Nothing was changed; `hirdir imports apply {hid}` "
-            "applies it.",
+            f"preview: {_counts(job)}. Nothing was changed; `{applies}` applies it.",
             err=True,
         )
         if not as_json:
-            _say_notes(job)
+            _say_notes(target, job)
         return
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     if job["status"] == PREVIEWING:
-        client.say(
-            f"previewing: the server previews it; `hirdir imports show {hid} --wait` "
-            "waits for its end",
-            err=True,
-        )
+        client.say(f"previewing: the server previews it; `{waits}` waits for its end", err=True)
         return
     if job["status"] in BEING_APPLIED:
-        client.say(
-            f"{job['status']}: the server applies it; `hirdir imports show {hid} --wait` "
-            "waits for its end",
-            err=True,
-        )
+        client.say(f"{job['status']}: the server applies it; `{waits}` waits for its end", err=True)
         return
     if job["status"] == "stopped":
         raise client.fail(
             f"stopped after {job['rows_done']} of {job['row_count']} rows: {job['failure']}. "
-            f"`hirdir imports apply {hid}` resumes it",
+            f"`{applies}` resumes it",
             client.EXIT_SERVER,
         )
     left_out = job["rejected"] if job["skip_rejected"] else 0
@@ -1330,8 +1348,8 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
             err=True,
         )
         if not as_json:
-            _say_notes(job, shown)
-            _say_list_of_marked(job)
+            _say_notes(target, job, printed)
+            _say_list_of_marked(target, job)
         return
     rows = []
     for outcome in ("stale", "rejected"):
@@ -1348,7 +1366,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
             if not page["items"] or offset >= page["total"]:
                 break
     if not as_json:
-        _say_notes(job, shown)
+        _say_notes(target, job, printed)
         _show_applied(sorted(rows, key=lambda row: row["row"]))
     said = [f"applied: {job['applied']} of {job['row_count']} rows"]
     if job["stale"]:

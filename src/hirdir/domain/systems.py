@@ -947,18 +947,22 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
     others = [one for one in live if getattr(one, field) is None]
     if not others:
         return live or [one for one in found[:1] if getattr(one, field)]
-    named = " and ".join(sorted((_holder_said(db, one) for one in live), reverse=True))
+    holders = [_holder(db, one) for one in live]
+    named = " and ".join(sorted((said_of(one) for one in holders), reverse=True))
     if len(others) < len(live):
         raise Invalid(
             f"more than one record is registered as {given}",
             {"external_id": f"{named} are both registered with the system under this"},
         )
     where = next(kind for other, kind in FILE_OF.items() if other != field)
+    # A retired one is brought back first, since its own file refuses it (P-364).
+    retired = any(one.record_status == "retired" for one in holders)
+    first = "bring it back first. What" if retired else "what"
     raise AnotherKind(
         f"{named} is registered as {given}",
         {
-            "external_id": f"{named} is registered with the system under this: what the system "
-            f"reports of it goes in a file of {where}"
+            "external_id": f"{named} is registered with the system under this: {first} the "
+            f"system reports of it goes in a file of {where}"
         },
     )
 
@@ -992,11 +996,7 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
     if not holders:
         return None
     system = get_system(db, system_hid).name
-    said = [
-        f"the {'retired ' if one.record_status == 'retired' else ''}"
-        f"{'device group' if isinstance(one, DeviceGroup) else 'item'} {holder_name(one)}"
-        for one in holders
-    ]
+    said = [said_of(one) for one in holders]
     # A row that names a retired record is refused, whatever HID it gives.
     retired = any(one.record_status == "retired" for one in holders)
     model, _ = HOLDERS[field]
@@ -1023,11 +1023,10 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
     return f"{note}. What {system} reports of {of_it} goes in a file of {where}"
 
 
-def _holder_said(db: Session, registration: Registration) -> str:
-    """Return the record a registration is of, with its kind: `the item site2-sw-01`."""
+def _holder(db: Session, registration: Registration) -> Item | DeviceGroup:
+    """Return the item or the group a registration is of."""
     field = "item_hid" if registration.item_hid else "group_hid"
-    model, what = HOLDERS[field]
-    return f"the {what} {holder_name(db.get_one(model, getattr(registration, field)))}"
+    return db.get_one(HOLDERS[field][0], getattr(registration, field))
 
 
 def of_system(
@@ -1044,18 +1043,17 @@ def of_system(
     return {getattr(one, field): one for one in found}
 
 
-def refuse_retired(holder: Item | DeviceGroup, external_id: str) -> None:
-    """Refuse a row that a system reports for a record that is retired here (P-248): it is
-    brought back first, or its registration removed so that the row makes a new record.
-    Nothing of the retired record is changed, its registration included."""
+def refuse_retired(holder: Item | DeviceGroup, field: str, anew: bool = False) -> None:
+    """Refuse a row of a file that names an item or a group that is retired here, on the
+    field that found it (P-248, P-363): it is brought back first, and nothing of it is
+    changed until then, its registration included. With `anew`, the row was found by what a
+    system reports in a file that makes records: once the registration is removed, it
+    makes a new one."""
     if holder.record_status == "retired":
-        name = holder_name(holder)
+        name = said_of(holder, retired=False)
+        other = ", or remove its registration so that the row makes a new record" if anew else ""
         raise Invalid(
-            f"the system reports {name}, which is retired here",
-            {
-                "external_id": f"the system reports {external_id} as {name}, which is retired "
-                "here: bring it back, or remove its registration so that a new record is made"
-            },
+            f"{name} is retired", {field: f"{name} is retired: bring it back first{other}"}
         )
 
 
@@ -1098,7 +1096,7 @@ def reported(
     now = clock.now()
     given = external_id.strip()
     model, what = HOLDERS[field]
-    refuse_retired(db.get_one(model, holder_hid), given)
+    refuse_retired(db.get_one(model, holder_hid), "external_id")
     others = [
         one
         for one in registered_as(db, system_hid, field, given)
@@ -1156,6 +1154,15 @@ def holder_name(holder: Item | DeviceGroup) -> str:
     if isinstance(holder, DeviceGroup):
         return holder.name
     return holder.name or holder.hostname or holder.serial_number or holder.asset_tag or holder.hid
+
+
+def said_of(holder: Item | DeviceGroup, retired: bool = True) -> str:
+    """Return an item or a group as a message names it, with its kind: `the item
+    site2-sw-01`, or `the retired device group site2-core` where it is retired and
+    `retired` asks for that."""
+    what = "device group" if isinstance(holder, DeviceGroup) else "item"
+    word = "retired " if retired and holder.record_status == "retired" else ""
+    return f"the {word}{what} {holder_name(holder)}"
 
 
 def registered_with(db: Session, system_hid: str, field: str) -> set[str]:

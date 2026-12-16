@@ -258,6 +258,7 @@ def list_import_rows(
     applied_outcome: Annotated[
         r.AppliedOutcome | None, Query(description="Only rows the apply did this with.")
     ] = None,
+    noted: Annotated[bool, Query(description="Only rows that have a note (P-364).")] = False,
     sort: Annotated[list[str] | None, sort_of(tables.IMPORT_ROWS)] = None,
     limit: Limit = DEFAULT_LIMIT,
     offset: Offset = 0,
@@ -269,7 +270,7 @@ def list_import_rows(
     """
     arrange = tables.arrange(tables.IMPORT_ROWS, sort)
     page, total = imports.list_rows(
-        db, hid, outcome, limit, offset, arrange, applied_outcome=applied_outcome
+        db, hid, outcome, limit, offset, arrange, applied_outcome=applied_outcome, noted=noted
     )
     return Page(
         items=[shapes.row_out(row) for row in page], total=total, limit=limit, offset=offset

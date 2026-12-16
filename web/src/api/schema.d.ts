@@ -4989,6 +4989,8 @@ export interface paths {
           outcome?: "create" | "update" | "unchanged" | "unmatched" | "rejected" | null;
           /** Only rows the apply did this with. */
           applied_outcome?: "create" | "update" | "unchanged" | "unmatched" | "stale" | "rejected" | null;
+          /** Only rows that have a note (P-364). */
+          noted?: boolean;
           /** What to sort by: `row`, `key`, `outcome`, `applied_outcome`. `-` in front for descending. Repeat or separate by commas. */
           sort?: string[] | null;
           limit?: number;

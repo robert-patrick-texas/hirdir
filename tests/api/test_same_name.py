@@ -196,6 +196,13 @@ def test_profile_set_says_that_another_contact_is_named_so(
         "--include-drafts lists them"
     ]
     assert "name          Sam Roe" in said.stdout.splitlines()
+    # Where the server was given by --url, the command names it too, and never the token
+    # (P-364).
+    given = hirdir(kim, "profile", "set", "--name", "Sam Roe", "--url", "http://testserver")
+    assert given.stderr.endswith(
+        "--include-archived --include-drafts --url http://testserver lists them\n"
+    )
+    assert kim["Authorization"].removeprefix("Bearer ") not in given.output
     _contact(make, "SAM ROE")
     said = hirdir(kim, "profile", "set", "--name", "Sam Roe")
     assert said.stderr.startswith("2 other contacts are named Sam Roe: ")
@@ -207,11 +214,12 @@ def test_the_cli_line_names_a_filter_that_lists_them_whatever_the_name(make: Mak
     odd = "Ex tags:has:y"
     _contact(make, odd, "one@example.net")
     _contact(make, odd, "two@example.net")
-    line = same_name_line({"name": odd, "same_name": 1})
+    nowhere = cli_client.Target("http://testserver", "")
+    line = same_name_line(nowhere, {"name": odd, "same_name": 1})
     assert line is not None
     written = shlex.split(line.split("hirdir contacts list --filter ", 1)[1])[0]
     assert json.loads(written) == {"field": "name", "op": "eq", "value": odd}
     assert make.get("/contacts", filter=written)["total"] == 2
-    plain = same_name_line({"name": "Sam Roe", "same_name": 1})
+    plain = same_name_line(nowhere, {"name": "Sam Roe", "same_name": 1})
     assert plain is not None
     assert "--filter 'name:eq:Sam Roe'" in plain
