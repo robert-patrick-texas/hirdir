@@ -11,6 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
 
+import httpx2
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -394,4 +395,9 @@ def test_the_server_of_the_timing_holds_its_port_from_the_start() -> None:
     """From before the server starts on it: nothing else can take it meanwhile."""
     served = time_import.Served(FastAPI())
     with socket.socket() as other, pytest.raises(OSError, match="in use"):
+        other.bind(("127.0.0.1", served.port))
+    # The server answers on that port, and lets it go when it stops.
+    with served as base:
+        assert httpx2.get(f"{base}/openapi.json").status_code == 200
+    with socket.socket() as other:
         other.bind(("127.0.0.1", served.port))
