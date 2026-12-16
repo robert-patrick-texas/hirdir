@@ -592,7 +592,7 @@ def test_a_retired_record_with_the_identifier_is_to_be_brought_back_first(
     assert _found(files, kind, gone, "node-1")
 
 
-@pytest.mark.parametrize("mode", ["update", "upsert"])
+@pytest.mark.parametrize("mode", ["create", "update", "upsert"])
 @pytest.mark.parametrize("from_system", [False, True])
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
@@ -602,7 +602,8 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
     identifier beside the HID was refused (P-363), and so did a row that found it by an
     asset tag or a name. Every such row is refused, and says what P-358's note says: the
     record is brought back first. So in a file that changes only what is there, and in a
-    tool's file in every mode, since a tool's report changes no retired record (P-248)."""
+    tool's file in every mode, since a tool's report changes no retired record (P-248).
+    In create a row that names the record is refused as one that exists already."""
     route, what = KINDS[kind][0], KINDS[kind][2]
     gone = _known(make, _system(make), kind, "site2-sw-01", "node-1")
     path = f"{route}/{gone['hid']}"
@@ -635,16 +636,19 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
             # A plain file that makes records changes it, as before (P-311).
             assert (one["outcome"], one["reasons"]) == ("update", [])
             continue
-        more = anew if mode == "upsert" and field == "external_id" else ""
+        more = anew if mode != "update" and field == "external_id" else ""
         reason = {"field": field, "message": said + more}
+        if mode == "create" and field != "external_id":
+            reason = {"field": "", "message": "this record exists already, and the mode is create"}
         assert (one["outcome"], one["reasons"]) == ("rejected", [reason])
 
     assert make.get(path) == before
-    # Brought back, the same rows change it.
+    # Brought back, the same rows change it. In create they are still refused, since that
+    # mode only makes records.
     _bring_back(make, kind, gone)
     for head, row, _ in given:
         preview = files.preview(kind, lines(head, row), mode=mode, **system)
-        assert outcomes(preview) == ["update"]
+        assert outcomes(preview) == ["rejected" if mode == "create" else "update"]
 
 
 def test_a_row_is_told_of_the_record_of_its_own_system_alone(
