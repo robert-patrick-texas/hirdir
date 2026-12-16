@@ -2004,12 +2004,19 @@ class CatalogEntries(Entity):
 
     def order(self, run: Run, rows: Sequence[Mapping[str, Any]]) -> list[int]:
         """Work a successor that the same file describes before the entry that names it,
-        so that each is made by its own row, with the HID it gives (P-311), and none is
-        made first for the reference."""
+        whatever name of the vendor each row uses (P-365), so that each is made by its own
+        row, with the HID it gives (P-311), and none is made first for the reference."""
+        vendors: dict[str, str] = {}
 
         def model(vendor: Any, pid: Any) -> tuple[str, str] | None:
             if isinstance(vendor, str) and vendor.strip() and isinstance(pid, str) and pid.strip():
-                return records.key(vendor), records.key(pid)
+                key = records.key(vendor)
+                if key not in vendors:
+                    # A vendor by its HID, its name or an alias, and one the file makes by
+                    # the name it gives.
+                    found = run.vendor(vendor)
+                    vendors[key] = found.hid if found is not None else key
+                return vendors[key], records.key(pid)
             return None
 
         at: dict[tuple[str, str], int] = {}
