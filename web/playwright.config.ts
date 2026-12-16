@@ -8,11 +8,20 @@ const given = process.env.E2E_BASE_URL || "http://127.0.0.1:8715/";
 const baseURL = given.endsWith("/") ? given : `${given}/`;
 
 /**
+ * The most spec files that one server takes at once, whatever the host has. With 12 at
+ * once, 16 scenarios of 344 waited longer for the server than they allow, and with 6
+ * none did (0.9.20, `scripts/browser.sh`). With 62 at once, on a host of 64 cores, the
+ * server was busy and refused reads, as P-265 has it, and 102 scenarios failed (0.9.24).
+ */
+const MOST_AT_ONCE = 6;
+
+/**
  * How many spec files run at once. E2E_WORKERS sets the number outright. Left unset, it
  * is one fewer than scripts/test_load.py says of the host as it is at this moment: the
  * cores that are not busy, and no more than the free memory allows, less the one that
- * the server under test needs for itself. So a run beside other work, as in the package test with its three passes at
- * once, starts fewer. One at a time where the script cannot be asked.
+ * the server under test needs for itself, and MOST_AT_ONCE at the most. So a run beside
+ * other work, as in the package test with its three passes at once, starts fewer. One at
+ * a time where the script cannot be asked.
  */
 function workers(): number {
   const wanted = (process.env.E2E_WORKERS ?? "").trim();
@@ -28,7 +37,7 @@ function workers(): number {
     }).trim();
     // One fewer than the host has free: the server that the browsers drive is one
     // process and needs a processor of its own (see docs/architecture.md).
-    return /^[1-9]\d*$/.test(said) ? Math.max(1, Number(said) - 1) : 1;
+    return /^[1-9]\d*$/.test(said) ? Math.min(MOST_AT_ONCE, Math.max(1, Number(said) - 1)) : 1;
   } catch {
     return 1;
   }
