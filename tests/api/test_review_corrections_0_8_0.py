@@ -138,6 +138,9 @@ def test_a_draft_is_not_in_service_and_a_view_of_drafts_shows_what_it_will_cost(
     assert [tuple(one[name] for name in shown.split(",")) for one in listed["items"]] == [planned]
     in_service = make.get("/circuits", include_drafts=True, filter="in_service:eq:true")
     assert [one["name"] for one in in_service["items"]] == ["Live"]
+    # A filter by its cost reads what it will cost too.
+    costed = make.get("/circuits", include_drafts=True, filter="annual_cost:eq:1200")
+    assert [one["name"] for one in costed["items"]] == ["Ordered"]
     assert [one["name"] for one in make.get("/circuits")["items"]] == ["Live"]
 
     # Its record, read by itself.
