@@ -7,8 +7,8 @@
 // same way while it is previewing (P-325). A page that is left and come back to reads
 // the job afresh, and follows it again if it is still under way. 0.9.23: a reading that
 // fails keeps the job as it was last read, and is tried again; a job that the server has
-// no more is let go (P-360). 0.9.24: so is a job that could not be read at all, as one
-// opened while the server is away, until it is (P-366).
+// no more is let go (P-360). 0.9.24: a job that could not be read at all, as one opened
+// while the server is away, is tried again in the same way until it is read (P-366).
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ApiError, api } from "../api";
@@ -64,7 +64,7 @@ interface State {
   answers: number;
 }
 
-/** Read a job, and read it again every moment while its preview or its apply is under way. */
+/** Read a job, and read it again every moment while it is followed. */
 export function useJob(
   hid: string,
   { first, afresh = first === undefined, onEnded, onPreviewed }: Options = {},
