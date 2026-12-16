@@ -418,8 +418,8 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
             )
         if run.only_there and isinstance(which, Reported):
             # A file that changes only what is there changes no retired item or group,
-            # whatever the row names it by (P-363). One found by what a system reports
-            # was refused on that as it was found.
+            # whatever the row names it by (P-363). A row that a system's identifier found
+            # was refused when it was found.
             systems.refuse_retired(record, "hid" if hid else "")
     elif run.mode == "update":
         raise Invalid("there is no such record", {"hid": "a bulk edit changes records that exist"})
