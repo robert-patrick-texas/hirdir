@@ -214,8 +214,9 @@ async def upload_reference(
     under any reference, is a `409` that names that reference.
     """
     store = _store(request)
-    # What signing in wrote, the last use of a service token, is stored before the body
-    # is read: the one writer is not held while a large file arrives.
+    # The read of the sign-in ends, and its connection goes back to the pool, before the
+    # body is read: a large file may take long to arrive. Signing in stores what it
+    # writes itself, the last use of a service token (P-277).
     await run_in_threadpool(db.commit)
     content = await _received(request)
     try:
@@ -276,6 +277,7 @@ async def replace_content(
     unless another reference holds the same. It is checked as an upload is.
     """
     store = _store(request)
+    # As for an upload: no connection is held while the file arrives.
     await run_in_threadpool(db.commit)
     content = await _received(request)
     try:
