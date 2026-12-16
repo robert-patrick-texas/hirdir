@@ -702,14 +702,16 @@ tr.dim th {
   color: var(--muted);
 }
 
+/* A value of one long word, as an address or an identifier, breaks where the window is
+   narrower than it, so that the facts keep to the window (0.9.24, P-366). */
 .facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 /* 0.9.2: whom to ask (P-169). An address may be longer than the narrow sign-in page. */
 .help-list dd {
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .sign-in-help {
@@ -1623,6 +1625,17 @@ main:has(.geography) {
 /* The label with a dot in its colour beside it. The label is always written out. */
 .operator-mark {
   white-space: nowrap;
+}
+
+/* A long label breaks where the window is narrower than it: in the heading of its page,
+   in a paragraph, among the facts of a page and in the chain of its person (0.9.24,
+   P-366). */
+h1 .operator-mark,
+p .operator-mark,
+.facts .operator-mark,
+.person-chain .operator-mark {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .operator-dot {
@@ -3775,12 +3788,10 @@ dialog.person-dialog {
 
 /* --- 0.9.20, lane W2: circuits, the catalog, sites ------------------------------------ */
 
-/* The SNMP identifiers of a model (P-337): one to a line, and broken where a phone is
-   narrower than one, so that the facts keep to the window. */
+/* The SNMP identifiers of a model (P-337): one to a line. */
 .facts .identifiers {
   font-family: var(--mono);
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 
 /* The box for an interface among the devices to connect (P-330): as wide as its longest
@@ -3803,11 +3814,6 @@ dialog.person-dialog {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* The address of a link, one long word: it breaks where the window is narrower. */
-.facts .link-template {
-  overflow-wrap: anywhere;
 }
 
 /* --- end of lane W1 ------------------------------------------------------------------- */

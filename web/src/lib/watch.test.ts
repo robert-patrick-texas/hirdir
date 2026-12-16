@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ApiError } from "../api/client";
 import { waitAfter, waitAsTold, watchEvery } from "./watch";
 
 /** A clock that is moved by hand, with the timers that go off as it moves. */
@@ -100,21 +101,30 @@ describe("waitAfter", () => {
 });
 
 describe("waitAsTold", () => {
-  const busy = { health: "busy", because: [], refusing: "reads", retry_after: 5 };
-
-  it("is the usual wait after an answer, and after a failure that is not a busy server's", () => {
+  it("is the usual wait after an answer, and after a failure that names no wait", () => {
     expect(waitAsTold(1000, null)).toBe(1000);
-    expect(waitAsTold(1000, { busy: null, retryAfter: null })).toBe(1000);
-    // The one writer was busy for a moment: its seconds are not a busy server's.
-    expect(waitAsTold(1000, { busy: null, retryAfter: 9 })).toBe(1000);
+    expect(waitAsTold(1000, new ApiError({ status: 0, title: "No answer" }))).toBe(1000);
+    expect(waitAsTold(1000, new ApiError({ status: 502, title: "Bad gateway" }))).toBe(1000);
   });
 
   it("is as long as a busy server says, where that is longer", () => {
-    expect(waitAsTold(1000, { busy, retryAfter: 5 })).toBe(5000);
-    expect(waitAsTold(2000, { busy, retryAfter: 5 })).toBe(5000);
-    expect(waitAsTold(8000, { busy, retryAfter: 5 })).toBe(8000);
-    expect(waitAsTold(1000, { busy, retryAfter: null })).toBe(1000);
-    expect(waitAsTold(1000, { busy, retryAfter: 0 })).toBe(1000);
+    expect(waitAsTold(1000, { retryAfter: 5 })).toBe(5000);
+    expect(waitAsTold(2000, { retryAfter: 5 })).toBe(5000);
+    expect(waitAsTold(8000, { retryAfter: 5 })).toBe(8000);
+    expect(waitAsTold(1000, { retryAfter: null })).toBe(1000);
+    expect(waitAsTold(1000, { retryAfter: 0 })).toBe(1000);
+    const busy = new ApiError({
+      status: 503,
+      title: "Busy",
+      busy: { health: "busy", because: [], refusing: "reads", retry_after: 5 },
+    });
+    expect(waitAsTold(1000, busy)).toBe(5000);
+  });
+
+  it("0.9.24: is as long as a proxy's 429 says, and not a moment as usual (P-366)", () => {
+    const tooMany = new ApiError({ status: 429, title: "Too Many Requests", retryAfter: 7 });
+    expect(tooMany.message).toBe("Too many attempts. Try again in 7 seconds.");
+    expect(waitAsTold(1000, tooMany)).toBe(7000);
   });
 });
 

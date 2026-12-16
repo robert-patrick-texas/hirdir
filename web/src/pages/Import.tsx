@@ -403,7 +403,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowing, again }: One
   });
   const job: Job | undefined = followed.job;
   const bulk = job?.source === "bulk";
-  const following = !followed.underWay ? null : followed.error ? "unread" : followed.answers;
+  const following = !followed.follows ? null : followed.error ? "unread" : followed.answers;
   useEffect(() => {
     onFollowing(following);
     return () => onFollowing(null);
@@ -414,10 +414,11 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowing, again }: One
       <h2 id="import-job" ref={heading} tabIndex={-1} data-job-home="">
         {job ? (bulk ? "Bulk edit" : `Preview of ${job.file_name ?? "a file"}`) : "Preview"}
       </h2>
-      <Problem error={followed.underWay ? null : followed.error} />
+      <Problem error={followed.follows ? null : followed.error} />
       <GoesOnTrying
         what={bulk ? "bulk edit" : "import"}
-        error={followed.underWay ? followed.error : null}
+        error={followed.follows ? followed.error : null}
+        shown={job !== undefined}
       />
       {followed.loading && !job && (
         <p role="status" className="muted loading-late">

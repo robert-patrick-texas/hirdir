@@ -614,10 +614,7 @@ function ShownFacts({ system }: { system: ExternalSystem }) {
         )}
       </dd>
       <dt>Link to a record</dt>
-      <dd
-        className={system.link_template ? "mono link-template" : undefined}
-        data-testid="system-link"
-      >
+      <dd className={system.link_template ? "mono" : undefined} data-testid="system-link">
         {system.link_template ||
           (system.url ? (
             <span className="muted">The URL</span>

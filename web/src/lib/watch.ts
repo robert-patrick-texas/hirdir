@@ -47,16 +47,13 @@ export function waitAfter(every: number, took: number, failed: boolean): number 
 
 /**
  * How long a page that reads something again by itself, as a job that is being applied,
- * waits after an answer: as long as it usually does, and after the answer of a busy
- * server at least as long as that answer says to (P-265), so that a server that asked
- * to be left alone for five seconds is.
+ * waits after an answer: as long as it usually does, and at least as long as an answer
+ * that names a wait says to, so that a server that asked to be left alone for five
+ * seconds is (P-265). 0.9.24: whoever names it, a busy server or a proxy's 429 (P-366).
  */
-export function waitAsTold(
-  usual: number,
-  error: { busy: unknown; retryAfter: number | null } | null,
-): number {
-  if (!error?.busy || error.retryAfter === null || !(error.retryAfter > 0)) return usual;
-  return Math.max(usual, error.retryAfter * 1000);
+export function waitAsTold(usual: number, error: { retryAfter: number | null } | null): number {
+  const told = error?.retryAfter ?? 0;
+  return told > 0 ? Math.max(usual, told * 1000) : usual;
 }
 
 export function watchEvery(deps: WatchDeps): Watch {
