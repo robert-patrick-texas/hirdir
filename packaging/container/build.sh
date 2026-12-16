@@ -222,7 +222,7 @@ stage_files() {
     [ -f html/index.html ] || die "there is no html/ directory with the HTML documentation"
     cp -R html "$doc/html"
     # A marker for the site that publishes these pages; it means nothing here.
-    rm -f "$doc/html/.nojekyll"
+    rm -f "${doc:?}/html/.nojekyll"
 }
 
 normalize_tree() {

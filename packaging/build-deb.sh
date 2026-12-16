@@ -54,7 +54,7 @@ else
     echo "build-deb: WARNING: this package will have NO WEB UI. Run 'make web' first, or 'make deb'." >&2
 fi
 stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
+trap 'rm -rf "${stage:?}"' EXIT
 uv run --only-group docs python scripts/build_docs.py --out "$stage/html" || {
     echo "build-deb: the HTML documentation did not build" >&2
     exit 1
@@ -79,7 +79,7 @@ cp packaging/container/build.sh "$stage/build.sh"
 # A unique tag, so that two builds at once do not replace each other's image. The
 # layers are cached, so only the first build on a host installs anything.
 image=hirdir-deb-builder:$$-$RANDOM
-trap 'rm -rf "$stage"; docker image rm --force "$image" >/dev/null 2>&1 || true' EXIT
+trap 'rm -rf "${stage:?}"; docker image rm --force "$image" >/dev/null 2>&1 || true' EXIT
 uv_version=$(uv --version | awk '{print $2}')
 docker build --quiet --tag "$image" --build-arg "UV_VERSION=$uv_version" - \
     <packaging/container/Dockerfile.build >/dev/null
