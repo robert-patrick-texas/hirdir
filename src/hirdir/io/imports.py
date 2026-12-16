@@ -468,58 +468,47 @@ def _work(
     which: Entity,
     mode: str,
     rows: Sequence[Row],
-    skip: frozenset[int] = frozenset(),
     system_hid: str | None = None,
     progress: Callable[[int], None] | None = None,
 ) -> list[Result]:
     """Work every row, each in a savepoint of its own, and report them in the file's order.
 
-    A row that is refused leaves nothing behind and is reported as rejected. The rows
-    numbered in `skip` are not worked at all. `system_hid` is the external system the
-    file was read from (P-248). `progress`, where it is given, is told how many rows
-    have been worked every `BATCH_ROWS` rows and once at the end, so that a preview in the
-    background can say how far it has got (P-325).
+    A row that is refused leaves nothing behind and is reported as rejected.
+    `system_hid` is the external system the file was read from (P-248). `progress`, where
+    it is given, is told how many rows have been worked every `BATCH_ROWS` rows and once at
+    the end, so that a preview in the background can say how far it has got (P-325).
     """
     run = Run(db, context, role, mode)
     run.system_hid = system_hid
     # The records of every BATCH_ROWS rows are read back together (P-324).
     later = run.later = _Later(run, which) if which.reads_together else None
-    results: list[Result] = []
-    workable = [
-        number for number, row in enumerate(rows, start=1) if number not in skip and not row.reasons
+    results = [
+        Result(row=number, outcome="rejected", key=which.key(row.values, None), reasons=row.reasons)
+        for number, row in enumerate(rows, start=1)
+        if row.reasons
     ]
-    for number, row in enumerate(rows, start=1):
-        if number not in skip and row.reasons:
-            results.append(
-                Result(
-                    row=number,
-                    outcome="rejected",
-                    key=which.key(row.values, None),
-                    reasons=row.reasons,
-                )
-            )
-    # Most files are worked in their own order. An entity whose rows lean on one another
-    # says in which order they are to be worked: an item before what is in it.
-    typed = {number: _typed(which, rows[number - 1].values) for number in workable}
+    typed = [_typed(which, row.values) for row in rows]
     # What a file of items or of models cannot change is looked up once for it (P-324).
     with held.holding(db, which.holds_not) if which.holds else nullcontext():
-        places = which.order(run, [typed[number] for number in workable])
-        for worked, place in enumerate(places, start=1):
-            number = workable[place - 1]
+        # Most files are worked in their own order. An entity whose rows lean on one another
+        # says in which order they are to be worked: an item before what is in it. It is
+        # worked out from every row, as the apply works it out, so that the apply, which
+        # leaves out what the preview refused, works the rest in the same order (P-365).
+        places = [number for number in which.order(run, typed) if not rows[number - 1].reasons]
+        for worked, number in enumerate(places, start=1):
             row = rows[number - 1]
             if later is not None and worked % BATCH_ROWS == 1:
                 # What the rows of the batch name by their HID is read before them, and
                 # what they look up, together.
-                coming = [
-                    typed[workable[one - 1]] for one in places[worked - 1 : worked - 1 + BATCH_ROWS]
-                ]
+                coming = [typed[one - 1] for one in places[worked - 1 : worked - 1 + BATCH_ROWS]]
                 later.read_before(_records_of(which, db, [values.get("hid") for values in coming]))
                 which.ready(run, coming)
             run.start_row(number)
             result = Result(row=number, outcome="create", key=which.key(row.values, None))
+            values = typed[number - 1]
             savepoint = db.begin_nested()
             try:
-                _one(run, which, typed[number], result)
+                _one(run, which, values, result)
                 savepoint.commit()
             except REFUSALS as error:
                 savepoint.rollback()
@@ -529,7 +518,7 @@ def _work(
                 if run.only_there and isinstance(error, AnotherKind):
                     # A tool may send all it has as items, its stacks among them: such a
                     # row is of no item here, and holds back nothing of the rest (P-350).
-                    _not_here(result, typed[number], error.fields["external_id"])
+                    _not_here(result, values, error.fields["external_id"])
                 else:
                     # What the row would have done is undone. Which record it named is kept.
                     result.outcome, result.changes, result.notes = "rejected", [], []
@@ -1563,8 +1552,9 @@ def _plan(
 ) -> tuple[list[list[_Stored]], dict[int, dict[str, Any]]]:
     """Return the batches of the rows still to be applied, and each row's values typed.
 
-    The order the rows are worked in is worked out once, for every row still to be
-    applied, so that an item is worked before what is in it whichever batch each is in.
+    The order the rows are worked in is worked out once, from every row of the file as
+    the preview worked it out, so that the rows are applied in the order they were
+    previewed in (P-365), and an item before what is in it whichever batch each is in.
     """
     found = db.execute(
         select(
@@ -1576,24 +1566,23 @@ def _plan(
             ImportRow.changes,
             ImportRow.notes,
             ImportRow.values,
+            ImportRow.applied_outcome,
         )
-        .where(ImportRow.job_hid == hid, ImportRow.applied_outcome.is_(None))
+        .where(ImportRow.job_hid == hid)
         .order_by(ImportRow.row)
     ).all()
-    waiting = [_Stored(*row[:7]) for row in found]
     typed = {row.row: _typed(which, row.values) for row in found}
-    values = [typed[was.row] for was in waiting]
+    waiting = {row.row: _Stored(*row[:7]) for row in found if row.applied_outcome is None}
     # Within the one transaction that reads, what a file of items cannot change is looked
     # up once (P-324).
     with held.holding(db, which.holds_not) if which.holds else nullcontext():
-        places = which.order(run, values)
-        keys = which.together(run, values)
-    ordered = [waiting[place - 1].row for place in places]
-    together = {was.row: key for was, key in zip(waiting, keys, strict=True)}
-    by_number = {was.row: was for was in waiting}
+        places = which.order(run, list(typed.values()))
+        keys = which.together(run, [typed[number] for number in waiting])
+    ordered = [found[place - 1].row for place in places if found[place - 1].row in waiting]
+    together = dict(zip(waiting, keys, strict=True))
     # Working out the order read what is stored, and wrote nothing.
     db.rollback()
-    return [[by_number[number] for number in batch] for batch in batches(ordered, together)], typed
+    return [[waiting[number] for number in batch] for batch in batches(ordered, together)], typed
 
 
 def _mark_not_reported(

@@ -690,28 +690,42 @@ def test_a_model_that_names_itself_as_its_successor_is_refused_and_leaves_nothin
     ]
 
 
-def test_a_refused_row_that_is_left_out_is_no_longer_in_the_order_of_the_apply(
-    files: Files, make: Maker, model: Callable
+@pytest.mark.parametrize("last", ["refused", "unmatched", "unreadable"])
+def test_an_apply_works_the_rows_in_the_order_of_the_preview(
+    files: Files, make: Maker, model: Callable, last: str
 ) -> None:
-    """The preview works the row of SW-0 last, after the row whose PID is its successor's.
-    That row is refused, and the apply, which leaves it out, works SW-0 first: it finds the
-    model before its PID is changed, which is not what was previewed."""
+    """The last row gives the PID that the row of SW-0 names as its successor, so the preview
+    works SW-0 after it, and after the rows that change the model of that PID. The apply
+    leaves the last row out, and still works SW-0 where the preview did (P-365). The order
+    is worked out from every row of the file, one that could not be read among them."""
+    model("SW-0")
     one, two = model("SW-1"), model("SW-2")
-    rows = [
-        row("SW-0", successor_pid="SW-1"),
-        of(one, pid="SW-9"),
-        of(two, pid_aliases="SW-1"),
-        row("SW-1"),
-    ]
-    preview = files.preview("catalog_entries", table(rows))
-    assert [said(one) for one in preview["rows"]] == [
-        follows("SW-0", "SW-2"),
+    answers, _ = worked(
+        files,
+        make,
+        [
+            row("SW-0", successor_pid="SW-1"),
+            of(one, pid="SW-9"),
+            of(two, pid_aliases="SW-1"),
+            {
+                "refused": row("SW-1"),
+                "unmatched": row("SW-7", "SW-1"),
+                "unreadable": row("SW-1", est_value="lots"),
+            }[last],
+        ],
+        0,
+        mode="update" if last == "unmatched" else "upsert",
+    )
+    assert answers == [
+        updated(successor_vendor=(None, NETWORKS), successor_pid=(None, "SW-2")),
         updated(pid=("SW-1", "SW-9")),
         respelled([], ["SW-1"]),
-        twice(3),
+        {
+            "refused": twice(3),
+            "unmatched": ("unmatched", {}, []),
+            "unreadable": refused("est_value", "a number with at most two decimal places"),
+        }[last],
     ]
-    job = files.apply(preview, skip_rejected=True)
-    assert applied_as(make, job, (1, 2, 3)) == [DOES_OTHERWISE, "update", "update"]
 
 
 # --- two vendors, and a model that goes to another ---------------------------------------
