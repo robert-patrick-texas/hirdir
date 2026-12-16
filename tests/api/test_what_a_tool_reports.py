@@ -725,16 +725,18 @@ def test_the_command_printed_after_a_file_of_groups_lists_the_groups(
     report = tmp_path / "report.csv"
     report.write_text(f"external_id,name\n{there['hid']},there\n")
 
+    # The server given by --url is named in the command too (P-364).
     applied = run(
         "import", str(report), "--entity", "device_groups", "--system", SYSTEM,
-        "--complete", "--apply",
+        "--complete", "--apply", "--url", "http://testserver",
     )  # fmt: skip
 
     assert applied.stderr.splitlines()[-3:] == [
         "applied: 0 created, 0 updated, 1 unchanged, 2 marked not reported",
         f"everything {SYSTEM} does not report now, from earlier imports too:",
         "  hirdir groups list --filter 'registration.system:eq:Example vCenter "
-        "registration.status:eq:not_reported' --include-archived --include-drafts",
+        "registration.status:eq:not_reported' --include-archived --include-drafts "
+        "--url http://testserver",
     ]
     listed = run(*_listing(applied.stderr), "--columns", "name", "--format", "csv").stdout
     names = [line.split(",")[1] for line in listed.splitlines()[1:]]

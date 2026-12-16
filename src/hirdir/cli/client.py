@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import tomllib
@@ -27,10 +28,12 @@ MAX_LINKS = 40
 
 @dataclass
 class Target:
-    """The server to talk to and the token to send."""
+    """The server to talk to and the token to send. `url_given` says that the server was
+    given by --url, which a command printed for a person to run next names too (P-364)."""
 
     url: str
     token: str
+    url_given: bool = False
 
 
 def settings_path() -> Path:
@@ -49,7 +52,17 @@ def load_target(url: str | None = None, token: str | None = None) -> Target:
     return Target(
         url=(url or os.environ.get("HIRDIR_URL") or saved.get("url", "")).rstrip("/"),
         token=token or os.environ.get("HIRDIR_TOKEN") or saved.get("token", ""),
+        url_given=bool(url),
     )
+
+
+def command(target: Target, *words: str) -> str:
+    """Return a command for a person to run next, each word quoted for a shell where it
+    needs it, with `--url` where the server was given so: pasted without it, the command
+    would ask the server of HIRDIR_URL or `hirdir sign-in`, or none. The token is never
+    printed (P-364)."""
+    server = ("--url", target.url) if target.url_given else ()
+    return shlex.join(("hirdir", *words, *server))
 
 
 def save_target(target: Target) -> Path:

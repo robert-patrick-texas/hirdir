@@ -8,7 +8,6 @@ signed in and no other. What may be changed, and by which rules, the server deci
 
 import json
 import os
-import shlex
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -106,7 +105,7 @@ def name_filter(name: str) -> str:
     return json.dumps({"field": "name", "op": "eq", "value": name})
 
 
-def same_name_line(contact: dict[str, Any]) -> str | None:
+def same_name_line(target: client.Target, contact: dict[str, Any]) -> str | None:
     """Return what is said of a name that other contacts have, the retired and the drafts
     among them, with how to list them, or None where none has it (P-315). The name is
     saved all the same."""
@@ -115,16 +114,16 @@ def same_name_line(contact: dict[str, Any]) -> str | None:
         return None
     name = contact["name"]
     who = "another contact is" if others == 1 else f"{others} other contacts are"
-    listed = shlex.quote(name_filter(name))
     # Every one of them is listed, the retired and the drafts too, as a file finds them.
+    listed = ("contacts", "list", "--filter", name_filter(name))
+    lists = client.command(target, *listed, "--include-archived", "--include-drafts")
     return (
-        f"{who} named {name}: a file tells you apart by your email or your HID; "
-        f"hirdir contacts list --filter {listed} --include-archived --include-drafts lists them"
+        f"{who} named {name}: a file tells you apart by your email or your HID; {lists} lists them"
     )
 
 
-def _same_name(contact: dict[str, Any]) -> None:
-    line = same_name_line(contact)
+def _same_name(target: client.Target, contact: dict[str, Any]) -> None:
+    line = same_name_line(target, contact)
     if line is not None:
         client.say(line, err=True)
 
@@ -173,7 +172,7 @@ def set_(
         me = client.call(target, "PATCH", "/auth/me/contact", {"row_version": version, **contact})
         stored = me["contact"]["row_version"] != version
         if "name" in contact:
-            _same_name(me["contact"])
+            _same_name(target, me["contact"])
     if which is not None:
         body = {"row_version": which["row_version"], **marks}
         # The contact is changed by now, where the request changed it: a refusal of

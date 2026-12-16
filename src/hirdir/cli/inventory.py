@@ -7,7 +7,6 @@ print what it answers.
 
 import csv
 import json
-import shlex
 import sys
 import time
 import uuid
@@ -1071,10 +1070,11 @@ def _finish(
         if not wait and not apply:
             if as_json:
                 typer.echo(json.dumps(preview, indent=2))
+            waits = client.command(target, "imports", "show", job["hid"], "--wait")
+            applies = client.command(target, "imports", "apply", job["hid"])
             client.say(
-                f"previewing: the server previews its {job['row_count']} rows; "
-                f"`hirdir imports show {job['hid']} --wait` waits for it, and "
-                f"`hirdir imports apply {job['hid']}` applies it once it is previewed",
+                f"previewing: the server previews its {job['row_count']} rows; `{waits}` waits "
+                f"for it, and `{applies}` applies it once it is previewed",
                 err=True,
             )
             return
@@ -1136,7 +1136,7 @@ def _marked(job: dict[str, Any]) -> str:
 LISTED_BY = {"items": "items", "device_groups": "groups"}
 
 
-def _say_list_of_marked(job: dict[str, Any]) -> None:
+def _say_list_of_marked(target: Target, job: dict[str, Any]) -> None:
     """Say which command lists what the system of an import does not report now, where the
     import marked any (P-359): what earlier imports marked too, since a record stays marked
     until it is reported again. Everything that can be marked is asked for: a minor item is
@@ -1158,11 +1158,9 @@ def _say_list_of_marked(job: dict[str, Any]) -> None:
         else f"everything {system} does not report now"
     )
     client.say(f"{said}, from earlier imports too:", err=True)
-    client.say(
-        f"  hirdir {LISTED_BY[job['entity']]} list --filter {shlex.quote(wanted)} "
-        "--include-archived --include-drafts",
-        err=True,
-    )
+    listed = (LISTED_BY[job["entity"]], "list", "--filter", wanted)
+    shown = client.command(target, *listed, "--include-archived", "--include-drafts")
+    client.say(f"  {shown}", err=True)
 
 
 def _say_not_reported(preview: dict[str, Any]) -> None:
@@ -1302,12 +1300,14 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
     background did, which was waited for (P-325). The command has printed the first `shown`
     rows already."""
     hid = job["hid"]
+    # What a person runs next, as the command printed it.
+    waits = client.command(target, "imports", "show", hid, "--wait")
+    applies = client.command(target, "imports", "apply", hid)
     if as_json:
         typer.echo(json.dumps(job, indent=2))
     if job["status"] == "previewed":
         client.say(
-            f"preview: {_counts(job)}. Nothing was changed; `hirdir imports apply {hid}` "
-            "applies it.",
+            f"preview: {_counts(job)}. Nothing was changed; `{applies}` applies it.",
             err=True,
         )
         if not as_json:
@@ -1316,23 +1316,15 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     if job["status"] == PREVIEWING:
-        client.say(
-            f"previewing: the server previews it; `hirdir imports show {hid} --wait` "
-            "waits for its end",
-            err=True,
-        )
+        client.say(f"previewing: the server previews it; `{waits}` waits for its end", err=True)
         return
     if job["status"] in BEING_APPLIED:
-        client.say(
-            f"{job['status']}: the server applies it; `hirdir imports show {hid} --wait` "
-            "waits for its end",
-            err=True,
-        )
+        client.say(f"{job['status']}: the server applies it; `{waits}` waits for its end", err=True)
         return
     if job["status"] == "stopped":
         raise client.fail(
             f"stopped after {job['rows_done']} of {job['row_count']} rows: {job['failure']}. "
-            f"`hirdir imports apply {hid}` resumes it",
+            f"`{applies}` resumes it",
             client.EXIT_SERVER,
         )
     left_out = job["rejected"] if job["skip_rejected"] else 0
@@ -1347,7 +1339,7 @@ def _ended(target: Target, job: dict[str, Any], *, as_json: bool, shown: int = 0
         )
         if not as_json:
             _say_notes(target, job, shown)
-            _say_list_of_marked(job)
+            _say_list_of_marked(target, job)
         return
     rows = []
     for outcome in ("stale", "rejected"):
