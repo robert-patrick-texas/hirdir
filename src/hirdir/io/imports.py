@@ -493,7 +493,7 @@ def _work(
         # Most files are worked in their own order. An entity whose rows lean on one another
         # says in which order they are to be worked: an item before what is in it. It is
         # worked out from every row, as the apply works it out, so that the apply, which
-        # leaves out what the preview refused, works the rest in the same order (P-365).
+        # leaves some rows out, works the rest in the same order (P-365).
         places = [number for number in which.order(run, typed) if not rows[number - 1].reasons]
         for worked, number in enumerate(places, start=1):
             row = rows[number - 1]
