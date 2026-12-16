@@ -443,6 +443,13 @@ const NO_ANSWER = {
   detail: "The server could not be reached. Check the connection and try again.",
 };
 
+/**
+ * 0.9.24: how long a request waits for the server to begin its answer, in milliseconds
+ * (P-366). A server that has not begun it by then is out of reach, as one that is away.
+ * Every answer begins well within it, and nginx gives up on a request after a minute.
+ */
+export const ANSWER_MS = 30_000;
+
 /** The headers of an XMLHttpRequest's answer, as those of a fetch are read. */
 function headersOf(request: XMLHttpRequest): Headers {
   const headers = new Headers();
@@ -498,7 +505,11 @@ export function createClient(deps: ClientDeps): Client {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
     }
-    if (options.signal) init.signal = options.signal;
+    // The time a file takes to be sent is not the server's, and is not counted.
+    const late = new AbortController();
+    const timer =
+      options.file === undefined ? setTimeout(() => late.abort(), ANSWER_MS) : undefined;
+    init.signal = options.signal ? AbortSignal.any([options.signal, late.signal]) : late.signal;
 
     let response: Response;
     try {
@@ -507,6 +518,8 @@ export function createClient(deps: ClientDeps): Client {
     } catch {
       if (options.signal?.aborted) throw new ApiError({ status: 0, title: "Aborted" });
       throw new ApiError(NO_ANSWER);
+    } finally {
+      clearTimeout(timer);
     }
     return checked(response, session);
   }

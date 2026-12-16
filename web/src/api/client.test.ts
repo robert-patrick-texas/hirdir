@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { memoryStorage, SESSION_KEY, SessionStore } from "../lib/session";
-import { ApiError, type ClientDeps, createClient, fileNameOf, type Schemas } from "./client";
+import {
+  ANSWER_MS,
+  ApiError,
+  type ClientDeps,
+  createClient,
+  fileNameOf,
+  type Schemas,
+} from "./client";
 
 const BASE = "https://inventory.example/hirdir/";
 const LATER = "2999-01-01T00:00:00Z";
@@ -25,11 +32,11 @@ function problem(
   });
 }
 
-function setup(answer: () => Response | Promise<Response>, signedIn = true) {
+function setup(answer: (init: RequestInit) => Response | Promise<Response>, signedIn = true) {
   const storage = memoryStorage();
   const sessions = new SessionStore(storage);
   if (signedIn) sessions.set({ token: "token-1", expires_at: LATER });
-  const fetch = vi.fn<ClientDeps["fetch"]>(async () => answer());
+  const fetch = vi.fn<ClientDeps["fetch"]>(async (_url, init) => answer(init));
   const client = createClient({ baseURI: () => BASE, fetch, sessions });
   return { client, fetch, sessions, storage };
 }
@@ -519,6 +526,80 @@ describe("no answer", () => {
       client.request("get", "/api/v1/about", { signal: controller.signal }),
     );
     expect(error.aborted).toBe(true);
+  });
+
+  describe("0.9.24: from a server that takes a request and does not answer (P-366)", () => {
+    /** A server that takes every request and never begins its answer, as fetch is let go. */
+    const silent = (init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(new DOMException("let go", "AbortError")),
+        );
+      });
+
+    /** Whether a request is still waiting once so many milliseconds have passed. */
+    async function waiting(asked: Promise<unknown>, milliseconds: number): Promise<boolean> {
+      let ended = false;
+      asked.then(
+        () => (ended = true),
+        () => (ended = true),
+      );
+      await vi.advanceTimersByTimeAsync(milliseconds);
+      return !ended;
+    }
+
+    it("is said as a server out of reach once ANSWER_MS have passed", async () => {
+      vi.useFakeTimers();
+      try {
+        const { client, sessions } = setup(silent);
+        const asked = thrownBy(() => client.request("get", "/api/v1/about"));
+        expect(await waiting(asked, ANSWER_MS - 1)).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+        const error = await asked;
+        expect(error.status).toBe(0);
+        expect(error.message).toBe(
+          "The server could not be reached. Check the connection and try again.",
+        );
+        expect(error.aborted).toBe(false);
+        expect(sessions.get()).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("is the page's own stop where the page lets the request go first", async () => {
+      vi.useFakeTimers();
+      try {
+        const { client } = setup(silent);
+        const controller = new AbortController();
+        const asked = thrownBy(() =>
+          client.request("get", "/api/v1/about", { signal: controller.signal }),
+        );
+        controller.abort();
+        expect((await asked).aborted).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("cuts no answer short once it has begun, and waits for a file as long as it takes to send", async () => {
+      vi.useFakeTimers();
+      try {
+        const begun = setup(() => json(200, { name: "hirdir" }));
+        const about = begun.client.request("get", "/api/v1/about");
+        await vi.advanceTimersByTimeAsync(2 * ANSWER_MS);
+        expect((await about).name).toBe("hirdir");
+        const sending = setup(silent);
+        const sent = sending.client.upload("/api/v1/imports/preview", {
+          file: new Blob(["name\n"], { type: "text/csv" }),
+          type: "text/csv",
+          query: { entity: "tags", mode: "create", file_name: "tags.csv" },
+        });
+        expect(await waiting(sent, 10 * ANSWER_MS)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });
 
