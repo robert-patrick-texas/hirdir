@@ -505,7 +505,7 @@ export function createClient(deps: ClientDeps): Client {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
     }
-    // The time a file takes to be sent is not the server's, and is not counted.
+    // A request that sends a file is not timed: the time to send it is not the server's.
     const late = new AbortController();
     const timer =
       options.file === undefined ? setTimeout(() => late.abort(), ANSWER_MS) : undefined;

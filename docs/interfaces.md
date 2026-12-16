@@ -5312,9 +5312,10 @@ drawn.
 `429` can: a job and the list of past imports are not read again before that wait ends
 (P-366). A request waits 30 seconds at most for the server to begin its answer. A server
 that has not begun it by then is said to be out of reach, in the words of a server that
-is away: "The server could not be reached. Check the connection and try again." The time
-a file takes to be sent is not counted, and an answer that has begun is not cut short.
-nginx gives up on a request after a minute, so the page says it first.
+is away: "The server could not be reached. Check the connection and try again." A
+request that sends a file has no such limit, as the time to send it is not the server's,
+and an answer that has begun is not cut short. nginx gives up on a request after a
+minute, so the page says it first.
 
 A field that finds a record by what is typed searches again when Enter is pressed, when
 the same text is typed again, and when the person comes back to the tab with a search
