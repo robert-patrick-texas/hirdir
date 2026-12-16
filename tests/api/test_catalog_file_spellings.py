@@ -1326,6 +1326,34 @@ def test_a_resumed_apply_reads_the_spellings_anew(
     assert applied_as(make, job, IN_THE_SECOND) == (AFTER_THE_CHANGE if changed else as_previewed)
 
 
+def test_a_resumed_apply_works_the_rows_in_the_order_of_the_preview(
+    files: Files, make: Maker, model: Callable, fails_once: Callable
+) -> None:
+    """The first row names the model of the second as its successor, so the preview works it
+    last, after the last row takes its alias off the model that has it. The first batch
+    makes the successor, and the apply stops in the second. Resumed, it still works the
+    first row last, and not before the row that frees its alias (P-365)."""
+    there = model("OLD-1", "SW-0-A")
+    rows = [
+        row("SW-0", "SW-0-A", successor_pid="SW-1"),
+        row("SW-1"),
+        *(filler(number) for number in range(BATCH - 1)),
+        of(there, pid_aliases="!clear"),
+    ]
+    preview = files.preview("catalog_entries", table(rows))
+    assert preview["job"]["rejected"] == 0
+    fails_once(1, RuntimeError("something nobody foresaw"))
+    stopped = files.apply(preview)
+    assert (stopped["status"], stopped["rows_done"]) == ("stopped", BATCH)
+    job = files.apply(preview)
+    assert (job["status"], job["applied"], job["stale"]) == ("applied", len(rows), 0)
+    assert catalog(make) == {
+        "Example Networks OLD-1": [],
+        "Example Networks SW-0": ["SW-0-A"],
+        "Example Networks SW-1": [],
+    }
+
+
 @pytest.mark.parametrize("changed", [False, True], ids=["as-it-was", "changed-meanwhile"])
 def test_a_batch_that_waited_for_somebody_is_worked_again_from_its_first_row(
     files: Files,
