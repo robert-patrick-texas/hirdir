@@ -1,7 +1,8 @@
 // Forms and what they send. A form is filled from a record; a save sends only the fields
 // that were changed, with the version the record was read at. A blank is sent as null,
-// which clears a field and makes one that inherits do so again. An amount is sent as the
-// text that was typed: it never passes through a JavaScript number.
+// which clears a field and makes one that inherits do so again; a required field left
+// blank is refused before anything is sent. An amount is sent as the text that was typed:
+// it never passes through a JavaScript number.
 
 import { colourProblem } from "./colour";
 import type { TextFormat } from "./formats";
@@ -416,6 +417,9 @@ function defaulted(
 
 // --- end of 0.9.18 ---
 
+/** What a required field says when it is left blank, in a new record and in a change. */
+const BLANK = "Must not be blank.";
+
 export interface Built<T> {
   body: T;
   /** The names of the fields the body changes or sets. */
@@ -473,6 +477,11 @@ export function buildPatch<T extends { row_version: number }>(
       continue;
     }
     if (unchanged(spec, record[spec.name], result.value)) continue;
+    // 0.9.24: as for a new record. The server may read null as no change (P-366).
+    if (spec.required && !given(result.value)) {
+      errors[spec.name] = BLANK;
+      continue;
+    }
     body[spec.name] = result.value;
     changed.push(spec.name);
   }
@@ -505,9 +514,8 @@ export function buildCreate<T>(specs: readonly FieldSpec[], values: FormValues):
       continue;
     }
     const { value } = result;
-    const blank = value === null || value === false || (Array.isArray(value) && value.length === 0);
-    if (blank) {
-      if (spec.required) errors[spec.name] = "Must not be blank.";
+    if (!given(value)) {
+      if (spec.required) errors[spec.name] = BLANK;
       continue;
     }
     body[spec.name] = value;

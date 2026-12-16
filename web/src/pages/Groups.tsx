@@ -211,15 +211,11 @@ const GROUP_SPECS: FieldSpec[] = [
 ];
 
 /**
- * The server reads null as no change, so a blank is sent as empty text: the description is
- * cleared, and a blank name is refused, as before.
+ * The server reads null as no change, so a blank description is sent as empty text, which
+ * clears it. A blank name is refused in the form, as it is required (P-366).
  */
 function blanksSent(body: Schemas["GroupPatch"]): Schemas["GroupPatch"] {
-  return {
-    ...body,
-    ...(body.name === null ? { name: "" } : {}),
-    ...(body.description === null ? { description: "" } : {}),
-  };
+  return body.description === null ? { ...body, description: "" } : body;
 }
 
 /**

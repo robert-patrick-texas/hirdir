@@ -15,7 +15,7 @@ import {
   Unmatched,
 } from "../components/Preview";
 import { Problem } from "../components/Problem";
-import { useShownRefusal } from "../components/RecordForm";
+import { UnderWay, useShownRefusal } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
 import { TableExports } from "../components/TableExports";
 import { Time } from "../components/Time";
@@ -339,11 +339,7 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
           <button type="submit" className="primary" disabled={busy || !file}>
             Preview
           </button>
-          {busy && (
-            <span role="status" className="muted loading-late">
-              Reading the file…
-            </span>
-          )}
+          {busy && <UnderWay words="Reading the file…" />}
         </p>
         <p className="hint">
           A preview changes nothing. It shows what every row would do, and is applied from there.

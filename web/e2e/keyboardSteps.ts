@@ -1,8 +1,8 @@
 // What the scenarios of where the keyboard is share (0.9.23, P-360): a page that is watched
 // and known to have read all that it reads, what has the keyboard and whether that is on
-// show, a request held back, and a press of a control by the keyboard. 0.9.24: the scenarios
-// of the forms on a slow server share them too, and with the Import page every answer made
-// late (P-366).
+// show, a request held back, what each save sent, and a press of a control by the keyboard.
+// 0.9.24: the scenarios of the forms on a slow server share them too, and with the Import
+// page every answer made late (P-366).
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type Account, signIn, watch } from "./support";
@@ -72,6 +72,17 @@ export async function hold(page: Page, method: string, path: string | RegExp): P
     await route.fallback();
   });
   return letGo;
+}
+
+/** What each save of a record sent, as it is sent. */
+export function saves(page: Page, path: string): Array<Record<string, unknown>> {
+  const sent: Array<Record<string, unknown>> = [];
+  page.on("request", (request) => {
+    if (request.method() === "PATCH" && new URL(request.url()).pathname.endsWith(path)) {
+      sent.push(request.postDataJSON());
+    }
+  });
+  return sent;
 }
 
 /** Every answer of the API comes late, from 150 to 500 ms, as a busy server's. */

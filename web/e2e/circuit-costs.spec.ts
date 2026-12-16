@@ -9,7 +9,8 @@
 //   site; each row with its circuits, the year's cost, the monthly figure on the last day of
 //   the year and twelve times that, and leading to the circuits it counted in the circuit
 //   grid, by its filter with the year's window of service. The circuit grid is another
-//   web lane's: this file reads where a row leads, and does not follow it.
+//   web lane's: this file reads where a row leads, and does not follow it. With Include
+//   drafts, the report says that it counts the drafts at their planned cost (0.9.24).
 //
 // The year is a past one, so that the figures do not depend on the day the file is run,
 // and the report is filtered down to the circuits of this file by their names (rule 4 of
@@ -211,5 +212,16 @@ test("what circuits cost in a year, by carrier and by site, each row leading to 
   await expect(report).toHaveAttribute("data-fiscal-year", String(YEAR));
   await expect(report).toHaveAttribute("data-by", "site");
   await expectRow("totals", [2, "17,100.00", "1,700.00", "20,400.00"]);
+
+  // 0.9.24: with drafts, the report says that it counts them at their planned cost, and
+  // not that they are in service: a draft never is (P-362, P-366).
+  const counts = page.getByTestId("circuit-costs-counts");
+  await expect(counts).toContainText("those in service on a day of the year");
+  await expect(counts).not.toContainText("draft");
+  await page.getByRole("checkbox", { name: "Include drafts" }).check();
+  await expect(page).toHaveURL(/drafts=1/);
+  await expect(counts).toContainText(
+    "Drafts are counted too, at their planned cost: each draft whose dates hold a day of the year. A draft is not in service.",
+  );
   await expectClean(page, seen);
 });

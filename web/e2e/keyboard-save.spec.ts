@@ -27,8 +27,9 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
-import { expectKeyboardOn, hold, open, press } from "./keyboardSteps";
+import { expectKeyboardOn, hold, open, press, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
+import { change, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
@@ -45,17 +46,6 @@ function top(of: Locator): Promise<number> {
 async function point(of: Locator): Promise<void> {
   const { x, y, width, height } = (await of.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   await of.page().mouse.click(x + width / 2, y + height / 2);
-}
-
-/** What each save of a record sent, as it is sent. */
-function saves(page: Page, path: string): Array<Record<string, unknown>> {
-  const sent: Array<Record<string, unknown>> = [];
-  page.on("request", (request) => {
-    if (request.method() === "PATCH" && new URL(request.url()).pathname.endsWith(path)) {
-      sent.push(request.postDataJSON());
-    }
-  });
-  return sent;
 }
 
 /** Answer the next save of a record in this way, and no other. */
@@ -233,12 +223,6 @@ async function tagged(page: Page, settled: () => Promise<void>, at: string, tag:
 
 const LETTERS = "abcdefghij";
 
-/** An item as it is stored now. */
-async function stored(request: APIRequestContext, headers: Headers, hid: string) {
-  const answered = await request.get(`./api/v1/items/${hid}`, { headers });
-  return (await answered.json()) as { row_version: number };
-}
-
 test("what is typed while a save is under way is kept whole, said to be unsaved, and goes with the next save", async ({
   page,
   account,
@@ -312,9 +296,9 @@ test("what is typed while a save that is refused, or stale, is under way is kept
 
   // Stale: somebody else changed the item meanwhile.
   await box.fill("");
-  const read = await stored(request, headers, item.hid);
-  const theirs = { row_version: read.row_version, comments: "Moved to the west room" };
-  await request.patch(`./api/v1/items/${item.hid}`, { headers, data: theirs });
+  await change(request, headers, "patch", `/items/${item.hid}`, {
+    comments: "Moved to the west room",
+  });
   letGo = await hold(page, "PATCH", item.api);
   await name.focus();
   await page.keyboard.press("End");
@@ -350,10 +334,8 @@ test("a save that is refused while nobody types puts the keyboard where the refu
   await expectKeyboardOn(page, settled, box);
   // At none: Reload has it.
   await box.fill(`FREE-${suffix}`);
-  const read = await stored(request, headers, item.hid);
-  await request.patch(`./api/v1/items/${item.hid}`, {
-    headers,
-    data: { row_version: read.row_version, comments: "Moved to the west room" },
+  await change(request, headers, "patch", `/items/${item.hid}`, {
+    comments: "Moved to the west room",
   });
   const reload = form.getByRole("button", { name: "Reload" });
   await press(box);
@@ -457,7 +439,9 @@ for (const how of ["taken", "refused", "not answered"] as const) {
       await settled();
     }
     await expect(save).toBeDisabled();
-    expect(await stored(request, headers, item.hid)).toMatchObject({ asset_tag: `${tag}23` });
+    expect(await read(request, headers, `/items/${item.hid}`)).toMatchObject({
+      asset_tag: `${tag}23`,
+    });
     await page.unrouteAll({ behavior: "wait" });
     seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_REFUSED/.test(line));
     await expectClean(page, seen, how === "refused" ? ["422 PATCH"] : []);
@@ -576,7 +560,6 @@ test("a save that changes which fields the form has keeps the keyboard in its fi
   await expectKeyboardOn(page, settled, form.locator('[name="hostname"]'));
 
   // Somebody else moves the site to a country whose states are a list, as it is saved.
-  const at = `./api/v1/sites/${site.hid}`;
   await page.goto(`./geography/site/${site.hid}`);
   await settled();
   const state = form.locator('[name="state"]');
@@ -584,12 +567,7 @@ test("a save that changes which fields the form has keeps the keyboard in its fi
   const letGo = await hold(page, "GET", `**/api/v1/sites/${site.hid}`);
   await press(state);
   await expect(page.getByText("The site was saved.")).toBeVisible();
-  const now = (await (await request.get(at, { headers })).json()) as { row_version: number };
-  const moved = await request.patch(at, {
-    headers,
-    data: { row_version: now.row_version, country: "US", state: null },
-  });
-  expect(moved.status(), await moved.text()).toBe(200);
+  await change(request, headers, "patch", `/sites/${site.hid}`, { country: "US", state: null });
   letGo();
   await expect(page.locator('select[name="state"]')).toBeVisible();
   await settled();
