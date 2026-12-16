@@ -240,7 +240,9 @@ def test_a_row_that_an_apply_undoes_once_it_is_written_leaves_the_aliases_as_the
     rows = make.get(f"/imports/{job['hid']}/rows")["items"]
     assert [row["applied_outcome"] for row in rows] == ["stale", "stale"]
     assert "would no longer do what was previewed" in rows[0]["applied_reasons"][0]["message"]
-    assert "was made since the preview" in rows[1]["applied_reasons"][0]["message"]
+    assert rows[1]["applied_reasons"][0]["message"] == (
+        f"SW-X is an alias of {MAKER} SW-1: preview it again"
+    )
     assert {one["pid"]: one["pid_aliases"] for one in make.get("/catalog-entries")["items"]} == {
         "GEN-9": [],
         "SW-1": ["SW-X"],

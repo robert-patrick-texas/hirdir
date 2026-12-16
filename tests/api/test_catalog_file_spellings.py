@@ -3,7 +3,8 @@
 A row names its model by its PID or by another spelling of it, and gives a model spellings
 that no other model of its vendor may have (P-337, P-351). What it finds is the catalog as
 the rows before it left it, whatever they gave, freed, renamed or were refused. P-361 keeps
-the spellings in memory, and no answer changes: these hold the answers of 0.9.22.
+the spellings in memory, and no answer changes: these hold the answers of 0.9.22, but for
+those that P-365 put right in 0.9.24.
 
 Each set of rows is worked side by side, which the request previews, and with a whole batch
 of other rows between each two, which the background previews and the apply works in a
@@ -28,8 +29,7 @@ from tests.api.test_files import Files, changes, counts
 
 NETWORKS, OPTICS = "Example Networks", "Example Optics"
 # Another name of the first. The row of a successor is worked before the rows that name it,
-# wherever it stands, but not where they call its vendor otherwise than it does: so a row
-# that names a successor of this vendor is worked where it stands.
+# wherever it stands, whatever name of the vendor each uses (P-365).
 NETWORKS_INC = "EN Inc"
 COLUMNS = (
     "hid",
@@ -451,14 +451,15 @@ def test_the_pid_that_a_model_had_is_another_models_alias_and_its_spellings_stay
     files: Files, make: Maker, model: Callable, apart: int
 ) -> None:
     one, two = model("SW-1", "SW-1-A"), model("SW-2")
-    answers, at = worked(
+    answers, _ = worked(
         files,
         make,
         [
+            # No row of the file gives SW-1 by its vendor and its PID, so these are worked
+            # where they stand: a row that did would be worked before them (P-365).
             row("SW-0", successor_vendor=NETWORKS_INC, successor_pid="SW-1"),
             of(one, pid="SW-9", pid_aliases="SW-1-A;SW-9-A"),
             of(two, pid_aliases="SW-1"),
-            row("SW-1"),
             row("SW-3", "SW-9"),
             row("SW-4", "SW-1-A"),
             # By the PID it had the model is found no more: that is the second's alias.
@@ -470,7 +471,6 @@ def test_the_pid_that_a_model_had_is_another_models_alias_and_its_spellings_stay
         follows("SW-0", "SW-1"),
         updated(pid=("SW-1", "SW-9"), pid_aliases=(["SW-1-A"], ["SW-1-A", "SW-9-A"])),
         respelled([], ["SW-1"]),
-        twice(at[2]),
         has_pid("SW-9", "SW-9"),
         has_alias("SW-1-A", "SW-9"),
         follows("SW-5", "SW-2"),
@@ -484,7 +484,7 @@ def test_the_pid_that_a_model_had_is_another_models_alias_and_its_spellings_stay
 def test_what_a_refused_row_gave_is_free_again(
     files: Files, make: Maker, model: Callable, apart: int
 ) -> None:
-    there = model("SW-9", "SW-9-A")
+    there, ten = model("SW-9", "SW-9-A"), model("SW-10")
     answers, _ = worked(
         files,
         make,
@@ -500,7 +500,8 @@ def test_what_a_refused_row_gave_is_free_again(
                 successor_pid="SW-NEW",
                 est_value="-5",
             ),
-            row("SW-4", "SW-3-A;SW-NEW;SW-3"),
+            # By its HID, which leaves the row before where it stands (P-365).
+            of(ten, pid_aliases="SW-3-A;SW-NEW;SW-3"),
             # A model that was there, renamed, respelled and refused, is as it was.
             of(there, pid="SW-8", pid_aliases="SW-8-A", tags="no-such-tag"),
             row("SW-5", "SW-9-A"),
@@ -519,7 +520,7 @@ def test_what_a_refused_row_gave_is_free_again(
         no_tag,
         made("SW-2", "SW-1-A", "SW-1"),
         refused("est_value", "a number that is not negative"),
-        made("SW-4", "SW-3-A", "SW-NEW", "SW-3"),
+        respelled([], ["SW-3-A", "SW-NEW", "SW-3"]),
         no_tag,
         has_alias("SW-9-A", "SW-9"),
         made("SW-6", "SW-8", "SW-8-A"),
@@ -536,8 +537,8 @@ def test_what_a_refused_row_gave_is_free_again(
     ]
     assert catalog(make) == {
         "Example Cables CAB-3": ["CAB-1-A", "CAB-2"],
+        "Example Networks SW-10": ["SW-3-A", "SW-NEW", "SW-3"],
         "Example Networks SW-2": ["SW-1-A", "SW-1"],
-        "Example Networks SW-4": ["SW-3-A", "SW-NEW", "SW-3"],
         "Example Networks SW-6": ["SW-8", "SW-8-A"],
         "Example Networks SW-9": ["SW-9-A"],
     }
@@ -616,11 +617,37 @@ def test_the_row_of_a_successor_is_worked_first_wherever_it_stands(
 
 
 @apart_or_not
+def test_the_row_of_a_successor_is_worked_first_whatever_name_of_the_vendor_each_uses(
+    files: Files, make: Maker, vendors: dict[str, dict[str, Any]], apart: int
+) -> None:
+    """By the vendor's other name, by its HID or written otherwise, in the row of the
+    successor or in the rows that name it: that row makes the model with what it gives, and
+    no model is made of the alias that names it (P-365)."""
+    answers, _ = worked(
+        files,
+        make,
+        [
+            row("SW-1", successor_vendor=NETWORKS_INC, successor_pid="SW-2-A"),
+            row("SW-3", vendor=NETWORKS_INC, successor_pid="SW-2"),
+            row("SW-4", successor_vendor=vendors[NETWORKS]["hid"], successor_pid="sw-2"),
+            row("SW-2", "SW-2-A", vendor=" example networks "),
+        ],
+        apart,
+    )
+    assert answers == [
+        follows("SW-1", "SW-2"),
+        follows("SW-3", "SW-2"),
+        follows("SW-4", "SW-2"),
+        made("SW-2", "SW-2-A"),
+    ]
+
+
+@apart_or_not
 def test_a_model_made_for_a_reference_is_described_by_its_own_row(
     files: Files, make: Maker, model: Callable, apart: int
 ) -> None:
-    """Two models that name each other, and one named through another name of the vendor:
-    the first row of each pair makes the second's model, which its row then describes."""
+    """Two models that name each other, by any name of the vendor: the first row of each
+    pair makes the second's model for the reference, which its row then describes."""
     answers, at = worked(
         files,
         make,
@@ -629,14 +656,15 @@ def test_a_model_made_for_a_reference_is_described_by_its_own_row(
             row("SW-2", "SW-2-A", successor_pid="SW-1"),
             row("SW-3", successor_vendor=NETWORKS_INC, successor_pid="SW-4"),
             # What is made for a reference has its PID, and no row may give it another.
-            row("SW-5", "SW-4"),
-            row("sw-4", "SW-4-A"),
-            row("SW-6", "SW-4-A"),
+            # Each of these names SW-3, so that it is worked after the pair (P-365).
+            row("SW-5", "SW-4", successor_pid="SW-3"),
+            row("sw-4", "SW-4-A", vendor=NETWORKS_INC, successor_pid="SW-3"),
+            row("SW-6", "SW-4-A", successor_pid="SW-3"),
             row("SW-7", successor_vendor=NETWORKS_INC, successor_pid="SW-4-A"),
-            row("SW-4"),
+            row("SW-4", successor_pid="SW-3"),
             # One made of a spelling keeps its model from having it.
             row("SW-8", successor_vendor=NETWORKS_INC, successor_pid="SW-9-A"),
-            row("SW-9", "SW-9-A"),
+            row("SW-9", "SW-9-A", successor_pid="SW-8"),
         ],
         apart,
     )
@@ -644,9 +672,9 @@ def test_a_model_made_for_a_reference_is_described_by_its_own_row(
         follows("SW-1", "SW-2", notes=[to_review("SW-2")]),
         made("SW-2", "SW-2-A", successor_vendor=NETWORKS, successor_pid="SW-1"),
         follows("SW-3", "SW-4", notes=[to_review("SW-4")]),
-        has_pid("SW-4", "SW-4"),
         # Its row may write the PID otherwise, and the model is written so from then on.
-        made("sw-4", "SW-4-A"),
+        has_pid("SW-4", "sw-4"),
+        made("sw-4", "SW-4-A", successor_vendor=NETWORKS, successor_pid="SW-3"),
         has_alias("SW-4-A", "sw-4"),
         follows("SW-7", "sw-4"),
         twice(at[4]),
@@ -665,12 +693,15 @@ def test_a_model_made_for_a_reference_is_described_by_its_own_row(
 
 
 @apart_or_not
-def test_a_model_that_names_itself_as_its_successor_is_refused_and_leaves_nothing(
+def test_a_model_that_names_itself_as_its_successor_is_told_so_and_leaves_nothing(
     files: Files, make: Maker, model: Callable, apart: int
 ) -> None:
-    """By its PID or by a spelling of its own: where the row makes it, the model made for
-    the reference stands in its way, and goes with the row."""
+    """By its PID or by a spelling of its own, as the row leaves them, and by any name of the
+    vendor: the row is told so, and no model is made for the reference (P-365). A spelling
+    that another model has names that model."""
     model("SW-1", "SW-1-A")
+    there, moved = model("SW-6"), model("SW-7")
+    model("SW-9", "SW-9-A")
     answers, _ = worked(
         files,
         make,
@@ -678,40 +709,66 @@ def test_a_model_that_names_itself_as_its_successor_is_refused_and_leaves_nothin
             row("SW-1", successor_pid="SW-1-A"),
             row("SW-2", "SW-2-A", successor_pid="SW-2"),
             row("SW-3", "SW-3-A", successor_pid="SW-3-A"),
-            row("SW-4", "SW-2;SW-2-A;SW-3-A"),
+            row("SW-5", "SW-5-A", successor_vendor=NETWORKS_INC, successor_pid="sw-5-a"),
+            of(there, pid_aliases="SW-6-A", successor_pid="SW-6-A"),
+            # Its successor is of the vendor it goes to, where it is the model itself.
+            of(moved, vendor=OPTICS, successor_pid="SW-7"),
+            row("SW-8", "SW-9-A", successor_pid="SW-9-A"),
+            row("SW-4", "SW-2;SW-2-A;SW-3-A;SW-5-A;SW-6-A"),
         ],
         apart,
     )
+    itself = refused("successor_pid", "a model does not replace itself")
     assert answers == [
-        refused("successor_pid", "a model does not replace itself"),
-        refused("pid", "this vendor already has an entry with this PID"),
-        has_pid("SW-3-A", "SW-3-A"),
-        made("SW-4", "SW-2", "SW-2-A", "SW-3-A"),
+        *[itself] * 6,
+        has_alias("SW-9-A", "SW-9"),
+        made("SW-4", "SW-2", "SW-2-A", "SW-3-A", "SW-5-A", "SW-6-A"),
     ]
+    assert catalog(make) == {
+        "Example Networks SW-1": ["SW-1-A"],
+        "Example Networks SW-4": ["SW-2", "SW-2-A", "SW-3-A", "SW-5-A", "SW-6-A"],
+        "Example Networks SW-6": [],
+        "Example Networks SW-7": [],
+        "Example Networks SW-9": ["SW-9-A"],
+    }
 
 
-def test_a_refused_row_that_is_left_out_is_no_longer_in_the_order_of_the_apply(
-    files: Files, make: Maker, model: Callable
+@pytest.mark.parametrize("last", ["refused", "unmatched", "unreadable"])
+def test_an_apply_works_the_rows_in_the_order_of_the_preview(
+    files: Files, make: Maker, model: Callable, last: str
 ) -> None:
-    """The preview works the row of SW-0 last, after the row whose PID is its successor's.
-    That row is refused, and the apply, which leaves it out, works SW-0 first: it finds the
-    model before its PID is changed, which is not what was previewed."""
+    """The last row gives the PID that the row of SW-0 names as its successor, so the preview
+    works SW-0 after it, and after the rows that change the model of that PID. The apply
+    leaves the last row out, and still works SW-0 where the preview did (P-365). The order
+    is worked out from every row of the file, one that could not be read among them."""
+    model("SW-0")
     one, two = model("SW-1"), model("SW-2")
-    rows = [
-        row("SW-0", successor_pid="SW-1"),
-        of(one, pid="SW-9"),
-        of(two, pid_aliases="SW-1"),
-        row("SW-1"),
-    ]
-    preview = files.preview("catalog_entries", table(rows))
-    assert [said(one) for one in preview["rows"]] == [
-        follows("SW-0", "SW-2"),
+    answers, _ = worked(
+        files,
+        make,
+        [
+            row("SW-0", successor_pid="SW-1"),
+            of(one, pid="SW-9"),
+            of(two, pid_aliases="SW-1"),
+            {
+                "refused": row("SW-1"),
+                "unmatched": row("SW-7", "SW-1"),
+                "unreadable": row("SW-1", est_value="lots"),
+            }[last],
+        ],
+        0,
+        mode="update" if last == "unmatched" else "upsert",
+    )
+    assert answers == [
+        updated(successor_vendor=(None, NETWORKS), successor_pid=(None, "SW-2")),
         updated(pid=("SW-1", "SW-9")),
         respelled([], ["SW-1"]),
-        twice(3),
+        {
+            "refused": twice(3),
+            "unmatched": ("unmatched", {}, []),
+            "unreadable": refused("est_value", "a number with at most two decimal places"),
+        }[last],
     ]
-    job = files.apply(preview, skip_rejected=True)
-    assert applied_as(make, job, (1, 2, 3)) == [DOES_OTHERWISE, "update", "update"]
 
 
 # --- two vendors, and a model that goes to another ---------------------------------------
@@ -968,6 +1025,8 @@ def test_what_the_first_rows_of_a_long_file_gave_and_freed_holds_for_the_last(
         of(one, pid_aliases="SW-1-B"),
         of(two, pid="SW-9"),
         row("SW-4", "SW-4-A", tags="no-such-tag"),
+        # No row gives SW-6, so this is worked where it stands, and makes it for the
+        # reference: a row that gave it would be worked first (P-365).
         row("SW-5", successor_vendor=NETWORKS_INC, successor_pid="SW-6"),
     ]
     last = [
@@ -975,8 +1034,7 @@ def test_what_the_first_rows_of_a_long_file_gave_and_freed_holds_for_the_last(
         row("SW-7", "SW-1-A;SW-2;SW-4;SW-4-A"),
         row("SW-8", "SW-1-B"),
         row("SW-10", "SW-2-A"),
-        row("SW-6", "SW-6-A"),
-        row("SW-11", successor_vendor=NETWORKS_INC, successor_pid="SW-6-A"),
+        row("SW-11", successor_vendor=NETWORKS_INC, successor_pid="sw-6"),
     ]
     between = [filler(number) for number in range(LET_GO + 10)]
     text = table([*first, *between, *last])
@@ -992,14 +1050,18 @@ def test_what_the_first_rows_of_a_long_file_gave_and_freed_holds_for_the_last(
         made("SW-7", "SW-1-A", "SW-2", "SW-4", "SW-4-A"),
         has_alias("SW-1-B", "SW-1"),
         has_alias("SW-2-A", "SW-9"),
-        made("SW-6", "SW-6-A"),
         follows("SW-11", "SW-6"),
     ]
     job = files.apply(preview, skip_rejected=True)
-    assert (job["status"], job["stale"], job["applied"]) == ("applied", 0, len(between) + 7)
+    assert (job["status"], job["stale"], job["applied"]) == ("applied", 0, len(between) + 6)
     # Loaded again, every row that was applied finds its model as it is.
     again = files.preview("catalog_entries", text)["job"]
     assert (again["created"], again["updated"]) == (0, 0)
+
+
+# The spellings that only the models there have, one to each, and two that nobody has. A row
+# names a successor by one of them and gives none, so that no row waits for another (P-365).
+SUCCESSORS = (*(f"T-{number}" for number in range(0, 48, 4)), "S-NEW-1", "S-NEW-2")
 
 
 def any_rows(
@@ -1025,7 +1087,7 @@ def any_rows(
             one = row(chance.choice(spellings), vendor=chance.choice(vendors)) | more
         if chance.random() < 0.2:
             one["successor_vendor"] = chance.choice(vendors) + " Inc"
-            one["successor_pid"] = chance.choice([*spellings, "S-NEW-1", "S-NEW-2"])
+            one["successor_pid"] = chance.choice(SUCCESSORS)
         if chance.random() < 0.1:
             one["tags"] = "no-such-tag"
         rows.append(one)
@@ -1048,7 +1110,9 @@ def test_a_file_does_what_its_rows_do_each_in_a_file_of_its_own(
             vendor = make.vendor(name, aliases=[f"{name} Inc"])
             for number in range(0, 48, 4):
                 aliases = [f"S-{number + one}" for one in (1, 2) if chance.random() < 0.7]
-                there.append(make.entry(vendor, f"S-{number}", pid_aliases=aliases))
+                there.append(
+                    make.entry(vendor, f"S-{number}", pid_aliases=[*aliases, f"T-{number}"])
+                )
         worlds.append(any_rows(chance, there, names, count))
 
     def alike(answer: Any) -> Any:
@@ -1117,7 +1181,12 @@ def applied_as(make: Maker, job: dict[str, Any], at: Sequence[int]) -> list[Any]
     ]
 
 
-MADE_SINCE = ["a record it would make was made since the preview: preview it again"]
+def taken_now(text: str, pid: str) -> list[str]:
+    """Why the apply leaves out a row of a new model: a spelling that it gives is another
+    model's now. No record was made since the preview (P-365)."""
+    return [f"{text} is an alias of {NETWORKS} {pid}: preview it again"]
+
+
 DOES_OTHERWISE = ["would no longer do what was previewed: preview it again"]
 CHANGED_SINCE = ["changed since the preview: preview it again"]
 
@@ -1153,7 +1222,7 @@ def changes_what_they_rest_on(make: Maker, model: Callable) -> Callable[[], None
 
 
 AFTER_THE_CHANGE = [
-    MADE_SINCE,
+    taken_now("SW-1-A", "OLD-4"),
     "create",
     DOES_OTHERWISE,
     DOES_OTHERWISE,
@@ -1257,6 +1326,34 @@ def test_a_resumed_apply_reads_the_spellings_anew(
     assert applied_as(make, job, IN_THE_SECOND) == (AFTER_THE_CHANGE if changed else as_previewed)
 
 
+def test_a_resumed_apply_works_the_rows_in_the_order_of_the_preview(
+    files: Files, make: Maker, model: Callable, fails_once: Callable
+) -> None:
+    """The first row names the model of the second as its successor, so the preview works it
+    last, after the last row takes its alias off the model that has it. The first batch
+    makes the successor, and the apply stops in the second. Resumed, it still works the
+    first row last, and not before the row that frees its alias (P-365)."""
+    there = model("OLD-1", "SW-0-A")
+    rows = [
+        row("SW-0", "SW-0-A", successor_pid="SW-1"),
+        row("SW-1"),
+        *(filler(number) for number in range(BATCH - 1)),
+        of(there, pid_aliases="!clear"),
+    ]
+    preview = files.preview("catalog_entries", table(rows))
+    assert preview["job"]["rejected"] == 0
+    fails_once(1, RuntimeError("something nobody foresaw"))
+    stopped = files.apply(preview)
+    assert (stopped["status"], stopped["rows_done"]) == ("stopped", BATCH)
+    job = files.apply(preview)
+    assert (job["status"], job["applied"], job["stale"]) == ("applied", len(rows), 0)
+    assert catalog(make) == {
+        "Example Networks OLD-1": [],
+        "Example Networks SW-0": ["SW-0-A"],
+        "Example Networks SW-1": [],
+    }
+
+
 @pytest.mark.parametrize("changed", [False, True], ids=["as-it-was", "changed-meanwhile"])
 def test_a_batch_that_waited_for_somebody_is_worked_again_from_its_first_row(
     files: Files,
@@ -1345,7 +1442,8 @@ def test_a_row_that_is_left_out_as_stale_gives_nothing_and_frees_nothing(
         DOES_OTHERWISE,
         # Nobody changed its model, but the successor it names is another now.
         DOES_OTHERWISE,
-        MADE_SINCE,
+        # Its spelling is still the model's that the row before would have taken it off.
+        taken_now("OLD-2-A", "OLD-2"),
         "create",
     ]
     assert catalog(make) == {
@@ -1383,7 +1481,7 @@ def test_what_a_preview_gave_is_nobodys_once_it_ends(
     answers, _ = worked(files, make, [row("SW-3", "SW-1-A"), row("SW-3", "SW-2-A")], apart)
     assert answers == [has_alias("SW-1-A", "SW-1"), has_alias("SW-2-A", "SW-4")]
     job = files.apply(preview)
-    assert applied_as(make, job, at) == ["update", MADE_SINCE]
+    assert applied_as(make, job, at) == ["update", taken_now("SW-2-A", "SW-4")]
 
 
 @apart_or_not
