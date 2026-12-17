@@ -90,3 +90,21 @@ def test_imports_show_says_how_many_jobs_are_ahead(
     db.commit()
     assert make.get(f"/imports/{job}")["ahead"] == 1
     assert "ahead: 1" in run("imports", "show", job).output.splitlines()
+
+
+def test_contracts_cover_refuses_too_many_items_before_it_reads_them(
+    run: Hirdir, make: Maker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """How many items match is asked first, so that one more than the limit is refused.
+    Before, the limit was held only between pages, and a last page could pass it."""
+    for number in range(3):
+        make.item(hostname=f"site2-sw-{number}")
+    vendor = make.vendor("Example Networks")
+    contract = {"number": "CON-1", "vendor_hid": vendor["hid"], "starts_on": "2026-01-01"}
+    make.post("/contracts", {**contract, "ends_on": "2026-12-31"})
+    monkeypatch.setattr(cli_inventory, "COVER_AT_ONCE", 2)
+    said = run("contracts", "cover", "CON-1", "--filter", "hostname:prefix:site2-sw-", expect=4)
+    assert "more than 2 items match: narrow the filter" in said.output
+    monkeypatch.setattr(cli_inventory, "COVER_AT_ONCE", 3)
+    said = run("contracts", "cover", "CON-1", "--filter", "hostname:prefix:site2-sw-")
+    assert "3 items would be covered by CON-1, 2026-01-01 to 2026-12-31" in said.stdout
