@@ -454,30 +454,35 @@ upload, by its extension and by its first bytes.
   stored at once, in a transaction of its own as the request is recognised, and is not
   kept where the writer's place cannot be had in time (P-277): stored with the
   request, it held the writer's place for as long as the request took.
-- **Many requests at once** (P-368). The server answers in 40 threads, and its pool
-  keeps 40 connections to the database, with 10 more to open beside them. A request of
-  the API waits in `Gateway` for its turn at the database, on the event loop, as it
-  comes. 40 have a turn at once, one for each connection the pool keeps, and the rest
-  wait in the order they came, holding no thread and no connection. A request keeps its
-  turn until its answer is sent. One with a turn holds one connection at a time, except
-  one that also reads through a session of its own: an export, a bundle, or what a
-  bundle leaves out. That one holds a second connection while its route reads, for an
-  export or a bundle while it writes the first piece. The 10 more are for these, for the
-  page and for the background work. So the pool runs short only where more than 10 of
-  these begin at the same moment, and then the next waits until one of them gives a
-  connection back. The page and its files take no turn, and what the ceiling refuses is
-  refused before the turn. `/health/live` takes none either: it reads no database and
-  runs on the event loop, so it needs no thread, and a busy server answers it at once.
-  A monitor that asks it with a short timeout then does not take a busy server for one
-  that is down. `/health/ready` reads the database, so it waits for its turn. Until
-  0.9.24 nothing held back how many went in: each request took a connection as its
-  sign-in was checked, and kept it while it waited for a thread to run its route and
-  then to check its answer. With 100 or more at once, every connection was held by a
-  request that waited for a thread, and every thread by a request that waited for a
-  connection, until the pool gave up after 30 s and the request was answered 500. A
-  client that sends its body or reads its answer slowly keeps its turn as long. In the
-  package nginx stands in front, which reads a body whole before it passes it on and
-  takes an answer as fast as the server gives it.
+- **Many requests at once** (P-368). The server answers in as many threads as its pool
+  keeps connections to the database, 40, and the pool opens 10 more beside them. `POOL`
+  in `db/engine.py` holds both numbers, and the server sets its threads from it as it
+  starts. A request of the API waits in `Gateway` for its turn at the database, on the
+  event loop, as it comes. 40 have a turn at once, one for each connection the pool
+  keeps, and the rest wait in the order they came, holding no thread and no connection.
+  A request keeps its turn until its answer is sent, and holds one connection at a time.
+  An export, a bundle and what a bundle leaves out read through a session of their own,
+  so each gives the connection of its route back first (P-373). The 10 more connections
+  are for the page and the background work. The page and its files take no turn, and
+  what the ceiling refuses is refused before the turn. `/health/live` takes none either:
+  it reads no database and runs on the event loop, so it needs no thread, and a busy
+  server answers it at once. A monitor that asks it with a short timeout then does not
+  take a busy server for one that is down. `/health/ready` reads the database, so it
+  waits for its turn. A request whose client went away while it waited gives its turn
+  back as the turn comes, and nothing of it runs (P-372). `Gateway` looks, without
+  waiting, whether the client is still there. Until 0.9.25 the request ran all the same:
+  a burst of 1,000 on the examples whose clients gave up after 2 s kept the server at
+  work for 70 s on answers that nobody read. Until 0.9.24 nothing held back how many
+  went in: each request took a connection as its sign-in was checked, and kept it while
+  it waited for a thread to run its route and then to check its answer. With 100 or
+  more at once, every connection was held by a request that waited for a thread, and
+  every thread by a request that waited for a connection, until the pool gave up after
+  30 s and the request was answered 500. A client that sends its body or reads its
+  answer slowly keeps its turn as long. So `hirdir` runs behind nginx only (P-372).
+  nginx reads a body whole before it passes it on, ends a request whose body stops
+  coming, and takes an answer as fast as the server gives it. Without nginx, 40 clients
+  that each send half a body would hold every turn, and every other request would wait.
+  The server sets no deadline of its own for a body.
 - **What is done by the clock.** A few things are done at set times, and not by a
   request: the record of the capacity balance each Monday a minute after midnight, and
   each night five minutes after midnight the long reports worked out ahead and kept,
