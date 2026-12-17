@@ -8,8 +8,8 @@ records a `complete` file would mark not reported, and the note on a row whose
 identifier is a record's of the other kind (`systems.holder_name`, `said_of`); the
 reason of a row left out as stale (`Entity.found_now`); a request that retires several
 (`removal.Kind.label`); where a value in force comes from (`shapes._label_of`); and the
-refusal of a retired host (`hosting.shown_name`), for items only. The
-other kinds of record are pinned in what an import made and in a stale reason.
+refusal of a retired host (`hosting.shown_name`), for items only. The other kinds of
+record are pinned in what an import made and in a stale reason.
 """
 
 from typing import Any
