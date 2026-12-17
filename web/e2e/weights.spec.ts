@@ -13,7 +13,8 @@
 //   left out and one added give a balance beside the one in force, and nothing is saved:
 //   the page read again shows the balance as before. An Admin then saves a setting tried.
 //   A setting that someone else changes after the Try is refused as stale at Save, and
-//   what they saved stays (P-371).
+//   what they saved stays (P-371). Save pressed again, before the page has read the
+//   settings again, saves again (0.9.25).
 //   The Settings page checks the kept reports, and none differed.
 //
 // How this file keeps to rule 5 of support.ts: it sets the defaults and minimums of
@@ -29,6 +30,8 @@
 // weight of its own places alone.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { answers } from "./answers";
+import { hold } from "./slow";
 import { openItem, region } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -521,11 +524,48 @@ test("a setting that someone else changes after the Try is refused as stale at S
   await panel.getByRole("button", { name: "Save these settings" }).click();
   const refused = panel.getByTestId("try-refused");
   await expect(refused.locator('li[data-setting="default_site_weight"]')).toHaveText(
-    "default_site_weight: Another change was made to it meanwhile: read the page again.",
+    "default_site_weight: Someone changed it after this Try, so it was not saved. Try again from what it is now.",
   );
   await expect(panel.getByText(`Saved: default_site_weight at ${tried}.`)).toHaveCount(0);
   expect(String((await setting(request, headers, "default_site_weight")).value)).toBe(theirs);
   await expectClean(page, seen, ["409 PUT"]);
+});
+
+// 0.9.25, round 4: Save takes the version each save answers, so a second press, made before
+// the page has read the settings again, saves again, as it did in 0.9.24.
+test("Save of the settings tried, pressed again before the page reads them again, saves again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const was = String((await setting(request, headers, "default_site_weight")).value);
+  const tried = was === "6" ? "7" : "6";
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./capacity");
+  const panel = page.getByRole("region", { name: "Try", exact: true });
+  const siteDefault = panel.getByLabel("Default weight of a site", { exact: true });
+  await expect(siteDefault).toHaveValue(was);
+  await siteDefault.fill(tried);
+  await panel.getByRole("button", { name: "Try", exact: true }).click();
+  await expect(panel.getByTestId("try-changed")).toHaveText(`default_site_weight at ${tried}`);
+
+  // The settings read again after a save are held back, and Save is pressed again meanwhile.
+  const readAgain = await hold(page, "GET", "**/api/v1/settings");
+  const saves = [1, 2].map((turn) => answers(page, turn, "PUT", "/settings/default_site_weight"));
+  const save = panel.getByRole("button", { name: "Save these settings" });
+  await save.click();
+  expect((await saves[0])?.status()).toBe(200);
+  await expect(panel.getByText(`Saved: default_site_weight at ${tried}.`)).toBeVisible();
+  await save.click();
+  expect((await saves[1])?.status()).toBe(200);
+  await expect(panel.getByTestId("try-refused")).toHaveCount(0);
+  await expect(panel.getByText(`Saved: default_site_weight at ${tried}.`)).toBeVisible();
+  readAgain();
+  expect(String((await setting(request, headers, "default_site_weight")).value)).toBe(tried);
+  await expectClean(page, seen);
 });
 
 test("the Settings page checks the kept reports, and none differed", async ({ page, account }) => {
