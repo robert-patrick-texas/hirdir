@@ -1164,9 +1164,10 @@ def confirm(db: Session, registration: Registration, at: Any) -> None:
     records.move_quietly(db, registration, {"confirmed_at": at})
 
 
-def holder_name(holder: Item | DeviceGroup) -> str:
-    """Return what an item or a group that is registered is called."""
-    return holder.name if isinstance(holder, DeviceGroup) else items.shown_name(holder)
+def holder_name(holder: Any) -> str:
+    """Return the name a record is shown by: an item by `items.shown_name`, and any other,
+    such as a group that is registered or a place a link is made for, by its name."""
+    return items.shown_name(holder) if isinstance(holder, Item) else holder.name
 
 
 def said_of(holder: Item | DeviceGroup, retired: bool = True) -> str:

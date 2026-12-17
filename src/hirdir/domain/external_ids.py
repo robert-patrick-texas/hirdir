@@ -25,7 +25,7 @@ from hirdir.db.models import (
     Site,
     Vendor,
 )
-from hirdir.domain import audit, circuit_records, geography, items, records, systems
+from hirdir.domain import audit, geography, records, systems
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
@@ -116,20 +116,17 @@ def place_paths(db: Session, found: Sequence[ExternalId]) -> dict[str, str]:
 
 
 def labels(db: Session, found: Sequence[ExternalId]) -> dict[str, str]:
-    """Return what the record of each ID is called, by the record's HID: a place by its
-    path, a circuit by its enterprise circuit ID or its name."""
-    named = {
-        record.hid: _called(record) for its in records_of(db, found).values() for record in its
+    """Return what the record of each ID is called, by the record's HID, by the rule of its
+    kind (`labels.of_records`): a place by its path, a circuit by its enterprise circuit ID
+    or its name."""
+    # Imported here: labels stands on removal, which stands on this module.
+    from hirdir.domain import labels as kinds
+
+    return {
+        hid: label
+        for record_type, its in records_of(db, found).items()
+        for hid, label in kinds.of_records(db, record_type, its).items()
     }
-    return named | place_paths(db, found)
-
-
-def _called(record: Any) -> str:
-    if isinstance(record, Item):
-        return items.shown_name(record)
-    if isinstance(record, Circuit):
-        return circuit_records.label(record)
-    return record.name
 
 
 # --- entering, changing and removing one ---------------------------------------------

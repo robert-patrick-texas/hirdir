@@ -68,8 +68,7 @@ def _has_one(
     item: Item, to: Item | DeviceGroup, system: ExternalSystem, known: Registration
 ) -> Conflict:
     """Return the refusal of an item that is registered with the system already."""
-    name = items.shown_name(to) if isinstance(to, Item) else to.name
-    label = f"{name} with {system.name}"
+    label = f"{systems.holder_name(to)} with {system.name}"
     known_as = f", as {known.external_id}" if known.external_id else ""
     return Conflict(
         f"there is a registration of {label} already{known_as}, and {items.shown_name(item)} "
