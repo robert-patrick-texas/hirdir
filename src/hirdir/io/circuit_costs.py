@@ -205,6 +205,8 @@ def circuit_costs(
         one.hid: one for one in db.scalars(select(Location).where(Location.hid.in_(counted_at)))
     }
     atlas.take(locations.values())
+    # Their sites, read at once, where a row read each by itself for its key or its label.
+    atlas.read_sites(location.site_hid for location in locations.values())
     grouped, tagged = _memberships(db, [c.hid for c in held], by)
 
     totals = _Tally()
