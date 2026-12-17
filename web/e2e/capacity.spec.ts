@@ -559,7 +559,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
 
 // 0.9.26: the table of the Try's staff lines held the page wider than a window of 360
 // pixels, where it is to scroll within its own box (P-381 (4)).
-test("the Capacity page, with the staff lines of the Try and one to add, scrolls nowhere sideways at 360 pixels", async ({
+test("the Capacity page, with the staff lines of the Try and one to add, scrolls nowhere sideways at 360 pixels, and shows the staff lines whole at 1280", async ({
   page,
   account,
 }) => {
@@ -576,5 +576,14 @@ test("the Capacity page, with the staff lines of the Try and one to add, scrolls
   await tried.getByRole("button", { name: "Add a staff line to try" }).click();
   await expect(tried.getByTestId("try-added")).toBeVisible();
   await noSidewaysScroll(page);
+  // Where there is room, as at 1280 pixels, the table of the staff lines is whole: its box
+  // does not scroll.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const box = tried.getByTestId("try-staff").locator("xpath=..");
+  await expect
+    .poll(() => box.evaluate((one) => one.scrollWidth - one.clientWidth), {
+      message: "how far the box of the staff lines scrolls",
+    })
+    .toBe(0);
   await expectClean(page, seen);
 });

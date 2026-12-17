@@ -545,9 +545,11 @@ dialog .actions {
 
 /* 0.9.26: a fieldset is as wide as the least its content needs, unless told otherwise. One
    that holds a scroll box keeps to its place, and its table scrolls in the box: the Try's
-   staff lines made the Capacity page scroll sideways at 360 pixels (P-381 (4)). */
+   staff lines made the Capacity page scroll sideways at 360 pixels (P-381 (4)). Where there
+   is room it is as wide as its table, which then needs no scrolling. */
 fieldset:has(> .scroll) {
   min-inline-size: 0;
+  max-width: max-content;
 }
 
 table {
