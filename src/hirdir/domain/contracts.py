@@ -332,13 +332,17 @@ def _shared(db: Session, fields: dict[str, Any], record: Any | None) -> dict[str
     return values
 
 
-def _checked_renewal(fields: dict[str, Any], allowed: tuple[str, ...]) -> None:
+def _checked_renewal(fields: dict[str, Any], allowed: tuple[str, ...]) -> dict[str, Any]:
+    """Refuse a field that a renewal does not change, and return what the renewal gives. A
+    renewal makes a new term, as a row of a file that makes a record does, where a clear
+    leaves a field out: so a null status is left out (P-381 (1))."""
     unknown = sorted(set(fields) - set(allowed) - {"withdraw"})
     if unknown:
         raise Invalid(
             "a renewal does not change this",
             dict.fromkeys(unknown, f"a renewal sets {', '.join(allowed)}"),
         )
+    return {name: value for name, value in fields.items() if name != "status" or value is not None}
 
 
 def _renewal(
@@ -797,7 +801,7 @@ def renew_agreement(
     agreement = get_agreement(db, hid)
     if agreement.record_status == "retired":
         raise Invalid("the agreement is retired", {"record_status": "bring it back first"})
-    _checked_renewal(fields, AGREEMENT_RENEWED)
+    fields = _checked_renewal(fields, AGREEMENT_RENEWED)
     if fields.get("withdraw") and members:
         raise Invalid(
             "a next term is withdrawn by itself", {"members": "send nothing else with it"}
@@ -1139,7 +1143,7 @@ def renew_contract(
     contract = get_contract(db, hid)
     if contract.record_status == "retired":
         raise Invalid("the contract is retired", {"record_status": "bring it back first"})
-    _checked_renewal(fields, RENEWED)
+    fields = _checked_renewal(fields, RENEWED)
     _fold(db, context, contract, RECORD_TYPE)
     given = {name: value for name, value in fields.items() if name != "withdraw"}
     starts_on = given.get("starts_on")
