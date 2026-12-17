@@ -1,7 +1,7 @@
 // What a page says of something it reads again and again, a job under way or the list that
 // holds one, while the readings fail (0.9.23, P-360).
 
-import { type ApiError, againIn, BUSY_WORDS } from "../api/client";
+import { type ApiError, againIn } from "../api/client";
 import { sentence } from "./problems";
 
 /**
@@ -34,7 +34,7 @@ function whyNotRead(error: ApiError): string {
  */
 export function againText(error: ApiError, seconds: number): string {
   const when = `This page tries again ${againIn(seconds)}.`;
-  if (error.busy) return `${BUSY_WORDS} ${when}`;
+  if (error.busy) return `The server is busy. ${when}`;
   if (error.status === 429) return when;
   return `${whyNotRead(error)} This page goes on trying.`;
 }

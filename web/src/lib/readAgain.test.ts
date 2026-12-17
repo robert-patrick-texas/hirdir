@@ -55,9 +55,13 @@ describe("0.9.26: why About's measures were not read, and when it tries again (P
   it("keeps of a busy server's words that it is busy, and says when the page tries again", () => {
     const busy: BusyServer = { health: "busy", because: [], refusing: "reads", retry_after: 5 };
     const error = new ApiError({ status: 503, title: "Busy", retryAfter: 5, busy });
-    expect(againText(error, 5)).toBe(
-      "The server is busy and did not answer this. This page tries again in 5 seconds.",
-    );
+    expect(againText(error, 5)).toBe("The server is busy. This page tries again in 5 seconds.");
+  });
+
+  it("says a wait of more than 90 seconds in minutes", () => {
+    const error = new ApiError({ status: 429, title: "Too Many Requests", retryAfter: 3600 });
+    expect(againText(error, 3600)).toBe("This page tries again in 60 minutes.");
+    expect(againText(error, 90)).toBe("This page tries again in 90 seconds.");
   });
 
   it("says why any other reading failed, and that the page goes on trying", () => {

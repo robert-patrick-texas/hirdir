@@ -5351,7 +5351,9 @@ Admin.
 A request that a busy server did not take, a `503` whose problem holds `busy`, is said
 as that wherever the page says why a request failed (P-262, P-265): "The server is busy
 and did not answer this. Try again in 5 seconds.", the seconds being those of
-`Retry-After`, and "Try again shortly." where the answer names none. The words are
+`Retry-After`, and "Try again shortly." where the answer names none. 0.9.26: a wait of more
+than 90 seconds is said in minutes, "Try again in 2 minutes.", where a proxy's long
+`Retry-After` gave "3,600 seconds" (P-381 (3)). The words are
 those of every such answer, to a list, a report, a search or a preview, since they are
 the words of the failure itself and no page has its own. They are other words than those
 of a change that waited for another to be stored, which has no `busy` and is said in the
@@ -5612,9 +5614,10 @@ not be read at 04:07:18 EST. The server could not be reached. This page goes on 
 These are the numbers of 04:06:43 EST." 0.9.26: after a proxy's `429`, or a busy answer, it
 says once when it tries again, as long after the failure as the answer names and no sooner
 than five seconds: "The server's measures could not be read at 04:07:18 EST. This page
-tries again in 30 seconds. These are the numbers of 04:06:43 EST." A busy answer keeps
-"The server is busy and did not answer this." before it. It said "Try again in 30
-seconds." and then "This page goes on trying." before (P-381 (3)). Under the heading the page says when its numbers
+tries again in 30 seconds. These are the numbers of 04:06:43 EST." A busy answer says
+"The server is busy." before it. A wait of more than 90 seconds is said in minutes: "This
+page tries again in 60 minutes." It said "Try again in 30 seconds." and then "This page
+goes on trying." before (P-381 (3)). Under the heading the page says when its numbers
 were read, by the server's clock in the application's time zone, and where the last request
 failed, that it did, when, and that the numbers are those of the earlier time; they stay on
 show. Nothing else on the

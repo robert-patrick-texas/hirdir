@@ -144,21 +144,24 @@ export type DeletedRecord = Schemas["ProblemDeleted"];
  */
 export type BusyServer = Schemas["ProblemBusy"];
 
-/** 0.9.26: that a busy server did not take a request, before when to try again (P-381 (3)). */
-export const BUSY_WORDS = "The server is busy and did not answer this.";
-
 /**
  * What the page says of a request a busy server did not take, with the seconds of
  * `Retry-After` where the answer names them. They are the words of the failure itself,
  * so every place that says why a request failed says them, and no page has its own.
  */
 export function busyWords(retryAfter: number | null): string {
-  return `${BUSY_WORDS} Try again ${againIn(retryAfter)}.`;
+  return `The server is busy and did not answer this. Try again ${againIn(retryAfter)}.`;
 }
 
-/** When to try again, as `Retry-After` says: "in 5 seconds", or "shortly" where it names none. */
+/**
+ * When to try again, as `Retry-After` says: "in 5 seconds", or "shortly" where it names none.
+ * 0.9.26: a wait of more than 90 seconds is said in minutes, "in 60 minutes", where a proxy's
+ * long wait was "in 3,600 seconds" (P-381 (3)).
+ */
 export function againIn(retryAfter: number | null): string {
-  return retryAfter !== null && retryAfter > 0 ? `in ${plural(retryAfter, "second")}` : "shortly";
+  if (retryAfter === null || retryAfter <= 0) return "shortly";
+  if (retryAfter > 90) return `in ${plural(Math.round(retryAfter / 60), "minute")}`;
+  return `in ${plural(retryAfter, "second")}`;
 }
 
 /** A request the server refused, or that never reached it (status 0). */
