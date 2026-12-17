@@ -15,6 +15,7 @@ import { DataGrid } from "../components/grid/DataGrid";
 import { ItemsGrid } from "../components/ItemsGrid";
 import { Problem } from "../components/Problem";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import {
   agreementPath,
   CONTRACT_STATUSES,
@@ -306,11 +307,7 @@ export function Renewals() {
         onShow={show}
       />
       <Problem error={report.error} shown={["filter", "within_days"]} />
-      {report.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {report.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <p className="hint" data-testid="renewals-as-of">

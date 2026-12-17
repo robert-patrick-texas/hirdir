@@ -38,6 +38,7 @@ import { ReplaceMember } from "../components/ReplaceItem";
 import { FormRow } from "../components/RowForm";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { ValueLink } from "../components/ValueLink";
 import { WhyEachValue } from "../components/WhyEachValue";
 import { addressList, managementText, networkLabels } from "../lib/addresses";
@@ -1520,11 +1521,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       </div>
       <Problem error={members.error} />
       <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
-      {members.loading && !members.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {members.loading && !members.data && <UnderWay words="Loading…" />}
       {members.data && rows.length === 0 && (
         <p className="muted">
           {group.name} has no {past ? "" : "current "}member.

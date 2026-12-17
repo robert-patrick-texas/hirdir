@@ -44,6 +44,7 @@ import {
   TextFilterModule,
   TooltipModule,
 } from "ag-grid-community";
+import { UnderWay } from "../UnderWay";
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import {
@@ -1231,11 +1232,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
               {withCount(action.label, chosenCount, action.rowsOnly === true)}
             </button>
           ))}
-          {busy && (
-            <span role="status" className="muted loading-late">
-              Working…
-            </span>
-          )}
+          {busy && <UnderWay words="Working…" inline />}
           {tooMany.map((text) => (
             <p key={text} className="hint grid-too-many" data-testid="grid-too-many">
               {text}

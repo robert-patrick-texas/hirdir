@@ -30,6 +30,7 @@ import { useSorting } from "../lib/useSorting";
 import { OperatorMark } from "./Operator";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 
 /**
  * 0.9.5: after a contact's name, its organization, then its address and its number as
@@ -185,11 +186,7 @@ export function InForce(props: InForceProps) {
       </p>
       <Problem error={effective.error} />
       <Problem error={action.error} onReload={onReload} />
-      {effective.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {effective.loading && !data && <UnderWay words="Loading…" />}
       {data && (
         <>
           <div className="scroll">

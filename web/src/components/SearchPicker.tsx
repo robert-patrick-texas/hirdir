@@ -14,6 +14,7 @@ import { groupTypeLabel } from "../lib/groups";
 import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import { PICK_LIMIT } from "../lib/pick";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 // The most records one search asks the server for.
 const MOST_ASKED = 100;
@@ -111,7 +112,7 @@ export function SearchPicker(props: SearchPickerProps) {
             </p>
           )}
           {searching && found.loading && !found.data && (
-            <p className="muted loading-late">Searching…</p>
+            <UnderWay words="Searching…" live={false} />
           )}
         </div>
         {offers.length > 0 && (

@@ -10,6 +10,7 @@ import { Counted, RankCell, RankHead, RankNote } from "../components/Ranked";
 import { ReportsNav } from "../components/ReportsNav";
 import { SortTh } from "../components/SortTh";
 import { ConditionTotals, HeadlineTotals, ManagementTotals } from "../components/Totals";
+import { UnderWay } from "../components/UnderWay";
 import { addressRoleLabel, holderKind, holderPath, networkText } from "../lib/addresses";
 import { contractPath } from "../lib/contracts";
 import { ITEM_WORDS, parseFilter } from "../lib/filter";
@@ -353,11 +354,7 @@ export function Summary() {
       />
       <Problem error={summary.error} shown={["filter"]} />
       <Problem error={choices.error} />
-      {summary.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {summary.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <section aria-labelledby="summary-totals">
@@ -557,11 +554,7 @@ export function ManagementReport() {
       />
       <Problem error={report.error} shown={["filter"]} />
       <Problem error={choices.error} />
-      {report.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {report.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <section aria-labelledby="management-totals">
@@ -733,11 +726,7 @@ export function Duplicates() {
         />
       </div>
       <Problem error={found.error} />
-      {found.loading && !found.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {found.loading && !found.data && <UnderWay words="Loading…" />}
       {found.data && (
         <>
           <div className="scroll">

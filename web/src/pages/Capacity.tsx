@@ -12,6 +12,7 @@ import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Retire } from "../components/Retire";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   CATEGORY_LIST,
   type CapacityLine,
@@ -459,11 +460,7 @@ export function Capacity() {
       </p>
       <Problem error={report.error} />
       <Problem error={choices.error ?? error} />
-      {report.loading && !report.data && (
-        <p role="status" className="muted loading-late">
-          Working it out…
-        </p>
-      )}
+      {report.loading && !report.data && <UnderWay words="Working it out…" />}
       {report.data && <Balance report={report.data} money={money} />}
       {/* 0.8.0: Try, beside the balance in force, saving nothing (P-156). */}
       <Problem error={settings.error} />

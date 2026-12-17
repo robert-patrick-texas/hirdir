@@ -22,6 +22,7 @@ import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { References } from "../components/References";
 import { Retire } from "../components/Retire";
+import { UnderWay } from "../components/UnderWay";
 import {
   CIRCUIT_TYPE_LIST,
   CIRCUIT_WORDS,
@@ -400,11 +401,7 @@ function NewCircuit({
   );
   const specs = useMemo(() => circuitSpecs(lists, null, settingSide), [lists, settingSide]);
   if (!ready || settings.loading) {
-    return (
-      <p role="status" className="muted loading-late">
-        Loading…
-      </p>
-    );
+    return <UnderWay words="Loading…" />;
   }
   return (
     <>

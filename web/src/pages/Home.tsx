@@ -4,6 +4,7 @@ import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { Problem } from "../components/Problem";
 import { HeadlineTotals } from "../components/Totals";
+import { UnderWay } from "../components/UnderWay";
 import { type ItemsView, itemsViewPath } from "../lib/filter";
 import { plural } from "../lib/format";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
@@ -41,9 +42,7 @@ function Assigned() {
     <>
       <Problem error={byOperator.error} />
       {byOperator.loading && !byOperator.data && (
-        <p role="status" className="muted loading-late">
-          Counting what nobody is assigned to…
-        </p>
+        <UnderWay words="Counting what nobody is assigned to…" />
       )}
       {byOperator.data && (
         <p data-testid="unassigned" data-count={unassigned}>
@@ -156,11 +155,7 @@ function Headline() {
     <section aria-labelledby="headline">
       <h2 id="headline">The inventory in numbers</h2>
       <Problem error={summary.error} />
-      {summary.loading && !summary.data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {summary.loading && !summary.data && <UnderWay words="Counting…" />}
       {summary.data && (
         <HeadlineTotals
           totals={summary.data.totals}
@@ -238,9 +233,7 @@ function Cover() {
       <Problem error={coverage.error} />
       <Problem error={endOfLife.error} />
       {((coverage.loading && !coverage.data) || (endOfLife.loading && !endOfLife.data)) && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
+        <UnderWay words="Counting…" />
       )}
       <ul data-testid="home-cover">
         <Attention

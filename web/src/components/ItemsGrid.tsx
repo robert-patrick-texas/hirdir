@@ -13,6 +13,7 @@ import { broughtForward } from "./grid/columns";
 import { DataGrid, type GridAction, type GridWithin, type Page } from "./grid/DataGrid";
 import { itemColumns, itemIsDimmed } from "./grid/itemColumns";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 type Item = Schemas["ItemOut"];
 
@@ -81,11 +82,7 @@ export function ItemsGrid({
   return (
     <>
       <Problem error={choices.error ?? rules.error} />
-      {!ready && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {!ready && <UnderWay words="Loading…" />}
       {ready && (
         <DataGrid<Item>
           id={id}

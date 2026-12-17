@@ -17,6 +17,7 @@ import type { FilterNode } from "../lib/filter";
 import { plural, today } from "../lib/format";
 import { useLoad } from "../lib/hooks";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 interface Counts {
   follow: number;
@@ -127,11 +128,7 @@ export function RenewScope({ contract, turn = 0 }: RenewScopeProps) {
   return (
     <div className="renew-scope" aria-live="polite">
       <Problem error={found.error} />
-      {found.loading && !counts && (
-        <p role="status" className="muted loading-late">
-          Counting what follows…
-        </p>
-      )}
+      {found.loading && !counts && <UnderWay words="Counting what follows…" />}
       {counts && (
         <ul aria-label="What the renewal carries">
           <li data-testid="renew-follow" data-count={counts.follow}>

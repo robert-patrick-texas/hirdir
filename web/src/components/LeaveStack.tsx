@@ -25,6 +25,7 @@ import {
 import { SelectField, TextField } from "./Field";
 import { LocationField } from "./LocationField";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 const LEAVING_NAMES = [
   "hostname",
@@ -150,11 +151,7 @@ export function WhatBecomesOfIt(props: WhatBecomesOfItProps) {
           </div>
         ))}
       </div>
-      {!ready && !item.error && (
-        <p className="muted loading-late" role="status">
-          Reading the item…
-        </p>
-      )}
+      {!ready && !item.error && <UnderWay words="Reading the item…" />}
       {values && (
         <div className="fields">
           <TextField

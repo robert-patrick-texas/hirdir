@@ -70,6 +70,7 @@ import { SelectField } from "./Field";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 
 /** Give each line a key of its own, even when two lines read the same. */
 function keyed(lines: readonly string[]): Array<{ key: string; line: string }> {
@@ -302,11 +303,7 @@ function RowsOfPreview({ job, preview, turn = 0 }: PreviewRowsProps) {
         </SelectField>
       </div>
       <Problem error={rows.error} />
-      {rows.loading && !rows.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {rows.loading && !rows.data && <UnderWay words="Loading…" />}
       {rows.data && (
         <>
           <div className="scroll">
@@ -486,11 +483,7 @@ export function LeftOutRows({ job, outcome, turn = 0 }: LeftOutRowsProps) {
       </h3>
       <p className="hint">{LEFT_OUT_ABOUT[outcome]}</p>
       <Problem error={rows.error} />
-      {rows.loading && !rows.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {rows.loading && !rows.data && <UnderWay words="Loading…" />}
       {rows.data && (
         <>
           <div className="scroll">

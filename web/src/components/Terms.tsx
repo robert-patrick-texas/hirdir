@@ -6,6 +6,7 @@ import { useLoad } from "../lib/hooks";
 import { useMoney } from "../lib/lists";
 import { Problem } from "./Problem";
 import { TermsTable } from "./TermsTable";
+import { UnderWay } from "./UnderWay";
 
 type ContractTerm = Schemas["ContractTerm"];
 
@@ -60,11 +61,7 @@ export function ContractTerms({ contract, turn }: ContractTermsProps) {
     <section aria-labelledby="terms">
       <h2 id="terms">Its history: the parts before this one</h2>
       <Problem error={terms.error} />
-      {terms.loading && !terms.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {terms.loading && !terms.data && <UnderWay words="Loading…" />}
       {terms.data && terms.data.length === 0 && (
         <p className="muted" data-testid="no-terms">
           The contract has not been renewed, nor joined or left an agreement: this is the first part
@@ -115,11 +112,7 @@ export function AgreementTerms({ agreement, turn }: AgreementTermsProps) {
     <section aria-labelledby="agreement-terms">
       <h2 id="agreement-terms">Terms before this one</h2>
       <Problem error={terms.error} />
-      {terms.loading && !terms.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {terms.loading && !terms.data && <UnderWay words="Loading…" />}
       {terms.data && terms.data.length === 0 && (
         <p className="muted" data-testid="no-terms">
           The agreement has not been renewed: this is its first term.

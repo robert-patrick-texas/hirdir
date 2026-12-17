@@ -24,6 +24,7 @@ import {
 import { type Loaded, useLoad } from "../lib/hooks";
 import { safeColour } from "../lib/operators";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 export type Colours = Schemas["ColoursOut"];
 
@@ -224,11 +225,7 @@ export function ColourPicker(props: ColourPickerProps) {
         </p>
       )}
       <Problem error={colours.error} />
-      {colours.loading && !colours.data && (
-        <p className="muted loading-late" role="status">
-          Loading the colours to choose from…
-        </p>
-      )}
+      {colours.loading && !colours.data && <UnderWay words="Loading the colours to choose from…" />}
       {colours.data && (
         <>
           <Slider

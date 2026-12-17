@@ -4,7 +4,7 @@
 // them, which no reader hears. Listened for from the first script of every page of the
 // context, so that what a page says as it opens is caught too.
 
-import type { BrowserContext, Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 export interface Heard {
   live: string;
@@ -62,6 +62,19 @@ export async function heardOn(page: Page): Promise<{ heard: Heard[]; jobsGone: n
     const world = window as unknown as { __heard: Heard[]; __gone: { jobs: number } };
     return { heard: [...world.__heard], jobsGone: world.__gone.jobs };
   });
+}
+
+/**
+ * That the page said `text`, and that the region that said it was on the page before, empty,
+ * so that it was heard: Saving… (P-366), Loading… and the like, Copied. (P-375).
+ */
+export async function expectHeard(page: Page, text: string): Promise<void> {
+  const saying = (await heardOn(page)).heard.filter((one) => one.text === text);
+  expect(saying, `${text} was on the page`).not.toEqual([]);
+  expect(
+    saying.filter((one) => one.came),
+    `${text} came onto the page with its words, which nobody hears`,
+  ).toEqual([]);
 }
 
 /** The words a region of a test id said, in order, those heard alone. */

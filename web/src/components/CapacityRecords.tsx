@@ -22,6 +22,7 @@ import { Pager } from "./Pager";
 import { Notice, Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
+import { UnderWay } from "./UnderWay";
 
 const RECORDS_PAGE = 20;
 
@@ -58,11 +59,7 @@ export function CapacityTrend({ mayEdit }: CapacityTrendProps) {
       </p>
       <Notice text={done} />
       <Problem error={trend.error} />
-      {trend.loading && !trend.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {trend.loading && !trend.data && <UnderWay words="Loading…" />}
       {trend.data && <TrendGraph records={trend.data.items} />}
       {mayEdit && <RecordNow onRecorded={changed} />}
       <Records mayEdit={mayEdit} turn={turn} onChanged={changed} />
@@ -174,11 +171,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
     <section aria-labelledby="capacity-records">
       <h3 id="capacity-records">The records, week by week</h3>
       <Problem error={records.error ?? removing.error} />
-      {records.loading && !records.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {records.loading && !records.data && <UnderWay words="Loading…" />}
       {records.data && (
         <>
           <div className="scroll">

@@ -45,6 +45,7 @@ import { DataGrid } from "./grid/DataGrid";
 import { ItemPicker } from "./ItemPicker";
 import { Notice, Problem } from "./Problem";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 import { ValueLink } from "./ValueLink";
 
 type Item = Schemas["ItemOut"];
@@ -389,11 +390,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
       </dl>
       <Problem error={found.error} />
       <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
-      {found.loading && !found.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {found.loading && !found.data && <UnderWay words="Loading…" />}
       {found.data && rows.length === 0 && (
         <p className="muted">It has never been under a contract.</p>
       )}

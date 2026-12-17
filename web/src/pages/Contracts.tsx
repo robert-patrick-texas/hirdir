@@ -26,6 +26,7 @@ import { RenewScope } from "../components/RenewScope";
 import { Retire } from "../components/Retire";
 import { ContractTerms } from "../components/Terms";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   agreementPath,
   beganByLabel,
@@ -482,11 +483,7 @@ function GroupedTables() {
   return (
     <div className="contracts-by-agreement-tables">
       <Problem error={found.error} />
-      {found.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {found.loading && !data && <UnderWay words="Loading…" />}
       {data && !whole && (
         <p className="warning">
           There are more agreements or contracts than are grouped here at once. The grid above holds

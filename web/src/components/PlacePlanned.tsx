@@ -24,6 +24,7 @@ import type { SortControl } from "../lib/useSorting";
 import { ConfirmButton } from "./ConfirmButton";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 
 // How many of the items planned for a place are listed on its page.
 const LISTED = 5;
@@ -176,11 +177,7 @@ export function PlannedHere({ level, place, planned }: PlannedHereProps) {
     <section aria-labelledby="planned-here" data-testid="planned-here">
       <h3 id="planned-here">Planned for this place</h3>
       <Problem error={planned.error} />
-      {planned.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {planned.loading && !data && <UnderWay words="Loading…" />}
       {data && data.count + data.groups === 0 && (
         <p className="muted">
           Nothing is planned for this {level}. An item or a device group is given a planned location

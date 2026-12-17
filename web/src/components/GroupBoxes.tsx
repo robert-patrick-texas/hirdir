@@ -14,6 +14,7 @@ import { useAction, useLoad } from "../lib/hooks";
 import { goneGroups, goneWords, groupGrants } from "../lib/onboarding";
 import { AskFirst } from "./AskFirst";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 type Group = Schemas["GroupOut"];
 type User = Schemas["UserOut"];
@@ -66,11 +67,7 @@ export function GroupBoxes({ user, onChanged }: GroupBoxesProps) {
     <section aria-labelledby={`${id}-groups`}>
       <h2 id={`${id}-groups`}>Groups</h2>
       <Problem error={groups.error} />
-      {!groups.data && !groups.error && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {!groups.data && !groups.error && <UnderWay words="Loading…" />}
       {groups.data && (
         <fieldset
           className="field check-group group-boxes"

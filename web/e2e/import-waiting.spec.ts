@@ -24,7 +24,7 @@
 import type { APIRequestContext, Page, Route } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer } from "./answers";
-import { heardOn, listen, said } from "./heard";
+import { expectHeard, heardOn, listen, said } from "./heard";
 import { hold, late } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
@@ -289,11 +289,6 @@ test("Reading the file… is heard: its region is on the page, empty, before the
     timeout: 30_000,
   });
   await expect(reading).toHaveCount(0);
-  const saying = (await heardOn(page)).heard.filter((one) => one.text === "Reading the file…");
-  expect(saying, "Reading the file… was on the page").not.toEqual([]);
-  expect(
-    saying.filter((one) => one.came),
-    "Reading the file… came onto the page with its words, which nobody hears",
-  ).toEqual([]);
+  await expectHeard(page, "Reading the file…");
   await expectClean(page, seen);
 });

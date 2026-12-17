@@ -16,6 +16,7 @@ import { useSorting } from "../lib/useSorting";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
+import { UnderWay } from "./UnderWay";
 
 type Kept = Schemas["KeptAnswer"];
 type Checked = Schemas["KeptCheck"];
@@ -71,11 +72,7 @@ export function KeptAnswers() {
           Check kept reports
         </button>
       </p>
-      {check.busy && (
-        <p role="status" className="muted loading-late">
-          Working each one out anew…
-        </p>
-      )}
+      {check.busy && <UnderWay words="Working each one out anew…" />}
       {found && <CheckFound found={found} />}
       <Problem error={kept.error} />
       {kept.data && <KeptTable kept={kept.data} />}

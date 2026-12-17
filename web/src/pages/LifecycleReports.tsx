@@ -13,6 +13,7 @@ import { ItemsGrid } from "../components/ItemsGrid";
 import { Problem } from "../components/Problem";
 import { ReportsNav } from "../components/ReportsNav";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import {
   filterText,
   ITEM_WORDS,
@@ -297,11 +298,7 @@ export function CoverageReport() {
         onShow={(next) => show(next)}
       />
       <Problem error={report.error} shown={["filter", "within_days"]} />
-      {report.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {report.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <section aria-labelledby="coverage-totals">
@@ -648,11 +645,7 @@ export function EndOfLifeReport() {
         onShow={(next) => show(next)}
       />
       <Problem error={report.error} shown={["filter", "within_days"]} />
-      {report.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {report.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <section aria-labelledby="eol-dates">
@@ -934,9 +927,7 @@ export function Replacements() {
       <section aria-labelledby="by-reason">
         <h2 id="by-reason">By reason</h2>
         {reasons === null ? (
-          <p role="status" className="muted loading-late">
-            Counting…
-          </p>
+          <UnderWay words="Counting…" />
         ) : reasons.length === 0 ? (
           <p className="muted">No replacement matches.</p>
         ) : (

@@ -9,6 +9,7 @@ import { toApiError } from "../lib/hooks";
 import type { Listed } from "../lib/references";
 import { Problem } from "./Problem";
 import { pictureOf } from "./referenceFiles";
+import { UnderWay } from "./UnderWay";
 
 interface PictureViewerProps {
   /** The pictures of the section, in its order. */
@@ -86,11 +87,7 @@ export function PictureViewer({ pictures, at, onMove, onClose }: PictureViewerPr
             {shown && shown.hid === picture.hid ? (
               <img src={shown.url} alt={picture.title} />
             ) : (
-              !error && (
-                <p role="status" className="muted loading-late">
-                  Loading…
-                </p>
-              )
+              !error && <UnderWay words="Loading…" />
             )}
           </div>
           {picture.notes && <p>{picture.notes}</p>}

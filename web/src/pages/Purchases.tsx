@@ -11,6 +11,7 @@ import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm, useOpenedIntoView } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { effectiveLabel, effectiveText } from "../lib/effective";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
@@ -683,11 +684,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
     <section aria-labelledby="lines">
       <h2 id="lines">Lines</h2>
       <Problem error={lines.error} />
-      {lines.loading && !lines.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {lines.loading && !lines.data && <UnderWay words="Loading…" />}
       {lines.data && rows.length === 0 && (
         <p className="muted">{request.reference} has no line yet.</p>
       )}
@@ -1392,11 +1389,7 @@ function Arrived({ line, onClose }: { line: PurchaseLine; onClose: () => void })
     <section className="panel" aria-labelledby="arrived-on" data-testid="arrived-items">
       <h3 id="arrived-on">Arrived on {line.name}</h3>
       <Problem error={items.error} />
-      {items.loading && !items.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {items.loading && !items.data && <UnderWay words="Loading…" />}
       {items.data && rows.length === 0 && <p className="muted">Nothing has arrived on it yet.</p>}
       {rows.length > 0 && (
         <div className="scroll">

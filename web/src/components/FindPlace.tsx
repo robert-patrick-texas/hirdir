@@ -15,6 +15,7 @@ import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { locationSearch, placePath, siteSearch } from "../lib/places";
 import { TextField } from "./Field";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 /** The most places of each level listed beneath the box. */
 export const PLACES_LISTED = 10;
@@ -76,11 +77,7 @@ function Matches({
   return (
     <div className="find-place-level">
       <Problem error={found.error} />
-      {found.loading && !found.data && (
-        <p role="status" className="muted loading-late">
-          Looking…
-        </p>
-      )}
+      {found.loading && !found.data && <UnderWay words="Looking…" />}
       <h3 id={heading} className="find-place-heading">
         {name}
       </h3>

@@ -4,6 +4,7 @@ import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } fro
 import type { Option } from "../lib/patch";
 import { clearName } from "../lib/pick";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 /**
  * A record a search offers: its HID and what the list calls it, and, where that is more
@@ -174,7 +175,7 @@ export function PickField(props: SearchProps) {
             </>
           )}
           {searching && found.loading && !found.data && (
-            <p className="muted loading-late">Searching…</p>
+            <UnderWay words="Searching…" live={false} />
           )}
         </div>
         {options.length > 0 && (

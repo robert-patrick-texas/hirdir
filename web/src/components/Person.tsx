@@ -12,6 +12,7 @@ import { ContactField } from "./ContactField";
 import { RadioGroupField, TextField } from "./Field";
 import { Problem } from "./Problem";
 import { EditForm } from "./RecordForm";
+import { UnderWay } from "./UnderWay";
 
 type Contact = Schemas["ContactOut"];
 
@@ -209,11 +210,7 @@ export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactCha
   const record = contact.data;
   if (contact.error && !record) return <Problem error={contact.error} />;
   if (!record) {
-    return (
-      <p role="status" className="muted loading-late">
-        Loading…
-      </p>
-    );
+    return <UnderWay words="Loading…" />;
   }
   if (record.record_status === "retired") {
     return (

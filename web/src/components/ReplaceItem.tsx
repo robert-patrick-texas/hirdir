@@ -34,6 +34,7 @@ import { leavingFields, WhatBecomesOfIt } from "./LeaveStack";
 import { JoinBox, joining } from "./MemberPicker";
 import { Problem } from "./Problem";
 import { useShownRefusal } from "./RecordForm";
+import { UnderWay } from "./UnderWay";
 
 type Item = Schemas["ItemOut"];
 
@@ -543,11 +544,7 @@ export function ReplaceMember({ itemHid, seen, onReplaced, onCancel }: ReplaceMe
     return (
       <section className="panel replace-item">
         <Problem error={item.error} />
-        {!item.error && (
-          <p className="muted loading-late" role="status">
-            Reading the item…
-          </p>
-        )}
+        {!item.error && <UnderWay words="Reading the item…" />}
         <p className="actions">
           <button type="button" onClick={onCancel}>
             Cancel
