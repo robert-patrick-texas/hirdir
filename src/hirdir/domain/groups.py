@@ -584,6 +584,11 @@ def _checked(
                     {"managed_as": "a stack is always one managed node; leave this blank"},
                 )
             managed = None
+        elif managed is None and group is not None and "managed_as" in fields:
+            # A cluster is always managed some way: null clears nothing (P-373 (7)).
+            raise Invalid(
+                "how the cluster is managed is not acceptable", {"managed_as": "must not be blank"}
+            )
         elif managed is None:
             managed = MANAGED_AS[0]
         elif managed not in MANAGED_AS:

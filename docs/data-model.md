@@ -594,7 +594,7 @@ that was loaded has none. The audit event of the replacement keeps what the file
 | `location_hid`, `owner_hid` | reference | optional. Where the group is, when it is in one place, and who answers for it. A member with none of its own has the group's (D-129), and one with its own keeps it |
 | `planned_location_hid` | reference | optional. Where the group is going, in a place not in use yet, as on an item. Its members that have no plan of their own are going there too |
 | `operator_hid` | reference | optional. An operator, for the group and for each member that has none of its own |
-| `managed_as` | choice | a cluster only: `one`, `members` or `members_and_cluster`. Left out, `one`. See "Counting and weight" |
+| `managed_as` | choice | a cluster only: `one`, `members` or `members_and_cluster`. Left out, `one`. A cluster always has one, so a change refuses `null` for a cluster; for another group, `null` leaves it blank. See "Counting and weight" |
 | `expected_members` | integer | optional: how many members the group is meant to have |
 | `observed_master_hid` | reference | a stack only: the current member that is seen to be master now. Set with `observed_at` of its own, `master_observed_at` |
 | `observed_status`, `observed_at` | choice, timestamp | what is seen of the group as one device, as on an item |
