@@ -36498,7 +36498,7 @@
   "info": {
     "summary": "Network equipment lifecycle and inventory platform",
     "title": "hirdir",
-    "version": "0.9.24"
+    "version": "0.9.25"
   },
   "openapi": "3.1.0",
   "paths": {
