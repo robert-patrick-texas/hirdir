@@ -56,6 +56,7 @@ import { HealthShape } from "./HealthMark";
 import { LoadGraph } from "./LoadGraph";
 import { Problem } from "./Problem";
 import { Time } from "./Time";
+import { UnderWay } from "./UnderWay";
 import { ValueLink } from "./ValueLink";
 
 /** From an answer to the next request, in milliseconds. */
@@ -597,7 +598,7 @@ export function ServerLoad() {
   return (
     <section aria-labelledby="server-load" data-testid="load">
       <h2 id="server-load">The server's own measures</h2>
-      {!load && !failed && <p role="status">Loading…</p>}
+      {!load && !failed && <UnderWay words="Loading…" />}
       {!load && <Problem error={failed?.error ?? null} />}
       {load && (
         <>

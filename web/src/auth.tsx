@@ -14,6 +14,7 @@ import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
 import { type ApiError, api, type Schemas, sessions } from "./api";
 import { Problem } from "./components/Problem";
+import { UnderWay } from "./components/UnderWay";
 import { setZone } from "./lib/format";
 import { formatsOf, setFormats } from "./lib/formats";
 import { toApiError } from "./lib/hooks";
@@ -168,7 +169,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </p>
           </>
         ) : (
-          <p role="status">Loading…</p>
+          <UnderWay words="Loading…" />
         )}
       </main>
     );

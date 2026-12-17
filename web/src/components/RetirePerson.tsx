@@ -63,6 +63,7 @@ import { OperatorMark } from "./Operator";
 import { PersonUserField } from "./PersonUserField";
 import type { Picked } from "./PickField";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 interface DialogProps {
   title: string;
@@ -318,11 +319,7 @@ function RetireAsk(props: RetireAskProps) {
             {LIST_CHANGED}
           </p>
         )}
-        {read.loading && !linked && (
-          <p role="status" className="muted">
-            Reading what is linked…
-          </p>
-        )}
+        {read.loading && !linked && <UnderWay words="Reading what is linked…" />}
         {linked && plain && children}
         {linked && choices && !plain && (
           <RetireRows
@@ -777,11 +774,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
             {changed}
           </p>
         )}
-        {read.loading && !linked && (
-          <p role="status" className="muted">
-            Reading what is linked…
-          </p>
-        )}
+        {read.loading && !linked && <UnderWay words="Reading what is linked…" />}
         {offer && (
           <div className="person-rows" data-testid="bring-back-rows">
             <p className="person-lead">

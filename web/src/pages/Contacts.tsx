@@ -344,7 +344,7 @@ export function ContactDetail() {
       <Problem error={tags.error} />
       <Notice text={done} />
       <Created made={created} />
-      {contact.loading && !record && <p role="status">Loading…</p>}
+      {contact.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           {/* 0.9.17: a name another contact has is said, after a save too (P-315). */}

@@ -30,6 +30,7 @@
 
 import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { expectHeard, listen } from "./heard";
 import { count, openGroup, openItem, whenApplied } from "./structure";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -189,6 +190,7 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
   test.setTimeout(180_000);
   await records(request, account);
   const seen = await watch(page.context());
+  await listen(page.context());
   await signIn(page, account);
   await openItem(page, esx(1));
   // What runs on it is read when the question opens: until it is, the question cannot
@@ -197,6 +199,9 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
   await page.getByRole("button", { name: "Retire item", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `Retire ${esx(1)}?` });
   await expect(dialog.getByRole("status")).toHaveText("Reading what runs on it…");
+  // 0.9.25: its region was on the page, empty, before the words came, so they are heard
+  // (P-375).
+  await expectHeard(page, "Reading what runs on it…");
   await expect(dialog.getByRole("button", { name: "Retire item" })).toBeDisabled();
   await release();
   const hosted = dialog.getByTestId("hosted-question");
@@ -222,8 +227,13 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
   await expect(page.locator(".alert-ok")).toHaveText(
     "The item was retired, and with it 4 items that ran on it.",
   );
-  // What ran on it is retired, its own page says.
+  // What ran on it is retired, its own page says. While the page reads it, the page says
+  // Loading…, heard as it comes (P-375).
+  const releaseItem = await holdBack(page, `**/api/v1/items/${hidOf(container)}*`);
   await page.goto(`./items/${hidOf(container)}`);
+  await expect(page.getByText("Loading…", { exact: true })).toBeVisible();
+  await expectHeard(page, "Loading…");
+  await releaseItem();
   await expect(page.getByRole("heading", { level: 2, name: "Retired" })).toBeVisible();
 
   // The rows ticked: the dry run answers first, and Retire waits for it.
@@ -234,6 +244,7 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
   await page.getByRole("button", { name: "Retire (2)" }).click();
   const ask = page.getByTestId("removal-dialog");
   await expect(ask.getByRole("status")).toHaveText("Asking the server what would be retired…");
+  await expectHeard(page, "Asking the server what would be retired…");
   await expect(ask.getByRole("button", { name: "Retire", exact: true })).toBeDisabled();
   await releaseDry();
   await expect(ask.getByTestId("retire-will")).toHaveText("2 items will be retired.");

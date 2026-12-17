@@ -561,7 +561,7 @@ export function CapacityLineDetail() {
       <Problem error={line.error} />
       <Problem error={choices.error ?? error} />
       <Notice text={done} />
-      {line.loading && !record && <p role="status">Loading…</p>}
+      {line.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <dl className="facts" data-testid="capacity-line-facts">

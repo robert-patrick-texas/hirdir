@@ -517,7 +517,7 @@ export function CircuitDetail() {
       <Problem error={circuit.error} />
       <Problem error={choices.error} />
       <Notice text={done} />
-      {circuit.loading && !record && <p role="status">Loading…</p>}
+      {circuit.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <CircuitFacts circuit={record} choices={choices.data} />
@@ -625,7 +625,7 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <Problem error={error} />
-      {!ready && <p role="status">Loading…</p>}
+      {!ready && <UnderWay words="Loading…" />}
       {ready && (
         <EditForm<Circuit, Schemas["CircuitPatch"]>
           specs={specs}

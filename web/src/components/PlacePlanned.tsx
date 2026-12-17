@@ -261,11 +261,7 @@ export function MakeActive({ level, place, activate, action, onReload }: MakeAct
           confirmDisabled={answer === null}
           disabled={action.busy}
         >
-          {opening.loading && (
-            <p role="status" className="muted" data-testid="activation-loading">
-              Reading what this brings about…
-            </p>
-          )}
+          {opening.loading && <UnderWay words="Reading what this brings about…" />}
           {!opening.loading && opening.error && (
             <div data-testid="activation-failed">
               <Problem error={opening.error} />

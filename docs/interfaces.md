@@ -5647,7 +5647,14 @@ Counting… or Working it out…, is a live region, as Saving… is (P-366). It 
 page empty and is given its words a moment later, so a screen reader says it, and a quick
 answer shows nothing. A message inside a region that says more is said by that region
 alone: Searching… in a field that searches, and Counting what follows… in the form to
-renew a contract. The Loading… of a whole page, and the few other messages that showed
-at once before, still show their words at once. The note that someone else changed a
-field the person typed in, and Copied. on a page that could not be drawn, stay on the
-page while it is open and change only their words, so each is heard.
+renew a contract. Every other message that something is under way comes the same way,
+where it showed its words at once before: the Loading… of the sign-in check and of each
+whole page, Reading what is linked… before a person is retired, Asking the server what
+would be retired… or deleted…, Reading what runs on it…, Adding… and Taking out… beside
+a group's box, Reading what this brings about… before a place is made active, Waiting
+for what the form fills in… of a new operator, and Reading its states… before a country
+is removed, which the dialog's own region says. In the tree of places, the Loading… of a
+site's locations is a line inside its row's cell, where the cell was the region itself.
+The note that someone else changed a field the person typed in, and Copied. on a page
+that could not be drawn, stay on the page while it is open and change only their words,
+so each is heard.

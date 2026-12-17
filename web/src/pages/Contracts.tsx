@@ -586,7 +586,7 @@ export function ContractDetail() {
       <Problem error={contract.error} />
       <Problem error={listsError} />
       <Notice text={done} />
-      {contract.loading && !record && <p role="status">Loading…</p>}
+      {contract.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         // A change of the contract that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.

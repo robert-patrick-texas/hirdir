@@ -11,6 +11,7 @@ import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { References } from "../components/References";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { effectiveText, inheritHint, isInherited, sourceHint, sourceLabel } from "../lib/effective";
 import { itemsPath } from "../lib/filter";
 import { formatTime } from "../lib/format";
@@ -358,7 +359,7 @@ export function Catalog() {
           }}
         />
       )}
-      {choices.loading && <p role="status">Loading…</p>}
+      {choices.loading && <UnderWay words="Loading…" />}
       {!choices.loading && (
         <DataGrid<Entry>
           key={startFilter ?? ""}
@@ -464,7 +465,7 @@ export function CatalogEntryDetail() {
       <Problem error={choices.error} />
       <Notice text={done} />
       <Created made={created} />
-      {entry.loading && !record && <p role="status">Loading…</p>}
+      {entry.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <EntryFacts entry={record} choices={choices.data} />
@@ -651,7 +652,7 @@ function EntryDetails({ entry, choices, onSaved, onReload }: EntryDetailsProps) 
         set its own.
       </p>
       <Problem error={vendors.error ?? tags.error} />
-      {!ready && <p role="status">Loading…</p>}
+      {!ready && <UnderWay words="Loading…" />}
       {ready && (
         <EditForm<Entry, Schemas["CatalogEntryPatch"]>
           specs={specs}

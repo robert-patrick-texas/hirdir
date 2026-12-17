@@ -38,6 +38,7 @@ import type { Chosen } from "../lib/transfer";
 import { TextAreaField } from "./Field";
 import type { GridAction } from "./grid/DataGrid";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 /** What is asked: to retire or to delete these records. */
 export interface Asked {
@@ -135,11 +136,7 @@ function RetireAsk({ kind, hids, onDone, onCancel }: AskProps) {
       <div className="dialog-body">
         <Problem error={dry.error} />
         <Problem error={action.error} />
-        {dry.loading && !answer && (
-          <p role="status" className="muted">
-            Asking the server what would be retired…
-          </p>
-        )}
+        {dry.loading && !answer && <UnderWay words="Asking the server what would be retired…" />}
         {answer && (
           <div data-testid="retire-dry-run">
             <p data-testid="retire-will">{retireWillText(kind, answer, hids.length)}</p>
@@ -267,11 +264,7 @@ function DeleteAsk({ kind, hids, onDone, onCancel }: AskProps) {
       <div className="dialog-body">
         <Problem error={dry.error} />
         <Problem error={action.error} shown={["reason"]} />
-        {dry.loading && !answer && (
-          <p role="status" className="muted">
-            Asking the server what would be deleted…
-          </p>
-        )}
+        {dry.loading && !answer && <UnderWay words="Asking the server what would be deleted…" />}
         {answer && (
           <div data-testid="delete-dry-run">
             <DeletedAnswer kind={kind} answer={answer} />
@@ -614,11 +607,7 @@ function HostedOf({
     return (
       <>
         <Problem error={found.error} />
-        {!found.error && (
-          <p role="status" className="muted">
-            Reading what runs on it…
-          </p>
-        )}
+        {!found.error && <UnderWay words="Reading what runs on it…" />}
       </>
     );
   }

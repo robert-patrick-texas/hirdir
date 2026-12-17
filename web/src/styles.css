@@ -3182,10 +3182,6 @@ table.load-table th.load-band {
   margin-left: 1.6rem;
 }
 
-.group-box-state {
-  color: var(--muted);
-}
-
 /* The New user form (P-283): the contact and the operator, each its box with what it
    asks under it, set in from the edge so that what belongs to a box is seen as its. */
 .onboard-part {

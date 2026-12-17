@@ -8,6 +8,7 @@ import { CreateForm, EditForm } from "../components/RecordForm";
 import { FormRow, useOpeners } from "../components/RowForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import { plural } from "../lib/format";
 import { useAction, useTitle } from "../lib/hooks";
 import { useTags } from "../lib/lists";
@@ -116,7 +117,7 @@ export function Tags() {
       <Problem error={tags.error} />
       <Problem error={action.error} />
       <Notice text={done} />
-      {tags.loading && !tags.data && <p role="status">Loading…</p>}
+      {tags.loading && !tags.data && <UnderWay words="Loading…" />}
       {tags.data && (
         <div className="scroll">
           <table>

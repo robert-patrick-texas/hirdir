@@ -28,6 +28,7 @@ import { DeleteRecord, retireItem, useHostedQuestion } from "../components/Remov
 import { SortTh } from "../components/SortTh";
 import { StackFacts } from "../components/StackMember";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 // 0.8.0: a default and a minimum of the support weight of a major item (P-155).
 import { Raised } from "../components/Weight";
 import { WhyEachValue } from "../components/WhyEachValue";
@@ -199,7 +200,7 @@ export function ItemDetail() {
       <Problem error={item.error} />
       <Problem error={choices.error ?? rules.error} />
       <Notice {...done} />
-      {item.loading && !record && <p role="status">Loading…</p>}
+      {item.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <Facts
@@ -1565,7 +1566,7 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <Problem error={owners.error ?? tags.error} />
-      {!ready && <p role="status">Loading…</p>}
+      {!ready && <UnderWay words="Loading…" />}
       {ready && (
         <EditForm<Item & { [HOST_FIELD]: string }, Schemas["ItemPatch"]>
           specs={specs}
@@ -1716,7 +1717,7 @@ function History({ item }: { item: Item }) {
     <section aria-labelledby="history">
       <h2 id="history">History</h2>
       <Problem error={history.error} />
-      {history.loading && !history.data && <p role="status">Loading…</p>}
+      {history.loading && !history.data && <UnderWay words="Loading…" />}
       {history.data && (
         <>
           <div className="scroll">
