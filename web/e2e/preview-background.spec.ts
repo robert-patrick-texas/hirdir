@@ -59,7 +59,8 @@ function readsJobs(url: URL): boolean {
 /**
  * Answer the page's reads of the job of a file, and of the past imports that hold it, as
  * the server answers them but changed by what `as` gives, while it gives anything: the
- * job as it would be while it waits or is previewed. Taken away by `page.unroute(readsJobs)`.
+ * job as it would be while it waits or is previewed. Taken away by `page.unrouteAll`, which
+ * waits for a read in flight.
  */
 async function holdJob(
   page: Page,
@@ -263,7 +264,9 @@ test("a preview that failed in the background says why, offers to send the file 
 
   // Sent again, it is a new preview, made in the background in its turn; nothing more is
   // said of the failure (review D1), and the keyboard is on the new job.
-  await page.unroute(readsJobs);
+  // Its only route goes, once a read it is answering is answered: a route taken away
+  // beneath a read in flight leaves that read answered twice.
+  await page.unrouteAll({ behavior: "wait" });
   const again = answer(page, "POST", "/imports/preview");
   await failed.getByRole("button", { name: "Preview again" }).click();
   const answered = await again;

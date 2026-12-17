@@ -89,8 +89,22 @@ const THE_CEILING_ALONE = /busy\.spec\.ts$/;
  */
 const THE_FORMATS_ALONE = /formats\.spec\.ts$/;
 
+/**
+ * Chromium as every project uses it. Behind the test container's nginx, whose certificate
+ * is a throwaway, it takes any certificate from its start: `ignoreHTTPSErrors` alone
+ * answers the error of each new connection as it comes, and a request that opened one
+ * after another so, as a style sheet of the web UI did, was given up after ten rounds
+ * with `net::ERR_TOO_MANY_RETRIES` (0.9.24, read in Chromium's network log).
+ */
+const chrome = {
+  ...devices["Desktop Chrome"],
+  ...(baseURL.startsWith("https:")
+    ? { launchOptions: { args: ["--ignore-certificate-errors"] } }
+    : {}),
+};
+
 const browsers = [
-  { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+  { name: "chromium", use: chrome },
   // Asked for by name: npm run e2e -- --project=firefox
   ...(process.env.E2E_FIREFOX ? [{ name: "firefox", use: { ...devices["Desktop Firefox"] } }] : []),
 ];
@@ -128,13 +142,13 @@ export default defineConfig({
       name: "the writer alone",
       testMatch: HOLDS_THE_WRITER,
       dependencies: browsers.map((project) => project.name),
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
     {
       name: "after the others",
       testMatch: AFTER_THE_OTHERS,
       dependencies: ["the writer alone"],
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
     // 0.7.0: the renewal alert, one file at a time, when nothing else changes a contract.
     {
@@ -142,7 +156,7 @@ export default defineConfig({
       testMatch: THE_ALERT_ALONE,
       dependencies: ["after the others"],
       workers: 1,
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
     // 0.8.0: the weights of places, a default and a minimum, Try and the kept reports,
     // one file by itself, when every other project has ended.
@@ -151,7 +165,7 @@ export default defineConfig({
       testMatch: THE_WEIGHTS_ALONE,
       dependencies: ["the alert alone"],
       workers: 1,
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
     // 0.9.2: the product name and whom to ask, one file by itself, after the weights.
     {
@@ -159,7 +173,7 @@ export default defineConfig({
       testMatch: THE_NAME_ALONE,
       dependencies: ["the weights alone"],
       workers: 1,
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
     // 0.9.10: the ceiling and the words of a busy server, one file by itself, after the name.
     {
@@ -167,7 +181,7 @@ export default defineConfig({
       testMatch: THE_CEILING_ALONE,
       dependencies: ["the name alone"],
       workers: 1,
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
     // 0.9.18: the formats of what is typed or pasted, one file by itself, after the ceiling.
     {
@@ -175,7 +189,7 @@ export default defineConfig({
       testMatch: THE_FORMATS_ALONE,
       dependencies: ["the ceiling alone"],
       workers: 1,
-      use: { ...devices["Desktop Chrome"] },
+      use: chrome,
     },
   ],
 });
