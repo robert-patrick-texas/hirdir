@@ -190,6 +190,18 @@ def test_after_an_apply_the_noted_rows_are_printed_too(
         assert any(f"site2-core-{stack:02d}" in line for line in _shown_rows(out)), out
 
 
+def test_imports_show_prints_the_noted_rows_without_wait(
+    run, files: Files, lab: dict[str, Any], tmp_path: Path
+) -> None:
+    """As `--wait` does: the job holds them already (P-377 (2))."""
+    noted_at = [3, 140, 150]
+    text = _file(tmp_path, noted_at).read_text()
+    job = files.preview("items", text, mode="update", system=SYSTEM)["job"]
+    out = run("imports", "show", job["hid"]).stdout
+    for stack in (1, 2, 3):
+        assert any(f"site2-core-{stack:02d}" in line for line in _shown_rows(out)), out
+
+
 def _commands(output: str) -> list[list[str]]:
     """Every command printed for a person to run, split as a shell splits it: each is
     set between backquotes in a sentence, or else runs to the end of its line."""
