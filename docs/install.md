@@ -7,7 +7,8 @@ behind these steps is in [architecture.md](architecture.md).
 
 - Ubuntu 26.04 LTS on amd64.
 - nginx from Ubuntu, with a site that already terminates TLS. `hirdir` adds itself to
-  that site; it does not bring certificates of its own.
+  that site; it does not bring certificates of its own. `hirdir` runs behind nginx only:
+  see [Put it behind nginx](#put-it-behind-nginx).
 - The package, `hirdir_<version>_amd64.deb`. It carries its own Python and every Python
   dependency, so nothing is downloaded at install time except what apt needs.
 
@@ -46,6 +47,13 @@ contact and is shown by its username until an Admin gives it one.
 Everyone else is created in the web UI by an Admin.
 
 ## Put it behind nginx
+
+`hirdir` runs behind nginx only. Clients on other hosts reach it through nginx, and no
+other proxy or tunnel stands in front of `127.0.0.1:8715`. nginx reads the body of each
+request whole before it passes the request on, and it ends a request whose body stops
+coming. `hirdir` does neither. It works on 40 requests at a time, and it waits for a body
+as long as the sender takes. Without nginx, 40 clients that each send half a body hold all
+40 places, and every other request waits (P-372).
 
 ```bash
 sudo hirdir-setup

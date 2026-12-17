@@ -3,12 +3,13 @@
 import logging
 import re
 from collections.abc import AsyncGenerator, Callable
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import asynccontextmanager
 from html import escape
 from pathlib import Path
 from typing import Any
 
 import anyio
+from anyio import to_thread
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
@@ -156,6 +157,118 @@ class OneEncoding:
         await self.app(scope, receive, sending)
 
 
+def _has_body(headers: Headers) -> bool:
+    """Say whether a request has a body: it says how long one is, or that one comes in
+    pieces."""
+    declared = headers.get("content-length", "")
+    return "transfer-encoding" in headers or (declared.isdigit() and int(declared) > 0)
+
+
+class _Looked:
+    """The messages of a request as they come, which can be looked at without waiting:
+    what was looked at is held, and handed on first."""
+
+    def __init__(self, receive: Receive) -> None:
+        self._receive = receive
+        # The one message that was looked at and is not handed on yet.
+        self._held: Message | None = None
+
+    async def __call__(self) -> Message:
+        if self._held is None:
+            return await self._receive()
+        held, self._held = self._held, None
+        return held
+
+    async def gone(self) -> bool:
+        """Say whether the client of the request has gone, without waiting for it. A
+        piece of its body that is there already is held for the application, and a
+        client that is still sending its body is still there."""
+        if self._held is None:
+            with anyio.CancelScope() as looking:
+                looking.cancel()
+                self._held = await self._receive()
+        return self._held is not None and self._held["type"] == "http.disconnect"
+
+
+class _Answer:
+    """What is sent of the answer to a request, on its way out of the gateway: hirdir's
+    headers are set as it begins, and the meter is told once its last byte is sent, or
+    once the request is over without that."""
+
+    def __init__(
+        self,
+        send: Send,
+        scope: Scope,
+        meter: load.Meter,
+        api: bool,
+        asset: bool,
+        asked: load.Asked | None,
+    ) -> None:
+        self._send = send
+        self._scope = scope
+        self._meter = meter
+        self._api = api
+        self._asset = asset
+        self._asked = asked
+        # The request in the meter, from when it is let on until its answer is over.
+        self.flight: int | None = None
+        # What the measures said to a request that was refused, which its answer says.
+        self.decided: load.Reading | None = None
+        self.started = False
+        self.status = 500
+
+    async def __call__(self, message: Message) -> None:
+        if message["type"] == "http.response.start":
+            self.started = True
+            self.status = message["status"]
+            self._headed(MutableHeaders(scope=message))
+        await self._send(message)
+        if (message["type"] == "http.response.body" and not message.get("more_body")) or (
+            # A file that the server itself sends whole is one message.
+            message["type"] == "http.response.pathsend"
+        ):
+            # The last byte of the answer is sent: what the request took is known.
+            self.over(self.status)
+
+    def _headed(self, out: MutableHeaders) -> None:
+        """Set hirdir's headers on an answer as it begins."""
+        out["X-Request-Id"] = self._scope["state"]["request_id"]
+        # A download says of itself what it may do, which is nothing (P-159).
+        if "content-security-policy" not in out:
+            out["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+        out["X-Content-Type-Options"] = "nosniff"
+        out["Referrer-Policy"] = "no-referrer"
+        if self._api:
+            # The health as it is now that the answer begins, this request's own time
+            # counted: an answer that was slow says so itself. One that was refused says
+            # what it was refused by.
+            said = self.decided
+            if said is None and self.flight is not None:
+                said = self._meter.answering(self.flight, *measures.clock())
+            if said is not None:
+                out[HEALTH] = HEALTH_SAID[said.health, said.refusing]
+            out["Cache-Control"] = "no-store"
+        elif self._asset and self.status == 200:
+            # The name of a built file changes whenever its content does, so a browser
+            # may keep it for good and never ask again.
+            out["Cache-Control"] = KEEP_FOR_GOOD
+        del out["Set-Cookie"]
+
+    def over(self, status: int) -> None:
+        """Tell the meter, once, that the request is over, with the status it counts as;
+        and for a request of the API who asked it, where the check of the sign-in left
+        that."""
+        if self.flight is not None:
+            self._meter.ended(
+                self.flight,
+                *measures.clock(),
+                status=status,
+                who=self._scope["state"].get("who"),
+                asked=self._asked,
+            )
+            self.flight = None
+
+
 class Gateway:
     """Wraps every request: the proxy's forwarded facts in, hirdir's headers out.
 
@@ -172,14 +285,16 @@ class Gateway:
     never the server's time, and the wait for a turn at the database is (P-368). So a
     request whose body never comes makes the measures say nothing busy. It keeps its
     turn at the database all the same: only nginx in front, which reads a body whole
-    before it passes it on, keeps that short. An answer that was not sent to its last
-    byte, cut short, never begun or given up, is counted as failed. And it is where a
-    server whose health is very slow or busy answers what it refuses, at once, on the
-    event loop: before the request waits for a thread or for the database.
+    before it passes it on, keeps that short, and hirdir runs behind nginx only (P-372).
+    An answer that was not sent to its last byte, cut short, never begun or given up, is
+    counted as failed. And it is where a server whose health is very slow or busy
+    answers what it refuses, at once, on the event loop: before the request waits for a
+    thread or for the database.
     A request of the API that it lets on waits here for its turn at the database: as
     many have a turn at once as the pool keeps connections, and the rest wait on the
     event loop, holding no thread and no connection (P-368). `/health/live` waits for
-    none, since it reads no database.
+    none, since it reads no database. One whose client went away while it waited gives
+    its turn back as it comes, and nothing of it runs (P-372).
     Every answer of the API says the health of the server and what it refuses, in
     `X-Hirdir-Health`, as they are when the answer begins, its own time counted.
     """
@@ -211,133 +326,109 @@ class Gateway:
         scope.setdefault("state", {})["request_id"] = request_id
         root = scope.get("root_path", "")
         is_api = scope["path"].startswith(root + "/api/")
-        is_asset = scope["path"].startswith(root + "/assets/")
         # The meter of the application as it is bound now: its state is that of one
         # installation, and a test binds one application to many.
         meter: load.Meter = scope["app"].state.load
         now, cpu = measures.clock()
-        refused: Response | None = None
         # What is not of the API, the page and its files, stands apart: in no measure,
         # never refused, and with no word of the server's health.
         kind: load.Kind = load.APART
         route: str | None = None
-        # What the measures said to a request that was refused, which its answer says.
-        decided: load.Reading | None = None
+        if is_api and self.kinds is not None:
+            kind, route = self.kinds.found(scope["method"], scope["path"].removeprefix(root))
+        answer = _Answer(
+            send,
+            scope,
+            meter,
+            api=is_api,
+            asset=scope["path"].startswith(root + "/assets/"),
+            # What is kept of the request for the lists of the slowest: never its path.
+            asked=load.Asked(scope["method"], route, request_id) if is_api else None,
+        )
         if is_api:
-            # What the measures say, from memory: read again once a second at the most.
-            reading = meter.reading(now, cpu)
-            if self.kinds is not None:
-                kind, route = self.kinds.found(scope["method"], scope["path"].removeprefix(root))
-            if load.refuses(reading.refusing, kind):
-                # An answer of busy is counted, and is in neither measure.
-                meter.turned_away(now, cpu, who=self._asking(scope, headers, meter))
-                refused = problems.server_busy(reading)
-                decided = reading
-        # What is kept of the request for the lists of the slowest: never its path.
-        asked = load.Asked(scope["method"], route, request_id) if is_api else None
-        declared = headers.get("content-length", "")
-        # A request has a body where it says how long one is, or that one comes in pieces.
-        has_body = "transfer-encoding" in headers or (declared.isdigit() and int(declared) > 0)
-        heard = receive
-        if refused is not None:
-            flight = None
-        else:
-            flight = meter.began(
-                now,
-                cpu,
-                measured=load.measured(kind),
-                long=kind == load.LONG,
-                api=is_api,
-                kept=kind == load.KEPT,
-            )
-            scope["state"]["in_flight"] = flight
-            refused = self._too_large(scope, headers, root)
-            if has_body:
-                heard = self._hearing(receive, meter, flight)
-
-        started = False
-        status = 500
-
-        async def send_with_headers(message: Message) -> None:
-            nonlocal started, status, flight
-            if message["type"] == "http.response.start":
-                started = True
-                status = message["status"]
-                out = MutableHeaders(scope=message)
-                out["X-Request-Id"] = request_id
-                # A download says of itself what it may do, which is nothing (P-159).
-                if "content-security-policy" not in out:
-                    out["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
-                out["X-Content-Type-Options"] = "nosniff"
-                out["Referrer-Policy"] = "no-referrer"
-                if is_api:
-                    # The health as it is now that the answer begins, this request's own
-                    # time counted: an answer that was slow says so itself. One that
-                    # was refused says what it was refused by.
-                    said = decided
-                    if said is None and flight is not None:
-                        said = meter.answering(flight, *measures.clock())
-                    if said is not None:
-                        out[HEALTH] = HEALTH_SAID[said.health, said.refusing]
-                    out["Cache-Control"] = "no-store"
-                elif is_asset and message["status"] == 200:
-                    # The name of a built file changes whenever its content does, so a
-                    # browser may keep it for good and never ask again.
-                    out["Cache-Control"] = KEEP_FOR_GOOD
-                del out["Set-Cookie"]
-            await send(message)
-            if flight is not None and (
-                (message["type"] == "http.response.body" and not message.get("more_body"))
-                # A file that the server itself sends whole is one message.
-                or message["type"] == "http.response.pathsend"
-            ):
-                # The last byte of the answer is sent: what the request took is known,
-                # and who asked it, where the check of the sign-in left that.
-                meter.ended(
-                    flight,
-                    *measures.clock(),
-                    status=status,
-                    who=scope["state"].get("who"),
-                    asked=asked,
-                )
-                flight = None
-
+            answer.decided = self._busy(scope, headers, meter, kind, now, cpu)
+            if answer.decided is not None:
+                busy_answer = problems.server_busy(answer.decided)
+                await self._refuse(busy_answer, scope, receive, receive, answer)
+                return
+        flight = meter.began(
+            now,
+            cpu,
+            measured=load.measured(kind),
+            long=kind == load.LONG,
+            api=is_api,
+            kept=kind == load.KEPT,
+        )
+        scope["state"]["in_flight"] = answer.flight = flight
+        looked = _Looked(receive)
+        heard = self._hearing(looked, meter, flight) if _has_body(headers) else looked
         try:
-            if refused is not None:
-                # The rest of the body is read and thrown away before the answer, so
-                # that a proxy that is still sending it is answered rather than cut off.
-                while True:
-                    message = await heard()
-                    if message["type"] != "http.request" or not message.get("more_body"):
-                        break
-                await refused(scope, receive, send_with_headers)
+            too_large = self._too_large(scope, headers, root)
+            if too_large is not None:
+                await self._refuse(too_large, scope, heard, receive, answer)
                 return
             try:
-                turn = is_api and route != NO_TURN
-                async with scope["app"].state.turns if turn else nullcontext():
-                    await self.app(scope, heard, send_with_headers)
+                if is_api and route != NO_TURN:
+                    await self._in_turn(scope, heard, looked, answer)
+                else:
+                    await self.app(scope, heard, answer)
             except Exception:
                 log.exception(
                     "request %s failed: %s %s", request_id, scope["method"], scope["path"]
                 )
-                if started:
+                if answer.started:
                     raise
                 failure = problems.problem(
                     500, "Server error", f"something went wrong; the request ID is {request_id}"
                 )
-                await failure(scope, receive, send_with_headers)
+                await failure(scope, receive, answer)
         finally:
-            if flight is not None:
-                # The last byte was never sent: the answer was cut short after it began,
-                # never begun, or given up with the request, and is over all the same.
-                # It failed, whatever status it began with.
-                meter.ended(
-                    flight,
-                    *measures.clock(),
-                    status=500,
-                    who=scope["state"].get("who"),
-                    asked=asked,
-                )
+            # The last byte was never sent: the answer was cut short after it began,
+            # never begun, or given up with the request, and is over all the same.
+            # It failed, whatever status it began with.
+            answer.over(500)
+
+    def _busy(
+        self,
+        scope: Scope,
+        headers: Headers,
+        meter: load.Meter,
+        kind: load.Kind,
+        now: float,
+        cpu: float,
+    ) -> load.Reading | None:
+        """Return what the measures say to a request of the API that the server refuses as
+        busy, or None where it lets it on. What they say is read from memory, and again
+        once a second at the most. An answer of busy is counted, and is in neither
+        measure."""
+        reading = meter.reading(now, cpu)
+        if not load.refuses(reading.refusing, kind):
+            return None
+        meter.turned_away(now, cpu, who=self._asking(scope, headers, meter))
+        return reading
+
+    @staticmethod
+    async def _refuse(
+        refused: Response, scope: Scope, heard: Receive, receive: Receive, send: Send
+    ) -> None:
+        """Answer a request that is refused. The rest of its body is read and thrown away
+        first, so that a proxy that is still sending it is answered rather than cut off."""
+        while True:
+            message = await heard()
+            if message["type"] != "http.request" or not message.get("more_body"):
+                break
+        await refused(scope, receive, send)
+
+    async def _in_turn(self, scope: Scope, heard: Receive, looked: _Looked, send: Send) -> None:
+        """Run the application for a request in its turn at the database. One whose turn
+        comes after a wait, and whose client has gone meanwhile, gives the turn back at
+        once and runs nothing: no answer would be read (P-372)."""
+        turns: anyio.Semaphore = scope["app"].state.turns
+        waits = turns.value == 0
+        async with turns:
+            if waits and await looked.gone():
+                return
+            await self.app(scope, heard, send)
 
     @staticmethod
     def _asking(scope: Scope, headers: Headers, meter: load.Meter) -> load.Who | None:
@@ -481,7 +572,7 @@ def bind(app: FastAPI, config: Config) -> None:
     # ceiling as the settings of this database have it (P-265).
     measures.start(app.state)
     # The turns of the requests of the API at the database, one for each connection
-    # that the pool keeps (P-368).
+    # that the pool keeps (P-368), as many as the threads that answer them.
     app.state.turns = anyio.Semaphore(POOL["pool_size"])
 
 
@@ -507,6 +598,8 @@ def _lifespan(scheduled: bool, work: bool) -> Callable[[FastAPI], Any]:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        # As many threads answer requests as have a turn at the database (P-368).
+        to_thread.current_default_thread_limiter().total_tokens = POOL["pool_size"]
         applying = background.running(app.state, ahead=scheduled) if work else None
         if applying is not None:
             await run_in_threadpool(applying.__enter__)

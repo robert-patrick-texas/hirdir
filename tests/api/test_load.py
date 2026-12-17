@@ -19,6 +19,7 @@ from typing import Any
 
 import anyio
 import pytest
+from anyio import to_thread
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event
@@ -1504,6 +1505,106 @@ def test_the_wait_for_a_turn_is_in_the_time_of_a_request_with_a_body(ticking: Cl
     assert meter.picture(*ticking()).response_ms == load.Spread(5000.0, 5000.0, 5000.0)
 
 
+def test_a_request_whose_client_has_gone_gives_back_its_turn_and_runs_nothing(
+    ticking: Clock,
+) -> None:
+    """One turn at the database, which a read holds. Two reads wait for it. The client of
+    the first goes away while it waits: when its turn comes, it gives the turn back at once
+    and nothing of it runs, so the second has the turn next. It is counted as failed, as a
+    request that is given up is (P-372)."""
+    meter = a_meter()
+    turns = anyio.Semaphore(1)
+    entered: list[str] = []
+
+    async def scene() -> list[Wire]:
+        let_go = asyncio.Event()
+
+        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+            entered.append(scope["path"])
+            if scope["path"] == f"{API}/tags":
+                await let_go.wait()
+            await _begin(send)
+            await send({"type": "http.response.body", "body": b"[]"})
+
+        gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
+        wires = [
+            Wire(meter, turns=turns),
+            Wire(meter, path=f"{API}/items", turns=turns),
+            Wire(meter, path=f"{API}/users", turns=turns),
+        ]
+        held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
+        await until(lambda: turns.statistics().tasks_waiting == 2)
+        gone = wires[1]
+        gone.pieces.clear()
+        gone.gone.set()
+        let_go.set()
+        await asyncio.gather(*held)
+        return wires
+
+    wires = asyncio.run(scene())
+    assert entered == [f"{API}/tags", f"{API}/users"]
+    assert [wire.status for wire in wires] == [200, None, 200]
+    assert turns.value == 1
+    assert counted(meter, ticking) == (2, 0, 1, 0)
+
+
+def test_a_request_whose_turn_came_after_a_wait_is_handed_its_body_whole(
+    ticking: Clock,
+) -> None:
+    """One turn at the database, which a read holds. A save with its whole body waits
+    for it. As its turn comes, the gateway looks whether its client has gone, and holds
+    the body it finds: the save is handed that body all the same (P-372)."""
+    meter = a_meter()
+    turns = anyio.Semaphore(1)
+    body: Message = {"type": "http.request", "body": b'{"name":"rack"}', "more_body": False}
+    heard: list[Message] = []
+
+    async def scene() -> Wire:
+        let_go = asyncio.Event()
+
+        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+            if scope["method"] == "GET":
+                await let_go.wait()
+            else:
+                heard.append(await receive())
+            await _begin(send)
+            await send({"type": "http.response.body", "body": b"{}"})
+
+        gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
+        length = len(body["body"])
+        save = Wire(meter, "POST", f"{API}/tags", length, pieces=(body,), turns=turns)
+        wires = [Wire(meter, turns=turns), save]
+        held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
+        await until(lambda: turns.statistics().tasks_waiting == 1)
+        let_go.set()
+        # A save that lost its body would wait for it: it is let go, so as not to wait
+        # for ever.
+        await until(lambda: held[1].done() or save.waiting)
+        save.gone.set()
+        await asyncio.gather(*held)
+        return save
+
+    save = asyncio.run(scene())
+    assert heard == [body]
+    assert save.status == 200
+    assert counted(meter, ticking) == (2, 0, 0, 0)
+
+
+def test_the_server_answers_in_as_many_threads_as_requests_have_turns(
+    config: Config, built: tuple[FastAPI, Config], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The threads that answer requests are set as the server starts, from the
+    connections the pool keeps, as the turns at the database are (P-368)."""
+    monkeypatch.setitem(POOL, "pool_size", 7)
+    app = application(config, built)
+    with TestClient(app) as client:
+        assert client.portal is not None, "the server has started"
+        threads = client.portal.call(
+            lambda: to_thread.current_default_thread_limiter().total_tokens
+        )
+    assert (threads, app.state.turns.value) == (7, 7)
+
+
 def test_the_health_word_of_a_monitor_needs_no_turn_and_no_thread(
     config: Config, built: tuple[FastAPI, Config]
 ) -> None:
@@ -1532,6 +1633,55 @@ def test_the_health_word_of_a_monitor_needs_no_turn_and_no_thread(
     wire = asyncio.run(scene())
     assert wire.status == 200
     assert wire.sent[-1]["body"] == b'{"status":"ok","detail":""}'
+
+
+# --- one connection at a time (P-373) -------------------------------------------------
+
+ONE_CODE = "one-connection-code"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", f"{API}/exports", {"entity": "tags"}),
+        ("POST", f"{API}/exports/all", {"format": "csv"}),
+        ("GET", f"{API}/exports/netops", None),
+        ("GET", f"{API}/exports/netops/left-out", None),
+    ],
+)
+def test_a_request_that_reads_through_a_session_of_its_own_holds_one_connection(
+    config: Config, built: tuple[FastAPI, Config], method: str, path: str, body: Any
+) -> None:
+    """An export, a bundle and what a bundle leaves out are read through a session of
+    their own. The route gives its connection back first, so the request holds one
+    connection of the pool at a time, as every request with a turn does."""
+    app = application(config, built)
+    with make_sessions(app.state.engine)() as session:
+        user, _ = accounts.create_user(session, audit.SYSTEM, username="ada", access_code=ONE_CODE)
+        accounts.grant_role(session, audit.SYSTEM, role="admin", user_hid=user.hid)
+        session.commit()
+    # Not entered, so that no background work runs beside the request and takes a
+    # connection of its own.
+    client = TestClient(app)
+    headers = sign_in(client, "ada", ONE_CODE)
+    held = {"now": 0, "most": 0}
+
+    def taken(*_: object) -> None:
+        held["now"] += 1
+        held["most"] = max(held["most"], held["now"])
+
+    def given_back(*_: object) -> None:
+        held["now"] -= 1
+
+    event.listen(app.state.engine, "checkout", taken)
+    event.listen(app.state.engine, "checkin", given_back)
+    try:
+        answer = client.request(method, path, json=body, headers=headers)
+    finally:
+        event.remove(app.state.engine, "checkout", taken)
+        event.remove(app.state.engine, "checkin", given_back)
+    assert answer.status_code == 200, answer.text
+    assert held == {"now": 0, "most": 1}
 
 
 # --- the settings of the ceiling -----------------------------------------------------

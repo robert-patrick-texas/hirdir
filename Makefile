@@ -1,4 +1,4 @@
-.PHONY: help version dev web check fmt test test-changed acceptance browser e2e deb package-test docs docs-watch facts release-body upgrade guard contract examples fixture time-filters time-import
+.PHONY: help version dev web check fmt test test-changed acceptance browser e2e deb package-test docs docs-watch facts release-body upgrade guard contract examples fixture time-filters time-import time-burst
 
 # The tests run several at once: as many as the host has cores and memory free. Before
 # they start, a busy host is waited for, ten minutes at the most. HIRDIR_TEST_WORKERS
@@ -59,6 +59,9 @@ time-filters:   ## time the item list's filters and the reports on fixture-data/
 
 time-import:    ## time a preview and an apply of 10,000 new items, on a copy of fixture-data/
 	uv run python scripts/time_import.py
+
+time-burst:     ## time bursts of 60 to 1,000 reads at once, on an empty inventory and on the examples
+	uv run python -m scripts.time_burst
 
 acceptance:     ## the scenarios of docs/build-plan.md against a server started from an empty database
 	$(PYTEST) tests/acceptance

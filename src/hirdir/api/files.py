@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.types import Receive, Scope, Send
 
@@ -58,16 +59,22 @@ STILL_PREVIEWING: dict[int | str, dict[str, Any]] = {
 class Written(StreamingResponse):
     """A file that is written as it is sent, a piece at a time, as an attachment.
 
-    What writes it holds a connection of the database, so it is closed as the answer
-    ends, at its last byte or with a reader that went away half-way, and not whenever
-    Python collects what is left of it.
+    What writes it holds a connection of the database, through a session of its own, so
+    it is closed as the answer ends, at its last byte or with a reader that went away
+    half-way, and not whenever Python collects what is left of it. The session of the
+    route is ended first, and its connection given back, so that a request holds one
+    connection at a time (P-373): what the route stored, the audit event of an export of
+    every table, is stored then.
 
     The first piece is written before the answer begins, so that what cannot be written
     is refused like any other request and not half-way through a file.
     """
 
-    def __init__(self, pieces: Generator[bytes], media_type: str, name: str) -> None:
+    def __init__(
+        self, route: Session, pieces: Generator[bytes], media_type: str, name: str
+    ) -> None:
         self._pieces = pieces
+        route.commit()
         first = next(pieces)
 
         def whole() -> Generator[bytes]:
@@ -344,6 +351,7 @@ def export(body: r.ExportRequest, _: Viewer, request: Request, db: Db) -> Stream
         include_drafts=body.include_drafts,
     )
     return Written(
+        db,
         exports.stream(request.app.state.sessions, wanted),
         exports.MEDIA_TYPES[wanted.format],
         exports.file_name(db, wanted),
@@ -374,7 +382,7 @@ def export_all(
     back, its stored values and its retired and drafts among them (P-286). The users are
     not in it. Audited: that the whole inventory was taken out, by whom and when."""
     wanted, name = exports.taken(db, context, body.format)
-    return Written(exports.stream_zip(request.app.state.sessions, wanted), ZIP, name)
+    return Written(db, exports.stream_zip(request.app.state.sessions, wanted), ZIP, name)
 
 
 # --- what is shared with other tools (P-346, P-352) -----------------------------------
@@ -406,6 +414,7 @@ def export_bundle(
     more is answered `503` with `Retry-After`. Not audited."""
     system = None if audience is None else bundle.audience(db, audience)
     return Written(
+        db,
         bundle.stream(request.app.state.sessions, None if system is None else system.hid),
         bundle.MEDIA_TYPE,
         bundle.file_name(db, system),
@@ -420,6 +429,8 @@ def left_out_of_the_bundle(
     site with no code, and for one system a record that is registered with it and is no
     device, such as a part, a member of a stack or a draft (P-352)."""
     system = None if audience is None else bundle.audience(db, audience)
+    # As for a file that is Written: the route's connection goes back first (P-373).
+    db.commit()
     found = bundle.left_out(request.app.state.sessions, None if system is None else system.hid)
     return r.LeftOutList(items=[r.LeftOut.model_validate(one) for one in found])
 
