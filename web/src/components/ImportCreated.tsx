@@ -24,6 +24,7 @@ import { withCount } from "../lib/selection";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
 import { useTickedRemoval } from "./Removal";
+import { UnderWay } from "./UnderWay";
 
 const PAGE = 100;
 
@@ -100,11 +101,7 @@ export function ImportCreated({ hid, entity, turn }: ImportCreatedProps) {
       <h2 id="import-created">What it made</h2>
       <Problem error={made.error} />
       {removal.shown}
-      {made.loading && !made.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {made.loading && !made.data && <UnderWay words="Loading…" />}
       {made.data && (
         <>
           {mayTick && (

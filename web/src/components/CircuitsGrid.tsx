@@ -12,6 +12,7 @@ import { circuitColumns } from "./grid/circuitColumns";
 import { broughtForward, type GridColumn } from "./grid/columns";
 import { DataGrid, type GridAction, type GridWithin } from "./grid/DataGrid";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 /** Read one page of circuits, with the fields the grid shows. */
 export function readCircuits(request: ListRequest, signal: AbortSignal) {
@@ -61,11 +62,7 @@ export function CircuitsGrid(props: CircuitsGridProps) {
   return (
     <>
       <Problem error={choices.error} />
-      {choices.loading && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {choices.loading && <UnderWay words="Loading…" />}
       {!choices.loading && (
         <DataGrid<Circuit>
           id={id}

@@ -9,6 +9,7 @@ import { Problem } from "../components/Problem";
 import { Bar, Counted, RankCell, RankHead, RankNote } from "../components/Ranked";
 import { ReportsNav } from "../components/ReportsNav";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import { type ItemView, ItemViewForm, paramsOfView, viewOfParams } from "../components/ViewForm";
 import { itemsPath, sentFilter } from "../lib/filter";
 import { plural } from "../lib/format";
@@ -250,11 +251,7 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
         Operators
       </h2>
       <Problem error={summary.error} />
-      {summary.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {summary.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <div className="scroll">
@@ -523,11 +520,7 @@ function GroupsBoard({ view, summary }: { view: ItemView; summary: Summary }) {
         Groups
       </h2>
       <Problem error={summary.error} />
-      {summary.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {summary.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <div className="scroll">
@@ -717,11 +710,7 @@ function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
         Sites
       </h2>
       <Problem error={summary.error} />
-      {summary.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {summary.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <div className="scroll">

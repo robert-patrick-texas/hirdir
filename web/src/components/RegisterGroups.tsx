@@ -24,6 +24,7 @@ import { AskFirst } from "./AskFirst";
 import { CheckGroupField } from "./Field";
 import { Problem } from "./Problem";
 import { useOpenedIntoView } from "./RecordForm";
+import { UnderWay } from "./UnderWay";
 
 interface RegisterGroupsProps {
   /** The groups ticked now, with what the list read of each: they may change meanwhile. */
@@ -53,11 +54,7 @@ export function RegisterGroups({ rows, onDone }: RegisterGroupsProps) {
   return (
     <section className="panel" data-testid="register-groups">
       <Problem error={systems.error} />
-      {!systems.error && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {!systems.error && <UnderWay words="Loading…" />}
       <p className="actions">
         <button type="button" onClick={onDone}>
           Close

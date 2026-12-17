@@ -28,6 +28,7 @@ import { Problem } from "./Problem";
 import { useOpenedIntoView } from "./RecordForm";
 import { ReplaceItem } from "./ReplaceItem";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 import { ValueLink } from "./ValueLink";
 
 type Item = Schemas["ItemOut"];
@@ -265,11 +266,7 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
     <section aria-labelledby="minor-items">
       <h2 id="minor-items">Minor items</h2>
       <Problem error={children.error} />
-      {children.loading && !children.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {children.loading && !children.data && <UnderWay words="Loading…" />}
       {children.data && rows.length === 0 && (
         <p className="muted">There is no minor item in {name}.</p>
       )}

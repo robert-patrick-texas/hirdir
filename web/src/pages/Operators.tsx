@@ -16,6 +16,7 @@ import { Notice, Problem } from "../components/Problem";
 import { EditForm } from "../components/RecordForm";
 import { RetirePerson } from "../components/RetirePerson";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { assignmentColumns, totalCount } from "../lib/assignments";
 import { formatTime, plural } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
@@ -533,11 +534,7 @@ function On({ operator }: { operator: Operator }) {
     <section aria-labelledby="on">
       <h2 id="on">What it is on</h2>
       <Problem error={on.error} />
-      {on.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {on.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <>
           <p data-testid="operator-on">
@@ -573,11 +570,7 @@ function OnTree({ operator }: { operator: Operator }) {
   return (
     <div data-testid="operator-tree">
       <Problem error={found.error} />
-      {found.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Drawing what it is on…
-        </p>
-      )}
+      {found.loading && !data && <UnderWay words="Drawing what it is on…" />}
       {data && (
         <>
           <BoxTree

@@ -10,6 +10,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { expectHeard, listen } from "./heard";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -151,6 +152,7 @@ test("P-206: each count of the summary opens the items it counts", async ({
   const headers = await session(request, account);
   const made = await counted(request, headers, "s");
   const seen = await watch(page.context());
+  await listen(page.context());
   await signIn(page, account);
 
   // The summary is held back, as on a busy server: no count leads anywhere until it has
@@ -166,6 +168,8 @@ test("P-206: each count of the summary opens the items it counts", async ({
   const byVendor = encodeURIComponent(`catalog.vendor:eq:${made.vendor}`);
   await page.goto(`./reports?filter=${byVendor}&by=model`);
   await expect(page.getByText("Counting…")).toBeVisible();
+  // P-375: its region was on the page, empty, before the words came, so they are heard.
+  await expectHeard(page, "Counting…");
   release();
   const row = page.getByTestId("summary-rows").locator(`tr[data-key="${made.model}"]`);
   await expect(row.locator('[data-measure="items"]')).toHaveText("4");

@@ -59,6 +59,7 @@ import {
 import { FormRow, type Openers, useOpeners } from "./RowForm";
 import { downloadReference, listReferences } from "./referenceFiles";
 import { Time } from "./Time";
+import { UnderWay } from "./UnderWay";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -251,11 +252,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
       <Problem error={listed.error ?? choices.error ?? types.error} />
       <Problem error={fetching.error} />
       <Notice text={done} />
-      {listed.loading && !listed.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {listed.loading && !listed.data && <UnderWay words="Loading…" />}
       {listed.data && (
         <>
           <section aria-label="Its own" data-testid="references-own" data-source="own">

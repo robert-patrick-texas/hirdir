@@ -16,6 +16,7 @@ import { FaultBoundary } from "./Fault";
 import { HealthMark } from "./HealthMark";
 import { NewVersionNotice, VersionWatch } from "./NewVersion";
 import { RenewalAlert } from "./RenewalAlert";
+import { UnderWay } from "./UnderWay";
 
 /**
  * 0.9.5: Find an item, in the menu bar of every page (P-187). What is typed opens the
@@ -222,13 +223,7 @@ export function Shell() {
             until the page moves, to another page or to the same one again (P-230). */}
         <FaultBoundary resetKey={key}>
           {/* A page whose code is still on its way. It says so only if that takes a while. */}
-          <Suspense
-            fallback={
-              <p role="status" className="muted loading-late">
-                Loading…
-              </p>
-            }
-          >
+          <Suspense fallback={<UnderWay words="Loading…" />}>
             <Outlet />
           </Suspense>
         </FaultBoundary>

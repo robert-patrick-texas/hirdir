@@ -13,6 +13,7 @@ import { useLoad } from "../lib/hooks";
 import { hostedListPath, hostedRows } from "../lib/hosting";
 import { CATALOG_KINDS, optionLabel } from "../lib/options";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 interface WhatRunsOnItProps {
   of: "item" | "group";
@@ -44,11 +45,7 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
         <span className="muted">, to tick and change together, as to give them another host</span>
       </p>
       <Problem error={hosted.error} />
-      {hosted.loading && !hosted.data && (
-        <p role="status" className="muted loading-late">
-          Reading what runs on it…
-        </p>
-      )}
+      {hosted.loading && !hosted.data && <UnderWay words="Reading what runs on it…" />}
       {hosted.data && (
         <>
           <p className="muted">

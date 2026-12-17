@@ -7,6 +7,7 @@ import { FindPlace } from "../components/FindPlace";
 import { NewPlace, PlaceDetail } from "../components/PlaceParts";
 import { Problem } from "../components/Problem";
 import { GeographyExport } from "../components/TableExports";
+import { UnderWay } from "../components/UnderWay";
 import { ItemViewForm, paramsOfView, viewOfParams } from "../components/ViewForm";
 import { itemsAndCondition } from "../lib/filter";
 import { useLoad, useReloadOn, useTitle } from "../lib/hooks";
@@ -200,11 +201,7 @@ function PlaceTree({ view, turn, search, chosen, opened, onOpen }: PlaceTreeProp
       {/* A filter the server refused is named in the refusal, as its field. */}
       <Problem error={tree.error} />
       <Problem error={choices.error} />
-      {tree.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {tree.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <div className="scroll">
           <table data-testid="geography-tree" className="tree">

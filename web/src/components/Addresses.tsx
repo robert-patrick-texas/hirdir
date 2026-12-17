@@ -28,6 +28,7 @@ import { CheckField, SelectField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
 import { EditForm } from "./RecordForm";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 
 /** The item or the device group whose addresses these are. */
 export type AddressHolder = { item_hid: string } | { group_hid: string };
@@ -139,11 +140,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       <Problem error={addresses.error} />
       <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
       <Notice text={done} />
-      {addresses.loading && !addresses.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {addresses.loading && !addresses.data && <UnderWay words="Loading…" />}
       {addresses.data && rows.length === 0 && (
         <p className="muted">There is no address on {whose}.</p>
       )}

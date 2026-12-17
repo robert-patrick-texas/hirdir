@@ -9,6 +9,7 @@ import { api } from "../api";
 import { useLoad } from "../lib/hooks";
 import { Problem } from "./Problem";
 import { ResolutionWalks } from "./ResolutionWalks";
+import { UnderWay } from "./UnderWay";
 
 interface WhyEachValueProps {
   /** Whose walks: an item's or a device group's. */
@@ -57,11 +58,7 @@ function Walks({ of, hid, version, level }: Omit<WhyEachValueProps, "children">)
   return (
     <div>
       <Problem error={found.error} />
-      {found.loading && !found.data && (
-        <p role="status" className="muted loading-late">
-          Working out each walk…
-        </p>
-      )}
+      {found.loading && !found.data && <UnderWay words="Working out each walk…" />}
       {found.data && <ResolutionWalks resolution={found.data} {...(level ? { level } : {})} />}
     </div>
   );

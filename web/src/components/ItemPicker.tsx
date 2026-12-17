@@ -13,6 +13,7 @@ import {
   pickLabel,
 } from "../lib/pick";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 type Item = Schemas["ItemOut"];
 
@@ -126,7 +127,7 @@ export function ItemPicker({
           </p>
         )}
         {filter !== null && found.loading && !found.data && (
-          <p className="muted loading-late">Searching…</p>
+          <UnderWay words="Searching…" live={false} />
         )}
       </div>
       {items.length > 0 && (

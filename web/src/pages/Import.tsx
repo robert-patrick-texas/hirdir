@@ -16,10 +16,11 @@ import {
   Unmatched,
 } from "../components/Preview";
 import { Problem } from "../components/Problem";
-import { UnderWay, useShownRefusal } from "../components/RecordForm";
+import { useShownRefusal } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
 import { TableExports } from "../components/TableExports";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { countText, plural } from "../lib/format";
 import { hearAskAgain, noteRead, toApiError, useTitle } from "../lib/hooks";
 import { completeHint, notReportedList, notReportedText } from "../lib/hostFollows";
@@ -341,7 +342,7 @@ function Upload({ busy, error, onPreview, onChosen }: UploadProps) {
           <button type="submit" className="primary" disabled={busy || !file}>
             Preview
           </button>
-          {busy && <UnderWay words="Reading the file…" />}
+          {busy && <UnderWay words="Reading the file…" inline />}
         </p>
         <p className="hint">
           A preview changes nothing. It shows what every row would do, and is applied from there.
@@ -418,11 +419,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowed, again }: OneJ
         error={followed.follows ? followed.error : null}
         shown={job !== undefined}
       />
-      {followed.loading && !job && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {followed.loading && !job && <UnderWay words="Loading…" />}
       {job && (
         <>
           <dl className="facts">
@@ -648,11 +645,7 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
       <GoesOnTrying what="list" error={speaks.trying} shown={jobs.data !== undefined} />
       {/* 0.9.25: while its first reading is out, and not for as long as the server is away
           (P-377). */}
-      {loading && !error && !jobs.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {loading && !error && !jobs.data && <UnderWay words="Loading…" />}
       {jobs.data && (
         <>
           <div className="scroll">

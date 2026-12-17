@@ -20,6 +20,7 @@ import { CreateForm, EditForm } from "../components/RecordForm";
 import { FormRow, useOpeners } from "../components/RowForm";
 import { SortTh } from "../components/SortTh";
 import { CountriesExport } from "../components/TableExports";
+import { UnderWay } from "../components/UnderWay";
 import {
   type Country,
   countryName,
@@ -634,11 +635,7 @@ export function UnlistedAddresses({ turn, ready }: { turn: number; ready: boolea
         holds once it is added there leaves this list too.
       </p>
       <Problem error={unlisted.error} />
-      {unlisted.loading && !page && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {unlisted.loading && !page && <UnderWay words="Loading…" />}
       {page && page.total === 0 && (
         <p className="muted" data-testid="unlisted-none">
           Every address holds a country and a state of the lists.

@@ -78,6 +78,7 @@ import { CreateForm, EditForm } from "./RecordForm";
 import { References } from "./References";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
+import { UnderWay } from "./UnderWay";
 // 0.8.0: the support weight of a place (P-139, P-155).
 import { PlaceWeightFacts } from "./Weight";
 
@@ -337,11 +338,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
         <Problem error={place.error} />
         <Problem error={listsError} />
         <Notice text={done} />
-        {place.loading && !record && (
-          <p role="status" className="muted loading-late">
-            Loading…
-          </p>
-        )}
+        {place.loading && !record && <UnderWay words="Loading…" />}
         {record && (
           <>
             <p className="place-path" data-testid="place-path">
@@ -694,11 +691,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
       </p>
       <Problem error={assignments.error} />
       <Problem error={removing.error} />
-      {assignments.loading && !assignments.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {assignments.loading && !assignments.data && <UnderWay words="Loading…" />}
       {assignments.data && !any && <p className="muted">No contact is assigned here.</p>}
       {any && (
         <div className="scroll">

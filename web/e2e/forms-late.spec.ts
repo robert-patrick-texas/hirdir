@@ -36,7 +36,7 @@
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { choosePerson, makeAgent } from "./agentSteps";
 import { answer } from "./answers";
-import { heardOn, listen } from "./heard";
+import { expectHeard, heardOn, listen } from "./heard";
 import { hold, late, open, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, makePerson, putAway, read } from "./retiredSteps";
@@ -123,13 +123,7 @@ test("Saving… is heard: its region is on the page, empty, before the words com
   letGo();
   await expect(page.getByText("The item was saved.")).toBeVisible();
   await expect(details.getByText("Saving…")).toHaveCount(0);
-  const { heard } = await heardOn(page);
-  const saying = heard.filter((one) => one.text === "Saving…");
-  expect(saying, "Saving… was on the page").not.toEqual([]);
-  expect(
-    saying.filter((one) => one.came),
-    "Saving… came onto the page with its words, which nobody hears",
-  ).toEqual([]);
+  await expectHeard(page, "Saving…");
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });
@@ -355,13 +349,7 @@ test("Saving… of the settings tried is heard too, and so is what became of the
   letGo();
   await expect(panel.getByTestId("try-refused")).toContainText("default_site_weight");
   await expect(panel.getByText("Saving…", { exact: true })).toHaveCount(0);
-  const { heard } = await heardOn(page);
-  const saying = heard.filter((one) => one.text === "Saving…");
-  expect(saying, "Saving… was on the page").not.toEqual([]);
-  expect(
-    saying.filter((one) => one.came),
-    "Saving… came onto the page with its words, which nobody hears",
-  ).toEqual([]);
+  await expectHeard(page, "Saving…");
 
   // What became of the save is heard too, refused or saved. The second answer is made up
   // as well, and nothing is stored.

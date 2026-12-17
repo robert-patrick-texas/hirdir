@@ -14,6 +14,7 @@ import { CheckField } from "./Field";
 import { ItemsGrid } from "./ItemsGrid";
 import { PortfolioCounts } from "./PortfolioTables";
 import { Problem } from "./Problem";
+import { UnderWay } from "./UnderWay";
 
 /** The portfolio of one vendor, for the view the two switches choose. */
 export function VendorPortfolio({ vendor }: { vendor: { hid: string; name: string } }) {
@@ -68,11 +69,7 @@ export function VendorPortfolio({ vendor }: { vendor: { hid: string; name: strin
         />
       </div>
       <Problem error={portfolio.error} />
-      {portfolio.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {portfolio.loading && !data && <UnderWay words="Counting…" />}
       {data && (
         <PortfolioCounts portfolio={data} money={money} choices={choices.data}>
           {/* 0.9.6: the items come before the agreements and the contracts (P-211). */}

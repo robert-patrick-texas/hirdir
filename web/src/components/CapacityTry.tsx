@@ -33,8 +33,8 @@ import { useSorting } from "../lib/useSorting";
 import { TriedBeside } from "./CapacityParts";
 import { CheckField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
-import { UnderWay } from "./RecordForm";
 import { SortTh } from "./SortTh";
+import { UnderWay } from "./UnderWay";
 
 type Setting = Schemas["SettingOut"];
 
@@ -93,11 +93,7 @@ export function CapacityTry({ settings, maySave, onSaved }: CapacityTryProps) {
       </p>
       <Problem error={lines.error} />
       <SavedList saved={saved} />
-      {lines.loading && !lines.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {lines.loading && !lines.data && <UnderWay words="Loading…" />}
       {lines.data && (
         <TryForm
           key={JSON.stringify(inForce)}
@@ -278,11 +274,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
           </button>
         </p>
       </form>
-      {trying.busy && (
-        <p role="status" className="muted loading-late">
-          Working it out…
-        </p>
-      )}
+      {trying.busy && <UnderWay words="Working it out…" />}
       {answer && (
         <section aria-labelledby="capacity-tried" data-testid="try-answer">
           <h3 id="capacity-tried">The balance tried</h3>
@@ -332,11 +324,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
               </p>
             )}
             {/* 0.9.24: heard, as the Saving… of a record's form is (P-366). */}
-            {saving && (
-              <p>
-                <UnderWay words="Saving…" />
-              </p>
-            )}
+            {saving && <UnderWay words="Saving…" />}
           </section>
         </section>
       )}

@@ -7,6 +7,7 @@ import { CheckField, SelectField, TextField } from "../components/Field";
 import { Problem } from "../components/Problem";
 import { ReportsNav } from "../components/ReportsNav";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import {
   CIRCUIT_COSTS_BY,
   type CircuitCostRow,
@@ -75,11 +76,7 @@ export function CircuitCostsReport() {
         onShow={(next) => setParams(circuitCostsParams(next))}
       />
       <Problem error={report.error} shown={["filter", "fiscal_year"]} />
-      {report.loading && !data && (
-        <p role="status" className="muted loading-late">
-          Counting…
-        </p>
-      )}
+      {report.loading && !data && <UnderWay words="Counting…" />}
       {data && <CostsTables report={data} />}
     </>
   );

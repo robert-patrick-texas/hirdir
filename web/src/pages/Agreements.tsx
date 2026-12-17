@@ -24,6 +24,7 @@ import { Retire } from "../components/Retire";
 import { SortTh } from "../components/SortTh";
 import { AgreementTerms } from "../components/Terms";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   type Agreement,
   agreementPath,
@@ -646,11 +647,7 @@ function AgreementContracts({
         notes are always its own.
       </p>
       <Problem error={found.error} />
-      {found.loading && !found.data && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {found.loading && !found.data && <UnderWay words="Loading…" />}
       {found.data && rows.length === 0 && (
         <p className="muted">No contract is grouped into it yet.</p>
       )}
@@ -867,9 +864,7 @@ function AgreementRenew(props: AgreementRenewProps) {
           </p>
         </div>
       ) : contracts === undefined ? (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
+        <UnderWay words="Loading…" />
       ) : drafts.length === 0 ? (
         <p className="muted" data-testid="renew-members-none">
           No contract shares its period: every contract in it has an end of its own, or is retired.

@@ -15,6 +15,7 @@ import { RetirePerson } from "../components/RetirePerson";
 import { SameName } from "../components/SameName";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   type NamedRecords,
   namedLevel,
@@ -470,11 +471,7 @@ function Assigned({ contact }: { contact: Contact }) {
     <section aria-labelledby="assigned">
       <h2 id="assigned">Where it is named</h2>
       <Problem error={uses.error ?? choices.error} />
-      {!data && !uses.error && (
-        <p role="status" className="muted loading-late">
-          Loading…
-        </p>
-      )}
+      {!data && !uses.error && <UnderWay words="Loading…" />}
       {data && data.total === 0 && <p className="muted">This contact is assigned nowhere.</p>}
       {data &&
         USES_KINDS.map(({ kind, heading }) =>
