@@ -16,8 +16,8 @@ SCRIPT = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
 
 
 def function(name: str) -> str:
-    """Return the text of one function of the package test."""
-    found = re.search(rf"^{name}\(\) {{\n.*?^}}\n", SCRIPT, re.MULTILINE | re.DOTALL)
+    """Return the text of one function of the package test, of one line or of several."""
+    found = re.search(rf"^{name}\(\) {{( .*? }}|\n.*?^}})\n", SCRIPT, re.MULTILINE | re.DOTALL)
     assert found is not None, name
     return found.group(0)
 
@@ -78,6 +78,45 @@ def test_the_browser_listens_on_a_port_that_is_claimed(tmp_path: Path) -> None:
     # Below the ports that the system gives out by itself, as make acceptance draws one.
     assert 20000 <= port < 32768
     assert (tmp_path / "docker.said").read_text() == "the port is claimed\n"
+
+
+# docker exec: fails where the token is among its arguments; else prints what the file of
+# its --env-file holds, that file's mode, the command it is to run, and what it was given
+# on its input when it was given --interactive.
+EXEC = """#!/usr/bin/env python3
+import os, sys
+if any("pkg-token-0001" in arg for arg in sys.argv):
+    sys.exit("the token is on the command line of docker exec")
+env_file = sys.argv[sys.argv.index("--env-file") + 1]
+given = sys.stdin.read().strip() if "--interactive" in sys.argv else "-"
+said = open(env_file).read().strip(), oct(os.stat(env_file).st_mode & 0o777)
+print(*said, *sys.argv[sys.argv.index("pkg-container") + 1:], given)
+"""
+
+
+def test_a_client_command_in_the_container_has_its_token_from_a_file(tmp_path: Path) -> None:
+    """Never from the command line of docker exec, which every user of the host sees in
+    ps (P-371)."""
+    said = run(
+        tmp_path,
+        f"work=$PWD container=pkg-container token=pkg-token-0001\n"
+        f"{function('inside')}{function('with_token')}{function('cli')}"
+        "cli items list\n"
+        "printf 'pkg-code-0001\\n' | with_token --interactive hirdir profile access-code\n",
+        {"docker": EXEC},
+    )
+    assert said.splitlines() == [
+        "HIRDIR_TOKEN=pkg-token-0001 0o600 "
+        "env HIRDIR_URL=http://127.0.0.1:8715 hirdir items list -",
+        "HIRDIR_TOKEN=pkg-token-0001 0o600 hirdir profile access-code pkg-code-0001",
+    ]
+    # Every command of the package test that is given a token is given it so: the one
+    # HIRDIR_TOKEN on a command line is one that is no token, to be refused.
+    scripts = [SCRIPT] + [
+        path.read_text(encoding="utf-8") for path in (PACKAGING / "package-test.d").glob("*.sh")
+    ]
+    given = {found for text in scripts for found in re.findall(r"HIRDIR_TOKEN=\S+", text)}
+    assert given == {"HIRDIR_TOKEN=%s\\n'", "HIRDIR_TOKEN=not-a-token"}
 
 
 # Every read, of the API or of the command line, is of the day on the clock, and the
