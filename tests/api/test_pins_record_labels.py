@@ -1,0 +1,349 @@
+"""How a record is named for people, in each place a person reads it (P-373 (5)).
+
+Pins today's answer for 0.9.25 (P-370), so that the lane that gives each kind of record
+one label sees at once if a name moves. An item is called by the first it has of its
+name, its host name, its serial number and its asset tag; a device group by its name.
+The places are: what an import made (`io/made.py`), also once it is deleted; the first
+records a `complete` file would mark not reported, and the note on a row whose
+identifier is a record's of the other kind (`systems.holder_name`, `said_of`); the
+reason of a row left out as stale (`Entity.found_now`); a request that retires several
+(`removal.Kind.label`); where a value in force comes from (`shapes._label_of`); and the
+refusal of a retired host (`hosting.shown_name`), for items only. The other kinds of
+record are pinned in what an import made and in a stale reason.
+"""
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.api.inventory import Maker
+from tests.api.test_files import Files
+
+SYSTEM = "Example Monitor"
+# The items, each by the fields it has, and the name it is called by.
+ITEMS = (
+    (
+        {
+            "name": "Core A",
+            "hostname": "site2-core-a",
+            "serial_number": "SN-L1",
+            "asset_tag": "AT-L1",
+        },
+        "Core A",
+    ),
+    ({"hostname": "site2-sw-02", "serial_number": "SN-L2", "asset_tag": "AT-L2"}, "site2-sw-02"),
+    ({"serial_number": "SN-L3", "asset_tag": "AT-L3"}, "SN-L3"),
+    ({"asset_tag": "AT-L4"}, "AT-L4"),
+)
+CALLED = [called for _, called in ITEMS]
+# The places, and what each says of every item of ITEMS, then of a device group.
+LABELS = {
+    "made": [*CALLED, "site2-core"],
+    "made, deleted since": [*CALLED, "site2-core"],
+    # By name, as the list is.
+    "not reported": ["AT-L4", "Core A", "site2-sw-02", "SN-L3", "site2-core"],
+    "note of the other kind": [*CALLED, "site2-core"],
+    "stale": [*CALLED, "site2-core"],
+    "retired together": [*CALLED, "site2-core"],
+    "value in force from": [*CALLED, "site2-core"],
+}
+
+
+@pytest.fixture
+def files(client: TestClient, inventory: dict[str, str]) -> Files:
+    return Files(client, inventory)
+
+
+@pytest.fixture
+def entry(make: Maker) -> dict[str, Any]:
+    return make.entry(make.vendor("Example Networks"), "SW-48")
+
+
+def _items(make: Maker, entry: dict[str, Any]) -> list[dict[str, Any]]:
+    return [make.item(catalog_entry_hid=entry["hid"], **fields) for fields, _ in ITEMS]
+
+
+def _system(make: Maker) -> dict[str, Any]:
+    return make.post(
+        "/external-systems", {"name": SYSTEM, "kind": "monitoring", "integration": "registered"}
+    )
+
+
+def _register(make: Maker, system: dict[str, Any], record: dict[str, Any], key: str) -> None:
+    holder = "group_hid" if "member_count" in record else "item_hid"
+    make.post(
+        "/registrations",
+        {"system_hid": system["hid"], holder: record["hid"], "external_id": f"ext-{key}"},
+    )
+
+
+def _csv(header: str, rows: list[str]) -> str:
+    return "\n".join([header, *rows]) + "\n"
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_an_import_names_what_it_made_by_its_label_and_once_deleted_as_it_was(
+    files: Files, make: Maker, entry: dict[str, Any], admin: dict[str, str], client: TestClient
+) -> None:
+    columns = ("name", "hostname", "serial_number", "asset_tag")
+    text = _csv(
+        "vendor,pid," + ",".join(columns),
+        [
+            "Example Networks,SW-48," + ",".join(fields.get(name, "") for name in columns)
+            for fields, _ in ITEMS
+        ],
+    )
+    item_job = files.load("items", text, mode="create")
+    group_job = files.load("device_groups", "name,type\nsite2-core,stack\n", mode="create")
+
+    def labels() -> list[str]:
+        return [
+            one["label"]
+            for job in (item_job, group_job)
+            for one in make.get(f"/imports/{job['hid']}/created")["items"]
+        ]
+
+    assert labels() == LABELS["made"]
+    made = {
+        path: [one["record_hid"] for one in make.get(f"/imports/{job['hid']}/created")["items"]]
+        for path, job in (("items", item_job), ("device-groups", group_job))
+    }
+    for path, hids in made.items():
+        response = client.post(
+            f"/api/v1/{path}/delete", json={"hids": hids, "reason": "a mistake"}, headers=admin
+        )
+        assert response.status_code == 200, response.text
+    assert labels() == LABELS["made, deleted since"]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_complete_file_names_what_it_would_mark_not_reported_by_its_label(
+    files: Files, make: Maker, entry: dict[str, Any]
+) -> None:
+    system = _system(make)
+    items = _items(make, entry)
+    group = make.group("site2-core", "stack")
+    for number, record in enumerate([*items, group]):
+        _register(make, system, record, str(number))
+    # A row that finds a record, so that the file marks the rest.
+    anchor = make.item(catalog_entry_hid=entry["hid"], hostname="aaa-anchor")
+    _register(make, system, anchor, "anchor")
+    other = make.group("aaa-anchor", "stack")
+    _register(make, system, other, "anchor-group")
+    found = []
+    for entity, key in (("items", "ext-anchor"), ("device_groups", "ext-anchor-group")):
+        preview = files.preview(
+            entity, f"external_id\n{key}\n", mode="update", system=SYSTEM, complete="true"
+        )
+        found += [one["label"] for one in preview["job"]["not_reported_first"]]
+    assert found == LABELS["not reported"]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_note_names_a_record_of_the_other_kind_by_its_label(
+    files: Files, make: Maker, entry: dict[str, Any]
+) -> None:
+    system = _system(make)
+    items = _items(make, entry)
+    group = make.group("site2-core", "stack")
+    for number, record in enumerate([*items, group]):
+        _register(make, system, record, str(number))
+    notes = []
+    for entity, numbers in (("device_groups", range(len(items))), ("items", [len(items)])):
+        preview = files.preview(
+            entity,
+            _csv("external_id", [f"ext-{number}" for number in numbers]),
+            mode="update",
+            system=SYSTEM,
+        )
+        notes += [row["notes"] for row in preview["rows"]]
+    said = "is registered with the system under this: what the system reports of it goes in"
+    assert notes == [
+        [f"the item {called} {said} a file of items"]
+        for called in LABELS["note of the other kind"][:-1]
+    ] + [
+        [f"the device group {LABELS['note of the other kind'][-1]} {said} a file of device groups"]
+    ]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_stale_row_names_the_record_its_key_finds_now_by_its_label(
+    files: Files, make: Maker, entry: dict[str, Any]
+) -> None:
+    # Each row is keyed as its item will be: by its serial number, or else its asset tag.
+    keys = [
+        f"Example Networks SW-48 {fields['serial_number']}"
+        if "serial_number" in fields
+        else fields["asset_tag"]
+        for fields, _ in ITEMS
+    ]
+    text = _csv(
+        "vendor,pid,serial_number,asset_tag",
+        [
+            f"Example Networks,SW-48,{fields['serial_number']},"
+            if "serial_number" in fields
+            else f",,,{fields['asset_tag']}"
+            for fields, _ in ITEMS
+        ],
+    )
+    previews = [
+        files.preview("items", text, mode="create"),
+        files.preview("device_groups", "name,type\nsite2-core,stack\n", mode="create"),
+    ]
+    _items(make, entry)
+    make.group("site2-core", "stack")
+    reasons = []
+    for preview in previews:
+        job = files.apply(preview)
+        rows = make.get(f"/imports/{job['hid']}/rows")["items"]
+        reasons += [[one["message"] for one in row["applied_reasons"]] for row in rows]
+    assert reasons == [
+        [f"{key} is the item {called} now: preview it again"]
+        for key, called in zip(keys, LABELS["stale"], strict=False)
+    ] + [[f"site2-core is the device group {LABELS['stale'][-1]} now: preview it again"]]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_request_that_retires_several_names_each_by_its_label(
+    make: Maker, entry: dict[str, Any]
+) -> None:
+    items = _items(make, entry)
+    group = make.group("site2-core", "stack")
+    labels = []
+    for path, hids in (
+        ("/items", [one["hid"] for one in items]),
+        ("/device-groups", [group["hid"]]),
+    ):
+        done = make.post(f"{path}/retire", {"hids": hids, "dry_run": True}, 200)
+        labels += [one["label"] for one in done["retired"]]
+    assert labels == LABELS["retired together"]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_value_in_force_names_the_record_it_comes_from_by_its_label(
+    make: Maker, entry: dict[str, Any]
+) -> None:
+    owner = make.owner("Network Engineering")
+    labels = []
+    for fields, _ in ITEMS:
+        above = make.item(catalog_entry_hid=entry["hid"], owner_hid=owner["hid"], **fields)
+        below = make.item(name=f"PS of {above['hid']}", parent_item_hid=above["hid"])
+        labels.append(below["effective"]["owner_hid"]["source_label"])
+    operator = make.post("/operators", {"label": "OP2"})
+    member = make.item(catalog_entry_hid=entry["hid"], serial_number="SN-M1")
+    group = make.stack("site2-core", [member], operator_hid=operator["hid"])
+    found = make.get(f"/items/{member['hid']}")["effective"]["operator_hid"]
+    labels.append(found["source_label"] if found["source_hid"] == group["hid"] else found)
+    assert labels == LABELS["value in force from"]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_an_item_that_names_a_retired_host_names_the_host_by_its_label(
+    make: Maker, entry: dict[str, Any]
+) -> None:
+    # `hosting.shown_name` names the host: a copy of `items.shown_name`.
+    model = make.entry(make.vendor("Sample Co"), "VM-1", kind="virtual_machine")
+    said = []
+    for number, host in enumerate(_items(make, entry)):
+        again = make.get(f"/items/{host['hid']}")
+        make.post(f"/items/{host['hid']}/retire", {"row_version": again["row_version"]}, 200)
+        response = make.client.post(
+            "/api/v1/items",
+            json={
+                "catalog_entry_hid": model["hid"],
+                "name": f"vm-{number}",
+                "host_item_hid": host["hid"],
+            },
+            headers=make.headers,
+        )
+        assert response.status_code == 422, response.text
+        said += [(one["field"], one["message"]) for one in response.json()["errors"]]
+    assert said == [
+        ("host_item_hid", "Core A is retired"),
+        ("host_item_hid", "site2-sw-02 is retired"),
+        ("host_item_hid", "SN-L3 is retired"),
+        ("host_item_hid", "AT-L4 is retired"),
+    ]
+
+
+# A file of each other kind of record; what an import that made its record names it by:
+# a place by its path, a model by its vendor and PID, the rest by the first they have of a
+# name, a label, a number, a reference, a title or an address; and why a row of the file
+# that was previewed before the record was made is left out as stale. That reason names
+# the record by its row's key, then by what it is known by. A model's reason says what
+# stands in its way, in the words of `catalog.spelling_taken` (test_pins_catalog.py).
+# Fault, pinned as it is: a site and a location are named by their path in what an import
+# made, and by their name alone in a stale reason (P-373 (5)).
+OTHER_KINDS = (
+    (
+        "regions",
+        "name\nAmericas\n",
+        "Americas",
+        "Americas is the region Americas now: preview it again",
+    ),
+    (
+        "sites",
+        "name,region\nSite-2,Americas\n",
+        "Americas > Site-2",
+        "Americas > Site-2 is the site Site-2 now: preview it again",
+    ),
+    (
+        "locations",
+        "name,site,kind\nRoom 1,Americas > Site-2,room\n",
+        "Americas > Site-2 > Room 1",
+        "Americas > Site-2 > Room 1 is the location Room 1 now: preview it again",
+    ),
+    (
+        "vendors",
+        "name\nSample Co\n",
+        "Sample Co",
+        "Sample Co is the vendor Sample Co now: preview it again",
+    ),
+    (
+        "catalog_entries",
+        "vendor,pid\nSample Co,SC-1\n",
+        "Sample Co SC-1",
+        "this vendor already has the PID SC-1: preview it again",
+    ),
+    (
+        "owners",
+        "label\nNetwork Engineering\n",
+        "Network Engineering",
+        "Network Engineering is the owner Network Engineering now: preview it again",
+    ),
+    (
+        "contacts",
+        "name,email\nKim Lee,kim.lee@example.net\n",
+        "Kim Lee",
+        "kim.lee@example.net is the contact Kim Lee now: preview it again",
+    ),
+    ("tags", "label\nlab\n", "lab", "lab is the tag lab now: preview it again"),
+)
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_an_import_names_what_it_made_of_each_other_kind(files: Files, make: Maker) -> None:
+    labels = []
+    for entity, text, _, _ in OTHER_KINDS:
+        job = files.load(entity, text, mode="create")
+        labels += [one["label"] for one in make.get(f"/imports/{job['hid']}/created")["items"]]
+    assert labels == [label for _, _, label, _ in OTHER_KINDS]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_stale_row_names_the_record_its_key_finds_now_of_each_other_kind(
+    files: Files, make: Maker
+) -> None:
+    reasons = []
+    for entity, text, _, _ in OTHER_KINDS:
+        # Each file leans on the records the files before it made: a site on its region.
+        preview = files.preview(entity, text, mode="create")
+        files.load(entity, text, mode="create")
+        job = files.apply(preview)
+        rows = make.get(f"/imports/{job['hid']}/rows")["items"]
+        reasons += [
+            (row["applied_outcome"], [one["message"] for one in row["applied_reasons"]])
+            for row in rows
+        ]
+    assert reasons == [("stale", [said]) for *_, said in OTHER_KINDS]
