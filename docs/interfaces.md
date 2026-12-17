@@ -5580,7 +5580,12 @@ page, where About gave up after fifteen seconds before. The page then says that 
 could not be reached, as every page does (P-374). It says that it goes on trying, and does
 not ask the reader to try again, since it does so by itself: "The server's measures could
 not be read at 04:07:18 EST. The server could not be reached. This page goes on trying.
-These are the numbers of 04:06:43 EST." Under the heading the page says when its numbers
+These are the numbers of 04:06:43 EST." 0.9.26: after a proxy's `429`, or a busy answer, it
+says once when it tries again, as long after the failure as the answer names and no sooner
+than five seconds: "The server's measures could not be read at 04:07:18 EST. This page
+tries again in 30 seconds. These are the numbers of 04:06:43 EST." A busy answer keeps
+"The server is busy and did not answer this." before it. It said "Try again in 30
+seconds." and then "This page goes on trying." before (P-381 (3)). Under the heading the page says when its numbers
 were read, by the server's clock in the application's time zone, and where the last request
 failed, that it did, when, and that the numbers are those of the earlier time; they stay on
 show. Nothing else on the

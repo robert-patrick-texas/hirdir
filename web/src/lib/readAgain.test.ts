@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, type BusyServer } from "../api/client";
-import { listFailure, tryingText } from "./readAgain";
+import { againText, listFailure, tryingText } from "./readAgain";
 
 const unreached = () =>
   new ApiError({
@@ -43,6 +43,29 @@ describe("why a reading failed, where the page goes on trying (P-360)", () => {
     expect(tryingText("list", new ApiError({ status: 429, title: "Too Many Requests" }))).toBe(
       "The list could not be read. This page tries again shortly.",
     );
+  });
+});
+
+describe("0.9.26: why About's measures were not read, and when it tries again (P-381 (3))", () => {
+  it("says of a proxy's 429 when the page tries again, and not to try again", () => {
+    const error = new ApiError({ status: 429, title: "Too Many Requests", retryAfter: 37 });
+    expect(againText(error, 37)).toBe("This page tries again in 37 seconds.");
+  });
+
+  it("keeps of a busy server's words that it is busy, and says when the page tries again", () => {
+    const busy: BusyServer = { health: "busy", because: [], refusing: "reads", retry_after: 5 };
+    const error = new ApiError({ status: 503, title: "Busy", retryAfter: 5, busy });
+    expect(againText(error, 5)).toBe(
+      "The server is busy and did not answer this. This page tries again in 5 seconds.",
+    );
+  });
+
+  it("says why any other reading failed, and that the page goes on trying", () => {
+    expect(againText(unreached(), 5)).toBe(
+      "The server could not be reached. This page goes on trying.",
+    );
+    const error = new ApiError({ status: 502, title: "The server answered 502" });
+    expect(againText(error, 5)).toBe("The server answered 502. This page goes on trying.");
   });
 });
 
