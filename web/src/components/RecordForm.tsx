@@ -284,7 +284,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   );
 }
 
-
 // How long after a press of a button a form that opens is taken to be opened by it, in
 // milliseconds: a form may wait for the lists it offers, which a busy server sends late.
 const OPENED_WAIT = 10_000;
