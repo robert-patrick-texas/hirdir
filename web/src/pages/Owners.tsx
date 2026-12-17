@@ -287,7 +287,7 @@ export function OwnerDetail() {
           )}
           {mayEdit && (
             <OwnerStatus
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
               owner={record}
               onChanged={changed}
               onReload={owner.reload}
@@ -306,7 +306,7 @@ interface OwnerStatusProps {
 }
 
 function OwnerStatus({ owner, onChanged, onReload }: OwnerStatusProps) {
-  const action = useAction();
+  const action = useAction(owner.row_version, owner.hid);
 
   async function retire() {
     const result = await action.run(() =>

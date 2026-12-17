@@ -42,7 +42,7 @@ export function MakeStack({ item, onCancel }: MakeStackProps) {
   const [pending, setPending] = useState<PendingMember[]>([]);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<ReadonlyArray<{ item_hid: string }>>([]);
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const rowFields = sent.flatMap((_, index) =>
     ["item_hid", ...MEMBER_FIELDS].map((field) => `members.${index}.${field}`),
   );

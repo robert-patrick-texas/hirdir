@@ -5479,10 +5479,15 @@ newer record. Reload drops a value that the form holds of the record, as a form 
 does. What is chosen to be done, a state to move to or a person to hand a label to, stays
 through Reload, as on a user's page since 0.9.24. A save refused as stale after a save of
 the same record whose answer was lost says so in every form of that record, not only in
-the form whose answer was lost (P-377 (5)). A form of details counts a field as changed
-only where it would send another value: text with spaces around it, or a set in another
-order, is no change (P-374 (2)). No in a yes or no field is a value, and a new record
-sends it (P-373 (7)).
+the form whose answer was lost (P-377 (5)). Since round 4 of 0.9.25 the same holds for every
+other form of a record's page: on an item's page the hardware seen, a host made from what it
+is installed in or from its serial number, Make it a stack and the replacement; what is seen
+of a stack or a cluster; what is in force on a place, and Make active; and the retirement of
+every kind of record. Reload takes away the refusal it is pressed under, in every form, also
+a stale refusal that came after the page had read the newer record, when Reload reads the
+same version again. A form of details counts a field as changed only where it would send
+another value: text with spaces around it, or a set in another order, is no change
+(P-374 (2)). No in a yes or no field is a value, and a new record sends it (P-373 (7)).
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

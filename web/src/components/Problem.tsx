@@ -51,7 +51,11 @@ interface ProblemProps {
 export function Problem(props: ProblemProps) {
   const { error, shown = [], onReload, labels = {}, dependsLead = runOnItLead } = props;
   const { existingLead: lead } = props;
-  const visible = error && !error.aborted ? error : null;
+  // 0.9.25: Reload takes away the refusal it was pressed under, in every form. A refusal
+  // that came after the page had read the newer record stays otherwise, as no newer version
+  // comes to take it away (P-374 (1)). The next refusal is another, and shows.
+  const [reloaded, setReloaded] = useState<ApiError | null>(null);
+  const visible = error && !error.aborted && error !== reloaded ? error : null;
   const cause = useContext(StaleCause);
   // A message about a field the form shows is shown beside its input, not here.
   const others = fieldErrors(visible, shown).rest;
@@ -127,7 +131,13 @@ export function Problem(props: ProblemProps) {
           )}
           {visible.stale && onReload && (
             <p>
-              <button type="button" onClick={onReload}>
+              <button
+                type="button"
+                onClick={() => {
+                  setReloaded(visible);
+                  onReload();
+                }}
+              >
                 Reload
               </button>
             </p>

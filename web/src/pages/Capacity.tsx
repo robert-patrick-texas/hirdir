@@ -673,7 +673,8 @@ export function CapacityLineDetail() {
           )}
           {mayEdit && (
             <Retire
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
+              record={record}
               what="line"
               name={record.name}
               retired={record.record_status === "retired"}

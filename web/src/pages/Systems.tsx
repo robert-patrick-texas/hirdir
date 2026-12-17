@@ -570,7 +570,8 @@ export function SystemDetail() {
           )}
           {mayEdit && (
             <Retire
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
+              record={record}
               what="system"
               name={record.name}
               retired={record.record_status === "retired"}

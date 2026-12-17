@@ -251,8 +251,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
         // page, which makes it anew for the record read again, or keeps it as it is.
         onReload={() => {
-          if (closes) action.clear();
-          else undo();
+          if (!closes) undo();
           onReload();
         }}
         {...(labels ? { labels } : {})}

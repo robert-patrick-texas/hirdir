@@ -70,9 +70,9 @@ export function ObservedHardware({
   onChanged,
 }: ObservedHardwareProps) {
   const [open, setOpen] = useState(false);
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   // The form has an action of its own: what is pressed beside it leaves it as it is.
-  const recording = useAction();
+  const recording = useAction(item.row_version, item.hid);
   const busy = action.busy || recording.busy;
   const openers = useOpeners(read, busy);
   const seen = item.hardware_observed_at !== null;

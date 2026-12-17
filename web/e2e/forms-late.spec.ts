@@ -23,6 +23,8 @@
 //      Take its contact away and Answerable to, goes once Reload reads the user again.
 //  10. Once a record is read again after a save whose answer was lost, a later stale save
 //      says that someone else changed the record, not that the lost save may have.
+//  11. 0.9.25: before that, a stale refusal of any form of the record says that the lost save
+//      may have been stored: Record the hardware seen, and a system's retirement.
 //
 // Every answer of the API comes 150 to 500 ms late here, as a busy server's: each fault of
 // the forms of 0.9.23 showed only so (`late`).
@@ -662,4 +664,93 @@ test("once the item is read again after a save whose answer was lost, a later st
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
+});
+
+/** Lose the answer of the next save of `path`: the server stores it, and the page hears nothing. */
+async function loseNextSave(page: Page, path: string) {
+  let lost = false;
+  await page.route(`**/api/v1${path}`, async (route) => {
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+}
+
+// 0.9.25, round 4: after a save of a record whose answer was lost, a stale refusal of any form
+// of that record says so (P-377 (5)): here Record the hardware seen, and the retirement of an
+// external system, which followed another rule before (P-374 (1)).
+test("after a save whose answer was lost, a stale refusal under Record the hardware seen says so too", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `${suffix}-lost-hardware` });
+  const path = `/items/${item.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`.${path}`);
+  await settled();
+  const details = region(page, "Details").locator("form");
+  const tag = details.locator('[name="asset_tag"]');
+  await tag.fill(`LOST-${suffix}`);
+  await loseNextSave(page, path);
+  await tag.press("Enter");
+  await expect(details.locator(".alert-error")).toContainText("The server could not be reached.");
+
+  await region(page, "Hardware seen")
+    .getByRole("button", { name: "Record the hardware seen" })
+    .click();
+  const form = region(page, "Record the hardware seen");
+  await form.getByLabel("Vendor seen").fill(`Vendor ${suffix}`);
+  const refused = answer(page, "PATCH", path);
+  await form.getByRole("button", { name: "Record", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  const refusal = form.locator(".alert-error");
+  await expect(refusal).toContainText(
+    "Your save before this one got no answer, but the server may have stored it, so this one was not saved.",
+  );
+  await expect(refusal).not.toContainText("Someone changed it");
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("after a save whose answer was lost, a stale refusal of a system's retirement says so too", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const system = await make(request, headers, "/external-systems", {
+    name: `System ${suffix}`,
+    integration: "registered",
+  });
+  const path = `/external-systems/${system.hid}`;
+  const { seen, settled } = await open(page, account);
+  await late(page);
+  await page.goto(`./systems/${system.hid}`);
+  await settled();
+  const details = region(page, "Details").locator("form");
+  await details.getByLabel("Notes").fill(`Lost ${suffix}`);
+  await loseNextSave(page, path);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(details.locator(".alert-error")).toContainText("The server could not be reached.");
+
+  const part = region(page, "Retire");
+  await part.getByRole("button", { name: "Retire this system" }).click();
+  const refused = answer(page, "POST", `${path}/retire`);
+  await page.getByRole("dialog").getByRole("button", { name: "Retire", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  const refusal = part.locator(".alert-error");
+  await expect(refusal).toContainText(
+    "Your save before this one got no answer, but the server may have stored it, so this one was not saved.",
+  );
+  await expect(refusal).not.toContainText("Someone changed it");
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 POST"]);
 });

@@ -842,7 +842,8 @@ export function ContractDetail() {
           )}
           {mayEdit && (
             <Retire
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
+              record={record}
               what="contract"
               name={record.number}
               retired={record.record_status === "retired"}

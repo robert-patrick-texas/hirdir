@@ -479,7 +479,7 @@ export function OperatorDetail() {
           {/* 0.9.14: a released label says to everybody who brings it back (P-298). */}
           {(mayEdit || record.record_status === "retired") && (
             <Release
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
               operator={record}
               onChanged={changed}
               onReload={operator.reload}
@@ -899,7 +899,7 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
 function Release({ operator, onChanged, onReload }: ChangeProps) {
   const { user } = useAuth();
   const admin = allows(user.role, "admin");
-  const action = useAction();
+  const action = useAction(operator.row_version, operator.hid);
 
   /** Bring the label back: as it is, or `open`, with its contact taken off in the same change. */
   async function bringBack(open: boolean) {
