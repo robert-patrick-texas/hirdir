@@ -7,7 +7,8 @@ The places are: what an import made (`io/made.py`), also once it is deleted; the
 records a `complete` file would mark not reported, and the note on a row whose
 identifier is a record's of the other kind (`systems.holder_name`, `said_of`); the
 reason of a row left out as stale (`Entity.found_now`); a request that retires several
-(`removal.Kind.label`); and where a value in force comes from (`shapes._label_of`). The
+(`removal.Kind.label`); where a value in force comes from (`shapes._label_of`); and the
+refusal of a retired host (`hosting.shown_name`), for items only. The
 other kinds of record are pinned in what an import made and in a stale reason.
 """
 
@@ -235,6 +236,35 @@ def test_a_value_in_force_names_the_record_it_comes_from_by_its_label(
     found = make.get(f"/items/{member['hid']}")["effective"]["operator_hid"]
     labels.append(found["source_label"] if found["source_hid"] == group["hid"] else found)
     assert labels == LABELS["value in force from"]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_an_item_that_names_a_retired_host_names_the_host_by_its_label(
+    make: Maker, entry: dict[str, Any]
+) -> None:
+    # `hosting.shown_name` names the host: a copy of `items.shown_name`.
+    model = make.entry(make.vendor("Sample Co"), "VM-1", kind="virtual_machine")
+    said = []
+    for number, host in enumerate(_items(make, entry)):
+        again = make.get(f"/items/{host['hid']}")
+        make.post(f"/items/{host['hid']}/retire", {"row_version": again["row_version"]}, 200)
+        response = make.client.post(
+            "/api/v1/items",
+            json={
+                "catalog_entry_hid": model["hid"],
+                "name": f"vm-{number}",
+                "host_item_hid": host["hid"],
+            },
+            headers=make.headers,
+        )
+        assert response.status_code == 422, response.text
+        said += [(one["field"], one["message"]) for one in response.json()["errors"]]
+    assert said == [
+        ("host_item_hid", "Core A is retired"),
+        ("host_item_hid", "site2-sw-02 is retired"),
+        ("host_item_hid", "SN-L3 is retired"),
+        ("host_item_hid", "AT-L4 is retired"),
+    ]
 
 
 # A file of each other kind of record; what an import that made its record names it by:
