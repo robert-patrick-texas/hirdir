@@ -156,15 +156,17 @@ test("the question before a coverage is removed keeps the contract's number whol
 });
 
 /**
- * The words are on one line of the question at each width of the window from 320 to 480
- * pixels, where the line ends falls elsewhere in it, and at 1280 pixels; the dialog keeps
- * to the window at 360 pixels.
+ * Each of the words is on one line of the question at each width of the window from 320 to
+ * 480 pixels, where the line ends fall elsewhere in it, and at 1280 pixels; the dialog
+ * keeps to the window at 360 pixels.
  */
-async function wholeAtEachWidth(page: Page, dialog: Locator, words: string): Promise<void> {
+async function wholeAtEachWidth(page: Page, dialog: Locator, words: string[]): Promise<void> {
   const question = dialog.getByRole("heading");
   for (const width of [...Array.from({ length: 21 }, (_, step) => 320 + step * 8), 1280]) {
     await page.setViewportSize({ width, height: 740 });
-    expect(await linesOf(question, words), `the lines of ${words} at ${width} pixels`).toBe(1);
+    for (const word of words) {
+      expect(await linesOf(question, word), `the lines of ${word} at ${width} pixels`).toBe(1);
+    }
   }
   await page.setViewportSize({ width: 360, height: 740 });
   await keepsToWindow(dialog);
@@ -185,31 +187,39 @@ async function breaksWithin(page: Page, dialog: Locator, words: string): Promise
   expect(await linesOf(question, words), "the lines of the words at 360 pixels").toBeGreaterThan(1);
 }
 
-test("the questions a dialog draws itself keep a username with hyphens whole where it fits, and break one longer than a line", async ({
+test("the questions a dialog draws itself keep a word with hyphens whole where it fits, and break one longer than a line", async ({
   page,
   request,
   account,
 }) => {
   const seen = await watch(page.context());
   const headers = await session(request, account);
-  const group = `Only ${id}`;
+  // Each word with hyphens has a letter after one of them, where a line may end.
+  const team = `${id}-north`;
+  const group = `Team ${team}`;
   const only = await make(request, headers, "/user-groups", { name: group });
   await make(request, headers, "/role-grants", { group_hid: only.hid, role: "viewer" });
   // Each holds its one role through the group, so that its box asks first.
-  const short = await createAccount(request, `kim-${id}`, null, undefined, [only.hid]);
-  const long = await createAccount(
+  const kim = await createAccount(request, `e2e-${id}-kim`, null, undefined, [only.hid]);
+  const rex = await createAccount(
     request,
     `rex-example-${id}-whose-username-runs-past-a-line`,
     null,
     undefined,
     [only.hid],
   );
-  madeAccounts.push(short.hid, long.hid);
+  madeAccounts.push(kim.hid, rex.hid);
+  // A name whose surname with hyphens comes after a lead long enough for a line to end in it.
+  const surname = `Lee-${id}`;
+  const contact = await make(request, headers, "/contacts", {
+    name: `Ada Maria Example ${surname}`,
+  });
   await signIn(page, account);
 
+  // Kim's username fits on a line, and stays whole; Rex's does not, and breaks.
   for (const [user, kept] of [
-    [short, wholeAtEachWidth],
-    [long, breaksWithin],
+    [kim, (dialog: Locator, words: string[]) => wholeAtEachWidth(page, dialog, words)],
+    [rex, (dialog: Locator) => breaksWithin(page, dialog, rex.username)],
   ] as const) {
     await page.setViewportSize({ width: 360, height: 740 });
     await openUser(page, user);
@@ -217,18 +227,27 @@ test("the questions a dialog draws itself keep a username with hyphens whole whe
     await region(page, "Groups").getByRole("checkbox", { name: group }).click();
     const leave = page.getByRole("dialog", { name: `Take ${user.username} out of ${group}?` });
     await expect(leave).toBeVisible();
-    await kept(page, leave, user.username);
+    await kept(leave, [user.username, team]);
     await leave.getByRole("button", { name: "Cancel" }).click();
     await expect(leave).toBeHidden();
     // The retirement of the account asks first too (RetirePerson).
     await page.setViewportSize({ width: 360, height: 740 });
     await region(page, "Retire").getByRole("button", { name: "Retire account" }).click();
     const retire = page.getByRole("dialog", { name: `Retire ${user.username}?` });
-    await expect(retire).toBeVisible();
     await expect(retire.getByTestId("retire-go")).toBeVisible();
-    await kept(page, retire, user.username);
+    await kept(retire, [user.username]);
     await retire.getByRole("button", { name: "Cancel" }).click();
     await expect(retire).toBeHidden();
   }
+
+  // The retirement of a contact (RetirePerson).
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`./contacts/${encodeURIComponent(contact.hid)}`);
+  await region(page, "Retire").getByRole("button", { name: "Retire contact" }).click();
+  const retire = page.getByRole("dialog", { name: `Retire Ada Maria Example ${surname}?` });
+  await expect(retire.getByTestId("retire-go")).toBeVisible();
+  await wholeAtEachWidth(page, retire, [surname]);
+  await retire.getByRole("button", { name: "Cancel" }).click();
+  await expect(retire).toBeHidden();
   await expectClean(page, seen);
 });
