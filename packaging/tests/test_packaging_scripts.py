@@ -282,6 +282,11 @@ def test_no_token_and_no_access_code_is_on_a_command_line_of_the_host(tmp_path: 
         f"POST {service}/users Bearer pkg-token-0001 {{{code}}}",
         f"POST {service}/auth/sign-in None {admin}",
     ]
+    # Nor does grep look for one in a file, which would put it on grep's command line: the
+    # shell itself looks, by contains.
+    secret = r'"\$\{?\w*(code|token|secret|value)\w*\}?"'
+    lines = [line for text in SCRIPTS for line in text.splitlines()]
+    assert [line for line in lines if re.search(rf"\bgrep\b[^|;]*{secret}", line)] == []
 
 
 # Every read, of the API or of the command line, is of the day on the clock, and the

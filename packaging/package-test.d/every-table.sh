@@ -765,7 +765,7 @@ print(json.dumps([
         $(sqlite_text 'SELECT access_code_hash FROM users WHERE access_code_hash IS NOT NULL UNION ALL SELECT token_hash FROM service_tokens'); do
         [ -n "$value" ] || continue
         looked=$((looked + 1))
-        if grep -qF -- "$value" "$work/users.csv"; then found=$((found + 1)); fi
+        if contains "$(<"$work/users.csv")" "$value"; then found=$((found + 1)); fi
     done
     expect "pkg and it holds no access code, no token and nothing that the database keeps of either: the codes of $admin and of the person made here, the token of the service account, the session of $admin, and the hash of every code and every token there is, $looked looked for" \
         "$found $((looked >= 6))" "0 1"

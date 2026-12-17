@@ -1315,7 +1315,10 @@ The package test puts no token and no access code on a command line, of the host
 `docker exec`, where another user of the host sees it in `ps`. curl reads the token and
 the body of a request from files of mode 0600 in the run's own folder. `docker exec` reads
 the token from such a file too. python3 and a command in the container are given an
-access code on their input.
+access code on their input. The shell itself looks for a code or a token in a file, not
+grep. The one exception is `hirdir admin`, which takes a typed code only as an option:
+the fixed codes of `packaging/package-test.d/migration-0017.sh` go on its `docker exec`
+command line. They are written in that file, so they hide nothing.
 
 | Pass | What it does |
 |---|---|
