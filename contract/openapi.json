@@ -15905,20 +15905,14 @@
                 "type": "null"
               }
             ],
+            "description": "Null or blank clears it.",
             "title": "Description"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -35966,32 +35960,18 @@
             "title": "Contact Hid"
           },
           "disabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disabled"
+            "title": "Disabled",
+            "type": "boolean"
           },
           "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "service",
-                  "agent"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind` (P-316).",
-            "title": "Kind"
+            "enum": [
+              "person",
+              "service",
+              "agent"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -36011,18 +35991,11 @@
             "type": "integer"
           },
           "username": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Another username (P-173).",
-            "title": "Username"
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
           }
         },
         "required": [

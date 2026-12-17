@@ -1,10 +1,9 @@
 """What a `PATCH` does with null in each field of a record (P-373 (7)).
 
-Pins today's answer for 0.9.25 (P-370). Round 2 makes a `PATCH` read null alike for every
-record, a clear for an optional field and a 422 for a required one, and makes a group's
-description and a user's fields follow it: the table here is the model they follow. It
-leaves out the routes of users, of user groups and of the signed-in user's own records,
-whose answer P-373 (7) changes.
+Pins today's answer for 0.9.25 (P-370). P-373 (7) makes a `PATCH` read null alike for
+every record, a clear for an optional field and a 422 for a required one: a group's
+description and a user's fields are read so since round 2. It leaves out the routes of
+the signed-in person's own records, which have no list to find one in.
 
 Each route is tried on a record of the examples, the one of its kind that has the most
 of the fields its `PATCH` takes, as `hirdir admin load-examples` loads them. Each field
@@ -40,8 +39,10 @@ from tests.conftest import ADMIN_CODE, application, sign_in
 TABLE: dict[str, dict[str, str]] = json.loads(
     (Path(__file__).parent / "pins" / "patch_null.json").read_text(encoding="utf-8")
 )
-# The routes whose answer to null P-373 (7) changes.
-CHANGED = re.compile(r"^/api/v1/(users|user-groups|auth/me)/")
+# The routes of the signed-in person's own records, which have no list to find one in:
+# they change a contact and an operator by the rules of `PATCH /contacts/{hid}` and
+# `PATCH /operators/{hid}`, which the table holds.
+CHANGED = re.compile(r"^/api/v1/auth/me/")
 NAMED = re.compile(r"\{[a-z_]+\}")
 # What a `PATCH` of a route must give beside the field it sends: a correction of a week of
 # the capacity balance says why.
@@ -192,9 +193,22 @@ class Patcher:
 
 def _made(client: TestClient, headers: dict[str, str], path: str) -> None:
     """Make a record of a kind that the examples have none of: a week of the capacity
-    balance, and a link to a file kept elsewhere, put on an item."""
+    balance, a user with a contact and notes, a group of users, and a link to a file kept
+    elsewhere, put on an item."""
     if path == "/api/v1/capacity-records/{hid}":
         response = client.post(path[:-6], json={"note": "the first week"}, headers=headers)
+    elif path == "/api/v1/users/{hid}":
+        body = {
+            "username": "kim",
+            "kind": "person",
+            "role": "viewer",
+            "contact": {"name": "Kim Lee", "email": "kim@example.com"},
+            "notes": "On call in the first week",
+        }
+        response = client.post(path[:-6], json=body, headers=headers)
+    elif path == "/api/v1/user-groups/{hid}":
+        body = {"name": "Example operations", "description": "The team on call"}
+        response = client.post(path[:-6], json=body, headers=headers)
     elif path == "/api/v1/reference-files/{hid}":
         item = client.get("/api/v1/items", params={"limit": 1}, headers=headers).json()
         kinds = client.get("/api/v1/choices", params={"list": "reference_kind"}, headers=headers)

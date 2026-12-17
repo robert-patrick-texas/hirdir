@@ -1236,15 +1236,18 @@ def create_group(
 def update_group(
     db: Session, context: AuditContext, hid: str, row_version: int, fields: dict[str, Any]
 ) -> UserGroup:
-    """Change the name or description of a user group."""
+    """Change the name or description of a user group. A description given as null or
+    blank clears it (P-373 (7))."""
     group = get_group(db, hid)
     changes = []
     if fields.get("name") is not None:
         name = _checked_group_name(db, fields["name"], group)
         if name != group.name:
             changes.append(change("name", group.name, name))
-    if fields.get("description") is not None and fields["description"].strip() != group.description:
-        changes.append(change("description", group.description, fields["description"].strip()))
+    if "description" in fields:
+        description = (fields["description"] or "").strip()
+        if description != group.description:
+            changes.append(change("description", group.description, description))
     _touch(group, context, row_version)
     for entry in changes:
         setattr(group, entry["field"], entry["new"])

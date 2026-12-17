@@ -12461,8 +12461,9 @@ export interface components {
     };
     /** Fields of a user group to change, and the version they were read at. */
     GroupPatch: {
+      /** Null or blank clears it. */
       description?: string | null;
-      name?: string | null;
+      name?: string;
       row_version: number;
     };
     /** A user group, as named on a user. */
@@ -15977,14 +15978,14 @@ export interface components {
       answerable_hid?: string | null;
       /** Another contact; null for none. A service account and an agent have none. */
       contact_hid?: string | null;
-      disabled?: boolean | null;
+      disabled?: boolean;
       /** The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind` (P-316). */
-      kind?: "person" | "service" | "agent" | null;
+      kind?: "person" | "service" | "agent";
       /** Null or blank clears them (P-281). */
       notes?: string | null;
       row_version: number;
       /** Another username (P-173). */
-      username?: string | null;
+      username?: string;
     };
     ValidationError: {
       ctx?: {

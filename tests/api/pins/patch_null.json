@@ -432,6 +432,18 @@
     "colour": "cleared",
     "description": "cleared"
   },
+  "/api/v1/user-groups/{hid}": {
+    "name": "422 name: must not be blank",
+    "description": "cleared"
+  },
+  "/api/v1/users/{hid}": {
+    "username": "422 username: must not be blank",
+    "contact_hid": "cleared",
+    "disabled": "422 disabled: must not be blank",
+    "notes": "cleared",
+    "kind": "422 kind: must not be blank",
+    "answerable_hid": "blank, as it was"
+  },
   "/api/v1/vendors/{hid}": {
     "name": "422 name: must not be blank",
     "aliases": "blank, as it was",

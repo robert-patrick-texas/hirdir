@@ -3,8 +3,8 @@
 // (P-374 (2)); these tables say what each copy answers before that. One table holds the two
 // comparisons of a change, what a PATCH sends (buildPatch) and what the form counts as
 // typed since it took the record (touched), over the same cases: the rows where the two
-// answer apart are marked. Left out: what the form of a group sends for a blank
-// (blanksSent in pages/Groups.tsx), which changes (P-373 (7)).
+// answer apart are marked. A blank is sent as null, which the server reads alike for every
+// record since round 2: a clear for an optional field, a 422 for a required one (P-373 (7)).
 
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
