@@ -24,11 +24,14 @@ test.afterAll(async ({ request, accounts }) => {
   await putAway(request, await session(request, await accounts.of("op-mark")), madeAccounts);
 });
 
-/** How a mark is laid out: on how many lines its label is, and whether the page scrolls sideways. */
-async function laidOut(page: Page, marks: Locator) {
+/**
+ * How a mark is laid out: on how many lines its label is, or the part named, and whether the
+ * page scrolls sideways.
+ */
+async function laidOut(page: Page, marks: Locator, part = "a") {
   await expect(marks).toHaveCount(1);
-  const lines = await marks.evaluate((node) => {
-    const label = [...(node.querySelector("a")?.childNodes ?? [])].find(
+  const lines = await marks.evaluate((node, part) => {
+    const label = [...(node.querySelector(part)?.childNodes ?? [])].find(
       (one) => one.nodeType === Node.TEXT_NODE && (one.textContent ?? "").trim() !== "",
     );
     if (!label) return 0;
@@ -36,7 +39,7 @@ async function laidOut(page: Page, marks: Locator) {
     range.selectNodeContents(label);
     const rows = [...range.getClientRects()].filter((rect) => rect.width > 0);
     return new Set(rows.map((rect) => Math.round(rect.top))).size;
-  });
+  }, part);
   const sideways = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
@@ -68,9 +71,18 @@ test("the mark of an operator: where a short label and a long one break, in a na
     contact_hid: pat.contact.hid,
     record_status: "active",
   });
+  // 0.9.25, round 4: a person whose name is one word wider than a narrow window.
+  const longName = `Ximenaexamplewoodworthingtonsmythe ${suffix}`;
+  const wide = await make(request, headers, "/contacts", { name: longName });
+  const named = await make(request, headers, "/operators", {
+    label: `${suffix}-n`,
+    contact_hid: wide.hid,
+    record_status: "active",
+  });
   for (const [key, operator] of [
     ["a", short.hid],
     ["b", long.hid],
+    ["c", named.hid],
   ] as const) {
     await make(request, headers, "/items", {
       hostname: `${suffix}-${key}`,
@@ -155,6 +167,21 @@ test("the mark of an operator: where a short label and a long one break, in a na
     // 0.9.25: the cell broke a long label in a wide window, where the heading and the chain
     // do not (P-374).
     row("the cell of a user's operators", 1280, "long", false),
+  ]);
+
+  // 0.9.25, round 4: the person behind a label, a name of one word wider than its line, is
+  // not broken in a table either, as the label is not: the table scrolls in its own box.
+  const people: Array<{ width: number; broken: boolean; sideways: boolean }> = [];
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await summary(page, `hostname:prefix:${suffix}`, "operator");
+    const marks = page.locator(`th[scope="row"] .operator-mark[data-operator="${named.hid}"]`);
+    await expect(marks).toContainText(longName);
+    people.push({ width, ...(await laidOut(page, marks, ".operator-person")) });
+  }
+  expect(people).toEqual([
+    { width: 360, broken: false, sideways: false },
+    { width: 1280, broken: false, sideways: false },
   ]);
   await expectClean(page, seen);
 });
