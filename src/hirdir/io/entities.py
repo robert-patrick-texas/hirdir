@@ -758,6 +758,11 @@ class Entity:
     # which is looked up each time (P-361).
     holds: ClassVar[bool] = False
     holds_not: ClassVar[frozenset[str]] = frozenset()
+    # The columns that a record that is there always has a value in, where a change would
+    # otherwise pass a clear over: what it belongs to, and fields that never go blank. A
+    # clear is refused there, as the API refuses null (P-385 (1)). A row that makes its
+    # record leaves a cleared one out.
+    kept: ClassVar[frozenset[str]] = frozenset()
 
     def shown(self, run: Run, record: Any) -> Shown:
         """Return what the read of a record shows of other records (P-324)."""
@@ -1474,6 +1479,7 @@ class Locations(_Places):
     record_type = "location"
     level = geography.LOCATION
     model = Location
+    kept = frozenset({"site"})
     listing = fields.LOCATIONS
     columns = (
         HID,
@@ -1868,6 +1874,7 @@ class OwnerMembers(Entity):
     name = "owner_members"
     record_type = "owner_member"
     model = OwnerMember
+    kept = frozenset({"role"})
     listing = fields.OWNER_MEMBERS
     columns = (
         HID,
@@ -2257,6 +2264,7 @@ class Items(Reported):
     name = "items"
     record_type = "item"
     model = Item
+    kept = frozenset({"quantity"})
     holder = "item_hid"
     listing = fields.ITEMS
     # What a minor item has from the item it is in, when it has none of its own.
@@ -3533,6 +3541,7 @@ class ItemReplacements(Entity):
     name = "item_replacements"
     record_type = "item_replacement"
     model = ItemReplacement
+    kept = frozenset({"old_item", "new_item", "replaced_on"})
     listing = fields.REPLACEMENTS
     columns = (
         HID,
@@ -3612,8 +3621,6 @@ class ItemReplacements(Entity):
         for name in ("old_item", "new_item"):
             if values.get(name):
                 given[f"{name}_hid"] = run.item(values[name], name).hid
-        if given.get("replaced_on", _MISSING) is None:
-            del given["replaced_on"]
         return replacements.update_replacement(
             db, run.context, record.hid, record.row_version, given
         )
@@ -3666,6 +3673,7 @@ class ExternalSystems(Entity):
     name = "external_systems"
     record_type = "external_system"
     model = ExternalSystem
+    kept = frozenset({"identifies"})
     listing = fields.EXTERNAL_SYSTEMS
     columns = (
         HID,
@@ -3746,6 +3754,7 @@ class Registrations(Entity):
     name = "registrations"
     record_type = "registration"
     model = Registration
+    kept = frozenset({"system", "item", "group"})
     listing = fields.REGISTRATIONS
     columns = (
         HID,
@@ -3893,6 +3902,7 @@ class Agreements(Entity):
     name = "agreements"
     record_type = "agreement"
     model = Agreement
+    kept = frozenset({"vendor"})
     listing = fields.AGREEMENTS
     columns = (
         HID,
@@ -3952,6 +3962,7 @@ class Contracts(Entity):
     name = "contracts"
     record_type = "contract"
     model = Contract
+    kept = frozenset({"vendor"})
     listing = fields.CONTRACTS
     columns = (
         HID,
@@ -4095,6 +4106,7 @@ class Coverage(Entity):
     name = "contract_coverage"
     record_type = "contract_coverage"
     model = ContractCoverage
+    kept = frozenset({"contract", "vendor", "item"})
     listing = fields.COVERAGE
     columns = (
         HID,
@@ -4238,6 +4250,7 @@ class ContractContacts(Entity):
     name = "contract_contacts"
     record_type = contract_contacts.RECORD_TYPE
     model = ContractContact
+    kept = frozenset({"vendor"})
     listing = fields.CONTRACT_CONTACTS
     columns = (
         HID,
@@ -4597,6 +4610,7 @@ class PurchaseLines(Entity):
     name = "purchase_lines"
     record_type = "purchase_line"
     model = PurchaseLine
+    kept = frozenset({"request", "line"})
     listing = fields.PURCHASE_LINES
     columns = (
         HID,
@@ -4781,6 +4795,7 @@ class CapacityLines(Entity):
     name = "capacity_lines"
     record_type = "capacity_line"
     model = CapacityLine
+    kept = frozenset({"category"})
     listing = fields.CAPACITY_LINES
     columns = (
         HID,
@@ -5278,6 +5293,7 @@ class DeviceGroupMembers(Entity):
     name = "device_group_members"
     record_type = "device_group_member"
     model = DeviceGroupMember
+    kept = frozenset({"role", "observed_master", "master_observed_at", "made_of"})
     listing = fields.DEVICE_GROUP_MEMBERS
     columns = (
         HID,
@@ -5417,8 +5433,6 @@ class DeviceGroupMembers(Entity):
                     "a membership stays with its group and its item",
                     {name: "end this membership and add the other"},
                 )
-        if given.get("role", _MISSING) is None:
-            del given["role"]
         if given.get("joined_on", _MISSING) is None:
             raise Invalid("a membership has a day it began", {"joined_on": "is not cleared"})
         self._marks(run, groups.get_group(db, record.group_hid), given, values)
@@ -6026,6 +6040,7 @@ class CircuitCarriers(Entity):
     name = "circuit_carriers"
     record_type = circuit_records.CARRIER_TYPE
     model = CircuitCarrier
+    kept = frozenset({"circuit"})
     listing = fields.CIRCUIT_CARRIERS
     columns = (
         HID,
@@ -6103,6 +6118,7 @@ class CircuitCosts(Entity):
     name = "circuit_costs"
     record_type = circuit_records.COST_TYPE
     model = CircuitCost
+    kept = frozenset({"circuit"})
     listing = fields.CIRCUIT_COSTS
     columns = (
         HID,
@@ -6173,6 +6189,7 @@ class CircuitDevices(Entity):
     name = "circuit_devices"
     record_type = circuit_records.DEVICE_TYPE
     model = CircuitDevice
+    kept = frozenset({"circuit", "item", "group"})
     listing = fields.CIRCUIT_DEVICES
     columns = (
         HID,
@@ -6268,6 +6285,7 @@ class ExternalIds(Entity):
     name = "external_ids"
     record_type = external_ids.RECORD_TYPE
     model = ExternalId
+    kept = frozenset({"system", "record_type", "record"})
     listing = fields.EXTERNAL_IDS
     columns = (
         HID,
