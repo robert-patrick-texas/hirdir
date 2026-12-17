@@ -1520,7 +1520,9 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     model names it, creates no table, changes no row and writes no event; and the file of
     the package test names the index as table_read prints it and compares the jobs and
     their rows as it compares the tables of the inventory (P-379); and the notes say that
-    `--access-code` of `hirdir admin` takes no value now (P-382)."""
+    `--access-code` of `hirdir admin` takes no value now, that `hirdir profile access-code`
+    reads two lines from a pipe (P-382), and that a file's `!clear` is refused in a field
+    that always has a value, named as the imports' Clearing row names them (P-381 (1))."""
     from hirdir.db.models import ImportJob, ImportRow
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
@@ -1566,6 +1568,20 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     # A change of the command line before 1.0.0, which a script of before meets.
     assert "**`--access-code` takes no value** (P-382)." in page
     assert "is refused as a mistake of usage, exit `2`, and nothing is made or changed" in page
+    assert "**`hirdir profile access-code` reads two lines from its input**" in page
+    # What a file meets: a !clear refused at a field that always has a value, named as the
+    # Clearing row of the imports names them, also in a preview made by 0.9.25 (P-381 (1)).
+    interfaces = " ".join((ROOT / "docs" / "interfaces.md").read_text(encoding="utf-8").split())
+    named = (
+        "`true or false` in each yes or no field that does not inherit, and `must not be "
+        "blank` in an external system's `kind`, a capacity line's `effect`, an address's "
+        "`role`, a network's `kind`, and the `status` of an agreement, a contract, a "
+        "purchase request and a registration"
+    )
+    assert named in interfaces
+    assert named in page
+    assert "**A file's `!clear` is refused in a field that always has a value**" in page
+    assert "A preview made by 0.9.25 that holds such a row has that row refused when" in page
 
 
 def test_what_git_ignores_is_never_packed() -> None:

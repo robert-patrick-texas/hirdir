@@ -178,3 +178,27 @@ def test_a_clear_of_what_a_member_is_of_is_refused(
     hid = made(make)
     (row,) = files.preview(entity, f"hid,{column}\n{hid},!clear\n", mode="update")["rows"]
     assert (row["outcome"], row["reasons"]) == ("rejected", [{"field": column, "message": said}])
+
+
+@pytest.mark.parametrize("kind", ["contracts", "agreements"])
+def test_a_renewal_reads_a_null_status_as_left_out(make: Maker, kind: str) -> None:
+    """A renewal makes a new term, as a row that makes a record does, where a clear leaves a
+    field out: null in its status is left out, as the contract says. In force at once, the
+    term is active; kept as the next term, the present status stays (P-381 (1))."""
+    vendor = make.vendor()["hid"]
+    named = {"contracts": {"number": "CON-0001"}, "agreements": {"name": "Example Cover"}}[kind]
+    term = {"starts_on": "2025-01-01", "ends_on": "2025-12-31", "status": "renewal_pending"}
+    made = make.post(f"/{kind}", {**named, "vendor_hid": vendor, **term})
+    renewed = make.post(
+        f"/{kind}/{made['hid']}/renew",
+        {"row_version": made["row_version"], "ends_on": "2026-12-31", "status": None},
+        200,
+    )
+    assert (renewed["ends_on"], renewed["status"]) == ("2026-12-31", "active")
+    make.patch(f"/{kind}/{made['hid']}", {"row_version": renewed["row_version"], **term})
+    now = make.get(f"/{kind}/{made['hid']}")
+    ahead = {"starts_on": "2099-01-01", "ends_on": "2099-12-31", "status": None}
+    later = make.post(
+        f"/{kind}/{made['hid']}/renew", {"row_version": now["row_version"], **ahead}, 200
+    )
+    assert (later["next_term"]["starts_on"], later["status"]) == ("2099-01-01", "renewal_pending")

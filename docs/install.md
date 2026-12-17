@@ -39,11 +39,20 @@ sudo hirdir admin create-user --role admin --name 'Ada Example' --email ada@exam
 ```
 
 The command prints an access code once. Give `--access-code` to choose the code instead.
-It then asks for the code twice, shown nowhere, or reads it from one line of its input
-where that is not a terminal, so that the code is never on the command line:
+On a terminal it then asks for the code twice, and shows it nowhere:
 
 ```bash
-printf '%s\n' "$CODE" | sudo hirdir admin create-user --role admin --access-code ada
+sudo hirdir admin create-user --role admin ada --access-code
+```
+
+Where its input is not a terminal, it reads the code from the first line of its input
+and asks nothing. Give it from a file, or from a variable that `read -rs` fills as you
+type, so that the code is never on a command line or in the shell's history:
+
+```bash
+sudo hirdir admin create-user --role admin ada --access-code <ada-code.txt
+read -rs CODE   # type the code, which is shown nowhere
+printf '%s\n' "$CODE" | sudo hirdir admin create-user --role admin ada --access-code
 ```
 
 A code that is typed has at least 12 characters, unless the setting
@@ -2998,22 +3007,33 @@ both read every job kept. Nothing that is held is changed, and the upgrade write
 event. It takes its backup and stops and starts the service as every upgrade does.
 `/etc/hirdir/config.toml` gains no setting.
 
-Every import and bulk edit from before is as it was: one that waits to be applied is
-applied as before.
+Every import and bulk edit from before is as it was, and one that waits to be applied is
+applied as before. A row of it that clears a field that always has a value is the one
+exception: it is refused when it is applied, as the first point below says.
 
-Look at the scripts that give an access code to `hirdir admin`:
+Look at the files and the scripts that meet these:
 
+- **A file's `!clear` is refused in a field that always has a value** (P-381 (1)). It is
+  rejected at that field: `true or false` in each yes or no field that does not inherit,
+  and `must not be blank` in an external system's `kind`, a capacity line's `effect`, an
+  address's `role`, a network's `kind`, and the `status` of an agreement, a contract, a
+  purchase request and a registration. Before, it set the field's default: `false`,
+  `true` in a circuit's `production`, and the default choice in each of the others. A
+  preview made by 0.9.25 that holds such a row has that row refused when it is applied.
+  A blank cell still leaves the field as it is, and a row that makes a record still
+  leaves a cleared field out.
 - **`--access-code` takes no value** (P-382). `hirdir admin create-user --access-code` and
   `hirdir admin reset-access-code --access-code` ask for the code twice on a terminal, and
   read it from one line of their input where that is not a terminal. So the code is no
   longer on a command line, where `ps` and the shell's history show it. A script gives
-  it on the input: `printf '%s\n' "$CODE" | sudo hirdir admin reset-access-code
-  --access-code ada`. A script of before, which gives the code after `--access-code`,
-  is refused as a mistake of usage, exit `2`, and nothing is made or changed. Without
-  `--access-code`, hirdir makes the code and prints it once, as before.
-- **`hirdir profile access-code` reads the new code once from its input** where that is
-  not a terminal, as `hirdir admin` does, where it read it twice. On a terminal it still
-  asks for it twice.
+  it on the input, as `sudo hirdir admin reset-access-code ada --access-code <ada-code.txt`
+  does. A script of before, which gives the code after `--access-code`, is refused as a
+  mistake of usage, exit `2`, and nothing is made or changed. Without `--access-code`,
+  hirdir makes the code and prints it once, as before.
+- **`hirdir profile access-code` reads two lines from its input** where that is not a
+  terminal: the code the person has, and then the new one. Before, it read the new one
+  twice, on a third line. A script of before still works, since the third line is not
+  read. On a terminal it still asks for the new code twice.
 
 Going back to 0.9.25 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the

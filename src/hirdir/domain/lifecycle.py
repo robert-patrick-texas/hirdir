@@ -199,9 +199,9 @@ def update_rule(
                 {"next_states": "a state does not move to itself"},
             )
     if "keeps_disposition" in fields:
-        if not isinstance(fields["keeps_disposition"], bool):
-            raise Invalid("the rule is not acceptable", {"keeps_disposition": "true or false"})
-        values["keeps_disposition"] = fields["keeps_disposition"]
+        values["keeps_disposition"] = records.checked_truth(
+            "keeps_disposition", fields["keeps_disposition"]
+        )
     if "entry_disposition" in fields:
         given = fields["entry_disposition"]
         values["entry_disposition"] = (

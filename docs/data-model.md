@@ -1090,9 +1090,9 @@ period of performance. That is one change of the one record, `POST
 period: nothing is written to any item or to any coverage. The items in scope are
 those whose coverage under the contract has not been ended. A coverage that was ended
 on a day of its own stays ended. The status is `active` after a renewal that is in
-force at once, unless it is told another. What else a renewal says, the support
-level, the reseller and the notes, is of the contract and not of a term, and is
-changed at once whenever the new period begins.
+force at once, unless it is told another. A `status` sent as null is read as left out.
+What else a renewal says, the support level, the reseller and the notes, is of the
+contract and not of a term, and is changed at once whenever the new period begins.
 
 **A renewal that is early.** A renewal is often entered before the old term ends.
 One whose period begins after today is kept as the **next term** of the contract:

@@ -335,7 +335,7 @@ after_0018() {
     token=$admin
     code=0
     inside hirdir admin create-user upgrade-18-never --kind agent --for upgrade-18-left --role viewer >"$work/create-user.log" 2>&1 || code=$?
-    made="$made | $code $(matches 'is retired' "$work/create-user.log")"
+    made="$made | $code $(matches '^hirdir: the account upgrade-18-left is retired: ' "$work/create-user.log")"
     code=0
     inside hirdir admin create-user upgrade-18-never --kind agent --for upgrade-18-robot --role viewer >"$work/create-user.log" 2>&1 || code=$?
     made="$made $code"

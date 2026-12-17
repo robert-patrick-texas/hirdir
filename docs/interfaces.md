@@ -3905,6 +3905,7 @@ refused leaves the others as they went.
 | Lists | `hirdir items list`, and `vendors`, `catalog`, `owners`, `tags`, `networks`, `addresses`, `groups`, `regions`, `sites`, `locations`, `contacts`, `operators`, `agreements`, `contracts`, `purchases`, `systems`, `registrations`, `external-ids`, `circuits`, `circuit-groups` and `capacity` in its place, take `--filter`, `--sort` and `--columns`. A table shows the first 50 rows, or as many as `--limit` says. As `csv` or `json` a list is every row, and is the very file that `hirdir export` writes for the same filter, sort and columns |
 | Times | In a message or a table, the application's time with the name of the zone, as the web UI shows it. `--format json` and `csv` carry what the API sends, in UTC |
 | Exit codes | `0` done, `2` usage, `3` not signed in or not allowed, `4` validation or rejected rows, `5` conflict, a row left out as stale among them, `6` server or network, an apply that stopped, or a preview in the background that failed |
+| A refusal | The server's words on stderr, `hirdir: the dates are not acceptable`, then a line for each field it names, indented: `a_disconnected_on: must not be before the day it was activated, or installed`. A field's line in the very words of the refusal is left out, since the refusal says it already, as the web leaves it out (P-380). `hirdir admin` says the refusals of its rules the same way, `hirdir: the access code is not acceptable` and then `access_code: must not be empty or begin or end with a space` (P-382) |
 | What is printed | A line for a person holds no control character: a line break or a tab in a name or a note is printed as a space, and every other one as `�`, since an escape sequence in what a device said of itself would be acted on by the terminal. JSON, and a file written to the terminal, hold each as it is |
 | `--output` | The file is written beside the one that is there and takes its place once it is whole, with its owner, its group and its permissions: an export or a report that fails, or is ended, leaves the old file as it was. A link is kept, and what it names is replaced. `/dev/stdout`, a pipe and a device are written to as they are. A file that none can take the place of, in a folder that may not be written or with an owner or a group that only root gives, is written in its place, and one that fails is then left half written |
 | Changes | Anything that changes more than one record previews first and needs `--apply` |
@@ -3943,14 +3944,14 @@ database directly, because it must work before any account exists:
 
 ```bash
 hirdir admin create-user --role admin NAME       # prints a new access code once, as long as access_code_min_length asks
-hirdir admin create-user --access-code NAME      # a code of your choosing, asked for twice or read from the input
+hirdir admin create-user NAME --access-code      # a code of your choosing, asked for twice or read from the input
 hirdir admin create-user --role admin --name 'Ada Example' --email ada@example.org NAME   # and its contact
 hirdir admin create-user --group NOC --group 'Field team' NAME   # in each group by its name; a group's role is the user's (P-304)
 hirdir admin create-user --no-role NAME          # a person who holds no role, with the warning that it cannot sign in (P-313)
 hirdir admin create-user --kind service --role viewer NAME   # a service account, which holds tokens
 hirdir admin create-user --kind agent --for sam --role inventory NAME   # an agent, answerable to sam (P-316)
 hirdir admin reset-access-code NAME              # prints a new access code once, and ends every session
-hirdir admin reset-access-code --access-code NAME   # a code of your choosing, as create-user takes it
+hirdir admin reset-access-code NAME --access-code   # a code of your choosing, as create-user takes it
 hirdir admin migrate
 hirdir admin backup
 hirdir admin restore FILE
