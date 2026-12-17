@@ -11,7 +11,7 @@ import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { type Action, type Heard, hearChanges, useAction } from "./hooks";
+import { type Action, type Heard, hearChanges, staleAfterLost, useAction } from "./hooks";
 import {
   buildCreate,
   buildPatch,
@@ -1059,8 +1059,8 @@ describe("the record as a save left it, before it is read again (savedRecord)", 
 // --- useAction ---------------------------------------------------------------------------------
 
 /** A part that draws nothing and holds useAction, at a version of the record. */
-function Part({ at, seen }: { at: number; seen: { now: Action } }) {
-  const given = useAction(at);
+function Part({ at, hid, seen }: { at: number; hid: string | undefined; seen: { now: Action } }) {
+  const given = useAction(at, hid);
   useEffect(() => {
     seen.now = given;
   });
@@ -1068,19 +1068,19 @@ function Part({ at, seen }: { at: number; seen: { now: Action } }) {
 }
 
 /** useAction in a part that draws nothing, with what it gives after each change. */
-async function action(version = 1) {
+async function action(version = 1, hid?: string) {
   const seen: { now: Action } = { now: undefined as unknown as Action };
   const root = createRoot(stage.container as unknown as Element);
-  await act(async () => root.render(createElement(Part, { at: version, seen })));
+  await act(async () => root.render(createElement(Part, { at: version, hid, seen })));
   return {
     get now() {
       return seen.now;
     },
     async version(at: number) {
-      await act(async () => root.render(createElement(Part, { at, seen })));
+      await act(async () => root.render(createElement(Part, { at, hid, seen })));
     },
     async run<T>(change: () => Promise<T>) {
-      let answer: { ok: boolean; value?: T } | undefined;
+      let answer: { ok: boolean; value?: T; error?: ApiError } | undefined;
       await act(async () => {
         answer = await seen.now.run(change);
         // "done" is told after the sender has gone on from its answer.
@@ -1170,5 +1170,49 @@ describe("a change sent through useAction: run, busy and error", () => {
     await act(async () => part.now.clear());
     expect(part.now.error).toBeNull();
     await part.leave();
+  });
+});
+
+// 0.9.25: run answers the refusal, a newer version takes away a save that got no answer, and
+// a stale refusal after a save of the same record whose answer was lost says so, in any form
+// of the record (P-374 (1), (2), P-377 (5)).
+describe("a change sent through useAction: the refusal in run's answer, and a save whose answer was lost", () => {
+  const noAnswer = () =>
+    new ApiError({ status: 0, title: "No answer", detail: "The server could not be reached." });
+  const stale = () => refused(409, "Stale version", "changed since read");
+
+  it("answers the refusal with ok false", async () => {
+    const part = await action();
+    const refusal = refused(422, "Not valid", "name: must not be blank");
+    expect(await part.run(() => Promise.reject(refusal))).toEqual({ ok: false, error: refusal });
+    await part.leave();
+  });
+
+  it("takes away a save that got no answer when a newer version of the record comes", async () => {
+    const part = await action(3);
+    await part.run(() => Promise.reject(noAnswer()));
+    expect(part.now.error?.status).toBe(0);
+    await part.version(3);
+    expect(part.now.error?.status).toBe(0);
+    await part.version(4);
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+
+  it("marks a stale refusal of another form of the record after a lost answer, until a newer version", async () => {
+    const lost = await action(3, "ITM-000101");
+    await lost.run(() => Promise.reject(noAnswer()));
+    await lost.leave();
+    const other = await action(3, "ITM-000101");
+    await other.run(() => Promise.reject(stale()));
+    expect(staleAfterLost(other.now.error)).toBe(true);
+    await other.version(4);
+    await other.run(() => Promise.reject(stale()));
+    expect(staleAfterLost(other.now.error)).toBe(false);
+    await other.leave();
+    const elsewhere = await action(3, "ITM-000102");
+    await elsewhere.run(() => Promise.reject(stale()));
+    expect(staleAfterLost(elsewhere.now.error)).toBe(false);
+    await elsewhere.leave();
   });
 });

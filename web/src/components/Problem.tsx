@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
 import { Link } from "react-router";
 import type { ApiError, ExistingRecord } from "../api/client";
-import { askAgain, canAskAgain, hearChanges } from "../lib/hooks";
+import { askAgain, canAskAgain, hearChanges, staleAfterLost } from "../lib/hooks";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
 
@@ -11,6 +11,13 @@ import { runOnItLead } from "../lib/removal";
  * on the day it begins. A page gives it around the forms of that record alone.
  */
 export const StaleCause = createContext("");
+
+/**
+ * Why a save is refused as stale after a save of the same record whose answer was lost, in
+ * any form of the page (P-366, P-377 (5)).
+ */
+const UNANSWERED =
+  "Your save before this one got no answer, but the server may have stored it, so this one was not saved.";
 
 interface ProblemProps {
   error: ApiError | null;
@@ -77,7 +84,10 @@ export function Problem(props: ProblemProps) {
           {visible.stale ? (
             <p>
               <strong>This record has changed.</strong>{" "}
-              {cause || "Someone changed it after you opened it, so your change was not saved."}{" "}
+              {staleAfterLost(visible)
+                ? UNANSWERED
+                : cause ||
+                  "Someone changed it after you opened it, so your change was not saved."}{" "}
               Reload it, then make your change again.
             </p>
           ) : (

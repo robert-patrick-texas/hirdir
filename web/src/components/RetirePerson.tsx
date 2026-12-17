@@ -10,7 +10,7 @@
 import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
-import { ApiError } from "../api/client";
+import type { ApiError } from "../api/client";
 import { useAuth } from "../auth";
 import { agentRoleWords, bringBackRoleHint, rolesFor } from "../lib/accounts";
 import { toApiError, useAction, useLoad } from "../lib/hooks";
@@ -74,6 +74,11 @@ interface DialogProps {
 }
 
 /** A modal dialog open from the start, which stays open until the page takes it away. */
+
+/** Whether a refusal is for what was said of the linked records, and not as stale. */
+function refusedForLinked(error: ApiError): boolean {
+  return !error.stale && (error.status === 409 || error.status === 422);
+}
 function PersonDialog({ title, testId, opener, onCancel, children }: DialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -254,19 +259,7 @@ function RetireAsk(props: RetireAskProps) {
     setFound({});
     setChanged(false);
     setReread(false);
-    let again = false;
-    const result = await action.run(async () => {
-      try {
-        return await sendRetire(on, built.body);
-      } catch (thrown) {
-        // Refused for what was said of the linked records, and not as stale.
-        again =
-          thrown instanceof ApiError &&
-          !thrown.stale &&
-          (thrown.status === 409 || thrown.status === 422);
-        throw thrown;
-      }
-    });
+    const result = await action.run(() => sendRetire(on, built.body));
     if (result.ok) {
       // Whoever retires their own account is signed out by it.
       if (ownAccountGoes(on, linked, choices, admin, auth.user.hid)) auth.signOut();
@@ -275,7 +268,7 @@ function RetireAsk(props: RetireAskProps) {
     }
     // What is linked may be other than it was when this opened, a record added, parted
     // or retired since: the list is read again, with what was chosen kept.
-    if (again) {
+    if (refusedForLinked(result.error)) {
       setRereading(true);
       read.reload();
     }
@@ -709,21 +702,10 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
     setChanged(null);
     setReread(false);
     const body = bringBackBody(linked, ticked, version, role, answerable);
-    let again = false;
-    const result = await action.run(async () => {
-      try {
-        return await sendBringBack(user.hid, body);
-      } catch (thrown) {
-        again =
-          thrown instanceof ApiError &&
-          !thrown.stale &&
-          (thrown.status === 409 || thrown.status === 422);
-        throw thrown;
-      }
-    });
+    const result = await action.run(() => sendBringBack(user.hid, body));
     if (result.ok) onBroughtBack(result.value);
     // A contact retired, or brought back, since this was opened: the list is read again.
-    else if (again) {
+    else if (refusedForLinked(result.error)) {
       setSentWith(linked);
       read.reload();
       // An agent's person retired since: it is read again, and another is asked for.
