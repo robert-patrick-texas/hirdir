@@ -1,6 +1,64 @@
 {
-  "about": "Pins today's answer for 0.9.25 (P-370). What the summary, the management report and the report of what circuits cost answer on the examples on the day below, by each grouping the pages offer: the totals and each row, by its label, in order. Written from the answers of 6a8a90c6 (P-378).",
+  "about": "Pins today's answer for 0.9.25 (P-370). What the reports answer on the examples on the day below: the summary, the management report and the report of what circuits cost by each grouping the pages offer, the totals and each row by its label, in order; and the end of life, the capacity balance, the portfolio of Cisco and the tree of the places. Written from the answers of 6a8a90c6 (P-378).",
   "day": "2026-12-16",
+  "end-of-life dates": [
+    ["end_of_sale", 5, 5, 0, 0],
+    ["end_of_sw_support", 2, 2, 0, 0],
+    ["end_of_hw_support", 0, 0, 2, 2],
+    ["ldos", 0, 0, 2, 2]
+  ],
+  "end-of-life by fiscal year": [
+    [2028, 2, 2],
+    [2029, 1, 0],
+    [2030, 3, 2],
+    [2031, 3, 3],
+    [2032, 4, 4],
+    [2033, 2, 2],
+    [2034, 10, 10],
+    [2035, 4, 4]
+  ],
+  "capacity": [
+    ["32", "32", "0", "0", "2.11", "9"],
+    ["32", "32", "0", "0", "2.11", "10"]
+  ],
+  "capacity demand by region": [
+    ["Americas", "29.5"],
+    ["Americas > Central", "29.5"],
+    [null, "2.5"]
+  ],
+  "portfolio of Cisco totals": [29, 23, "20.5", 20, 4],
+  "portfolio of Cisco models": [
+    ["C9130AXI-B", 4, 4, "0.8", 4, 0],
+    ["C9200L-48P-4G", 3, 3, "1", 2, 1],
+    ["C9300-48P", 8, 8, "7", 8, 0],
+    ["C9300-NM-8X", 1, 0, "0", 0, 0],
+    ["C9500-24Y4C", 2, 2, "2.5", 2, 0],
+    ["C9800-40-K9", 2, 2, "6", 2, 0],
+    ["CP-8851-K9", 3, 2, "0.2", 0, 3],
+    ["ISR4331/K9", 2, 2, "3", 2, 0],
+    ["PWR-C1-715WAC-P", 4, 0, "0", 0, 0]
+  ],
+  "geography tree": [
+    [39, 30],
+    [3, 1],
+    [0, 0]
+  ],
+  "geography tree places": [
+    ["Americas", 36, 29, 1],
+    ["Americas > Central", 36, 29, 1],
+    ["Americas > Central > Site-2", 36, 29, 0],
+    ["Americas > Central > Site-2 > Building 1", 34, 27, 0],
+    ["Americas > Central > Site-2 > Building 1 > Floor 1", 13, 12, 0],
+    ["Americas > Central > Site-2 > Building 1 > Floor 1 > Room 102", 11, 10, 0],
+    ["Americas > Central > Site-2 > Building 1 > Floor 1 > Room 102 > Rack A1", 2, 2, 0],
+    ["Americas > Central > Site-2 > Building 1 > Floor 2", 19, 13, 0],
+    ["Americas > Central > Site-2 > Building 1 > Floor 2 > Room 201", 14, 9, 0],
+    ["Americas > Central > Site-2 > Building 1 > Lab", 2, 2, 0],
+    ["Americas > Central > Site-2 > Store Room", 2, 2, 0],
+    ["Americas > East", 0, 0, 0],
+    ["Americas > East > Site-1", 0, 0, 0],
+    ["Americas > East > Site-1 > Comms Room", 0, 0, 0]
+  ],
   "summary by_condition": [
     ["Untested", 1, 1],
     ["Good", 13, 13],

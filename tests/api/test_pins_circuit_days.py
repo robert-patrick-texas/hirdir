@@ -151,6 +151,12 @@ def test_the_circuit_list_answers_each_case_in_its_records_and_its_filters(held:
         )
         for case in CASES
     }
+    # Each record read by itself answers as the list does.
+    assert {
+        row["name"]: (one["in_service"], one["monthly_cost"], one["annual_cost"])
+        for row in page["items"]
+        for one in [held.get(f"/circuits/{row['hid']}")]
+    } == found
     # The filters are the SQL of the rule.
     assert _listed(held, "/circuits", "in_service:eq:true", **every) == _names("in_service")
     assert _listed(held, "/circuits", "monthly_cost:gt:0", **every) == _names("costed")

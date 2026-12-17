@@ -1,9 +1,11 @@
 """The reports on the examples, on a fixed day (P-378): the summary and the management
 report by each grouping the Reports page offers, and what circuits cost by each grouping
-the circuit pages offer, each row of each with what it counts. Round 2 changes which
-tables a report joins; a row lost or counted twice changes these answers. The examples
-carry dates of their own, and what is in force on a day is read on the day of the table,
-`tests/pins/example-reports.json`, through `clock.now`.
+the circuit pages offer, each row of each with what it counts; and the reports that read
+the items as those do: the end of life, the capacity balance, a vendor's portfolio and the
+tree of the places. Round 2 changes which tables a report joins; a row lost or counted
+twice changes these answers. The examples carry dates of their own, and what is in force
+on a day is read on the day of the table, `tests/pins/example-reports.json`, through
+`clock.now`.
 """
 
 import json
@@ -82,11 +84,61 @@ def _report(make: Maker, name: str, groupings: tuple[str, ...], counted: Any) ->
     return found
 
 
+def _planning(make: Maker) -> dict[str, Any]:
+    """Return what the reports that look ahead count of the items: the end of life, the
+    capacity balance, the portfolio of one vendor and the tree of the places."""
+    ended = make.get("/reports/end-of-life")
+    capacity = make.get("/reports/capacity")
+    (cisco,) = make.get("/vendors", filter="name:eq:Cisco")["items"]
+    portfolio = make.get(f"/vendors/{cisco['hid']}/portfolio")
+    tree = make.get("/geography/tree")
+    measures = ("items", "component_count", "support_weight", "covered", "uncovered")
+
+    def balanced(view: dict[str, Any]) -> list[Any]:
+        parts = ("support_weight", "items_weight", "places_weight", "circuits_weight")
+        return [*(view[part] for part in parts), view["demand"], view["supply"]]
+
+    def nodes(found: list[dict[str, Any]]) -> list[list[Any]]:
+        listed = []
+        for node in found:
+            listed.append([node["path"], node["items"], node["component_count"], node["planned"]])
+            listed += nodes(node.get("children") or [])
+        return listed
+
+    return {
+        "end-of-life dates": [
+            [
+                name,
+                *(found[when][count] for when in found for count in ("items", "component_count")),
+            ]
+            for name, found in ended["dates"].items()
+        ],
+        "end-of-life by fiscal year": [
+            [one["fiscal_year"], one["items"], one["component_count"]]
+            for one in ended["by_fiscal_year"]
+        ],
+        "capacity": [balanced(capacity["active"]), balanced(capacity["with_drafts"])],
+        "capacity demand by region": [
+            [one["path"], one["support_weight"]] for one in capacity["active"]["demand_by_region"]
+        ],
+        "portfolio of Cisco totals": [portfolio["totals"][name] for name in measures],
+        "portfolio of Cisco models": [
+            [one["pid"], *(one[name] for name in measures)] for one in portfolio["models"]
+        ],
+        "geography tree": [
+            [tree[part]["items"], tree[part]["component_count"]]
+            for part in ("totals", "unplaced", "hidden")
+        ],
+        "geography tree places": nodes(tree["roots"]),
+    }
+
+
 def answered(make: Maker) -> dict[str, Any]:
     """Return what each report answers on the examples, by each grouping it offers."""
     summary = make.get("/reports/summary")["totals"]
     costs = make.get("/reports/circuit-costs")
     return {
+        **_planning(make),
         "summary by_condition": [
             [one["label"], one["items"], one["component_count"]] for one in summary["by_condition"]
         ],
