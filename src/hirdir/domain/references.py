@@ -34,6 +34,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import (
     audit,
+    catalog,
     choices,
     circuit_records,
     deleted,
@@ -242,7 +243,7 @@ def label(db: Session, atlas: Atlas, holder: Holder) -> str:
         return atlas.location_path(record.hid)
     if holder.kind == "catalog_entry":
         vendor = db.get(Vendor, record.vendor_hid)
-        return f"{vendor.name} {record.pid}" if vendor else record.pid
+        return catalog.model_label(vendor, record) if vendor else record.pid
     if holder.kind == "circuit":
         return circuit_records.label(record)
     return _item_label(record)
