@@ -89,19 +89,8 @@ const THE_CEILING_ALONE = /busy\.spec\.ts$/;
  */
 const THE_FORMATS_ALONE = /formats\.spec\.ts$/;
 
-/**
- * Chromium as every project uses it. Behind the test container's nginx, whose certificate
- * is a throwaway, it takes any certificate from its start: `ignoreHTTPSErrors` alone
- * answers the error of each new connection as it comes, and a request that opened one
- * after another so, as a style sheet of the web UI did, was given up after ten rounds
- * with `net::ERR_TOO_MANY_RETRIES` (0.9.24, read in Chromium's network log).
- */
-const chrome = {
-  ...devices["Desktop Chrome"],
-  ...(baseURL.startsWith("https:")
-    ? { launchOptions: { args: ["--ignore-certificate-errors"] } }
-    : {}),
-};
+/** Chromium as every project uses it. */
+const chrome = { ...devices["Desktop Chrome"] };
 
 const browsers = [
   { name: "chromium", use: chrome },

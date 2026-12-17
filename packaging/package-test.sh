@@ -9693,6 +9693,13 @@ sys.exit(0 if "e2e" in json.load(open("web/package.json", encoding="utf-8")).get
 # instead, and a PW_TEST_CONNECT_WS_ENDPOINT already set is left alone. It listens on a
 # port that is claimed as make acceptance claims one, by a process that holds the claim
 # until this script ends: no other test on the host draws it meanwhile.
+# The address the browser scenarios open. The container's port is published on 127.0.0.1
+# alone, so "localhost" had each new connection tried on [::1] first and refused; with
+# the throwaway certificate's error answered for each, a style sheet that opened one after
+# another was given up with net::ERR_TOO_MANY_RETRIES, as Chromium's network log showed
+# (0.9.24).
+browser_site() { echo "https://127.0.0.1:$port/hirdir/"; }
+
 start_browser() {
     local playwright browser_port
     if [ -n "${PW_TEST_CONNECT_WS_ENDPOINT:-}" ] || [ "${E2E_HOST_BROWSER:-0}" = 1 ]; then return 0; fi
@@ -9720,11 +9727,11 @@ browser_scenarios() {
     if has_e2e; then
         create_user e2e-admin
         start_browser
-        if E2E_BASE_URL="https://localhost:$port/hirdir/" E2E_USERNAME=e2e-admin \
+        if E2E_BASE_URL="$(browser_site)" E2E_USERNAME=e2e-admin \
             E2E_ACCESS_CODE="$code" npm --prefix web run e2e; then
-            pass "S02 npm --prefix web run e2e against https://localhost:$port/hirdir/"
+            pass "S02 npm --prefix web run e2e against $(browser_site)"
         else
-            fail "S02 npm --prefix web run e2e against https://localhost:$port/hirdir/"
+            fail "S02 npm --prefix web run e2e against $(browser_site)"
         fi
     else
         skip "S02 browser scenarios: web/package.json defines no \"e2e\" script"
@@ -9757,7 +9764,7 @@ browser_check() {
     start_browser
     started=$SECONDS
     report=$work/browser-check.json
-    E2E_BASE_URL="https://localhost:$port/hirdir/" E2E_USERNAME=e2e-admin E2E_ACCESS_CODE="$code" \
+    E2E_BASE_URL="$(browser_site)" E2E_USERNAME=e2e-admin E2E_ACCESS_CODE="$code" \
         E2E_WORKERS=1 PLAYWRIGHT_JSON_OUTPUT_NAME="$report" \
         npm --prefix web run e2e -- --reporter=list,json "${check_spec#web/}" || true
     note "the browser check took $((SECONDS - started)) s, with the browser started"
@@ -9789,7 +9796,7 @@ for suite in report.get("suites", []):
 for error in report.get("errors", []):
     print("FAIL", "the run itself", first_line(error.get("message")), sep="\t")' "$report" 2>&1)
     if [ -z "$said" ]; then
-        fail "S02 the short browser check ran its scenarios against https://localhost:$port/hirdir/ (Playwright wrote no report of them)"
+        fail "S02 the short browser check ran its scenarios against $(browser_site) (Playwright wrote no report of them)"
         return
     fi
     while IFS=$'\t' read -r verdict title why; do
