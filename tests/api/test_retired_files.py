@@ -88,6 +88,29 @@ def test_a_file_read_from_a_system_makes_no_retired_record(
     assert (row["outcome"], row["notes"]) == ("create", ["makes the record retired"])
 
 
+@pytest.mark.parametrize("mode", ["create", "upsert"])
+def test_a_new_hid_beside_the_identifier_of_a_retired_item_is_refused_at_the_identifier(
+    files: Files, make: Maker, mode: str
+) -> None:
+    """The system has the identifier for the retired item, which is no record of the row's
+    key: the row is refused at the identifier, as another item's (P-248), and not told that
+    its key has that item's HID."""
+    system = {"name": "Example Monitor", "kind": "monitoring", "integration": "registered"}
+    made = make.post("/external-systems", system)
+    gone = make.item(hostname="site2-sw-01")
+    held = {"system_hid": made["hid"], "item_hid": gone["hid"], "external_id": "node-1"}
+    make.post("/registrations", held)
+    again = make.get(f"/items/{gone['hid']}")
+    make.post(f"/items/{gone['hid']}/retire", {"row_version": again["row_version"]}, 200)
+    text = f"hid,external_id,hostname\n{new_hid()},node-1,site2-sw-09\n"
+    (row,) = files.preview("items", text, mode=mode, system=system["name"])["rows"]
+    said = "another item, site2-sw-01, is registered with the system under this"
+    assert (row["outcome"], row["reasons"]) == (
+        "rejected",
+        [{"field": "external_id", "message": said}],
+    )
+
+
 def test_a_row_does_not_retire_a_record_that_is_there(files: Files, make: Maker) -> None:
     make.owner("Voice Services")
     said = _reasons(files, "owners", "label,record_status\nVoice Services,retired\n")

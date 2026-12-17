@@ -138,6 +138,21 @@ def _one_of(table: str | None) -> str | None:
     return table.removesuffix("s")
 
 
+# How a row found its record (P-373): by the HID it gives; by its key; by the identifier
+# that the file's system has for it (P-248); or none, to be made, with the HID the row gives
+# where it gives one (P-311).
+BY_HID, BY_KEY, BY_IDENTIFIER, MADE = "hid", "key", "identifier", "made"
+
+
+def _find(run: Run, which: Entity, values: Mapping[str, Any]) -> tuple[Any | None, str]:
+    """Return the record that a row's key finds, or the system's identifier where the file
+    is of a system (`Reported.find_how`), and how it found it."""
+    if isinstance(which, Reported):
+        record, by_identifier = which.find_how(run, values)
+        return record, BY_IDENTIFIER if by_identifier else BY_KEY
+    return which.find(run, values), BY_KEY
+
+
 def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
     """Return the HID a row makes its record with: the one it gives, which no record of
     its table has (P-311), so that the file of every table loads into an empty inventory
@@ -172,9 +187,16 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
             {"hid": f"{hid} is the HID of {one}: an HID is one record's, for good"},
         )
     try:
-        other = which.find(run, {name: value for name, value in values.items() if name != "hid"})
+        other, how = _find(
+            run, which, {name: value for name, value in values.items() if name != "hid"}
+        )
     except Invalid:
         # The key answers to several records: it finds none of them by itself.
+        other, how = None, BY_KEY
+    if other is not None and how == BY_IDENTIFIER and other.record_status == records.RETIRED:
+        # A retired record that the system has under the row's identifier is no record of
+        # its key: the row is refused at the identifier, as another record's, once its
+        # registration is written.
         other = None
     if other is not None and other.hid not in run.made:
         named = which.key(values, other)
@@ -367,12 +389,6 @@ def _not_here(result: Result, values: Mapping[str, Any], note: str | None = None
     result.changes, result.notes = [], [] if note is None else [note]
 
 
-# How a row found its record (P-373): by the HID it gives; by its key; by the identifier
-# that the file's system has for it (P-248); or none, to be made, with the HID the row gives
-# where it gives one (P-311).
-BY_HID, BY_KEY, BY_IDENTIFIER, MADE = "hid", "key", "identifier", "made"
-
-
 @dataclass
 class _Found:
     """The record a row names, or None, and how it was found."""
@@ -402,17 +418,12 @@ def _found(run: Run, which: Entity, values: dict[str, Any]) -> _Found:
             return _Found(None, BY_HID)
         return _Found(None, MADE, _made_as(run, which, values, hid))
     try:
-        if isinstance(which, Reported):
-            record, by_identifier = which.find_how(run, values)
-        else:
-            record, by_identifier = which.find(run, values), False
+        record, how = _find(run, which, values)
     except NoSuchRecord:
         if not run.only_there:
             raise
         return _Found(None, BY_KEY)
-    if record is None:
-        return _Found(None, MADE)
-    return _Found(record, BY_IDENTIFIER if by_identifier else BY_KEY)
+    return _Found(record, how if record is not None else MADE)
 
 
 def _held(run: Run, which: Entity, values: dict[str, Any], found: _Found, claimed: bool) -> None:
