@@ -23,6 +23,9 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerLoad } from "../components/ServerLoad";
 import { Import } from "../pages/Import";
+import { askAgain } from "./hooks";
+import type { Job } from "./preview";
+import { useJob } from "./useJob";
 
 const stage = vi.hoisted(() => {
   const HTML = "http://www.w3.org/1999/xhtml";
@@ -368,12 +371,23 @@ async function open(path: string): Promise<Node> {
         createElement(Route, { path: "/import", element: createElement(Import) }),
         createElement(Route, { path: "/import/:hid", element: createElement(Import) }),
         createElement(Route, { path: "/about", element: createElement(ServerLoad) }),
+        createElement(Route, { path: "/given", element: createElement(GivenJob) }),
       ),
     ),
   );
   leave = () => root.unmount();
   await settle();
   return container;
+}
+
+/**
+ * A job the page holds already and reads afresh, as the Import page holds the answer of a
+ * file it sent: one that is previewed, and so not followed.
+ */
+function GivenJob() {
+  const given = job("previewed") as unknown as Job;
+  const followed = useJob(given.hid, { first: given, afresh: true });
+  return createElement("p", null, followed.error?.message ?? "");
 }
 
 /** Leave the page: what it shows is gone. */
@@ -603,6 +617,18 @@ describe("the job on the Import page, read again by the clock (useJob)", () => {
     await settle();
     await passTo(4600);
     expect(readsOf(JOB)).toEqual([0, 3500, 4500]);
+  });
+
+  it("reads a job it holds again at Try again, where a busy server refused its reading", async () => {
+    serve({ [JOB]: inTurn(FAILS.busy, ok(job("previewed"))) });
+    await open("/given");
+    await passTo(20_000);
+    expect(readsOf(JOB)).toEqual([0]);
+    askAgain();
+    await settle();
+    expect(readsOf(JOB)).toEqual([0, 20_000]);
+    await passTo(40_000);
+    expect(readsOf(JOB)).toEqual([0, 20_000]);
   });
 
   it("lets go of the read that is out when the page is left, and reads nothing more", async () => {

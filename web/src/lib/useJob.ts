@@ -32,7 +32,7 @@ export interface FollowedJob {
    */
   follows: boolean;
   loading: boolean;
-  /** Read it again now, while it is followed and no reading of it is out. */
+  /** Read it again now, where no reading of it is out: Try again. */
   reload: () => void;
   /** The server answered an apply with the job: show it, and follow it while it works. */
   started: (job: Job) => void;
@@ -59,7 +59,7 @@ interface State {
   hid: string;
   job: Job | undefined;
   error: ApiError | null;
-  /** Whether it is still to be read for the first time. */
+  /** Whether a reading is asked for and not answered: the first, or one of Try again. */
   loading: boolean;
 }
 
@@ -89,7 +89,7 @@ export function useJob(
   // busy or away then. A page that has the job already, as the answer of a preview or of
   // an apply holds it, reads it a moment after that answer. 0.9.10: an answer that says
   // how long to leave the server alone is waited for that long (P-265).
-  const reload = useWatch({
+  const look = useWatch({
     key: hid,
     on: loading || follows,
     answered: loading ? undefined : { failure: error },
@@ -127,7 +127,13 @@ export function useJob(
     else if (what === "apply") ended(job);
   }, [job]);
 
-  // What a busy server did not answer is asked for again with Try again (P-265).
+  // What a busy server did not answer is asked for again with Try again (P-265), also where
+  // the job is not followed, as one the page holds and read afresh: its reading then
+  // begins the watch, which reads at once.
+  const reload = useCallback(() => {
+    setState((was) => (was.loading ? was : { ...was, loading: true }));
+    look();
+  }, [look]);
   const refusedBusy = error?.busy != null;
   useEffect(() => (refusedBusy ? hearAskAgain(reload) : undefined), [refusedBusy, reload]);
   const started = useCallback((given: Job) => {
