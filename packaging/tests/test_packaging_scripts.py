@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,13 +15,24 @@ import pytest
 PACKAGING = Path(__file__).resolve().parents[1]
 ROOT = PACKAGING.parent
 SCRIPT = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+# The package test and every file that it reads with source.
+SCRIPTS = [SCRIPT] + [
+    path.read_text(encoding="utf-8") for path in sorted((PACKAGING / "package-test.d").glob("*.sh"))
+]
 
 
-def function(name: str) -> str:
-    """Return the text of one function of the package test, of one line or of several."""
-    found = re.search(rf"^{name}\(\) {{( .*? }}|\n.*?^}})\n", SCRIPT, re.MULTILINE | re.DOTALL)
-    assert found is not None, name
-    return found.group(0)
+def function(*names: str) -> str:
+    """Return the text of these functions of the package test, each of one line or of
+    several, wherever it is written."""
+    texts = []
+    for name in names:
+        pattern = rf"^{name}\(\) {{( .*? }}|\n.*?^}})\n"
+        found = [
+            one.group(0) for text in SCRIPTS for one in re.finditer(pattern, text, re.M | re.S)
+        ]
+        assert len(found) == 1, name
+        texts += found
+    return "".join(texts)
 
 
 def run(folder: Path, script: str, tools: dict[str, str]) -> str:
@@ -86,7 +98,7 @@ def test_the_browser_listens_on_a_port_that_is_claimed(tmp_path: Path) -> None:
 URLOPEN = """import io, urllib.request
 
 class Answer(io.BytesIO):
-    code = 200
+    code = status = 200
     headers = {"Content-Type": "application/json"}
 
 def urlopen(request, timeout):
@@ -149,15 +161,14 @@ def test_a_client_command_in_the_container_has_its_token_from_a_file(tmp_path: P
     ]
     # Every command of the package test that is given a token is given it so: the one
     # HIRDIR_TOKEN on a command line is one that is no token, to be refused; and no
-    # script in quotes is given the token after it, but the printf of with_token.
-    scripts = [SCRIPT] + [
-        path.read_text(encoding="utf-8") for path in (PACKAGING / "package-test.d").glob("*.sh")
-    ]
-    given = {found for text in scripts for found in re.findall(r"HIRDIR_TOKEN=\S+", text)}
+    # script in quotes is given the token after it, but the printf of with_token and the
+    # one of authorized, which writes it to a file for curl.
+    given = {found for text in SCRIPTS for found in re.findall(r"HIRDIR_TOKEN=\S+", text)}
     assert given == {"HIRDIR_TOKEN=%s\\n'", "HIRDIR_TOKEN=not-a-token"}
-    lines = [line for text in scripts for line in text.splitlines()]
+    lines = [line for text in SCRIPTS for line in text.splitlines()]
     assert [line for line in lines if re.search(r"'\s+\"\$token\"", line)] == [
-        '    (umask 077 && printf \'HIRDIR_TOKEN=%s\\n\' "$token" >"$work/token.env")'
+        '    (umask 077 && printf \'HIRDIR_TOKEN=%s\\n\' "$token" >"$work/token.env")',
+        '    (umask 077 && printf \'Authorization: Bearer %s\\n\' "$token" >"$work/token.header")',
     ]
 
 
@@ -196,6 +207,85 @@ def test_a_request_in_a_container_has_its_token_from_a_file_and_a_code_on_its_in
         f'POST {api}/auth/sign-in None {{"username": "pkg-admin", "access_code": "pkg-code-0001"}}',
         f"GET {api}/reference-files/RF-3/content Bearer pkg-session-0001 0",
         f"GET {api}/health/ready None 0",
+    ]
+
+
+def secretless(real: str) -> str:
+    """A stand-in for a tool of the host that fails where a token or an access code of the
+    test is among its arguments, which every user of the host sees in ps, and otherwise
+    runs the tool itself."""
+    return (
+        "#!/bin/bash\n"
+        "for given; do case $given in *pkg-token-0001* | *pkg-code-0001*)\n"
+        '    echo "a secret is on the command line of ${0##*/}" >&2; exit 97 ;; esac; done\n'
+        f'exec {real} "$@"\n'
+    )
+
+
+# curl, as the service answers through nginx: it fails where a token or an access code of
+# the test is among its arguments. Each request is written to the file "asked": its
+# method, its address, and each header and body that it reads from a file, with the mode
+# of that file. Every answer is 200, with a session.
+CURL = """#!PYTHON
+import os, sys
+args = sys.argv[1:]
+if any(secret in arg for arg in args for secret in ("pkg-token-0001", "pkg-code-0001")):
+    sys.exit("a secret is on the command line of curl")
+given, files, address = {}, [], None
+while args:
+    option = args.pop(0)
+    if not option.startswith("--"):
+        address = option
+    elif option not in ("--silent", "--insecure"):
+        value = given[option] = args.pop(0)
+        if value.startswith("@"):
+            files += [open(value[1:]).read().strip(), oct(os.stat(value[1:]).st_mode & 0o777)]
+with open("asked", "a") as asked:
+    print(given["--request"], address, *files, file=asked)
+open(given["--output"], "w").write('{"token": "pkg-session-0001"}')
+open(given["--dump-header"], "w").write("HTTP/1.1 200 OK\\r\\n")
+print(200, end="")
+"""
+
+
+def test_no_token_and_no_access_code_is_on_a_command_line_of_the_host(tmp_path: Path) -> None:
+    """Every user of the host sees the command lines of the package test in ps. So curl
+    reads the token and a body from files that only this user can read, python3 is given
+    an access code on its input, and so is a request in the container (P-376)."""
+    python = shutil.which("python3")
+    assert python is not None
+    said = run(
+        tmp_path,
+        "work=$PWD container=pkg-container prefix=/hirdir port=8443 responses=0\n"
+        "declare -A codes_0016=([person]=pkg-code-0001)\n"
+        + function("request", "authorized", "api", "json_field", "sign_in_body", "sign_in")
+        + function("signed_0016", "fed_inside", "with_token", "local_api", "local_status")
+        + "mode=fresh token=pkg-token-0001\n"
+        'api POST /users \'{"access_code": "pkg-code-0001"}\'\n'
+        "sign_in pkg-admin pkg-code-0001\n"
+        'echo "$status $token"\n'
+        "signed_0016 person\n"
+        "mode=failed-upgrade token=pkg-token-0001\n"
+        'api POST /users \'{"access_code": "pkg-code-0001"}\'\n'
+        'local_status POST /api/v1/auth/sign-in "$(sign_in_body pkg-admin pkg-code-0001)"\n',
+        {
+            "curl": CURL.replace("PYTHON", sys.executable),
+            "python3": secretless(python),
+            "docker": EXEC,
+        },
+    )
+    assert said.splitlines() == ["200 pkg-session-0001", "200"]
+    nginx = "https://127.0.0.1:8443/hirdir/api/v1"
+    service = "http://127.0.0.1:8715/api/v1"
+    code = '"access_code": "pkg-code-0001"'
+    admin = f'{{"username": "pkg-admin", {code}}}'
+    person = f'{{"username": "upgrade-16-person", {code}}}'
+    assert (tmp_path / "asked").read_text().splitlines() == [
+        f"POST {nginx}/users Authorization: Bearer pkg-token-0001 0o600 {{{code}}} 0o600",
+        f"POST {nginx}/auth/sign-in Authorization: Bearer 0o600 {admin} 0o600",
+        f"POST {nginx}/auth/sign-in Authorization: Bearer 0o600 {person} 0o600",
+        f"POST {service}/users Bearer pkg-token-0001 {{{code}}}",
+        f"POST {service}/auth/sign-in None {admin}",
     ]
 
 

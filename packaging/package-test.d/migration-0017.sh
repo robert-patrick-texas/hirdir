@@ -60,13 +60,7 @@ gaps_0017=""
 # signed_0017 KIND: sign in as the user of that kind that before_0017 made, with its
 # access code, through the API of whichever version serves. $status is the answer's,
 # and $token is the session where it is 200, and as it was otherwise.
-signed_0017() {
-    local body
-    body=$(python3 -c 'import json, sys; print(json.dumps({"username": sys.argv[1], "access_code": sys.argv[2]}))' \
-        "upgrade-17-$1" "${codes_0017[$1]:-none}")
-    api POST /auth/sign-in "$body"
-    if [ "$status" = 200 ]; then token=$(json_field token); fi
-}
+signed_0017() { sign_in "upgrade-17-$1" "${codes_0017[$1]:-none}"; }
 
 # mine_0017: the users that before_0017 made, of the last response, GET /users, each as
 # the API gives it, by username.

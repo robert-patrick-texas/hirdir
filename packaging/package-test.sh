@@ -505,23 +505,30 @@ request() {
     fi
 }
 
-# Send a request with the session token in $token.
+# Send a request with the session token in $token. curl reads the header from a file that
+# only this user can read. On its command line, every user of the host would see the token
+# in ps.
 authorized() {
     local method=$1 path=$2
     shift 2
-    request "$method" "$path" --header "Authorization: Bearer $token" "$@"
+    (umask 077 && printf 'Authorization: Bearer %s\n' "$token" >"$work/token.header")
+    request "$method" "$path" --header "@$work/token.header" "$@"
 }
 
 # api METHOD PATH [JSON]: a request to the API under $prefix with the token in $token,
-# and a JSON body when one is given. The pass that installs no nginx makes the same
-# request inside the container, straight to the service: see local_api.
+# and a JSON body when one is given. The body may hold an access code, so curl reads it
+# from a file that only this user can read, as it reads the token. The pass that
+# installs no nginx makes the same request inside the container, straight to the
+# service: see local_api.
 api() {
     local method=$1 path=$2
     shift 2
     if [ "$mode" = failed-upgrade ]; then
         local_api "$method" "$path" "$@"
     elif [ $# -gt 0 ]; then
-        authorized "$method" "$prefix/api/v1$path" --header 'Content-Type: application/json' --data "$1"
+        (umask 077 && printf '%s' "$1" >"$work/request.json")
+        authorized "$method" "$prefix/api/v1$path" --header 'Content-Type: application/json' \
+            --data-binary "@$work/request.json"
     else
         authorized "$method" "$prefix/api/v1$path"
     fi
@@ -763,11 +770,22 @@ linked_kept() {
     json '(lambda kind, hid: {name: said for name, said in {"user": "keep" if kind != "users" and d["user"] and d["user"]["record_status"] != "retired" else None, "contact": "keep" if kind != "contacts" and d["contact"] and d["contact"]["record_status"] != "retired" else None, "operators": [{"hid": o["hid"], "action": "keep"} for o in d["operators"] if o["record_status"] != "retired" and o["hid"] != hid]}.items() if said})(*"'"$1"'".split("/"))'
 }
 
-# sign_in USERNAME ACCESS_CODE: ask for a session. Sets $status and, on 200, $token.
+# sign_in_body USERNAME ACCESS_CODE: the JSON that asks for a session. python3 is given the
+# access code on its input: on its command line, every user of the host would see it in ps.
+sign_in_body() {
+    printf '%s\n%s' "$1" "$2" | python3 -c '
+import json, sys
+
+username, code = sys.stdin.read().split("\n", 1)
+print(json.dumps({"username": username, "access_code": code}))'
+}
+
+# sign_in USERNAME ACCESS_CODE: ask for a session through api, with no token. Sets $status
+# and, on 200, $token. Otherwise $token is left as it was.
 sign_in() {
     local body
-    body=$(python3 -c 'import json, sys; print(json.dumps({"username": sys.argv[1], "access_code": sys.argv[2]}))' "$1" "$2")
-    request POST "$prefix/api/v1/auth/sign-in" --header 'Content-Type: application/json' --data "$body"
+    body=$(sign_in_body "$1" "$2")
+    token="" api POST /auth/sign-in "$body"
     if [ "$status" = 200 ]; then token=$(json_field token); fi
 }
 
@@ -990,12 +1008,13 @@ wait_status() {
 
 # local_status METHOD PATH [JSON]: the status of a request made inside the container,
 # straight to the service on its loopback port, by the Python of the package. For the
-# pass that installs no nginx.
+# pass that installs no nginx. The body is given on the input, as it may hold an access
+# code.
 local_status() {
-    inside /opt/hirdir/python/bin/python3 -I -c '
+    printf '%s' "${3-}" | fed_inside /opt/hirdir/python/bin/python3 -I -c '
 import sys, urllib.error, urllib.request
 
-body = sys.argv[3].encode() if len(sys.argv) > 3 else None
+body = sys.stdin.buffer.read() or None
 request = urllib.request.Request(
     "http://127.0.0.1:8715" + sys.argv[2],
     data=body,
@@ -1007,15 +1026,15 @@ try:
 except urllib.error.HTTPError as error:
     print(error.code)
 except OSError:
-    print("000")' "$@" 2>&1
+    print("000")' "$1" "$2" 2>&1
 }
 
 # local_api METHOD PATH [JSON]: what api does, where there is no nginx: the request is
 # made inside the container, straight to the service on its loopback port, by the
-# Python of the package, with the token in $token. Sets $status and leaves the body in
-# $work/body.
+# Python of the package, with the token in $token and the body on its input. Sets
+# $status and leaves the body in $work/body.
 local_api() {
-    with_token /opt/hirdir/python/bin/python3 -I -c '
+    printf '%s' "${3-}" | with_token --interactive /opt/hirdir/python/bin/python3 -I -c '
 import os, sys, urllib.error, urllib.request
 
 headers = {"Content-Type": "application/json"}
@@ -1023,7 +1042,7 @@ if os.environ["HIRDIR_TOKEN"]:
     headers["Authorization"] = "Bearer " + os.environ["HIRDIR_TOKEN"]
 request = urllib.request.Request(
     "http://127.0.0.1:8715/api/v1" + sys.argv[2],
-    data=sys.argv[3].encode() if len(sys.argv) > 3 else None,
+    data=sys.stdin.buffer.read() or None,
     method=sys.argv[1],
     headers=headers,
 )
@@ -1034,7 +1053,7 @@ except urllib.error.HTTPError as error:
 except OSError:
     sys.exit("000")
 print(answer.code)
-sys.stdout.write(answer.read().decode())' "$@" >"$work/answer" 2>&1 || true
+sys.stdout.write(answer.read().decode())' "$1" "$2" >"$work/answer" 2>&1 || true
     status=$(head -n 1 "$work/answer")
     tail -n +2 "$work/answer" >"$work/body"
 }
@@ -1627,14 +1646,13 @@ failed_upgrade() {
     create_user upgrade-witness
     witness_code=$code
     check "pkg an Admin is created with $previous_version" test -n "$witness_code"
-    body=$(python3 -c 'import json, sys; print(json.dumps({"username": "upgrade-witness", "access_code": sys.argv[1]}))' "$witness_code")
+    body=$(sign_in_body upgrade-witness "$witness_code")
     wait_local_ready || true
     expect "pkg that Admin signs in" "$(local_status POST /api/v1/auth/sign-in "$body")" 200
     # The inventory that the upgrade pass makes, for the migration to fail over: it has
     # changed the tables of that inventory before it comes to what is in its way.
     token=""
-    api POST /auth/sign-in "$body"
-    token=$(json_field token)
+    sign_in upgrade-witness "$witness_code"
     witness_inventory
     particular before
     witness_kept
