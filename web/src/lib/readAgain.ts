@@ -11,13 +11,19 @@ import { sentence } from "./problems";
  * not be read, and when the page tries again, which it does by itself (P-377).
  */
 export function tryingText(what: string, error: ApiError, shown = true): string {
-  const why = sentence(error.message);
-  if (error.busy) return why;
+  if (error.busy) return sentence(error.message);
   if (error.status === 429) {
     return `The ${what} could not be read. This page tries again ${againIn(error.retryAfter)}.`;
   }
-  // The words of a request with no answer ask the reader to try again: here the page does.
-  return `The ${what} could not be read. ${error.status === 0 ? "The server could not be reached." : why} This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
+  return `The ${what} could not be read. ${whyNotRead(error)} This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
+}
+
+/**
+ * Why a reading failed, for a page that reads it again by itself. The words of a request
+ * with no answer ask the reader to try again: here the page does, and they are left out.
+ */
+export function whyNotRead(error: ApiError): string {
+  return error.status === 0 ? "The server could not be reached." : sentence(error.message);
 }
 
 /** What the past imports do with the failure of their last reading. */

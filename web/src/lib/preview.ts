@@ -238,7 +238,7 @@ export function unmatchedMore(listed: number, unmatched: number, notedLeft: numb
   const all = "choose Not found here under Rows to see every one";
   if (notedLeft <= 0) return `${every}: ${all}`;
   // 0.9.25: and the rows with a note, at once (P-377).
-  return `${every}, ${countText(notedLeft)} of them with a note: ${all}, or With a note to see the rows with a note`;
+  return `${every}, ${countText(notedLeft)} of them with a note: choose Not found here under Rows to see them all, or With a note for the noted ones`;
 }
 
 /** What the rows of a tool's file are of, where they find none. */

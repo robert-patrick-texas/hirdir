@@ -705,13 +705,17 @@ export function switchServiceText(
   const then = circuit.at_other_side.in_service;
   const whose = `The ${sideLabel(other)}'s dates then decide whether it is in service, and the months its cost counts`;
   if (then === circuit.in_service) {
-    const either = `${whose}: it is ${then ? "" : "not "}in service today either way`;
-    if (circuit.record_status !== "draft") return `${either}.`;
+    if (circuit.record_status !== "draft") {
+      return `${whose}: it is ${then ? "" : "not "}in service today either way.`;
+    }
+    // A draft is in service at neither side: what changes is its planned cost.
     const now = moneyText(circuit.monthly_cost);
     const would = moneyText(circuit.at_other_side.monthly_cost);
-    return would === now
-      ? `${either}, and its planned cost stays ${now} a month.`
-      : `${either}, and its planned cost would be ${would} a month, where it is ${now} now.`;
+    const cost =
+      would === now
+        ? `Its planned cost stays ${now} a month.`
+        : `Its planned cost would be ${would} a month, not ${now}.`;
+    return `At the ${sideLabel(other)} it is not in service today either. ${cost}`;
   }
   return then
     ? `${whose}: it would be in service today, which it is not now.`

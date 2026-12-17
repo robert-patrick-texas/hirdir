@@ -632,13 +632,14 @@ describe("what switching the side whose dates decide says (P-320 (4), P-374 (5))
       in_service: false,
       at_other_side: { in_service: false, monthly_cost: "0.00" },
     };
+    // 0.9.25, round 4: in short sentences, where it was one of 39 words.
     expect(switchServiceText(draft)).toBe(
-      "The Z side's dates then decide whether it is in service, and the months its cost counts: it is not in service today either way, and its planned cost would be 0.00 a month, where it is 100.00 now.",
+      "At the Z side it is not in service today either. Its planned cost would be 0.00 a month, not 100.00.",
     );
     expect(
       switchServiceText({ ...draft, at_other_side: { in_service: false, monthly_cost: "100.00" } }),
-    ).toMatch(
-      /it is not in service today either way, and its planned cost stays 100\.00 a month\.$/,
+    ).toBe(
+      "At the Z side it is not in service today either. Its planned cost stays 100.00 a month.",
     );
   });
 });

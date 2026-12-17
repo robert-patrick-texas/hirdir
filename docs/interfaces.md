@@ -4918,10 +4918,11 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   activation or disconnection differ, that the other side's dates then decide whether it
   is in service and the months its cost counts, and whether it is in service today
   either way or would stop or start being; where it would, the button asks first, in a
-  dialog that says so. Of a draft, they also say what its planned cost would be: `and
-  its planned cost would be 0.00 a month, where it is 100.00 now`, or `and its planned
-  cost stays 100.00 a month` (P-377 (5)). The server answers both, in `at_other_side`
-  (P-374 (5)).
+  dialog that says so. Of a draft, they say in short sentences that it is not in service
+  at the other side either, and what its planned cost would be: `At the Z side it is not
+  in service today either. Its planned cost would be 0.00 a month, not 100.00.`, or `Its
+  planned cost stays 100.00 a month.` (P-377 (5)). The server answers both, in
+  `at_other_side` (P-374 (5)).
 - **The form of a circuit.** The A side's dates, `A side: installed on` and the others,
   are under the A side, and the Z side's under the Z side; beneath a blank Z date the
   form says what it is read as, from what the form holds now: `Blank: the A side's,
@@ -5571,11 +5572,14 @@ five seconds after the answer to the last, and later where a failed answer names
 wait in `Retry-After`, so requests never pile up on a server that is slow. Before 0.9.25
 the five seconds were counted from when the last was sent, and a wait that an answer named
 was not kept (P-374). 0.9.25: one with no answer in 30 seconds is given up, as on every
-page, where About gave up after fifteen seconds before. The page then says it in the words
-every page uses: "The server could not be reached. Check the connection and try again."
-(P-374). Under the heading the page says when its numbers were read, by the server's clock
-in the application's time zone, and where the last request failed, that it did, when, and
-that the numbers are those of the earlier time; they stay on show. Nothing else on the
+page, where About gave up after fifteen seconds before. The page then says that the server
+could not be reached, as every page does (P-374). It says that it goes on trying, and does
+not ask the reader to try again, since it does so by itself: "The server's measures could
+not be read at 04:07:18 EST. The server could not be reached. This page goes on trying.
+These are the numbers of 04:06:43 EST." Under the heading the page says when its numbers
+were read, by the server's clock in the application's time zone, and where the last request
+failed, that it did, when, and that the numbers are those of the earlier time; they stay on
+show. Nothing else on the
 page is read again by the clock, and what is the same in a new answer is left as it is
 drawn: a part of the page whose numbers are the same, and a row of a table that is the
 same, known by its request ID or by its person.

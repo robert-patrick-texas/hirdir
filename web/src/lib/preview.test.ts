@@ -581,10 +581,10 @@ describe("the unmatched rows with a note, further on in the file (0.9.24, P-364)
     );
     // 0.9.25: with the choice that shows the rows with a note at once (P-377).
     expect(unmatchedMore(20, 5_000, 17)).toBe(
-      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one, or With a note to see the rows with a note",
+      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see them all, or With a note for the noted ones",
     );
     expect(unmatchedMore(11, 12, 1)).toBe(
-      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one, or With a note to see the rows with a note",
+      "and 1 more, 1 of them with a note: choose Not found here under Rows to see them all, or With a note for the noted ones",
     );
     expect(unmatchedMore(10, 10, 0)).toBe("");
   });

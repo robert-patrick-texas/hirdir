@@ -248,7 +248,7 @@ function NoContact({ retired }: { retired: Contact | null }) {
  * `over` is told when a wait that was held ends, for the page to take away the words
  * that said how long it was: they are no longer so.
  */
-function useHeld(until: number, over: () => void): boolean {
+function useWaiting(until: number, over: () => void): boolean {
   const [held, setHeld] = useState(false);
   const ended = useEffectEvent(over);
   useEffect(() => {
@@ -292,7 +292,7 @@ function AccessCode({ username }: { username: string }) {
   const [waitUntil, setWaitUntil] = useState(0);
   const action = useAction();
   // The wait over, its words go: "Try again in 2 seconds" is not so once they have passed.
-  const waiting = useHeld(waitUntil, () => {
+  const waiting = useWaiting(waitUntil, () => {
     if (action.error?.status === 429) action.clear();
   });
   const form = useRef<HTMLFormElement>(null);
