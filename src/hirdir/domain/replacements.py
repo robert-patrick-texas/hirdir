@@ -179,7 +179,11 @@ def what_stays(db: Session, old: Item) -> str:
 
     its_groups = [group.name for _, group in groups.memberships_of(db, [old.hid])[old.hid]]
     connected = circuit_records.connections_of(db, "item_hid", [old.hid])[old.hid]
-    its_circuits = [circuit.name for _, circuit in connected if circuit.record_status != "retired"]
+    its_circuits = [
+        circuit_records.label(circuit)
+        for _, circuit in connected
+        if circuit.record_status != "retired"
+    ]
     running = [items.shown_name(one) for one in hosting.hosting(db, Item.host_item_hid, old.hid)]
     known_to = [system.name for _, system in handover.following(db, old.hid)]
     parts = [
@@ -203,7 +207,11 @@ def _hand_over_circuits(
     The connections of a retired circuit stay as they were."""
     if day > groups.today(db):
         connected = circuit_records.connections_of(db, "item_hid", [old.hid])[old.hid]
-        live = [circuit.name for _, circuit in connected if circuit.record_status != "retired"]
+        live = [
+            circuit_records.label(circuit)
+            for _, circuit in connected
+            if circuit.record_status != "retired"
+        ]
         if live:
             what, go = (
                 (f"the circuit {live[0]}", "goes")

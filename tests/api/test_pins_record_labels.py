@@ -17,7 +17,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.api.inventory import Maker
+from tests.api.inventory import Maker, errors
+from tests.api.test_circuits import Desk
 from tests.api.test_files import Files
 
 SYSTEM = "Example Monitor"
@@ -348,3 +349,47 @@ def test_a_stale_row_names_the_record_its_key_finds_now_of_each_other_kind(
             for row in rows
         ]
     assert reasons == [("stale", [said]) for *_, said in OTHER_KINDS]
+
+
+# A circuit is called by its enterprise circuit ID, or else its name, in each place a
+# person reads one (P-373 (5)): the refusals of a circuit group, and a replacement that
+# would hand a circuit on, whose words named it by its name alone before 0.9.25.
+def test_a_circuit_is_called_by_its_enterprise_circuit_id_or_else_its_name(
+    client: TestClient, inventory: dict[str, str], files: Files
+) -> None:
+    desk = Desk(client, inventory)
+    room = desk.layout()["room"]
+    known = desk.circuit(
+        "Site-2 internet",
+        enterprise_circuit_id="EC-1001",
+        a_location_hid=room["hid"],
+        z_note="carrier network",
+    )
+    plain = desk.circuit("Site-2 backup", a_location_hid=room["hid"], z_note="carrier network")
+    group = desk.post("/circuit-groups", {"name": "Internet access"})
+    members = f"/circuit-groups/{group['hid']}/members"
+    said = []
+    for circuit in (known, plain):
+        desk.post(members, {"circuit_hids": [circuit["hid"]]})
+        said.append(errors(desk.post(members, {"circuit_hids": [circuit["hid"]]}, 409)))
+    old, new = desk.item(hostname="site2-rtr-01"), desk.item(hostname="site2-rtr-02")
+    desk.part(known, "devices", {"devices": [{"item_hid": old["hid"], "side": "a"}]})
+    ahead = {"reason": "rma", "new_item_hid": new["hid"], "replaced_on": "2099-01-01"}
+    refused = desk.post(
+        f"/items/{old['hid']}/replace", {"row_version": old["row_version"], **ahead}, 422
+    )
+    header = "old_item,new_item,reason,replaced_on,back_in_service"
+    text = f"{header}\n{old['hid']},{new['hid']},rma,2026-01-01,false\n"
+    (row,) = files.preview("item_replacements", text)["rows"]
+    for circuit in (known, plain):
+        version = desk.again(circuit)["row_version"]
+        desk.post(f"/circuits/{circuit['hid']}/retire", {"row_version": version}, 200)
+        said.append(errors(desk.post(members, {"circuit_hids": [circuit["hid"]]}, 422)))
+    assert said == [
+        {"circuit_hids": "EC-1001 is in the group already, and is in it once"},
+        {"circuit_hids": "Site-2 backup is in the group already, and is in it once"},
+        {"circuit_hids": "EC-1001 is retired, and is added to no group"},
+        {"circuit_hids": "Site-2 backup is retired, and is added to no group"},
+    ]
+    assert "site2-rtr-01 is on the circuit EC-1001, which goes to the new one" in refused["detail"]
+    assert row["notes"][0].endswith("site2-rtr-01 stays on the circuit EC-1001"), row["notes"]

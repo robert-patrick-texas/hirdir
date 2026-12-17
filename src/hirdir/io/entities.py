@@ -5880,7 +5880,7 @@ class Circuits(Entity):
             return named
         if record is None:
             return ""
-        return record.enterprise_circuit_id or record.name
+        return circuit_records.label(record)
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         db = run.db

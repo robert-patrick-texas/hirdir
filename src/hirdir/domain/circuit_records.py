@@ -38,7 +38,7 @@ from hirdir.db.models import (
     Scaled,
     Vendor,
 )
-from hirdir.domain import audit, choices, circuits, interfaces, items, records, settings, tags
+from hirdir.domain import audit, choices, circuits, interfaces, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
 from hirdir.domain.inheritance import NOTHING, Effective
@@ -166,11 +166,17 @@ def the_one(db: Session, text: str, field: str) -> Circuit:
     return found[0]
 
 
+def label(circuit: Circuit) -> str:
+    """Return what a circuit is called for people: its enterprise circuit ID, or else its
+    name (P-373 (5)). `labels` names a circuit by it among the other kinds."""
+    return circuit.enterprise_circuit_id or circuit.name
+
+
 def reference_texts(db: Session, found: Sequence[Circuit]) -> dict[str, str]:
     """Return how a file names each of the circuits, so that the text finds it alone: the
     enterprise circuit ID where there is one, then the name, and the HID where another
     circuit answers to the same text or the text has the form of an HID."""
-    texts = {circuit.hid: circuit.enterprise_circuit_id or circuit.name for circuit in found}
+    texts = {circuit.hid: label(circuit) for circuit in found}
     keys = sorted({records.key(text) for text in texts.values()})
     answering: dict[str, set[str]] = {key: set() for key in keys}
     for start in range(0, len(keys), 500):
@@ -511,7 +517,7 @@ def _twin_enterprise_id(db: Session, key: str, own: str | None) -> None:
             f"there is already a circuit with the enterprise circuit ID "
             f"{twin.enterprise_circuit_id}: {twin.name}",
             {"enterprise_circuit_id": "another circuit has this enterprise circuit ID"},
-            Existing(RECORD_TYPE, twin.hid, twin.enterprise_circuit_id or twin.name),
+            Existing(RECORD_TYPE, twin.hid, label(twin)),
         )
 
 
@@ -543,11 +549,11 @@ def check_carrier_circuit_id(
     other = primary.hid if primary is not None else listed.circuit_hid if listed else None
     if other is not None:
         twin = primary if primary is not None else db.get(Circuit, other)
-        label = (twin.enterprise_circuit_id or twin.name) if twin is not None else other
+        named = label(twin) if twin is not None else other
         raise Conflict(
-            f"this carrier gives circuit {label} this ID already",
+            f"this carrier gives circuit {named} this ID already",
             {"carrier_circuit_id": "the carrier gives another circuit this ID"},
-            Existing(RECORD_TYPE, other, label),
+            Existing(RECORD_TYPE, other, named),
         )
 
 
@@ -1310,10 +1316,3 @@ def hand_over(db: Session, context: AuditContext, old_hid: str, new_hid: str) ->
             _removed(db, context, DEVICE_TYPE, link, DEVICE_FIELDS)
             continue
         records.apply(db, context, DEVICE_TYPE, link, None, {"item_hid": new_hid})
-
-
-def shown_name(holder: Any) -> str:
-    """Return what a device of a circuit is called: an item's name, a group's name."""
-    if isinstance(holder, Item):
-        return items.shown_name(holder)
-    return holder.name

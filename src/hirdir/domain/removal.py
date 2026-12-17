@@ -241,10 +241,6 @@ class _Ties:
     inside: dict[str, list[str]]
 
 
-def _circuit_label(circuit: Circuit) -> str:
-    return circuit.enterprise_circuit_id or circuit.name
-
-
 def _circuits(db: Session, column: Any, piece: list[str], ties: _Ties) -> None:
     """Add the circuits connected to each record, which refuse its deletion."""
     connected = db.execute(
@@ -254,7 +250,7 @@ def _circuits(db: Session, column: Any, piece: list[str], ties: _Ties) -> None:
         .order_by(Circuit.hid)
     )
     for hid, circuit in connected:
-        tie = Existing(circuit_records.RECORD_TYPE, circuit.hid, _circuit_label(circuit))
+        tie = Existing(circuit_records.RECORD_TYPE, circuit.hid, circuit_records.label(circuit))
         ties.outside[hid].append(tie)
 
 

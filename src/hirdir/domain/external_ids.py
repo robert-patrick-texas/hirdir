@@ -25,7 +25,7 @@ from hirdir.db.models import (
     Site,
     Vendor,
 )
-from hirdir.domain import audit, geography, items, records, systems
+from hirdir.domain import audit, circuit_records, geography, items, records, systems
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
@@ -128,7 +128,7 @@ def _called(record: Any) -> str:
     if isinstance(record, Item):
         return items.shown_name(record)
     if isinstance(record, Circuit):
-        return record.enterprise_circuit_id or record.name
+        return circuit_records.label(record)
     return record.name
 
 

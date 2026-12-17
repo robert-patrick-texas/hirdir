@@ -4,8 +4,8 @@ import made and in the reason a row is left out as stale.
 Each kind has one rule. An item is called by `items.shown_name`; a place by its path; a
 model by its vendor and its PID (`catalog.model_label`); a line of a purchase request by
 its request and its number (`purchases.line_name`); a circuit by its enterprise circuit
-ID or else its name, as the rest of the domain names one; and a record of any other kind
-by the first it has of `KNOWN_BY`.
+ID or else its name (`circuit_records.label`); and a record of any other kind by the
+first it has of `KNOWN_BY`.
 """
 
 from collections.abc import Mapping, Sequence
@@ -42,7 +42,7 @@ def of_records(db: Session, record_type: str, found: Sequence[Any]) -> dict[str,
         asked = removal.read(db, PurchaseRequest, sorted({one.request_hid for one in found}))
         return {one.hid: purchases.line_name(asked[one.request_hid], one) for one in found}
     if record_type == circuit_records.RECORD_TYPE:
-        return {one.hid: one.enterprise_circuit_id or one.name for one in found}
+        return {one.hid: circuit_records.label(one) for one in found}
     named = {}
     for record in found:
         known = next(

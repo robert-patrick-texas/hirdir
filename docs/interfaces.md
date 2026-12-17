@@ -2361,7 +2361,9 @@ known by then. An item is known by the first it has of its name, its host name, 
 serial number and its asset tag; a place by its path; a model by its vendor and PID; a
 circuit by its enterprise circuit ID or else its name; and any other by its name, label,
 number, reference, title or address. A stale row of an import names a record by the same
-label (P-373). `state` is what it is now: `active`, `draft`, `retired` or `deleted`; a
+label (P-373). So does every message that names a circuit: since 0.9.25 a refusal of a
+circuit group and a replacement that would hand a circuit on name it so too, where they
+gave its name alone. `state` is what it is now: `active`, `draft`, `retired` or `deleted`; a
 record with no status of its own, a tag, a network, an address or a membership, is
 `active` while it stands. `also` lists, after them and whole, the vendors and the
 catalog entries that the import made only because a row named them and that no row of

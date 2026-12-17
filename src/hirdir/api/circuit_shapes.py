@@ -30,6 +30,7 @@ from hirdir.domain import (
     circuit_records,
     circuits,
     geography,
+    systems,
     tags,
     weights,
 )
@@ -157,7 +158,7 @@ def devices_out(db: Session, found: Sequence[CircuitDevice]) -> list[c.CircuitDe
                     for name in c.CircuitDeviceOut.model_fields
                     if name not in ("name", "record_status")
                 },
-                name=circuit_records.shown_name(holder),
+                name=systems.holder_name(holder),
                 record_status=holder.record_status,
             )
         )

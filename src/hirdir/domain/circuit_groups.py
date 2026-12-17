@@ -192,7 +192,7 @@ def _counted(count: int) -> str:
 
 def _named(found: Sequence[Circuit]) -> str:
     """Return the names of the first of some circuits, and how many more there are."""
-    shown = [circuit.enterprise_circuit_id or circuit.name for circuit in found[:NAMED_AT_MOST]]
+    shown = [circuit_records.label(circuit) for circuit in found[:NAMED_AT_MOST]]
     more = len(found) - NAMED_AT_MOST
     return ", ".join(shown) + (f" and {more} more" if more > 0 else "")
 
@@ -316,11 +316,7 @@ def _refuse_if_reached(db: Session, group: CircuitGroup) -> None:
             f"retired reaches, {_named(naming)}: give {them} another network, or "
             f"retire {them}, first",
             depends_on=[
-                Existing(
-                    circuit_records.RECORD_TYPE,
-                    circuit.hid,
-                    circuit.enterprise_circuit_id or circuit.name,
-                )
+                Existing(circuit_records.RECORD_TYPE, circuit.hid, circuit_records.label(circuit))
                 for circuit in naming
             ],
         )
@@ -383,15 +379,16 @@ def add_members(
             raise Invalid(
                 "there is no such circuit", {"circuit_hids": f"there is no circuit {hid}"}
             )
+        named = circuit_records.label(circuit)
         if records.refuses_retired(circuit, "circuit", kept=True):
             raise Invalid(
-                f"{circuit.name} is retired",
-                {"circuit_hids": f"{circuit.name} is retired, and is added to no group"},
+                f"{named} is retired",
+                {"circuit_hids": f"{named} is retired, and is added to no group"},
             )
         if _member_of(db, group.hid, circuit.hid) is not None:
             raise Conflict(
-                f"{circuit.name} is in {group.name} already",
-                {"circuit_hids": f"{circuit.name} is in the group already, and is in it once"},
+                f"{named} is in {group.name} already",
+                {"circuit_hids": f"{named} is in the group already, and is in it once"},
             )
         member = CircuitGroupMember(group_hid=group.hid, circuit_hid=circuit.hid)
         records.created(db, context, MEMBER_TYPE, member, MEMBER_FIELDS)
