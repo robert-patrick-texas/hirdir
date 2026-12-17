@@ -791,7 +791,8 @@ class Entity:
 
     def found_now(self, run: Run, values: Mapping[str, Any], record: Any) -> str:
         """Say what stands in the way of a row that was previewed to make its record, now
-        that its key finds `record`: that record, by its kind and its name (P-365)."""
+        that its key finds `record`: that record, by its kind and by what `called` gives
+        (P-365, P-373)."""
         kind = self.record_type.replace("_", " ")
         return f"{self.key(values, record)} is the {kind} {self.called(run, record)} now"
 
