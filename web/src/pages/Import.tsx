@@ -52,6 +52,7 @@ import {
   type Preview,
   previewFailed,
   previewingText,
+  previewWaiting,
   progressText,
   recordPath,
   statusLabel,
@@ -691,10 +692,11 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
                     </th>
                     <td>{entityLabel(job.entity)}</td>
                     <td>{modeLabel(job.mode)}</td>
-                    <td>
+                    <td data-testid="job-status">
                       {statusLabel(job)}
-                      {/* 0.9.19: how far a preview in the background has got (P-325). */}
-                      {isPreviewing(job) && (
+                      {/* 0.9.19: how far a preview in the background has got (P-325), once
+                          it is no longer waiting its turn (P-371). */}
+                      {isPreviewing(job) && !previewWaiting(job) && (
                         <>
                           {" "}
                           <progress
