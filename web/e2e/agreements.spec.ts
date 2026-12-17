@@ -19,7 +19,7 @@
 
 import { expect, type Page } from "@playwright/test";
 import { inForce, openAgreement, openContract, pickContract } from "./contractSteps";
-import { importFile, openItem, region } from "./structure";
+import { importFile, noSidewaysScroll, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -343,6 +343,26 @@ test("D-173: where the contracts of an agreement cannot be read, the form of its
     seen,
     unread.map(() => "500 GET"),
   );
+});
+
+// 0.9.26: the table of the contracts that share the agreement's period held the page wider
+// than a window of 360 pixels, where it is to scroll within its own box, as the staff lines
+// of the Try on the Capacity page are (P-381 (4)).
+test("the renewal of an agreement, with the contracts that share its period, scrolls nowhere sideways at 360 pixels", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openAgreement(page, agreement);
+  await region(page, "Renew").getByRole("button", { name: "Renew", exact: true }).click();
+  const renewal = page.getByTestId("renew-form");
+  await expect(
+    renewal.getByTestId("renew-members-table").locator(`tr[data-member="${coTermedRenewed}"]`),
+  ).toBeVisible();
+  await noSidewaysScroll(page);
+  await expectClean(page, seen);
 });
 
 test("D-173: the renewal of an agreement waits for its contracts, which the form asks about", async ({
