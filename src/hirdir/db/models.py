@@ -1446,7 +1446,12 @@ class ImportJob(Base):
     """A preview of an import or a bulk edit, kept so that what is applied is what was shown."""
 
     __tablename__ = "import_jobs"
-    __table_args__ = (Index("import_jobs_created_at", "created_at"),)
+    # The status is read by the background work's look for the next job, and by the count
+    # of the jobs ahead of one (P-379).
+    __table_args__ = (
+        Index("import_jobs_created_at", "created_at"),
+        Index("import_jobs_status", "status"),
+    )
 
     hid: Mapped[str] = _hid()
     source: Mapped[str] = mapped_column(String(10))

@@ -2981,6 +2981,23 @@ Going back to 0.9.24 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.24_amd64.deb
 ```
 
+### From 0.9.25 to 0.9.26
+
+The schema goes from revision `0021` to `0022`. One index is added, `import_jobs_status`,
+on the status of the import jobs (P-379). The process of the background work finds the next
+job by it, once a second, and a job that waits counts the jobs ahead of it by it, where
+both read every job kept. Nothing that is held is changed, and the upgrade writes no audit
+event. It takes its backup and stops and starts the service as every upgrade does.
+`/etc/hirdir/config.toml` gains no setting.
+
+Every import and bulk edit from before is as it was: one that waits to be applied is
+applied as before.
+
+Going back to 0.9.25 is by the backup the upgrade took, as
+[Going back to the release before](#going-back-to-the-release-before) says, since the
+schema changed: what was entered since is lost, every import previewed or applied since
+among it.
+
 ## Remove
 
 ```bash
