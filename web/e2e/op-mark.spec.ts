@@ -12,6 +12,7 @@
 // is in the name of every record it makes. The account it makes is put away at its end.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { listed } from "./answers";
 import { make, session } from "./referenceSteps";
 import { makePerson, putAway } from "./retiredSteps";
 import { summary } from "./structure";
@@ -171,11 +172,18 @@ test("the mark of an operator: where a short label and a long one break, in a na
 
   // 0.9.25, round 4: the person behind a label, a name of one word wider than its line, is
   // not broken in a table either, as the label is not: the table scrolls in its own box.
+  // The Scoreboard's table of operators, with the most columns beside it, broke it. Its
+  // filter keeps the one item of that label, so no wider label widens the column.
   const people: Array<{ width: number; broken: boolean; sideways: boolean }> = [];
+  const filter = `hostname:prefix:${suffix}-c`;
   for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 800 });
-    await summary(page, `hostname:prefix:${suffix}`, "operator");
-    const marks = page.locator(`th[scope="row"] .operator-mark[data-operator="${named.hid}"]`);
+    const counted = listed(page, "/reports/summary", "by=operator", suffix);
+    await page.goto(`./reports/scoreboard?${new URLSearchParams({ filter }).toString()}`);
+    await counted;
+    const marks = page
+      .getByTestId("score-operators")
+      .locator(`tbody tr[data-operator="${named.hid}"] th .operator-mark`);
     await expect(marks).toContainText(longName);
     people.push({ width, ...(await laidOut(page, marks, ".operator-person")) });
   }
