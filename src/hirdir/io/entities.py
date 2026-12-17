@@ -2651,7 +2651,10 @@ class Items(Reported):
         if record is None:
             # What a tool reports may give no more than what it knows the item by (P-334).
             return values.get("serial_number") or values.get("external_id") or ""
-        return record.name or record.hostname or record.serial_number or record.asset_tag or ""
+        # What the item is called, by the rule of `items.shown_name`, or else nothing.
+        return next(
+            (getattr(record, name) for name in items.CALLED_BY if getattr(record, name)), ""
+        )
 
     def _entry(
         self, run: Run, record: Any | None, values: Mapping[str, Any]
