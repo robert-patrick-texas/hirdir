@@ -65,7 +65,21 @@ export function saysUnmatched(job: Pick<Job, "source" | "mode" | "unmatched">): 
   return job.unmatched > 0 || (job.source === "file" && job.mode === "update");
 }
 
-/** The choices of the filter over a preview's rows, each with its count. */
+/**
+ * The rows a preview shows under Rows: all of them, those of one outcome, or, 0.9.25, those
+ * that have a note, of any outcome (P-377).
+ */
+export type RowsShown = Outcome | "" | "noted";
+
+/** The rows a choice of the filter over a preview's rows shows: all, where it is no other. */
+export function rowsShown(value: string): RowsShown {
+  return value === "noted" || isOutcome(value) ? value : "";
+}
+
+/**
+ * The choices of the filter over a preview's rows, each with its count; and the rows with a
+ * note, which the job does not count.
+ */
 export function outcomeOptions(job: Job): Option[] {
   return [
     { value: "", label: `All rows (${countText(job.row_count)})` },
@@ -75,16 +89,17 @@ export function outcomeOptions(job: Job): Option[] {
         label: `${OUTCOME_LABELS[outcome]} (${countText(outcomeCount(job, outcome))})`,
       }),
     ),
+    { value: "noted", label: "With a note" },
   ];
 }
 
 /** The query of `GET /imports/{hid}/rows` for one page of rows. */
 export function rowsQuery(
-  outcome: Outcome | "",
+  shown: RowsShown,
   offset: number,
-): { outcome?: Outcome; limit: number; offset: number } {
+): { outcome?: Outcome; noted?: true; limit: number; offset: number } {
   return {
-    ...(outcome === "" ? {} : { outcome }),
+    ...(shown === "noted" ? { noted: true } : shown === "" ? {} : { outcome: shown }),
     limit: ROWS_PAGE,
     offset: Math.max(0, Math.floor(offset)),
   };
@@ -102,10 +117,10 @@ export interface RowsPage {
  */
 export function firstPage(
   preview: Preview | null | undefined,
-  outcome: Outcome | "",
+  shown: RowsShown,
   offset: number,
 ): RowsPage | null {
-  if (!preview || outcome !== "" || offset !== 0) return null;
+  if (!preview || shown !== "" || offset !== 0) return null;
   const whole = Math.min(ROWS_PAGE, preview.job.row_count);
   if (preview.rows.length !== whole) return null;
   return { items: preview.rows, total: preview.job.row_count };
@@ -219,8 +234,11 @@ export function notedQuery(job: Pick<Job, "unmatched" | "unmatched_first">) {
 export function unmatchedMore(listed: number, unmatched: number, notedLeft: number): string {
   const more = unmatched - listed;
   if (more <= 0) return "";
-  const noted = notedLeft > 0 ? `, ${countText(notedLeft)} of them with a note` : "";
-  return `and ${countText(more)} more${noted}: choose Not found here under Rows to see every one`;
+  const every = `and ${countText(more)} more`;
+  const all = "choose Not found here under Rows to see every one";
+  if (notedLeft <= 0) return `${every}: ${all}`;
+  // 0.9.25: and the rows with a note, at once (P-377).
+  return `${every}, ${countText(notedLeft)} of them with a note: ${all}, or With a note to see the rows with a note`;
 }
 
 /** What the rows of a tool's file are of, where they find none. */

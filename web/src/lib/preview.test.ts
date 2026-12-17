@@ -37,6 +37,7 @@ import {
   recordPath,
   refusedAtApply,
   rowsQuery,
+  rowsShown,
   rowsToApply,
   statusLabel,
   stoppedText,
@@ -124,6 +125,7 @@ describe("outcomes", () => {
       { value: "update", label: "Update (3)" },
       { value: "unchanged", label: "Unchanged (3)" },
       { value: "rejected", label: "Rejected (1)" },
+      { value: "noted", label: "With a note" },
     ]);
   });
 
@@ -161,6 +163,7 @@ describe("a file that changes only what is there (P-334)", () => {
       "Unchanged (3)",
       "Not found here (2)",
       "Rejected (1)",
+      "With a note",
     ]);
     expect(countsText(only())).toBe(
       "0 to create, 3 to update, 3 unchanged, 2 not found here, 1 rejected",
@@ -226,6 +229,13 @@ describe("rowsQuery", () => {
   it("asks for one page of all rows, or of one outcome", () => {
     expect(rowsQuery("", 0)).toEqual({ limit: ROWS_PAGE, offset: 0 });
     expect(rowsQuery("rejected", 200)).toEqual({ outcome: "rejected", limit: 100, offset: 200 });
+  });
+
+  it("0.9.25: asks for the rows with a note, of any outcome (P-377)", () => {
+    expect(rowsQuery("noted", 100)).toEqual({ noted: true, limit: 100, offset: 100 });
+    expect(rowsShown("noted")).toBe("noted");
+    expect(rowsShown("unmatched")).toBe("unmatched");
+    expect(rowsShown("deleted")).toBe("");
   });
 
   it("never asks for a place before the first row", () => {
@@ -569,11 +579,12 @@ describe("the unmatched rows with a note, further on in the file (0.9.24, P-364)
     expect(unmatchedMore(12, 5_000, 0)).toBe(
       "and 4,988 more: choose Not found here under Rows to see every one",
     );
+    // 0.9.25: with the choice that shows the rows with a note at once (P-377).
     expect(unmatchedMore(20, 5_000, 17)).toBe(
-      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one",
+      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one, or With a note to see the rows with a note",
     );
     expect(unmatchedMore(11, 12, 1)).toBe(
-      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one",
+      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one, or With a note to see the rows with a note",
     );
     expect(unmatchedMore(10, 10, 0)).toBe("");
   });

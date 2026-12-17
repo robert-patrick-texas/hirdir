@@ -256,6 +256,11 @@ test("a tool's file names its first unmatched rows, and then those further on th
     await expect(noted.locator("li").last()).toHaveText(
       "and 6 more: choose Not found here under Rows to see every one",
     );
+    // 0.9.25: With a note under Rows shows the rows with a note at once, of any outcome (P-377).
+    await job.getByLabel("Show", { exact: true }).selectOption({ label: "With a note" });
+    const shown = job.getByTestId("preview-rows").locator("tbody tr");
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAttribute("data-row", "15");
     await expectClean(page, seen);
   } finally {
     await retire(request, headers, system.hid);
