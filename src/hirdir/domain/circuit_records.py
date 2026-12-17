@@ -172,6 +172,11 @@ def label(circuit: Circuit) -> str:
     return circuit.enterprise_circuit_id or circuit.name
 
 
+# The order of `label` in a query, for a list that is cut by a limit: the label as it is
+# compared, without case (P-383 (3)).
+LABEL_ORDER: ColumnElement[str] = func.coalesce(Circuit.enterprise_circuit_id_key, Circuit.name_key)
+
+
 def reference_texts(db: Session, found: Sequence[Circuit]) -> dict[str, str]:
     """Return how a file names each of the circuits, so that the text finds it alone: the
     enterprise circuit ID where there is one, then the name, and the HID where another

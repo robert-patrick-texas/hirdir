@@ -1,16 +1,15 @@
 """The order in which a sentence names two records (P-383 (3)).
 
-Pins today's answer for 0.9.27, so that the lane that orders the names in one place sees
-each answer that moves. Two places are pinned.
+Two places are held.
 
 `systems.registered()` says which records are registered with a system under one
-identifier, and each of its three callers orders the records itself. `registered_as`, for
-a row found by the identifier alone, orders them by what the sentence says of each, in
-reverse and with case: so "the item site1-b" comes before "the item Site1-A", and "the item
-site2-a" before "the item Site2-B". `known_now`, for a row whose HID names no record, puts
-the items first, then orders by the name without case. `reported`, for a row found by its
-HID, orders by the name without case. Where an item and a device group have the
-identifier, both callers that meet that name the item first.
+identifier. Since 0.9.27 it orders them itself, in one way for each of its three callers:
+the items first, then by the name without case, then by HID. `registered_as`, for a row
+found by the identifier alone, ordered them itself until then, by what the sentence says of
+each, in reverse and with case: so "the item site1-b" came before "the item Site1-A".
+`known_now`, for a row whose HID names no record, and `reported`, for a row found by its
+HID, ordered them as `registered()` does now. Where an item and a device group have the
+identifier, the item is named first.
 
 `contacts._circuits` lists the circuits that name a contact by what each is called, its
 enterprise circuit ID or else its name, without case, then by the side, the carrier's
@@ -65,9 +64,9 @@ def system(make: Maker) -> dict[str, Any]:
     )
 
 
-# Pins today's answer for 0.9.27 (P-383 (3)).
+# P-383 (3).
 @pytest.mark.parametrize("kind", list(KINDS))
-def test_a_row_found_by_its_identifier_names_two_records_in_reverse_with_case(
+def test_a_row_found_by_its_identifier_names_two_records_by_kind_then_name(
     make: Maker, files: Files, system: dict[str, Any], kind: str
 ) -> None:
     """`registered_as`: two records of the other kind, and one of each kind."""
@@ -89,7 +88,7 @@ def test_a_row_found_by_its_identifier_names_two_records_in_reverse_with_case(
         [
             {
                 "field": "external_id",
-                "message": f"{_said(other, 'site1-b')} and {_said(other, 'Site1-A')} are "
+                "message": f"{_said(other, 'Site1-A')} and {_said(other, 'site1-b')} are "
                 f"{under}: {goes}",
             }
         ],
@@ -105,7 +104,7 @@ def test_a_row_found_by_its_identifier_names_two_records_in_reverse_with_case(
     ]
 
 
-# Pins today's answer for 0.9.27 (P-383 (3)).
+# P-383 (3).
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_a_row_whose_hid_names_no_record_names_two_records_by_kind_then_name(
     make: Maker, files: Files, system: dict[str, Any], admin: dict[str, str], kind: str
@@ -150,7 +149,7 @@ def test_a_row_whose_hid_names_no_record_names_two_records_by_kind_then_name(
     ]
 
 
-# Pins today's answer for 0.9.27 (P-383 (3)).
+# P-383 (3).
 @pytest.mark.parametrize("kind", list(KINDS))
 def test_a_row_found_by_its_hid_names_the_two_records_that_have_its_identifier_by_name(
     make: Maker, files: Files, system: dict[str, Any], kind: str
@@ -181,7 +180,7 @@ def test_a_row_found_by_its_hid_names_the_two_records_that_have_its_identifier_b
     ]
 
 
-# Pins today's answer for 0.9.27 (P-383 (3)).
+# P-383 (3).
 def test_the_circuits_of_a_contact_are_listed_by_what_each_is_called_without_case(
     client: TestClient, inventory: dict[str, str]
 ) -> None:
