@@ -5437,7 +5437,9 @@ meanwhile is not brought back. After Apply or Resume on the Import page it is on
 heading of the job, and the window stays where it was. Where the apply or the file is
 refused it is on the button that was pressed, or in the field that was refused. Whoever
 has put it elsewhere meanwhile keeps it there, and a pointer gets no ring where none
-was.
+was. 0.9.25: Record what is seen and Seen now, of an item or of a stack or a cluster, are
+disabled while their change is under way. Pressed by the keyboard, each leaves it at the
+foot of their buttons, as Save does.
 
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,

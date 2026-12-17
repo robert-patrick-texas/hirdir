@@ -745,3 +745,31 @@ test("Preview again of a bulk edit that is refused leaves the keyboard on its bu
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["503 POST"]);
 });
+
+// 0.9.25, round 4: Record what is seen and Seen now are disabled while their change is under
+// way. Pressed by the keyboard, they leave it at the foot of their buttons, as Save does.
+test("Record what is seen and Seen now, pressed with the keyboard, leave it at the foot of their buttons", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const [hid = ""] = await items(request, headers, `${suffix}-seen`);
+  const { seen, settled } = await open(page, account);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`./items/${hid}`);
+  await settled();
+  const part = region(page, "Record what is seen");
+  const foot = part.locator(".actions");
+  await part.getByLabel("Observed status").selectOption("online");
+  const recorded = answer(page, "PATCH", `/items/${hid}`);
+  await press(part.getByRole("button", { name: "Record what is seen" }));
+  expect((await recorded).status()).toBe(200);
+  await expectKeyboardOn(page, settled, foot);
+  const again = answer(page, "PATCH", `/items/${hid}`);
+  await press(part.getByRole("button", { name: "Seen now" }));
+  expect((await again).status()).toBe(200);
+  await expectKeyboardOn(page, settled, foot);
+  await expectClean(page, seen);
+});

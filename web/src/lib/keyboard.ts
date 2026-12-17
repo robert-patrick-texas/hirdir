@@ -11,6 +11,18 @@ export function keyboardLost(): boolean {
   return now === null || now === document.body;
 }
 
+/**
+ * A button pressed by the keyboard is disabled, or goes, while its change is under way: the
+ * foot it stands in takes the keyboard (`tabIndex={-1}`), so that it is not lost to the page.
+ * A pointer had no ring on it, and gets none there (P-360).
+ */
+export function keepKeyboardAt(foot: HTMLElement | null | undefined): void {
+  const at = document.activeElement;
+  if (foot && at && foot.contains(at) && at.matches(":focus-visible")) {
+    foot.focus({ preventScroll: true });
+  }
+}
+
 /** The ref of a button that comes in the place of what had the keyboard, and so takes it. */
 export function takeKeyboard(button: HTMLElement | null): void {
   if (button && keyboardLost()) button.focus({ preventScroll: true });
