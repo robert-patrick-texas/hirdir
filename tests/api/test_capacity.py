@@ -249,6 +249,31 @@ def test_lines_that_multiply_go_out_to_a_file_and_back(
     ]
 
 
+def test_null_leaves_a_line_that_adds_with_no_share_and_is_refused_for_one_that_multiplies(
+    make: Maker, staff: dict
+) -> None:
+    """A line that multiplies always has a share, so null is no clear of it: it is refused,
+    as for any field that always has a value. A line that adds has none, and null leaves
+    it so (P-373 (7))."""
+    made = multiplier(make, "AI assistant", "1.25", [staff["engineer"]], share="0.5")
+    body = {"row_version": made["row_version"], "share": None}
+    problem = make.patch(f"/capacity-lines/{made['hid']}", body, 422)
+    assert errors(problem) == {"share": "must not be blank"}
+    assert make.get(f"/capacity-lines/{made['hid']}")["share"] == "0.5"
+    adds = staff["engineer"]
+    body = {"row_version": adds["row_version"], "share": None}
+    assert make.patch(f"/capacity-lines/{adds['hid']}", body)["share"] is None
+    # Made to multiply with nothing said, it takes the whole, as a new line does.
+    tooling = staff["tooling"]
+    body = {
+        "row_version": tooling["row_version"],
+        "effect": "multiply",
+        "factor": "1.1",
+        "applies_to": [adds["hid"]],
+    }
+    assert make.patch(f"/capacity-lines/{tooling['hid']}", body)["share"] == "1"
+
+
 @pytest.fixture
 def files(client: TestClient, inventory: dict[str, str]) -> Files:
     return Files(client, inventory)

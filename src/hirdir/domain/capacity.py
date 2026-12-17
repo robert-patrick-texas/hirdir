@@ -218,6 +218,9 @@ def _effect(
             {"factor": "how much more one person does with it, at least 1"},
         )
     share = final("share")
+    if share is None and line is not None and "share" in fields:
+        # A line that multiplies always has a share: null clears nothing (P-373 (7)).
+        raise Invalid("the share is not acceptable", {"share": "must not be blank"})
     if share is None:
         values["share"] = share = Decimal(1)
     if share > 1:

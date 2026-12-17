@@ -1650,7 +1650,7 @@ A source of resource units, or a call on them other than the infrastructure.
 | `quantity` | decimal, default 1 | positions, contracted blocks of hours, subscriptions. Blank on a line that multiplies |
 | `units_each` | decimal | resource units that one of `quantity` provides or consumes. Blank on a line that multiplies |
 | `factor` | decimal | a line that multiplies: how much more one person does with it, at least 1: `1.25` |
-| `share` | decimal | a line that multiplies: the share of the positions that use it, from 0 to 1. Left out, 1 |
+| `share` | decimal | a line that multiplies: the share of the positions that use it, from 0 to 1. Left out, 1. A line that multiplies always has one, so a change refuses `null` for it; for a line that adds, `null` leaves it blank |
 | `applies_to` | references | a line that multiplies: the staff lines it works on, which add. Kept in `capacity_line_targets`, one row to a line it works on |
 | `annual_cost` | money | optional, for comparing options |
 | `vendor_hid` | reference | optional; the line then appears in that vendor's portfolio |
