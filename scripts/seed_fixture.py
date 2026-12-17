@@ -1664,7 +1664,11 @@ def plan_circuits(
             gone is not None
             and gone < today
             and (number == 3 or dice.chance(0.6, "retired circuit", number))
-        ) or dice.chance(0.01, "taken out", number)
+        ) or (
+            # Taken out, but not before a disconnection to come, which Retire waits for
+            # (P-380).
+            (gone is None or gone < today) and dice.chance(0.01, "taken out", number)
+        )
         planned.append(circuit)
     return planned
 

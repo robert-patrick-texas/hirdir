@@ -1783,6 +1783,15 @@ out, and is in service on no day. A draft is not yet in service (P-362).
 A circuit whose Z side has no dates of its own is so read by the A side's dates,
 whichever side it counts at, as every circuit was before 0.9.18.
 
+**Retiring.** A circuit is retired on the day its cost side is disconnected, or after.
+Retire refuses one whose disconnection in force of the side `cost_side` names is still
+to come, by every door: the API, the command line and its page. A later disconnection
+of the other side does not hold it back, and a draft is retired as before. A retired
+circuit's disconnection is not moved to a day to come, nor its `cost_side` to a side
+disconnected on a day to come. A circuit retired before 0.9.26 with such a day stays as
+it is: it costs until that day and carries no weight. A file that makes such a circuit
+retired loads, and the row asks for the date to be corrected (P-380).
+
 **Where it counts.** The cost and the support weight of a circuit count at one site:
 that of the location of its `cost_side`, or of the other side where that one has no
 location. `cost_site_hid` is that site, read when it is asked for. A new circuit is
