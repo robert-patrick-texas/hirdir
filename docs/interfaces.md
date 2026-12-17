@@ -5374,7 +5374,14 @@ drawn.
 (P-366). 0.9.25: a proxy's `429` on a job is said as "The import could not be read. This
 page tries again in 6 seconds.", with the seconds of `Retry-After`, or "shortly" where it
 names none, and no Try again, since the page tries again by itself (P-377). It said "Too
-many attempts. Try again in 6 seconds." before. The past imports say Loading… only while
+many attempts. Try again in 6 seconds." before. 0.9.26: the Import page says a busy answer
+and a proxy's `429` as About does, by one rule (P-381 (3)): "The import could not be read.
+The server is busy. This page tries again in 5 seconds." The wait is the one the page
+keeps: as long as `Retry-After` says, and never less than a second for a job, or two
+seconds for the past imports. A `429` that names no wait says the page's own wait, where it
+said "shortly". A busy answer said "The server is busy and did not answer this. Try again in 5
+seconds." before, which asked the reader to do what the page does by itself. Its Try again
+stays, to read it at once. The past imports say Loading… only while
 their first reading is out, and not for as long as the server is away beside a job that
 says so. 0.9.25: what a page reads again by the clock, a job that is followed, the list of
 past imports while it holds one under way, and About's measures, is read by one rule

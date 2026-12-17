@@ -937,6 +937,10 @@ interface Speaks {
 
 const NONE = "(no such part)";
 const BUSY = "The server is busy and did not answer this. Try again in 5 seconds. / Try again";
+// 0.9.26: a part that goes on trying said a busy server as BUSY, which asked the reader to
+// do what the page does by itself (P-381 (3)).
+const BUSY_TRYING =
+  "The import could not be read. The server is busy. This page tries again in 5 seconds. / Try again";
 const AWAY = "The server could not be reached.";
 const ERROR = "Something went wrong; the request ID is req-0001.";
 const trying = (what: string, why: string, shown: boolean) =>
@@ -976,7 +980,7 @@ const WHO_SPEAKS: Speaks[] = [
     job: "followed",
     list: "answered",
     read: "busy",
-    jobSays: `goes on trying: ${BUSY}`,
+    jobSays: `goes on trying: ${BUSY_TRYING}`,
     listSays: "",
   },
   {
@@ -1000,7 +1004,13 @@ const WHO_SPEAKS: Speaks[] = [
     jobSays: trying("import", AWAY, true),
     listSays: "",
   },
-  { job: "followed", list: "busy", read: "busy", jobSays: `goes on trying: ${BUSY}`, listSays: "" },
+  {
+    job: "followed",
+    list: "busy",
+    read: "busy",
+    jobSays: `goes on trying: ${BUSY_TRYING}`,
+    listSays: "",
+  },
   {
     job: "followed",
     list: "error",
@@ -1019,7 +1029,7 @@ const WHO_SPEAKS: Speaks[] = [
     job: "never read",
     list: "busy",
     read: "busy",
-    jobSays: `goes on trying: ${BUSY}`,
+    jobSays: `goes on trying: ${BUSY_TRYING}`,
     listSays: "",
   },
   {
@@ -1039,6 +1049,21 @@ describe("0.9.25: plainer words on the Import page (P-377)", () => {
     expect(saysOf(jobPart(page))).toBe(
       "goes on trying: The import could not be read. This page tries again in 6 seconds.",
     );
+  });
+
+  // 0.9.26: it said "shortly" where the 429 named no wait (P-381 (3)).
+  it("says of a proxy's 429 that names no wait the second the page waits, and reads then", async () => {
+    serve({
+      [JOB]: inTurn(ok(job("applying")), () => problem(429, "Too Many Requests", "")),
+      [LIST]: ok(list("applied")),
+    });
+    const page = await open("/import/IMP-000001");
+    await passTo(1500);
+    expect(saysOf(jobPart(page))).toBe(
+      "goes on trying: The import could not be read. This page tries again in 1 second.",
+    );
+    await passTo(2500);
+    expect(readsOf(JOB)).toEqual([0, 1000, 2000]);
   });
 
   it("says no Loading… of the past imports for as long as the server is away beside a job", async () => {

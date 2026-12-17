@@ -13,9 +13,10 @@
 //      another list while the server is away, they leave it to the job's part all the same,
 //      and are read again as soon as the job is; where no job is followed and no list ever
 //      came, they say why, and not that the page goes on trying, since it does not.
-//   4. A busy server keeps its own words and its wait, with Try again, and the keyboard that
-//      pressed it goes to the heading as the button goes, unless it was put elsewhere. A job
-//      that the server has no more, and a session that ended, are not tried again.
+//   4. A busy server is said with its wait, as About says it (0.9.26, P-381 (3)), with Try
+//      again, and the keyboard that pressed it goes to the heading as the button goes, unless
+//      it was put elsewhere. A job that the server has no more, and a session that ended,
+//      are not tried again.
 //   5. The panel of a bulk edit says it as the Import page does.
 //
 // And of 0.9.24 (P-366):
@@ -44,7 +45,8 @@ const expect = expects.configure({ timeout: 20_000 });
 const suffix = mark("out-of-reach");
 const trying = (what: string, shown = true) =>
   `The ${what} could not be read. The server could not be reached. This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
-const BUSY = "The server is busy and did not answer this. Try again in 60 seconds.";
+const BUSY =
+  "The import could not be read. The server is busy. This page tries again in 60 seconds.";
 
 type Job = { hid: string; status: string; file_name: string | null; source: string };
 
@@ -485,7 +487,7 @@ test("the keyboard that pressed Try again is on the heading once the button goes
   await cleanButForReach(page, seen, refusals);
 });
 
-test("a busy server keeps its words and its wait, and Try again asks at once; a job that is gone and a session that ended are not tried again", async ({
+test("a busy server is said with its wait, and Try again asks at once; a job that is gone and a session that ended are not tried again", async ({
   page,
   account,
   request,
