@@ -4145,10 +4145,12 @@ def show_circuit(
     weight = found["effective"]["support_weight"]
     if weight["value"] is not None and weight["source"] != "own":
         weight = {**weight, "value": f"{weight['value']} ({weight['source']})"}
-    # A draft is not yet in service, and its cost is what it will cost (P-377 (2)).
+    # A draft is not yet in service, and a cost it has today is what it will cost. One
+    # that its dates do not count today costs 0.00, which is not what it will cost, so
+    # that 0.00 has no mark (P-377 (2)).
     draft = found["record_status"] == "draft"
     in_service = str(found["in_service"]).lower()
-    planned = " (what it will cost)" if draft else ""
+    planned = " (what it will cost)" if draft and found["monthly_cost"] != "0.00" else ""
     lines: list[tuple[str, Any]] = [
         ("hid", found["hid"]),
         ("name", found["name"]),

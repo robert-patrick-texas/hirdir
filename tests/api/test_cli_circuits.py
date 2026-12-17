@@ -1,10 +1,12 @@
 """The circuit commands of the command line (P-154), run against the application itself."""
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir import clock
 from tests.api import test_cli
 from tests.api.test_circuits import Desk
 
@@ -107,6 +109,20 @@ def test_a_draft_says_it_is_not_yet_in_service_and_its_cost_is_what_it_will_cost
     assert "in_service:          false (a draft is not yet in service)\n" in shown
     assert "monthly_cost:        100.00 (what it will cost)\n" in shown
     assert "annual_cost:         1200.00 (what it will cost)\n" in shown
+    # A draft activated later costs 0.00 until then, which is not what it will cost.
+    later = clock.today(clock.DEFAULT_ZONE) + timedelta(days=30)
+    ordered = desk.circuit(
+        "Site-2 ordered",
+        record_status="draft",
+        a_location_hid=room,
+        z_note="carrier network",
+        a_activated_on=later.isoformat(),
+    )
+    desk.part(ordered, "costs", {"description": "Port", "monthly_cost": "100"})
+    shown = run("circuits", "show", "Site-2 ordered").output
+    assert "in_service:          false (a draft is not yet in service)\n" in shown
+    assert "monthly_cost:        0.00\n" in shown
+    assert "annual_cost:         0.00\n" in shown
     active = run("circuits", "show", "EC-0042").output
     assert "in_service:          true\n" in active
     assert "monthly_cost:        1000.00\n" in active
