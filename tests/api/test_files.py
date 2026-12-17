@@ -321,7 +321,9 @@ def test_create_mode_refuses_a_row_that_matches(files: Files, make: Maker, catal
         "items", "vendor,pid,serial_number\nCisco,C9300-48P,S1\nCisco,C9300-48P,S2\n", mode="create"
     )
     assert [row["outcome"] for row in preview["rows"]] == ["rejected", "create"]
-    assert "exists already" in preview["rows"][0]["reasons"][0]["message"]
+    assert preview["rows"][0]["reasons"][0]["message"] == (
+        "Cisco C9300-48P S1 is the item S1 now, and the mode is create"
+    )
 
 
 def test_two_rows_that_name_one_record_reject_the_second(files: Files, catalog: dict) -> None:
