@@ -31,6 +31,12 @@ import { expectClean, mark, signIn, test, watch } from "./support";
 test.describe.configure({ mode: "serial" });
 
 const suffix = mark("import-waiting");
+
+// The routes of a scenario go with it: a read still in flight through one when it ends
+// fails, and the failure is laid on the scenario that runs next.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
 /** More than a hundred: the server previews the file in the background. */
 const MANY = 120;
 const NOTHING = { created: 0, updated: 0, unchanged: 0, rejected: 0 };
