@@ -57,6 +57,7 @@ import {
   sendRetire,
 } from "../lib/person";
 import { allows, roleLabel } from "../lib/roles";
+import { keptWhole } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { CheckField, RadioGroupField, SelectField } from "./Field";
 import { OperatorMark } from "./Operator";
@@ -105,7 +106,7 @@ function PersonDialog({ title, testId, opener, onCancel, children }: DialogProps
       data-testid={testId}
       onCancel={onCancel}
     >
-      <h2 id={`${id}-title`}>{title}</h2>
+      <h2 id={`${id}-title`}>{keptWhole(title)}</h2>
       {children}
     </dialog>
   );

@@ -3,6 +3,7 @@
 // the page, and closes as Cancel does on Escape.
 
 import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { keptWhole } from "./ConfirmButton";
 
 interface AskFirstProps {
   /** The question, as the heading of the dialog. */
@@ -38,7 +39,7 @@ export function AskFirst({ title, children, confirmLabel, onConfirm, onCancel }:
         onCancel();
       }}
     >
-      <h2 id={`${id}-title`}>{title}</h2>
+      <h2 id={`${id}-title`}>{keptWhole(title)}</h2>
       <div className="dialog-body">{children}</div>
       <p className="actions">
         <button type="button" onClick={onCancel}>
