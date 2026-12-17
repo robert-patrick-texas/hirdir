@@ -3589,7 +3589,11 @@ is, and costs until that day. The circuit list finds such circuits, with
 `include_archived` and today's date in the filter: `record_status:eq:retired
 cost_side:eq:a a_disconnected_on:gt:2026-12-17` finds those counted at the A side, and
 `record_status:eq:retired cost_side:eq:z effective.z_disconnected_on:gt:2026-12-17`
-those counted at the Z side (P-380).
+those counted at the Z side (P-380). A change and Retire look at `row_version` before
+these rules. So a page that read a circuit before another person retired it, or gave it
+a disconnection to come, is told that the circuit has changed: a `409`, and the page
+offers to load it again. A request at the circuit's own version is refused as above
+(P-384).
 
 **Its parts.** `GET /circuits/{hid}/carriers`, `/costs`, `/devices` and `/contacts`
 list the segments of its path, its cost lines, the devices it connects and

@@ -172,13 +172,20 @@ def jsonable(value: Any, name: str = "") -> Any:
     return value
 
 
-def touch(record: Any, context: AuditContext, expected_version: int | None) -> None:
-    """Refuse a stale edit, then mark record as changed by the caller."""
+def refuse_stale(record: Any, expected_version: int | None) -> None:
+    """Refuse a change made against a version of record that is no longer its own: a
+    `409`, and the page that read it offers to read it again. A change calls this before
+    its rules where a rule would refuse what a stale page sends with a `422` (P-384)."""
     if expected_version is not None and record.row_version != expected_version:
         raise StaleVersion(
             f"this record is at version {record.row_version}, "
             f"and the change was made against version {expected_version}"
         )
+
+
+def touch(record: Any, context: AuditContext, expected_version: int | None) -> None:
+    """Refuse a stale edit, then mark record as changed by the caller."""
+    refuse_stale(record, expected_version)
     record.row_version += 1
     record.updated_at = clock.now()
     record.updated_by = context.actor_hid
