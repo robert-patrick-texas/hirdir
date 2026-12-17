@@ -1504,6 +1504,49 @@ def test_the_wait_for_a_turn_is_in_the_time_of_a_request_with_a_body(ticking: Cl
     assert meter.picture(*ticking()).response_ms == load.Spread(5000.0, 5000.0, 5000.0)
 
 
+def test_a_request_whose_client_has_gone_gives_back_its_turn_and_runs_nothing(
+    ticking: Clock,
+) -> None:
+    """One turn at the database, which a read holds. Two reads wait for it. The client of
+    the first goes away while it waits: when its turn comes, it gives the turn back at once
+    and nothing of it runs, so the second has the turn next. It is counted as failed, as a
+    request that is given up is (P-372)."""
+    meter = a_meter()
+    turns = anyio.Semaphore(1)
+    entered: list[str] = []
+
+    async def scene() -> list[Wire]:
+        let_go = asyncio.Event()
+
+        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+            entered.append(scope["path"])
+            if scope["path"] == f"{API}/tags":
+                await let_go.wait()
+            await _begin(send)
+            await send({"type": "http.response.body", "body": b"[]"})
+
+        gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
+        wires = [
+            Wire(meter, turns=turns),
+            Wire(meter, path=f"{API}/items", turns=turns),
+            Wire(meter, path=f"{API}/users", turns=turns),
+        ]
+        held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
+        await until(lambda: turns.statistics().tasks_waiting == 2)
+        gone = wires[1]
+        gone.pieces.clear()
+        gone.gone.set()
+        let_go.set()
+        await asyncio.gather(*held)
+        return wires
+
+    wires = asyncio.run(scene())
+    assert entered == [f"{API}/tags", f"{API}/users"]
+    assert [wire.status for wire in wires] == [200, None, 200]
+    assert turns.value == 1
+    assert counted(meter, ticking) == (2, 0, 1, 0)
+
+
 def test_the_health_word_of_a_monitor_needs_no_turn_and_no_thread(
     config: Config, built: tuple[FastAPI, Config]
 ) -> None:

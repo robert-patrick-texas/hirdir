@@ -513,9 +513,15 @@ class _Flight:
     # not among the reads, by which what is refused is decided.
     kept: bool = False
     # Since when the server has waited for a piece of its body, while it waits.
-    # The request then waits for its sender and not for the server: it is in flight,
-    # in neither measure, and has no age.
     sending: float | None = None
+
+    @property
+    def waits_for_server(self) -> bool:
+        """Say whether the request waits for the server, its turn at the database too, and
+        not for a piece of its body from its sender. Only then has it an age, and is its
+        time so far in the measures. While it waits for its sender it is in flight all the
+        same."""
+        return self.sending is None
 
 
 @dataclass
@@ -692,7 +698,7 @@ class Meter:
             if self._read_at is None or not 0 <= now - self._read_at < READ_EVERY_SECONDS:
                 return self._read(self._advance(now, cpu))
             flight = self._flights.get(token)
-            if flight is not None and flight.measured and flight.sending is None:
+            if flight is not None and flight.measured and flight.waits_for_server:
                 taken_ms = (now - flight.began) * 1000
                 band = band_of(taken_ms, bounds_of(self.ceiling.response_ms))
                 if band > HEALTHS.index(self._reading.health):
@@ -708,7 +714,7 @@ class Meter:
             now = self._advance(now, cpu)
             reading = self._read(now)
             flying = [flight for token, flight in self._flights.items() if token != but]
-            waits = [(now - flight.began) * 1000 for flight in flying if flight.sending is None]
+            waits = [(now - flight.began) * 1000 for flight in flying if flight.waits_for_server]
             # What the steps count is taken as it stands, under the lock.
             steps = [copy(step) for step in self._steps]
             ceiling = self.ceiling
@@ -871,7 +877,7 @@ class Meter:
                 if read:
                     reads.append(taken)
         for flight in self._flights.values():
-            if flight.measured and flight.sending is None:
+            if flight.measured and flight.waits_for_server:
                 waited = (now - flight.began) * 1000
                 every.append(waited)
                 if not flight.kept:
