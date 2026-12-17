@@ -252,7 +252,8 @@ def create_user(
         ),
     ] = False,
 ) -> None:
-    """Create a user and print the access code, which is not shown again.
+    """Create a user and print the access code, which is not shown again, or set a code of
+    your choosing with --access-code, typed on the input and never on the command line.
 
     The person is a contact: --name, with --email, --phone and --phone2 where known,
     makes it with the user. Without them the user has no contact until an Admin gives
