@@ -529,6 +529,14 @@ dialog {
   border-radius: 6px;
 }
 
+/* 0.9.26: a word of a dialog's question that holds a hyphen, as a contract's number, is
+   kept whole on one line where it fits, and broken only where it does not: CON-2025-0001
+   broke at its hyphen at 360 pixels. A box of its own goes to the next line whole, where
+   the word's hyphen alone would end a line (P-381 (5)). */
+.whole {
+  display: inline-block;
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }
