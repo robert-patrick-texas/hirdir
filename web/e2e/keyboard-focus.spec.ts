@@ -32,6 +32,7 @@ import {
 import { answer } from "./answers";
 import { expectKeyboardOn, keyboardOn, open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
+import { hold } from "./slow";
 import { region, whenApplied } from "./structure";
 import { expectClean, mark, test } from "./support";
 
@@ -182,19 +183,6 @@ for (const kind of DETAILS) {
   });
 }
 
-/** Hold what the page reads of an item again, as a busy server does, until it is let go. */
-async function holdReads(page: Page, hid: string): Promise<() => void> {
-  let letGo = () => {};
-  const held = new Promise<void>((resolve) => {
-    letGo = resolve;
-  });
-  await page.route(`**/api/v1/items/${hid}`, async (route) => {
-    if (route.request().method() === "GET") await held;
-    await route.fallback();
-  });
-  return letGo;
-}
-
 test("whoever moves on to another field while the page reads the record again stays in it, where they type", async ({
   page,
   account,
@@ -209,7 +197,7 @@ test("whoever moves on to another field while the page reads the record again st
   const form = region(page, "Details").locator("form");
   const tag = form.locator('[name="asset_tag"]');
   await tag.fill(`AT-${suffix}`);
-  const letGo = await holdReads(page, hid);
+  const letGo = await hold(page, "GET", `**/api/v1/items/${hid}`);
   await press(tag);
   await expect(page.getByText("The item was saved.")).toBeVisible();
   await expect(tag).toBeFocused();
@@ -239,7 +227,7 @@ test("whoever scrolls away from the form while the page reads the record again i
   await settled();
   const tag = region(page, "Details").locator('[name="asset_tag"]');
   await tag.fill(`SC-${suffix}`);
-  const letGo = await holdReads(page, hid);
+  const letGo = await hold(page, "GET", `**/api/v1/items/${hid}`);
   await press(tag);
   await expect(page.getByText("The item was saved.")).toBeVisible();
   await expect(tag).toBeFocused();
@@ -280,40 +268,31 @@ test("whoever goes elsewhere while a save or an apply is answered is left there"
   const headers = await session(request, account);
   const [hid = ""] = await items(request, headers, `${suffix}-elsewhere`);
   const { seen, settled } = await open(page, account);
-  let letGo = () => {};
-  const hold = async (route: Route) => {
-    if (route.request().method() !== "GET") {
-      await new Promise<void>((resolve) => {
-        letGo = resolve;
-      });
-    }
-    await route.fallback();
-  };
   const find = page.getByRole("searchbox", { name: "Find an item" });
 
   await page.goto(`./items/${hid}`);
   await settled();
   const tag = region(page, "Details").locator('[name="asset_tag"]');
   await tag.fill(`ET-${suffix}`);
-  await page.route(`**/api/v1/items/${hid}`, hold);
+  const saving = await hold(page, "PATCH", `**/api/v1/items/${hid}`);
   await press(tag);
   // 0.9.25: the condition is a form of details too, with an Undo of its own (P-374 (1)).
   await expect(
     region(page, "Details").getByRole("button", { name: "Undo changes" }),
   ).toBeDisabled();
   await find.focus();
-  letGo();
+  saving();
   await expect(page.getByText("The item was saved.")).toBeVisible();
   await settled();
   await expect(find).toBeFocused();
 
   const job = await previewed(page, contacts("elsewhere", 2));
-  await page.route(`**/api/v1/imports/${job.hid}/apply`, hold);
+  const applying = await hold(page, "POST", `**/api/v1/imports/${job.hid}/apply`);
   const apply = page.getByRole("button", { name: "Apply 2 rows" });
   await press(apply);
   await expect(apply).toBeDisabled();
   await find.focus();
-  letGo();
+  applying();
   await whenApplied(page, 2);
   await settled();
   await expect(find).toBeFocused();
