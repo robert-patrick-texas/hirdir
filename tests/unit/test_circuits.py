@@ -134,7 +134,8 @@ def test_a_draft_is_costed_within_its_dates_and_is_never_in_service() -> None:
     # P-362: a draft shows what it will cost where drafts are shown, and is not yet in service.
     draft = _circuit(a_activated_on=date(2027, 4, 10), a_disconnected_on=date(2027, 9, 20))
     draft.record_status = "draft"
-    assert circuits.costed_dates(draft) == (date(2027, 4, 10), date(2027, 9, 20))
+    year = (date(2027, 1, 1), date(2027, 12, 31))
+    assert circuits.costed_between(draft, *year) == (date(2027, 4, 10), date(2027, 9, 20))
     assert [circuits.costed_on(draft, day) for day in (date(2027, 4, 9), date(2027, 4, 10))] == [
         False,
         True,
@@ -146,7 +147,7 @@ def test_a_draft_is_costed_within_its_dates_and_is_never_in_service() -> None:
     # Retired with no disconnection, it was taken out: costed on no day.
     taken_out = _circuit()
     taken_out.record_status = "retired"
-    assert circuits.costed_dates(taken_out) is None
+    assert circuits.costed_between(taken_out, *year) is None
 
 
 def test_one_rule_gives_the_days_a_circuit_is_costed_on_a_day_and_in_a_year() -> None:
