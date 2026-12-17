@@ -1015,16 +1015,16 @@ except OSError:
 # Python of the package, with the token in $token. Sets $status and leaves the body in
 # $work/body.
 local_api() {
-    inside /opt/hirdir/python/bin/python3 -I -c '
-import sys, urllib.error, urllib.request
+    with_token /opt/hirdir/python/bin/python3 -I -c '
+import os, sys, urllib.error, urllib.request
 
 headers = {"Content-Type": "application/json"}
-if sys.argv[1]:
-    headers["Authorization"] = "Bearer " + sys.argv[1]
+if os.environ["HIRDIR_TOKEN"]:
+    headers["Authorization"] = "Bearer " + os.environ["HIRDIR_TOKEN"]
 request = urllib.request.Request(
-    "http://127.0.0.1:8715/api/v1" + sys.argv[3],
-    data=sys.argv[4].encode() if len(sys.argv) > 4 else None,
-    method=sys.argv[2],
+    "http://127.0.0.1:8715/api/v1" + sys.argv[2],
+    data=sys.argv[3].encode() if len(sys.argv) > 3 else None,
+    method=sys.argv[1],
     headers=headers,
 )
 try:
@@ -1034,7 +1034,7 @@ except urllib.error.HTTPError as error:
 except OSError:
     sys.exit("000")
 print(answer.code)
-sys.stdout.write(answer.read().decode())' "$token" "$@" >"$work/answer" 2>&1 || true
+sys.stdout.write(answer.read().decode())' "$@" >"$work/answer" 2>&1 || true
     status=$(head -n 1 "$work/answer")
     tail -n +2 "$work/answer" >"$work/body"
 }
@@ -1055,15 +1055,15 @@ wait_local_ready() {
 # $token, straight to the service on its loopback port inside the container. Prints the
 # status and the content type of the answer, which is hirdir's own and not nginx's.
 past_nginx() {
-    inside /opt/hirdir/python/bin/python3 -I -c '
-import sys, urllib.error, urllib.request
+    with_token /opt/hirdir/python/bin/python3 -I -c '
+import os, sys, urllib.error, urllib.request
 
 head = b"label\n"
 request = urllib.request.Request(
     "http://127.0.0.1:8715/api/v1/imports/preview?entity=tags",
-    data=head + b"x" * (int(sys.argv[2]) - len(head)),
+    data=head + b"x" * (int(sys.argv[1]) - len(head)),
     method="POST",
-    headers={"Content-Type": "text/csv", "Authorization": "Bearer " + sys.argv[1]},
+    headers={"Content-Type": "text/csv", "Authorization": "Bearer " + os.environ["HIRDIR_TOKEN"]},
 )
 try:
     answer = urllib.request.urlopen(request, timeout=60)
@@ -1071,7 +1071,7 @@ except urllib.error.HTTPError as error:
     answer = error
 except OSError as error:
     sys.exit(f"000 {error}")
-print(answer.code, answer.headers.get("Content-Type"))' "$token" "$1" 2>&1
+print(answer.code, answer.headers.get("Content-Type"))' "$1" 2>&1
 }
 
 # create_user NAME: create an Admin with hirdir admin. Sets $code to its access code.
@@ -6110,22 +6110,22 @@ print(urllib.parse.urlencode([("file_name", sys.argv[1]), ("kind", sys.argv[2]),
         # Not into /tmp: systemd mounts a tmpfs there inside the container, over the
         # directory that docker cp writes into, so a file copied there is never seen.
         docker cp --quiet "$file" "$container:/srv/upload" || true
-        inside /opt/hirdir/python/bin/python3 -I -c '
-import sys, urllib.error, urllib.request
+        with_token /opt/hirdir/python/bin/python3 -I -c '
+import os, sys, urllib.error, urllib.request
 
 with open("/srv/upload", "rb") as sent:
     request = urllib.request.Request(
-        "http://127.0.0.1:8715/api/v1/reference-files?" + sys.argv[2],
+        "http://127.0.0.1:8715/api/v1/reference-files?" + sys.argv[1],
         data=sent.read(),
         method="POST",
-        headers={"Content-Type": "application/octet-stream", "Authorization": "Bearer " + sys.argv[1]},
+        headers={"Content-Type": "application/octet-stream", "Authorization": "Bearer " + os.environ["HIRDIR_TOKEN"]},
     )
 try:
     answer = urllib.request.urlopen(request, timeout=120)
 except urllib.error.HTTPError as error:
     answer = error
 print(answer.code)
-sys.stdout.write(answer.read().decode())' "$token" "$query" >"$work/answer" 2>&1 || true
+sys.stdout.write(answer.read().decode())' "$query" >"$work/answer" 2>&1 || true
         status=$(head -n 1 "$work/answer")
         tail -n +2 "$work/answer" >"$work/body"
         return 0
@@ -6150,18 +6150,18 @@ downloaded() {
 # from the service inside the container with the token in $token, one to a line, or the
 # status where it was not given. For every pass, the one with no nginx among them.
 stored_sums() {
-    inside /opt/hirdir/python/bin/python3 -I -c '
-import hashlib, sys, urllib.error, urllib.request
+    with_token /opt/hirdir/python/bin/python3 -I -c '
+import hashlib, os, sys, urllib.error, urllib.request
 
-for hid in sys.argv[2:]:
+for hid in sys.argv[1:]:
     request = urllib.request.Request(
         f"http://127.0.0.1:8715/api/v1/reference-files/{hid}/content",
-        headers={"Authorization": "Bearer " + sys.argv[1]},
+        headers={"Authorization": "Bearer " + os.environ["HIRDIR_TOKEN"]},
     )
     try:
         print(hashlib.sha256(urllib.request.urlopen(request, timeout=60).read()).hexdigest())
     except urllib.error.HTTPError as error:
-        print(error.code)' "$token" "$@" 2>&1
+        print(error.code)' "$@" 2>&1
 }
 
 # in_clean COMMAND...: run a command in the second container, which has never had hirdir.
@@ -6192,9 +6192,10 @@ clean_install() {
 
 # clean_downloads USERNAME ACCESS_CODE HID...: in the second container, sign in straight
 # to the service and download the content of each reference. Prints the HID and the
-# SHA-256 of what came, or the status, one to a line.
+# SHA-256 of what came, or the status, one to a line. The access code goes to the command
+# on its input, as with fed_inside, so that it is on no command line.
 clean_downloads() {
-    in_clean /opt/hirdir/python/bin/python3 -I -c '
+    printf '%s\n' "$2" | docker exec --interactive "$clean_container" /opt/hirdir/python/bin/python3 -I -c '
 import hashlib, json, sys, urllib.error, urllib.request
 
 def call(path, body=None, token=None):
@@ -6204,13 +6205,14 @@ def call(path, body=None, token=None):
     request = urllib.request.Request("http://127.0.0.1:8715/api/v1" + path, data=body, headers=headers)
     return urllib.request.urlopen(request, timeout=60)
 
-signed = call("/auth/sign-in", json.dumps({"username": sys.argv[1], "access_code": sys.argv[2]}).encode())
+code = sys.stdin.readline().rstrip("\n")
+signed = call("/auth/sign-in", json.dumps({"username": sys.argv[1], "access_code": code}).encode())
 token = json.load(signed)["token"]
-for hid in sys.argv[3:]:
+for hid in sys.argv[2:]:
     try:
         print(hid, hashlib.sha256(call(f"/reference-files/{hid}/content", token=token).read()).hexdigest())
     except urllib.error.HTTPError as error:
-        print(hid, error.code)' "$@" 2>&1
+        print(hid, error.code)' "$1" "${@:3}" 2>&1
 }
 
 # reference_files: S51 and S53 through nginx under the prefix, and what the acceptance
