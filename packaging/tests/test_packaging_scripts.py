@@ -111,7 +111,7 @@ urllib.request.urlopen = urlopen
 # It runs the Python of the package as this Python, after URLOPEN, with the environment
 # that its --env-file gives. Any other command it prints, after what the file of its
 # --env-file holds and that file's mode, with what it was given on its input when it was
-# given --interactive.
+# given --interactive. It writes the container that it runs in to the file "into".
 EXEC = r"""#!/usr/bin/env python3
 import os, subprocess, sys
 args = sys.argv[2:]
@@ -129,7 +129,8 @@ while args[0].startswith("--"):
         text = open(name).read().strip()
         env.update([text.split("=", 1)])
         said += [text, oct(os.stat(name).st_mode & 0o777)]
-args.pop(0)
+with open("into", "a") as into:
+    print(args.pop(0), file=into)
 if args[:3] == ["/opt/hirdir/python/bin/python3", "-I", "-c"]:
     given = sys.stdin if interactive else subprocess.DEVNULL
     code = URLOPEN + args[3]
@@ -202,6 +203,12 @@ def test_a_request_in_a_container_has_its_token_from_a_file_and_a_code_on_its_in
         f'POST {api}/auth/sign-in None {{"username": "pkg-admin", "access_code": "pkg-code-0001"}}',
         f"GET {api}/reference-files/RF-3/content Bearer pkg-session-0001 0",
         f"GET {api}/health/ready None 0",
+    ]
+    # Each in the container of the pass, but the download on the second, clean host.
+    assert (tmp_path / "into").read_text().split() == [
+        *["pkg-container"] * 3,
+        "pkg-clean",
+        "pkg-container",
     ]
 
 
