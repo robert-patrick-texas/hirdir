@@ -12,6 +12,8 @@
 //   Try: another default, another weight one engineer carries, a staff line changed, one
 //   left out and one added give a balance beside the one in force, and nothing is saved:
 //   the page read again shows the balance as before. An Admin then saves a setting tried.
+//   A setting that someone else changes after the Try is refused as stale at Save, and
+//   what they saved stays (P-371).
 //   The Settings page checks the kept reports, and none differed.
 //
 // How this file keeps to rule 5 of support.ts: it sets the defaults and minimums of
@@ -491,6 +493,39 @@ test("Try gives a balance beside the one in force, saves nothing, and an Admin s
     }),
   ).toHaveValue("4");
   await expectClean(page, seen);
+});
+
+test("a setting that someone else changes after the Try is refused as stale at Save, not written over", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const was = String((await setting(request, headers, "default_site_weight")).value);
+  const tried = was === "6" ? "7" : "6";
+  const theirs = was === "8" ? "9" : "8";
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./capacity");
+  const panel = page.getByRole("region", { name: "Try", exact: true });
+  const siteDefault = panel.getByLabel("Default weight of a site", { exact: true });
+  await expect(siteDefault).toHaveValue(was);
+  await siteDefault.fill(tried);
+  await panel.getByRole("button", { name: "Try", exact: true }).click();
+  await expect(panel.getByTestId("try-changed")).toHaveText(`default_site_weight at ${tried}`);
+
+  // Someone else saves the setting after the Try. The Save is refused as stale, in the
+  // words of a stale save, and what they saved stays.
+  await put(request, headers, "default_site_weight", theirs);
+  await panel.getByRole("button", { name: "Save these settings" }).click();
+  const refused = panel.getByTestId("try-refused");
+  await expect(refused.locator('li[data-setting="default_site_weight"]')).toHaveText(
+    "default_site_weight: Another change was made to it meanwhile: read the page again.",
+  );
+  await expect(panel.getByText(`Saved: default_site_weight at ${tried}.`)).toHaveCount(0);
+  expect(String((await setting(request, headers, "default_site_weight")).value)).toBe(theirs);
+  await expectClean(page, seen, ["409 PUT"]);
 });
 
 test("the Settings page checks the kept reports, and none differed", async ({ page, account }) => {
