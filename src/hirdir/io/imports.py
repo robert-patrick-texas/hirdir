@@ -1032,7 +1032,7 @@ def list_rows(
             )
         query = query.where(ImportRow.applied_outcome == applied_outcome)
     if noted:
-        query = query.where(func.json_array_length(ImportRow.notes) > 0)
+        query = query.where(dialect.list_length(ImportRow.notes) > 0)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     if arrange is not None:
         query = arrange(query)

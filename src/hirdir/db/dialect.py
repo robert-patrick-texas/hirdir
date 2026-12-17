@@ -608,6 +608,12 @@ def number_in_json(column: Any, key: str) -> ColumnElement[Any]:
     return json_number(column, literal(key))
 
 
+def list_length(column: Any) -> ColumnElement[int]:
+    """Return how many values a list that is kept as JSON holds. SQLite and PostgreSQL
+    name the function alike, for the type JSON that the tables use."""
+    return func.json_array_length(column)
+
+
 def least_of_list(column: Any) -> ColumnElement[Any]:
     """Return the least text of a column that holds a list, as it is compared when case
     does not count. A list that holds nothing has none, and is blank."""
