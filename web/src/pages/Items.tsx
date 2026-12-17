@@ -10,6 +10,7 @@ import { itemColumns, itemIsDimmed, MAJOR_ITEMS } from "../components/grid/itemC
 import { madeLink, NewItem } from "../components/NewItem";
 import { Notice, Problem } from "../components/Problem";
 import { useDeletedNote, useTickedRemoval } from "../components/Removal";
+import { UnderWay } from "../components/UnderWay";
 import { ITEM_MAC_FIELD, ITEM_QUICK_FIELDS } from "../lib/filter";
 import { queryBody } from "../lib/gridQuery";
 import { useTitle } from "../lib/hooks";
@@ -125,7 +126,7 @@ export function Items() {
           onClose={() => setCover(null)}
         />
       )}
-      {!ready && <p role="status">Loading…</p>}
+      {!ready && <UnderWay words="Loading…" />}
       {ready && (
         <DataGrid<Item>
           // Made anew on every visit, the same address asked again among them: Find an

@@ -128,7 +128,7 @@ class Listing:
         return self.joined_reading(query, terms)
 
 
-def _reads(terms: Sequence[Any], tables: frozenset[str]) -> bool:
+def reads(terms: Sequence[Any], tables: frozenset[str]) -> bool:
     """Say whether a term reads a column of a table of one of the names, at any depth."""
     return any(
         getattr(getattr(element, "table", None), "name", None) in tables
@@ -1316,7 +1316,7 @@ def _item_joined_reading(query: Select[Any], terms: Sequence[Any] | None = None)
     tables of the walk, each once: what the item's line has from its groups and what the
     top of the line has through what it runs on; and then the records the walks lead
     to."""
-    read = [walk for walk in ITEM_WALKS if terms is None or _reads(terms, walk.tables)]
+    read = [walk for walk in ITEM_WALKS if terms is None or reads(terms, walk.tables)]
     if _OPERATOR in read and _LOCATION not in read:
         read.append(_LOCATION)
     query = _item_joined(query)
@@ -3147,14 +3147,10 @@ def default_view(
     if not listing.has_status:
         return []
     model = listing.model
-    left_out: list[ColumnElement[bool]] = []
-    if not include_drafts:
-        left_out.append(model.record_status != "draft")
-    if not include_archived:
-        left_out.append(model.record_status != "retired")
-        if model is Item:
-            # The state in force: a module of an archived chassis is archived with it.
-            left_out.append(or_(STATE_IN_FORCE.is_(None), STATE_IN_FORCE != lifecycle.ARCHIVED))
+    left_out = [model.record_status.in_(records.view_statuses(include_drafts, include_archived))]
+    if not include_archived and model is Item:
+        # The state in force: a module of an archived chassis is archived with it.
+        left_out.append(or_(STATE_IN_FORCE.is_(None), STATE_IN_FORCE != lifecycle.ARCHIVED))
     return left_out
 
 

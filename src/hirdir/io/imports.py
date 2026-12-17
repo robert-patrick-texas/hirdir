@@ -24,6 +24,7 @@ import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any, Literal
 
 from sqlalchemy import case, delete, func, insert, select, tuple_, update
@@ -35,7 +36,17 @@ from hirdir import clock, ids
 from hirdir.auth.roles import Role
 from hirdir.db import dialect, engine
 from hirdir.db.models import AuditEvent, ImportJob, ImportRow, User
-from hirdir.domain import accounts, audit, deleted, health, held, records, settings, systems
+from hirdir.domain import (
+    accounts,
+    audit,
+    deleted,
+    health,
+    held,
+    labels,
+    records,
+    settings,
+    systems,
+)
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     AnotherKind,
@@ -161,9 +172,9 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
     It is refused where the text is no HID as the server makes one, a UUID of version
     7; where a record of any table has that HID, or had it and was deleted or removed,
     which the audit trail says, since an HID is one record's for good and a file brings
-    nothing back; where the row's own key finds another record, which it names, so that
-    a file of another inventory makes no second of what this one has; and in a bulk
-    edit, which changes records that exist.
+    nothing back; where the row's own key, or the system's identifier, finds another
+    record, which it names by its label, so that a file of another inventory makes no
+    second of what this one has; and in a bulk edit, which changes records that exist.
     """
     db = run.db
     if run.mode == "update":
@@ -199,7 +210,9 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
         # registration is written.
         other = None
     if other is not None and other.hid not in run.made:
-        named = which.key(values, other)
+        # Named by its label, since the system's identifier may have found it, and not the
+        # row's key.
+        named = which.called(run, other)
         raise Conflict(
             f"this row names {named}, which is another record, by an HID it does not have",
             {"hid": f"{named} has the HID {other.hid}: give that, or leave the HID out"},
@@ -512,7 +525,8 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
     # record, as a file carries an inventory over, and not from one that changes a record
     # that is there, which is held to the API's rules as a change by the API is (P-311).
     filed = run.context.via == "import" and new
-    with records.filing() if filed else nullcontext([]) as linked, retired:
+    called = partial(labels.of_record, db)
+    with records.filing(called) if filed else nullcontext([]) as linked, retired:
         if made_as is not None:
             with ids.given(which.record_type, made_as):
                 record = which.write(run, record, values, new)

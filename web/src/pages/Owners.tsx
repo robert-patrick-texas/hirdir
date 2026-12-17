@@ -10,6 +10,7 @@ import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { itemsPath } from "../lib/filter";
 import { formatTime } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
@@ -227,7 +228,7 @@ export function OwnerDetail() {
       <Problem error={owner.error} />
       <Problem error={tags.error} />
       <Notice text={done} />
-      {owner.loading && !record && <p role="status">Loading…</p>}
+      {owner.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <p>

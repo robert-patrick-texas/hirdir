@@ -7,6 +7,7 @@ import { CheckField, SelectField, TextField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
 import { CHOICE_LISTS, optionLabel } from "../lib/options";
 import type { Option } from "../lib/patch";
@@ -157,7 +158,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       <Problem error={choices.error} />
       <Problem error={action.error} onReload={choices.reload} />
       <Notice text={done} />
-      {choices.loading && !choices.data && <p role="status">Loading…</p>}
+      {choices.loading && !choices.data && <UnderWay words="Loading…" />}
       {choices.data && sorted && (
         <p className="actions">
           <button type="button" onClick={sorting.reset}>

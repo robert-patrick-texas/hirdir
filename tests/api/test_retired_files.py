@@ -104,7 +104,7 @@ def test_a_new_hid_beside_the_identifier_of_a_retired_item_is_refused_at_the_ide
     make.post(f"/items/{gone['hid']}/retire", {"row_version": again["row_version"]}, 200)
     text = f"hid,external_id,hostname\n{new_hid()},node-1,site2-sw-09\n"
     (row,) = files.preview("items", text, mode=mode, system=system["name"])["rows"]
-    said = "another item, site2-sw-01, is registered with the system under this"
+    said = "the retired item site2-sw-01 is registered with the system under this"
     assert (row["outcome"], row["reasons"]) == (
         "rejected",
         [{"field": "external_id", "message": said}],
@@ -267,7 +267,7 @@ def test_a_living_record_is_linked_from_a_file_to_a_retired_one_where_the_app_ke
     taken(
         "items",
         "name,vendor,pid,owner\nex-living,Example Vendor,EX-OLD9,Ex Old Team\n",
-        "links to the retired catalog entry EX-OLD9",
+        "links to the retired catalog entry Example Vendor EX-OLD9",
     )
     taken(
         "owner_members",

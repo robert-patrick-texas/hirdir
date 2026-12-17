@@ -16,8 +16,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 
-from tests.api.inventory import Maker
+from hirdir.db.models import CatalogEntry, Vendor
+from hirdir.domain import labels
+from hirdir.ids import new_hid
+from tests.api.inventory import Maker, errors
+from tests.api.test_circuits import Desk
 from tests.api.test_files import Files
 
 SYSTEM = "Example Monitor"
@@ -348,3 +354,141 @@ def test_a_stale_row_names_the_record_its_key_finds_now_of_each_other_kind(
             for row in rows
         ]
     assert reasons == [("stale", [said]) for *_, said in OTHER_KINDS]
+
+
+# A circuit is called by its enterprise circuit ID, or else its name, in each place a
+# person reads one (P-373 (5)): the refusals of a circuit group, and a replacement that
+# would hand a circuit on, whose words named it by its name alone before 0.9.25.
+def test_a_circuit_is_called_by_its_enterprise_circuit_id_or_else_its_name(
+    client: TestClient, inventory: dict[str, str], files: Files
+) -> None:
+    desk = Desk(client, inventory)
+    room = desk.layout()["room"]
+    known = desk.circuit(
+        "Site-2 internet",
+        enterprise_circuit_id="EC-1001",
+        a_location_hid=room["hid"],
+        z_note="carrier network",
+    )
+    plain = desk.circuit("Site-2 backup", a_location_hid=room["hid"], z_note="carrier network")
+    group = desk.post("/circuit-groups", {"name": "Internet access"})
+    members = f"/circuit-groups/{group['hid']}/members"
+    said = []
+    for circuit in (known, plain):
+        desk.post(members, {"circuit_hids": [circuit["hid"]]})
+        said.append(errors(desk.post(members, {"circuit_hids": [circuit["hid"]]}, 409)))
+    old, new = desk.item(hostname="site2-rtr-01"), desk.item(hostname="site2-rtr-02")
+    desk.part(known, "devices", {"devices": [{"item_hid": old["hid"], "side": "a"}]})
+    ahead = {"reason": "rma", "new_item_hid": new["hid"], "replaced_on": "2099-01-01"}
+    refused = desk.post(
+        f"/items/{old['hid']}/replace", {"row_version": old["row_version"], **ahead}, 422
+    )
+    header = "old_item,new_item,reason,replaced_on,back_in_service"
+    text = f"{header}\n{old['hid']},{new['hid']},rma,2026-01-01,false\n"
+    (row,) = files.preview("item_replacements", text)["rows"]
+    for circuit in (known, plain):
+        version = desk.again(circuit)["row_version"]
+        desk.post(f"/circuits/{circuit['hid']}/retire", {"row_version": version}, 200)
+        said.append(errors(desk.post(members, {"circuit_hids": [circuit["hid"]]}, 422)))
+    assert said == [
+        {"circuit_hids": "EC-1001 is in the group already, and is in it once"},
+        {"circuit_hids": "Site-2 backup is in the group already, and is in it once"},
+        {"circuit_hids": "EC-1001 is retired, and is added to no group"},
+        {"circuit_hids": "Site-2 backup is retired, and is added to no group"},
+    ]
+    assert "site2-rtr-01 is on the circuit EC-1001, which goes to the new one" in refused["detail"]
+    assert row["notes"][0].endswith("site2-rtr-01 stays on the circuit EC-1001"), row["notes"]
+
+
+# The note on a row of a file that links its new record to a retired one names that
+# record by its label (P-373 (5)), where it gave the first it had of a name, a label, a
+# PID, a number and a title, or else its HID: so a model by its PID alone, a site by its
+# name, an item with no name by its HID and a circuit by its name.
+def test_a_link_to_a_retired_record_is_noted_by_its_label(
+    client: TestClient, inventory: dict[str, str], files: Files, entry: dict[str, Any]
+) -> None:
+    desk = Desk(client, inventory)
+    desk.post(f"/catalog-entries/{entry['hid']}/retire", {"row_version": 1}, 200)
+    room = desk.layout()["room"]
+    desk.contact("Kim Lee")
+    gone = new_hid()
+    files.load("items", f"hid,hostname,record_status\n{gone},site2-sw-old,retired\n")
+    files.load(
+        "sites", f"hid,name,region,record_status\n{new_hid()},Site-9,Americas > Central,retired\n"
+    )
+    circuit = desk.circuit(
+        "Site-2 internet",
+        enterprise_circuit_id="EC-1001",
+        a_location_hid=room["hid"],
+        z_note="carrier network",
+    )
+    desk.post(f"/circuits/{circuit['hid']}/retire", {"row_version": circuit["row_version"]}, 200)
+    noted = []
+    for entity, text in (
+        ("items", "name,vendor,pid\nex-living,Example Networks,SW-48\n"),
+        ("items", f"name,parent\nex-module,{gone}\n"),
+        (
+            "contact_assignments",
+            "site,role,contact\nAmericas > Central > Site-9,technical,Kim Lee\n",
+        ),
+        (
+            "circuit_contacts",
+            f"circuit,side,role,contact\n{circuit['hid']},,account_manager,Kim Lee\n",
+        ),
+    ):
+        (row,) = files.preview(entity, text)["rows"]
+        assert row["outcome"] == "create", row
+        noted += [said for said in row["notes"] if said.startswith("links to the retired")]
+    assert noted == [
+        "links to the retired catalog entry Example Networks SW-48",
+        "links to the retired item site2-sw-old",
+        "links to the retired site Americas > Central > Site-9",
+        "links to the retired circuit EC-1001",
+    ]
+
+
+# Each row of a file that links a new item to a retired model names the model in its note.
+# The vendor is read once in the session, and not again for each row: with a read for
+# each, a preview of 3,000 such rows took a third longer.
+def test_a_model_is_named_by_a_vendor_the_session_holds_without_reading_it_again(
+    db: Session, entry: dict[str, Any]
+) -> None:
+    model = db.get_one(CatalogEntry, entry["hid"])
+    # Held, as an import holds the vendor its rows name.
+    vendor = db.get_one(Vendor, model.vendor_hid)
+    read: list[str] = []
+
+    def note(_connection: object, _cursor: object, statement: str, *_more: object) -> None:
+        read.append(statement)
+
+    event.listen(db.get_bind(), "before_cursor_execute", note)
+    try:
+        called = [labels.of_record(db, model) for _ in range(3)]
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", note)
+    assert (called, read) == ([f"{vendor.name} SW-48"] * 3, [])
+
+
+# A row that makes its record with an HID no record has is refused where its key, or the
+# identifier of its system, finds another record: the refusal names that record by its
+# label (P-373 (5)), where it gave the row's own key, also where the identifier, and not
+# the key, found the record.
+def test_a_new_hid_names_the_record_found_in_its_place_by_its_label(
+    files: Files, make: Maker, entry: dict[str, Any]
+) -> None:
+    found = _items(make, entry)
+    _register(make, _system(make), found[1], "sw-02")
+    said = []
+    for text, system in (
+        (f"hid,vendor,pid,serial_number\n{new_hid()},Example Networks,SW-48,SN-L1\n", None),
+        (f"hid,asset_tag,hostname\n{new_hid()},AT-L4,site2-sw-04\n", None),
+        (f"hid,external_id,hostname\n{new_hid()},ext-sw-02,site2-sw-09\n", SYSTEM),
+    ):
+        (row,) = files.preview("items", text, system=system)["rows"]
+        said += [(one["field"], one["message"]) for one in row["reasons"]]
+    leave = "give that, or leave the HID out"
+    assert said == [
+        ("hid", f"Core A has the HID {found[0]['hid']}: {leave}"),
+        ("hid", f"AT-L4 has the HID {found[3]['hid']}: {leave}"),
+        ("hid", f"site2-sw-02 has the HID {found[1]['hid']}: {leave}"),
+    ]

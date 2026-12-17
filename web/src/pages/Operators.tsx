@@ -332,7 +332,7 @@ export function OperatorDetail() {
       <Problem error={operator.error} />
       <Notice text={done} />
       <Created made={created} />
-      {operator.loading && !record && <p role="status">Loading…</p>}
+      {operator.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           {/* 0.9.14: the person it belongs to, operator, contact, user (P-291). */}
@@ -783,9 +783,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
           </button>
         </p>
         {waiting && (
-          <p role="status" className="muted">
-            Waiting for what the form fills in, the username or the colour…
-          </p>
+          <UnderWay words="Waiting for what the form fills in, the username or the colour…" />
         )}
       </form>
     </section>

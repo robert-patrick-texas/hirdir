@@ -34,7 +34,16 @@ from hirdir.db.models import (
     Vendor,
     VendorContact,
 )
-from hirdir.domain import audit, choices, contracts, geography, records, settings, tags
+from hirdir.domain import (
+    audit,
+    choices,
+    circuit_records,
+    contracts,
+    geography,
+    records,
+    settings,
+    tags,
+)
 from hirdir.domain import operators as label_rules
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
@@ -487,7 +496,7 @@ def _circuits(db: Session, hid: str, limit: int) -> list[Named]:
         Named(
             "circuit",
             circuit.hid,
-            circuit.enterprise_circuit_id or circuit.name,
+            circuit_records.label(circuit),
             circuit.record_status,
             role=link.role,
             priority=link.priority,

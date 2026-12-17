@@ -18,6 +18,7 @@ import { SecretBox } from "../components/SecretBox";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   accountWords,
   cappedWords,
@@ -81,7 +82,7 @@ function UserPage({ hid }: { hid: string }) {
       <Problem error={user.error} />
       <Notice text={done} />
       {back && <BroughtBackUser back={back} onDone={() => setBack(null)} />}
-      {user.loading && !user.data && <p role="status">Loading…</p>}
+      {user.loading && !user.data && <UnderWay words="Loading…" />}
       {user.data && (
         <>
           {/* 0.9.14: the person it belongs to, operator, contact, user (P-291). 0.9.17:
@@ -944,7 +945,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
       )}
       <Problem error={tokens.error} />
       <Problem error={revoke.error} />
-      {tokens.loading && !tokens.data && <p role="status">Loading…</p>}
+      {tokens.loading && !tokens.data && <UnderWay words="Loading…" />}
       {tokens.data && (
         <div className="scroll">
           <table>

@@ -120,10 +120,10 @@ def tree(
         )
         above[hid] = parent or site_hid
 
+    statuses = records.view_statuses(include_drafts, include_archived)
+
     def in_view(node: Node) -> bool:
-        if node.record_status == "draft":
-            return include_drafts
-        return node.record_status != "retired" or include_archived
+        return node.record_status in statuses
 
     def reckon(asked_for: str | None) -> dict[str, bool]:
         """Return, for each place, whether it is shown: in the view, with everything
@@ -183,11 +183,7 @@ def tree(
             at = above.get(at)
 
     going_to = fields.GROUP_PLANNED_IN_FORCE
-    groups_view = [going_to.is_not(None)]
-    if not include_drafts:
-        groups_view.append(DeviceGroup.record_status != "draft")
-    if not include_archived:
-        groups_view.append(DeviceGroup.record_status != "retired")
+    groups_view = (going_to.is_not(None), DeviceGroup.record_status.in_(statuses))
     groups_going = db.execute(select(going_to, func.count()).where(*groups_view).group_by(going_to))
     for hid, count in groups_going:
         at = hid

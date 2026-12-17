@@ -32,7 +32,18 @@ from hirdir.db.models import (
     Site,
     Vendor,
 )
-from hirdir.domain import audit, choices, deleted, descent, file_kinds, items, records, settings
+from hirdir.domain import (
+    audit,
+    catalog,
+    choices,
+    circuit_records,
+    deleted,
+    descent,
+    file_kinds,
+    items,
+    records,
+    settings,
+)
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 from hirdir.domain.geography import Atlas, Place
@@ -232,9 +243,9 @@ def label(db: Session, atlas: Atlas, holder: Holder) -> str:
         return atlas.location_path(record.hid)
     if holder.kind == "catalog_entry":
         vendor = db.get(Vendor, record.vendor_hid)
-        return f"{vendor.name} {record.pid}" if vendor else record.pid
+        return catalog.model_label(vendor, record) if vendor else record.pid
     if holder.kind == "circuit":
-        return record.enterprise_circuit_id or record.name
+        return circuit_records.label(record)
     return _item_label(record)
 
 

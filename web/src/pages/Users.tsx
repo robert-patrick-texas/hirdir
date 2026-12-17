@@ -23,6 +23,7 @@ import { SecretBox } from "../components/SecretBox";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { ValueLink } from "../components/ValueLink";
 import {
   accountWords,
@@ -200,7 +201,7 @@ export function Users() {
         }))}
       />
       <Problem error={users.error} />
-      {users.loading && !users.data && <p role="status">Loading…</p>}
+      {users.loading && !users.data && <UnderWay words="Loading…" />}
       {users.data && (
         <>
           <p className="hint">

@@ -17,6 +17,7 @@ import { Retire } from "../components/Retire";
 import { findCircuits, type Offer, SearchPicker } from "../components/SearchPicker";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   byZSide,
   type Circuit,
@@ -216,7 +217,7 @@ export function CircuitGroupDetail() {
       <Problem error={group.error} />
       <Problem error={lists.error} />
       <Notice text={done} />
-      {group.loading && !record && <p role="status">Loading…</p>}
+      {group.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <dl className="totals" data-testid="group-totals">

@@ -955,7 +955,7 @@ export function DeviceGroupDetail() {
       </h1>
       <Problem error={group.error} />
       <Notice {...done} />
-      {group.loading && !record && <p role="status">Loading…</p>}
+      {group.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <GroupFacts group={record} />
@@ -2174,7 +2174,7 @@ function GroupDetails({ group, onSaved, onReload }: GroupDetailsProps) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <Problem error={error} />
-      {!ready && <p role="status">Loading…</p>}
+      {!ready && <UnderWay words="Loading…" />}
       {ready && group.type === "cluster" && <ManagedAsHelp />}
       {ready && (
         <EditForm<DeviceGroup, Schemas["DeviceGroupPatch"]>

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { Problem } from "../components/Problem";
 import { ServerLoad } from "../components/ServerLoad";
+import { UnderWay } from "../components/UnderWay";
 import { HelpList } from "../components/WhomToAsk";
 import { useLoad, useTitle } from "../lib/hooks";
 import { helpOf, site, siteOfAbout } from "../lib/product";
@@ -31,7 +32,7 @@ export function About() {
     <>
       <h1>About</h1>
       <Problem error={about.error} />
-      {about.loading && !data && <p role="status">Loading…</p>}
+      {about.loading && !data && <UnderWay words="Loading…" />}
       {data && (
         <>
           <dl className="facts" data-testid="about">

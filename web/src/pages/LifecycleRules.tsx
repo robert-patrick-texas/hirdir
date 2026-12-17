@@ -6,6 +6,7 @@ import { EditForm } from "../components/RecordForm";
 import { FormRow, useOpeners } from "../components/RowForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import { useTitle } from "../lib/hooks";
 import { DISPOSITIONS, type Rule, stateNames } from "../lib/lifecycle";
 import { useRules } from "../lib/lists";
@@ -70,7 +71,7 @@ export function LifecycleRules() {
       </p>
       <Problem error={rules.error} />
       <Notice text={done} />
-      {rules.loading && !rules.data && <p role="status">Loading…</p>}
+      {rules.loading && !rules.data && <UnderWay words="Loading…" />}
       {rules.data && (
         <div className="scroll">
           <table>

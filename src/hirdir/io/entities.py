@@ -791,12 +791,16 @@ class Entity:
 
     def found_now(self, run: Run, values: Mapping[str, Any], record: Any) -> str:
         """Say what stands in the way of a row that was previewed to make its record, now
-        that its key finds `record`: that record, by its kind and its label, or else its
-        key with no row, or its HID (P-365, P-373)."""
+        that its key finds `record`: that record, by its kind and by what `called` gives
+        (P-365, P-373)."""
         kind = self.record_type.replace("_", " ")
+        return f"{self.key(values, record)} is the {kind} {self.called(run, record)} now"
+
+    def called(self, run: Run, record: Any) -> str:
+        """Return what a record of the entity is called for people: its label, or else its
+        key with no row, or its HID (P-373)."""
         named = labels.of_records(run.db, self.record_type, [record]).get(record.hid)
-        known = named or self.key({}, record) or record.hid
-        return f"{self.key(values, record)} is the {kind} {known} now"
+        return named or self.key({}, record) or record.hid
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         """Create the record of a row, or change the one it matched. Return it.
@@ -5880,7 +5884,7 @@ class Circuits(Entity):
             return named
         if record is None:
             return ""
-        return record.enterprise_circuit_id or record.name
+        return circuit_records.label(record)
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         db = run.db

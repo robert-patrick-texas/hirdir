@@ -168,10 +168,7 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
       <span className="muted" id={`${id}-grants`}>
         {groupGrants(group.roles)}
       </span>
-      <span className="group-box-state" role="status">
-        {wanted === true && " Adding…"}
-        {wanted === false && " Taking out…"}
-      </span>
+      {wanted !== null && <UnderWay words={wanted ? " Adding…" : " Taking out…"} inline />}
       {refusal && (
         <p className="field-error" id={`${id}-error`}>
           {member

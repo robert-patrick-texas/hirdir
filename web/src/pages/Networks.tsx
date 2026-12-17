@@ -8,6 +8,7 @@ import { DataGrid } from "../components/grid/DataGrid";
 import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import {
   ADDRESS_ROLES,
   type Address,
@@ -263,7 +264,7 @@ export function Networks() {
       <Problem error={networks.error} />
       <Problem error={action.error} />
       <Notice text={done} />
-      {networks.loading && !networks.data && <p role="status">Loading…</p>}
+      {networks.loading && !networks.data && <UnderWay words="Loading…" />}
       {networks.data && (
         <div className="scroll">
           <table data-testid="networks">

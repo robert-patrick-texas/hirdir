@@ -8,6 +8,7 @@ import { Pager, toOffset } from "../components/Pager";
 import { Problem } from "../components/Problem";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { ACTOR_KINDS, actorKindOf, actorLabel, deletedRecords, isDeleted } from "../lib/audit";
 import { formatChanges } from "../lib/format";
 import { useLoad, useTitle } from "../lib/hooks";
@@ -270,7 +271,7 @@ export function Audit() {
 
       <Problem error={actors.error} />
       <Problem error={events.error} />
-      {events.loading && !events.data && <p role="status">Loading…</p>}
+      {events.loading && !events.data && <UnderWay words="Loading…" />}
       {events.data && (
         <>
           <div className="scroll">

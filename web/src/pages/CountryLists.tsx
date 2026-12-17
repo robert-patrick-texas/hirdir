@@ -182,7 +182,7 @@ export function CountriesList({ mayEdit }: ListProps) {
       <Problem error={states.error} />
       <Problem error={action.error} labels={ROW_LABELS} />
       <Notice text={done} />
-      {countries.loading && !countries.data && <p role="status">Loading…</p>}
+      {countries.loading && !countries.data && <UnderWay words="Loading…" />}
       {countries.data && sorting.state !== null && (
         <p className="actions">
           <button type="button" onClick={sorting.reset}>
@@ -271,9 +271,11 @@ export function CountriesList({ mayEdit }: ListProps) {
                             >
                               {count === null ? (
                                 <p role="status">
-                                  {states.error
-                                    ? "How many states it has could not be read, so it is not removed from here. Close this, and load the page again."
-                                    : "Reading its states…"}
+                                  {states.error ? (
+                                    "How many states it has could not be read, so it is not removed from here. Close this, and load the page again."
+                                  ) : (
+                                    <UnderWay words="Reading its states…" inline live={false} />
+                                  )}
                                 </p>
                               ) : (
                                 <p>
@@ -443,7 +445,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
       <Problem error={states.error} />
       <Problem error={action.error} labels={ROW_LABELS} />
       <Notice text={done} />
-      {states.loading && !states.data && <p role="status">Loading…</p>}
+      {states.loading && !states.data && <UnderWay words="Loading…" />}
       {states.data && (
         <div className="scroll">
           <table data-testid="states" data-country={code} className="country-list">

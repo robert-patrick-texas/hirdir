@@ -491,7 +491,7 @@ export function PurchaseDetail() {
       </h1>
       <Problem error={request.error} />
       <Notice text={done} />
-      {request.loading && !record && <p role="status">Loading…</p>}
+      {request.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <dl className="facts" data-testid="request-facts">

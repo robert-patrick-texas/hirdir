@@ -8,6 +8,7 @@ import { Notice, Problem } from "../components/Problem";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { agentsOfGroupLead, noRoleWords } from "../lib/accounts";
 import { actorLabel } from "../lib/audit";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
@@ -71,7 +72,7 @@ export function Roles() {
       <Problem error={grants.error} />
       <Problem error={revoke.error} />
       <Notice text={done} />
-      {grants.loading && !grants.data && <p role="status">Loading…</p>}
+      {grants.loading && !grants.data && <UnderWay words="Loading…" />}
       {grants.data && (
         <div className="scroll">
           <table>

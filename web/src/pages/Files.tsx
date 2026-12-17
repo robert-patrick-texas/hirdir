@@ -17,6 +17,7 @@ import { downloadReference } from "../components/referenceFiles";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { plural } from "../lib/format";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
 import { isWebAddress } from "../lib/links";
@@ -171,7 +172,7 @@ export function Files() {
       <Problem error={list.error ?? choices.error ?? types.error} />
       <Problem error={fetching.error} />
       <Notice text={done} />
-      {list.loading && !list.data && <p role="status">Loading…</p>}
+      {list.loading && !list.data && <UnderWay words="Loading…" />}
       {list.data && (
         <>
           <div className="scroll">

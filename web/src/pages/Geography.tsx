@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -394,14 +394,10 @@ function SiteInside({ site, depth, view, turn, search, chosen, choices }: SiteIn
   useReloadOn(turn, inside.reload);
   const locations = inside.data?.roots[0]?.children ?? [];
   const rows = treeRows(locations, new Set(), depth);
-  const note = (text: string, status = false) => (
+  const note = (said: ReactNode) => (
     <tr data-inside={site.hid}>
-      <td
-        colSpan={4}
-        className={`muted tree-name tree-depth-${drawnDepth(depth)}`}
-        {...(status ? { role: "status" } : {})}
-      >
-        {text}
+      <td colSpan={4} className={`muted tree-name tree-depth-${drawnDepth(depth)}`}>
+        {said}
       </td>
     </tr>
   );
@@ -414,7 +410,8 @@ function SiteInside({ site, depth, view, turn, search, chosen, choices }: SiteIn
       </tr>
     );
   }
-  if (!inside.data) return note("Loading…", true);
+  // The cell stays a cell: the line in it says that the locations are being read (P-375).
+  if (!inside.data) return note(<UnderWay words="Loading…" inline />);
   if (rows.length === 0) return note(`No location is in ${site.name} in this view.`);
   return rows.map((row) => (
     <PlaceRow

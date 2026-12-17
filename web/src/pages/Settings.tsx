@@ -8,6 +8,7 @@ import { FormRow, type Openers, useOpeners } from "../components/RowForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { setZone } from "../lib/format";
 import {
   formatsOf,
@@ -153,7 +154,7 @@ export function Settings() {
       <Problem error={settings.error} />
       <Problem error={reset.error} onReload={settings.reload} />
       <Notice text={done} />
-      {settings.loading && !settings.data && <p role="status">Loading…</p>}
+      {settings.loading && !settings.data && <UnderWay words="Loading…" />}
       {settings.data && (
         <>
           <section aria-labelledby="inventory-settings">

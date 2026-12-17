@@ -8,6 +8,7 @@ import { Notice, Problem } from "../components/Problem";
 import { EditForm } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
+import { UnderWay } from "../components/UnderWay";
 import { kindWord, noRoleWords } from "../lib/accounts";
 import { plural } from "../lib/format";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
@@ -58,7 +59,7 @@ export function Groups() {
         A group is a label for a set of users. A role granted to a group is held by every member.
       </p>
       <Problem error={groups.error} />
-      {groups.loading && !groups.data && <p role="status">Loading…</p>}
+      {groups.loading && !groups.data && <UnderWay words="Loading…" />}
       {groups.data && (
         <div className="scroll">
           <table>
@@ -152,7 +153,7 @@ export function GroupDetail() {
       </p>
       <h1>{group.data ? group.data.name : "Group"}</h1>
       <Problem error={group.error} />
-      {group.loading && !group.data && <p role="status">Loading…</p>}
+      {group.loading && !group.data && <UnderWay words="Loading…" />}
       {group.data && (
         <>
           <dl className="facts">

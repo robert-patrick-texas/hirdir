@@ -12,6 +12,7 @@ import { VendorPortfolio } from "../components/Portfolio";
 import { Notice, Problem } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import {
   type CircuitGroup,
   circuitGroupPath,
@@ -181,7 +182,7 @@ export function VendorDetail() {
       </h1>
       <Problem error={vendor.error} />
       <Notice text={done} />
-      {vendor.loading && !record && <p role="status">Loading…</p>}
+      {vendor.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <p>

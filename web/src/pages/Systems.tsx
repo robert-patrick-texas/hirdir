@@ -9,6 +9,7 @@ import { CreateForm, EditForm } from "../components/RecordForm";
 import { ChangeRegistration } from "../components/Registrations";
 import { Retire } from "../components/Retire";
 import { Time } from "../components/Time";
+import { UnderWay } from "../components/UnderWay";
 import { formatTime, plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useLoad, useTitle } from "../lib/hooks";
@@ -326,7 +327,7 @@ export function Systems() {
           submitLabel="Create system"
         />
       )}
-      {choices.loading && <p role="status">Loading…</p>}
+      {choices.loading && <UnderWay words="Loading…" />}
       {!choices.loading && (
         <DataGrid<ExternalSystem>
           key={startFilter ?? ""}
@@ -479,7 +480,7 @@ export function SystemDetail() {
       </h1>
       <Problem error={system.error ?? choices.error ?? vendors.error ?? idsHeld.error} />
       <Notice text={done} />
-      {system.loading && !record && <p role="status">Loading…</p>}
+      {system.loading && !record && <UnderWay words="Loading…" />}
       {record && (
         <>
           <dl className="facts" data-testid="system-facts">
