@@ -41,7 +41,7 @@ function InstalledIn({
   mayChange: boolean;
   onChanged: ((text: string) => void) | undefined;
 }) {
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const parent = item.parent;
   if (!parent) return null;
   const name = itemName(parent);
@@ -97,7 +97,7 @@ function SerialOf({
   mayChange: boolean;
   onChanged: ((text: string) => void) | undefined;
 }) {
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const of = serialOf(item);
   if (!of) return null;
   async function make() {

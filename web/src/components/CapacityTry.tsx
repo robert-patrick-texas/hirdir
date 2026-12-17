@@ -67,7 +67,7 @@ interface CapacityTryProps {
   settings: readonly Setting[];
   /** Whether the person may save the settings tried: an Admin. */
   maySave: boolean;
-  /** Settings were saved: the balance in force and the settings are read again. */
+  /** Settings were saved, or refused: the balance in force and the settings are read again. */
   onSaved: () => void;
 }
 
@@ -102,9 +102,11 @@ export function CapacityTry({ settings, maySave, onSaved }: CapacityTryProps) {
           staff={staffLinesOf(lines.data)}
           maySave={maySave}
           onSaving={() => setSaved([])}
+          // The settings are read again after every save, so that a Try again starts from
+          // those that someone else saved meanwhile.
           onSaved={(done) => {
             setSaved(done);
-            if (done.some((one) => one.ok)) onSaved();
+            onSaved();
           }}
         />
       )}
@@ -197,24 +199,29 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
 
   /**
    * Save each setting the Try changed, one after another, at the value tried, with the
-   * version the Try was worked out from.
+   * version the Try was worked out from. 0.9.25: then with the version each save answers,
+   * so that Save pressed again before the page reads the settings again saves again, and is
+   * not refused against the save before it.
    */
   async function save({ value, versions }: Answer) {
     const wanted = settingsToSave(value.parameters);
     setSaving(true);
     onSaving();
     const done: Saved[] = [];
+    const after = new Map(versions);
     for (const one of wanted) {
       try {
-        await api.request("put", "/api/v1/settings/{key}", {
+        const saved = await api.request("put", "/api/v1/settings/{key}", {
           path: { key: one.key },
-          body: { row_version: versions.get(one.key) ?? 0, value: one.value },
+          body: { row_version: after.get(one.key) ?? 0, value: one.value },
         });
+        after.set(one.key, saved.row_version);
         done.push({ ...one, ok: true, message: "" });
       } catch (thrown) {
         done.push({ ...one, ok: false, message: refusalText(toApiError(thrown)) });
       }
     }
+    setAnswer((was) => (was === null ? was : { ...was, versions: after }));
     setSaving(false);
     onSaved(done);
   }
@@ -334,7 +341,8 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
 
 function refusalText(error: ApiError): string {
   const fields = Object.values(error.fields);
-  if (error.stale) return "Another change was made to it meanwhile: read the page again.";
+  if (error.stale)
+    return "Someone changed it after this Try, so it was not saved. Try again from what it is now.";
   return sentence([error.message, ...fields].filter(Boolean).join(": "));
 }
 

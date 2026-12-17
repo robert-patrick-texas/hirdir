@@ -14,7 +14,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { useAction } from "../lib/hooks";
-import { keyboardLost, useHeldInView } from "../lib/keyboard";
+import { keepKeyboardAt, keyboardLost, useHeldInView } from "../lib/keyboard";
 import {
   atFields,
   buildCreate,
@@ -209,10 +209,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       return;
     }
     // 0.9.23: Save is disabled once it is pressed: the keyboard that pressed it stays at the
-    // foot (P-360). A pointer had no ring on it, and gets none there.
-    if (document.activeElement?.matches(".form-foot :focus-visible")) {
-      form.current?.querySelector<HTMLElement>(".form-foot")?.focus({ preventScroll: true });
-    }
+    // foot (P-360).
+    keepKeyboardAt(form.current?.querySelector<HTMLElement>(".form-foot"));
     typed.current = false;
     wanted.current = { values, at: document.activeElement };
     setSaving({ ...against, ...built.body });
@@ -251,8 +249,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
         // page, which makes it anew for the record read again, or keeps it as it is.
         onReload={() => {
-          if (closes) action.clear();
-          else undo();
+          if (!closes) undo();
           onReload();
         }}
         {...(labels ? { labels } : {})}

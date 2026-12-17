@@ -3,7 +3,7 @@
 // moment that passes too quickly to see. The scenarios of the keyboard (P-360), of the
 // forms on a slow server (P-366) and of a preview in the background (P-325) share them.
 
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Page, Request } from "@playwright/test";
 
 /** Every answer of the API comes late, from 150 to 500 ms, as a busy server's. */
 export async function late(page: Page): Promise<void> {
@@ -18,15 +18,24 @@ export async function late(page: Page): Promise<void> {
 /** Requests held back: call it to let them go; `asked` says how many came meanwhile. */
 export type Held = (() => void) & { asked: () => number };
 
-/** Hold the page's requests of one method to a path, as a busy server answers late. */
-export async function hold(page: Page, method: string, path: string | RegExp): Promise<Held> {
+/**
+ * Hold the page's requests of one method to a path, as a busy server answers late: those
+ * that `sent` takes, where it is given.
+ */
+export async function hold(
+  page: Page,
+  method: string,
+  path: string | RegExp,
+  sent?: (request: Request) => boolean,
+): Promise<Held> {
   let letGo = () => {};
   const held = new Promise<void>((resolve) => {
     letGo = resolve;
   });
   let asked = 0;
   await page.route(path, async (route) => {
-    if (route.request().method() === method) {
+    const request = route.request();
+    if (request.method() === method && (sent === undefined || sent(request))) {
       asked += 1;
       await held;
     }

@@ -976,7 +976,7 @@ export function DeviceGroupDetail() {
           </section>
           {record.health && (
             <GroupHealth
-              key={`health ${record.hid} ${record.row_version}`}
+              key={`health ${record.hid}`}
               group={record}
               health={record.health}
               mayEdit={open}
@@ -1029,7 +1029,7 @@ export function DeviceGroupDetail() {
           )}
           {mayEdit && (
             <GroupStatus
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
               group={record}
               onChanged={changed}
               onReload={group.reload}
@@ -1305,7 +1305,7 @@ interface GroupHealthProps {
  * server from its current members, and what is seen of the group as one device.
  */
 function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealthProps) {
-  const seeing = useAction();
+  const seeing = useAction(group.row_version, group.hid);
   const what = groupTypeLabel(group.type).toLowerCase();
   return (
     <section aria-labelledby="group-doing">
@@ -2228,7 +2228,7 @@ interface GroupStatusProps {
 
 /** Retire a group, or bring a retired one back. Nothing is ever deleted. */
 function GroupStatus({ group, onChanged, onReload }: GroupStatusProps) {
-  const action = useAction();
+  const action = useAction(group.row_version, group.hid);
   // 0.9.8: a stack or a cluster that something runs on is not retired: the question names
   // what does, and the server refuses it as well, naming the same (P-247).
   const hosted = useHostedQuestion("device_group", group.hid, group.hosted_count);

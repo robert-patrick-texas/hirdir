@@ -217,10 +217,10 @@ export function PlaceDetail(props: PlaceDetailProps) {
   const effective = useLoad(`effective ${level} ${hid}`, (signal) =>
     readEffective(level, hid, signal),
   );
-  const again = useAction();
+  const again = useAction(record?.row_version, record?.hid);
   // What is planned for the place, and the change that puts a draft place in use.
   const planned = usePlanned(record);
-  const activating = useAction();
+  const activating = useAction(record?.row_version, record?.hid);
 
   const showSite = useEffectEvent(props.onSite);
   const siteHid = record
@@ -469,7 +469,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
             )}
             {mayEdit && (
               <PlaceStatus
-                key={`status ${record.hid} ${record.row_version}`}
+                key={`status ${record.hid}`}
                 level={level}
                 place={record}
                 onChanged={changed}
@@ -1056,7 +1056,7 @@ interface PlaceStatusProps {
 
 /** Retire a place that holds nothing, or bring a retired one back. Nothing is deleted. */
 function PlaceStatus({ level, place, onChanged, onReload }: PlaceStatusProps) {
-  const action = useAction();
+  const action = useAction(place.row_version, place.hid);
   const what = levelLabel(level).toLowerCase();
 
   async function retire() {

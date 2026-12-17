@@ -4,6 +4,8 @@ import { ConfirmButton } from "./ConfirmButton";
 import { Problem } from "./Problem";
 
 interface RetireProps {
+  /** The record, as the page has it: a stale refusal goes once the page reads a newer one. */
+  record: { hid: string; row_version: number };
   /** What the record is, in a word: "contract", "agreement". */
   what: string;
   /** What the record is called. */
@@ -32,10 +34,9 @@ interface RetireProps {
  * stays on file, is left out of lists unless asked for, and can be brought back.
  */
 export function Retire(props: RetireProps) {
-  const { what, name, retired, about, retiredAbout, retire, bringBack, onChanged, onReload } =
-    props;
-  const { labels, dependsLead } = props;
-  const action = useAction();
+  const { record, what, name, retired, about, retiredAbout, retire, bringBack, onChanged } = props;
+  const { onReload, labels, dependsLead } = props;
+  const action = useAction(record.row_version, record.hid);
 
   async function run(change: () => Promise<unknown>, done: string) {
     const result = await action.run(change);

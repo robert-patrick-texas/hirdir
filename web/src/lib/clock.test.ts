@@ -836,7 +836,7 @@ describe("the server's own measures on About, read again by the clock (watchEver
     const since = page.all().find((one) => one.getAttribute("data-testid") === "load-since");
     expect(since?.getAttribute("data-stale")).toBe("true");
     expect(since?.textContent).toContain(
-      ": The server could not be reached. Check the connection and try again. These are the numbers of",
+      ". The server could not be reached. This page goes on trying. These are the numbers of",
     );
     await passTo(40_500);
     expect(readsOf(LOAD)).toEqual([0, 5000, 40_000]);

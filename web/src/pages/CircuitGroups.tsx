@@ -309,6 +309,8 @@ export function CircuitGroupDetail() {
           )}
           {mayEdit && (
             <Retire
+              key={`status ${record.hid}`}
+              record={record}
               what="group"
               name={record.name}
               retired={record.record_status === "retired"}

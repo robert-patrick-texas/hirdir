@@ -2,6 +2,7 @@
 // reasons the server gave. And the form that says what is seen of an item or of a group:
 // set it, state it again with the present moment, or clear it.
 
+import { useRef } from "react";
 import { Link } from "react-router";
 import type { ApiError } from "../api";
 import {
@@ -17,6 +18,7 @@ import {
   observedWhen,
 } from "../lib/health";
 import { useHeld } from "../lib/hooks";
+import { keepKeyboardAt } from "../lib/keyboard";
 import { countText } from "../lib/summary";
 import { SelectField } from "./Field";
 import { Problem } from "./Problem";
@@ -129,12 +131,18 @@ interface ObservationProps {
  * the present moment, or clear it. `present` is what a person saw of something that is
  * never on the network, and the form says so. 0.9.25: the status chosen follows the record
  * read again until it is changed here, so that it says what is seen after a save, and Reload
- * drops it (P-374 (1)).
+ * drops it (P-374 (1)). A button pressed by the keyboard leaves it at the buttons' foot.
  */
 export function Observation({ whose, status, busy, error, onChange, onReload }: ObservationProps) {
   const [chosen, setChosen, undoChosen] = useHeld(status ?? "");
   const set = observationPatch("set", chosen);
   const again = observationPatch("again", status);
+  const foot = useRef<HTMLParagraphElement>(null);
+
+  function send(patch: ObservationPatch, done: string) {
+    keepKeyboardAt(foot.current);
+    onChange(patch, done);
+  }
 
   return (
     <form
@@ -142,7 +150,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (set) onChange(set, `What is seen of ${whose} was recorded.`);
+        if (set) send(set, `What is seen of ${whose} was recorded.`);
       }}
     >
       <Problem
@@ -170,7 +178,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
           ))}
         </SelectField>
       </div>
-      <p className="actions">
+      <p className="actions" ref={foot} tabIndex={-1}>
         <button type="submit" className="primary" disabled={busy || !set || chosen === status}>
           Record what is seen
         </button>
@@ -181,7 +189,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
             onClick={() => {
               // Read as the button is pressed: the moment is this one.
               const now = observationPatch("again", status);
-              if (now) onChange(now, `${observedLabel(status)} was seen again, now.`);
+              if (now) send(now, `${observedLabel(status)} was seen again, now.`);
             }}
           >
             Seen now
@@ -193,7 +201,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
             disabled={busy}
             onClick={() => {
               const clear = observationPatch("clear", status);
-              if (clear) onChange(clear, `What was seen of ${whose} was cleared.`);
+              if (clear) send(clear, `What was seen of ${whose} was cleared.`);
             }}
           >
             Clear what is seen

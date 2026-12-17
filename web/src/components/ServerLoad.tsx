@@ -48,7 +48,7 @@ import {
   whyNothingRefused,
   workerWords,
 } from "../lib/load";
-import { sentence } from "../lib/problems";
+import { whyNotRead } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { bandHealth, bandLabels, healthWords, speedWords } from "../lib/serverHealth";
 import { useWatch } from "../lib/useWatch";
@@ -102,8 +102,9 @@ function Since({ at, failed }: { at: string; failed: Watched["failed"] }) {
   if (failed) {
     return (
       <p className="alert alert-error" data-testid="load-since" data-stale="true">
-        The server's measures could not be read at {clockText(failed.at)}:{" "}
-        {sentence(failed.error.message)} These are the numbers of {clockText(at)}.
+        The server's measures could not be read at {clockText(failed.at)}.{" "}
+        {whyNotRead(failed.error)} This page goes on trying. These are the numbers of{" "}
+        {clockText(at)}.
       </p>
     );
   }

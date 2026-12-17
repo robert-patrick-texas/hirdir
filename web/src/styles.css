@@ -1623,18 +1623,14 @@ main:has(.geography) {
    goes beneath what is before it where there is no room beside it, so a short label is
    never broken inside. A label of one word wider than its line breaks at any letter,
    rather than run past the page. What follows the label is one piece too. In a table,
-   which scrolls sideways in its own box, the label is never broken: its column is as
-   wide as it. */
+   which scrolls sideways in its own box, the label and the person are never broken: the
+   column is as wide as they are. */
 .operator-label,
 .operator-person,
 .operator-mark .mark {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-
-.scroll .operator-label {
-  white-space: nowrap;
 }
 
 .operator-dot {
@@ -1652,6 +1648,11 @@ main:has(.geography) {
 
 .operator-mark + .operator-mark {
   margin-left: 0.9rem;
+}
+
+.scroll .operator-label,
+.scroll .operator-person {
+  white-space: nowrap;
 }
 
 /* --- the scoreboard ------------------------------------------------------------------ */

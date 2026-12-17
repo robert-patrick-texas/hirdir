@@ -499,7 +499,7 @@ export function CatalogEntryDetail() {
           )}
           {mayEdit && (
             <EntryStatus
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
               entry={record}
               onChanged={changed}
               onReload={entry.reload}
@@ -679,7 +679,7 @@ interface EntryStatusProps {
 }
 
 function EntryStatus({ entry, onChanged, onReload }: EntryStatusProps) {
-  const action = useAction();
+  const action = useAction(entry.row_version, entry.hid);
 
   async function retire() {
     const result = await action.run(() =>

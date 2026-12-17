@@ -116,7 +116,7 @@ export function ReplaceItem({
   const systems = useSystemsOf("items", item.hid);
   const { goes, stays } = goingOn(systems.data);
   const [registrationsGo, setRegistrationsGo] = useState(true);
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const refusal = inFormWords(action.error);
   const reasons = choiceOptions(choices.data, "replacement_reason");
   const names = specs.map((spec) => spec.name);

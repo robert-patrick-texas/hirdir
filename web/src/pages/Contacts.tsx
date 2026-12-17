@@ -444,7 +444,7 @@ export function ContactDetail() {
           {/* 0.9.14: a retired contact says to everybody who brings it back (P-298). */}
           {(mayEdit || record.record_status === "retired") && (
             <ContactStatus
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
               contact={record}
               onChanged={changed}
               onReload={contact.reload}
@@ -594,7 +594,7 @@ interface ContactStatusProps {
 function ContactStatus({ contact, onChanged, onReload }: ContactStatusProps) {
   const { user } = useAuth();
   const admin = allows(user.role, "admin");
-  const action = useAction();
+  const action = useAction(contact.row_version, contact.hid);
 
   async function bringBack() {
     const result = await action.run(() =>

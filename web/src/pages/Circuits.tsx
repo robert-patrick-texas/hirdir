@@ -569,6 +569,8 @@ export function CircuitDetail() {
           )}
           {mayEdit && (
             <Retire
+              key={`status ${record.hid}`}
+              record={record}
               what="circuit"
               name={record.name}
               retired={record.record_status === "retired"}

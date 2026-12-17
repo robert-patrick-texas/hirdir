@@ -27,6 +27,7 @@ import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, goAhead, makePerson, putAway, read } from "./retiredSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
@@ -653,5 +654,179 @@ test("what is seen of an item, recorded and then cleared: the status chosen foll
   await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "");
   await expect(status).toHaveValue("");
   await expect(part.getByRole("button", { name: "Record what is seen" })).toBeDisabled();
+  await expectClean(page, seen);
+});
+
+// 0.9.25, round 4: Reload takes away a stale refusal in every form, also one that came after
+// the page had read the newer record: Reload then reads the same version again, and no newer
+// one comes to take the refusal away (P-374 (1)).
+test("Reload takes away a stale refusal that came after the page had read the newer item", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "late-stale");
+  const condition = region(page, "Record the condition");
+  const part = region(page, "Record what is seen");
+  await settled();
+  // What is seen is sent at the item's first version, and held back until the condition is
+  // saved and the page has read the item that save made.
+  const letGo = await hold(page, "PATCH", `**/api/v1${item.path}`, (sent) =>
+    (sent.postData() ?? "").includes("observed_status"),
+  );
+  await part.getByLabel("Observed status").selectOption("online");
+  await part.getByRole("button", { name: "Record what is seen" }).click();
+  await expect.poll(letGo.asked).toBe(1);
+  const saved = answer(page, "PATCH", item.path);
+  const reread = answer(page, "GET", item.path);
+  await condition.getByLabel("Condition").selectOption({ index: 1 });
+  await condition.getByRole("button", { name: "Save condition" }).click();
+  expect((await saved).status()).toBe(200);
+  expect((await reread).status()).toBe(200);
+  await expect(page.getByTestId("condition")).not.toHaveAttribute("data-condition", "");
+  const refused = answer(page, "PATCH", item.path);
+  letGo();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+
+  await reload(page, part, item.path);
+  await part.getByLabel("Observed status").selectOption("online");
+  const recorded = answer(page, "PATCH", item.path);
+  await part.getByRole("button", { name: "Record what is seen" }).click();
+  expect((await recorded).status()).toBe(200);
+  await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "online");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// 0.9.25, round 4: Record the hardware seen takes in the item read again, as the forms of
+// P-374 (1) do: its stale refusal goes once another form's Reload reads the newer item, and
+// what was typed in it stays.
+test("a stale refusal under Record the hardware seen goes once another form's Reload reads the item", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "hardware");
+  const condition = region(page, "Record the condition");
+  await settled();
+  await region(page, "Hardware seen")
+    .getByRole("button", { name: "Record the hardware seen" })
+    .click();
+  const form = region(page, "Record the hardware seen");
+  const vendor = `Vendor ${suffix}`;
+  await form.getByLabel("Vendor seen").fill(vendor);
+  await changeItem(request, headers, item.path);
+  const refused = answer(page, "PATCH", item.path);
+  await form.getByRole("button", { name: "Record", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+
+  // The condition is refused too. Its Reload reads the item again: the refusal under the
+  // hardware goes, and the vendor typed stays.
+  const alsoRefused = answer(page, "PATCH", item.path);
+  await condition.getByLabel("Condition").selectOption({ index: 1 });
+  await condition.getByRole("button", { name: "Save condition" }).click();
+  expect((await alsoRefused).status()).toBe(409);
+  await reload(page, condition, item.path);
+  await expect(refusal(form)).toHaveCount(0);
+  await expect(form.getByLabel("Vendor seen")).toHaveValue(vendor);
+  const recorded = answer(page, "PATCH", item.path);
+  await form.getByRole("button", { name: "Record", exact: true }).click();
+  expect((await recorded).status()).toBe(200);
+  await expect(page.getByTestId("hardware-beside")).toContainText(vendor);
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
+});
+
+// 0.9.25, round 4: In force on a place's page takes in the place read again: a stale refusal
+// of "Use the instructions from … again" goes once another form's Reload reads the newer place.
+test("a stale refusal under In force goes once another form's Reload reads the place", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const top = `Region G ${suffix}`;
+  const first = await make(request, headers, "/regions", {
+    name: top,
+    ship_instructions: "Ring the bell",
+  });
+  const site = await make(request, headers, "/sites", {
+    name: `Site G ${suffix}`,
+    region_hid: first.hid,
+    ship_instructions: "Use the side door",
+  });
+  const path = `/sites/${site.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./geography/site/${site.hid}`);
+  const part = region(page, "In force");
+  const again = part.getByRole("button", { name: `Use the instructions from ${top} again` });
+  await expect(again).toBeVisible();
+  const details = region(page, "Details").locator("form");
+  await settled();
+  await change(request, headers, "patch", path, { notes: `Changed by another admin ${suffix}` });
+  const refused = answer(page, "PATCH", path);
+  await again.click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+
+  // Details is refused too. Its Reload reads the place again: the refusal under In force goes.
+  const alsoRefused = answer(page, "PATCH", path);
+  await details.getByLabel("Notes").fill(`Dock C ${suffix}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await alsoRefused).status()).toBe(409);
+  await reload(page, details, path);
+  await expect(refusal(part)).toHaveCount(0);
+  const saved = answer(page, "PATCH", path);
+  await again.click();
+  expect((await saved).status()).toBe(200);
+  expect(
+    (await read<{ ship_instructions: string | null }>(request, headers, path)).ship_instructions,
+  ).toBeNull();
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
+});
+
+// 0.9.25, round 4: what is seen of a stack follows the rule it follows on an item's page: the
+// status chosen stays while another form's save reads the stack again (P-374 (1)).
+test("the status chosen under what is seen of a stack stays while Details reads the stack again", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const member = await make(request, headers, "/items", {
+    hostname: `${suffix}-seen-member`,
+    lifecycle_state: "Delivered",
+  });
+  const name = `${suffix}-seen-stack`;
+  const stack = await make(request, headers, "/device-groups", {
+    name,
+    type: "stack",
+    members: [{ item_hid: member.hid }],
+  });
+  const path = `/device-groups/${stack.hid}`;
+  await page.goto(`./groups/${stack.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const part = region(page, "Record what is seen of the stack");
+  const status = part.getByLabel("Observed status");
+  const details = region(page, "Details").locator("form");
+  await settled();
+  await status.selectOption("degraded");
+  const saved = answer(page, "PATCH", path);
+  const reread = answer(page, "GET", path);
+  await details.locator('[name="expected_members"]').fill("2");
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  expect((await reread).status()).toBe(200);
+  await expect(page.getByText("The group was saved.")).toBeVisible();
+  await expect(status).toHaveValue("degraded");
+  const recorded = answer(page, "PATCH", path);
+  await part.getByRole("button", { name: "Record what is seen" }).click();
+  expect((await recorded).status()).toBe(200);
+  await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "degraded");
   await expectClean(page, seen);
 });

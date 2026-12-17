@@ -58,7 +58,7 @@ function Walks({ of, hid, version, level }: Omit<WhyEachValueProps, "children">)
   return (
     <div>
       <Problem error={found.error} />
-      {found.loading && !found.data && <UnderWay words="Working out each walk…" />}
+      {found.loading && !found.data && <UnderWay words="Working out why it has each value…" />}
       {found.data && <ResolutionWalks resolution={found.data} {...(level ? { level } : {})} />}
     </div>
   );
