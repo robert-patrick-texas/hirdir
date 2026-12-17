@@ -1029,7 +1029,7 @@ volume.
 
 | Command | What it does |
 |---|---|
-| `make check` | `ruff format --check`, `ruff check`, `ty check`, `shellcheck` on every shell script that git tracks, `pytest` over `tests/unit`, `tests/api` and `packaging/tests`, and the web UI's type check, lint and unit tests |
+| `make check` | `ruff format --check`, `ruff check`, `ty check`, `shellcheck` on every shell script that git tracks, which `scripts/shell_scripts.py` finds by its first line, `pytest` over `tests/unit`, `tests/api` and `packaging/tests`, and the web UI's type check, lint and unit tests |
 | `make test` | the Python tests of `make check`, alone |
 | `make test-changed` | only the Python tests that what has changed since their last run can reach; for use while working, never in place of `make check` |
 | `make acceptance` | the scenarios in [build-plan.md](build-plan.md) against a running server, with the process of the background work beside it |

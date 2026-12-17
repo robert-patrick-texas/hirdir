@@ -1,15 +1,28 @@
 """What every shell script that git tracks, and the Makefile, hold to."""
 
+import importlib.util
 import re
-import subprocess
 from pathlib import Path
+from types import ModuleType
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# The first line of a shell script: a #! that runs sh or bash, or, in a file that another
-# script reads with source by a name that it works out, the shell that shellcheck is told
-# it is written for.
-SHELL = re.compile(rb"#!\S*(/|env +)(ba)?sh\b|# shellcheck shell=")
+
+def _load() -> ModuleType:
+    """Load scripts/shell_scripts.py, which finds the scripts for make check too."""
+    spec = importlib.util.spec_from_file_location(
+        "shell_scripts", ROOT / "scripts" / "shell_scripts.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FINDS = _load()
 # A file that a script reads with source by its own name, from the root of the tree, as
 # packaging/package-test.sh reads its sections: shellcheck -x -a checks it there.
 SOURCED = re.compile(r"^\. (packaging/[\w./-]+\.sh)$", re.M)
@@ -22,22 +35,32 @@ UNGUARDED = re.compile(r"\$(?!\{\w+:\?\})[{(\w]")
 
 
 def shell_scripts() -> list[Path]:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z"],  # noqa: S607 - git from the PATH, as make check runs it
-        cwd=ROOT,
-        capture_output=True,
-        check=True,
-    ).stdout.split(b"\0")
-    found = []
-    for name in filter(None, listed):
-        path = ROOT / name.decode()
-        if path.is_file():
-            with path.open("rb") as text:
-                if SHELL.match(text.readline()):
-                    found.append(path)
+    found = FINDS.shell_scripts()
     for path in list(found):
         found += [ROOT / name for name in SOURCED.findall(path.read_text(encoding="utf-8"))]
     return found
+
+
+@pytest.mark.parametrize(
+    ("first", "shell"),
+    [
+        (b"#!/bin/sh\n", True),
+        (b"#!/bin/bash -e\n", True),
+        (b"#!/usr/bin/env bash\n", True),
+        (b"#!/usr/bin/env -S bash -e\n", True),
+        (b"#! /bin/sh\n", True),
+        (b"#!/bin/sh\r\n", True),
+        (b"# shellcheck shell=bash\n", True),
+        (b"#!/usr/bin/env python3\n", False),
+        (b"#!/bin/zsh\n", False),
+        (b"#!/bin/dash\n", False),
+        (b"#!/bin/shell-tool\n", False),
+        (b"echo sh\n", False),
+    ],
+)
+def test_a_shell_script_is_known_by_its_first_line(first: bytes, shell: bool) -> None:
+    """One rule, for shellcheck in make check and for the test of removes below."""
+    assert FINDS.is_shell(first) is shell
 
 
 def test_every_shell_script_is_found() -> None:
