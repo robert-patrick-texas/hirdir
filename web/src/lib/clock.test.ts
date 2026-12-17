@@ -889,6 +889,19 @@ describe("the server's own measures on About, read again by the clock (watchEver
       5000,
       "The server is busy. This page tries again in 5 seconds.",
     ],
+    // The safest reading: About tries every failure again, so it says each so.
+    [
+      "the server out of reach",
+      FAILS.away,
+      5000,
+      "The server could not be reached. This page goes on trying.",
+    ],
+    [
+      "an error of the server",
+      FAILS.error,
+      5000,
+      "Something went wrong; the request ID is req-0001. This page goes on trying.",
+    ],
   ])(
     "says of a first reading that failed after %s when it tries again, and tries then",
     async (_, fails, wait, words) => {
@@ -898,7 +911,7 @@ describe("the server's own measures on About, read again by the clock (watchEver
       const said = (testId: string) =>
         page.all().find((one) => one.getAttribute("data-testid") === testId)?.textContent;
       expect(said("load-not-read")).toBe(`The server's measures could not be read. ${words}`);
-      expect(page.textContent).not.toMatch(/Try again|Too many attempts/);
+      expect(page.textContent).not.toMatch(/try again|too many attempts/i);
       await passTo(wait + 500);
       expect(readsOf(LOAD)).toEqual([0, wait]);
       expect(said("load-not-read")).toBeUndefined();

@@ -5627,7 +5627,10 @@ page tries again in 60 minutes." It said "Try again in 30 seconds." and then "Th
 goes on trying." before (P-381 (3)). A first reading that fails so, before any numbers are
 on show, is said in the same words, with no time: "The server's measures could not be read.
 This page tries again in 30 seconds." It said "Too many attempts. Try again in 30
-seconds." before, the words of the sign-in, which asked the reader to try again. Under the heading the page says when its numbers
+seconds." before, the words of the sign-in, which asked the reader to try again. Any other
+failure of the first reading is said so too, as the page tries each again: "The server's
+measures could not be read. The server could not be reached. This page goes on trying." It
+said "Check the connection and try again." before. Under the heading the page says when its numbers
 were read, by the server's clock in the application's time zone, and where the last request
 failed, that it did, when, and that the numbers are those of the earlier time; they stay on
 show. Nothing else on the
