@@ -43,7 +43,7 @@ import { change, makePerson, putAway, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
-let suffix = mark("forms-late");
+let suffix: string;
 test.beforeEach(() => {
   suffix = mark("forms-late");
 });
