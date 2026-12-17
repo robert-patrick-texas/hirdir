@@ -342,8 +342,21 @@ REPORTED: dict[str, tuple[str, str, dict[str, Any]]] = {
         "ext-theirs",
         {
             "outcome": "rejected",
+            "reasons": ["external_id: the {what} theirs is registered with the system under this"],
+            "notes": [],
+            "applied": "rejected",
+            "record_after": "same active",
+            "registration_after": "as before",
+        },
+    ),
+    "the identifier of two other records of its kind": (
+        "ours",
+        "ext-shared",
+        {
+            "outcome": "rejected",
             "reasons": [
-                "external_id: another {what}, theirs, is registered with the system under this"
+                "external_id: the {what} both and the {what} twin are registered with the system "
+                "under this"
             ],
             "notes": [],
             "applied": "rejected",
@@ -391,8 +404,15 @@ def test_what_a_row_from_a_system_says_where_the_system_has_another_identifier_o
     client: TestClient, inventory: dict[str, str], admin: dict[str, str], kind: str, mode: str
 ) -> None:
     lab = Lab(Maker(client, inventory), Maker(client, admin), kind)
-    for name in ("mine", "theirs", "known", "removed"):
+    for name in ("mine", "theirs", "ours", "known", "removed"):
         lab.add(name, "active", kind)
+    # Two records that a mistake gave one identifier: a person is refused it, a file is not.
+    files = Files(client, inventory)
+    for name in ("twin", "both"):
+        made = lab.make.item(hostname=name) if kind == "items" else lab.make.group(name, "stack")
+        holder = HOLDER[kind].removesuffix("_hid")
+        text = f"system,{holder},external_id\n{SYSTEM},{made['hid']},ext-shared\n"
+        files.load("registrations", text)
     [removed] = lab.make.get("/registrations", filter=f"{HOLDER[kind]}:eq:{lab.hids['removed']}")[
         "items"
     ]
@@ -408,7 +428,6 @@ def test_what_a_row_from_a_system_says_where_the_system_has_another_identifier_o
         {"hid": lab.hids[name], "external_id": given, field: new}
         for name, given, _ in REPORTED.values()
     ]
-    files = Files(client, inventory)
     preview = files.preview(kind, _csv(rows), mode=mode, system=SYSTEM)
     files.apply(preview, skip_rejected="true")
     done = lab.make.get(f"/imports/{preview['job']['hid']}/rows")["items"]

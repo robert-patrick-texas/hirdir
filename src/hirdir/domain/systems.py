@@ -1097,6 +1097,8 @@ def reported(
     However the record was found, by its HID, by the identifier or by any other rule, an
     identifier that another record is registered under, of either kind, and a record the
     system knows under another identifier, are refused on `external_id`: never a guess.
+    The refusal names the other record, or both where a mistake gave two the identifier,
+    in the one sentence of `registered` (P-373 (4)).
 
     A registration that is `removed` is left as it is, since a person removed it, and
     only a person registers the record again (P-349). What is returned then is the note
@@ -1105,17 +1107,21 @@ def reported(
     """
     now = clock.now()
     given = external_id.strip()
-    model, what = HOLDERS[field]
+    model, _ = HOLDERS[field]
     others = [
         one
         for one in registered_as(db, system_hid, field, given)
         if getattr(one, field) != holder_hid and one.status != REMOVED
     ]
     if others:
-        other = holder_name(db.get_one(model, getattr(others[0], field)))
+        holders = sorted(
+            (db.get_one(model, getattr(one, field)) for one in others),
+            key=lambda one: (records.key(holder_name(one)), one.hid),
+        )
+        named = [said_of(one) for one in holders]
         raise Invalid(
-            f"{other} is registered as {given}",
-            {"external_id": f"another {what}, {other}, is registered with the system under this"},
+            registered(named, f"as {given}"),
+            {"external_id": registered(named, "with the system under this")},
         )
     known = find_registration(db, system_hid, field, holder_hid)
     refuse_known_otherwise(known, field, given)

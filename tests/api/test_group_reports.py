@@ -172,7 +172,10 @@ def test_the_errors_of_an_identifier_are_those_of_an_item(make: Maker, files: Fi
     assert [row["outcome"] for row in preview["rows"]] == ["rejected"] * 3
     said = [row["reasons"][0] for row in preview["rows"]]
     assert {reason["field"] for reason in said} == {"external_id"}
-    assert "another device group, site2-stack-b" in said[0]["message"]
+    assert (
+        said[0]["message"]
+        == "the device group site2-stack-b is registered with the system under this"
+    )
     assert (
         "the device group this row finds is registered with the system as node-2"
         in (said[1]["message"])

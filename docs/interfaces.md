@@ -2532,7 +2532,11 @@ page says the rules, and this says how a file carries them.
   had none. Two errors reject the row, each on `external_id`, however the row found its
   item, by its `hid`, by the identifier or by any other rule: an identifier that another
   item is registered with the system under, and an item that the system knows under
-  another identifier. An identifier that is live on a device group rejects the row too,
+  another identifier. The first names that item, or both where a mistake gave two items
+  the identifier, as the note for a group does: `the item site2-sw-01 and the item
+  site2-sw-02 are registered with the system under this`, where until 0.9.25 it said
+  `another item, site2-sw-01, is registered ...` of one alone (P-373). An identifier
+  that is live on a device group rejects the row too,
   naming the group; in the mode `update` the row is `unmatched` in place of that, with a
   note that names the group and the file it goes in, and nothing of it is applied. A
   retired group is named so, and is brought back first: `the retired device group
