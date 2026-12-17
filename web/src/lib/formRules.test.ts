@@ -1,10 +1,11 @@
-// Pins today's answer for 0.9.25 (P-370): the rules of a form. 0.9.25 puts the rules of
+// Pins the answer of 0.9.25 (P-370): the rules of a form. 0.9.25 puts the rules of
 // comparison of a form into one module, and has useAction().run answer { ok, error }
-// (P-374 (2)); these tables say what each copy answers before that. One table holds the two
-// comparisons of a change, what a PATCH sends (buildPatch) and what the form counts as
-// typed since it took the record (touched), over the same cases: the rows where the two
-// answer apart are marked. A blank is sent as null, which the server reads alike for every
-// record since round 2: a clear for an optional field, a 422 for a required one (P-373 (7)).
+// (P-374 (2)). One table holds the two comparisons of a change, what a PATCH sends
+// (buildPatch) and what the form counts as typed since it took the record (touched), over
+// the same cases. Nine rows answered apart in 0.9.24, where touched() counted as typed what
+// would send nothing: since round 2 each answers as buildPatch does. A blank is sent as
+// null, which the server reads alike for every record since round 2: a clear for an
+// optional field, a 422 for a required one; and No is a value, never a blank (P-373 (7)).
 
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,20 +15,18 @@ import { type Action, type Heard, hearChanges, useAction } from "./hooks";
 import {
   buildCreate,
   buildPatch,
+  carryTyped,
+  changedMeanwhile,
   type FieldSpec,
   type FormValue,
   type FormValues,
   formOf,
   holdsChange,
   localMoment,
-} from "./patch";
-import {
-  carryTyped,
-  changedMeanwhile,
   meanwhileNote,
   savedRecord,
   touched,
-} from "./typedAfterSave";
+} from "./patch";
 
 const stage = vi.hoisted(() => {
   // As much of a browser as React needs to run a hook in a part that draws nothing.
@@ -84,8 +83,6 @@ interface Change {
   sends: unknown;
   /** Whether touched() counts the field as changed since the form took the record. */
   touched: boolean;
-  /** Marked where the two comparisons answer apart: the change sends nothing, but is typed. */
-  apart?: true;
 }
 
 const BLANK = { error: "Must not be blank." };
@@ -127,8 +124,7 @@ const CHANGES: Change[] = [
     stored: "Rack 4",
     typed: " Rack 4  ",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "text changed, with spaces around it",
@@ -232,8 +228,7 @@ const CHANGES: Change[] = [
     stored: 12,
     typed: "012",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "a whole number changed",
@@ -289,8 +284,7 @@ const CHANGES: Change[] = [
     stored: "18000.00",
     typed: "18000",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "an amount written with other zeros",
@@ -298,8 +292,7 @@ const CHANGES: Change[] = [
     stored: "18000.00",
     typed: "018000.0",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "an amount changed, sent as typed",
@@ -418,7 +411,7 @@ const CHANGES: Change[] = [
     spec: { kind: "boolean", required: true },
     stored: true,
     typed: false,
-    sends: BLANK,
+    sends: false,
     touched: true,
   },
   {
@@ -483,8 +476,7 @@ const CHANGES: Change[] = [
     stored: ["a", "b"],
     typed: " a \n\n b \n",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "lines in another order",
@@ -532,8 +524,7 @@ const CHANGES: Change[] = [
     stored: ["s", "l"],
     typed: ["l", "s"],
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "a set with one taken out",
@@ -565,8 +556,7 @@ const CHANGES: Change[] = [
     stored: "#1f6feb",
     typed: "#1F6FEB",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "a colour given, sent in lower case",
@@ -694,8 +684,7 @@ const CHANGES: Change[] = [
     stored: "Rack 4",
     typed: "Rack 5",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
   {
     case: "a field not asked for, cleared with the change",
@@ -719,8 +708,7 @@ const CHANGES: Change[] = [
     stored: "SN-1",
     typed: "SN-2",
     sends: NOTHING,
-    touched: true,
-    apart: true,
+    touched: false,
   },
 ];
 
@@ -735,8 +723,8 @@ describe("the two comparisons of a change: what a PATCH sends (buildPatch), and 
     expect(built.changed).toEqual(built.body && "field" in (built.body as object) ? ["field"] : []);
     const typed = touched([spec], formOf([spec], record), { field: row.typed });
     expect(typed.includes("field")).toBe(row.touched);
-    // Where the two answer apart, the change sends nothing that touched() counts as typed.
-    expect(row.sends === NOTHING && row.touched).toBe(row.apart === true);
+    // 0.9.25: the two are one rule: what sends nothing is not typed (P-374 (2)).
+    expect(row.sends === NOTHING && row.touched).toBe(false);
   });
 });
 
@@ -781,15 +769,10 @@ const MADE: Made[] = [
   { case: "a date", spec: { kind: "date" }, typed: "2026-03-02", sends: "2026-03-02" },
   { case: "a date not as YYYY-MM-DD", spec: { kind: "date" }, typed: "02/03/2026", sends: DATE },
   { case: "yes", spec: { kind: "boolean" }, typed: true, sends: true },
-  { case: "no, left out", spec: { kind: "boolean" }, typed: false, sends: NOTHING },
-  { case: "a required no", spec: { kind: "boolean", required: true }, typed: false, sends: BLANK },
-  // Left out as a blank is: no form that makes a record has such a field today.
-  {
-    case: "yes, no or blank: no, left out",
-    spec: { kind: "tristate" },
-    typed: "false",
-    sends: NOTHING,
-  },
+  // 0.9.25: No is a value, never a blank (P-373 (7)).
+  { case: "no", spec: { kind: "boolean" }, typed: false, sends: false },
+  { case: "a required no", spec: { kind: "boolean", required: true }, typed: false, sends: false },
+  { case: "yes, no or blank: no", spec: { kind: "tristate" }, typed: "false", sends: false },
   { case: "yes, no or blank: yes", spec: { kind: "tristate" }, typed: "true", sends: true },
   { case: "yes, no or blank: blank", spec: { kind: "tristate" }, typed: "", sends: NOTHING },
   { case: "lines", spec: { kind: "lines" }, typed: " a \n\nb", sends: ["a", "b"] },
@@ -824,7 +807,7 @@ const MADE: Made[] = [
 ];
 
 // Pins today's answer for 0.9.25 (P-370).
-describe("what a new record sends (buildCreate): a blank, no and none are left out", () => {
+describe("what a new record sends (buildCreate): a blank and none are left out", () => {
   it.each(MADE)("$case", (row) => {
     const spec: FieldSpec = { name: "field", label: "Field", ...row.spec };
     const built = buildCreate([spec], { field: row.typed });
@@ -1007,11 +990,12 @@ const REREADS: Reread[] = [
     meanwhile: [],
   },
   {
-    case: "a set in another order is typed",
+    // 0.9.25: the same set, which would send nothing, is no change (P-374 (2)).
+    case: "a set in another order is no change: the field takes the record",
     typed: { sizes: ["l", "s"] },
     after: { ...BEFORE, sizes: ["s"] },
-    carried: { name: "Rack 4", size: "s", spare: false, sizes: ["l", "s"] },
-    meanwhile: ["sizes"],
+    carried: { name: "Rack 4", size: "s", spare: false, sizes: ["s"] },
+    meanwhile: [],
   },
   {
     case: "a set emptied, and someone else emptied it too",

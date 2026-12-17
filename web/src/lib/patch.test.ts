@@ -4,12 +4,17 @@ import {
   buildCreate,
   buildPatch,
   canonicalDecimal,
+  carryTyped,
+  changedMeanwhile,
   changedValues,
   type FieldSpec,
   type FormValues,
   formOf,
   hintOf,
   holdsChange,
+  meanwhileNote,
+  savedRecord,
+  touched,
 } from "./patch";
 
 const SPECS: FieldSpec[] = [
@@ -238,7 +243,13 @@ describe("buildCreate", () => {
       est_value: "18000",
       tags: ["core"],
     });
-    expect(built.body).toEqual({ name: "site2-sw-access-02", est_value: "18000", tags: ["core"] });
+    // 0.9.25: No is a value, never a blank (P-373 (7)).
+    expect(built.body).toEqual({
+      name: "site2-sw-access-02",
+      est_value: "18000",
+      is_external: false,
+      tags: ["core"],
+    });
     expect(built.errors).toEqual({});
   });
 
@@ -465,22 +476,25 @@ describe("a blank shown as what it stands for: the country of an address (P-321 
   it("sends nothing of the default for a new record with no other field of the address", () => {
     // A shipping country alone would give the place a shipping address of its own, and
     // stop what it inherits.
+    // 0.9.25: No is a value, never a blank, and is sent (P-373 (7)).
+    const no = { ship_same_as_address: false };
     const built = buildCreate(specs, { ...formOf(specs), notes: "made" });
-    expect(built.body).toEqual({ notes: "made" });
+    expect(built.body).toEqual({ ...no, notes: "made" });
     // Chosen with nothing beside it, it is no address either.
-    expect(buildCreate(specs, { ...formOf(specs), ship_country: "US" }).body).toEqual({});
+    expect(buildCreate(specs, { ...formOf(specs), ship_country: "US" }).body).toEqual(no);
   });
 
   it("sends the default beside another field of the address of a new record", () => {
+    const no = { ship_same_as_address: false };
     const built = buildCreate(specs, { ...formOf(specs), ship_city: "Springfield" });
-    expect(built.body).toEqual({ ship_city: "Springfield", ship_country: "US" });
+    expect(built.body).toEqual({ ...no, ship_city: "Springfield", ship_country: "US" });
     // Another country chosen is sent as any value is.
     const chosen = buildCreate(specs, {
       ...formOf(specs),
       ship_city: "Toronto",
       ship_country: "CA",
     });
-    expect(chosen.body).toEqual({ ship_city: "Toronto", ship_country: "CA" });
+    expect(chosen.body).toEqual({ ...no, ship_city: "Toronto", ship_country: "CA" });
   });
 
   it("changes nothing of a record that holds no address, and is no change when the form opens", () => {
@@ -657,5 +671,113 @@ describe("canonicalDecimal", () => {
     expect(canonicalDecimal("0.50")).toBe("0.5");
     expect(canonicalDecimal("0")).toBe("0");
     expect(canonicalDecimal("9007199254740993.070")).toBe("9007199254740993.07");
+  });
+});
+
+// --- 0.9.25: the rules of a form of details, from what was typedAfterSave.ts (P-374 (2)) ---
+
+const KEPT_SPECS: FieldSpec[] = [
+  { name: "name", label: "Name", kind: "text" },
+  { name: "comments", label: "Comments", kind: "longtext" },
+  { name: "tags", label: "Tags", kind: "set" },
+  { name: "is_external", label: "External", kind: "boolean" },
+];
+
+const KEPT_RECORD = {
+  hid: "ITM-000001",
+  row_version: 4,
+  name: "edge-a.example.net",
+  comments: "first words",
+  tags: ["lab"],
+  is_external: false,
+};
+
+describe("touched", () => {
+  it("names the fields that differ from what the form took", () => {
+    const taken = formOf(KEPT_SPECS, KEPT_RECORD);
+    expect(touched(KEPT_SPECS, taken, taken)).toEqual([]);
+    expect(
+      touched(KEPT_SPECS, taken, { ...taken, comments: "more", tags: ["lab", "core"] }),
+    ).toEqual(["comments", "tags"]);
+  });
+});
+
+describe("carryTyped", () => {
+  it("keeps what was typed after the save and takes the rest from the record read again", () => {
+    const taken = formOf(KEPT_SPECS, KEPT_RECORD);
+    const typed = { ...taken, comments: "typed after the save" };
+    // Someone, or the server, changed the name meanwhile; the person did not.
+    const read = { ...KEPT_RECORD, row_version: 5, name: "edge-b.example.net" };
+    const values = carryTyped(KEPT_SPECS, taken, typed, read);
+    expect(values.comments).toBe("typed after the save");
+    expect(values.name).toBe("edge-b.example.net");
+  });
+
+  it("is the record read again when nothing was typed", () => {
+    const taken = formOf(KEPT_SPECS, KEPT_RECORD);
+    const read = { ...KEPT_RECORD, row_version: 5, tags: ["lab", "core"] };
+    expect(carryTyped(KEPT_SPECS, taken, taken, read)).toEqual(formOf(KEPT_SPECS, read));
+  });
+});
+
+describe("changedMeanwhile", () => {
+  const taken = formOf(KEPT_SPECS, KEPT_RECORD);
+  const typed = { ...taken, name: "edge-mine.example.net", comments: "mine" };
+
+  it("names a kept field that someone else changed meanwhile to something else", () => {
+    // Someone saved the name and the tags; the person typed the name and the comments.
+    const read = { ...KEPT_RECORD, row_version: 5, name: "edge-theirs.example.net", tags: [] };
+    expect(changedMeanwhile(KEPT_SPECS, taken, typed, read)).toEqual(["name"]);
+  });
+
+  it("names nothing when the record kept the field, or took what was typed", () => {
+    expect(changedMeanwhile(KEPT_SPECS, taken, typed, { ...KEPT_RECORD, row_version: 5 })).toEqual(
+      [],
+    );
+    const same = { ...KEPT_RECORD, row_version: 5, name: "edge-mine.example.net" };
+    expect(changedMeanwhile(KEPT_SPECS, taken, typed, same)).toEqual([]);
+  });
+});
+
+describe("meanwhileNote", () => {
+  it("says what the record now has, a choice by its label", () => {
+    const choice: FieldSpec = {
+      name: "status",
+      label: "Status",
+      kind: "choice",
+      options: [{ value: "in_service", label: "In service" }],
+    };
+    expect(meanwhileNote(KEPT_SPECS[0] as FieldSpec, "edge-b.example.net")).toBe(
+      "Changed meanwhile to “edge-b.example.net”; saving replaces it.",
+    );
+    expect(meanwhileNote(choice, "in_service")).toBe(
+      "Changed meanwhile to “In service”; saving replaces it.",
+    );
+    expect(meanwhileNote(KEPT_SPECS[3] as FieldSpec, true)).toBe(
+      "Changed meanwhile to “Yes”; saving replaces it.",
+    );
+    expect(meanwhileNote(KEPT_SPECS[0] as FieldSpec, "")).toBe(
+      "Emptied meanwhile by someone else; saving replaces that.",
+    );
+  });
+});
+
+describe("savedRecord", () => {
+  it("is what was sent over the record, with the version the server answered", () => {
+    const before = { ...KEPT_RECORD, comments: null };
+    const after = savedRecord(before, { row_version: 4, comments: "first words" }, KEPT_RECORD);
+    expect(after.row_version).toBe(4);
+    expect(after.comments).toBe("first words");
+    // The next change goes with that version, and holds only what is new.
+    const next = buildPatch<{ row_version: number }>(KEPT_SPECS, after, {
+      ...formOf(KEPT_SPECS, after),
+      name: "edge-c.example.net",
+    });
+    expect(next.body).toEqual({ row_version: 4, name: "edge-c.example.net" });
+  });
+
+  it("leaves the record as it was when the answer has no version", () => {
+    expect(savedRecord(KEPT_RECORD, { row_version: 4, name: "x" }, null)).toBe(KEPT_RECORD);
+    expect(savedRecord(KEPT_RECORD, { row_version: 4, name: "x" }, { ok: true })).toBe(KEPT_RECORD);
   });
 });

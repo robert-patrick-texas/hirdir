@@ -20,23 +20,21 @@ import {
   atFields,
   buildCreate,
   buildPatch,
+  carryTyped,
+  changedMeanwhile,
   changedValues,
   type FieldSpec,
   type FormValue,
   type FormValues,
   formOf,
   holdsChange,
+  meanwhileNote,
+  savedRecord,
   sentNames,
+  touched,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { useSaid } from "../lib/said";
-import {
-  carryTyped,
-  changedMeanwhile,
-  meanwhileNote,
-  savedRecord,
-  touched,
-} from "../lib/typedAfterSave";
 import { FormFields } from "./FormFields";
 import { Problem, StaleCause } from "./Problem";
 
