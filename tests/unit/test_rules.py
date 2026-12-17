@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from hirdir.auth.roles import Role
 from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Choice, Item, LifecycleRule, Scaled
-from hirdir.domain import inheritance, lifecycle
+from hirdir.domain import audit, inheritance, lifecycle
 from hirdir.domain.errors import Invalid, NotAllowed
 from hirdir.domain.items import mac_digits
 from hirdir.domain.lifecycle import UNSET
@@ -160,6 +160,21 @@ def test_moves(db: Session) -> None:
         assert move(current, to, force=True, role=Role.ADMIN, reason="correction") is True
     with pytest.raises(Invalid):
         move("Prod", "Prod", force=True, role=Role.ADMIN, reason="correction")
+
+
+@pytest.mark.parametrize("given", [None, "yes", 1])
+def test_a_rule_keeps_its_disposition_by_true_or_false_alone(db: Session, given: object) -> None:
+    """The one rule of a yes or no field that always has a value, `records.checked_truth`,
+    holds `keeps_disposition` as it holds every other (P-381 (1))."""
+    down = lifecycle.rule_of(db, "Down")
+    with pytest.raises(Invalid) as refused:
+        lifecycle.update_rule(
+            db, audit.SYSTEM, down.hid, down.row_version, {"keeps_disposition": given}
+        )
+    assert (str(refused.value), refused.value.fields) == (
+        "keeps_disposition is not acceptable",
+        {"keeps_disposition": "true or false"},
+    )
 
 
 def test_spelling_of_states_and_dispositions() -> None:
