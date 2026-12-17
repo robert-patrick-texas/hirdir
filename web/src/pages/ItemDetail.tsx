@@ -43,7 +43,7 @@ import {
 } from "../lib/effective";
 import { formatMac, formatValue, itemName } from "../lib/format";
 import { CONDITION_LIST } from "../lib/health";
-import { useAction, useHeld, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import {
   contextSerial,
   HOST_FIELD,
@@ -78,7 +78,7 @@ import {
   SETTABLE_STATUSES,
 } from "../lib/options";
 import { ownerOption } from "../lib/owners";
-import type { FieldSpec } from "../lib/patch";
+import type { FieldSpec, FormValues } from "../lib/patch";
 import { entryLabel, entrySeen, pickLabel } from "../lib/pick";
 import { itemsWithin, placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
@@ -1027,7 +1027,9 @@ function intentValue(online: boolean | null | undefined): string {
  * the state allows is offered, as the server's check has it: the dispositions of the rule,
  * None only where it asks for none, and for Expected online only Yes where the disposition
  * chosen must be online and only No where it may not be. What the item has now is offered
- * all the same, allowed or not. The server judges the change; only what differs is sent.
+ * all the same, allowed or not, and a disposition that allows one intent alone sets it. The
+ * server judges the change; only what differs is sent. 0.9.27: a form of details, as every
+ * record's (P-384).
  */
 function WithinState({
   item,
@@ -1035,98 +1037,52 @@ function WithinState({
   onChanged,
   onReload,
 }: Pick<LifecycleProps, "item" | "rules" | "onChanged" | "onReload">) {
-  const action = useAction(item.row_version, item.hid);
-  // 0.9.25: each follows the item read again until it is changed here (P-374 (1)).
-  const [disposition, setDisposition, undoDisposition] = useHeld(item.disposition ?? "");
-  const [online, setOnline, undoOnline] = useHeld(intentValue(item.expected_online));
-  const offered = standingChoices(rules, item.lifecycle_state, item.disposition);
-  const dispositions = DISPOSITIONS.filter(
-    (name) => offered.dispositions.includes(name) || name === item.disposition,
-  );
-  const intents = intentChoices(rules, item.lifecycle_state, disposition || null);
-  const known = ["disposition", "expected_online"];
-  const refused = fieldErrors(action.error, known).shown;
-  const changed =
-    disposition !== (item.disposition ?? "") || online !== intentValue(item.expected_online);
-
-  function chooseDisposition(next: string) {
-    setDisposition(next);
-    // An intent the disposition chosen does not allow gives way to the one it does.
-    const now = intentChoices(rules, item.lifecycle_state, next || null);
-    if (now.length === 1 && online !== intentValue(now[0])) setOnline(intentValue(now[0]));
-  }
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const body: Schemas["ItemPatch"] = { row_version: item.row_version };
-    if (disposition !== (item.disposition ?? "")) body.disposition = disposition || null;
-    if (online !== intentValue(item.expected_online)) body.expected_online = online === "true";
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/items/{hid}", { path: { hid: item.hid }, body }),
-    );
-    if (result.ok) onChanged("The item's standing was changed.");
-  }
-
-  function undo() {
-    undoDisposition();
-    undoOnline();
-    action.clear();
-  }
+  const state = item.lifecycle_state;
+  const offered = standingChoices(rules, state, item.disposition);
+  const intents = (values: FormValues) =>
+    [true, false]
+      .filter(
+        (value) =>
+          intentChoices(rules, state, String(values.disposition ?? "") || null).includes(value) ||
+          value === item.expected_online,
+      )
+      .map((value) => ({ value: intentValue(value), label: value ? "Yes" : "No" }));
+  const specs: FieldSpec[] = [
+    {
+      name: "disposition",
+      label: "Disposition",
+      kind: "choice",
+      ...(offered.none || !item.disposition ? { blank: "None" } : {}),
+      options: DISPOSITIONS.filter(
+        (name) => offered.dispositions.includes(name) || name === item.disposition,
+      ).map((name) => ({ value: name, label: name })),
+      // An intent the disposition chosen does not allow gives way to the one it does.
+      fills: (value): FormValues => {
+        const now = intentChoices(rules, state, String(value) || null);
+        return now.length === 1 ? { expected_online: intentValue(now[0]) } : {};
+      },
+    },
+    {
+      name: "expected_online",
+      label: "Expected online",
+      kind: "tristate",
+      // An item with a state is expected online or it is not: no blank to choose.
+      ...(item.expected_online == null ? { blank: "—" } : {}),
+      optionsFrom: intents,
+    },
+  ];
 
   return (
-    <form onSubmit={submit} className="stack" noValidate>
-      <Problem
-        error={action.error}
-        shown={known}
-        onReload={() => {
-          undo();
-          onReload();
-        }}
-      />
-      <div className="fields">
-        <SelectField
-          label="Disposition"
-          name="disposition"
-          value={disposition}
-          onChange={chooseDisposition}
-          error={refused.disposition}
-          disabled={action.busy}
-        >
-          {(offered.none || !item.disposition) && <option value="">None</option>}
-          {dispositions.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Expected online"
-          name="expected_online"
-          value={online}
-          onChange={setOnline}
-          error={refused.expected_online}
-          disabled={action.busy}
-        >
-          {/* An item with a state is expected online or it is not: no blank to choose. */}
-          {item.expected_online == null && <option value="">—</option>}
-          {[true, false]
-            .filter((value) => intents.includes(value) || value === item.expected_online)
-            .map((value) => (
-              <option key={String(value)} value={intentValue(value)}>
-                {value ? "Yes" : "No"}
-              </option>
-            ))}
-        </SelectField>
-      </div>
-      <p className="actions">
-        <button type="submit" className="primary" disabled={action.busy || !changed}>
-          Save standing
-        </button>
-        <button type="button" disabled={action.busy || !changed} onClick={undo}>
-          Undo changes
-        </button>
-      </p>
-    </form>
+    <EditForm<Item, Schemas["ItemPatch"]>
+      specs={specs}
+      record={item}
+      save={(body) =>
+        api.request("patch", "/api/v1/items/{hid}", { path: { hid: item.hid }, body })
+      }
+      onSaved={() => onChanged("The item's standing was changed.")}
+      onReload={onReload}
+      submitLabel="Save standing"
+    />
   );
 }
 

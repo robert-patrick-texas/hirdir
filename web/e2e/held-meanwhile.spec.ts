@@ -16,7 +16,7 @@ import { type APIRequestContext, expect, type Locator, type Page } from "@playwr
 import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
-import { change } from "./retiredSteps";
+import { change, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
@@ -143,6 +143,45 @@ test("on an item's page the position, the purchase line and the status seen, kep
   await place.getByRole("button", { name: "Save position" }).click();
   expect((await saved).status()).toBe(200);
   await expect(page.getByTestId("position")).toHaveText("Slot 2");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// 0.9.27: the standing within a state is a form of details, and so says it too (P-384).
+test("an item's disposition within its state, kept over another's change, says what it is now", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const hostname = `${suffix}-standing`;
+  const item = await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" });
+  const path = `/items/${item.hid}`;
+  const moved = await request.post(`./api/v1${path}/transition`, {
+    headers,
+    data: {
+      row_version: (await read<{ row_version: number }>(request, headers, path)).row_version,
+      to: "Assigned",
+      reason: "received",
+    },
+  });
+  expect(moved.status(), await moved.text()).toBe(200);
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  await expect(page.getByTestId("disposition")).toHaveText("Staging");
+  await settled();
+  const standing = region(page, "Change the disposition or the intent");
+  await standing.getByLabel("Disposition").selectOption("Spare");
+
+  await change(request, headers, "patch", path, { disposition: "Excess" });
+  const details = region(page, "Details").locator("form");
+  await readAgainByDetails(page, details, details.locator('[name="asset_tag"]'), path);
+  await expect(page.getByTestId("disposition")).toHaveText("Excess");
+  await expect(standing.getByLabel("Disposition")).toHaveValue("Spare");
+  await expectNote(standing, "Disposition", "Excess");
+  const saved = answer(page, "PATCH", path);
+  await standing.getByRole("button", { name: "Save standing" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("disposition")).toHaveText("Spare");
   await expectClean(page, seen, ["409 PATCH"]);
 });
 

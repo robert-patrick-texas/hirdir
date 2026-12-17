@@ -60,9 +60,11 @@ function grouped(options: readonly Option[]): ReactNode {
  * 0.9.18: the options of a field that follow what the form holds now (P-321): for a
  * field of text, a list of them where it is given some, and undefined, a box of text,
  * where it is given none; for a choice, its options, which a blank shown as what it
- * stands for needs too. Undefined for any other field.
+ * stands for needs too. 0.9.27: for yes or no, those of the two it gives, as the intents a
+ * disposition allows (P-384). Undefined for any other field.
  */
 function followingList(spec: FieldSpec, values: FormValues): readonly Option[] | undefined {
+  if (spec.kind === "tristate") return spec.optionsFrom?.(values);
   if (spec.kind !== "text" && spec.kind !== "choice") return undefined;
   if (spec.optionsFrom) return spec.optionsFrom(values);
   return spec.kind === "choice" && spec.blankAs ? (spec.options ?? []) : undefined;

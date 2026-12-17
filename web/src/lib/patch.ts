@@ -142,7 +142,9 @@ export interface FieldSpec {
   /**
    * The options, given what the form holds now, in place of `options`: the states of the
    * country chosen in the same form. A field of text is a list of them where it gives
-   * some, with `blank` for none chosen, and a box of text where it gives none.
+   * some, with `blank` for none chosen, and a box of text where it gives none. 0.9.27: a
+   * field of yes or no offers those of `true` and `false` it gives, with `blank` where it
+   * has one: the intents that the disposition chosen allows (P-384).
    */
   optionsFrom?: (values: FormValues) => readonly Option[] | undefined;
   /**
