@@ -75,8 +75,10 @@ class Burst:
     load: float
 
     def line(self) -> str:
-        busy = self.others.pop("503", 0)
-        other = ", ".join(f"{count} {how}" for how, count in sorted(self.others.items()))
+        busy = self.others["503"]
+        other = ", ".join(
+            f"{count} {how}" for how, count in sorted(self.others.items()) if how != "503"
+        )
         median = shown(statistics.median(self.times)) if self.times else "-"
         slowest = shown(max(self.times)) if self.times else "-"
         quiet = "".join(f"{shown(taken):>14}" for taken in self.quiet)
