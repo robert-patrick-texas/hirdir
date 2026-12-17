@@ -244,6 +244,8 @@ const STATUS_LABELS: Readonly<Record<Job["status"], string>> = {
 export function statusLabel(job: Job): string {
   // 0.9.19: a preview that failed in the background was never whole, and is sent again (P-325).
   if (previewFailed(job)) return "Preview failed";
+  // 0.9.25: one that waits behind other jobs says so, as the job's part does (P-371).
+  if (previewWaiting(job)) return "Waiting to be previewed";
   if (job.status === "applied") {
     const without: string[] = [];
     if (job.skip_rejected && job.rejected > 0) without.push("the rejected rows");

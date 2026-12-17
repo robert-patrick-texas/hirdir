@@ -102,6 +102,7 @@ export function CapacityTry({ settings, maySave, onSaved }: CapacityTryProps) {
         <TryForm
           key={JSON.stringify(inForce)}
           inForce={inForce}
+          settings={settings}
           staff={staffLinesOf(lines.data)}
           maySave={maySave}
           onSaving={() => setSaved([])}
@@ -117,6 +118,8 @@ export function CapacityTry({ settings, maySave, onSaved }: CapacityTryProps) {
 
 interface TryFormProps {
   inForce: Figures;
+  /** The settings as the page read them, with their versions. */
+  settings: readonly Setting[];
   staff: StaffLineTry[];
   maySave: boolean;
   onSaving: () => void;
@@ -124,12 +127,20 @@ interface TryFormProps {
   onSaved: (saved: Saved[]) => void;
 }
 
-function TryForm({ inForce, staff, maySave, onSaving, onSaved }: TryFormProps) {
+/** A Try's answer, with the version of each setting that the Try was worked out from. */
+interface Answer {
+  value: TryAnswer;
+  /** The request it answers, as JSON: a Try changed since is to be tried again. */
+  sent: string;
+  versions: ReadonlyMap<string, number>;
+}
+
+function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFormProps) {
   const [figures, setFigures] = useState<Figures>(inForce);
   const [lines, setLines] = useState<StaffLineTry[]>(staff);
   const [added, setAdded] = useState<AddedLine[]>([]);
   const [nextId, setNextId] = useState(1);
-  const [answer, setAnswer] = useState<{ value: TryAnswer; sent: string } | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
   const [asked, setAsked] = useState<TryRequest | null>(null);
   const trying = useAction();
   const [saving, setSaving] = useState(false);
@@ -169,10 +180,13 @@ function TryForm({ inForce, staff, maySave, onSaving, onSaved }: TryFormProps) {
     event.preventDefault();
     onSaving();
     setAsked(request);
+    // Save sends these versions, so that a setting someone else changes after this Try is
+    // refused as stale rather than written over.
+    const versions = new Map(settings.map((one) => [one.key, one.row_version]));
     const result = await trying.run(() =>
       api.request("post", "/api/v1/reports/capacity/try", { body: request.body }),
     );
-    if (result.ok) setAnswer({ value: result.value, sent: sentNow });
+    if (result.ok) setAnswer({ value: result.value, sent: sentNow, versions });
   }
 
   function startAgain() {
@@ -185,34 +199,27 @@ function TryForm({ inForce, staff, maySave, onSaving, onSaved }: TryFormProps) {
     trying.clear();
   }
 
-  /** Save each setting the Try changed, one after another, at the value tried. */
-  async function save(value: TryAnswer) {
+  /**
+   * Save each setting the Try changed, one after another, at the value tried, with the
+   * version the Try was worked out from.
+   */
+  async function save({ value, versions }: Answer) {
     const wanted = settingsToSave(value.parameters);
     setSaving(true);
     onSaving();
     const done: Saved[] = [];
-    try {
-      // The versions are read now, so that a setting another Admin changed meanwhile is
-      // refused as stale rather than written over.
-      const now = await api.request("get", "/api/v1/settings", {});
-      for (const one of wanted) {
-        const setting = now.find((candidate) => candidate.key === one.key);
-        try {
-          await api.request("put", "/api/v1/settings/{key}", {
-            path: { key: one.key },
-            body: { row_version: setting?.row_version ?? 0, value: one.value },
-          });
-          done.push({ ...one, ok: true, message: "" });
-        } catch (thrown) {
-          done.push({ ...one, ok: false, message: refusalText(toApiError(thrown)) });
-        }
+    for (const one of wanted) {
+      try {
+        await api.request("put", "/api/v1/settings/{key}", {
+          path: { key: one.key },
+          body: { row_version: versions.get(one.key) ?? 0, value: one.value },
+        });
+        done.push({ ...one, ok: true, message: "" });
+      } catch (thrown) {
+        done.push({ ...one, ok: false, message: refusalText(toApiError(thrown)) });
       }
-    } catch (thrown) {
-      const message = refusalText(toApiError(thrown));
-      for (const one of wanted) done.push({ ...one, ok: false, message });
-    } finally {
-      setSaving(false);
     }
+    setSaving(false);
     onSaved(done);
   }
 
@@ -308,7 +315,7 @@ function TryForm({ inForce, staff, maySave, onSaving, onSaved }: TryFormProps) {
                   type="button"
                   className="primary"
                   disabled={busy || stale}
-                  onClick={() => save(answer.value)}
+                  onClick={() => save(answer)}
                 >
                   Save these settings
                 </button>

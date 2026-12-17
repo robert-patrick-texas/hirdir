@@ -54,7 +54,8 @@ def tree(tmp_path: Path) -> Path:
         root,
         "README.md",
         "# Example\n\n![Picture](images/picture.png)\n\n"
-        "See [the model](docs/data-model.md#records) and the [Makefile](Makefile).\n",
+        "See [the model](docs/data-model.md#records) and the [Makefile](Makefile).\n\n"
+        "Agents read [their instructions](CLAUDE.md).\n",
     )
     write(
         root,
@@ -65,6 +66,7 @@ def tree(tmp_path: Path) -> Path:
     write(root, "docs/releases/v0.9.0.md", "# example 0.9.0\n\nThe ninth.\n")
     write(root, "docs/releases/v0.10.0.md", "# example 0.10.0\n\nThe tenth.\n")
     write(root, "CLAUDE.md", "# Working here\n\nNotes.\n")
+    write(root, "LICENSE.md", "# Licence\n\nExample terms.\n")
     write(root, "node_modules/package/README.md", "# Not ours\n")
     write(root, "Makefile", "all:\n")
     (root / "images").mkdir()
@@ -82,7 +84,12 @@ def test_site_is_built_with_pages_pictures_and_rewritten_links(
 
     assert site.problems == []
     assert PurePosixPath("node_modules/package/README.md") not in site.pages
-    for page in ("index.html", "docs/data-model.html", "docs/releases/v0.10.0.html", "CLAUDE.html"):
+    for page in (
+        "index.html",
+        "docs/data-model.html",
+        "docs/releases/v0.10.0.html",
+        "LICENSE.html",
+    ):
         assert (out / page).is_file()
     # The picture is where the same relative link finds it from either page.
     assert (out / "images" / "picture.png").read_bytes().startswith(b"\x89PNG")
@@ -92,6 +99,11 @@ def test_site_is_built_with_pages_pictures_and_rewritten_links(
     assert 'src="../images/picture.png"' in model
     assert 'href="docs/data-model.html#records"' in index
     assert f'href="{docs.REPO}/blob/{docs.BRANCH}/Makefile"' in index
+    # The instructions for agents that build hirdir are no page: a link leads to the file
+    # on GitHub, and the package has no copy (P-371).
+    assert PurePosixPath("CLAUDE.md") not in site.pages
+    assert not (out / "CLAUDE.html").exists()
+    assert f'href="{docs.REPO}/blob/{docs.BRANCH}/CLAUDE.md"' in index
     assert 'href="../index.html"' in model
     assert "a &lt; b" in model
     assert "<script" not in index
@@ -106,7 +118,8 @@ def test_navigation_lists_releases_newest_first_and_the_trailing_page_last(
 
     order = [nav.index(text) for text in ("Overview", "Releases", "v0.10.0", "v0.9.0", "Project")]
     assert order == sorted(order)
-    assert nav.index("Working here") > nav.index("Project")
+    assert nav.index("Licence") > nav.index("Project")
+    assert "Working here" not in nav
 
 
 def test_unresolved_link_anchor_and_picture_are_problems(docs: ModuleType, tree: Path) -> None:
@@ -582,7 +595,7 @@ def test_a_file_git_ignores_is_no_page_and_no_picture(
     assert ok
     assert not {work_tree / path for path in LOCAL_FILES} & inputs
     written = {path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file()}
-    assert {"index.html", "docs/data-model.html", "docs/new.html", "CLAUDE.html"} <= written
+    assert {"index.html", "docs/data-model.html", "docs/new.html", "LICENSE.html"} <= written
     assert "images/picture.png" in written
     for name in written:
         assert "STATUS" not in name

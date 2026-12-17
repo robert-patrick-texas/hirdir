@@ -399,7 +399,9 @@ beneath the table.
 ## Documentation
 
 Every Markdown file in the repository is published as an HTML page. A file that git
-ignores is not in the repository and is never published (P-342).
+ignores is not in the repository and is never published (P-342). Nor is `CLAUDE.md`,
+the instructions for agents that build hirdir: a link to it leads to the file on GitHub,
+and the package has no copy (P-371).
 
 - `scripts/build_docs.py` renders them into `html/` (not committed). `README.md`
   becomes `index.html`; `docs/x.md` becomes `docs/x.html`. A `README.md` in a directory

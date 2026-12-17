@@ -2,6 +2,7 @@
 docker and the other tools that they call. `make deb` and `make package-test` run them
 whole."""
 
+import hashlib
 import json
 import re
 import shutil
@@ -16,8 +17,8 @@ SCRIPT = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
 
 
 def function(name: str) -> str:
-    """Return the text of one function of the package test."""
-    found = re.search(rf"^{name}\(\) {{\n.*?^}}\n", SCRIPT, re.MULTILINE | re.DOTALL)
+    """Return the text of one function of the package test, of one line or of several."""
+    found = re.search(rf"^{name}\(\) {{( .*? }}|\n.*?^}})\n", SCRIPT, re.MULTILINE | re.DOTALL)
     assert found is not None, name
     return found.group(0)
 
@@ -78,6 +79,124 @@ def test_the_browser_listens_on_a_port_that_is_claimed(tmp_path: Path) -> None:
     # Below the ports that the system gives out by itself, as make acceptance draws one.
     assert 20000 <= port < 32768
     assert (tmp_path / "docker.said").read_text() == "the port is claimed\n"
+
+
+# What the Python of the package runs first under the stand-in docker: a urlopen that
+# writes each request it is given to the file asked, and answers with a session.
+URLOPEN = """import io, urllib.request
+
+class Answer(io.BytesIO):
+    code = 200
+    headers = {"Content-Type": "application/json"}
+
+def urlopen(request, timeout):
+    body = request.data or b""
+    with open("asked", "a") as asked:
+        print(request.get_method(), request.full_url, request.get_header("Authorization"),
+              body.decode() if body.startswith(b"{") else len(body), file=asked)
+    return Answer(b'{"token": "pkg-session-0001"}')
+
+urllib.request.urlopen = urlopen
+"""
+
+# docker exec: fails where a token or an access code of the test is among its arguments.
+# It runs the Python of the package as this Python, after URLOPEN, with the environment
+# that its --env-file gives. Any other command it prints, after what the file of its
+# --env-file holds and that file's mode, with what it was given on its input when it was
+# given --interactive.
+EXEC = r"""#!/usr/bin/env python3
+import os, subprocess, sys
+args = sys.argv[2:]
+if any(secret in arg for arg in args for secret in ("pkg-token-0001", "pkg-code-0001")):
+    sys.exit("a secret is on the command line of docker exec")
+env, said, interactive = {"PATH": os.environ["PATH"]}, [], False
+while args[0].startswith("--"):
+    option = args.pop(0)
+    if option == "--interactive":
+        interactive = True
+    elif option == "--env":
+        args.pop(0)
+    elif option == "--env-file":
+        name = args.pop(0)
+        text = open(name).read().strip()
+        env.update([text.split("=", 1)])
+        said += [text, oct(os.stat(name).st_mode & 0o777)]
+args.pop(0)
+if args[:3] == ["/opt/hirdir/python/bin/python3", "-I", "-c"]:
+    given = sys.stdin if interactive else subprocess.DEVNULL
+    code = URLOPEN + args[3]
+    done = subprocess.run([sys.executable, "-I", "-c", code, *args[4:]], env=env, stdin=given)
+    sys.exit(done.returncode)
+print(*said, *args, sys.stdin.read().strip() if interactive else "-")
+""".replace("URLOPEN", repr(URLOPEN))
+
+
+def test_a_client_command_in_the_container_has_its_token_from_a_file(tmp_path: Path) -> None:
+    """Never from the command line of docker exec, which every user of the host sees in
+    ps (P-371)."""
+    said = run(
+        tmp_path,
+        f"work=$PWD container=pkg-container token=pkg-token-0001\n"
+        f"{function('inside')}{function('with_token')}{function('cli')}"
+        "cli items list\n"
+        "printf 'pkg-code-0001\\n' | with_token --interactive hirdir profile access-code\n",
+        {"docker": EXEC},
+    )
+    assert said.splitlines() == [
+        "HIRDIR_TOKEN=pkg-token-0001 0o600 "
+        "env HIRDIR_URL=http://127.0.0.1:8715 hirdir items list -",
+        "HIRDIR_TOKEN=pkg-token-0001 0o600 hirdir profile access-code pkg-code-0001",
+    ]
+    # Every command of the package test that is given a token is given it so: the one
+    # HIRDIR_TOKEN on a command line is one that is no token, to be refused; and no
+    # script in quotes is given the token after it, but the printf of with_token.
+    scripts = [SCRIPT] + [
+        path.read_text(encoding="utf-8") for path in (PACKAGING / "package-test.d").glob("*.sh")
+    ]
+    given = {found for text in scripts for found in re.findall(r"HIRDIR_TOKEN=\S+", text)}
+    assert given == {"HIRDIR_TOKEN=%s\\n'", "HIRDIR_TOKEN=not-a-token"}
+    lines = [line for text in scripts for line in text.splitlines()]
+    assert [line for line in lines if re.search(r"'\s+\"\$token\"", line)] == [
+        '    (umask 077 && printf \'HIRDIR_TOKEN=%s\\n\' "$token" >"$work/token.env")'
+    ]
+
+
+def test_a_request_in_a_container_has_its_token_from_a_file_and_a_code_on_its_input(
+    tmp_path: Path,
+) -> None:
+    """The requests that the package test sends inside a container, straight to the
+    service, by the Python of the package (P-371)."""
+    said = run(
+        tmp_path,
+        "work=$PWD container=pkg-container clean_container=pkg-clean token=pkg-token-0001\n"
+        f"{function('with_token')}{function('local_api')}{function('past_nginx')}"
+        f"{function('stored_sums')}{function('clean_downloads')}"
+        'local_api PATCH /items/IT-1 \'{"name": "Rex"}\'\n'
+        'echo "$status $(cat body)"\n'
+        "past_nginx 300\n"
+        "stored_sums RF-1 RF-2\n"
+        "clean_downloads pkg-admin pkg-code-0001 RF-3\n"
+        "token= local_api GET /health/ready\n",
+        {"docker": EXEC},
+    )
+    sha = hashlib.sha256(b'{"token": "pkg-session-0001"}').hexdigest()
+    assert said.splitlines() == [
+        '200 {"token": "pkg-session-0001"}',
+        "200 application/json",
+        sha,
+        sha,
+        f"RF-3 {sha}",
+    ]
+    api = "http://127.0.0.1:8715/api/v1"
+    assert (tmp_path / "asked").read_text().splitlines() == [
+        f'PATCH {api}/items/IT-1 Bearer pkg-token-0001 {{"name": "Rex"}}',
+        f"POST {api}/imports/preview?entity=tags Bearer pkg-token-0001 300",
+        f"GET {api}/reference-files/RF-1/content Bearer pkg-token-0001 0",
+        f"GET {api}/reference-files/RF-2/content Bearer pkg-token-0001 0",
+        f'POST {api}/auth/sign-in None {{"username": "pkg-admin", "access_code": "pkg-code-0001"}}',
+        f"GET {api}/reference-files/RF-3/content Bearer pkg-session-0001 0",
+        f"GET {api}/health/ready None 0",
+    ]
 
 
 # Every read, of the API or of the command line, is of the day on the clock, and the

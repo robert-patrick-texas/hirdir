@@ -503,6 +503,11 @@ describe("the jobs ahead of a preview (0.9.24, P-366)", () => {
     expect(jobSaid(begun({ ahead: 1 }), "running")).toBe("Waiting to be previewed, in its turn.");
     expect(previewWaiting(begun(), "not_running")).toBe(true);
     expect(jobSaid(begun(), "not_running")).toBe("Waiting to be previewed, in its turn.");
+    // 0.9.25: the status of the past imports and of the job's facts follows the same rule
+    // of the jobs ahead (P-371).
+    expect(statusLabel(begun({ ahead: 1 }))).toBe("Waiting to be previewed");
+    expect(statusLabel(begun())).toBe("Being previewed");
+    expect(statusLabel(begun({ ahead: 0, rows_previewed: 40 }))).toBe("Being previewed");
     expect(workerNote(begun(), "not_running")).toBe(
       "The background work is not running: the preview waits for it to be started.",
     );

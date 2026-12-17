@@ -28,8 +28,10 @@
 // the forms of 0.9.23 showed only so (`late`).
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark is
-// in the name of every record it makes. Each scenario makes what it needs, and the accounts
-// it makes are put away when the file ends.
+// in the name of every record it makes. Each scenario makes what it needs, with a mark of
+// its own, so that no two scenarios, and no two runs of one, make the same username. Every
+// account it makes is disabled when the file ends, but one that is retired, which signs in
+// no more (P-371).
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { choosePerson, makeAgent } from "./agentSteps";
@@ -41,7 +43,10 @@ import { change, makePerson, putAway, read } from "./retiredSteps";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
-const suffix = mark("forms-late");
+let suffix: string;
+test.beforeEach(() => {
+  suffix = mark("forms-late");
+});
 const madeAccounts: string[] = [];
 
 test.afterAll(async ({ request, accounts }) => {
@@ -549,6 +554,7 @@ test("a stale refusal under Take its contact away, of a retired account, goes on
   test.setTimeout(120_000);
   const headers = await session(request, account);
   const mia = await makePerson(request, headers, suffix, "mia");
+  madeAccounts.push(mia.user.hid);
   const [label] = mia.labels as [{ hid: string; label: string }];
   await change(request, headers, "post", `/users/${mia.user.hid}/retire`, {
     linked: { contact: "keep", operators: [{ hid: label.hid, action: "keep" }] },

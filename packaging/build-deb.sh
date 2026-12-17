@@ -86,7 +86,7 @@ docker build --quiet --tag "$image" --build-arg "UV_VERSION=$uv_version" - \
 
 cache_mount=()
 if [ -n "$cache" ]; then cache_mount=(--volume "$cache:/root/.cache/uv"); fi
-rm -f "$out_dir/$name.deb" "$out_dir/$name.deb.sha256" "$out_dir/$name.lintian.txt"
+rm -f "${out_dir:?}/${name:?}".{deb,deb.sha256,lintian.txt}
 echo "build-deb: building $name.deb $web_ui"
 docker run --rm \
     --volume "$stage:/in:ro" --volume "$out_dir:/out" "${cache_mount[@]}" \

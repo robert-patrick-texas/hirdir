@@ -2,7 +2,8 @@
 //
 //   1. A preview in the background with nothing ahead of it says at once that it has
 //      begun, Previewing 0 of 120 rows, and never that it waits its turn. One with a job
-//      ahead of it says that it waits, until the background work takes it up (P-366).
+//      ahead of it says that it waits, until the background work takes it up (P-366). The
+//      status of the job and its row among the past imports say the same (P-371).
 //   2. A tool's file whose rows find no record names the first ten of them, and then the
 //      rows further on that have a note, each with its note: the note that matters is
 //      shown wherever its row is in the file (P-364).
@@ -128,6 +129,7 @@ test("a preview with nothing ahead of it says at once that it has begun, and one
     `Previewing 0 of ${MANY} rows`,
   );
   await expect(progress.getByTestId("worker-note")).toHaveCount(0);
+  await expectStatus(page, begun, "Being previewed", `Previewing 0 of ${MANY} rows`);
   await expect(heardSay).toHaveText("Being previewed.");
   // Read again, it is still said to have begun.
   for (let reads = 0; reads < 2; reads += 1) {
@@ -147,16 +149,42 @@ test("a preview with nothing ahead of it says at once that it has begun, and one
   await expect(state).toHaveText("Waiting to be previewed, in its turn.");
   await expect(progress.getByTestId("preview-progress-text")).toHaveCount(0);
   await expect(heardSay).toHaveText("Waiting to be previewed, in its turn.");
+  await expectStatus(page, behind, "Waiting to be previewed", null);
   as.set(behind, { status: "previewing", rows_previewed: 0, ahead: 0, ...NOTHING });
   await expect(state).toHaveText("Being previewed.");
   await expect(progress.getByTestId("preview-progress-text")).toHaveText(
     `Previewing 0 of ${MANY} rows`,
   );
+  await expectStatus(page, behind, "Being previewed", `Previewing 0 of ${MANY} rows`);
   await expect(heardSay).toHaveText("Being previewed.");
   as.delete(behind);
   await expect(job).toHaveAttribute("data-status", "previewed", { timeout: 120_000 });
   await expectClean(page, seen);
 });
+
+/**
+ * The status of the job on the page, and of its row among the past imports, with how far
+ * its preview has got, in the bar and in the rows as previewed: nothing while it waits.
+ */
+async function expectStatus(
+  page: Page,
+  file: string,
+  status: string,
+  progress: string | null,
+): Promise<void> {
+  await expect(page.getByTestId("import-job").getByTestId("import-status")).toHaveText(status);
+  const row = page.getByTestId("import-jobs").getByRole("row").filter({ hasText: file });
+  await expect(row.getByTestId("job-status")).toHaveText(status);
+  const bar = row.getByRole("progressbar");
+  const rows = row.getByTestId("job-rows");
+  if (progress === null) {
+    await expect(bar).toHaveCount(0);
+    await expect(rows).toHaveText("—");
+  } else {
+    await expect(bar).toHaveAccessibleName(progress);
+    await expect(rows).toHaveText(progress);
+  }
+}
 
 /** Retire the system of a scenario, so that its box shows on no page of another file. */
 async function retire(request: APIRequestContext, headers: Headers, hid: string): Promise<void> {

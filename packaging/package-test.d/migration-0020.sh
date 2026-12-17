@@ -144,7 +144,7 @@ after_0020() {
         "$status $(job_counts)" "202 [\"applied\", $many_0020, 0, 0, $many_0020, 0]"
 
     # The answer as it came is kept by send where it followed one, and only there.
-    rm -f "$work/begun.json"
+    rm -f "${work:?}/begun.json"
     send '/imports/preview?file_name=states-0020-many.json' "$work/states-0020-many.json" application/json
     made="$status $(json '[d["job"]["status"], d["job"]["rows_previewed"], len(d["rows"])]') $(job_counts)"
     made="$made $(python3 -c '
