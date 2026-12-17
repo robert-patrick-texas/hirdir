@@ -523,6 +523,36 @@ def test_where_two_records_have_the_identifier_the_note_names_both(
 
 
 @pytest.mark.parametrize("kind", list(KINDS))
+def test_a_row_whose_identifier_two_records_have_says_they_are_registered(
+    make: Maker, files: Files, kind: str
+) -> None:
+    """One sentence names one record or two (P-373 (4)): two of the other kind, and one of
+    each kind, are both refused on the identifier, in a file that makes records."""
+    system = _system(make)
+    other = "device_groups" if kind == "items" else "items"
+    of_other, mine = KINDS[other][2], KINDS[kind][2]
+    _known(make, system, other, "site2-a", "node-1")
+    _known(make, system, other, "site2-b", "node-1")
+    _known(make, system, kind, "site2-c", "node-2")
+    _known(make, system, other, "site2-d", "node-2")
+
+    preview = files.preview(kind, lines("external_id", "node-1", "node-2"), system=SYSTEM)
+
+    under = "registered with the system under this"
+    each = sorted([f"the {mine} site2-c", f"the {of_other} site2-d"], reverse=True)
+    assert [row["reasons"] for row in preview["rows"]] == [
+        [
+            {
+                "field": "external_id",
+                "message": f"the {of_other} site2-b and the {of_other} site2-a are {under}: "
+                f"what the system reports of it goes in a file of {KINDS[other][3]}",
+            }
+        ],
+        [{"field": "external_id", "message": f"{each[0]} and {each[1]} are {under}"}],
+    ]
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
 def test_where_one_of_several_is_retired_the_note_says_to_bring_back_the_right_one(
     make: Maker, files: Files, admin: dict[str, str], kind: str
 ) -> None:
