@@ -6,7 +6,8 @@
 # of the package: its own Python, and the httpx2 the package carries. They are pointed
 # at the service itself, past nginx, because the test site's certificate is a throwaway
 # that no client should be told to trust. The examples are loaded when this runs, and
-# the filtered export of files() is in $work/export.csv.
+# the filtered export of files() is in $work/export.csv. S16 asks POST /exports for it
+# again, so that each pair it compares is read on one day.
 #
 # What a preview that is out of date exits with, 5, is not shown here: it takes a change
 # made between a preview and its apply, which tests/api/test_cli.py makes.
@@ -74,6 +75,29 @@ one_day() {
     answered=$(json 'd')
 }
 
+# items_exported FILTER: S16, the items that FILTER finds as the command line writes them,
+# by hirdir export items and hirdir items list as CSV, and as JSON with two columns, each
+# beside what POST /exports gives for them. An export of items has columns that are
+# worked out by the day, and the one that files() made is from earlier in the pass: so
+# POST /exports is made again for each, and the two of each pair are read on one day
+# (one_day, P-382 (3)).
+items_exported() {
+    local filter=$1
+    one_day POST /exports "$(export_request csv "$filter")" -- \
+        cli_run "$work/cli.csv" export items --filter "$filter" --sort hostname --format csv
+    expect "S16 hirdir export items --filter '$filter' --format csv writes the very file that POST /exports gave" \
+        "$code $(sha256sum <"$work/cli.csv")" "0 $(sha256sum <"$work/body")"
+    one_day POST /exports "$(export_request csv "$filter")" -- \
+        cli_run "$work/cli-list.csv" items list --filter "$filter" --sort hostname --format csv
+    expect "S16 hirdir items list with the same filter, as csv, is that file too" \
+        "$code $(sha256sum <"$work/cli-list.csv")" "0 $(sha256sum <"$work/body")"
+    one_day POST /exports "$(export_request json "$filter" hostname serial_number)" -- \
+        cli_run "$work/cli.json" export items --filter "$filter" --sort hostname \
+        --columns hostname,serial_number --format json
+    expect "S16 and as JSON with two columns named, what POST /exports gives for them" \
+        "$code $(sha256sum <"$work/cli.json")" "0 $(sha256sum <"$work/body")"
+}
+
 client_commands() {
     section "the client commands of the package: hirdir import, export, items, groups, report, geography, locations, regions, sites, operators, agreements, contracts, purchases, systems, registrations, capacity and vendors"
     local filter=$1 code=0 hid serial
@@ -82,17 +106,7 @@ client_commands() {
         return
     fi
 
-    cli_run "$work/cli.csv" export items --filter "$filter" --sort hostname --format csv
-    expect "S16 hirdir export items --filter '$filter' --format csv writes the very file that POST /exports gave" \
-        "$code $(sha256sum <"$work/cli.csv")" "0 $(sha256sum <"$work/export.csv")"
-    cli_run "$work/cli-list.csv" items list --filter "$filter" --sort hostname --format csv
-    expect "S16 hirdir items list with the same filter, as csv, is that file too" \
-        "$code $(sha256sum <"$work/cli-list.csv")" "0 $(sha256sum <"$work/export.csv")"
-    api POST /exports "$(export_request json "$filter" hostname serial_number)"
-    cli_run "$work/cli.json" export items --filter "$filter" --sort hostname \
-        --columns hostname,serial_number --format json
-    expect "S16 and as JSON with two columns named, what POST /exports gives for them" \
-        "$code $(sha256sum <"$work/cli.json")" "0 $(sha256sum <"$work/body")"
+    items_exported "$filter"
     cli_run "$work/cli.table" items list --filter "$filter" --sort hostname --limit 1000
     expect "S16 a list on a terminal is a table with the HID first and one line for each row" \
         "$code $(head -n 1 "$work/cli.table" | cut -d' ' -f1) $(($(wc -l <"$work/cli.table") - 1))" \

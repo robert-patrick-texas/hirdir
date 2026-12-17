@@ -366,6 +366,54 @@ def test_the_api_and_the_command_line_are_read_on_one_day(
     assert answered == printed or form == "csv"
 
 
+# S16 on a clock: every read of the API or of the command line is of the day on the clock,
+# which turns to the next day after the read that TURN names. An export is CSV, or JSON
+# where it is asked for so.
+S16_CLOCK = """
+work=$PWD
+echo 2026-12-16 >clock
+reads=0
+read_day() {
+    reads=$((reads + 1))
+    case $1 in
+        json) printf '{"records": [{"as_of": "%s"}]}\\n' "$(cat clock)" ;;
+        *) printf 'as_of\\n%s\\n' "$(cat clock)" ;;
+    esac
+    if [ "$reads" = "$TURN" ]; then echo 2026-12-17 >clock; fi
+}
+api() { case $3 in *'"format": "json"'*) read_day json ;; *) read_day csv ;; esac >"$work/body"; }
+cli_run() {
+    local out=$1
+    shift
+    code=0
+    case "$*" in *"--format json"*) read_day json ;; *) read_day csv ;; esac >"$out"
+}
+pass() { echo "PASS $1"; }
+fail() { echo "FAIL $1"; }
+"""
+
+
+@pytest.mark.parametrize("turn", range(1, 14))
+def test_s16_compares_each_export_of_items_with_one_of_the_same_day(
+    tmp_path: Path, turn: int
+) -> None:
+    """S16 compares what the command line writes of the items a filter finds with what
+    POST /exports gives, and an export of items has columns worked out by the day. The
+    export that files() made earlier in the pass is the first read here; wherever the day
+    turns, the two of each pair are read on one day, and each check passes (P-382 (3))."""
+    said = run(
+        tmp_path,
+        f"TURN={turn}\n{S16_CLOCK}"
+        + function("expect", "json", "one_day", "export_request", "items_exported")
+        + "filter='lifecycle_state:eq:Prod'\n"
+        'api POST /exports "$(export_request csv "$filter")"\n'
+        'cp "$work/body" "$work/export.csv"\n'
+        'items_exported "$filter"\n',
+        {},
+    )
+    assert [line.split(" ", 1)[0] for line in said.splitlines()] == ["PASS"] * 3, said
+
+
 @pytest.mark.parametrize(
     ("given", "said"),
     [
