@@ -10,14 +10,13 @@
 
 export interface WatchDeps {
   /**
-   * Ask once. The signal is aborted when the watch stops, or when no answer has come in
-   * `giveUp` milliseconds. A promise that rejects is a request that failed.
+   * Ask once. The signal is aborted when the watch stops. A promise that rejects is a
+   * request that failed. 0.9.25: how long an answer is waited for is the client's, as on
+   * every page, `ANSWER_MS` (P-374).
    */
   ask: (signal: AbortSignal) => Promise<unknown>;
   /** From one request to the next, in milliseconds. */
   every: number;
-  /** How long an answer is waited for, in milliseconds. */
-  giveUp: number;
   /** Whether the page is in front: `document.visibilityState` is `visible`. */
   visible: () => boolean;
   now?: () => number;
@@ -77,9 +76,7 @@ export function watchEvery(deps: WatchDeps): Watch {
     const controller = new AbortController();
     asking = controller;
     const sent = now();
-    const tooLong = setTimer(() => controller.abort(), deps.giveUp);
     const ended = (failed: boolean) => {
-      clearTimer(tooLong);
       if (asking === controller) asking = null;
       // Hidden meanwhile: coming back asks. Stopped: nothing asks.
       if (stopped || !deps.visible()) return;

@@ -281,6 +281,8 @@ vi.stubGlobal("fetch", (input: string, init: RequestInit = {}) => {
   const { after, answer } =
     given instanceof Response || given === "away" ? { after: 0, answer: given } : given;
   return new Promise<Response>((done, fail) => {
+    // A request that is let go ends at once, as in a browser.
+    init.signal?.addEventListener("abort", () => fail(new DOMException("Aborted", "AbortError")));
     const come = () => (answer === "away" ? fail(new TypeError("Failed to fetch")) : done(answer));
     if (after > 0) setTimeout(come, after);
     else coming.push(come);
@@ -760,6 +762,27 @@ describe("the server's own measures on About, read again by the clock (watchEver
     stage.doc.show(true);
     await passTo(2000);
     expect(readsOf(LOAD)).toEqual([0]);
+  });
+
+  it("0.9.25: gives up a request with no answer in 30 seconds, as every page does, in the same words (P-374)", async () => {
+    serve({
+      [LOAD]: inTurn(
+        ok(load()),
+        late(60_000, () => json(load())),
+        ok(load()),
+      ),
+    });
+    const page = await open("/about");
+    await passTo(34_999);
+    expect(readsOf(LOAD)).toEqual([0, 5000]);
+    await passTo(35_500);
+    const since = page.all().find((one) => one.getAttribute("data-testid") === "load-since");
+    expect(since?.getAttribute("data-stale")).toBe("true");
+    expect(since?.textContent).toContain(
+      ": The server could not be reached. Check the connection and try again. These are the numbers of",
+    );
+    await passTo(40_500);
+    expect(readsOf(LOAD)).toEqual([0, 5000, 40_000]);
   });
 
   it("lets go of the request that is out when the page is left, and asks nothing more", async () => {

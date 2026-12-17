@@ -5511,8 +5511,11 @@ About asks `GET /about/load` when it opens and every five seconds after, while i
 show and its tab is in front, and not otherwise (P-266): nothing is asked while the tab
 is hidden, and coming back asks once at once. One request is out at a time: the next is
 asked five seconds after the last was sent, and a full five seconds after an answer that
-failed or took longer than that, so requests never pile up on a server that is slow; one
-with no answer in fifteen seconds is given up. Under the heading the page says when its
+failed or took longer than that, so requests never pile up on a server that is slow. 0.9.25:
+one with no answer in 30 seconds is given up, as on every page, where About gave up after
+fifteen seconds before. The page then says it in the words every page uses: "The server
+could not be reached. Check the connection and try again." (P-374). Under the heading the
+page says when its
 numbers were read, by the server's clock in the application's time zone, and where the
 last request failed, that it did, when, and that the numbers are those of the earlier
 time; they stay on show. Nothing else on the page is read again by the clock, and what

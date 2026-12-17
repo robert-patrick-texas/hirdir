@@ -57,26 +57,14 @@ import { Problem } from "./Problem";
 import { Time } from "./Time";
 import { ValueLink } from "./ValueLink";
 
-/** From one request to the next, and how long an answer is waited for, in milliseconds. */
+/** From one request to the next, in milliseconds. */
 const EVERY_MS = 5000;
-const GIVE_UP_MS = 15_000;
 
 interface Watched {
   /** The last answer that was read, which stays on show while a later request fails. */
   load: Load | null;
   /** The last request, where it failed: when, by this browser's clock, and how. */
   failed: { at: number; error: ApiError } | null;
-}
-
-/** What went wrong with a request, as the page says it. */
-function failureOf(thrown: unknown): ApiError {
-  const error = toApiError(thrown);
-  if (!error.aborted) return error;
-  return new ApiError({
-    status: 0,
-    title: "No answer",
-    detail: `The server did not answer in ${GIVE_UP_MS / 1000} seconds.`,
-  });
 }
 
 /** The server's measures, read again every five seconds while the page is in front. */
@@ -86,7 +74,6 @@ function useServerLoad(): Watched {
     let gone = false;
     const watch = watchEvery({
       every: EVERY_MS,
-      giveUp: GIVE_UP_MS,
       visible: () => document.visibilityState === "visible",
       ask: async (signal) => {
         try {
@@ -103,7 +90,7 @@ function useServerLoad(): Watched {
           if (!gone) {
             setWatched((was) => ({
               load: was.load,
-              failed: { at: Date.now(), error: failureOf(thrown) },
+              failed: { at: Date.now(), error: toApiError(thrown) },
             }));
           }
           throw thrown;

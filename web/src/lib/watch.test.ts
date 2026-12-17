@@ -56,7 +56,6 @@ function setup(options: { visible?: boolean } = {}) {
   const page = { visible: options.visible ?? true };
   const watch = watchEvery({
     every: 5000,
-    giveUp: 15_000,
     visible: () => page.visible,
     now: time.now,
     setTimer: time.setTimer,
@@ -173,18 +172,6 @@ describe("watchEvery", () => {
     expect(asked.map((one) => one.at)).toEqual([0, 5100, 10_100]);
   });
 
-  it("gives up a request with no answer in fifteen seconds, and asks again later", async () => {
-    const { time, asked, watch } = setup();
-    watch.start();
-    await time.pass(14_999);
-    expect(asked[0]?.signal.aborted).toBe(false);
-    await time.pass(1);
-    expect(asked[0]?.signal.aborted).toBe(true);
-    expect(asked).toHaveLength(1);
-    await time.pass(5000);
-    expect(asked.map((one) => one.at)).toEqual([0, 20_000]);
-  });
-
   it("asks nothing while the page is hidden, and once at once on coming back", async () => {
     const { time, asked, page, watch, answer } = setup();
     watch.start();
@@ -255,7 +242,6 @@ describe("watchEvery", () => {
     let asked = 0;
     const watch = watchEvery({
       every: 5000,
-      giveUp: 15_000,
       visible: () => true,
       now: time.now,
       setTimer: time.setTimer,
