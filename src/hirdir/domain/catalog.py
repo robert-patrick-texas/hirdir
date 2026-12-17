@@ -71,11 +71,11 @@ def find_vendor(db: Session, name: str) -> Vendor | None:
     """Return the vendor known by name, as its own name or as one of its aliases. The
     aliases are searched by the database, where every vendor was read for each name that
     is no vendor's own (P-378)."""
-    wanted = records.key(name)
-    vendor = db.scalar(select(Vendor).where(Vendor.name_key == wanted))
+    vendor = db.scalar(select(Vendor).where(Vendor.name_key == records.key(name)))
     if vendor is not None:
         return vendor
-    aliased = dialect.lists_text(Vendor.aliases, [wanted])
+    # As it was given: the database folds it as it folds the aliases.
+    aliased = dialect.lists_text(Vendor.aliases, [name.strip()])
     return db.scalar(select(Vendor).where(aliased).order_by(Vendor.hid).limit(1))
 
 

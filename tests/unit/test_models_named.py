@@ -1,8 +1,10 @@
 """How a text names a model: by its PID first, and then by another spelling of it (P-337)."""
 
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from hirdir.db import migrate
@@ -65,3 +67,26 @@ def test_an_alias_is_found_whatever_letters_it_is_written_with(db: Session) -> N
         assert catalog.models_named(db, alias) == [entry], alias
     for other in ("GROSSE-1", "SW48", "100-_A", "\\u212a-1"):
         assert catalog.models_named(db, other) == [], other
+
+
+def test_a_vendor_is_sought_among_the_aliases_as_its_name_was_given(db: Session) -> None:
+    """The database folds the name sought as it folds each alias, so that on PostgreSQL,
+    whose lower() leaves a ß as it is, an alias is found by the very text it holds. Before,
+    the name went as the key that records.key works out, "strasse works", and an alias
+    "Straße Works" was not found there by itself (P-378)."""
+    asked: list[Any] = []
+
+    class Asked:
+        def scalar(self, statement: Any) -> None:
+            asked.append(statement)
+
+    assert catalog.find_vendor(cast(Session, Asked()), " Straße Works ") is None
+    written = asked[-1].compile(dialect=postgresql.dialect())
+    assert "lower(anon_1.value) IN (lower(%(param_1)s::VARCHAR))" in str(written)
+    assert "Straße Works" in written.params.values()
+    # SQLite folds as records.key does: a ß is ss there, either way round.
+    vendor = catalog.create_vendor(db, audit.SYSTEM, {"name": "Example Netze"})
+    vendor.aliases = ["Straße Works"]
+    db.flush()
+    for name in ("Straße Works", "STRASSE WORKS", "strasse works"):
+        assert catalog.find_vendor(db, name) is vendor
