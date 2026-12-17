@@ -74,8 +74,9 @@ class ProblemRecord(Model):
         description="Its kind, as the audit trail names it: `item`, `catalog_entry`, `vendor`."
     )
     label: str = Field(
-        description="What it is known by: an item by its host name, name, asset tag or "
-        "serial number, a model by its vendor and PID, any other by its name or label."
+        description="What it is known by: an item by its name, host name, serial number or "
+        "asset tag, the first it has, a model by its vendor and PID, any other by its name or "
+        "label."
     )
 
 
@@ -679,7 +680,7 @@ class OwnContactPatch(Model):
     Nothing else of a contact is taken: not its notes, its tags or its state."""
 
     row_version: int
-    name: str | None = Field(default=None, max_length=200)
+    name: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=200)
     email: str | None = Field(default=None, max_length=254, description="Null or blank is none.")
     phone: str | None = Field(default=None, max_length=50, description="Null or blank is none.")
     phone2: str | None = Field(default=None, max_length=50, description="Null or blank is none.")
@@ -693,7 +694,7 @@ class OwnOperatorPatch(Model):
     at. Nothing else of an operator is taken: not who is behind it, nor its state."""
 
     row_version: int
-    label: str | None = Field(default=None, max_length=40)
+    label: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
     colour: str | None = Field(
         default=None, max_length=20, description="In the form #1f6feb. Null or blank is none."
     )

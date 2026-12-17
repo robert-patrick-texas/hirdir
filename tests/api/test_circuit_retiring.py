@@ -186,3 +186,35 @@ def test_a_file_that_makes_such_a_circuit_retired_loads_with_a_note(
     assert row["reasons"] == [{"field": "a_disconnected_on", "message": HELD}]
     # A day that has come corrects it.
     assert _change(desk, held, a_disconnected_on="2026-12-15")["a_disconnected_on"] == "2026-12-15"
+
+
+# What a stale page is told: the circuit has changed since it read it (P-384).
+STALE = "Stale version"
+
+
+def test_a_page_that_read_a_circuit_before_another_retired_it_is_told_it_has_changed(
+    desk: Desk, sides: dict[str, Any]
+) -> None:
+    """Its change and its Retire are each a `409`, before the rules of a retired circuit."""
+    read = desk.circuit("Site-2 to Site-3", **sides, a_disconnected_on="2026-12-01")
+    gone = _retire(desk, read)
+    # Read before: a disconnection to come, then Retire.
+    body = {"row_version": read["row_version"], "a_disconnected_on": "2027-01-31"}
+    assert desk.patch(f"/circuits/{read['hid']}", body, 409)["title"] == STALE
+    assert _retire(desk, read, 409)["title"] == STALE
+    assert desk.again(read) == desk.again(gone)
+    # At the circuit's own version, the rule refuses as before.
+    assert errors(_change(desk, read, 422, a_disconnected_on="2027-01-31")) == {
+        "a_disconnected_on": HELD
+    }
+
+
+def test_a_page_that_read_a_circuit_before_its_disconnection_was_set_to_come_is_told_so(
+    desk: Desk, sides: dict[str, Any]
+) -> None:
+    read = desk.circuit("Site-2 to Site-3", **sides)
+    _change(desk, read, a_disconnected_on="2027-03-31")
+    now = desk.again(read)
+    assert _retire(desk, read, 409)["title"] == STALE
+    assert desk.again(read) == now
+    assert errors(_retire(desk, now, 422)) == {"record_status": REFUSED}

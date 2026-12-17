@@ -474,6 +474,25 @@ def test_the_rules_of_an_operator_hold_a_label_of_another_a_colour_and_a_stale_v
     assert cleared.json()["operators"][0]["colour"] is None
 
 
+def test_a_name_and_a_label_of_ones_own_are_never_blank(client: TestClient, admin: dict) -> None:
+    """Null in the name of one's contact or in the label of one's operator is refused as the
+    API refuses it in every field the record never shows blank, and nothing is changed
+    (P-383 (1))."""
+    kim, _ = _person(client, admin)
+    before = _me(client, kim)
+    operator = before["operators"][0]
+    for url, version, field in (
+        ("/auth/me/contact", before["contact"]["row_version"], "name"),
+        (f"/auth/me/operators/{operator['hid']}", operator["row_version"], "label"),
+    ):
+        refused = client.patch(
+            f"{API}{url}", headers=kim, json={"row_version": version, field: None}
+        )
+        assert refused.status_code == 422, refused.text
+        assert errors(refused.json()) == {field: "must not be blank"}
+    assert _me(client, kim) == before
+
+
 # --- whose routes these are -----------------------------------------------------------
 
 

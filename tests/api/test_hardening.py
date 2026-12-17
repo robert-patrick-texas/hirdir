@@ -197,9 +197,21 @@ def test_the_server_answers_others_while_a_slow_pattern_runs(
     make: Maker, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The match is let run for the second that a request has, where one value has 0.05 s,
-    # so that the probe has room to be answered beside it many times over.
+    # so that the probe has room to be answered beside it.
     monkeypatch.setattr(dialect, "REGEX_MATCH_SECONDS", dialect.REGEX_REQUEST_SECONDS)
     make.item(name="long", comments="a" * 3000 + "b")
+    # When the match itself ran, as the server saw it.
+    matched: list[tuple[float, float]] = []
+    search = dialect.regex_search
+
+    def timed(pattern: str, value: str) -> bool:
+        started = time.perf_counter()
+        try:
+            return search(pattern, value)
+        finally:
+            matched.append((started, time.perf_counter()))
+
+    monkeypatch.setattr(dialect, "regex_search", timed)
     answers: list[tuple[float, float]] = []
     done = threading.Event()
 
@@ -213,25 +225,18 @@ def test_the_server_answers_others_while_a_slow_pattern_runs(
     watcher = threading.Thread(target=probe)
     watcher.start()
     try:
-        # The probe's pace, before the match.
-        while len(answers) < 20 and watcher.is_alive():
+        while not answers and watcher.is_alive():
             time.sleep(0.01)
-        began = time.perf_counter()
         make.get("/items", 422, filter="comments:regex:(a|aa)+$")
-        ended = time.perf_counter()
     finally:
         done.set()
         watcher.join()
-    took = ended - began
-    before = [end - start for start, end in answers if end < began]
+    began, ended = max(matched, key=lambda span: span[1] - span[0])
     during = [start for start, end in answers if began <= start and end <= ended]
-    assert before, "the probe got no answer before the match"
-    # Judged against the probe's own pace and the time the match took, never the clock: a
-    # busy host is slow. A server that the match held would answer the probe once, at its end.
-    usual = sum(before) / len(before)
-    assert len(during) >= took / usual / 10, (
-        f"{len(during)} answers in the {took:.2f} s of the match, at {usual:.4f} s each before it"
-    )
+    # A server that the match held answers no probe that begins and ends within it, or at
+    # most the one that waited for it; one that the match leaves free answers again and
+    # again. Two tells them apart at any pace of the host (P-385 (3)).
+    assert len(during) >= 2, f"{len(during)} answers in the {ended - began:.2f} s of the match"
 
 
 # --- list input is answered or refused, never an error of the server ----------------------

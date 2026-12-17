@@ -160,8 +160,9 @@ def test_a_delivery_is_received_as_a_count_and_named_for_its_line(make: Maker, e
         f"/purchase-lines/{line['hid']}/receive",
         {"row_version": now["row_version"], "items": [{"serial_number": "FCW-1"}], "quantity": 2},
     )
+    # The item given a serial number alone is shown by it (P-383 (2)).
     assert [item["name"] for item in received["items"]] == [
-        None,
+        "FCW-1",
         "RITM0012345/1-002",
         "RITM0012345/1-003",
     ]

@@ -812,6 +812,22 @@ def test_the_master_that_is_seen_travels_on_the_row_of_its_member(
     exported = files.export("device_group_members", own_values=True)
     assert [row["observed_master"] for row in table(exported)] == ["false", "true"]
     assert counts(files.preview("device_group_members", exported)["job"]) == (0, 0, 2, 0)
+    # The moment is not cleared by itself: it goes with a master that is no longer seen
+    # (P-385 (1)).
+    row = f"{head}site2-sw-stack1,SITE2-SW-STACK1-002"
+    alone = files.preview("device_group_members", f"{row},,!clear\n")["rows"][0]
+    assert alone["reasons"] == [
+        {
+            "field": "master_observed_at",
+            "message": "give observed_master false, and the moment goes with it",
+        }
+    ]
+    both = files.preview("device_group_members", f"{row},false,!clear\n")["rows"][0]
+    assert (both["outcome"], both["reasons"], changes(both)) == (
+        "update",
+        [],
+        {"observed_master": (True, False)},
+    )
     files.load("device_group_members", f"{head}site2-sw-stack1,SITE2-SW-STACK1-002,false,\n")
     assert make.get(f"/device-groups/{stack['hid']}")["observed_master"] is None
 

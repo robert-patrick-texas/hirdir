@@ -477,7 +477,6 @@ def _vendors(db: Session, hid: str, limit: int) -> list[Named]:
 
 
 def _circuits(db: Session, hid: str, limit: int) -> list[Named]:
-    known = func.coalesce(Circuit.enterprise_circuit_id_key, Circuit.name_key)
     rows = db.execute(
         select(CircuitContact, Circuit)
         .join(Circuit, Circuit.hid == CircuitContact.circuit_hid)
@@ -485,7 +484,7 @@ def _circuits(db: Session, hid: str, limit: int) -> list[Named]:
         # The carrier's contact has no side: blank, so that it stands first in every
         # database, which place a null where they please.
         .order_by(
-            known,
+            circuit_records.LABEL_ORDER,
             func.coalesce(CircuitContact.side, ""),
             CircuitContact.role,
             CircuitContact.hid,

@@ -177,11 +177,11 @@ class VendorPatch(Model):
     """Fields of a vendor to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     aliases: list[Name] | None = Field(default=None, max_length=50)
     enterprise_number: int | None = Field(default=None, description=ENTERPRISE_NUMBER)
     notes: LongText | None = None
-    review_status: str | None = Field(default=None, max_length=12)
+    review_status: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=12)
 
 
 # --- links ---------------------------------------------------------------------------
@@ -316,8 +316,8 @@ class CatalogEntryPatch(Model):
     """Fields of a catalog entry to change, and the version they were read at."""
 
     row_version: int
-    vendor_hid: Hid | None = None
-    pid: ShortText | None = None
+    vendor_hid: Annotated[Hid | None, NOT_NULL] = None
+    pid: Annotated[ShortText | None, NOT_NULL] = None
     pid_aliases: list[ShortText] | None = Field(
         default=None, max_length=100, description=PID_ALIASES
     )
@@ -325,7 +325,7 @@ class CatalogEntryPatch(Model):
         default=None, max_length=100, description=SYS_OBJECT_IDS
     )
     model_name: Name | None = None
-    kind: str | None = Field(default=None, max_length=20)
+    kind: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=20)
     type: str | None = Field(default=None, max_length=40)
     function: str | None = Field(default=None, max_length=40)
     description: LongText | None = None
@@ -339,9 +339,9 @@ class CatalogEntryPatch(Model):
     stack_discount_pct: Percent | None = None
     successor_hid: Hid | None = None
     do_not_renew: Annotated[bool | None, NOT_NULL] = None
-    review_status: str | None = Field(default=None, max_length=12)
+    review_status: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=12)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -537,7 +537,7 @@ class RegionPatch(Model):
     """Fields of a region to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     code: Code | None = None
     parent_region_hid: Hid | None = Field(
         default=None, description="Another region moves it, with everything in it."
@@ -553,7 +553,7 @@ class RegionPatch(Model):
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -645,7 +645,7 @@ class SitePatch(Model):
     """Fields of a site to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     code: Code | None = None
     region_hid: Annotated[Hid | None, NOT_NULL] = Field(
         default=None, description="Another region moves the site."
@@ -671,7 +671,7 @@ class SitePatch(Model):
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -768,7 +768,7 @@ class LocationPatch(Model):
     """Fields of a location to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     code: Code | None = None
     parent_location_hid: Hid | None = Field(
         default=None, description="Another location of the same site moves it. Null: in the site."
@@ -794,7 +794,7 @@ class LocationPatch(Model):
     support_weight: Weight | None = Field(default=None, description=PLACE_WEIGHT)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -910,13 +910,13 @@ class ContactPatch(Model):
     """Fields of a contact to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     organization: Name | None = None
     email: str | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=50)
     phone2: str | None = Field(default=None, max_length=50)
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -969,14 +969,14 @@ class OperatorPatch(Model):
     """Fields of an operator to change, and the version they were read at."""
 
     row_version: int
-    label: str | None = Field(default=None, max_length=40)
+    label: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
     description: LongText | None = None
     colour: str | None = Field(default=None, max_length=20)
     contact_hid: Hid | None = Field(
         default=None,
         description="Another contact hands over everything the label is on. Null leaves it open.",
     )
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
 
 
 class AssignedPlace(PlaceRef):
@@ -1077,8 +1077,8 @@ class AssignmentPatch(Model):
 
     row_version: int
     contact_hid: Hid | None = None
-    role: str | None = Field(default=None, max_length=40)
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    role: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
+    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
     stop_inheritance: Annotated[bool | None, NOT_NULL] = None
 
 
@@ -1237,7 +1237,7 @@ class OwnerMemberPatch(Model):
 
     row_version: int
     role: Annotated[Literal["primary", "alternate"] | None, NOT_NULL] = None
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
 
 
 class OwnerOut(Model):
@@ -1271,11 +1271,11 @@ class OwnerPatch(Model):
     """Fields of an owner to change, and the version they were read at."""
 
     row_version: int
-    label: Name | None = None
+    label: Annotated[Name | None, NOT_NULL] = None
     organization: Name | None = None
     is_external: Annotated[bool | None, NOT_NULL] = None
     exception_reason: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -1311,11 +1311,18 @@ class HealthOut(Model):
 ObservedStatus = Literal["online", "degraded", "unreachable", "present"]
 
 
+# What an item is called where another record names it, as `items.shown_name` gives it.
+ITEM_NAME = (
+    "What it is known by: the first it has of its name, host name, serial number and asset "
+    "tag, else its HID (P-383 (2))."
+)
+
+
 class ItemRef(Model):
     """An item, as named on another record."""
 
     hid: str
-    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    name: str = Field(description=ITEM_NAME)
     serial_number: str | None
     asset_tag: str | None
     catalog_entry_hid: str | None = Field(description="Its model, which `pid` names (P-232).")
@@ -1461,7 +1468,7 @@ class ReplacementRef(Model):
 
     hid: str = Field(description="The replacement.")
     item_hid: str
-    name: str | None
+    name: str = Field(description=ITEM_NAME)
     serial_number: str | None
     reason: str
     reference: str | None
@@ -2033,7 +2040,7 @@ class ItemPatch(Model):
     end_of_hw_support: date | None = None
     ldos: date | None = None
     do_not_renew: bool | None = Field(default=None, description="Null has its model's again.")
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -2291,7 +2298,9 @@ class MemberPatch(Model):
         le=10_000,
         description="In a stack, one that no other current member holds (P-219).",
     )
-    joined_on: date | None = Field(default=None, description="Today or before (P-354).")
+    joined_on: Annotated[date | None, NOT_NULL] = Field(
+        default=None, description="Today or before (P-354)."
+    )
     left_on: date | None = Field(
         default=None, description="Given, the membership ends. Today or before (P-354)."
     )
@@ -2350,7 +2359,7 @@ class MemberOnRecord(Model):
     """A current member of a stack, as it is named where what was seen differs."""
 
     hid: str = Field(description="The HID of the item.")
-    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    name: str = Field(description=ITEM_NAME)
     serial_number: str | None
     pid: str | None
 
@@ -2368,7 +2377,7 @@ class SeenOnRecord(Model):
     """The item on record that has the serial number that was seen at a member number."""
 
     hid: str = Field(description="The HID of the item.")
-    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    name: str = Field(description=ITEM_NAME)
     member: bool = Field(description="It is a current member of this stack.")
     position: int | None = Field(description="Its member number on record, where it has one.")
     stack: DeviceGroupRef | None = Field(
@@ -2573,8 +2582,8 @@ class DeviceGroupPatch(Model):
     """Fields of a device group to change, and the version they were read at."""
 
     row_version: int
-    type: GroupType | None = None
-    name: Name | None = None
+    type: Annotated[GroupType | None, NOT_NULL] = None
+    name: Annotated[Name | None, NOT_NULL] = None
     hostname: HostName | None = None
     fqdn: HostName | None = None
     parent_group_hid: Hid | None = None
@@ -2601,7 +2610,7 @@ class DeviceGroupPatch(Model):
     members_observed_at: datetime | None = Field(
         default=None, description="When they were seen. Left out, now. With observed_members."
     )
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -2737,7 +2746,7 @@ class NetworkPatch(Model):
     """Fields of a network to change, and the version they were read at."""
 
     row_version: int
-    label: ShortText | None = None
+    label: Annotated[ShortText | None, NOT_NULL] = None
     kind: Annotated[Literal["network", "vrf", "other"] | None, NOT_NULL] = None
 
 
@@ -2782,7 +2791,7 @@ class AddressPatch(Model):
     """Fields of an address to change, and the version they were read at."""
 
     row_version: int
-    address: AddressText | None = None
+    address: Annotated[AddressText | None, NOT_NULL] = None
     network_hid: Hid | None = None
     role: Annotated[AddressRole | None, NOT_NULL] = None
     is_primary: Annotated[bool | None, NOT_NULL] = None
@@ -2854,9 +2863,9 @@ class ContractContactPatch(Model):
     its agreement or its contract."""
 
     row_version: int
-    contact_hid: Hid | None = None
-    role: ContractContactRole | None = None
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    contact_hid: Annotated[Hid | None, NOT_NULL] = None
+    role: Annotated[ContractContactRole | None, NOT_NULL] = None
+    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
 
 
 class EffectiveContacts(Model):
@@ -2964,9 +2973,9 @@ class AgreementPatch(Model):
     contract in it that says nothing of its own shows the change at once."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     number: ShortText | None = None
-    vendor_hid: Hid | None = None
+    vendor_hid: Annotated[Hid | None, NOT_NULL] = None
     reseller_hid: Hid | None = None
     starts_on: date | None = None
     ends_on: date | None = None
@@ -2978,7 +2987,7 @@ class AgreementPatch(Model):
     support_url: Url | None = None
     annual_cost: Money | None = None
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 
@@ -3140,8 +3149,8 @@ class ContractPatch(Model):
     under it shows the change at once."""
 
     row_version: int
-    number: ShortText | None = None
-    vendor_hid: Hid | None = None
+    number: Annotated[ShortText | None, NOT_NULL] = None
+    vendor_hid: Annotated[Hid | None, NOT_NULL] = None
     agreement_hid: Hid | None = Field(
         default=None,
         description="Puts the contract into an agreement, or with null takes it out of one.",
@@ -3157,7 +3166,7 @@ class ContractPatch(Model):
     support_url: Url | None = None
     annual_cost: Money | None = None
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
     ends_with_term: Annotated[bool | None, NOT_NULL] = Field(
         default=None, description="It is not to be renewed, and ends with its present term."
@@ -3385,9 +3394,9 @@ class VendorContactPatch(Model):
     stays with its vendor."""
 
     row_version: int
-    contact_hid: Hid | None = None
-    role: CarrierContactRole | None = None
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    contact_hid: Annotated[Hid | None, NOT_NULL] = None
+    role: Annotated[CarrierContactRole | None, NOT_NULL] = None
+    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
 
 
 class CircuitContactOut(Model):
@@ -3439,12 +3448,12 @@ class CircuitContactPatch(Model):
     stays with its circuit, and its role is one its side takes."""
 
     row_version: int
-    contact_hid: Hid | None = None
+    contact_hid: Annotated[Hid | None, NOT_NULL] = None
     side: CircuitSide | None = Field(
         default=None, description="Sent as null, the naming is one of the carrier's."
     )
-    role: str | None = Field(default=None, max_length=40)
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    role: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
+    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
 
 
 class NamedContact(Model):
@@ -3595,7 +3604,7 @@ class PurchaseLinePatch(Model):
     )
     part_number: ShortText | None = None
     description: LongText | None = None
-    quantity: int | None = Field(
+    quantity: Annotated[int | None, NOT_NULL] = Field(
         default=None, ge=0, le=purchases.MAX_QUANTITY, description="Never below what has arrived."
     )
     line: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=purchases.MAX_QUANTITY)
@@ -3635,7 +3644,7 @@ class PurchaseRequestPatch(Model):
     """Fields of a purchase request to change, and the version they were read at."""
 
     row_version: int
-    reference: ShortText | None = None
+    reference: Annotated[ShortText | None, NOT_NULL] = None
     requested_on: date | None = None
     status: Annotated[PurchaseStatus | None, NOT_NULL] = None
     notes: LongText | None = None
@@ -3774,10 +3783,12 @@ class ExternalSystemPatch(Model):
     """Fields of an external system to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     short_name: ShortText | None = Field(default=None, description=SHORT_NAME)
     kind: Annotated[SystemKind | None, NOT_NULL] = None
-    integration: Integration | None = Field(default=None, description=INTEGRATION)
+    integration: Annotated[Integration | None, NOT_NULL] = Field(
+        default=None, description=INTEGRATION
+    )
     identifies: Annotated[Identifies | None, NOT_NULL] = Field(default=None, description=IDENTIFIES)
     shows_on: list[ShowsOn] | None = Field(
         default=None, max_length=20, description=f"{SHOWS_ON} Null is none."
@@ -3786,7 +3797,7 @@ class ExternalSystemPatch(Model):
     link_template: Url | None = Field(default=None, description=LINK_TEMPLATE)
     url: Url | None = None
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
 
 
 class RegistrationOut(Model):
@@ -4107,8 +4118,8 @@ class CapacityLinePatch(Model):
     """Fields of a capacity line to change, and the version they were read at."""
 
     row_version: int
-    category: str | None = Field(default=None, max_length=40)
-    name: Name | None = None
+    category: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
+    name: Annotated[Name | None, NOT_NULL] = None
     effect: Annotated[Effect | None, NOT_NULL] = None
     quantity: Weight | None = None
     units_each: Weight | None = None
@@ -4122,7 +4133,7 @@ class CapacityLinePatch(Model):
     starts_on: date | None = None
     ends_on: date | None = None
     notes: LongText | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
 
 
 class CapacityCategory(Model):
@@ -5029,7 +5040,7 @@ class TagPatch(Model):
     """Fields of a tag to change, and the version they were read at."""
 
     row_version: int
-    label: ShortText | None = None
+    label: Annotated[ShortText | None, NOT_NULL] = None
     colour: str | None = Field(default=None, max_length=20)
     description: LongText | None = None
 
@@ -5079,8 +5090,8 @@ class ChoicePatch(Model):
     """Fields of a choice to change, and the version they were read at."""
 
     row_version: int
-    label: ShortText | None = None
-    sort: int | None = Field(default=None, ge=-1_000_000, le=1_000_000)
+    label: Annotated[ShortText | None, NOT_NULL] = None
+    sort: Annotated[int | None, NOT_NULL] = Field(default=None, ge=-1_000_000, le=1_000_000)
     active: Annotated[bool | None, NOT_NULL] = None
 
 
@@ -5115,8 +5126,8 @@ class CountryPatch(Model):
     address holds is not changed, and the United States keeps `US`."""
 
     row_version: int
-    code: CountryCode | None = None
-    name: ListedName | None = None
+    code: Annotated[CountryCode | None, NOT_NULL] = None
+    name: Annotated[ListedName | None, NOT_NULL] = None
 
 
 class StateOut(Model):
@@ -5146,8 +5157,8 @@ class StatePatch(Model):
     address holds is not changed, nor is a state's country."""
 
     row_version: int
-    code: StateCode | None = None
-    name: ListedName | None = None
+    code: Annotated[StateCode | None, NOT_NULL] = None
+    name: Annotated[ListedName | None, NOT_NULL] = None
 
 
 class UnlistedAddress(Model):
@@ -5229,13 +5240,13 @@ class LifecycleRulePatch(Model):
     """Fields of a lifecycle rule to change, and the version they were read at."""
 
     row_version: int
-    dispositions: list[str] | None = Field(default=None, max_length=10)
+    dispositions: Annotated[list[str] | None, NOT_NULL] = Field(default=None, max_length=10)
     keeps_disposition: Annotated[bool | None, NOT_NULL] = None
-    may_be_online: list[str] | None = Field(default=None, max_length=10)
-    must_be_online: list[str] | None = Field(default=None, max_length=10)
+    may_be_online: Annotated[list[str] | None, NOT_NULL] = Field(default=None, max_length=10)
+    must_be_online: Annotated[list[str] | None, NOT_NULL] = Field(default=None, max_length=10)
     entry_disposition: str | None = Field(default=None, max_length=12)
     entry_online: bool | None = None
-    next_states: list[str] | None = Field(default=None, max_length=10)
+    next_states: Annotated[list[str] | None, NOT_NULL] = Field(default=None, max_length=10)
 
 
 # --- files and bulk edits ------------------------------------------------------------

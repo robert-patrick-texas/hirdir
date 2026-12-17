@@ -116,11 +116,11 @@ class CircuitCarrierPatch(Model):
     """Fields of a segment of a circuit to change, and the version they were read at."""
 
     row_version: int
-    vendor_hid: Hid | None = None
-    role: ChoiceValue | None = None
+    vendor_hid: Annotated[Hid | None, NOT_NULL] = None
+    role: Annotated[ChoiceValue | None, NOT_NULL] = None
     side: Side | None = None
     carrier_circuit_id: ShortText | None = None
-    priority: int | None = Field(default=None, ge=1, le=1000)
+    priority: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1000)
     notes: LongText | None = None
 
 
@@ -159,8 +159,8 @@ class CircuitCostPatch(Model):
     """Fields of a cost line to change, and the version they were read at."""
 
     row_version: int
-    description: Name | None = None
-    monthly_cost: SignedMoney | None = None
+    description: Annotated[Name | None, NOT_NULL] = None
+    monthly_cost: Annotated[SignedMoney | None, NOT_NULL] = None
     vendor_hid: Hid | None = None
     starts_on: date | None = None
     ends_on: date | None = None
@@ -207,7 +207,7 @@ class CircuitDevicePatch(Model):
     """Fields of a device of a circuit to change, and the version they were read at."""
 
     row_version: int
-    side: Side | None = None
+    side: Annotated[Side | None, NOT_NULL] = None
     interface: ShortText | None = None
     notes: LongText | None = None
 
@@ -424,7 +424,7 @@ class CircuitPatch(Model):
     """Fields of a circuit to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
+    name: Annotated[Name | None, NOT_NULL] = None
     enterprise_circuit_id: ShortText | None = None
     description: LongText | None = None
     notes: LongText | None = None
@@ -437,7 +437,7 @@ class CircuitPatch(Model):
     z_location_hid: Hid | None = None
     z_group_hid: Hid | None = None
     z_note: Name | None = None
-    cost_side: Side | None = None
+    cost_side: Annotated[Side | None, NOT_NULL] = None
     carrier_hid: Hid | None = None
     carrier_circuit_id: ShortText | None = None
     billing_account: ShortText | None = None
@@ -451,7 +451,7 @@ class CircuitPatch(Model):
     production: Annotated[bool | None, NOT_NULL] = None
     support_weight: Weight | None = None
     owner_hid: Hid | None = None
-    record_status: Literal["draft", "active"] | None = Field(
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = Field(
         default=None, description="Brings a retired circuit back."
     )
     tags: list[ShortText] | None = Field(default=None, max_length=100)
@@ -524,8 +524,8 @@ class CircuitGroupPatch(Model):
     """Fields of a circuit group to change, and the version they were read at."""
 
     row_version: int
-    name: Name | None = None
-    kind: GroupKind | None = Field(
+    name: Annotated[Name | None, NOT_NULL] = None
+    kind: Annotated[GroupKind | None, NOT_NULL] = Field(
         default=None,
         description="Not made collection while a circuit, retired or not, names it on its Z "
         "side (P-320).",
@@ -534,7 +534,7 @@ class CircuitGroupPatch(Model):
     description: LongText | None = None
     notes: LongText | None = None
     owner_hid: Hid | None = None
-    record_status: Literal["draft", "active"] | None = None
+    record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 
 

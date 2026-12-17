@@ -24,9 +24,9 @@ from sqlalchemy.orm import Session
 from hirdir.auth.roles import Role
 from hirdir.db import dialect
 from hirdir.db.models import Contact, Operator, User
-from hirdir.domain import accounts, contacts, operators
+from hirdir.domain import accounts, contacts, operators, records
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed, StaleVersion
+from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed
 
 USER = "user"
 CONTACT = contacts.RECORD_TYPE
@@ -398,15 +398,6 @@ def _no_such(db: Session, hid: Any, why: str) -> str:
     return f"the operator {known.label} {why}"
 
 
-def _fresh(record: Any, row_version: int | None) -> None:
-    """Refuse a change made against a stale copy of the record a route is on."""
-    if row_version is not None and record.row_version != row_version:
-        raise StaleVersion(
-            f"this record is at version {record.row_version}, "
-            f"and the change was made against version {row_version}"
-        )
-
-
 def _not_to(db: Session, operator: Operator, hid: str | None) -> str | None:
     """Say why an operator is not handed over to a contact, or nothing where it may be."""
     contact = db.get(Contact, hid) if hid else None
@@ -455,7 +446,7 @@ def retire(
             return
     plan = _judged(db, role, kind, hid, person, linked)
     # Before anything is written: the whole is refused, and not at its last step.
-    _fresh(
+    records.refuse_stale(
         {USER: plan.user, CONTACT: plan.contact}.get(kind) or plan.steps[0].operator, row_version
     )
 
@@ -560,7 +551,7 @@ def bring_back(
         wrong.setdefault("linked.operators", problem)
     if wrong:
         raise Invalid("what is said of the linked records is not acceptable", wrong)
-    _fresh(user, row_version)
+    records.refuse_stale(user, row_version)
     if contact is not None and not _standing(contact) and not with_contact:
         raise Conflict(
             f"the contact of this account, {contact.name}, is retired: bring it back "

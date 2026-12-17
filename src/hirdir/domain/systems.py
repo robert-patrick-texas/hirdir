@@ -918,10 +918,17 @@ def other_file(field: str) -> str:
     return next(files for other, files in FILE_OF.items() if other != field)
 
 
-def registered(named: Sequence[str], where: str) -> str:
+def registered(holders: Sequence[Item | DeviceGroup], where: str, with_hids: bool = False) -> str:
     """Return the sentence that says which records are registered with a system under an
     identifier, `where` saying with what and as what: `the item A is registered ...` of
-    one, and `the item A and the item B are registered ...` of two."""
+    one, and `the item A and the item B are registered ...` of two, each with its HID
+    where `with_hids` asks for it. Two are named in one order wherever this is said: an
+    item before a group, then by name without regard to case, then by HID (P-383 (3))."""
+    ordered = sorted(
+        holders,
+        key=lambda one: (isinstance(one, DeviceGroup), records.key(holder_name(one)), one.hid),
+    )
+    named = [f"{said_of(one)} ({one.hid})" if with_hids else said_of(one) for one in ordered]
     verb = "is" if len(named) == 1 else "are"
     return f"{' and '.join(named)} {verb} registered {where}"
 
@@ -964,15 +971,14 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
     if not others:
         return live or [one for one in found[:1] if getattr(one, field)]
     holders = [_holder(db, one) for one in live]
-    named = sorted((said_of(one) for one in holders), reverse=True)
-    said = registered(named, "with the system under this")
+    said = registered(holders, "with the system under this")
     if len(others) < len(live):
         raise Invalid(f"more than one record is registered as {given}", {"external_id": said})
     # A retired one is brought back first, since its own file refuses it (P-364).
     retired = any(one.record_status == "retired" for one in holders)
     first = "bring it back first. What" if retired else "what"
     raise AnotherKind(
-        registered(named, f"as {given}"),
+        registered(holders, f"as {given}"),
         {
             "external_id": f"{said}: {first} the system reports of it goes in a file of "
             f"{other_file(field)}"
@@ -1002,14 +1008,10 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
             Registration.status != REMOVED,
         )
     )
-    holders: list[Item | DeviceGroup] = sorted(
-        (item or group for item, group in found),
-        key=lambda one: (isinstance(one, DeviceGroup), records.key(holder_name(one)), one.hid),
-    )
+    holders: list[Item | DeviceGroup] = [item or group for item, group in found]
     if not holders:
         return None
     system = get_system(db, system_hid).name
-    said = [said_of(one) for one in holders]
     # A row that names a retired record is refused, whatever HID it gives.
     retired = any(one.record_status == "retired" for one in holders)
     model, _ = HOLDERS[field]
@@ -1019,14 +1021,14 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
         steps = ["bring it back"] if retired else []
         if holder.hid != hid:
             steps.append(f"give {system} its HID, {holder.hid}")
-        note = registered(said, where)
+        note = registered(holders, where)
         if steps:
             note += f": {', then '.join(steps)}"
         of_it = "it"
     else:
-        named = [f"{one} ({holder.hid})" for one, holder in zip(said, holders, strict=True)]
         back = "bring it back if it is retired, " if retired else ""
-        note = f"{registered(named, where)}: leave only the right one registered, {back}then "
+        note = f"{registered(holders, where, with_hids=True)}: leave only the right one "
+        note += f"registered, {back}then "
         note += f"give {system} its HID"
         of_it = "a device group" if model is Item else "an item"
     if all(isinstance(one, model) for one in holders):
@@ -1116,14 +1118,10 @@ def reported(
         if getattr(one, field) != holder_hid and one.status != REMOVED
     ]
     if others:
-        holders = sorted(
-            (db.get_one(model, getattr(one, field)) for one in others),
-            key=lambda one: (records.key(holder_name(one)), one.hid),
-        )
-        named = [said_of(one) for one in holders]
+        holders = [db.get_one(model, getattr(one, field)) for one in others]
         raise Invalid(
-            registered(named, f"as {given}"),
-            {"external_id": registered(named, "with the system under this")},
+            registered(holders, f"as {given}"),
+            {"external_id": registered(holders, "with the system under this")},
         )
     known = find_registration(db, system_hid, field, holder_hid)
     refuse_known_otherwise(known, field, given)

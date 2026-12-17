@@ -43,7 +43,7 @@ from hirdir.domain import (
 )
 from hirdir.domain import hosting as host_rules
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound, StaleVersion
+from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
 RECORD_TYPE = "device_group"
 MEMBER_TYPE = "device_group_member"
@@ -750,11 +750,7 @@ def make_stack(
     """
     dialect.hold_other_writers(db)
     item = items.get_item(db, item_hid)
-    if item.row_version != row_version:
-        raise StaleVersion(
-            f"this record is at version {item.row_version}, "
-            f"and the change was made against version {row_version}"
-        )
+    records.refuse_stale(item, row_version)
     shown = items.shown_name(item)
     if item.parent_item_hid is not None:
         raise Invalid(

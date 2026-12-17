@@ -310,11 +310,6 @@ def find_item(target: Target, text: str) -> dict[str, Any]:
     )
 
 
-def _named(ref: dict[str, Any]) -> str:
-    """Return what one line calls an item that another record refers to."""
-    return ref.get("name") or ref.get("serial_number") or ref.get("asset_tag") or ref["hid"]
-
-
 def _address(address: dict[str, Any]) -> str:
     under = f" under {address['network']}" if address["network"] else ""
     primary = ", primary" if address["is_primary"] else ""
@@ -416,7 +411,7 @@ def show(
         # A virtual context with none shows its host's (P-246).
         ("serial_number", _in_force(found, "serial_number")),
         *((name, found[name]) for name in ("asset_tag", "mac_address", "fqdn")),
-        ("in", _named(found["parent"]) if found["parent"] else None),
+        ("in", found["parent"]["name"] if found["parent"] else None),
         ("position", found["position"]),
         ("minor_items", found["minor_items"] or None),
         *_hosting_lines(found, zone),
@@ -440,14 +435,14 @@ def show(
         lines.append(("group", f"{group['name']} ({group['type']}, {group['role']}{place})"))
     for controller in found["controllers"]:
         within = f" ({controller['cluster']})" if controller["cluster"] else ""
-        lines.append(("controller", _named(controller) + within))
+        lines.append(("controller", controller["name"] + within))
     for address in found["addresses"]:
         lines.append(("address", _address(address)))
     # Every replacement it is part of, the latest first (P-241).
     for one in found.get("replacements") or []:
         why = " ".join(part for part in (one["reason"], one["reference"]) if part)
         name = "replaced_by" if one["part"] == "left" else "replaces"
-        lines.append((name, f"{_named(one['item'])} on {one['replaced_on']} ({why})"))
+        lines.append((name, f"{one['item']['name']} on {one['replaced_on']} ({why})"))
     for name, effective in found["effective"].items():
         shown = ("owner_hid", "operator_hid", "location_hid", "serial_number", *FROM_ABOVE)
         if name not in shown and effective["value"] is not None:
@@ -517,7 +512,7 @@ def _member_differs(one: dict[str, Any]) -> str:
     known = _seen_on_record(one["item"])
     if one["member"] is None:
         return f"{where}: {known or 'what was seen is not recorded'}"
-    name = one["member"]["name"] or one["member"]["serial_number"] or one["member"]["hid"]
+    name = one["member"]["name"]
     said = "was not seen" if one["reason"] == "not_seen" else "is not what was seen"
     return f"{where}: {name} {said}" + (f", {known}" if known else "")
 
@@ -526,7 +521,7 @@ def _seen_on_record(item: dict[str, Any] | None) -> str:
     """Return the item on record that has the serial number seen at a member number."""
     if item is None:
         return ""
-    name = item["name"] or item["hid"]
+    name = item["name"]
     if not item["member"]:
         said = f"what was seen is {name}, no member of this stack"
         if item["stack"] is None:
@@ -556,7 +551,7 @@ def _hosting_lines(found: dict[str, Any], zone: str) -> list[tuple[str, Any]]:
     if found["host"]:
         lines.append(("runs_on", _host_named(found["host"])))
     if found["observed_host"]:
-        seen = _named(found["observed_host"])
+        seen = found["observed_host"]["name"]
         if found["host_observed_at"]:
             seen += f", {clock.shown(datetime.fromisoformat(found['host_observed_at']), zone)}"
         if found["host_differs"]:
@@ -705,7 +700,7 @@ def show_group(
     serial = found["serial_number"]
     if serial:
         serial += f" (of the master that is {found['serial_source']})"
-    seen = _named(found["observed_master"]) if found["observed_master"] else None
+    seen = found["observed_master"]["name"] if found["observed_master"] else None
     if seen:
         at = clock.shown(datetime.fromisoformat(found["master_observed_at"]), zone)
         seen += f", seen {at}"
@@ -718,7 +713,7 @@ def show_group(
         ("hostname", found["hostname"]),
         ("fqdn", found["fqdn"]),
         ("serial_number", serial),
-        ("intended_master", _named(found["master"]) if found["master"] else None),
+        ("intended_master", found["master"]["name"] if found["master"] else None),
         ("observed_master", seen),
         ("owner_exception", found["owner_exception_reason"]),
         ("operator", _operator(found["effective"]["operator_hid"])),
@@ -1945,7 +1940,7 @@ def remove_replacement(
         raise client.fail(f"there is no replacement {hid}", client.EXIT_INVALID)
     one = found[0]
     said = (
-        f"{_named(one['old_item'])} replaced by {_named(one['new_item'])} "
+        f"{one['old_item']['name']} replaced by {one['new_item']['name']} "
         f"on {one['replaced_on']} ({one['reason_label']})"
     )
     client.say(said)
@@ -1990,7 +1985,7 @@ def make_stack(
     stack = client.call(target, "POST", f"/items/{found['hid']}/make-stack", body)
     client.say(f"made the stack {stack['name']}  {stack['hid']}")
     for one in client.call(target, "GET", f"/device-groups/{stack['hid']}/members")["items"]:
-        client.say(f"  {one['position']}: {_named(one['item'])}")
+        client.say(f"  {one['position']}: {one['item']['name']}")
 
 
 # --- places --------------------------------------------------------------------------
@@ -2548,7 +2543,7 @@ def show_contract(
         for one in covered["items"]:
             rows.append(
                 [
-                    _named(one["item"]),
+                    one["item"]["name"],
                     one["item"]["pid"] or "",
                     one["item"]["serial_number"] or "",
                     one["effective_starts_on"] or "",
@@ -3657,8 +3652,8 @@ def replacements_report(
         rows.append(
             [
                 one["replaced_on"],
-                _named(one["old_item"]),
-                _named(one["new_item"]),
+                one["old_item"]["name"],
+                one["new_item"]["name"],
                 one["reason_label"],
                 one["reference"] or "",
             ]

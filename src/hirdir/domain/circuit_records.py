@@ -172,6 +172,11 @@ def label(circuit: Circuit) -> str:
     return circuit.enterprise_circuit_id or circuit.name
 
 
+# The order of `label` in a query, for a list that is cut by a limit: the label as it is
+# compared, without case (P-383 (3)).
+LABEL_ORDER: ColumnElement[str] = func.coalesce(Circuit.enterprise_circuit_id_key, Circuit.name_key)
+
+
 def reference_texts(db: Session, found: Sequence[Circuit]) -> dict[str, str]:
     """Return how a file names each of the circuits, so that the text finds it alone: the
     enterprise circuit ID where there is one, then the name, and the HID where another
@@ -850,6 +855,7 @@ def update_circuit(
 ) -> Circuit:
     """Change a circuit. A change of the setting `circuit_cost_side` changes no circuit."""
     circuit = get_circuit(db, hid)
+    records.refuse_stale(circuit, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked(db, fields, circuit)
@@ -861,6 +867,7 @@ def update_circuit(
 def retire_circuit(db: Session, context: AuditContext, hid: str, row_version: int) -> Circuit:
     """Retire a circuit. Its parts and its groups stay on record, and it takes no new part."""
     circuit = get_circuit(db, hid)
+    records.refuse_stale(circuit, row_version)
     values = _checked(db, {}, circuit, retiring=True)
     records.apply(db, context, RECORD_TYPE, circuit, row_version, values, action="retire")
     return circuit

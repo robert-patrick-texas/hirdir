@@ -261,18 +261,12 @@ DUPLICATES = Table(
         "address": Field("address", ordered_by=dialect.as_address(Address.address)),
         "network": Field("text", ordered_by=func.min(Network.label_key)),
         "count": Field("integer", ordered_by=func.count()),
-        # The first of its holders, by name: an item by its name or hostname.
+        # The first of its holders, by the name it is shown by.
         "holders": Field(
             "text",
             ordered_by=func.min(
                 dialect.folded(
-                    case(
-                        (
-                            Address.item_hid.is_not(None),
-                            func.coalesce(Item.name, Item.hostname),
-                        ),
-                        else_=DeviceGroup.name,
-                    )
+                    case((Address.item_hid.is_not(None), shown_name(Item)), else_=DeviceGroup.name)
                 )
             ),
         ),

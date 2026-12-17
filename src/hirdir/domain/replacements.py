@@ -27,7 +27,7 @@ from hirdir.domain import (
     records,
 )
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound, StaleVersion
+from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
 
 RECORD_TYPE = "item_replacement"
 FIELDS = ("old_item_hid", "new_item_hid", "reason", "reference", "replaced_on")
@@ -332,11 +332,7 @@ def replace(
     """
     dialect.hold_other_writers(db)
     old = items.get_item(db, old_hid)
-    if old.row_version != row_version:
-        raise StaleVersion(
-            f"this record is at version {old.row_version}, "
-            f"and the change was made against version {row_version}"
-        )
+    records.refuse_stale(old, row_version)
     if (new_item_hid is None) == (new_item is None):
         raise Invalid(
             "name the item that takes the place",

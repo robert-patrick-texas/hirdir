@@ -551,6 +551,9 @@ def test_the_install_page_and_the_package_test_say_of_a_retired_user_what_the_co
     # The package test sets the setting by its name, and looks for what the server says
     # of a code that is too short as the server says it.
     assert f"put_setting {name} " in hook
+    # Since 0.9.17 create-user refuses a person with no role before it reads the code
+    # (P-313): the person to be refused for the code is made with --no-role (P-385 (3)).
+    assert "eleven-char create-user upgrade-17-never --no-role " in hook
     # The server says the length in words a person reads at the box, with no name of a
     # setting in them.
     refusal = f'["access_code", "at least {least} characters"]'

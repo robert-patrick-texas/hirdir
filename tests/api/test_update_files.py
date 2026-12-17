@@ -539,12 +539,15 @@ def test_a_row_whose_identifier_two_records_have_says_they_are_registered(
     preview = files.preview(kind, lines("external_id", "node-1", "node-2"), system=SYSTEM)
 
     under = "registered with the system under this"
-    each = sorted([f"the {mine} site2-c", f"the {of_other} site2-d"], reverse=True)
+    # The item first, whichever kind the file is of, then by name (P-383 (3)).
+    each = [f"the {mine} site2-c", f"the {of_other} site2-d"]
+    if kind == "device_groups":
+        each.reverse()
     assert [row["reasons"] for row in preview["rows"]] == [
         [
             {
                 "field": "external_id",
-                "message": f"the {of_other} site2-b and the {of_other} site2-a are {under}: "
+                "message": f"the {of_other} site2-a and the {of_other} site2-b are {under}: "
                 f"what the system reports of it goes in a file of {KINDS[other][3]}",
             }
         ],

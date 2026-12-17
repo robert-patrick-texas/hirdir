@@ -2,12 +2,12 @@
 elsewhere, the records it is on, and a reference as a record lists it (P-158 to P-162)."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
 from hirdir.api.records import Hid, LongText, Name
-from hirdir.api.schemas import Model
+from hirdir.api.schemas import NOT_NULL, Model
 
 ReferenceForm = Literal["file", "link"]
 HolderKind = Literal["catalog_entry", "region", "site", "location", "circuit", "item"]
@@ -94,8 +94,8 @@ class ReferencePatch(Model):
     """What to change of a reference. A field left out is left alone."""
 
     row_version: int
-    title: Name | None = None
-    kind: str | None = Field(default=None, max_length=40)
+    title: Annotated[Name | None, NOT_NULL] = None
+    kind: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
     notes: LongText | None = None
     url: str | None = Field(
         default=None, max_length=2000, description="The address of a link. A file has none."
