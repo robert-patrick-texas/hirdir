@@ -207,6 +207,9 @@ class Run:
         self.notes: list[str] = []
         self._undo: list[Callable[[], None]] = []
         self._vendors: dict[str, str] = {}
+        # The names that no vendor answered to, which are not looked for again until a
+        # vendor is made or changed (P-382 (5)).
+        self._no_vendor: set[str] = set()
         self._entries: dict[tuple[str, str], str] = {}
         self._owners: dict[str, str] = {}
         # The row being worked, and the rows that named a master of each stack: the
@@ -334,8 +337,9 @@ class Run:
 
     def renamed(self) -> None:
         """A row has changed a vendor or a catalog entry itself: what was looked up
-        under their names is looked up afresh."""
+        under their names, and found or not, is looked up afresh."""
         self._vendors.clear()
+        self._no_vendor.clear()
         self._entries.clear()
 
     def claim(self, hid: str) -> None:
@@ -352,13 +356,13 @@ class Run:
                 return vendor
         key = records.key(text)
         known = self._vendors.get(key)
-        if known is None:
-            # Only what was found is remembered. That a vendor is not there is looked
-            # up again each time, because a row of the file may have made it since.
+        if known is None and key not in self._no_vendor:
             found = catalog.find_vendor(self.db, text)
             if found is not None:
                 known = found.hid
                 self._learn(self._vendors, key, known)
+            else:
+                self._no_vendor.add(key)
         if known is not None:
             return self._get(Vendor, known)
         if not create:
@@ -369,6 +373,7 @@ class Run:
             vendor = catalog.create_vendor(
                 self.db, self.context, {"name": text, "review_status": MADE_BY_A_FILE}
             )
+        self._no_vendor.discard(key)
         self._learn(self._vendors, key, vendor.hid)
         self._stub(vendor.hid, f"creates the vendor {vendor.name}, to be reviewed")
         return vendor
