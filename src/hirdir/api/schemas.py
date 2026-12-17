@@ -680,7 +680,7 @@ class OwnContactPatch(Model):
     Nothing else of a contact is taken: not its notes, its tags or its state."""
 
     row_version: int
-    name: str | None = Field(default=None, max_length=200)
+    name: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=200)
     email: str | None = Field(default=None, max_length=254, description="Null or blank is none.")
     phone: str | None = Field(default=None, max_length=50, description="Null or blank is none.")
     phone2: str | None = Field(default=None, max_length=50, description="Null or blank is none.")
@@ -694,7 +694,7 @@ class OwnOperatorPatch(Model):
     at. Nothing else of an operator is taken: not who is behind it, nor its state."""
 
     row_version: int
-    label: str | None = Field(default=None, max_length=40)
+    label: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=40)
     colour: str | None = Field(
         default=None, max_length=20, description="In the form #1f6feb. Null or blank is none."
     )

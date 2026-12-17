@@ -14162,7 +14162,7 @@ export interface components {
     OwnContactPatch: {
       /** Null or blank is none. */
       email?: string | null;
-      name?: string | null;
+      name?: string;
       /** Null or blank is none. */
       organization?: string | null;
       /** Null or blank is none. */
@@ -14186,7 +14186,7 @@ export interface components {
     OwnOperatorPatch: {
       /** In the form #1f6feb. Null or blank is none. */
       colour?: string | null;
-      label?: string | null;
+      label?: string;
       row_version: number;
     };
     /** A new owner. */

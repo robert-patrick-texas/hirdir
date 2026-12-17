@@ -39,7 +39,8 @@ def test_examples_are_current() -> None:
 
 # --- what a change takes ------------------------------------------------------------------
 
-# A list that null empties, as [] does: the record shows it as [] where it has none.
+# A list that null empties, as [] does: the record shows it as [] where it has none. Each
+# takes null, as a field the record shows blank does.
 EMPTIED = {
     "tags",
     "links",
@@ -53,13 +54,15 @@ EMPTIED = {
 # The other fields of a change that take null though the answer never shows them blank.
 TAKE_NULL = {
     ("GroupPatch", "description"): "read as blank text where it has none",
-    ("OwnContactPatch", "email"): "the answer's is the account's, blank text where it has none",
     ("MemberPatch", "item"): "what the item is to have as it leaves; the answer's is the member",
 }
 # The fields of a change that refuse null though the answer shows them blank for some record.
 REFUSE_NULL = {
     ("CapacityRecordPatch", "note"): "a correction says why; a week that was kept has no note",
 }
+# What one changes of one's own is read in a part of the answer, `GET /auth/me`: the
+# contact one is, and each operator one is behind.
+READ_IN = {"OwnContactPatch": "OwnContact", "OwnOperatorPatch": "OwnOperator"}
 
 
 def _shows_null(shown: dict[str, object]) -> bool:
@@ -71,8 +74,9 @@ def _shows_null(shown: dict[str, object]) -> bool:
 def test_a_field_of_a_change_takes_null_where_the_record_shows_it_blank() -> None:
     """A field of a `PATCH` that the record never shows blank always has a value, so it is
     marked NOT_NULL: the contract shows it without null, and the API refuses null in it.
-    One that the record shows blank for some record takes null. Both ways, but for the
-    named exceptions, and for a field that the answer holds by another name (P-383 (1))."""
+    One that the record shows blank for some record takes null, and so does a list that
+    null empties. Both ways, but for the named exceptions, and for a field that the answer
+    does not hold, such as what becomes of the items of a purchase line (P-383 (1))."""
     spec = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
     schemas = spec["components"]["schemas"]
     differ = set()
@@ -83,15 +87,13 @@ def test_a_field_of_a_change_takes_null_where_the_record_shows_it_blank() -> Non
         body = change["requestBody"]["content"]["application/json"]["schema"]["$ref"]
         answer = change["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
         name = body.rsplit("/", 1)[-1]
-        read = schemas[answer.rsplit("/", 1)[-1]]["properties"]
+        read = schemas[READ_IN.get(name, answer.rsplit("/", 1)[-1])]["properties"]
         for field, shown in schemas[name]["properties"].items():
             if field not in read:
                 continue
-            if _shows_null(shown) != _shows_null(read[field]):
+            if _shows_null(shown) != (field in EMPTIED or _shows_null(read[field])):
                 differ.add((name, field))
-    named = {*TAKE_NULL, *REFUSE_NULL}
-    emptied = {(name, field) for name, field in differ if field in EMPTIED}
-    assert differ - emptied == named
+    assert differ == {*TAKE_NULL, *REFUSE_NULL}
 
 
 # --- the format the projects share (P-346) ---------------------------------------------
