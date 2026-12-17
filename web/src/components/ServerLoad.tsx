@@ -115,6 +115,29 @@ function Since({ at, failed }: { at: string; failed: Watched["failed"] }) {
   );
 }
 
+/**
+ * 0.9.26: a first reading that a proxy's 429 or a busy server refused, before any numbers
+ * are on show, said as one after it: when the page tries again, where it said "Try again in
+ * 30 seconds." while the page tried again by itself (P-381 (3)). The words name no time, so
+ * they stay the same from one such failure to the next, and a screen reader hears them once.
+ * Any other failure is said as a refusal.
+ */
+function NotRead({ error }: { error: ApiError | null }) {
+  const waits = error !== null && (error.busy !== null || error.status === 429);
+  return (
+    <>
+      <div className="live" aria-live="assertive" aria-atomic="true">
+        {waits && (
+          <p className="alert alert-error" data-testid="load-not-read">
+            The server's measures could not be read. {againText(error, EVERY_MS)}
+          </p>
+        )}
+      </div>
+      <Problem error={waits ? null : error} />
+    </>
+  );
+}
+
 const MEASURE_NAMES: ReadonlyArray<{ measure: Measure; name: string }> = [
   { measure: "response_ms", name: "How long requests take: the 95th percentile" },
   { measure: "cpu_percent", name: "Processor time the server uses, of one processor" },
@@ -599,7 +622,7 @@ export function ServerLoad() {
     <section aria-labelledby="server-load" data-testid="load">
       <h2 id="server-load">The server's own measures</h2>
       {!load && !failed && <UnderWay words="Loading…" />}
-      {!load && <Problem error={failed?.error ?? null} />}
+      {!load && <NotRead error={failed?.error ?? null} />}
       {load && (
         <>
           <Since at={load.at} failed={failed} />

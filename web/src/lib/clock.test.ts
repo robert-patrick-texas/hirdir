@@ -873,6 +873,39 @@ describe("the server's own measures on About, read again by the clock (watchEver
     },
   );
 
+  // 0.9.26: a first reading that failed so said "Too many attempts. Try again in 30 seconds.",
+  // or the busy server's "Try again in 5 seconds.", while the page tried again by itself
+  // (P-381 (3)).
+  it.each([
+    [
+      "a proxy's 429 that says to wait 30 seconds",
+      () => tooMany(30),
+      30_000,
+      "This page tries again in 30 seconds.",
+    ],
+    [
+      "a busy server that says to wait 5 seconds",
+      FAILS.busy,
+      5000,
+      "The server is busy. This page tries again in 5 seconds.",
+    ],
+  ])(
+    "says of a first reading that failed after %s when it tries again, and tries then",
+    async (_, fails, wait, words) => {
+      serve({ [LOAD]: inTurn(fails, ok(load())) });
+      const page = await open("/about");
+      await passTo(500);
+      const said = (testId: string) =>
+        page.all().find((one) => one.getAttribute("data-testid") === testId)?.textContent;
+      expect(said("load-not-read")).toBe(`The server's measures could not be read. ${words}`);
+      expect(page.textContent).not.toMatch(/Try again|Too many attempts/);
+      await passTo(wait + 500);
+      expect(readsOf(LOAD)).toEqual([0, wait]);
+      expect(said("load-not-read")).toBeUndefined();
+      expect(said("load-since")).toContain("Read at");
+    },
+  );
+
   it("lets go of the request that is out when the page is left, and asks nothing more", async () => {
     serve({
       [LOAD]: inTurn(

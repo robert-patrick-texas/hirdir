@@ -5624,7 +5624,10 @@ than five seconds: "The server's measures could not be read at 04:07:18 EST. Thi
 tries again in 30 seconds. These are the numbers of 04:06:43 EST." A busy answer says
 "The server is busy." before it. A wait of more than 90 seconds is said in minutes: "This
 page tries again in 60 minutes." It said "Try again in 30 seconds." and then "This page
-goes on trying." before (P-381 (3)). Under the heading the page says when its numbers
+goes on trying." before (P-381 (3)). A first reading that fails so, before any numbers are
+on show, is said in the same words, with no time: "The server's measures could not be read.
+This page tries again in 30 seconds." It said "Too many attempts. Try again in 30
+seconds." before, the words of the sign-in, which asked the reader to try again. Under the heading the page says when its numbers
 were read, by the server's clock in the application's time zone, and where the last request
 failed, that it did, when, and that the numbers are those of the earlier time; they stay on
 show. Nothing else on the
