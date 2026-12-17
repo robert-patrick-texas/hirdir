@@ -2504,6 +2504,17 @@ batches is the pause in which the one writer's place is let go. A sign-in is tim
 with nothing else going on first, and each sign-in during the apply is told against
 it.
 
+`make time-burst` runs `scripts/time_burst.py` as a module, from the repository. It
+times many requests at once against a server started as the acceptance scenarios start
+one, with the background work beside it and no ceiling. Each burst is 60, 120, 300 or
+1,000 reads of a page of 50 items, `GET /items?limit=50`, sent at once. 0.2 s into a
+burst it sends `GET /health/live` and `GET /auth/me`, each alone. It runs every burst
+on an empty inventory, then on the examples. For each burst it prints how many were
+answered, the median and the slowest answer, the busy answers, and the time of each
+quiet request, with the load average. `--give-up` makes each client of a burst give up
+after so many seconds, as a page gives up after 30 s. `--sizes` and `--runs` choose the
+bursts. What it measured in 0.9.25 is in P-372.
+
 What the target is, and how it is read, is D-165: the median of 15 requests after 2
 warm-ups under 300 ms, and the 95th percentile under 600 ms, on this fixture and an
 otherwise idle host.
