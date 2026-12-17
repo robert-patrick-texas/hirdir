@@ -1,0 +1,525 @@
+// The browser scenarios of the forms written by hand on a record's page, as they answer in
+// 0.9.24: pins of what each answers today, for the lane of 0.9.25 that keys each by its
+// record's HID and has it take in the newer record (P-370, P-374 (1)).
+//
+//   For each form: somebody else changes the record while the page shows it, and a save
+//   of the form is refused as stale, in today's words; once Reload has read the record
+//   again, the same save, made again, is done. What the form keeps of what was typed once
+//   the record is read again is not pinned: that changes.
+//
+//   The forms: an item's condition, its move to another state, its standing in a state,
+//   its purchase line, its retirement and its return; the name and description of a group
+//   of users; a place's move; an operator's hand-over, here Leave open; the master that is
+//   seen of a stack; the side where a circuit's cost counts; and a user's retirement. Those
+//   of a user's contact given or taken and of whom an agent answers to are pinned so in
+//   forms-late.spec.ts.
+//
+// The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
+// is in the name of every record it makes. The accounts it makes are put away at its end.
+
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { answer } from "./answers";
+import { open } from "./keyboardSteps";
+import { type Headers, make, session } from "./referenceSteps";
+import { change, goAhead, makePerson, putAway, read } from "./retiredSteps";
+import { region } from "./structure";
+import { expectClean, mark, test } from "./support";
+
+const suffix = mark("hand-forms");
+const madeAccounts: string[] = [];
+
+test.afterAll(async ({ request, accounts }) => {
+  await putAway(request, await session(request, await accounts.of("hand-forms")), madeAccounts);
+});
+
+/** What a form says of a save refused as stale, today (P-374 (1)). */
+const STALE =
+  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+
+/** The refusal a form shows: the first paragraph of its error. */
+function refusal(part: Locator): Locator {
+  return part.locator(".alert-error > p").first();
+}
+
+/**
+ * Press Reload under a stale refusal, and wait until the form has taken the record read
+ * again: the refusal is gone then, today and once the form is keyed by its HID (P-374 (1)).
+ */
+async function reload(page: Page, part: Locator, path: string): Promise<void> {
+  const reread = answer(page, "GET", path);
+  await part.getByRole("button", { name: "Reload" }).click();
+  expect((await reread).status()).toBe(200);
+  await expect(refusal(part)).toHaveCount(0);
+}
+
+/** Move an item to a state through the API, as somebody else would. */
+async function moveTo(
+  request: APIRequestContext,
+  headers: Headers,
+  hid: string,
+  to: string,
+  reason: string,
+): Promise<void> {
+  const item = await read<{ row_version: number }>(request, headers, `/items/${hid}`);
+  const moved = await request.post(`./api/v1/items/${hid}/transition`, {
+    headers,
+    data: { row_version: item.row_version, to, reason },
+  });
+  expect(moved.status(), `move to ${to}: ${await moved.text()}`).toBe(200);
+}
+
+/** An item of the file's own, in a state, with its page open. */
+async function openNewItem(
+  page: Page,
+  request: APIRequestContext,
+  headers: Headers,
+  key: string,
+  state = "Delivered",
+) {
+  const hostname = `${suffix}-${key}`;
+  const item = await make(request, headers, "/items", { hostname, lifecycle_state: state });
+  await page.goto(`./items/${item.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name: hostname })).toBeVisible();
+  return { hid: item.hid, path: `/items/${item.hid}` };
+}
+
+/** Somebody else changes the item's comments, which no form here shows, to new words each time. */
+let changes = 0;
+async function changeItem(request: APIRequestContext, headers: Headers, path: string) {
+  changes += 1;
+  await change(request, headers, "patch", path, {
+    comments: `Changed by another admin ${suffix}, change ${changes}`,
+  });
+}
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an item's condition: a save over another's change is refused as stale, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "condition");
+  const form = region(page, "Record the condition");
+  await settled();
+  await changeItem(request, headers, item.path);
+  await form.getByLabel("Condition").selectOption({ index: 1 });
+  const refused = answer(page, "PATCH", item.path);
+  await form.getByRole("button", { name: "Save condition" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+
+  await reload(page, form, item.path);
+  await expect(page.getByTestId("condition")).toHaveAttribute("data-condition", "");
+  await form.getByLabel("Condition").selectOption({ index: 1 });
+  const chosen = await form.getByLabel("Condition").inputValue();
+  const saved = answer(page, "PATCH", item.path);
+  await form.getByRole("button", { name: "Save condition" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("condition")).toHaveAttribute("data-condition", chosen);
+  await expect(refusal(form)).toHaveCount(0);
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an item's move to another state: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "move");
+  const form = region(page, "Move to another state");
+  await settled();
+  await changeItem(request, headers, item.path);
+  const move = async () => {
+    await form.getByLabel("Move to").selectOption("Assigned");
+    await form.getByLabel("Reason").selectOption({ label: "Received" });
+    await form.getByRole("button", { name: "Move", exact: true }).click();
+  };
+  const refused = answer(page, "POST", `${item.path}/transition`);
+  await move();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+  await expect(page.getByTestId("state")).toHaveText("Delivered");
+
+  await reload(page, form, item.path);
+  await expect(page.getByTestId("state")).toHaveText("Delivered");
+  await move();
+  await expect(page.getByTestId("state")).toHaveText("Assigned");
+  await expectClean(page, seen, ["409 POST"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an item's standing in its state: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const hostname = `${suffix}-standing`;
+  const made = await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" });
+  for (const [to, reason] of [
+    ["Assigned", "received"],
+    ["Test", "staged"],
+    ["Prod", "deployed"],
+  ] as const) {
+    await moveTo(request, headers, made.hid, to, reason);
+  }
+  const path = `/items/${made.hid}`;
+  await page.goto(`.${path}`);
+  await expect(page.getByTestId("disposition")).toHaveText("Production");
+  const form = region(page, "Change the disposition or the intent");
+  await settled();
+  await changeItem(request, headers, path);
+  const standing = async () => {
+    await form.getByLabel("Disposition").selectOption("Spare");
+    await form.getByLabel("Expected online").selectOption({ label: "No" });
+    await form.getByRole("button", { name: "Save standing" }).click();
+  };
+  const refused = answer(page, "PATCH", path);
+  await standing();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+  await expect(page.getByTestId("disposition")).toHaveText("Production");
+
+  await reload(page, form, path);
+  await expect(page.getByTestId("intent")).toHaveText("Expected online");
+  await standing();
+  await expect(page.getByTestId("disposition")).toHaveText("Spare");
+  await expect(page.getByTestId("intent")).toHaveText("Expected offline");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an item's retirement and its return: each refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "status");
+  const part = region(page, "Retire");
+  const retire = async () => {
+    await part.getByRole("button", { name: "Retire item" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Retire item" }).click();
+  };
+  await settled();
+  await changeItem(request, headers, item.path);
+  const refused = answer(page, "POST", `${item.path}/retire`);
+  await retire();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+
+  await reload(page, part, item.path);
+  await expect(part.getByRole("button", { name: "Retire item" })).toBeEnabled();
+  await retire();
+  const retired = region(page, "Retired");
+  await expect(retired.getByRole("button", { name: "Bring back as active" })).toBeVisible();
+
+  await settled();
+
+  await changeItem(request, headers, item.path);
+  const back = answer(page, "PATCH", item.path);
+  await retired.getByRole("button", { name: "Bring back as active" }).click();
+  expect((await back).status()).toBe(409);
+  await expect(refusal(retired)).toHaveText(STALE);
+  await reload(page, retired, item.path);
+  await expect(retired.getByRole("button", { name: "Bring back as active" })).toBeEnabled();
+  await retired.getByRole("button", { name: "Bring back as active" }).click();
+  await expect(region(page, "Retire").getByRole("button", { name: "Retire item" })).toBeVisible();
+  expect((await read<{ record_status: string }>(request, headers, item.path)).record_status).toBe(
+    "active",
+  );
+  await expectClean(page, seen, ["409 POST", "409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("a group's name and description: a save over another's change is refused as stale, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const name = `Group ${suffix}`;
+  const group = await make(request, headers, "/user-groups", { name, description: "First" });
+  const path = `/user-groups/${group.hid}`;
+  await page.goto(`./admin/groups/${group.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const form = region(page, "Name and description").locator("form");
+  await settled();
+  await change(request, headers, "patch", path, { description: "Second" });
+  await form.getByLabel("Name").fill(`${name} renamed`);
+  const refused = answer(page, "PATCH", path);
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+
+  await reload(page, form, path);
+  await expect(form.getByLabel("Description")).toHaveValue("Second");
+  await form.getByLabel("Name").fill(`${name} renamed`);
+  const saved = answer(page, "PATCH", path);
+  await form.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: `${name} renamed` })).toBeVisible();
+  expect(await read(request, headers, path)).toMatchObject({
+    name: `${name} renamed`,
+    description: "Second",
+  });
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an operator's hand-over, left open: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const kim = await makePerson(request, headers, suffix, "kim");
+  madeAccounts.push(kim.user.hid);
+  const [label] = kim.labels as [{ hid: string; label: string }];
+  const path = `/operators/${label.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  await expect(page.getByTestId("operator-heading")).toContainText(label.label);
+  const part = region(page, "Hand over, or leave open");
+  await settled();
+  await change(request, headers, "patch", path, {
+    description: `Changed by another admin ${suffix}`,
+  });
+  const refused = answer(page, "PATCH", path);
+  await part.getByRole("button", { name: "Leave open" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+
+  await reload(page, part, path);
+  await expect(part.getByRole("button", { name: "Leave open" })).toBeEnabled();
+  await part.getByRole("button", { name: "Leave open" }).click();
+  await expect(
+    page.getByText(`${label.label} is left open: nobody is behind it for now.`),
+  ).toBeVisible();
+  expect(
+    (await read<{ contact_hid: string | null }>(request, headers, path)).contact_hid,
+  ).toBeNull();
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("a user's retirement: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const ida = await makePerson(request, headers, suffix, "ida");
+  madeAccounts.push(ida.user.hid);
+  const path = `/users/${ida.user.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./admin/users/${ida.user.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name: ida.user.username })).toBeVisible();
+  await region(page, "Retire").getByRole("button", { name: "Retire account" }).click();
+  const ask = page.getByTestId("retire-person");
+  await settled();
+  await change(request, headers, "patch", path, { notes: `Changed by another admin ${suffix}` });
+  const refused = answer(page, "POST", `${path}/retire`);
+  await goAhead(ask).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(ask)).toHaveText(STALE);
+
+  await reload(page, ask, path);
+  await expect(goAhead(ask)).toBeEnabled();
+  await goAhead(ask).click();
+  await expect(page.getByTestId("user-state")).toHaveText("Retired");
+  await expectClean(page, seen, ["409 POST"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("a place's move: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const from = `Region A ${suffix}`;
+  const to = `Region B ${suffix}`;
+  const name = `Site ${suffix}`;
+  const first = await make(request, headers, "/regions", { name: from });
+  await make(request, headers, "/regions", { name: to });
+  const site = await make(request, headers, "/sites", { name, region_hid: first.hid });
+  const path = `/sites/${site.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./geography/site/${site.hid}`);
+  await expect(page.getByTestId("place-path")).toHaveText(`${from} > ${name}`);
+  const part = region(page, "Move");
+  const move = async () => {
+    await part.getByLabel("Region").selectOption({ label: to });
+    await part.getByRole("button", { name: "Move site" }).click();
+  };
+  await settled();
+  await change(request, headers, "patch", path, { notes: `Changed by another admin ${suffix}` });
+  const refused = answer(page, "PATCH", path);
+  await move();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expect(page.getByTestId("place-path")).toHaveText(`${from} > ${name}`);
+
+  await reload(page, part, path);
+  await move();
+  await expect(page.getByTestId("place-path")).toHaveText(`${to} > ${name}`);
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an item's purchase line: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Vendor ${suffix}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: `PID-${suffix}`,
+  });
+  const reference = `REQ-${suffix}`;
+  await make(request, headers, "/purchase-requests", {
+    reference,
+    status: "ordered",
+    lines: [{ catalog_entry_hid: model.hid, quantity: 2 }],
+  });
+  const line = `${reference}/1`;
+  const hostname = `${suffix}-purchase`;
+  const item = await make(request, headers, "/items", {
+    hostname,
+    lifecycle_state: "Delivered",
+    catalog_entry_hid: model.hid,
+  });
+  const path = `/items/${item.hid}`;
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: hostname })).toBeVisible();
+  const purchase = region(page, "Purchase");
+  const form = page.getByTestId("set-purchase-line");
+  // Today the form closes when the item is read again; P-374 (1) keeps it open. Either way
+  // it is opened here, and the line is chosen again.
+  const name = async () => {
+    const opens = purchase.getByRole("button", { name: "Name the line it arrived on" });
+    if (await opens.isVisible()) await opens.click();
+    await form.getByLabel("Purchase line", { exact: true }).fill(line);
+    await form
+      .getByRole("list", { name: "Lines that match" })
+      .getByRole("button", { name: new RegExp(`^${line} · `) })
+      .click();
+    await form.getByRole("button", { name: "Save" }).click();
+  };
+  await settled();
+  await changeItem(request, headers, path);
+  const refused = answer(page, "PATCH", path);
+  await name();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+  await expect(page.getByTestId("item-purchase-line")).toHaveText("No line of a purchase request");
+
+  await reload(page, form, path);
+  const saved = answer(page, "PATCH", path);
+  await name();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("item-purchase-line")).toContainText(line);
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("a stack's master that is seen: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const members = [`${suffix}-member-1`, `${suffix}-member-2`];
+  const made = [];
+  for (const hostname of members) {
+    made.push(await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" }));
+  }
+  const name = `${suffix}-stack`;
+  const stack = await make(request, headers, "/device-groups", {
+    name,
+    type: "stack",
+    members: made.map((member) => ({ item_hid: member.hid })),
+  });
+  const path = `/device-groups/${stack.hid}`;
+  await page.goto(`./groups/${stack.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const part = region(page, "The master that is seen");
+  const record = async () => {
+    await part.getByLabel("Member seen as master").selectOption({ label: `2: ${members[1]}` });
+    await part.getByRole("button", { name: "Record the master that is seen" }).click();
+  };
+  await settled();
+  await change(request, headers, "patch", path, { expected_members: 2 });
+  const refused = answer(page, "PATCH", path);
+  await record();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expect(page.getByTestId("group-observed-master")).toHaveText("Nobody has recorded one");
+
+  await reload(page, part, path);
+  const saved = answer(page, "PATCH", path);
+  await record();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("group-observed-master")).toContainText(members[1] ?? "");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("the side where a circuit's cost counts: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const top = await make(request, headers, "/regions", { name: `Counts ${suffix}` });
+  const site = await make(request, headers, "/sites", {
+    name: `Counts ${suffix}`,
+    region_hid: top.hid,
+  });
+  const room = await make(request, headers, "/locations", {
+    name: `Counts ${suffix}`,
+    site_hid: site.hid,
+  });
+  const name = `${suffix} counts`;
+  const circuit = await make(request, headers, "/circuits", {
+    name,
+    a_location_hid: room.hid,
+    z_note: "carrier network",
+  });
+  const path = `/circuits/${circuit.hid}`;
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const part = region(page, "Where it counts");
+  const counts = page.getByTestId("counts-at");
+  await expect(counts).toHaveAttribute("data-side", "a");
+  await settled();
+  await change(request, headers, "patch", path, {
+    billing_account: `Changed by another admin ${suffix}`,
+  });
+  const refused = answer(page, "PATCH", path);
+  await part.getByRole("button", { name: "Count it at the Z side" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expect(counts).toHaveAttribute("data-side", "a");
+
+  await reload(page, part, path);
+  const saved = answer(page, "PATCH", path);
+  await part.getByRole("button", { name: "Count it at the Z side" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(counts).toHaveAttribute("data-side", "z");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
