@@ -1,0 +1,305 @@
+{
+  "about": "Pins today's answer for 0.9.25 (P-370). What the summary, the management report and the report of what circuits cost answer on the examples on the day below, by each grouping the pages offer: the totals and each row, by its label, in order. Written from the answers of 6a8a90c6 (P-378).",
+  "day": "2026-12-16",
+  "summary by_condition": [
+    ["Untested", 1, 1],
+    ["Good", 13, 13],
+    ["Degraded", 1, 1],
+    ["Suspect", 1, 1],
+    ["Failed", 1, 0],
+    [null, 22, 14]
+  ],
+  "summary by_kind": [
+    ["hardware", 35, 28],
+    ["virtual_machine", 2, 2],
+    ["software", 1, 1],
+    ["service", 1, 1]
+  ],
+  "summary totals": [39, 30, 27, "32", [12, 3, 0, 15]],
+  "summary rows": [],
+  "summary rows by vendor": [
+    ["Canonical", 2, 2, 2, "1", [0, 0, 0, 2]],
+    ["Cisco", 29, 23, 20, "20.5", [11, 3, 0, 9]],
+    ["Example Cloud", 1, 0, 0, "0.5", [0, 0, 0, 0]],
+    ["Example Software", 1, 0, 0, "2", [0, 0, 0, 0]],
+    ["Fluke Networks", 1, 1, 1, "0", [1, 0, 0, 0]],
+    ["Juniper", 3, 2, 2, "2", [0, 0, 0, 2]],
+    ["Palo Alto Networks", 2, 2, 2, "6", [0, 0, 0, 2]]
+  ],
+  "summary rows by kind": [
+    ["hardware", 35, 28, 25, "28.5", [12, 3, 0, 13]],
+    ["service", 1, 0, 0, "0.5", [0, 0, 0, 0]],
+    ["software", 1, 0, 0, "2", [0, 0, 0, 0]],
+    ["virtual_machine", 2, 2, 2, "1", [0, 0, 0, 2]]
+  ],
+  "summary rows by type": [
+    ["Access point", 4, 4, 4, "0.8", [0, 0, 0, 4]],
+    ["Application", 1, 0, 0, "2", [0, 0, 0, 0]],
+    ["Firewall", 3, 2, 2, "6", [0, 0, 0, 2]],
+    ["Module", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Phone", 3, 2, 2, "0.2", [0, 0, 0, 2]],
+    ["Power supply", 4, 0, 0, "0", [0, 0, 0, 0]],
+    ["Router", 2, 2, 2, "3", [1, 1, 0, 0]],
+    ["Service", 1, 0, 0, "0.5", [0, 0, 0, 0]],
+    ["Switch", 15, 15, 13, "12.5", [10, 2, 0, 3]],
+    ["Test equipment", 1, 1, 1, "0", [1, 0, 0, 0]],
+    ["Virtual machine", 2, 2, 2, "1", [0, 0, 0, 2]],
+    ["Wireless controller", 2, 2, 1, "6", [0, 0, 0, 2]]
+  ],
+  "summary rows by function": [
+    ["Access", 13, 13, 12, "10", [8, 2, 0, 3]],
+    ["Core", 2, 2, 1, "2.5", [2, 0, 0, 0]],
+    ["Edge", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Lab", 1, 1, 1, "0", [1, 0, 0, 0]],
+    ["Management", 4, 2, 2, "3.5", [0, 0, 0, 2]],
+    ["Security", 2, 2, 2, "6", [0, 0, 0, 2]],
+    ["Voice", 3, 2, 2, "0.2", [0, 0, 0, 2]],
+    ["WAN", 2, 2, 2, "3", [1, 1, 0, 0]],
+    ["Wireless", 6, 6, 5, "6.8", [0, 0, 0, 6]],
+    [null, 5, 0, 0, "0", [0, 0, 0, 0]]
+  ],
+  "summary rows by owner": [
+    ["Network Engineering", 33, 26, 23, "25.8", [12, 3, 0, 11]],
+    ["Security Operations", 3, 2, 2, "6", [0, 0, 0, 2]],
+    ["Voice Services", 3, 2, 2, "0.2", [0, 0, 0, 2]]
+  ],
+  "summary rows by operator": [
+    ["DW", 2, 2, 2, "3", [1, 1, 0, 0]],
+    ["LM", 2, 2, 1, "2.5", [2, 0, 0, 0]],
+    ["PR", 3, 2, 2, "6", [0, 0, 0, 2]],
+    ["RA", 8, 5, 4, "4", [2, 1, 0, 2]],
+    ["TL", 6, 6, 5, "6.8", [0, 0, 0, 6]],
+    [null, 18, 13, 13, "9.7", [7, 1, 0, 5]]
+  ],
+  "summary rows by site": [
+    ["Americas > Central > Site-2", 36, 29, 26, "29.5", [11, 3, 0, 15]],
+    [null, 3, 1, 1, "2.5", [1, 0, 0, 0]]
+  ],
+  "summary rows by region": [
+    ["Americas", 36, 29, 26, "29.5", [11, 3, 0, 15]],
+    ["Americas > Central", 36, 29, 26, "29.5", [11, 3, 0, 15]],
+    [null, 3, 1, 1, "2.5", [1, 0, 0, 0]]
+  ],
+  "summary rows by contract": [
+    ["CON-2025-0001 (Cisco)", 12, 12, 10, "12.5", [10, 2, 0, 0]],
+    ["CON-2025-0002 (Cisco)", 6, 6, 5, "6.8", [0, 0, 0, 6]],
+    ["CON-2026-0107 (Cisco)", 2, 2, 2, "1", [1, 0, 0, 1]],
+    ["JNP-2026-0031 (Juniper)", 2, 2, 2, "2", [0, 0, 0, 2]],
+    ["PAN-2026-0042 (Palo Alto Networks)", 2, 2, 2, "6", [0, 0, 0, 2]],
+    [null, 15, 6, 6, "3.7", [1, 1, 0, 4]]
+  ],
+  "summary rows by group": [
+    ["site2-fw-edge", 2, 2, 2, "6", [0, 0, 0, 2]],
+    ["site2-rtr-wan", 2, 2, 2, "3", [1, 1, 0, 0]],
+    ["site2-sw-core", 2, 2, 1, "2.5", [2, 0, 0, 0]],
+    ["site2-sw-floor", 2, 2, 1, "1", [1, 1, 0, 0]],
+    ["site2-wireless", 6, 6, 5, "6.8", [0, 0, 0, 6]],
+    ["site2-wlc-ha", 2, 2, 1, "6", [0, 0, 0, 2]],
+    [null, 25, 16, 16, "12.7", [8, 1, 0, 7]]
+  ],
+  "summary rows by model": [
+    ["Canonical UBUNTU-SERVER-VM", 2, 2, 2, "1", [0, 0, 0, 2]],
+    ["Cisco C9130AXI-B", 4, 4, 4, "0.8", [0, 0, 0, 4]],
+    ["Cisco C9200L-48P-4G", 3, 3, 2, "1", [1, 2, 0, 0]],
+    ["Cisco C9300-48P", 8, 8, 8, "7", [7, 0, 0, 1]],
+    ["Cisco C9300-NM-8X", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Cisco C9500-24Y4C", 2, 2, 1, "2.5", [2, 0, 0, 0]],
+    ["Cisco C9800-40-K9", 2, 2, 1, "6", [0, 0, 0, 2]],
+    ["Cisco CP-8851-K9", 3, 2, 2, "0.2", [0, 0, 0, 2]],
+    ["Cisco ISR4331/K9", 2, 2, 2, "3", [1, 1, 0, 0]],
+    ["Cisco PWR-C1-715WAC-P", 4, 0, 0, "0", [0, 0, 0, 0]],
+    ["Example Cloud SECONDARY-DNS", 1, 0, 0, "0.5", [0, 0, 0, 0]],
+    ["Example Software NETCONFIG-MANAGER", 1, 0, 0, "2", [0, 0, 0, 0]],
+    ["Fluke Networks LIQ-100", 1, 1, 1, "0", [1, 0, 0, 0]],
+    ["Juniper EX4400-48P", 2, 2, 2, "2", [0, 0, 0, 2]],
+    ["Juniper SRX345", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Palo Alto Networks PA-3410", 2, 2, 2, "6", [0, 0, 0, 2]]
+  ],
+  "summary rows by lifecycle_state": [
+    ["Assigned", 1, 1, 1, "0", [0, 0, 0, 1]],
+    ["Delivered", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Down", 1, 1, 1, "1.5", [0, 1, 0, 0]],
+    ["Pending-Removal", 2, 1, 1, "0", [0, 1, 0, 0]],
+    ["Prod", 30, 24, 21, "28.5", [11, 1, 0, 12]],
+    ["Purchased", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Test", 2, 2, 2, "2", [0, 0, 0, 2]],
+    [null, 1, 1, 1, "0", [1, 0, 0, 0]]
+  ],
+  "summary rows by disposition": [
+    ["Excess", 1, 1, 1, "0", [0, 1, 0, 0]],
+    ["Production", 30, 24, 21, "29", [10, 2, 0, 12]],
+    ["Spare", 2, 2, 2, "1", [1, 0, 0, 1]],
+    ["Staging", 2, 2, 2, "2", [0, 0, 0, 2]],
+    [null, 4, 1, 1, "0", [1, 0, 0, 0]]
+  ],
+  "summary rows by condition": [
+    ["Degraded", 1, 1, 1, "0.5", [0, 1, 0, 0]],
+    ["Failed", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["Good", 13, 13, 12, "13", [12, 1, 0, 0]],
+    ["Suspect", 1, 1, 1, "0", [0, 1, 0, 0]],
+    ["Untested", 1, 1, 1, "0", [0, 0, 0, 1]],
+    [null, 22, 14, 13, "18.5", [0, 0, 0, 14]]
+  ],
+  "summary rows by health": [
+    ["degraded", 3, 3, 3, "2", [0, 3, 0, 0]],
+    ["failed", 1, 0, 0, "0", [0, 0, 0, 0]],
+    ["good", 12, 12, 11, "11.5", [12, 0, 0, 0]],
+    ["unknown", 23, 15, 14, "18.5", [0, 0, 0, 15]]
+  ],
+  "summary rows by tag": [
+    ["critical", 9, 9, 7, "18.5", [4, 1, 0, 4]],
+    ["lab", 2, 2, 2, "2", [0, 0, 0, 2]],
+    ["refresh-2028", 2, 2, 2, "3", [1, 1, 0, 0]],
+    ["refresh-2030", 3, 3, 2, "1", [1, 2, 0, 0]],
+    [null, 25, 16, 16, "10.5", [7, 0, 0, 9]]
+  ],
+  "management totals": [39, 30, "451260.00", "67140.00"],
+  "management rows": [
+    ["Americas > Central > Site-2", 36, 29, "449160.00", "51540.00"],
+    [null, 3, 1, "2100.00", "15600.00"]
+  ],
+  "management rows by vendor": [
+    ["Canonical", 2, 2, "0.00", "1000.00"],
+    ["Cisco", 29, 23, "346760.00", "30960.00"],
+    ["Example Cloud", 1, 0, "0.00", "3600.00"],
+    ["Example Software", 1, 0, "0.00", "12000.00"],
+    ["Fluke Networks", 1, 1, "2100.00", "0.00"],
+    ["Juniper", 3, 2, "34900.00", "3080.00"],
+    ["Palo Alto Networks", 2, 2, "67500.00", "16500.00"]
+  ],
+  "management rows by kind": [
+    ["hardware", 35, 28, "451260.00", "50540.00"],
+    ["service", 1, 0, "0.00", "3600.00"],
+    ["software", 1, 0, "0.00", "12000.00"],
+    ["virtual_machine", 2, 2, "0.00", "1000.00"]
+  ],
+  "management rows by type": [
+    ["Access point", 4, 4, "5600.00", "380.00"],
+    ["Application", 1, 0, "0.00", "12000.00"],
+    ["Firewall", 3, 2, "71400.00", "16980.00"],
+    ["Module", 1, 0, "2400.00", "0.00"],
+    ["Phone", 3, 2, "1260.00", "0.00"],
+    ["Power supply", 4, 0, "3600.00", "0.00"],
+    ["Router", 2, 2, "10400.00", "1220.00"],
+    ["Service", 1, 0, "0.00", "3600.00"],
+    ["Switch", 15, 15, "278500.00", "23560.00"],
+    ["Test equipment", 1, 1, "2100.00", "0.00"],
+    ["Virtual machine", 2, 2, "0.00", "1000.00"],
+    ["Wireless controller", 2, 2, "76000.00", "8400.00"]
+  ],
+  "management rows by function": [
+    ["Access", 13, 13, "194500.00", "15760.00"],
+    ["Core", 2, 2, "84000.00", "7800.00"],
+    ["Edge", 1, 0, "3900.00", "480.00"],
+    ["Lab", 1, 1, "2100.00", "0.00"],
+    ["Management", 4, 2, "0.00", "16600.00"],
+    ["Security", 2, 2, "67500.00", "16500.00"],
+    ["Voice", 3, 2, "1260.00", "0.00"],
+    ["WAN", 2, 2, "10400.00", "1220.00"],
+    ["Wireless", 6, 6, "81600.00", "8780.00"],
+    [null, 5, 0, "6000.00", "0.00"]
+  ],
+  "management rows by owner": [
+    ["Network Engineering", 33, 26, "378600.00", "50160.00"],
+    ["Security Operations", 3, 2, "71400.00", "16980.00"],
+    ["Voice Services", 3, 2, "1260.00", "0.00"]
+  ],
+  "management rows by operator": [
+    ["DW", 2, 2, "10400.00", "1220.00"],
+    ["LM", 2, 2, "84000.00", "7800.00"],
+    ["PR", 3, 2, "71400.00", "16980.00"],
+    ["RA", 8, 5, "66200.00", "5090.00"],
+    ["TL", 6, 6, "81600.00", "8780.00"],
+    [null, 18, 13, "137660.00", "27270.00"]
+  ],
+  "management rows by site": [
+    ["Americas > Central > Site-2", 36, 29, "449160.00", "51540.00"],
+    [null, 3, 1, "2100.00", "15600.00"]
+  ],
+  "management rows by region": [
+    ["Americas", 36, 29, "449160.00", "51540.00"],
+    ["Americas > Central", 36, 29, "449160.00", "51540.00"],
+    [null, 3, 1, "2100.00", "15600.00"]
+  ],
+  "management rows by contract": [
+    ["CON-2025-0001 (Cisco)", 12, 12, "215400.00", "18760.00"],
+    ["CON-2025-0002 (Cisco)", 6, 6, "81600.00", "8780.00"],
+    ["CON-2026-0107 (Cisco)", 2, 2, "36000.00", "2900.00"],
+    ["JNP-2026-0031 (Juniper)", 2, 2, "31000.00", "2600.00"],
+    ["PAN-2026-0042 (Palo Alto Networks)", 2, 2, "67500.00", "16500.00"],
+    [null, 15, 6, "19760.00", "17600.00"]
+  ],
+  "management rows by group": [
+    ["site2-fw-edge", 2, 2, "67500.00", "16500.00"],
+    ["site2-rtr-wan", 2, 2, "10400.00", "1220.00"],
+    ["site2-sw-core", 2, 2, "84000.00", "7800.00"],
+    ["site2-sw-floor", 2, 2, "13000.00", "1040.00"],
+    ["site2-wireless", 6, 6, "81600.00", "8780.00"],
+    ["site2-wlc-ha", 2, 2, "76000.00", "8400.00"],
+    [null, 25, 16, "194760.00", "31800.00"]
+  ],
+  "management rows by model": [
+    ["Canonical UBUNTU-SERVER-VM", 2, 2, "0.00", "1000.00"],
+    ["Cisco C9130AXI-B", 4, 4, "5600.00", "380.00"],
+    ["Cisco C9200L-48P-4G", 3, 3, "19500.00", "1560.00"],
+    ["Cisco C9300-48P", 8, 8, "144000.00", "11600.00"],
+    ["Cisco C9300-NM-8X", 1, 0, "2400.00", "0.00"],
+    ["Cisco C9500-24Y4C", 2, 2, "84000.00", "7800.00"],
+    ["Cisco C9800-40-K9", 2, 2, "76000.00", "8400.00"],
+    ["Cisco CP-8851-K9", 3, 2, "1260.00", "0.00"],
+    ["Cisco ISR4331/K9", 2, 2, "10400.00", "1220.00"],
+    ["Cisco PWR-C1-715WAC-P", 4, 0, "3600.00", "0.00"],
+    ["Example Cloud SECONDARY-DNS", 1, 0, "0.00", "3600.00"],
+    ["Example Software NETCONFIG-MANAGER", 1, 0, "0.00", "12000.00"],
+    ["Fluke Networks LIQ-100", 1, 1, "2100.00", "0.00"],
+    ["Juniper EX4400-48P", 2, 2, "31000.00", "2600.00"],
+    ["Juniper SRX345", 1, 0, "3900.00", "480.00"],
+    ["Palo Alto Networks PA-3410", 2, 2, "67500.00", "16500.00"]
+  ],
+  "management rows by tag": [
+    ["critical", 9, 9, "255900.00", "35370.00"],
+    ["lab", 2, 2, "31000.00", "2600.00"],
+    ["refresh-2028", 2, 2, "10400.00", "1220.00"],
+    ["refresh-2030", 3, 3, "19500.00", "1560.00"],
+    [null, 25, 16, "144860.00", "27610.00"]
+  ],
+  "circuit-costs year": [2026, "2026-01-01", "2026-12-31", "2026-12-16"],
+  "circuit-costs totals": [4, "29040.00", "2420.00", "29040.00"],
+  "circuit-costs rows": [
+    ["Example Local Exchange", 1, "1440.00", "120.00", "1440.00"],
+    ["Example Telecom", 3, "24000.00", "2000.00", "24000.00"],
+    ["Northwind Fiber", 1, "3600.00", "300.00", "3600.00"]
+  ],
+  "circuit-costs rows by carrier": [
+    ["Example Local Exchange", 1, "1440.00", "120.00", "1440.00"],
+    ["Example Telecom", 3, "24000.00", "2000.00", "24000.00"],
+    ["Northwind Fiber", 1, "3600.00", "300.00", "3600.00"]
+  ],
+  "circuit-costs rows by site": [
+    ["Americas > Central > Site-2", 1, "12000.00", "1000.00", "12000.00"],
+    ["Americas > East > Site-1", 3, "17040.00", "1420.00", "17040.00"]
+  ],
+  "circuit-costs rows by region": [
+    ["Americas", 4, "29040.00", "2420.00", "29040.00"],
+    ["Americas > Central", 1, "12000.00", "1000.00", "12000.00"],
+    ["Americas > East", 3, "17040.00", "1420.00", "17040.00"]
+  ],
+  "circuit-costs rows by group": [
+    ["Example Telecom MPLS", 1, "7200.00", "600.00", "7200.00"],
+    ["Inter-site links", 2, "9840.00", "820.00", "9840.00"],
+    [null, 1, "12000.00", "1000.00", "12000.00"]
+  ],
+  "circuit-costs rows by circuit_type": [
+    ["Dark fiber", 1, "3600.00", "300.00", "3600.00"],
+    ["Internet", 1, "12000.00", "1000.00", "12000.00"],
+    ["MPLS", 1, "7200.00", "600.00", "7200.00"],
+    ["Point-to-point", 1, "6240.00", "520.00", "6240.00"]
+  ],
+  "circuit-costs rows by owner": [
+    ["Network Engineering", 4, "29040.00", "2420.00", "29040.00"]
+  ],
+  "circuit-costs rows by tag": [
+    ["critical", 1, "12000.00", "1000.00", "12000.00"],
+    [null, 3, "17040.00", "1420.00", "17040.00"]
+  ]
+}
