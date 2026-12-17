@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, GetCoreSchemaHandler, GetJson
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, PydanticCustomError, core_schema
 
+from hirdir.io.background import WorkerState
+
 
 class Model(BaseModel):
     """The base of every schema: built from records, unknown fields refused."""
@@ -1057,9 +1059,6 @@ class LoadPerson(Model):
     last_at: datetime = Field(description="When the last of its requests came.")
 
 
-# Whether the background work is being done: by the process of its own, by nothing, or by
-# this process (P-267). `GET /about/load` and a job's answer say it alike (P-374).
-WorkerState = Literal["running", "not_running", "in_process"]
 
 
 class Load(Model):
