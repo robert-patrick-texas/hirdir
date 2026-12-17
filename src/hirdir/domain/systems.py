@@ -420,7 +420,10 @@ def _checked_identifies(
 def _checked_kind(db: Session, kind: Any, system: ExternalSystem | None) -> str:
     """Return the kind a system is given: a value of the list that it offers, or `other`
     where none is given and `other` is offered. A value a system holds already is kept
-    by a change that gives it again, though it is offered no more (P-170)."""
+    by a change that gives it again, though it is offered no more (P-170). A system's kind
+    is not cleared (P-381)."""
+    if system is not None:
+        records.required("kind", kind)
     text = kind.strip() if isinstance(kind, str) else ""
     if system is not None and text and records.key(text) == records.key(system.kind):
         return system.kind

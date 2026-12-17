@@ -1,0 +1,118 @@
+"""A file's `!clear` is refused, as the API refuses null, in a field that always has a
+value (P-381 (1)): each yes or no field, `true or false`, and an external system's
+`kind`, a capacity line's `effect` and an address's `role`, `must not be blank`. A
+blank cell leaves the field out, as before."""
+
+from collections.abc import Callable
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.api.inventory import API, Maker
+from tests.api.test_files import Files, counts
+
+YES_OR_NO = "true or false"
+BLANK = "must not be blank"
+
+
+@pytest.fixture
+def files(client: TestClient, inventory: dict[str, str]) -> Files:
+    return Files(client, inventory)
+
+
+def _owner(make: Maker) -> str:
+    return make.owner("Network Engineering")["hid"]
+
+
+def _site(make: Maker) -> str:
+    return make.site("Site-2", make.region("Americas"))["hid"]
+
+
+def _assignment(make: Maker) -> str:
+    region = make.region("Americas")
+    return make.assign(make.contact("Kim Lee"), "technical", region_hid=region["hid"])["hid"]
+
+
+def _contract(make: Maker) -> str:
+    return make.post("/contracts", {"number": "CON-0001", "vendor_hid": make.vendor()["hid"]})[
+        "hid"
+    ]
+
+
+def _coverage(make: Maker) -> str:
+    contract = _contract(make)
+    item = make.item(hostname="site2-sw-1")
+    body = {"items": [{"item_hid": item["hid"]}]}
+    make.post(f"/contracts/{contract}/coverage", body)
+    return make.get(f"/contracts/{contract}/coverage")["items"][0]["hid"]
+
+
+def _address(make: Maker) -> str:
+    return make.address(make.item(hostname="site2-sw-1"), "192.0.2.10")["hid"]
+
+
+def _entry(make: Maker) -> str:
+    return make.entry(make.vendor())["hid"]
+
+
+def _system(make: Maker) -> str:
+    return make.post("/external-systems", {"name": "Example Monitor"})["hid"]
+
+
+def _circuit(make: Maker) -> str:
+    room = make.layout()["room"]["hid"]
+    body = {"name": "Site-2 internet", "a_location_hid": room, "z_note": "carrier network"}
+    return make.post("/circuits", body)["hid"]
+
+
+def _line(make: Maker) -> str:
+    body = {"side": "supply", "category": "staff", "name": "Network engineer"}
+    return make.post("/capacity-lines", {**body, "quantity": "3", "units_each": "1.0"})["hid"]
+
+
+CASES: list[tuple[str, str, Callable[[Maker], str], str]] = [
+    ("owners", "is_external", _owner, YES_OR_NO),
+    ("sites", "ship_same_as_address", _site, YES_OR_NO),
+    ("contact_assignments", "stop_inheritance", _assignment, YES_OR_NO),
+    ("contracts", "ends_with_term", _contract, YES_OR_NO),
+    ("contracts", "next_with_agreement", _contract, YES_OR_NO),
+    ("contract_coverage", "left_service", _coverage, YES_OR_NO),
+    ("addresses", "is_primary", _address, YES_OR_NO),
+    ("catalog_entries", "do_not_renew", _entry, YES_OR_NO),
+    ("circuits", "production", _circuit, YES_OR_NO),
+    ("addresses", "role", _address, BLANK),
+    ("external_systems", "kind", _system, BLANK),
+    ("capacity_lines", "effect", _line, BLANK),
+]
+
+
+@pytest.mark.parametrize(("entity", "column", "made", "said"), CASES)
+def test_a_clear_is_refused_in_a_field_that_always_has_a_value(
+    make: Maker,
+    files: Files,
+    entity: str,
+    column: str,
+    made: Callable[[Maker], str],
+    said: str,
+) -> None:
+    hid = made(make)
+    (row,) = files.preview(entity, f"hid,{column}\n{hid},!clear\n", mode="update")["rows"]
+    assert (row["outcome"], row["reasons"]) == ("rejected", [{"field": column, "message": said}])
+    # A blank cell leaves the field out, and the row changes nothing.
+    left = files.preview(entity, f"hid,{column}\n{hid},\n", mode="update")
+    assert counts(left["job"]) == (0, 0, 1, 0), left["rows"]
+
+
+def test_the_api_refuses_null_in_the_same_fields(make: Maker, client: TestClient) -> None:
+    """What the file now does is what the API did already: a `PATCH` with null there is a
+    `422` with the same words (P-373 (7))."""
+    hid = _address(make)
+    now = make.get(f"/addresses/{hid}")
+    response = client.patch(
+        f"{API}/addresses/{hid}",
+        json={"row_version": now["row_version"], "is_primary": None, "role": None},
+        headers=make.headers,
+    )
+    assert response.status_code == 422, response.text
+    told = {one["field"]: one["message"] for one in response.json()["errors"]}
+    assert told == {"is_primary": YES_OR_NO, "role": BLANK}

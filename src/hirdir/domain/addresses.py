@@ -209,12 +209,12 @@ def _checked(db: Session, fields: dict[str, Any], address: Address | None) -> di
             raise Invalid("there is no such network", {"network_hid": f"there is no network {hid}"})
         values["network_hid"] = hid
     if "role" in fields:
-        role = records.key(str(fields["role"] or MANAGEMENT))
+        role = records.key(str(records.required("role", fields["role"])))
         if role not in ROLES:
             raise Invalid("the role is not acceptable", {"role": f"one of {', '.join(ROLES)}"})
         values["role"] = role
     if "is_primary" in fields:
-        values["is_primary"] = bool(fields["is_primary"])
+        values["is_primary"] = records.checked_truth("is_primary", fields["is_primary"])
     role = values.get("role", address.role if address is not None else MANAGEMENT)
     primary = values.get("is_primary", address.is_primary if address is not None else False)
     if primary and role != MANAGEMENT:

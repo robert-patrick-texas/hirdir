@@ -656,9 +656,7 @@ def _checked(
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
     if "production" in fields:
-        if not isinstance(fields["production"], bool):
-            raise Invalid("production is not acceptable", {"production": "true or false"})
-        values["production"] = fields["production"]
+        values["production"] = records.checked_truth("production", fields["production"])
     if "support_weight" in fields:
         values["support_weight"] = _weight(fields["support_weight"])
     if "owner_hid" in fields:

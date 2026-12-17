@@ -52,7 +52,7 @@ def _checked(db: Session, fields: dict[str, Any], owner: Owner | None) -> dict[s
         if name in fields:
             values[name] = records.clean(fields[name])
     if "is_external" in fields:
-        values["is_external"] = bool(fields["is_external"])
+        values["is_external"] = records.checked_truth("is_external", fields["is_external"])
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
 

@@ -1174,8 +1174,6 @@ class Owners(Entity):
             ),
             **_status(values, record),
         }
-        if given.get("is_external", _MISSING) is None:
-            given["is_external"] = False
         if given.get("tags", _MISSING) is None:
             given["tags"] = []
         if record is None:
@@ -1225,8 +1223,6 @@ class _Places(Entity):
         given = {**_plain_fields(values, (*self._fields, "tags")), **_status(values, record)}
         if given.get("tags", _MISSING) is None:
             given["tags"] = []
-        if given.get(geography.SAME, _MISSING) is None:
-            given[geography.SAME] = False
         if given.get(records.LINKS, _MISSING) is None:
             given[records.LINKS] = []
         return given
@@ -1828,8 +1824,6 @@ class ContactAssignments(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = _plain_fields(values, ("role", "priority", "stop_inheritance"))
-        if given.get("stop_inheritance", _MISSING) is None:
-            given["stop_inheritance"] = False
         if "contact" in values:
             contact = values["contact"]
             given["contact_hid"] = run.contact(contact).hid if contact is not None else None
@@ -4170,8 +4164,6 @@ class Coverage(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = _plain_fields(values, ("starts_on", "ends_on", "left_service"))
-        if given.get("left_service", _MISSING) is None:
-            given["left_service"] = False
         if record is None:
             for name in ("contract", "item"):
                 if not values.get(name):
@@ -5599,8 +5591,6 @@ class Addresses(Entity):
         if "network" in values:
             network = values["network"]
             given["network_hid"] = run.network(network).hid if network is not None else None
-        if given.get("is_primary", _MISSING) is None:
-            given["is_primary"] = False
         if record is None:
             given.update(self._holder(run, values))
             return addresses.create_address(run.db, run.context, _new(given))
@@ -5923,9 +5913,6 @@ class Circuits(Entity):
             wanted = given.get(f"z_{day}")
             if own is None and wanted is not None and wanted in (before, after):
                 del given[f"z_{day}"]
-        if "production" in given and given["production"] is None:
-            # True unless said: a cleared cell says nothing.
-            given["production"] = True
         # A rate that is the full rate of the port, on a circuit that gives none of its
         # own, leaves it at the port's: an import makes no override of what it inherits.
         port = given.get("port_mbps", record.port_mbps if record is not None else None)
