@@ -1,5 +1,5 @@
 {
-  "about": "Pins today's answer for 0.9.25 (P-370). What the reports answer on the examples on the day below: the summary, the management report and the report of what circuits cost by each grouping the pages offer, the totals and each row by its label, in order; and the end of life, the capacity balance, the portfolio of Cisco and the tree of the places. Written from the answers of 6a8a90c6 (P-378).",
+  "about": "Pins today's answer for 0.9.25 (P-370). What the reports answer on the examples on the day below: the summary, the management report and the report of what circuits cost by each grouping the pages offer, the totals and each row by its label, in order; and the end of life, the capacity balance, the portfolio of Cisco and the tree of the places; and the coverage, the replacements and the addresses held more than once. Written from the answers of 6a8a90c6 (P-378).",
   "day": "2026-12-16",
   "end-of-life dates": [
     ["end_of_sale", 5, 5, 0, 0],
@@ -58,6 +58,34 @@
     ["Americas > East", 0, 0, 0],
     ["Americas > East > Site-1", 0, 0, 0],
     ["Americas > East > Site-1 > Comms Room", 0, 0, 0]
+  ],
+  "coverage totals": {
+    "in_service": 30,
+    "covered": 24,
+    "uncovered": 5,
+    "out_of_service": 0,
+    "expiring": 4,
+    "overlapping": 0,
+    "renewal_pending": 0,
+    "not_renewed": 1
+  },
+  "coverage sections": [
+    ["uncovered", 5, []],
+    ["out_of_service", 0, []],
+    ["expiring", 4, []],
+    ["overlapping", 0, []],
+    ["renewal_pending", 0, []],
+    ["not_renewed", 1, [["CP-8851-K9", 1]]]
+  ],
+  "coverage lapsed contracts": 0,
+  "replacements": [
+    ["site2-sw-floor-03", "site2-sw-access-07", "refresh", "2026-06-30"]
+  ],
+  "replacements by reason": [
+    ["refresh", 1]
+  ],
+  "addresses held more than once": [
+    ["198.51.100.10", null, 2, ["netconfig-01", "netmon-01"]]
   ],
   "summary by_condition": [
     ["Untested", 1, 1],

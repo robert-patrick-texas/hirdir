@@ -2,10 +2,11 @@
 report by each grouping the Reports page offers, and what circuits cost by each grouping
 the circuit pages offer, each row of each with what it counts; and the reports that read
 the items as those do: the end of life, the capacity balance, a vendor's portfolio and the
-tree of the places. Round 2 changes which tables a report joins; a row lost or counted
-twice changes these answers. The examples carry dates of their own, and what is in force
-on a day is read on the day of the table, `tests/pins/example-reports.json`, through
-`clock.now`.
+tree of the places; and the other reports of the Reports page: the coverage, the
+replacements and the addresses held more than once. Round 2 changes which tables a report
+joins; a row lost or counted twice changes these answers. The examples carry dates of
+their own, and what is in force on a day is read on the day of the table,
+`tests/pins/example-reports.json`, through `clock.now`.
 """
 
 import json
@@ -133,12 +134,48 @@ def _planning(make: Maker) -> dict[str, Any]:
     }
 
 
+def _lists(make: Maker) -> dict[str, Any]:
+    """Return what the other reports of the Reports page count or list of the items: the
+    coverage by contracts, by its sections; the replacements; and the addresses held more
+    than once, with the names of their holders."""
+    coverage = make.get("/reports/coverage")
+    replaced = make.get("/reports/replacements", limit=500)
+    twice = make.get("/reports/duplicates", limit=500)
+    return {
+        "coverage totals": coverage["totals"],
+        "coverage sections": [
+            [
+                name,
+                one["count"],
+                [[model["pid"], model["count"]] for model in one["by_model"] or []],
+            ]
+            for name, one in coverage["sections"].items()
+        ],
+        "coverage lapsed contracts": coverage["lapsed_contracts"]["count"],
+        "replacements": [
+            [one["old_item"]["name"], one["new_item"]["name"], one["reason"], one["replaced_on"]]
+            for one in replaced["items"]
+        ],
+        "replacements by reason": [[one["reason"], one["count"]] for one in replaced["by_reason"]],
+        "addresses held more than once": [
+            [
+                one["address"],
+                one["network"],
+                one["count"],
+                [held["name"] for held in one["holders"]],
+            ]
+            for one in twice["items"]
+        ],
+    }
+
+
 def answered(make: Maker) -> dict[str, Any]:
     """Return what each report answers on the examples, by each grouping it offers."""
     summary = make.get("/reports/summary")["totals"]
     costs = make.get("/reports/circuit-costs")
     return {
         **_planning(make),
+        **_lists(make),
         "summary by_condition": [
             [one["label"], one["items"], one["component_count"]] for one in summary["by_condition"]
         ],
