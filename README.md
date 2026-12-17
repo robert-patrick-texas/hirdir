@@ -11,6 +11,10 @@ when it must be replaced.
 
 ## Recent updates
 
+- **0.9.26, corrections.** Retire waits for the day a circuit's cost side is
+  disconnected. A file can no longer empty a field that must hold a value, and
+  `hirdir admin` reads an access code on its input, never on its command line. Dialogs
+  and three pages fit a phone's width. One index speeds up the import jobs.
 - **0.9.25, simpler code.** Each rule is written once, behind tests that hold what hirdir
   answered before. An update reads an empty value one way for every field, records are
   named one way in the words of an import, and every "Loading…" is heard by a screen
@@ -33,14 +37,14 @@ when it must be replaced.
   it, and what the tool sees comes back beside the record. A record links to its page in
   each other system. One file holds what hirdir shares, for vakr and sunstone to read. A
   circuit's path is kept as segments, each with its carrier, and the port it lands on.
-- **0.9.19, speed.** A 10,000-row import previews in 27 s and applies in 36 s, where each
-  took about three minutes. A large preview runs in the background and the page shows
-  how far it has got. Every filtered, sorted page of the item list answers within
-  300 ms at 50,000 items.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.19, speed.** A 10,000-row import previews in 27 s and applies in 36 s, where each
+  took about three minutes. A large preview runs in the background and the page shows
+  how far it has got. Every filtered, sorted page of the item list answers within
+  300 ms at 50,000 items.
 - **0.9.18, circuits and addresses.** Each side of a circuit has its own dates, and the
   far side can name the carrier network it reaches. Countries and states are picked from
   ISO 3166 lists. Phone numbers, email addresses and names are tidied into one form as

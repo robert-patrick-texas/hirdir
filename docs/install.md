@@ -3022,6 +3022,13 @@ Look at the files and the scripts that meet these:
   preview made by 0.9.25 that holds such a row has that row refused when it is applied.
   A blank cell still leaves the field as it is, and a row that makes a record still
   leaves a cleared field out.
+- **Retire waits for the day a circuit's cost side is disconnected** (P-380). A circuit
+  whose cost side is disconnected on a day still to come is not retired: `the circuit is
+  disconnected on 2027-03-31: retire it on that day or after`, exit `4` on the command
+  line. A later disconnection of the other side does not hold it back. A retired
+  circuit's disconnection, or its cost side, is not moved to a day to come: `the circuit
+  is retired: bring it back first`. A file that makes such a circuit retired, as Export
+  everything writes one, still loads, with a note that asks for the date to be corrected.
 - **`--access-code` takes no value** (P-382). `hirdir admin create-user --access-code` and
   `hirdir admin reset-access-code --access-code` ask for the code twice on a terminal, and
   read it from one line of their input where that is not a terminal. So the code is no
@@ -3034,6 +3041,22 @@ Look at the files and the scripts that meet these:
   terminal: the code the person has, and then the new one. Before, it read the new one
   twice, on a third line. A script of before still works, since the third line is not
   read. On a terminal it still asks for the new code twice.
+
+**Circuits retired before 0.9.26** whose cost side is disconnected on a day still to come
+stay as they are: the upgrade changes none of them, and each costs until that day, as
+before. To find them, list the retired circuits whose cost side is disconnected after
+today. Write today's date in place of `2026-12-17`:
+
+```bash
+hirdir circuits list --include-archived \
+  --filter "record_status:eq:retired cost_side:eq:a a_disconnected_on:gt:2026-12-17"
+hirdir circuits list --include-archived \
+  --filter "record_status:eq:retired cost_side:eq:z effective.z_disconnected_on:gt:2026-12-17"
+```
+
+Give all the conditions in one `--filter`: a second one takes the place of the first.
+Correct each circuit's disconnection to the day it was disconnected, or bring it back and
+retire it on its day.
 
 Going back to 0.9.25 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the
