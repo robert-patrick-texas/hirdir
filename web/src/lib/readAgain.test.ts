@@ -34,9 +34,15 @@ describe("why a reading failed, where the page goes on trying (P-360)", () => {
     expect(
       tryingText("import", new ApiError({ status: 503, title: "Busy", retryAfter: 5, busy })),
     ).toBe("The server is busy and did not answer this. Try again in 5 seconds.");
+  });
+
+  it("0.9.25: says of a proxy's 429 that the page tries again, and when (P-377)", () => {
     expect(
-      tryingText("import", new ApiError({ status: 429, title: "Too many", retryAfter: 9 })),
-    ).toBe("Too many attempts. Try again in 9 seconds.");
+      tryingText("import", new ApiError({ status: 429, title: "Too many", retryAfter: 6 })),
+    ).toBe("The import could not be read. This page tries again in 6 seconds.");
+    expect(tryingText("list", new ApiError({ status: 429, title: "Too Many Requests" }))).toBe(
+      "The list could not be read. This page tries again shortly.",
+    );
   });
 });
 

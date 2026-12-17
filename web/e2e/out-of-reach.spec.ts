@@ -364,7 +364,8 @@ test("another list asked for while the server is away is left to the job's part,
   await expect(page.locator("main .alert-error")).toHaveCount(0);
   await expect(page.getByTestId("trying")).toHaveCount(1);
   await expect(past.getByTestId("import-jobs")).toHaveCount(0);
-  await expect(past).toContainText("Loading…");
+  // 0.9.25: nor Loading… for as long as the server is away (P-377).
+  await expect(past).not.toContainText("Loading…");
 
   // The server is back, and the job is still under way: the list is there.
   reads.job = "under way";
@@ -403,7 +404,8 @@ test("0.9.24: a job opened while the server is away says so, once, and is read b
   await expect(words).toHaveText(trying("import", false));
   await expect(page.getByTestId("trying")).toHaveCount(1);
   await expect(page.locator("main .alert-error")).toHaveCount(0);
-  await expect(past).toContainText("Loading…");
+  // 0.9.25: the past imports say no Loading… for as long as the server is away (P-377).
+  await expect(past).not.toContainText("Loading…");
   expect(await heard()).toEqual([]);
 
   // The server answers: the past imports, which were tried again too, and then the job.

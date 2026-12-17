@@ -5322,7 +5322,12 @@ drawn.
 
 0.9.24: the same holds for any answer that names a wait in `Retry-After`, as a proxy's
 `429` can: a job and the list of past imports are not read again before that wait ends
-(P-366). 0.9.25: what a page reads again by the clock, a job that is followed, the list of
+(P-366). 0.9.25: a proxy's `429` on a job is said as "The import could not be read. This
+page tries again in 6 seconds.", with the seconds of `Retry-After`, or "shortly" where it
+names none, and no Try again, since the page tries again by itself (P-377). It said "Too
+many attempts. Try again in 6 seconds." before. The past imports say Loading… only while
+their first reading is out, and not for as long as the server is away beside a job that
+says so. 0.9.25: what a page reads again by the clock, a job that is followed, the list of
 past imports while it holds one under way, and About's measures, is read by one rule
 (P-374). Each is read again a while after its last answer, a second for a job, two for the
 list and five for About, and no sooner than a failure's `Retry-After` says. Nothing is

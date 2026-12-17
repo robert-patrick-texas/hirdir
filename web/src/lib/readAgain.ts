@@ -1,17 +1,21 @@
 // What a page says of something it reads again and again, a job under way or the list that
 // holds one, while the readings fail (0.9.23, P-360).
 
-import type { ApiError } from "../api/client";
+import { type ApiError, againIn } from "../api/client";
 import { sentence } from "./problems";
 
 /**
  * Why a reading failed, and that the page goes on trying; `what` is what was read, and
  * `shown` whether what was last read of it is on show. A busy server says itself when to
- * try again, and is left its own words (P-265).
+ * try again, and is left its own words (P-265). 0.9.25: a proxy's 429 is said as what could
+ * not be read, and when the page tries again, which it does by itself (P-377).
  */
 export function tryingText(what: string, error: ApiError, shown = true): string {
   const why = sentence(error.message);
-  if (error.busy || error.status === 429) return why;
+  if (error.busy) return why;
+  if (error.status === 429) {
+    return `The ${what} could not be read. This page tries again ${againIn(error.retryAfter)}.`;
+  }
   // The words of a request with no answer ask the reader to try again: here the page does.
   return `The ${what} could not be read. ${error.status === 0 ? "The server could not be reached." : why} This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
 }

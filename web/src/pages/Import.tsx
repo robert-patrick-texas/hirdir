@@ -646,7 +646,9 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
       </div>
       <Problem error={failure.refused} />
       <GoesOnTrying what="list" error={failure.trying} shown={jobs.data !== undefined} />
-      {(loading || failure.again) && !failure.refused && !failure.trying && !jobs.data && (
+      {/* 0.9.25: while its first reading is out, and not for as long as the server is away
+          (P-377). */}
+      {loading && !error && !jobs.data && (
         <p role="status" className="muted loading-late">
           Loading…
         </p>

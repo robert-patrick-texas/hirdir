@@ -150,9 +150,12 @@ export type BusyServer = Schemas["ProblemBusy"];
  * so every place that says why a request failed says them, and no page has its own.
  */
 export function busyWords(retryAfter: number | null): string {
-  const when =
-    retryAfter !== null && retryAfter > 0 ? `in ${plural(retryAfter, "second")}` : "shortly";
-  return `The server is busy and did not answer this. Try again ${when}.`;
+  return `The server is busy and did not answer this. Try again ${againIn(retryAfter)}.`;
+}
+
+/** When to try again, as `Retry-After` says: "in 5 seconds", or "shortly" where it names none. */
+export function againIn(retryAfter: number | null): string {
+  return retryAfter !== null && retryAfter > 0 ? `in ${plural(retryAfter, "second")}` : "shortly";
 }
 
 /** A request the server refused, or that never reached it (status 0). */

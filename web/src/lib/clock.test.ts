@@ -5,10 +5,11 @@
 //
 // The pages are drawn by React into a stand-in for the browser's document, with the clock
 // in the test's hands and every answer of the server given here, so that a request that is
-// not sent is seen not to be, with no wait. Left out: the words of a proxy's 429 and the
-// Loading… of the past imports while the server is away (P-377 (5)), and what the past
-// imports say of their own failure while the job on the page is followed and read well:
-// P-374 (4) says the list speaks only when no job is followed.
+// not sent is seen not to be, with no wait. Round 1 left out three answers that 0.9.25
+// changes, pinned since as they are now: the words of a proxy's 429 and the Loading… of the
+// past imports while the server is away (P-377 (5)), and what the past imports say of their
+// own failure while the job on the page is followed and read well, which is nothing: the
+// list speaks only when no job is followed (P-374 (4)).
 //
 // 0.9.25: the four readers are one hook, `useWatch` (P-374 (3)). Every reader reads
 // nothing while the tab is hidden, honours `Retry-After` and counts from the answer: the
@@ -972,6 +973,25 @@ const WHO_SPEAKS: Speaks[] = [
     listSays: "",
   },
 ];
+
+describe("0.9.25: plainer words on the Import page (P-377)", () => {
+  it("says of a proxy's 429 on a job that the page tries again, and when, with no button", async () => {
+    serve({ [JOB]: inTurn(ok(job("applying")), () => tooMany(6)), [LIST]: ok(list("applied")) });
+    const page = await open("/import/IMP-000001");
+    await passTo(1500);
+    expect(saysOf(jobPart(page))).toBe(
+      "goes on trying: The import could not be read. This page tries again in 6 seconds.",
+    );
+  });
+
+  it("says no Loading… of the past imports for as long as the server is away beside a job", async () => {
+    serve({ [JOB]: FAILS.away, [LIST]: FAILS.away });
+    const page = await open("/import/IMP-000001");
+    await passTo(12_000);
+    expect(readsOf(LIST).length).toBeGreaterThan(3);
+    expect(listPart(page)?.textContent).not.toContain("Loading…");
+  });
+});
 
 // Pins today's answer for 0.9.25 (P-370).
 describe("who speaks of a failure on the Import page (P-360)", () => {
