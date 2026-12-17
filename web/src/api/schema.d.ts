@@ -10500,7 +10500,7 @@ export interface components {
       factor?: string | null;
       name?: string | null;
       notes?: string | null;
-      quantity?: string;
+      quantity?: string | null;
       record_status?: "draft" | "active" | null;
       region_hid?: string | null;
       row_version: number;

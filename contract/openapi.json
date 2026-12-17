@@ -3366,12 +3366,19 @@
             "title": "Notes"
           },
           "quantity": {
-            "examples": [
-              "1.5"
+            "anyOf": [
+              {
+                "examples": [
+                  "1.5"
+                ],
+                "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
-            "title": "Quantity",
-            "type": "string"
+            "title": "Quantity"
           },
           "record_status": {
             "anyOf": [

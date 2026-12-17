@@ -274,6 +274,26 @@ def test_null_leaves_a_line_that_adds_with_no_share_and_is_refused_for_one_that_
     assert make.patch(f"/capacity-lines/{tooling['hid']}", body)["share"] == "1"
 
 
+def test_null_leaves_a_line_that_multiplies_with_no_quantity_and_is_refused_for_one_that_adds(
+    make: Maker, staff: dict, files: Files
+) -> None:
+    """A line that adds always has a quantity, so null is refused for it, in a file too,
+    where !clear set it to 1. A line that multiplies has none, and null leaves it so,
+    where the API refused it as blank (P-373 (7))."""
+    adds = staff["engineer"]
+    body = {"row_version": adds["row_version"], "quantity": None}
+    problem = make.patch(f"/capacity-lines/{adds['hid']}", body, 422)
+    assert errors(problem) == {"quantity": "must not be blank"}
+    cleared = files.preview(
+        "capacity_lines", "side,name,quantity\nsupply,Network engineer,!clear\n", mode="update"
+    )
+    assert cleared["rows"][0]["reasons"] == [{"field": "quantity", "message": "must not be blank"}]
+    assert make.get(f"/capacity-lines/{adds['hid']}")["quantity"] == "3"
+    made = multiplier(make, "AI assistant", "1.25", [adds])
+    body = {"row_version": made["row_version"], "quantity": None}
+    assert make.patch(f"/capacity-lines/{made['hid']}", body)["quantity"] is None
+
+
 @pytest.fixture
 def files(client: TestClient, inventory: dict[str, str]) -> Files:
     return Files(client, inventory)

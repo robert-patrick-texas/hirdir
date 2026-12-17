@@ -4110,7 +4110,7 @@ class CapacityLinePatch(Model):
     category: str | None = Field(default=None, max_length=40)
     name: Name | None = None
     effect: Annotated[Effect | None, NOT_NULL] = None
-    quantity: Annotated[Weight | None, NOT_NULL] = None
+    quantity: Weight | None = None
     units_each: Weight | None = None
     factor: Weight | None = None
     share: Share | None = None

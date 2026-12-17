@@ -191,6 +191,9 @@ def _effect(
                 {APPLIES_TO: "only a line that multiplies applies to staff lines"},
             )
         if final("quantity") is None:
+            if line is not None and "quantity" in fields:
+                # A line that adds always has a quantity: null clears nothing (P-373 (7)).
+                raise Invalid("the quantity is not acceptable", {"quantity": "must not be blank"})
             values["quantity"] = Decimal(1)
         if final("units_each") is None:
             raise Invalid(

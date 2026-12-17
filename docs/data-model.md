@@ -1647,7 +1647,7 @@ A source of resource units, or a call on them other than the infrastructure.
 | `category` | choice | supply: `staff`, `professional_services`, `smart_hands`, `tools`, `services`. demand: `other_work` |
 | `name` | text | "Senior network engineer", "Escalation partner", "AI assistant" |
 | `effect` | choice | `add`, or `multiply` for a supply line of the category `tools` or `services`. Left out, `add` |
-| `quantity` | decimal, default 1 | positions, contracted blocks of hours, subscriptions. Blank on a line that multiplies |
+| `quantity` | decimal, default 1 | positions, contracted blocks of hours, subscriptions. Blank on a line that multiplies. A line that adds always has one, so a change refuses `null` for it; for a line that multiplies, `null` leaves it blank |
 | `units_each` | decimal | resource units that one of `quantity` provides or consumes. Blank on a line that multiplies |
 | `factor` | decimal | a line that multiplies: how much more one person does with it, at least 1: `1.25` |
 | `share` | decimal | a line that multiplies: the share of the positions that use it, from 0 to 1. Left out, 1. A line that multiplies always has one, so a change refuses `null` for it; for a line that adds, `null` leaves it blank |
