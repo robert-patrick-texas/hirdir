@@ -4,7 +4,7 @@
 // them, which no reader hears. Listened for from the first script of every page of the
 // context, so that what a page says as it opens is caught too.
 
-import { type BrowserContext, expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page } from "@playwright/test";
 
 export interface Heard {
   live: string;
@@ -75,6 +75,20 @@ export async function expectHeard(page: Page, text: string): Promise<void> {
     saying.filter((one) => one.came),
     `${text} came onto the page with its words, which nobody hears`,
   ).toEqual([]);
+}
+
+/**
+ * How many live regions hold `line`, itself among them. More than one, and a reader may
+ * say it twice (P-375).
+ */
+export function regionsAround(line: Locator): Promise<number> {
+  return line.evaluate((element) => {
+    let regions = 0;
+    for (let at: Element | null = element; at !== null; at = at.parentElement) {
+      if (at.matches('[aria-live], [role="status"], [role="alert"]')) regions += 1;
+    }
+    return regions;
+  });
 }
 
 /** The words a region of a test id said, in order, those heard alone. */

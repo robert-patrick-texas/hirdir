@@ -20,6 +20,8 @@
 // agreement is in force whenever the file is run.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { regionsAround } from "./heard";
+import { hold } from "./keyboardSteps";
 import { importFile, main, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -438,8 +440,18 @@ test("D-137: rows of the item grid covered by one contract, the contract renewed
   // and the form says so before anything is sent.
   const renew = region(page, "Renew");
   await expect(page.getByTestId("renew-scope")).toContainText("2 items");
+  // P-375: while the counts are read, the region of the counts says so. The words are no
+  // region of their own inside it, which a reader may say twice.
+  const counts = /\/api\/v1\/contracts\/[^/]+\/coverage\?/;
+  const counted = await hold(page, "GET", counts);
   await renew.getByRole("button", { name: "Renew", exact: true }).click();
   const form = page.getByTestId("renew-form");
+  const counting = form.getByText("Counting what follows…", { exact: true });
+  await expect(counting).toBeVisible();
+  expect(await regionsAround(counting), "regions that hold Counting what follows…").toBe(1);
+  counted();
+  await expect(counting).toHaveCount(0);
+  await page.unroute(counts);
   await form.getByLabel("Annual cost").fill("61000");
   await form.getByRole("button", { name: "Renew for 2 items" }).click();
   await expect(

@@ -5590,9 +5590,12 @@ in the background a moment after signing in, so opening the grid does not wait f
 code. A message that something is loading shows only when that takes more than a
 moment.
 
-0.9.25 (P-375): each such message, as Loading…, Counting… or Working it out…, is a live
-region, as Saving… is (P-366). It comes onto the page empty and is given its words a
-moment later, so a screen reader says it, and a quick answer shows nothing. A field
-that searches says Searching… in the region that says what it finds. The note that
-someone else changed a field the person typed in, and Copied. on a page that could not be
-drawn, stay on the page while it is open and change only their words, so each is heard.
+0.9.25 (P-375): each message that waited a moment before it showed, as Loading…,
+Counting… or Working it out…, is a live region, as Saving… is (P-366). It comes onto the
+page empty and is given its words a moment later, so a screen reader says it, and a quick
+answer shows nothing. A message inside a region that says more is said by that region
+alone: Searching… in a field that searches, and Counting what follows… in the form to
+renew a contract. The Loading… of a whole page, and the few other messages that showed
+at once before, still show their words at once. The note that someone else changed a
+field the person typed in, and Copied. on a page that could not be drawn, stay on the
+page while it is open and change only their words, so each is heard.

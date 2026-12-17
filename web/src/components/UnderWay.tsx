@@ -8,7 +8,8 @@ interface UnderWayProps {
   inline?: boolean;
   /**
    * Whether it is a live region of its own: not where a region around it says it, as the
-   * Searching… of a field that searches, whose region says what it finds too.
+   * Searching… of a field that searches, whose region says what it finds too, and Counting
+   * what follows… of a renewal, whose region gives the counts.
    */
   live?: boolean;
 }

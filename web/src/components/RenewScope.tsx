@@ -128,7 +128,7 @@ export function RenewScope({ contract, turn = 0 }: RenewScopeProps) {
   return (
     <div className="renew-scope" aria-live="polite">
       <Problem error={found.error} />
-      {found.loading && !counts && <UnderWay words="Counting what follows…" />}
+      {found.loading && !counts && <UnderWay words="Counting what follows…" live={false} />}
       {counts && (
         <ul aria-label="What the renewal carries">
           <li data-testid="renew-follow" data-count={counts.follow}>
