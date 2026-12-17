@@ -72,7 +72,8 @@ src/hirdir/
 web/                 TypeScript source of the web UI
 tests/               unit/, api/, acceptance/, e2e/
 packaging/           build-deb.sh, control files, systemd units, nginx files, hirdir-setup, container/,
-                     package-test.sh and package-test.d/, what one migration or release alone has in it
+                     package-test.sh and package-test.d/, the sections of the package test and what one
+                     migration or release alone has in it
 scripts/             build_docs.py, docs.css, release_facts.py, release_body.py, seed_examples.py, seed_fixture.py,
                      time_filters.py
 contract/            the OpenAPI document and the schema of a filter, written from the code, and netops/, a copy of the
@@ -1331,7 +1332,7 @@ package the script reads its version and the revision that its migrations end at
 Where the two revisions are the same, the upgrade has no migration. Where they differ,
 the migrations after the first revision are those the upgrade runs, and the tables
 they create are read from the package too. Each upgrade pass says what it found in its
-first lines. What every upgrade must show is in `packaging/package-test.sh` and holds
+first lines. What every upgrade must show is in the package test's sections and holds
 for any pair, so a release with no migration changes nothing in the test.
 
 **The inventory that is upgraded** is made for what an upgrade could harm, through
@@ -1511,8 +1512,15 @@ uniquenesses and foreign keys likewise, but for those it is said to drop, which 
 gone; and every row must hold what it held in the
 columns it had.
 
+**The sections of the package test** are files of their own in `packaging/package-test.d/`,
+each named for what it tests, such as `helpers.sh`, `units.sh` and `previous-state.sh`.
+`packaging/package-test.sh` reads them in its order, and runs the pass that it is asked
+for. shellcheck checks each section there (`--external-sources --check-sourced`), with
+the names of the whole, so no section silences a check of a name that another one
+gives.
+
 **What one upgrade alone has** is kept apart from all of that, in
-`packaging/package-test.d/`:
+`packaging/package-test.d/` too:
 
 - `migration-<revision>.sh` is read when the upgrade runs that migration.
 - `release-<version>.sh` is read when the upgrade crosses that release: the previous
