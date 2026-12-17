@@ -1,0 +1,1190 @@
+// Pins today's answer for 0.9.25 (P-370): the rules of a form. 0.9.25 puts the rules of
+// comparison of a form into one module, and has useAction().run answer { ok, error }
+// (P-374 (2)); these tables say what each copy answers before that. One table holds the two
+// comparisons of a change, what a PATCH sends (buildPatch) and what the form counts as
+// typed since it took the record (touched), over the same cases: the rows where the two
+// answer apart are marked. Left out: what the form of a group sends for a blank
+// (blanksSent in pages/Groups.tsx), which changes (P-373 (7)).
+
+import { act, createElement, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
+import { type Action, type Heard, hearChanges, useAction } from "./hooks";
+import {
+  buildCreate,
+  buildPatch,
+  type FieldSpec,
+  type FormValue,
+  type FormValues,
+  formOf,
+  holdsChange,
+  localMoment,
+} from "./patch";
+import {
+  carryTyped,
+  changedMeanwhile,
+  meanwhileNote,
+  savedRecord,
+  touched,
+} from "./typedAfterSave";
+
+const stage = vi.hoisted(() => {
+  // As much of a browser as React needs to run a hook in a part that draws nothing.
+  const doc = {
+    activeElement: null,
+    body: null,
+    querySelector: () => null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  for (const [name, value] of Object.entries({
+    window: globalThis,
+    document: doc,
+    HTMLIFrameElement: class {},
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })) {
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
+  const container = {
+    nodeType: 1,
+    nodeName: "DIV",
+    tagName: "DIV",
+    namespaceURI: "http://www.w3.org/1999/xhtml",
+    ownerDocument: doc,
+    textContent: "",
+    firstChild: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  return { container };
+});
+
+/** No change of the field is sent: it is left out of the body. */
+const NOTHING = "(nothing sent)";
+
+/** What a form with the one field sends for it, or what it says is wrong with it. */
+function sends(built: { body: unknown; errors: Record<string, string> }, name = "field"): unknown {
+  const error = built.errors[name];
+  if (error !== undefined) return { error };
+  const body = built.body as Record<string, unknown>;
+  return name in body ? body[name] : NOTHING;
+}
+
+type Spec = Omit<FieldSpec, "name" | "label">;
+
+interface Change {
+  case: string;
+  spec: Spec;
+  /** What the record holds. */
+  stored: unknown;
+  /** What the form holds at Save. */
+  typed: FormValue;
+  /** What buildPatch sends for the field. */
+  sends: unknown;
+  /** Whether touched() counts the field as changed since the form took the record. */
+  touched: boolean;
+  /** Marked where the two comparisons answer apart: the change sends nothing, but is typed. */
+  apart?: true;
+}
+
+const BLANK = { error: "Must not be blank." };
+const WHOLE = { error: "A whole number, with digits only." };
+const AMOUNT = { error: "A number that is not negative, with at most 2 digits after the point." };
+const DATE = { error: "A date, as YYYY-MM-DD." };
+const MOMENT = { error: "A day and a time of day." };
+const COLOUR = {
+  error: "In the form #1f6feb: a # and six of the digits 0 to 9 and the letters a to f.",
+};
+const SEEN = "2026-03-02T17:30:45Z";
+const CHOICES = {
+  options: [
+    { value: "s", label: "Small" },
+    { value: "l", label: "Large" },
+  ],
+};
+
+const CHANGES: Change[] = [
+  {
+    case: "text left as it was",
+    spec: { kind: "text" },
+    stored: "Rack 4",
+    typed: "Rack 4",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "text changed",
+    spec: { kind: "text" },
+    stored: "Rack 4",
+    typed: "Rack 5",
+    sends: "Rack 5",
+    touched: true,
+  },
+  {
+    case: "text with spaces around it",
+    spec: { kind: "text" },
+    stored: "Rack 4",
+    typed: " Rack 4  ",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "text changed, with spaces around it",
+    spec: { kind: "text" },
+    stored: "Rack 4",
+    typed: " Rack 5 ",
+    sends: "Rack 5",
+    touched: true,
+  },
+  {
+    case: "text emptied",
+    spec: { kind: "text" },
+    stored: "Rack 4",
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "text of spaces only",
+    spec: { kind: "text" },
+    stored: "Rack 4",
+    typed: "   ",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "text: none held, none typed",
+    spec: { kind: "text" },
+    stored: null,
+    typed: "",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "text: an empty string held, none typed",
+    spec: { kind: "text" },
+    stored: "",
+    typed: "",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "required text emptied",
+    spec: { kind: "text", required: true },
+    stored: "Rack 4",
+    typed: "",
+    sends: BLANK,
+    touched: true,
+  },
+  {
+    case: "required text: none held, none typed",
+    spec: { kind: "text", required: true },
+    stored: null,
+    typed: "",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "text longer than it may be",
+    spec: { kind: "text", maxLength: 5 },
+    stored: "Rack",
+    typed: "Rack 12",
+    sends: { error: "At most 5 characters: this has 7." },
+    touched: true,
+  },
+  {
+    case: "text held longer than it may be, left as it was",
+    spec: { kind: "text", maxLength: 5 },
+    stored: "Rack 12",
+    typed: "Rack 12",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "text counted by characters, not by halves of one",
+    spec: { kind: "text", maxLength: 3 },
+    stored: null,
+    typed: "😀😀😀",
+    sends: "😀😀😀",
+    touched: true,
+  },
+  {
+    case: "several lines of text changed",
+    spec: { kind: "longtext" },
+    stored: "One",
+    typed: "One\nTwo",
+    sends: "One\nTwo",
+    touched: true,
+  },
+  {
+    case: "a whole number left as it was",
+    spec: { kind: "integer" },
+    stored: 12,
+    typed: "12",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "a whole number written with a zero before it",
+    spec: { kind: "integer" },
+    stored: 12,
+    typed: "012",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "a whole number changed",
+    spec: { kind: "integer" },
+    stored: 12,
+    typed: "13",
+    sends: 13,
+    touched: true,
+  },
+  {
+    case: "a whole number emptied",
+    spec: { kind: "integer" },
+    stored: 12,
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "a whole number with a point",
+    spec: { kind: "integer" },
+    stored: 12,
+    typed: "1.5",
+    sends: WHOLE,
+    touched: true,
+  },
+  {
+    case: "a whole number below zero",
+    spec: { kind: "integer" },
+    stored: 12,
+    typed: "-3",
+    sends: WHOLE,
+    touched: true,
+  },
+  {
+    case: "a whole number of 16 digits",
+    spec: { kind: "integer" },
+    stored: null,
+    typed: "1234567890123456",
+    sends: WHOLE,
+    touched: true,
+  },
+  {
+    case: "an amount left as it was",
+    spec: { kind: "decimal" },
+    stored: "18000.00",
+    typed: "18000.00",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "an amount written without its zeros",
+    spec: { kind: "decimal" },
+    stored: "18000.00",
+    typed: "18000",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "an amount written with other zeros",
+    spec: { kind: "decimal" },
+    stored: "18000.00",
+    typed: "018000.0",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "an amount changed, sent as typed",
+    spec: { kind: "decimal" },
+    stored: "18000.00",
+    typed: "18000.50",
+    sends: "18000.50",
+    touched: true,
+  },
+  {
+    case: "an amount with three places where two may be",
+    spec: { kind: "decimal" },
+    stored: "1.00",
+    typed: "1.234",
+    sends: AMOUNT,
+    touched: true,
+  },
+  {
+    case: "an amount with three places where three may be",
+    spec: { kind: "decimal", places: 3 },
+    stored: null,
+    typed: "1.234",
+    sends: "1.234",
+    touched: true,
+  },
+  {
+    case: "an amount below zero",
+    spec: { kind: "decimal" },
+    stored: "1.00",
+    typed: "-1",
+    sends: AMOUNT,
+    touched: true,
+  },
+  {
+    case: "an amount with a comma",
+    spec: { kind: "decimal" },
+    stored: "1.00",
+    typed: "1,5",
+    sends: AMOUNT,
+    touched: true,
+  },
+  {
+    case: "an amount emptied",
+    spec: { kind: "decimal" },
+    stored: "1.00",
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "a date left as it was",
+    spec: { kind: "date" },
+    stored: "2026-03-02",
+    typed: "2026-03-02",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "a date changed",
+    spec: { kind: "date" },
+    stored: "2026-03-02",
+    typed: "2026-04-01",
+    sends: "2026-04-01",
+    touched: true,
+  },
+  {
+    case: "a date not as YYYY-MM-DD",
+    spec: { kind: "date" },
+    stored: "2026-03-02",
+    typed: "2026-3-2",
+    sends: DATE,
+    touched: true,
+  },
+  {
+    case: "a date emptied",
+    spec: { kind: "date" },
+    stored: "2026-03-02",
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "yes made no",
+    spec: { kind: "boolean" },
+    stored: true,
+    typed: false,
+    sends: false,
+    touched: true,
+  },
+  {
+    case: "no made yes",
+    spec: { kind: "boolean" },
+    stored: false,
+    typed: true,
+    sends: true,
+    touched: true,
+  },
+  {
+    case: "nothing held, left no",
+    spec: { kind: "boolean" },
+    stored: null,
+    typed: false,
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "nothing held, made yes",
+    spec: { kind: "boolean" },
+    stored: null,
+    typed: true,
+    sends: true,
+    touched: true,
+  },
+  {
+    case: "a required yes made no",
+    spec: { kind: "boolean", required: true },
+    stored: true,
+    typed: false,
+    sends: BLANK,
+    touched: true,
+  },
+  {
+    case: "yes, no or blank: blank left blank",
+    spec: { kind: "tristate" },
+    stored: null,
+    typed: "",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "yes, no or blank: blank made yes",
+    spec: { kind: "tristate" },
+    stored: null,
+    typed: "true",
+    sends: true,
+    touched: true,
+  },
+  {
+    case: "yes, no or blank: yes made no",
+    spec: { kind: "tristate" },
+    stored: true,
+    typed: "false",
+    sends: false,
+    touched: true,
+  },
+  {
+    case: "yes, no or blank: no made blank",
+    spec: { kind: "tristate" },
+    stored: false,
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "a choice changed",
+    spec: { kind: "choice", ...CHOICES },
+    stored: "s",
+    typed: "l",
+    sends: "l",
+    touched: true,
+  },
+  {
+    case: "a choice emptied",
+    spec: { kind: "choice", ...CHOICES },
+    stored: "s",
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "lines left as they were",
+    spec: { kind: "lines" },
+    stored: ["a", "b"],
+    typed: "a\nb",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "lines with spaces and empty lines",
+    spec: { kind: "lines" },
+    stored: ["a", "b"],
+    typed: " a \n\n b \n",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "lines in another order",
+    spec: { kind: "lines" },
+    stored: ["a", "b"],
+    typed: "b\na",
+    sends: ["b", "a"],
+    touched: true,
+  },
+  {
+    case: "lines emptied",
+    spec: { kind: "lines" },
+    stored: ["a", "b"],
+    typed: "",
+    sends: [],
+    touched: true,
+  },
+  {
+    case: "lines: none held, none typed",
+    spec: { kind: "lines" },
+    stored: null,
+    typed: "",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "required lines emptied",
+    spec: { kind: "lines", required: true },
+    stored: ["a"],
+    typed: "",
+    sends: BLANK,
+    touched: true,
+  },
+  {
+    case: "a set left as it was",
+    spec: { kind: "set", ...CHOICES },
+    stored: ["s", "l"],
+    typed: ["s", "l"],
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "a set in another order",
+    spec: { kind: "set", ...CHOICES },
+    stored: ["s", "l"],
+    typed: ["l", "s"],
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "a set with one taken out",
+    spec: { kind: "set", ...CHOICES },
+    stored: ["s", "l"],
+    typed: ["s"],
+    sends: ["s"],
+    touched: true,
+  },
+  {
+    case: "a set emptied",
+    spec: { kind: "set", ...CHOICES },
+    stored: ["s"],
+    typed: [],
+    sends: [],
+    touched: true,
+  },
+  {
+    case: "a required set emptied",
+    spec: { kind: "set", required: true, ...CHOICES },
+    stored: ["s"],
+    typed: [],
+    sends: BLANK,
+    touched: true,
+  },
+  {
+    case: "a colour in capitals",
+    spec: { kind: "colour" },
+    stored: "#1f6feb",
+    typed: "#1F6FEB",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "a colour given, sent in lower case",
+    spec: { kind: "colour" },
+    stored: null,
+    typed: "#1F6FEB",
+    sends: "#1f6feb",
+    touched: true,
+  },
+  {
+    case: "a colour by its name",
+    spec: { kind: "colour" },
+    stored: "#1f6feb",
+    typed: "blue",
+    sends: COLOUR,
+    touched: true,
+  },
+  {
+    case: "a colour emptied",
+    spec: { kind: "colour" },
+    stored: "#1f6feb",
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "a location changed",
+    spec: { kind: "location" },
+    stored: "LOC-000001",
+    typed: "LOC-000002",
+    sends: "LOC-000002",
+    touched: true,
+  },
+  {
+    case: "a location emptied",
+    spec: { kind: "location" },
+    stored: "LOC-000001",
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "a planned location changed",
+    spec: { kind: "planned_location" },
+    stored: null,
+    typed: "LOC-000002",
+    sends: "LOC-000002",
+    touched: true,
+  },
+  {
+    case: "a contact changed",
+    spec: { kind: "contact" },
+    stored: "CON-000001",
+    typed: "CON-000002",
+    sends: "CON-000002",
+    touched: true,
+  },
+  {
+    case: "an operator changed",
+    spec: { kind: "operator" },
+    stored: "OPR-000001",
+    typed: "OPR-000002",
+    sends: "OPR-000002",
+    touched: true,
+  },
+  {
+    case: "a catalog entry changed",
+    spec: { kind: "entry" },
+    stored: "CAT-000001",
+    typed: "CAT-000002",
+    sends: "CAT-000002",
+    touched: true,
+  },
+  {
+    case: "an item changed",
+    spec: { kind: "item" },
+    stored: "ITM-000001",
+    typed: "ITM-000002",
+    sends: "ITM-000002",
+    touched: true,
+  },
+  {
+    case: "a host changed",
+    spec: { kind: "host" },
+    stored: "item:ITM-000001",
+    typed: "group:GRP-000001",
+    sends: "group:GRP-000001",
+    touched: true,
+  },
+  {
+    case: "a moment left as the box shows it",
+    spec: { kind: "moment" },
+    stored: SEEN,
+    typed: localMoment(SEEN),
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "a moment changed, sent with its zone",
+    spec: { kind: "moment" },
+    stored: SEEN,
+    typed: "2026-03-02T09:15",
+    sends: new Date("2026-03-02T09:15").toISOString(),
+    touched: true,
+  },
+  {
+    case: "a moment with no time of day",
+    spec: { kind: "moment" },
+    stored: SEEN,
+    typed: "2026-03-02",
+    sends: MOMENT,
+    touched: true,
+  },
+  {
+    case: "a moment emptied",
+    spec: { kind: "moment" },
+    stored: SEEN,
+    typed: "",
+    sends: null,
+    touched: true,
+  },
+  {
+    case: "a field the form does not ask for",
+    spec: { kind: "text", when: () => false },
+    stored: "Rack 4",
+    typed: "Rack 5",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+  {
+    case: "a field not asked for, cleared with the change",
+    spec: { kind: "text", when: () => false, clearedWhenNotAsked: true },
+    stored: "Rack 4",
+    typed: "Rack 4",
+    sends: null,
+    touched: false,
+  },
+  {
+    case: "a field not asked for, cleared with the change, holding nothing",
+    spec: { kind: "text", when: () => false, clearedWhenNotAsked: true },
+    stored: null,
+    typed: "",
+    sends: NOTHING,
+    touched: false,
+  },
+  {
+    case: "a field shown as text to be read",
+    spec: { kind: "text", shownAs: () => "As its host's" },
+    stored: "SN-1",
+    typed: "SN-2",
+    sends: NOTHING,
+    touched: true,
+    apart: true,
+  },
+];
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("the two comparisons of a change: what a PATCH sends (buildPatch), and what is typed (touched)", () => {
+  it.each(CHANGES)("$case", (row) => {
+    const spec: FieldSpec = { name: "field", label: "Field", ...row.spec };
+    const record = { row_version: 7, field: row.stored };
+    const built = buildPatch([spec], record, { field: row.typed });
+    expect(sends(built)).toEqual(row.sends);
+    expect((built.body as { row_version: number }).row_version).toBe(7);
+    expect(built.changed).toEqual(built.body && "field" in (built.body as object) ? ["field"] : []);
+    const typed = touched([spec], formOf([spec], record), { field: row.typed });
+    expect(typed.includes("field")).toBe(row.touched);
+    // Where the two answer apart, the change sends nothing that touched() counts as typed.
+    expect(row.sends === NOTHING && row.touched).toBe(row.apart === true);
+  });
+});
+
+interface Made {
+  case: string;
+  spec: Spec;
+  typed: FormValue;
+  /** What buildCreate sends for the field. */
+  sends: unknown;
+}
+
+const MADE: Made[] = [
+  { case: "text given", spec: { kind: "text" }, typed: " Rack 4 ", sends: "Rack 4" },
+  { case: "text left blank", spec: { kind: "text" }, typed: "", sends: NOTHING },
+  { case: "text of spaces only", spec: { kind: "text" }, typed: "  ", sends: NOTHING },
+  {
+    case: "required text left blank",
+    spec: { kind: "text", required: true },
+    typed: "",
+    sends: BLANK,
+  },
+  {
+    case: "text longer than it may be",
+    spec: { kind: "text", maxLength: 3 },
+    typed: "Rack",
+    sends: { error: "At most 3 characters: this has 4." },
+  },
+  { case: "a whole number", spec: { kind: "integer" }, typed: "042", sends: 42 },
+  { case: "a whole number not in digits", spec: { kind: "integer" }, typed: "4e2", sends: WHOLE },
+  {
+    case: "an amount, sent as typed",
+    spec: { kind: "decimal" },
+    typed: "018000.50",
+    sends: "018000.50",
+  },
+  {
+    case: "an amount with too many places",
+    spec: { kind: "decimal" },
+    typed: "1.005",
+    sends: AMOUNT,
+  },
+  { case: "a date", spec: { kind: "date" }, typed: "2026-03-02", sends: "2026-03-02" },
+  { case: "a date not as YYYY-MM-DD", spec: { kind: "date" }, typed: "02/03/2026", sends: DATE },
+  { case: "yes", spec: { kind: "boolean" }, typed: true, sends: true },
+  { case: "no, left out", spec: { kind: "boolean" }, typed: false, sends: NOTHING },
+  { case: "a required no", spec: { kind: "boolean", required: true }, typed: false, sends: BLANK },
+  // Left out as a blank is: no form that makes a record has such a field today.
+  {
+    case: "yes, no or blank: no, left out",
+    spec: { kind: "tristate" },
+    typed: "false",
+    sends: NOTHING,
+  },
+  { case: "yes, no or blank: yes", spec: { kind: "tristate" }, typed: "true", sends: true },
+  { case: "yes, no or blank: blank", spec: { kind: "tristate" }, typed: "", sends: NOTHING },
+  { case: "lines", spec: { kind: "lines" }, typed: " a \n\nb", sends: ["a", "b"] },
+  { case: "no lines", spec: { kind: "lines" }, typed: "", sends: NOTHING },
+  {
+    case: "required, no lines",
+    spec: { kind: "lines", required: true },
+    typed: "\n \n",
+    sends: BLANK,
+  },
+  { case: "a set", spec: { kind: "set", ...CHOICES }, typed: ["l", "s"], sends: ["l", "s"] },
+  { case: "an empty set", spec: { kind: "set", ...CHOICES }, typed: [], sends: NOTHING },
+  { case: "a colour", spec: { kind: "colour" }, typed: "#ABCDEF", sends: "#abcdef" },
+  {
+    case: "a moment",
+    spec: { kind: "moment" },
+    typed: "2026-03-02T09:15",
+    sends: new Date("2026-03-02T09:15").toISOString(),
+  },
+  {
+    case: "a field the form does not ask for",
+    spec: { kind: "text", required: true, when: () => false },
+    typed: "Rack 4",
+    sends: NOTHING,
+  },
+  {
+    case: "a field shown as text to be read",
+    spec: { kind: "text", shownAs: () => "As its host's" },
+    typed: "SN-1",
+    sends: NOTHING,
+  },
+];
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("what a new record sends (buildCreate): a blank, no and none are left out", () => {
+  it.each(MADE)("$case", (row) => {
+    const spec: FieldSpec = { name: "field", label: "Field", ...row.spec };
+    const built = buildCreate([spec], { field: row.typed });
+    expect(sends(built)).toEqual(row.sends);
+    expect(built.changed).toEqual("field" in (built.body as object) ? ["field"] : []);
+  });
+});
+
+// The country of an address: a blank stands for the United States beside another field of it.
+const ADDRESS: FieldSpec[] = [
+  {
+    name: "country",
+    label: "Country",
+    kind: "text",
+    blankAs: { value: "US", with: ["state", "city"] },
+  },
+  { name: "state", label: "State", kind: "text" },
+  { name: "city", label: "City", kind: "text" },
+];
+
+interface Address {
+  case: string;
+  /** What the record holds; null for a new record. */
+  record: { country: string | null; state: string | null; city: string | null } | null;
+  typed: { country: string; state: string; city: string };
+  body: Record<string, unknown>;
+}
+
+const ADDRESSES: Address[] = [
+  {
+    case: "new: a city alone takes the country a blank stands for",
+    record: null,
+    typed: { country: "", state: "", city: "Austin" },
+    body: { country: "US", city: "Austin" },
+  },
+  {
+    case: "new: nothing given sends nothing",
+    record: null,
+    typed: { country: "", state: "", city: "" },
+    body: {},
+  },
+  {
+    case: "new: the country a blank stands for, alone, sends nothing",
+    record: null,
+    typed: { country: "US", state: "", city: "" },
+    body: {},
+  },
+  {
+    case: "new: another country alone",
+    record: null,
+    typed: { country: "CA", state: "", city: "" },
+    body: { country: "CA" },
+  },
+  {
+    case: "change: a city given where none was takes the country too",
+    record: { country: null, state: null, city: null },
+    typed: { country: "", state: "", city: "Austin" },
+    body: { country: "US", city: "Austin" },
+  },
+  {
+    case: "change: a country emptied beside a city held sends nothing for it",
+    record: { country: "CA", state: null, city: "Toronto" },
+    typed: { country: "", state: "", city: "Toronto" },
+    body: {},
+  },
+  {
+    case: "change: the country a blank stands for, held alone, left so",
+    record: { country: "US", state: null, city: null },
+    typed: { country: "US", state: "", city: "" },
+    body: {},
+  },
+  {
+    case: "change: the city emptied beside it clears the country",
+    record: { country: "US", state: null, city: "Austin" },
+    typed: { country: "US", state: "", city: "" },
+    body: { country: null, city: null },
+  },
+  {
+    case: "change: another country",
+    record: { country: "US", state: "TX", city: "Austin" },
+    typed: { country: "CA", state: "", city: "Toronto" },
+    body: { country: "CA", state: null, city: "Toronto" },
+  },
+];
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("what an address sends for a blank country, new and changed (P-321 (8))", () => {
+  it.each(ADDRESSES)("$case", (row) => {
+    const built = row.record
+      ? buildPatch(ADDRESS, { row_version: 2, ...row.record }, row.typed)
+      : buildCreate(ADDRESS, row.typed);
+    const { row_version: _, ...body } = built.body as Record<string, unknown>;
+    expect(body).toEqual(row.body);
+    expect(built.errors).toEqual({});
+  });
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("whether a form holds something to save or to undo (holdsChange)", () => {
+  it.each([
+    ["nothing changed", [], {}, false],
+    ["a field changed", ["name"], {}, true],
+    [
+      "a field that cannot be sent as typed",
+      [],
+      { size: "A whole number, with digits only." },
+      true,
+    ],
+  ] as const)("%s: %s", (_, changed, errors, holds) => {
+    expect(holdsChange({ changed: [...changed], errors })).toBe(holds);
+  });
+});
+
+// --- what is typed when the record is read again after a save --------------------------------
+
+const FORM: FieldSpec[] = [
+  { name: "name", label: "Name", kind: "text" },
+  { name: "size", label: "Size", kind: "choice", ...CHOICES },
+  { name: "spare", label: "Spare", kind: "boolean" },
+  { name: "sizes", label: "Sizes", kind: "set", ...CHOICES },
+];
+
+const BEFORE = { row_version: 3, name: "Rack 4", size: "s", spare: false, sizes: ["s", "l"] };
+
+interface Reread {
+  case: string;
+  /** What the person typed over the form as it took BEFORE. */
+  typed: Partial<FormValues>;
+  /** The record read again. */
+  after: Record<string, unknown>;
+  /** The form once it takes the record read again (carryTyped). */
+  carried: FormValues;
+  /** The fields that keep what was typed over what someone else saved (changedMeanwhile). */
+  meanwhile: string[];
+}
+
+const TAKEN = formOf(FORM, BEFORE);
+
+const REREADS: Reread[] = [
+  {
+    case: "nothing typed: every field takes the record",
+    typed: {},
+    after: { ...BEFORE, name: "Rack 9", spare: true },
+    carried: { name: "Rack 9", size: "s", spare: true, sizes: ["s", "l"] },
+    meanwhile: [],
+  },
+  {
+    case: "typed, and the record changed elsewhere: the field keeps what was typed",
+    typed: { name: "Rack 5" },
+    after: { ...BEFORE, size: "l" },
+    carried: { name: "Rack 5", size: "l", spare: false, sizes: ["s", "l"] },
+    meanwhile: [],
+  },
+  {
+    case: "typed, and someone else changed the same field",
+    typed: { name: "Rack 5" },
+    after: { ...BEFORE, name: "Rack 9" },
+    carried: { name: "Rack 5", size: "s", spare: false, sizes: ["s", "l"] },
+    meanwhile: ["name"],
+  },
+  {
+    case: "typed, and someone else saved the same",
+    typed: { name: "Rack 5" },
+    after: { ...BEFORE, name: "Rack 5" },
+    carried: { name: "Rack 5", size: "s", spare: false, sizes: ["s", "l"] },
+    meanwhile: [],
+  },
+  {
+    case: "typed back to what was taken: the field takes the record",
+    typed: { name: "Rack 4" },
+    after: { ...BEFORE, name: "Rack 9" },
+    carried: { name: "Rack 9", size: "s", spare: false, sizes: ["s", "l"] },
+    meanwhile: [],
+  },
+  {
+    case: "a yes typed, and someone else emptied the choice",
+    typed: { spare: true },
+    after: { ...BEFORE, size: null },
+    carried: { name: "Rack 4", size: "", spare: true, sizes: ["s", "l"] },
+    meanwhile: [],
+  },
+  {
+    case: "a set in another order is typed",
+    typed: { sizes: ["l", "s"] },
+    after: { ...BEFORE, sizes: ["s"] },
+    carried: { name: "Rack 4", size: "s", spare: false, sizes: ["l", "s"] },
+    meanwhile: ["sizes"],
+  },
+  {
+    case: "a set emptied, and someone else emptied it too",
+    typed: { sizes: [] },
+    after: { ...BEFORE, sizes: [] },
+    carried: { name: "Rack 4", size: "s", spare: false, sizes: [] },
+    meanwhile: [],
+  },
+];
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("a form of details that takes the record read again (carryTyped, changedMeanwhile)", () => {
+  it.each(REREADS)("$case", (row) => {
+    const values = { ...TAKEN, ...row.typed } as FormValues;
+    expect(carryTyped(FORM, TAKEN, values, row.after)).toEqual(row.carried);
+    expect(changedMeanwhile(FORM, TAKEN, values, row.after)).toEqual(row.meanwhile);
+  });
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("what is said under a field someone else changed meanwhile (meanwhileNote)", () => {
+  const changed = (now: string) => `Changed meanwhile to “${now}”; saving replaces it.`;
+  const emptied = "Emptied meanwhile by someone else; saving replaces that.";
+  it.each([
+    ["text", { kind: "text" }, "Rack 9", changed("Rack 9")],
+    ["text emptied", { kind: "text" }, "", emptied],
+    ["text that is not there", { kind: "text" }, undefined, emptied],
+    ["a choice, by its label", { kind: "choice", ...CHOICES }, "l", changed("Large")],
+    ["a choice with no label", { kind: "choice", ...CHOICES }, "m", changed("m")],
+    ["yes", { kind: "boolean" }, true, changed("Yes")],
+    ["no", { kind: "boolean" }, false, changed("No")],
+    ["yes, no or blank: yes", { kind: "tristate" }, "true", changed("Yes")],
+    ["yes, no or blank: no", { kind: "tristate" }, "false", changed("No")],
+    ["yes, no or blank: blank", { kind: "tristate" }, "", emptied],
+    ["a set, by its labels", { kind: "set", ...CHOICES }, ["l", "s"], changed("Large, Small")],
+    ["an empty set", { kind: "set", ...CHOICES }, [], emptied],
+  ] as [string, Spec, FormValue | undefined, string][])("%s", (_, spec, value, note) => {
+    expect(meanwhileNote({ name: "field", label: "Field", ...spec }, value)).toBe(note);
+  });
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("the record as a save left it, before it is read again (savedRecord)", () => {
+  const record = { row_version: 3, name: "Rack 4", size: "s" };
+  const body = { row_version: 3, name: "Rack 5" };
+  it.each([
+    [
+      "an answer with its version",
+      { row_version: 4, name: "ignored" },
+      { row_version: 4, name: "Rack 5", size: "s" },
+    ],
+    ["an answer with no version", { name: "Rack 5" }, record],
+    ["an answer whose version is not a number", { row_version: "4" }, record],
+    ["no answer", null, record],
+    ["an answer that is not a record", 4, record],
+  ] as const)("%s", (_, answer, saved) => {
+    expect(savedRecord(record, body, answer)).toEqual(saved);
+  });
+});
+
+// --- useAction ---------------------------------------------------------------------------------
+
+/** A part that draws nothing and holds useAction, at a version of the record. */
+function Part({ at, seen }: { at: number; seen: { now: Action } }) {
+  const given = useAction(at);
+  useEffect(() => {
+    seen.now = given;
+  });
+  return null;
+}
+
+/** useAction in a part that draws nothing, with what it gives after each change. */
+async function action(version = 1) {
+  const seen: { now: Action } = { now: undefined as unknown as Action };
+  const root = createRoot(stage.container as unknown as Element);
+  await act(async () => root.render(createElement(Part, { at: version, seen })));
+  return {
+    get now() {
+      return seen.now;
+    },
+    async version(at: number) {
+      await act(async () => root.render(createElement(Part, { at, seen })));
+    },
+    async run<T>(change: () => Promise<T>) {
+      let answer: { ok: boolean; value?: T } | undefined;
+      await act(async () => {
+        answer = await seen.now.run(change);
+        // "done" is told after the sender has gone on from its answer.
+        await new Promise((done) => setTimeout(done, 0));
+      });
+      return answer;
+    },
+    leave: () => act(async () => root.unmount()),
+  };
+}
+
+const refused = (status: number, title: string, detail = "") =>
+  new ApiError({ status, title, detail });
+
+// Pins today's answer for 0.9.25 (P-370).
+describe("a change sent through useAction: run, busy and error", () => {
+  it("answers ok with the value of a change that is done, and tells it sent and done", async () => {
+    const heard: Heard[] = [];
+    const stop = hearChanges((one) => heard.push(one));
+    const part = await action();
+    expect(await part.run(async () => ({ hid: "ITM-000001" }))).toMatchObject({
+      ok: true,
+      value: { hid: "ITM-000001" },
+    });
+    expect(part.now.error).toBeNull();
+    expect(part.now.busy).toBe(false);
+    expect(heard).toEqual(["sent", "done"]);
+    stop();
+    await part.leave();
+  });
+
+  it("answers not ok for a change that is refused, keeps the refusal, and tells it sent and refused", async () => {
+    const heard: Heard[] = [];
+    const stop = hearChanges((one) => heard.push(one));
+    const part = await action();
+    const refusal = refused(422, "Not valid", "name: must not be blank");
+    const answer = await part.run(() => Promise.reject(refusal));
+    expect(answer?.ok).toBe(false);
+    expect(part.now.error).toBe(refusal);
+    expect(part.now.busy).toBe(false);
+    expect(heard).toEqual(["sent", "refused"]);
+    stop();
+    await part.leave();
+  });
+
+  it("takes anything else that is thrown for a failure with no answer", async () => {
+    const part = await action();
+    await part.run(() => Promise.reject(new Error("The file can no longer be read.")));
+    const error = part.now.error;
+    expect([error?.status, error?.title, error?.message]).toEqual([
+      0,
+      "Something went wrong",
+      "The file can no longer be read.",
+    ]);
+    await part.leave();
+  });
+
+  it("is busy while the change is out, and takes the last refusal away as the next is sent", async () => {
+    const part = await action();
+    await part.run(() => Promise.reject(refused(422, "Not valid", "first")));
+    let finish: (value: string) => void = () => {};
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      answer = part.now.run(() => new Promise<string>((done) => (finish = done)));
+    });
+    expect(part.now.busy).toBe(true);
+    expect(part.now.error).toBeNull();
+    await act(async () => {
+      finish("saved");
+      await answer;
+    });
+    expect(part.now.busy).toBe(false);
+    await part.leave();
+  });
+
+  it("takes a stale refusal away when a newer version of the record comes, and no other", async () => {
+    const part = await action(3);
+    await part.run(() => Promise.reject(refused(409, "Stale version", "changed since read")));
+    expect(part.now.error?.stale).toBe(true);
+    await part.version(3);
+    expect(part.now.error?.stale).toBe(true);
+    await part.version(4);
+    expect(part.now.error).toBeNull();
+    await part.run(() => Promise.reject(refused(422, "Not valid", "name: must not be blank")));
+    await part.version(5);
+    expect(part.now.error?.status).toBe(422);
+    await act(async () => part.now.clear());
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+});
