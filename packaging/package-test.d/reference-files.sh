@@ -266,7 +266,7 @@ $survey $(sha "$work/site-survey.pdf")"
     clean_restore=0
     inside hirdir admin restore "${before:-/nonexistent}" >"$work/restore.log" 2>&1 || clean_restore=$?
     expect "pkg hirdir admin restore of the backup taken before them sets aside the content of the three, which that backup does not name, in /var/lib/hirdir/files.before-restore/" \
-        "$clean_restore $(grep -c '^the content of 3 files that the restored database does not name is kept at /var/lib/hirdir/files.before-restore$' "$work/restore.log") $(inside find /var/lib/hirdir/files -type f ! -path '*/.incoming/*' 2>&1 | wc -l) $(inside find /var/lib/hirdir/files.before-restore -type f 2>&1 | wc -l)" \
+        "$clean_restore $(grep -c '^the content of 3 files that the restored database does not name is kept at /var/lib/hirdir/files.before-restore$' "$work/restore.log") $(inside find /var/lib/hirdir/files -type f ! -path '*/.incoming/*' | wc -l) $(inside find /var/lib/hirdir/files.before-restore -type f | wc -l)" \
         "0 1 0 3"
     check "pkg systemctl start hirdir" inside systemctl start hirdir.service
     if wait_ready; then
