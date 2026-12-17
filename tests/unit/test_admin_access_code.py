@@ -3,6 +3,8 @@ makes its own codes whatever it says (P-295). A code of a person's choosing is t
 input, never on the command line: `--access-code` asks for it twice on a terminal, and
 reads one line where the input is not one, as a pipe (P-382)."""
 
+import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ from sqlalchemy import select
 from typer.testing import CliRunner
 
 from hirdir.auth import codes
+from hirdir.cli.client import typed_code
 from hirdir.cli.main import app
 from hirdir.config import Config
 from hirdir.db import migrate
@@ -84,8 +87,9 @@ def test_reset_access_code_refuses_a_typed_code_that_is_too_short_and_changes_no
 def test_a_pipe_gives_the_code_on_its_first_line_and_nothing_is_asked(
     tmp_path: Path, monkeypatch, command: str
 ) -> None:
-    """One line of the input, its end left off, CRLF too; what follows it is not read as
-    the code. A script gives the code so, and `ps` and the shell's history never see it."""
+    """One line of the input, its end left off; what follows it is not read as the code. A
+    script gives the code so, and `ps` and the shell's history never see it. CliRunner
+    turns a CRLF of its input into LF, so the CRLF of a real pipe is the next test's."""
     config = _installed(tmp_path, monkeypatch)
     if command == "reset-access-code":
         runner.invoke(app, ["admin", "create-user", "--role", "viewer", "ada"])
@@ -97,6 +101,17 @@ def test_a_pipe_gives_the_code_on_its_first_line_and_nothing_is_asked(
     assert "Access code" not in done.output
     assert "access code:" not in done.output
     assert _accepts(config, "ada", "kim-lee-code-01")
+
+
+def test_a_line_of_a_real_pipe_that_ends_in_crlf_gives_the_code_without_its_end(
+    monkeypatch,
+) -> None:
+    """Python on Linux reads a pipe as it came, a CR before the LF too, as a file written on
+    Windows ends its lines. The code is the line without either (P-382)."""
+    piped = io.TextIOWrapper(io.BytesIO(b"kim-lee-code-01\r\nkim-lee-code-02\n"), newline="\n")
+    monkeypatch.setattr(sys, "stdin", piped)
+    assert typed_code("Access code", "Access code again") == "kim-lee-code-01"
+    assert typed_code("Access code") == "kim-lee-code-02"
 
 
 def test_a_pipe_that_gives_no_code_is_refused_and_nothing_is_made(
