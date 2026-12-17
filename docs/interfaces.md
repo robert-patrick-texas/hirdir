@@ -5332,15 +5332,15 @@ past imports while it holds one under way, and About's measures, is read by one 
 (P-374). Each is read again a while after its last answer, a second for a job, two for the
 list and five for About, and no sooner than a failure's `Retry-After` says. Nothing is
 read while the tab is hidden, and each is read at once when the tab comes back. A job and
-the list went on being read in a hidden tab before. A request waits 30 seconds at most for the server to begin its answer. A server
-that has not begun it by then is said to be out of reach, in the words of a server that
-is away: "The server could not be reached. Check the connection and try again." A
-request that sends a file has no such limit while the file is sent, as the time to send it
-is not the server's. 0.9.25: a reference file, which the page sends saying how far it has
-got, then waits 30 seconds at most for its answer, counted from when its last byte has
-gone (P-374). A file sent for a preview has no limit at all, since the page cannot tell
-when its last byte has gone. An answer that has begun is not cut short. nginx gives up on a request after a
-minute, so the page says it first.
+the list went on being read in a hidden tab before. A request waits 30 seconds at most for
+the server to begin its answer. A server that has not begun it by then is said to be out
+of reach, in the words of a server that is away: "The server could not be reached. Check
+the connection and try again." A request that sends a file has no such limit while the
+file is sent, as the time to send it is not the server's. 0.9.25: a reference file, which
+the page sends saying how far it has got, then waits 30 seconds at most for its answer,
+counted from when its last byte has gone (P-374). A file sent for a preview has no limit
+at all, since the page cannot tell when its last byte has gone. An answer that has begun
+is not cut short. nginx gives up on a request after a minute, so the page says it first.
 
 A field that finds a record by what is typed searches again when Enter is pressed, when
 the same text is typed again, and when the person comes back to the tab with a search
@@ -5521,21 +5521,20 @@ are the page's own in light and in dark.
 ### The server's measures on About
 
 About asks `GET /about/load` when it opens and every five seconds after, while it is on
-show and its tab is in front, and not otherwise (P-266): nothing is asked while the tab
-is hidden, and coming back asks once at once. One request is out at a time: the next is
-asked five seconds after the answer to the last, and later where a failed answer names a
-longer wait in `Retry-After`, so requests never pile up on a server that is slow. Before
-0.9.25 the five seconds were counted from when the last was sent, and a wait that an
-answer named was not kept (P-374). 0.9.25: one with no answer in 30 seconds is given up,
-as on every page, where About gave up after fifteen seconds before. The page then says it in the words every page uses: "The server
-could not be reached. Check the connection and try again." (P-374). Under the heading the
-page says when its
-numbers were read, by the server's clock in the application's time zone, and where the
-last request failed, that it did, when, and that the numbers are those of the earlier
-time; they stay on show. Nothing else on the page is read again by the clock, and what
-is the same in a new answer is left as it is drawn: a part of the page whose numbers are
-the same, and a row of a table that is the same, known by its request ID or by its
-person.
+show and its tab is in front, and not otherwise (P-266): nothing is asked while the tab is
+hidden, and coming back asks once at once. One request is out at a time: the next is asked
+five seconds after the answer to the last, and later where a failed answer names a longer
+wait in `Retry-After`, so requests never pile up on a server that is slow. Before 0.9.25
+the five seconds were counted from when the last was sent, and a wait that an answer named
+was not kept (P-374). 0.9.25: one with no answer in 30 seconds is given up, as on every
+page, where About gave up after fifteen seconds before. The page then says it in the words
+every page uses: "The server could not be reached. Check the connection and try again."
+(P-374). Under the heading the page says when its numbers were read, by the server's clock
+in the application's time zone, and where the last request failed, that it did, when, and
+that the numbers are those of the earlier time; they stay on show. Nothing else on the
+page is read again by the clock, and what is the same in a new answer is left as it is
+drawn: a part of the page whose numbers are the same, and a row of a table that is the
+same, known by its request ID or by its person.
 
 **The health** is said first, with the shape of the mark: the words of the mark, and,
 where the server refuses, how quick its answers are and what it still takes, sign-ins
