@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
 import { api, sessions } from "../api";
+import { useReloadOnReturn } from "../lib/hooks";
 import { useSite } from "../lib/product";
 import { BUILT_AS, VersionStore } from "../lib/version";
 
@@ -13,20 +14,17 @@ export const versionStore = new VersionStore(BUILT_AS, {
   now: () => Date.now(),
 });
 
+function checkNow(): void {
+  void versionStore.check();
+}
+
 /**
  * Ask the server what runs on coming back to the tab, and at a change of page where the
  * last question is more than five minutes old. Part of the frame, so only while signed in.
  */
 export function VersionWatch() {
   const { pathname } = useLocation();
-
-  useEffect(() => {
-    const back = () => {
-      if (document.visibilityState === "visible") void versionStore.check();
-    };
-    document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, []);
+  useReloadOnReturn(checkNow);
 
   const shown = useRef(pathname);
   useEffect(() => {

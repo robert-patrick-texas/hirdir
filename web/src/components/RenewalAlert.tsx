@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { useReloadOn } from "../lib/hooks";
+import { useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import {
   AGREEMENTS_PATH,
   type RenewalAlert as Alert,
@@ -60,14 +60,7 @@ export function RenewalAlert() {
   useReloadOn(pathname, read);
 
   // And again when the person comes back to the tab.
-  useEffect(() => {
-    if (!asks) return;
-    const back = () => {
-      if (document.visibilityState === "visible") read();
-    };
-    document.addEventListener("visibilitychange", back);
-    return () => document.removeEventListener("visibilitychange", back);
-  }, [asks, read]);
+  useReloadOnReturn(read, asks);
 
   if (!alert || !alertShown(alert, user.role) || dismissed) return null;
   const lines = alertLines(alert);

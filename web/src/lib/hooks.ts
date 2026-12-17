@@ -176,8 +176,9 @@ export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T
 
 /**
  * Read again when the person comes back to the tab, while `active` (P-183): a search on
- * show, or a list a page read whole when it opened. Nothing is asked while the tab is
- * hidden, nor of what is not on show.
+ * show, a list a page read whole when it opened, the alert of renewals, or the version the
+ * server runs. Nothing is asked while the tab is hidden, nor of what is not on show. 0.9.25:
+ * the one way a page does it (P-374 (3)).
  */
 export function useReloadOnReturn(reload: () => void, active = true): void {
   useEffect(() => {
