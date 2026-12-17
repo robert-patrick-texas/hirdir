@@ -16,7 +16,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 
+from hirdir.db.models import CatalogEntry, Vendor
+from hirdir.domain import labels
 from hirdir.ids import new_hid
 from tests.api.inventory import Maker, errors
 from tests.api.test_circuits import Desk
@@ -441,6 +445,28 @@ def test_a_link_to_a_retired_record_is_noted_by_its_label(
         "links to the retired site Americas > Central > Site-9",
         "links to the retired circuit EC-1001",
     ]
+
+
+# Each row of a file that links a new item to a retired model names the model in its note.
+# The vendor is read once in the session, and not again for each row: with a read for
+# each, a preview of 3,000 such rows took a third longer.
+def test_a_model_is_named_by_a_vendor_the_session_holds_without_reading_it_again(
+    db: Session, entry: dict[str, Any]
+) -> None:
+    model = db.get_one(CatalogEntry, entry["hid"])
+    # Held, as an import holds the vendor its rows name.
+    vendor = db.get_one(Vendor, model.vendor_hid)
+    read: list[str] = []
+
+    def note(_connection: object, _cursor: object, statement: str, *_more: object) -> None:
+        read.append(statement)
+
+    event.listen(db.get_bind(), "before_cursor_execute", note)
+    try:
+        called = [labels.of_record(db, model) for _ in range(3)]
+    finally:
+        event.remove(db.get_bind(), "before_cursor_execute", note)
+    assert (called, read) == ([f"{vendor.name} SW-48"] * 3, [])
 
 
 # A row that makes its record with an HID no record has is refused where its key, or the

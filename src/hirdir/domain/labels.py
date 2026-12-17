@@ -45,7 +45,9 @@ def of_records(db: Session, record_type: str, found: Sequence[Any]) -> dict[str,
         }[record_type]
         return {one.hid: path(one.hid) for one in found}
     if record_type == catalog.RECORD_TYPE:
-        vendors = removal.read(db, Vendor, sorted({one.vendor_hid for one in found}))
+        # Each vendor is read through the session, so a vendor it holds is not read again:
+        # each row of a file that links to a retired model names that model (P-373 (5)).
+        vendors = {hid: db.get_one(Vendor, hid) for hid in {one.vendor_hid for one in found}}
         return {one.hid: catalog.model_label(vendors[one.vendor_hid], one) for one in found}
     if record_type == purchases.LINE_TYPE:
         asked = removal.read(db, PurchaseRequest, sorted({one.request_hid for one in found}))
