@@ -10,9 +10,10 @@ by no row. Another job, asked for before it, waits for the background work while
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -155,6 +156,9 @@ def jobs(client: TestClient, inventory: dict[str, str], make: Maker) -> dict[str
         system=SYSTEM,
         complete="true",
     )["job"]
+    # The background work is stopped, so that it takes up no job that a test puts in a
+    # state of its own: it looks for work every few seconds, and would apply one queued.
+    cast(FastAPI, client.app).state.worker.stop()
     return {"before": before["hid"], "job": job["hid"], "left": left["hid"], "system": system}
 
 

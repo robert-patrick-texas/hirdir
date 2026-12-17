@@ -10,9 +10,10 @@ list of five is read in three pages and must still be printed whole.
 import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.orm import Session
@@ -163,11 +164,14 @@ ENDED = {
 
 
 @pytest.fixture
-def job(run: Hirdir, make: Maker, tmp_path: Path) -> str:
-    """A preview of three rows of items: two to be made, one to change."""
+def job(run: Hirdir, client: TestClient, make: Maker, tmp_path: Path) -> str:
+    """A preview of three rows of items: two to be made, one to change. The background
+    work is stopped then, so that it takes up no job that a test puts in a state of its
+    own: it looks for work every few seconds, and would apply one put `queued`."""
     make.item(hostname="site2-sw-001", description="as it was")
     lines = ["hostname,description", "site2-sw-001,changed", "site2-sw-002,new", "site2-sw-003,new"]
     run("import", str(_file(tmp_path, lines)), "--entity", "items")
+    cast(FastAPI, client.app).state.worker.stop()
     return _job_of(make)
 
 
