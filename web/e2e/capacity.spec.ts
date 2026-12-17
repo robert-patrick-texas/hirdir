@@ -35,7 +35,7 @@
 // Every line this file makes carries its mark in its name: a name is unique on its side.
 
 import { expect, type Page } from "@playwright/test";
-import { importFile, main, region } from "./structure";
+import { importFile, main, noSidewaysScroll, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -555,4 +555,26 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   );
 
   await expectClean(page, seen, ["422 PATCH"]);
+});
+
+// 0.9.26: the table of the Try's staff lines held the page wider than a window of 360
+// pixels, where it is to scroll within its own box (P-381 (4)).
+test("the Capacity page, with the staff lines of the Try and one to add, scrolls nowhere sideways at 360 pixels", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("./capacity");
+  await expect(page.getByRole("heading", { level: 1, name: "Capacity" })).toBeVisible();
+  // This file's staff lines are among those of the Try.
+  const tried = page.getByTestId("capacity-try");
+  await expect(tried.getByTestId("try-staff").locator(`tr[data-line="${junior}"]`)).toBeVisible();
+  await noSidewaysScroll(page);
+  // A staff line to add has a table of its own, which scrolls within its box too.
+  await tried.getByRole("button", { name: "Add a staff line to try" }).click();
+  await expect(tried.getByTestId("try-added")).toBeVisible();
+  await noSidewaysScroll(page);
+  await expectClean(page, seen);
 });
