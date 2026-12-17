@@ -33,7 +33,7 @@ class _NotNull:
         kinds = [one for one in shown.get("anyOf", []) if one != {"type": "null"}]
         if len(kinds) != 1:
             return shown
-        return {name: value for name, value in shown.items() if name != "anyOf"} | kinds[0]
+        return kinds[0] | {name: value for name, value in shown.items() if name != "anyOf"}
 
 
 def _refuse_null(value: Any) -> Any:

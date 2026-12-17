@@ -1,9 +1,9 @@
 """What a `PATCH` does with null in each field of a record (P-373 (7)).
 
-Pins today's answer for 0.9.25 (P-370). P-373 (7) makes a `PATCH` read null alike for
-every record, a clear for an optional field and a 422 for a required one: a group's
-description and a user's fields are read so since round 2. It leaves out the routes of
-the signed-in person's own records, which have no list to find one in.
+Pins the answer of 0.9.25 (P-370), where a `PATCH` reads null alike for every record
+(P-373 (7)): a clear for an optional field, and a 422 that says "must not be blank" for one
+that always has a value. It leaves out the routes of the signed-in person's own records,
+which have no list to find one in.
 
 Each route is tried on a record of the examples, the one of its kind that has the most
 of the fields its `PATCH` takes, as `hirdir admin load-examples` loads them. Each field
@@ -14,9 +14,9 @@ before the next. The table, `pins/patch_null.json`, says for each route and fiel
 where it was answered 200 and the field took another value; `not shown` where the answer
 does not hold the field; or the status and what the refusal says of each field.
 
-A field that is `kept` or `set to` a value reads null as neither a clear nor a 422.
-P-373 (7) makes it one of the two, so the table does not hold such a field to today's
-answer alone: a clear, or a 422 on the field, passes there too. Any other answer fails.
+No field is `kept` or `set to` a value since round 2 of 0.9.25, but one: `item` of a member
+of a device group, which is no field of the membership but what the item is to have as it
+leaves. Null there is none, as when it is left out, and the answer's `item` is the member's.
 """
 
 import json
@@ -48,15 +48,6 @@ NAMED = re.compile(r"\{[a-z_]+\}")
 # the capacity balance says why.
 ALONG = {"/api/v1/capacity-records/{hid}": {"note": "a correction"}}
 HID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}")
-
-
-def agrees(field: str, pinned: str | None, said: str) -> bool:
-    """Say whether what a `PATCH` of null did with a field is the pinned answer, or, where
-    null is read as neither a clear nor a 422 today, one that P-373 (7) asks for."""
-    if pinned == said:
-        return True
-    ignored = pinned is not None and (pinned == "kept" or pinned.startswith("set to "))
-    return ignored and (said == "cleared" or said.startswith(f"422 {field}: "))
 
 
 @pytest.fixture(scope="module")
@@ -244,7 +235,7 @@ def test_a_patch_with_null_clears_or_refuses_each_field_of_every_record(
         path: {
             field: (TABLE[path].get(field), answers.get(field))
             for field in {*answers, *TABLE[path]}
-            if field not in answers or not agrees(field, TABLE[path].get(field), answers[field])
+            if TABLE[path].get(field) != answers.get(field)
         }
         for path, answers in found.items()
     }

@@ -86,8 +86,12 @@ def test_an_item_has_the_flag_of_its_model_unless_it_says_otherwise(desk: Desk, 
     assert _flag(own) == (True, "own", own["hid"])
     back = desk.change(f"/items/{gear['ap1']['hid']}", do_not_renew=None)
     assert _flag(back) == (False, "catalog", ap["hid"])
-    # A catalog entry says true or false: null is false.
-    assert desk.change(f"/catalog-entries/{ap['hid']}", do_not_renew=None)["do_not_renew"] is False
+    # A catalog entry says true or false. Null is neither, and is refused as blank, as in every
+    # PATCH (P-373 (7)).
+    model = desk.get(f"/catalog-entries/{ap['hid']}")
+    blank = {"row_version": model["row_version"], "do_not_renew": None}
+    assert "do_not_renew" in errors(desk.patch(f"/catalog-entries/{ap['hid']}", blank, 422))
+    assert desk.change(f"/catalog-entries/{ap['hid']}", do_not_renew=False)["do_not_renew"] is False
     refused = desk.patch(
         f"/items/{back['hid']}", {"row_version": back["row_version"], "do_not_renew": "maybe"}, 422
     )

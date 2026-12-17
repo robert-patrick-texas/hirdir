@@ -1401,7 +1401,13 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
         maxLength: 40,
         hint: "In any common notation",
       },
-      { name: "quantity", label: "Quantity", kind: "integer", hint: "Seats or licences" },
+      {
+        name: "quantity",
+        label: "Quantity",
+        kind: "integer",
+        required: true,
+        hint: "Seats or licences",
+      },
       // 0.9.8: what it runs on, where its model is of a kind that does (P-250).
       ...(item.is_major ? hostSpecs(hosting) : []),
       {
