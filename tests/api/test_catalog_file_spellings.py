@@ -876,17 +876,18 @@ def test_each_mode_finds_a_model_by_its_spellings_as_they_stand(
         apart,
         mode=mode,
     )
-    exists = refused("", "this record exists already, and the mode is create")
+    # The model that the row finds is named (P-377 (3)).
+    exists = ", and the mode is create"
     unmatched = ("unmatched", {}, [])
     assert (
         answers
         == {
             "create": [
-                exists,
+                refused("", f"SW-1-A is an alias of {NETWORKS} SW-1{exists}"),
                 has_alias("SW-1-A", "SW-1"),
                 made("SW-4", "SW-4-A"),
                 twice(at[2]),
-                exists,
+                refused("", f"this vendor already has the PID SW-2{exists}"),
                 made("SW-5", "SW-4-B"),
                 made("SW-1-B"),
             ],

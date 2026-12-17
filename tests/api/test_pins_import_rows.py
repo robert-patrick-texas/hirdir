@@ -6,9 +6,9 @@ once if an answer moves. One table, `pins/import_rows.json`, holds every case: t
 of file; a plain file or one read from a system; the mode; what the row gives that
 finds a record; and the record, active, retired, deleted or none. Each case says the
 row's outcome at the preview, why it is rejected (the field, then the words; an empty
-field is the row as a whole; the words of a create row whose record exists are not
-pinned, since P-377 (3) makes them name the record), its notes, its outcome at the
-apply, and what the apply left of the record and of its registration with the system.
+field is the row as a whole; a create row whose record exists names that record, by
+P-377 (3)), its notes, its outcome at the apply, and what the apply left of the record
+and of its registration with the system.
 
 Each case has a record of its own, named for it: `hid-retired` is the record that the
 case of a row that gives an HID of a retired record names. A file holds one row for
@@ -66,9 +66,6 @@ FINDERS = {
 }
 OTHER_KIND = ("other_external_id", "hid_other_external_id")
 OTHER = {"items": "device_groups", "device_groups": "items"}
-# The reason a create row is refused where its record exists, whose words name the record
-# from P-377 (3): its field is pinned, and not its words.
-EXISTS = ": {exists: its words change by P-377 (3)}"
 # When a record was deleted, as the words of a row that names it say.
 WHEN = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d \S+")
 # The field a row changes, what it was and what the row gives.
@@ -325,9 +322,6 @@ def test_what_an_import_does_with_a_row_by_mode_source_finder_and_record(
         if (case["kind"], case["source"], case["mode"]) == (kind, source, mode)
     ]
     found = observe(client, inventory, admin, kind, source, mode)
-    for case in found:
-        if case["reasons"] and case["reasons"][0].startswith(": this record exists already"):
-            case["reasons"] = [EXISTS]
     assert [case["finds_by"] + "-" + case["record"] for case in found] == [
         case["finds_by"] + "-" + case["record"] for case in wanted
     ]

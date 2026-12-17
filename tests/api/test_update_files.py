@@ -669,7 +669,10 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
         more = anew if mode != "update" and field == "external_id" else ""
         reason = {"field": field, "message": said + more}
         if mode == "create" and field != "external_id":
-            reason = {"field": "", "message": "this record exists already, and the mode is create"}
+            # The record that the row finds is named (P-377 (3)).
+            named = value if field == "" else "site2-sw-01"
+            said_now = f"{named} is the {what} site2-sw-01 now, and the mode is create"
+            reason = {"field": "", "message": said_now}
         assert (one["outcome"], one["reasons"]) == ("rejected", [reason])
 
     assert make.get(path) == before

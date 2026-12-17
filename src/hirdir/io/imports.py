@@ -413,9 +413,10 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
                 {"": f"row {run.seen[record.hid]} of the file names the same record"},
             )
         if run.mode == "create" and not claimed:
+            # The record its key finds is named, as a stale row names it (P-377).
             raise Conflict(
                 "the record exists already",
-                {"": "this record exists already, and the mode is create"},
+                {"": f"{which.found_now(run, values, record)}, and the mode is create"},
             )
         if isinstance(which, Reported) and (run.only_there or run.system_hid is not None):
             # A file that changes only what is there changes no retired item or group,
