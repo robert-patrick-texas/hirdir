@@ -316,7 +316,7 @@ every_pass() {
     log=$(mktemp)
     logs=$(mktemp -d)
     # shellcheck disable=SC2064  # The names are fixed now, on purpose.
-    trap "rm -rf '$log' '$logs'" EXIT
+    trap "rm -rf '${log:?}' '${logs:?}'" EXIT
     if [ -n "$previous" ]; then
         options=(--upgrade --failed-upgrade --fresh)
         echo "package-test: hirdir $previous_version, with its schema at revision $previous_head, to $version, at $head: the upgrade runs $crossing"
@@ -433,7 +433,7 @@ cleanup() {
     docker rm --force "$container-clean" >/dev/null 2>&1 || true
     docker rm --force "$browser" >/dev/null 2>&1 || true
     docker image rm --force "$image" >/dev/null 2>&1 || true
-    rm -rf "$work"
+    rm -rf "${work:?}"
 }
 trap cleanup EXIT
 
@@ -6268,7 +6268,7 @@ reference_files() {
     upload "$work/over-the-reference-limit.pdf" too-large.pdf other "Too large" "$room"
     expect "S53 a body of 100 MB and one byte is refused by nginx: a 413 with the page of nginx, which is not a problem document and has no request ID of hirdir" \
         "$status $(header content-type) request-id:$(header x-request-id)" "413 text/html request-id:"
-    rm -f "$work/over-the-reference-limit.pdf"
+    rm -f "${work:?}/over-the-reference-limit.pdf"
 
     # The backup holds the files beside it, once each, linked to the store.
     backup=$(inside hirdir admin backup 2>"$work/backup.log" || true)
@@ -6286,7 +6286,7 @@ reference_files() {
 
     # Another host: the package installed, the backup copied there, and then the files
     # beside it, as docs/install.md says to.
-    rm -rf "$work/copied" && mkdir -p "$work/copied"
+    rm -rf "${work:?}/copied" && mkdir -p "$work/copied"
     docker cp --quiet "$container:$backup" "$work/copied/" || true
     docker cp --quiet "$container:/var/lib/hirdir/backups/files" "$work/copied/files" || true
     if clean_install; then

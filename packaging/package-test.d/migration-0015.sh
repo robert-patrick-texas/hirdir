@@ -46,7 +46,7 @@ migrated_0015() {
     inside runuser -u hirdir -- bash -c '
 set -e
 scratch=$(mktemp -d)
-trap "rm -rf \"$scratch\"" EXIT
+trap "rm -rf \"${scratch:?}\"" EXIT
 cp "$1" "$scratch/hirdir.db"
 printf "[server]\nstate_dir = \"%s\"\n" "$scratch" >"$scratch/config.toml"
 if ! HIRDIR_CONFIG="$scratch/config.toml" /opt/hirdir/venv/bin/hirdir admin migrate >"$scratch/migrate.log" 2>&1; then

@@ -37,7 +37,7 @@ fi
 out=$out_dir/hirdir_${version}_amd64.deb
 
 tree=$(mktemp -d)
-trap 'rm -rf "$tree"' EXIT
+trap 'rm -rf "${tree:?}"' EXIT
 dpkg-deb --raw-extract "$package" "$tree/root"
 sed -i "s/^Version: .*/Version: $version/" "$tree/root/DEBIAN/control"
 init=$(cd "$tree/root" && find opt -path '*/site-packages/hirdir/__init__.py')

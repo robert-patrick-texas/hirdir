@@ -62,11 +62,11 @@ install_python() {
     # Tk and IDLE need a display. Headers, the config directory, the *-config scripts
     # and libpython serve building and embedding only. The interpreter's own pip goes
     # too, so that packages enter through the locked virtual environment alone.
-    rm -rf "$stdlib"/{idlelib,tkinter,turtledemo,turtle.py,ensurepip} \
-        "$stdlib"/lib-dynload/_tkinter.* "$lib"/{tcl,tk,itcl,thread}* "$lib"/lib{tcl,tk}* \
-        "$lib/pkgconfig" "$lib"/libpython3* "$stdlib"/config-"$PYMINOR"-* \
-        "$OPT/python/include" "$OPT/python/share" "$stdlib"/site-packages/pip* \
-        "$OPT/python/bin"/{idle,pip,pydoc}* "$OPT/python/bin"/python*-config "$OPT/python/BUILD"
+    rm -rf "${stdlib:?}"/{idlelib,tkinter,turtledemo,turtle.py,ensurepip} \
+        "${stdlib:?}"/lib-dynload/_tkinter.* "${lib:?}"/{tcl,tk,itcl,thread}* "${lib:?}"/lib{tcl,tk}* \
+        "${lib:?}/pkgconfig" "${lib:?}"/libpython3* "${stdlib:?}"/config-"${PYMINOR:?}"-* \
+        "${OPT:?}/python/include" "${OPT:?}/python/share" "${stdlib:?}"/site-packages/pip* \
+        "${OPT:?}/python/bin"/{idle,pip,pydoc}* "${OPT:?}/python/bin"/python*-config "${OPT:?}/python/BUILD"
     [ "$("$PY" -c 'import platform; print(platform.python_version())')" = "$PYVER" ] ||
         die "the interpreter in $OPT/python is not $PYVER"
 }
@@ -99,9 +99,9 @@ install_venv() {
         die "the examples inside the packaged hirdir differ from examples/"
     # What only uv or a development checkout uses: the lock, the ignore file, the
     # activation scripts, and uv's own record of each install.
-    rm -f "$OPT/venv/.lock" "$OPT/venv/.gitignore" "$OPT/venv/CACHEDIR.TAG" \
-        "$OPT"/venv/bin/activate* "$OPT/venv/bin/deactivate.bat" "$OPT/venv/bin/pydoc.bat"
-    find "$site" -name uv_cache.json -delete
+    rm -f "${OPT:?}/venv/.lock" "${OPT:?}/venv/.gitignore" "${OPT:?}/venv/CACHEDIR.TAG" \
+        "${OPT:?}"/venv/bin/activate* "${OPT:?}/venv/bin/deactivate.bat" "${OPT:?}/venv/bin/pydoc.bat"
+    find "${site:?}" -name uv_cache.json -delete
     find "$site" -name RECORD -exec sed -i '/\/uv_cache\.json,/d' {} +
     # Nothing but hirdir and what the lock names for running it. A package of the
     # development or the documentation group here would be shipped to every host.
@@ -177,9 +177,9 @@ PY
 
 stage_files() {
     log "staging the package tree"
-    rm -rf "$STAGE"
+    rm -rf "${STAGE:?}"
     mkdir -p "$STAGE/DEBIAN" "$STAGE/opt" "$STAGE/usr/bin"
-    find "$OPT" -depth -type d -name __pycache__ -exec rm -rf {} +
+    find "${OPT:?}" -depth -type d -name __pycache__ -exec rm -rf {} +
     cp -a "$OPT" "$STAGE/opt/hirdir"
     ln -s /opt/hirdir/venv/bin/hirdir "$STAGE/usr/bin/hirdir"
     install -Dm755 packaging/hirdir_setup.py "$STAGE/usr/sbin/hirdir-setup"

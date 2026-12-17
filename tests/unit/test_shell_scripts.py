@@ -1,0 +1,59 @@
+"""What every shell script that git tracks, and the Makefile, hold to."""
+
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# The first line of a shell script: a #! that runs sh or bash, or, in a file that another
+# script reads with source, the shell that shellcheck is told it is written for.
+SHELL = re.compile(rb"#!\S*(/|env +)(ba)?sh\b|# shellcheck shell=")
+# A remove, up to the end of its command, but not one of docker's.
+REMOVE = re.compile(
+    r"(?<!docker )(?<!image )(?<![\w./-])(?:rm|rmdir|unlink)\s[^;&|)>]*|\bfind\s[^;&|>]*-delete"
+)
+# A variable, or the output of a command, that is not guarded as ${name:?}.
+UNGUARDED = re.compile(r"\$(?!\{\w+:\?\})[{(\w]")
+
+
+def shell_scripts() -> list[Path]:
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"],  # noqa: S607 - git from the PATH, as make check runs it
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.split(b"\0")
+    found = []
+    for name in filter(None, listed):
+        path = ROOT / name.decode()
+        if path.is_file():
+            with path.open("rb") as text:
+                if SHELL.match(text.readline()):
+                    found.append(path)
+    return found
+
+
+def test_every_shell_script_is_found() -> None:
+    names = {path.relative_to(ROOT).as_posix() for path in shell_scripts()}
+    assert {
+        "packaging/package-test.sh",
+        "packaging/package-test.d/migration-0015.sh",
+        "packaging/debian/postrm",
+        "scripts/browser.sh",
+    } <= names
+    assert "packaging/hirdir-setup" not in names
+
+
+def test_a_remove_guards_each_part_of_its_path_that_a_variable_holds() -> None:
+    """A blank variable must stop the remove, never remove another path: ${name:?} (P-371)."""
+    unguarded = []
+    for path in [*shell_scripts(), ROOT / "Makefile"]:
+        lines = path.read_text(encoding="utf-8").replace("\\\n", " ").splitlines()
+        for line in lines:
+            if line.lstrip().startswith("#"):
+                continue
+            for remove in REMOVE.finditer(line):
+                if UNGUARDED.search(remove.group(0)):
+                    unguarded.append(f"{path.relative_to(ROOT)}: {line.strip()}")
+    assert unguarded == []
