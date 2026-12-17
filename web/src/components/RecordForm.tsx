@@ -31,6 +31,7 @@ import {
   savedRecord,
   sentNames,
   touched,
+  withNote,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { FormFields } from "./FormFields";
@@ -171,12 +172,12 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // Said while the field still holds something other than what the record has.
   const replaces = touched(specs, base.taken, values).filter((name) => meanwhile.includes(name));
   const said: Record<string, string> = { ...hints };
-  const told: string[] = [];
+  const told: Array<[string, string]> = [];
   for (const spec of specs) {
     if (!replaces.includes(spec.name)) continue;
     const note = meanwhileNote(spec, base.taken[spec.name]);
-    said[spec.name] = [note, hints?.[spec.name] ?? spec.hint].filter(Boolean).join(" ");
-    told.push(`${spec.label}: ${note}`);
+    said[spec.name] = withNote(note, hints?.[spec.name] ?? spec.hint);
+    told.push([spec.label, note]);
   }
 
   // 0.9.23: what the form held when Save was pressed, until that is sent, and what had the
@@ -254,10 +255,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         }}
         {...(labels ? { labels } : {})}
       />
-      {/* 0.9.25: on the page while the form is, so that a change of its words is heard (P-375). */}
-      <p role="status" className="visually-hidden" data-testid="changed-meanwhile">
-        {told.join(" ")}
-      </p>
+      <ChangedMeanwhile told={told} />
       <FormFields
         specs={specs}
         values={values}
@@ -278,6 +276,23 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         {saving !== null && <UnderWay words="Saving…" inline />}
       </p>
     </form>
+  );
+}
+
+/**
+ * What a screen reader hears of the values a form keeps over another's change, each as
+ * "Label: Changed meanwhile to …". 0.9.25: on the page while the form is, so that a change
+ * of its words is heard (P-375). 0.9.27: a form written by hand says it the same way, of the
+ * value it holds, beside the note beneath its field (P-384).
+ */
+export function ChangedMeanwhile({ told }: { told: ReadonlyArray<readonly [string, string]> }) {
+  return (
+    <p role="status" className="visually-hidden" data-testid="changed-meanwhile">
+      {told
+        .filter(([, note]) => note !== "")
+        .map(([label, note]) => `${label}: ${note}`)
+        .join(" ")}
+    </p>
   );
 }
 

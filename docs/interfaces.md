@@ -5544,6 +5544,17 @@ window before. A form of details counts a field as changed only where it would s
 another value: text with spaces around it, or a set in another order, is no change
 (P-374 (2)). No in a yes or no field is a value, and a new record sends it (P-373 (7)).
 
+0.9.27: a form written by hand follows the rule of a form of details (P-384). A value it
+holds of its record, kept over a value that someone else saved meanwhile, says so beneath
+its field: "Changed meanwhile to …; saving replaces it". It names the value as the field
+shows it, never by its HID. A screen reader hears the words in the field's description,
+and once as they come, after the field's label. They go once the field holds what the
+record has. This holds for an item's position in the item it is in, its purchase line and
+the status of what is seen of it; a place's move; and the master that is seen of a stack
+and what is seen of a stack or a cluster. What is seen and the master that is seen begin
+again after each change of their own, Seen now and Clear too: the value chosen then follows
+the record.
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a

@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { ApiError } from "../api/client";
+import { meanwhileSaid } from "./patch";
 import { titleOf, useSite } from "./product";
 
 /** Whatever was thrown, as an ApiError. */
@@ -371,17 +372,28 @@ export function useAction(version?: number, hid?: string): Action {
  * holds each of its fields (P-374 (1)). It starts as the record has it, and follows the
  * record each time the page reads it again, until the person changes it: what they chose
  * then stays. `undo` takes the record's value again.
+ *
+ * 0.9.27: where the record read again has another value than the one kept, the fourth part
+ * says so beneath the field, as a form of details does: "Changed meanwhile to …; saving
+ * replaces it", while the value kept is not the record's. `shown` is what the record has
+ * now, as the page shows it: a label, never an HID (P-384).
  */
-export function useHeld<T>(stored: T): [T, (value: T) => void, () => void] {
-  const [held, setHeld] = useState({ taken: stored, value: stored });
+export function useHeld<T>(stored: T, shown = ""): [T, (value: T) => void, () => void, string] {
+  const [held, setHeld] = useState({ taken: stored, value: stored, meanwhile: false });
   let now = held;
   if (!Object.is(held.taken, stored)) {
-    now = { taken: stored, value: Object.is(held.value, held.taken) ? stored : held.value };
+    const kept = !Object.is(held.value, held.taken);
+    const value = kept ? held.value : stored;
+    now = { taken: stored, value, meanwhile: kept && !Object.is(value, stored) };
     setHeld(now);
   }
   const hold = useCallback((value: T) => setHeld((was) => ({ ...was, value })), []);
-  const undo = useCallback(() => setHeld((was) => ({ ...was, value: was.taken })), []);
-  return [now.value, hold, undo];
+  const undo = useCallback(
+    () => setHeld((was) => ({ ...was, value: was.taken, meanwhile: false })),
+    [],
+  );
+  const replaces = now.meanwhile && !Object.is(now.value, now.taken);
+  return [now.value, hold, undo, replaces ? meanwhileSaid(shown) : ""];
 }
 
 /** Name the page in the browser's title bar, with the name the site gives the product. */

@@ -1220,12 +1220,14 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
 /** A part that draws nothing and holds useHeld of what the record has. */
 function Held({
   stored,
+  shown,
   seen,
 }: {
   stored: string;
+  shown?: string;
   seen: { now: ReturnType<typeof useHeld<string>> };
 }) {
-  const held = useHeld(stored);
+  const held = useHeld(stored, shown);
   useEffect(() => {
     seen.now = held;
   });
@@ -1248,6 +1250,44 @@ describe("a value a form written by hand holds of its record (useHeld)", () => {
     expect(seen.now[0]).toBe("LOC-000009");
     await act(async () => seen.now[2]());
     expect(seen.now[0]).toBe("LOC-000003");
+    await act(async () => root.unmount());
+  });
+
+  // 0.9.27: a value kept over another's change says so, as a form of details does (P-384).
+  it("says what the record has now where it took another value than the one kept, until the value is the record's", async () => {
+    const seen = { now: undefined as unknown as ReturnType<typeof useHeld<string>> };
+    const root = createRoot(stage.container as unknown as Element);
+    const record = (stored: string, shown: string) =>
+      act(async () => root.render(createElement(Held, { stored, shown, seen })));
+    await record("LOC-000001", "Room 1");
+    // Followed, not kept: nothing to say.
+    await record("LOC-000002", "Room 2");
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000009"));
+    expect(seen.now[3]).toBe("");
+    await record("LOC-000003", "Room 3");
+    expect(seen.now[0]).toBe("LOC-000009");
+    expect(seen.now[3]).toBe("Changed meanwhile to “Room 3”; saving replaces it.");
+    await record("", "");
+    expect(seen.now[3]).toBe("Emptied meanwhile by someone else; saving replaces that.");
+    // The value chosen as the record has it: nothing is replaced, and the note goes.
+    await act(async () => seen.now[1](""));
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000009"));
+    expect(seen.now[3]).toBe("Emptied meanwhile by someone else; saving replaces that.");
+    // The record takes the value kept, as after its save: the note goes for good.
+    await record("LOC-000009", "Room 9");
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000004"));
+    expect(seen.now[3]).toBe("");
+    // Undo takes the record's value, and the note goes with it.
+    await record("LOC-000005", "Room 5");
+    expect(seen.now[3]).toBe("Changed meanwhile to “Room 5”; saving replaces it.");
+    await act(async () => seen.now[2]());
+    expect(seen.now[0]).toBe("LOC-000005");
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000004"));
+    expect(seen.now[3]).toBe("");
     await act(async () => root.unmount());
   });
 });

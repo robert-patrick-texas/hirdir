@@ -831,6 +831,7 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
                   }),
                 );
                 if (result.ok) onChanged(done);
+                return result.ok;
               }}
             />
           </section>

@@ -612,12 +612,25 @@ function shown(spec: FieldSpec, value: FormValue | undefined): string {
   return label(value);
 }
 
-/** What is said under a kept field whose value someone else changed meanwhile. */
-export function meanwhileNote(spec: FieldSpec, value: FormValue | undefined): string {
-  const now = shown(spec, value);
+/**
+ * What is said under a kept value that someone else changed meanwhile, given what the
+ * record has now in the words the page shows it in. 0.9.27: a form written by hand says it
+ * too, of the value it holds (P-384).
+ */
+export function meanwhileSaid(now: string): string {
   return now === ""
     ? "Emptied meanwhile by someone else; saving replaces that."
     : `Changed meanwhile to “${now}”; saving replaces it.`;
+}
+
+/** What is said under a kept field whose value someone else changed meanwhile. */
+export function meanwhileNote(spec: FieldSpec, value: FormValue | undefined): string {
+  return meanwhileSaid(shown(spec, value));
+}
+
+/** What is said beneath a field: that note first, where there is one, then its hint. */
+export function withNote(note: string, hint: string | undefined): string {
+  return [note, hint].filter(Boolean).join(" ");
 }
 
 /**

@@ -25,7 +25,7 @@ import { MembersSeen } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
 import { Notice, Problem } from "../components/Problem";
-import { EditForm, useOpenedIntoView } from "../components/RecordForm";
+import { ChangedMeanwhile, EditForm, useOpenedIntoView } from "../components/RecordForm";
 import { RegisterGroups, tooManyGroups } from "../components/RegisterGroups";
 import { Registrations } from "../components/Registrations";
 import {
@@ -1355,6 +1355,7 @@ function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealt
                 }),
               );
               if (result.ok) onChanged(done);
+              return result.ok;
             }}
           />
         </section>
@@ -1728,14 +1729,30 @@ interface ObservedMasterProps {
  * It is set to any current member, stated again with the present moment, or cleared.
  */
 function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterProps) {
-  // 0.9.25: follows the group read again until it is changed here (P-374 (1)).
-  const [chosen, setChosen, undoChosen] = useHeld(group.observed_master_hid ?? "");
+  const seen = group.observed_master;
+  // Each current member, and before them the master that is seen where it is no member now.
+  const offered = [
+    ...(seen && !current.some((member) => member.item_hid === seen.hid)
+      ? [{ value: seen.hid, label: pickLabel(seen) }]
+      : []),
+    ...current.map((member) => ({
+      value: member.item_hid,
+      label: `${member.position === null ? "" : `${member.position}: `}${itemName(member.item)}`,
+    })),
+  ];
+  const stored = group.observed_master_hid ?? "";
+  // 0.9.25: follows the group read again until it is changed here (P-374 (1)). 0.9.27: kept
+  // over another's change, it says so (P-384).
+  const [chosen, setChosen, undoChosen, meanwhile] = useHeld(
+    stored,
+    offered.find((offer) => offer.value === stored)?.label ?? "",
+  );
   const action = useAction(group.row_version, group.hid);
   const known = ["observed_master_hid", "master_observed_at"];
   const refused = fieldErrors(action.error, known).shown;
-  const seen = group.observed_master;
   const picked = current.find((member) => member.item_hid === chosen);
 
+  /** Send a change: once it is taken, the member chosen follows the group again. */
   async function send(body: Omit<Schemas["DeviceGroupPatch"], "row_version">, done: string) {
     const result = await action.run(() =>
       api.request("patch", "/api/v1/device-groups/{hid}", {
@@ -1743,7 +1760,9 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
         body: { row_version: group.row_version, ...body },
       }),
     );
-    if (result.ok) onChanged(done);
+    if (!result.ok) return;
+    undoChosen();
+    onChanged(done);
   }
 
   function submit(event: FormEvent) {
@@ -1773,6 +1792,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
             onReload();
           }}
         />
+        <ChangedMeanwhile told={[["Member seen as master", meanwhile]]} />
         <div className="inline">
           <SelectField
             label="Member seen as master"
@@ -1781,15 +1801,12 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
             onChange={setChosen}
             disabled={action.busy}
             error={refused.observed_master_hid ?? refused.master_observed_at}
+            hint={meanwhile}
           >
             <option value="">Choose a member</option>
-            {seen && !current.some((member) => member.item_hid === seen.hid) && (
-              <option value={seen.hid}>{pickLabel(seen)}</option>
-            )}
-            {current.map((member) => (
-              <option key={member.hid} value={member.item_hid}>
-                {member.position === null ? "" : `${member.position}: `}
-                {itemName(member.item)}
+            {offered.map((offer) => (
+              <option key={offer.value} value={offer.value}>
+                {offer.label}
               </option>
             ))}
           </SelectField>
