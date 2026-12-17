@@ -4,7 +4,7 @@
 // change says what it did; a value the server refuses is shown under its field, with
 // the server's reason.
 
-import { type FormEvent, Fragment, type ReactNode, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import {
@@ -44,6 +44,7 @@ import {
 import { effectiveText } from "../lib/effective";
 import { itemName, today } from "../lib/format";
 import { type Loaded, useAction } from "../lib/hooks";
+import { keepKeyboardAt } from "../lib/keyboard";
 import { useVendorOptions, withCurrent } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { canonicalDecimal, type FieldSpec } from "../lib/patch";
@@ -336,8 +337,12 @@ export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
   const service = switchServiceText(circuit);
   const changesToday = circuit.at_other_side.in_service !== circuit.in_service;
   const switchLabel = `Count it at the ${sideLabel(other)}`;
+  const foot = useRef<HTMLDivElement>(null);
 
   async function switchSide() {
+    // 0.9.26: the button is disabled while the change is sent; pressed by the keyboard, it
+    // leaves the keyboard at the foot of the part, where it is after a refusal (P-380).
+    keepKeyboardAt(foot.current);
     const result = await action.run(() =>
       api.request("patch", "/api/v1/circuits/{hid}", {
         path: { hid: circuit.hid },
@@ -374,7 +379,7 @@ export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
         counts.
       </p>
       {mayEdit && (
-        <div className="actions" data-testid="switch-side">
+        <div className="actions" data-testid="switch-side" ref={foot} tabIndex={-1}>
           {changesToday ? (
             <ConfirmButton
               label={switchLabel}
