@@ -115,6 +115,13 @@ def typed_code(prompt: str, again: str | None = None) -> str:
     return sys.stdin.readline().removesuffix("\n").removesuffix("\r")
 
 
+def field_lines(message: str, fields: Iterable[tuple[str, str]]) -> list[str]:
+    """Return a line for each field of a refusal, `  field: why`, to print after its
+    message. A field's line in the very words of the message is left out: the message says
+    it already, as the web says it once (P-380)."""
+    return [f"  {field}: {why}" for field, why in fields if why != message]
+
+
 def fail(message: str, code: int, more: Iterable[str] = ()) -> typer.Exit:
     """Print message to stderr, and each line of `more` after it, and return the exit to
     raise."""
@@ -242,7 +249,7 @@ def _refusal(response: httpx2.Response) -> typer.Exit:
         reason = (problem.get("deleted") or {}).get("reason")
         if reason:
             detail += f": {reason}"
-        more += [f"  {entry['field']}: {entry['message']}" for entry in problem.get("errors", [])]
+        more += field_lines(detail, ((e["field"], e["message"]) for e in problem.get("errors", [])))
         # Whom to ask, as the server gives it to an account that holds no role (P-299).
         named = [value for value in (problem.get("help") or {}).values() if value]
         if named:
