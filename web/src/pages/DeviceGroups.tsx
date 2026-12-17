@@ -76,7 +76,7 @@ import {
   takesTheMark,
 } from "../lib/groups";
 import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } from "../lib/health";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
 import {
@@ -1698,7 +1698,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       )}
       {mayEdit && group.type === "stack" && (current.length > 0 || group.observed_master_hid) && (
         <ObservedMaster
-          key={`seen ${group.hid} ${group.row_version}`}
+          key={`seen ${group.hid}`}
           group={group}
           current={current}
           onChanged={changed}
@@ -1731,8 +1731,9 @@ interface ObservedMasterProps {
  * It is set to any current member, stated again with the present moment, or cleared.
  */
 function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterProps) {
-  const [chosen, setChosen] = useState(group.observed_master_hid ?? "");
-  const action = useAction();
+  // 0.9.25: follows the group read again until it is changed here (P-374 (1)).
+  const [chosen, setChosen, undoChosen] = useHeld(group.observed_master_hid ?? "");
+  const action = useAction(group.row_version, group.hid);
   const known = ["observed_master_hid", "master_observed_at"];
   const refused = fieldErrors(action.error, known).shown;
   const seen = group.observed_master;
@@ -1767,7 +1768,14 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
         shows.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={known} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={known}
+          onReload={() => {
+            undoChosen();
+            onReload();
+          }}
+        />
         <div className="inline">
           <SelectField
             label="Member seen as master"

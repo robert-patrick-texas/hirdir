@@ -326,7 +326,7 @@ interface ChangeProps {
  */
 export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
   const { circuit, mayEdit, onChanged, onReload } = props;
-  const action = useAction();
+  const action = useAction(circuit.row_version, circuit.hid);
   const named = circuit.cost_side;
   const counting = countingSide(circuit);
   const other = otherSide(named);

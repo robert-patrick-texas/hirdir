@@ -5435,6 +5435,24 @@ again. Once the form has read the record again, a stale refusal after a lost ans
 says that someone else changed the record. A required field left blank is refused at the
 field before anything is sent, "Must not be blank.", in a change as in a new record.
 
+0.9.25: the forms written by hand on a record's page take in the record read again, as a
+form of details does (P-374 (1)). They are, on an item's page, its condition, now a form
+of details with Undo changes, its standing, its move to another state, its place in
+another item, its purchase line and its retirement; a place's move; an operator's
+hand-over; the master that is seen of a stack; where a circuit's cost counts; and on a
+user's page its retirement, Answerable to and the forms of its contact. Each stays on the
+page while the record is read again, after its own save or another form's. What the
+person chose in it stays, and a field they did not change takes what the record now has.
+A stale refusal, or "The server could not be reached.", goes once the page has a newer
+record. Reload drops a value that the form holds of the record, as a form of details
+does. What is chosen to be done, a state to move to or a person to hand a label to, stays
+through Reload, as on a user's page since 0.9.24. A save refused as stale
+after a save of the same record whose answer was lost says so in every form of that
+record, not only in the form whose answer was lost (P-377 (5)). A form of details counts
+a field as changed only where it would send another value: text with spaces around it, or
+a set in another order, is no change (P-374 (2)). No in a yes or no field is a value, and
+a new record sends it (P-373 (7)).
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a

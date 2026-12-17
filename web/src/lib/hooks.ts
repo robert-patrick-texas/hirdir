@@ -365,6 +365,24 @@ export function useAction(version?: number, hid?: string): Action {
   return { busy, error, run, clear };
 }
 
+/**
+ * 0.9.25: a value that a form written by hand holds of its record, as a form of details
+ * holds each of its fields (P-374 (1)). It starts as the record has it, and follows the
+ * record each time the page reads it again, until the person changes it: what they chose
+ * then stays. `undo` takes the record's value again.
+ */
+export function useHeld<T>(stored: T): [T, (value: T) => void, () => void] {
+  const [held, setHeld] = useState({ taken: stored, value: stored });
+  let now = held;
+  if (!Object.is(held.taken, stored)) {
+    now = { taken: stored, value: Object.is(held.value, held.taken) ? stored : held.value };
+    setHeld(now);
+  }
+  const hold = useCallback((value: T) => setHeld((was) => ({ ...was, value })), []);
+  const undo = useCallback(() => setHeld((was) => ({ ...was, value: was.taken })), []);
+  return [now.value, hold, undo];
+}
+
 /** Name the page in the browser's title bar, with the name the site gives the product. */
 export function useTitle(title: string): void {
   const { productName } = useSite();

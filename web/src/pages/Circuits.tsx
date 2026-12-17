@@ -526,7 +526,7 @@ export function CircuitDetail() {
           <CircuitFacts circuit={record} choices={choices.data} />
           <CircuitSides circuit={record} />
           <WhereItCounts
-            key={`counts ${record.hid} ${record.row_version}`}
+            key={`counts ${record.hid}`}
             circuit={record}
             mayEdit={open}
             onChanged={changed}

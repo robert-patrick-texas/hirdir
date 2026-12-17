@@ -9,7 +9,7 @@ import { effectiveLabel, effectiveText, isInherited, sourceHint } from "../lib/e
 import { itemsPath } from "../lib/filter";
 import { itemName, plural } from "../lib/format";
 import { groupTypeLabel, membershipText } from "../lib/groups";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { takeKeyboard } from "../lib/keyboard";
 import { choiceLabel } from "../lib/options";
 import { pickLabel } from "../lib/pick";
@@ -59,8 +59,9 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
   const { parent } = item;
   const [moving, setMoving] = useState(false);
   const [chosen, setChosen] = useState<Item | null>(null);
-  const [position, setPosition] = useState(item.position ?? "");
-  const action = useAction();
+  // 0.9.25: follows the item read again until it is changed here (P-374 (1)).
+  const [position, setPosition, undoPosition] = useHeld(item.position ?? "");
+  const action = useAction(item.row_version, item.hid);
   const known = ["parent_item_hid", "position"];
   const refused = fieldErrors(action.error, known).shown;
   const name = itemName(item);
@@ -76,9 +77,18 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
       api.request("patch", "/api/v1/items/{hid}", { path: { hid: item.hid }, body }),
     );
     if (!result.ok) return;
+    // 0.9.25: the part stays as the item is read again, with the form put away (P-374 (1)).
+    setMoving(false);
+    setChosen(null);
     onChanged(
       chosen ? `${name} is now in ${itemName(chosen)}.` : `The position of ${name} was saved.`,
     );
+  }
+
+  /** Drop what was chosen and typed, as Cancel and Reload do. */
+  function drop() {
+    setChosen(null);
+    undoPosition();
   }
 
   async function takeOut() {
@@ -115,7 +125,14 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
           ? "A major item is counted, and carries support weight. Put in another item it becomes a minor item of it, and is not."
           : "A minor item is not counted on its own. Left blank, its owner, its location and its standing are those of the item it is in."}
       </p>
-      <Problem error={action.error} shown={moving ? known : []} onReload={onReload} />
+      <Problem
+        error={action.error}
+        shown={moving ? known : []}
+        onReload={() => {
+          drop();
+          onReload();
+        }}
+      />
       {mayEdit && !moving && (
         <p className="actions">
           <button type="button" onClick={() => setMoving(true)}>
@@ -179,8 +196,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
                 disabled={action.busy}
                 onClick={() => {
                   setMoving(false);
-                  setChosen(null);
-                  setPosition(item.position ?? "");
+                  drop();
                   action.clear();
                 }}
               >

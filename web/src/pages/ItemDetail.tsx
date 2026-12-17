@@ -42,7 +42,7 @@ import {
 } from "../lib/effective";
 import { formatMac, formatValue, itemName } from "../lib/format";
 import { CONDITION_LIST } from "../lib/health";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import {
   contextSerial,
   HOST_FIELD,
@@ -209,7 +209,7 @@ export function ItemDetail() {
             onChanged={changed}
           />
           <Doing
-            key={`doing ${record.hid} ${record.row_version}`}
+            key={`doing ${record.hid}`}
             item={record}
             choices={choices.data}
             mayEdit={mayEdit && record.record_status !== "retired"}
@@ -229,7 +229,7 @@ export function ItemDetail() {
             onChanged={changed}
           />
           <Place
-            key={`place ${record.hid} ${record.row_version}`}
+            key={`place ${record.hid}`}
             item={record}
             mayEdit={mayEdit && record.record_status !== "retired"}
             onChanged={changed}
@@ -285,7 +285,7 @@ export function ItemDetail() {
             onChanged={changed}
           />
           <ItemPurchaseLine
-            key={`purchase ${record.hid} ${record.row_version}`}
+            key={`purchase ${record.hid}`}
             item={record}
             mayEdit={mayEdit && record.record_status !== "retired"}
             onChanged={changed}
@@ -293,7 +293,7 @@ export function ItemDetail() {
           />
           <ValuesInForce item={record} />
           <Lifecycle
-            key={`standing ${record.hid} ${record.row_version}`}
+            key={`lifecycle ${record.hid}`}
             item={record}
             rules={rules.data ?? []}
             choices={choices.data}
@@ -324,7 +324,7 @@ export function ItemDetail() {
           />
           {mayEdit && (
             <RecordStatus
-              key={`status ${record.hid} ${record.row_version}`}
+              key={`status ${record.hid}`}
               item={record}
               onChanged={changed}
               onReload={item.reload}
@@ -750,23 +750,19 @@ interface DoingProps {
  * Lifecycle. The health is what the server makes of the three, with its reasons.
  */
 function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
-  const [condition, setCondition] = useState(item.condition ?? "");
-  const saving = useAction();
-  const seeing = useAction();
-  const conditions = choiceOptions(choices, CONDITION_LIST, item.condition);
-  const refused = fieldErrors(saving.error, ["condition"]).shown;
+  const seeing = useAction(item.row_version, item.hid);
   const intent = item.effective.expected_online.value;
-
-  async function saveCondition(event: FormEvent) {
-    event.preventDefault();
-    const result = await saving.run(() =>
-      api.request("patch", "/api/v1/items/{hid}", {
-        path: { hid: item.hid },
-        body: { row_version: item.row_version, condition: condition === "" ? null : condition },
-      }),
-    );
-    if (result.ok) onChanged("The condition of the item was saved.");
-  }
+  // 0.9.25: the condition is a form of details, as every record's (P-374 (1)).
+  const conditionSpecs: FieldSpec[] = [
+    {
+      name: "condition",
+      label: "Condition",
+      kind: "choice",
+      blank: "Nobody has said",
+      options: choiceOptions(choices, CONDITION_LIST, item.condition),
+      hint: "Untested is new and not yet tried, and so of unknown health",
+    },
+  ];
 
   return (
     <section aria-labelledby="doing">
@@ -802,36 +798,16 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
         <>
           <section aria-labelledby="set-condition" className="panel">
             <h3 id="set-condition">Record the condition</h3>
-            <form onSubmit={saveCondition} className="stack" noValidate>
-              <Problem error={saving.error} shown={["condition"]} onReload={onReload} />
-              <div className="inline">
-                <SelectField
-                  label="Condition"
-                  name="condition"
-                  value={condition}
-                  onChange={setCondition}
-                  disabled={saving.busy}
-                  error={refused.condition}
-                  hint="Untested is new and not yet tried, and so of unknown health"
-                >
-                  <option value="">Nobody has said</option>
-                  {conditions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectField>
-              </div>
-              <p className="actions">
-                <button
-                  type="submit"
-                  className="primary"
-                  disabled={saving.busy || condition === (item.condition ?? "")}
-                >
-                  Save condition
-                </button>
-              </p>
-            </form>
+            <EditForm<Item, Schemas["ItemPatch"]>
+              specs={conditionSpecs}
+              record={item}
+              save={(body) =>
+                api.request("patch", "/api/v1/items/{hid}", { path: { hid: item.hid }, body })
+              }
+              onSaved={() => onChanged("The condition of the item was saved.")}
+              onReload={onReload}
+              submitLabel="Save condition"
+            />
           </section>
           <section aria-labelledby="set-observed" className="panel">
             <h3 id="set-observed">Record what is seen</h3>
@@ -1052,9 +1028,10 @@ function WithinState({
   onChanged,
   onReload,
 }: Pick<LifecycleProps, "item" | "rules" | "onChanged" | "onReload">) {
-  const action = useAction();
-  const [disposition, setDisposition] = useState(item.disposition ?? "");
-  const [online, setOnline] = useState(intentValue(item.expected_online));
+  const action = useAction(item.row_version, item.hid);
+  // 0.9.25: each follows the item read again until it is changed here (P-374 (1)).
+  const [disposition, setDisposition, undoDisposition] = useHeld(item.disposition ?? "");
+  const [online, setOnline, undoOnline] = useHeld(intentValue(item.expected_online));
   const offered = standingChoices(rules, item.lifecycle_state, item.disposition);
   const dispositions = DISPOSITIONS.filter(
     (name) => offered.dispositions.includes(name) || name === item.disposition,
@@ -1083,9 +1060,22 @@ function WithinState({
     if (result.ok) onChanged("The item's standing was changed.");
   }
 
+  function undo() {
+    undoDisposition();
+    undoOnline();
+    action.clear();
+  }
+
   return (
     <form onSubmit={submit} className="stack" noValidate>
-      <Problem error={action.error} shown={known} onReload={onReload} />
+      <Problem
+        error={action.error}
+        shown={known}
+        onReload={() => {
+          undo();
+          onReload();
+        }}
+      />
       <div className="fields">
         <SelectField
           label="Disposition"
@@ -1125,15 +1115,7 @@ function WithinState({
         <button type="submit" className="primary" disabled={action.busy || !changed}>
           Save standing
         </button>
-        <button
-          type="button"
-          disabled={action.busy || !changed}
-          onClick={() => {
-            setDisposition(item.disposition ?? "");
-            setOnline(intentValue(item.expected_online));
-            action.clear();
-          }}
-        >
+        <button type="button" disabled={action.busy || !changed} onClick={undo}>
           Undo changes
         </button>
       </p>
@@ -1150,7 +1132,7 @@ function InheritAgain({
   onChanged,
   onReload,
 }: Pick<LifecycleProps, "item" | "onChanged" | "onReload">) {
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const above = item.parent ? itemName(item.parent) : "the item it is in";
 
   async function inherit() {
@@ -1190,7 +1172,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
   const [online, setOnline] = useState("");
   const form = useRef<HTMLFormElement>(null);
   useHeldInView(form);
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const targets = nextStates(rules, item.lifecycle_state, force);
   const target = targets.includes(to) ? to : "";
   const reasons = choiceOptions(choices, "state_reason");
@@ -1209,7 +1191,20 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
     const result = await action.run(() =>
       api.request("post", "/api/v1/items/{hid}/transition", { path: { hid: item.hid }, body }),
     );
-    if (result.ok) onChanged(`The item was moved to ${target}.`);
+    if (!result.ok) return;
+    // 0.9.25: the form stays as the item is read again, and begins again for the next move
+    // (P-374 (1)).
+    begin();
+    onChanged(`The item was moved to ${target}.`);
+  }
+
+  /** Nothing chosen, for the next move. What is chosen stays through Reload. */
+  function begin() {
+    setTo("");
+    setReason("");
+    setDisposition("");
+    setOnline("");
+    setForce(false);
   }
 
   return (
@@ -1600,7 +1595,7 @@ interface RecordStatusProps {
 
 /** Retire an item, or bring a retired one back. Nothing is ever deleted. */
 function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
-  const action = useAction();
+  const action = useAction(item.row_version, item.hid);
   const name = itemName(item);
   // 0.9.8: what runs on it is named before the question is answered, and goes with it (P-247).
   const hosted = useHostedQuestion("item", item.hid, item.hosted_count);

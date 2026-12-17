@@ -7,6 +7,10 @@
 //   again, the same save, made again, is done. What the form keeps of what was typed once
 //   the record is read again is not pinned: that changes.
 //
+//   0.9.25, round 2: two more scenarios at the end hold what changed. A form written by
+//   hand keeps what is chosen in it while another form reads the record again, and takes
+//   away a stale refusal, or "could not be reached", once the page has the newer record.
+//
 //   The forms: an item's condition, its move to another state, its standing in a state,
 //   its purchase line, its retirement and its return; the name and description of a group
 //   of users; a place's move; an operator's hand-over, here Leave open; the master that is
@@ -522,4 +526,101 @@ test("the side where a circuit's cost counts: refused as stale over another's ch
   expect((await saved).status()).toBe(200);
   await expect(counts).toHaveAttribute("data-side", "z");
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// 0.9.25 (P-374 (1)): a form written by hand takes in the record read again, as a form of
+// details does. What is chosen in it stays while another form's save reads the record again,
+// and a stale refusal, or "could not be reached", goes once it has the newer record.
+test("what is chosen to move an item stays while another form reads the item again, and a stale refusal goes then", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "keeps");
+  const moving = region(page, "Move to another state");
+  const condition = region(page, "Record the condition");
+  await settled();
+  await moving.getByLabel("Move to").selectOption("Assigned");
+  await moving.getByLabel("Reason").selectOption({ label: "Received" });
+  // The condition's save reads the item again: what is chosen to move it stays.
+  const saved = answer(page, "PATCH", item.path);
+  const reread = answer(page, "GET", item.path);
+  await condition.getByLabel("Condition").selectOption({ index: 1 });
+  await condition.getByRole("button", { name: "Save condition" }).click();
+  expect((await saved).status()).toBe(200);
+  expect((await reread).status()).toBe(200);
+  await expect(page.getByTestId("condition")).not.toHaveAttribute("data-condition", "");
+  await expect(moving.getByLabel("Move to")).toHaveValue("Assigned");
+  await expect(moving.getByLabel("Reason")).not.toHaveValue("");
+
+  // Somebody else changes the item: the move is refused as stale.
+  await settled();
+  await changeItem(request, headers, item.path);
+  const refused = answer(page, "POST", `${item.path}/transition`);
+  await moving.getByRole("button", { name: "Move", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(moving)).toHaveText(STALE);
+  // The condition is refused too. Its Reload reads the item again: the move's refusal goes,
+  // and what is chosen to move it stays.
+  const alsoRefused = answer(page, "PATCH", item.path);
+  await condition.getByLabel("Condition").selectOption({ index: 2 });
+  await condition.getByRole("button", { name: "Save condition" }).click();
+  expect((await alsoRefused).status()).toBe(409);
+  await reload(page, condition, item.path);
+  await expect(refusal(moving)).toHaveCount(0);
+  await expect(moving.getByLabel("Move to")).toHaveValue("Assigned");
+  const moved = answer(page, "POST", `${item.path}/transition`);
+  await moving.getByRole("button", { name: "Move", exact: true }).click();
+  expect((await moved).status()).toBe(200);
+  await expect(page.getByTestId("state")).toHaveText("Assigned");
+  await expectClean(page, seen, ["409 POST", "409 PATCH"]);
+});
+
+test("the region chosen to move a place stays while another form's save reads the place again, and 'could not be reached' goes then", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const from = `Region E ${suffix}`;
+  const to = `Region F ${suffix}`;
+  const name = `Site kept ${suffix}`;
+  const first = await make(request, headers, "/regions", { name: from });
+  const second = await make(request, headers, "/regions", { name: to });
+  const site = await make(request, headers, "/sites", { name, region_hid: first.hid });
+  const path = `/sites/${site.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./geography/site/${site.hid}`);
+  await expect(page.getByTestId("place-path")).toHaveText(`${from} > ${name}`);
+  const move = region(page, "Move");
+  const details = region(page, "Details").locator("form");
+  await settled();
+  // The move gets no answer: it is not sent, as when the server is out of reach.
+  let lost = false;
+  await page.route(`**/api/v1${path}`, async (route) => {
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    await route.abort("connectionreset");
+  });
+  await move.getByLabel("Region").selectOption({ label: to });
+  await move.getByRole("button", { name: "Move site" }).click();
+  await expect(refusal(move)).toContainText("The server could not be reached.");
+
+  // The notes are saved in Details, and the place is read again: the region chosen stays,
+  // and what the move said goes.
+  const saved = answer(page, "PATCH", path);
+  const reread = answer(page, "GET", path);
+  await details.getByLabel("Notes").fill(`Dock B ${suffix}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  expect((await reread).status()).toBe(200);
+  await expect(refusal(move)).toHaveCount(0);
+  await expect(move.getByLabel("Region")).toHaveValue(second.hid);
+  await move.getByRole("button", { name: "Move site" }).click();
+  await expect(page.getByTestId("place-path")).toHaveText(`${to} > ${name}`);
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen);
 });

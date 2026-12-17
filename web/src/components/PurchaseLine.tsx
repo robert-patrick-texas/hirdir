@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { PICK_LIMIT } from "../lib/pick";
 import { fieldErrors } from "../lib/problems";
 import { arrivedPath, lineModel, lineSearch, requestPath } from "../lib/purchases";
@@ -118,8 +118,9 @@ interface ItemPurchaseLineProps {
 /** The purchase line an item arrived on, and the form that names another, or none. */
 export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPurchaseLineProps) {
   const [editing, setEditing] = useState(false);
-  const [chosen, setChosen] = useState(item.purchase_line_hid ?? "");
-  const action = useAction();
+  // 0.9.25: follows the item read again until it is changed here (P-374 (1)).
+  const [chosen, setChosen, undoChosen] = useHeld(item.purchase_line_hid ?? "");
+  const action = useAction(item.row_version, item.hid);
   // The server refuses a line of another model on the model of the item.
   const known = ["purchase_line_hid", "catalog_entry_hid"];
   const refused = fieldErrors(action.error, known).shown;
@@ -135,6 +136,8 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
       }),
     );
     if (!result.ok) return;
+    // 0.9.25: the part stays as the item is read again, with the form put away (P-374 (1)).
+    setEditing(false);
     const now = result.value.purchase_line;
     onChanged(
       now
@@ -179,7 +182,14 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
             Receiving a line names it on each item it makes. Named here by hand, the item counts as
             received on that line, which must still have room for it and be of its model.
           </p>
-          <Problem error={action.error} shown={known} onReload={onReload} />
+          <Problem
+            error={action.error}
+            shown={known}
+            onReload={() => {
+              undoChosen();
+              onReload();
+            }}
+          />
           <div className="fields">
             <PurchaseLineField
               label="Purchase line"
@@ -207,7 +217,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
               disabled={action.busy}
               onClick={() => {
                 setEditing(false);
-                setChosen(item.purchase_line_hid ?? "");
+                undoChosen();
                 action.clear();
               }}
             >

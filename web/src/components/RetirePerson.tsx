@@ -195,6 +195,13 @@ function RetireAsk(props: RetireAskProps) {
   // the record and it is read again here. The page is not asked to read it: that
   // would take this confirmation away, with what was chosen (review 7).
   const [version, setVersion] = useState(rowVersion);
+  // 0.9.25: a newer version that the page reads meanwhile is taken in, which takes away a
+  // stale refusal, and what was chosen stays (P-374 (1)).
+  const [given, setGiven] = useState(rowVersion);
+  if (rowVersion !== given) {
+    setGiven(rowVersion);
+    if (rowVersion > version) setVersion(rowVersion);
+  }
   const [reread, setReread] = useState(false);
   const [rereadError, setRereadError] = useState<ApiError | null>(null);
   if (read.data && asked?.linked !== read.data) {
@@ -214,7 +221,7 @@ function RetireAsk(props: RetireAskProps) {
   // 0.9.17: the names of the people chosen to hand a label to, by the HID of their
   // contact, so that the button names each (P-314).
   const [names, setNames] = useState<Readonly<Record<string, string>>>({});
-  const action = useAction();
+  const action = useAction(version, on.hid);
 
   const linked = asked?.linked;
   const choices = asked?.choices;
@@ -675,7 +682,6 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
   // as retired since the page was read; then the account is read again (review 6).
   const [itsPerson, setItsPerson] = useState(user.answerable ?? null);
   const personGone = agent && itsPerson?.record_status === "retired";
-  const action = useAction();
   const linked = read.data;
   const offer = linked ? bringBackOffer(linked) : null;
   // A refusal has the list read again. Where it then offers something else than it did,
@@ -685,6 +691,14 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
   const [changed, setChanged] = useState<string | null>(null);
   // The version it is sent with: the page's, until it is read again here (review 7).
   const [version, setVersion] = useState(user.row_version);
+  // 0.9.25: a newer version that the page reads meanwhile is taken in, which takes away a
+  // stale refusal, and what was chosen stays (P-374 (1)).
+  const [given, setGiven] = useState(user.row_version);
+  if (user.row_version !== given) {
+    setGiven(user.row_version);
+    if (user.row_version > version) setVersion(user.row_version);
+  }
+  const action = useAction(version, user.hid);
   const [reread, setReread] = useState(false);
   const [rereadError, setRereadError] = useState<ApiError | null>(null);
   if (sentWith && linked && linked !== sentWith) {
