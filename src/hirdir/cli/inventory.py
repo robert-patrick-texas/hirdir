@@ -21,6 +21,7 @@ from hirdir import clock
 from hirdir.cli import client, people
 from hirdir.cli.client import Target
 from hirdir.domain import settings
+from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
 
@@ -279,7 +280,8 @@ def _is_hid(text: str) -> bool:
 
 
 def _shown_name(item: dict[str, Any]) -> str:
-    return item["name"] or item["hostname"] or item["serial_number"] or item["asset_tag"] or ""
+    """Return what an item is called, by the rule of `items.shown_name`."""
+    return next((item[name] for name in CALLED_BY if item[name]), "")
 
 
 def find_item(target: Target, text: str) -> dict[str, Any]:
@@ -688,17 +690,9 @@ def show_group(
     """Show one device group with its members, their roles and, for a stack, its serial number."""
     target = client.load_target(url, token)
     found = find_group(target, group)
-    members: list[dict[str, Any]] = []
-    while True:
-        page = client.call(
-            target,
-            "GET",
-            f"/device-groups/{found['hid']}/members",
-            params={"include_past": include_past, "limit": 1000, "offset": len(members)},
-        )
-        members += page["items"]
-        if not page["items"] or len(members) >= page["total"]:
-            break
+    members = client.pages(
+        target, f"/device-groups/{found['hid']}/members", {"include_past": include_past}
+    )["items"]
     its_systems = _systems_of(target, f"/device-groups/{found['hid']}")
     if format_ == "json":
         shown = {**found, "members": members, "systems": its_systems}
@@ -934,22 +928,8 @@ def duplicates(
     """List each address that is held more than once under one network, and by what."""
     _checked_format(format_)
     target = client.load_target(url, token)
-    found: list[dict[str, Any]] = []
-    while True:
-        page = client.call(
-            target,
-            "GET",
-            "/reports/duplicates",
-            params={
-                "include_archived": include_archived,
-                "include_drafts": include_drafts,
-                "limit": 1000,
-                "offset": len(found),
-            },
-        )
-        found += page["items"]
-        if not page["items"] or len(found) >= page["total"]:
-            break
+    shown = {"include_archived": include_archived, "include_drafts": include_drafts}
+    found = client.pages(target, "/reports/duplicates", shown)["items"]
     if format_ == "json":
         typer.echo(json.dumps(found, indent=2))
         return
@@ -1072,12 +1052,7 @@ def _finish(
         if not wait and not apply:
             if as_json:
                 typer.echo(json.dumps(preview, indent=2))
-            waits, applies = _next_steps(target, job["hid"])
-            client.say(
-                f"previewing: the server previews its {job['row_count']} rows; `{waits}` waits "
-                f"for it, and `{applies}` applies it once it is previewed",
-                err=True,
-            )
+            client.say(_previewing(target, job), err=True)
             return
         preview = _previewed(target, job, quiet=as_json)
         job = preview["job"]
@@ -1228,11 +1203,16 @@ def _apply_job(
 
 
 def _how_far(job: dict[str, Any]) -> str:
-    """Say how far the server has got with a job it is working on."""
+    """Say how far the server has got with a job it is working on, or how many jobs it
+    takes up before it, in words, while it waits (P-377)."""
+    ahead = job["ahead"]
+    behind = f"{ahead} job{'' if ahead == 1 else 's'} ahead"
     if job["status"] == PREVIEWING:
+        if ahead and not job["rows_previewed"]:
+            return f"previewing: waiting, {behind}"
         return f"previewing: {job['rows_previewed']} of {job['row_count']} rows"
     if job["status"] == "queued":
-        return "queued: waiting to be applied"
+        return "queued: waiting to be applied" + (f", {behind}" if ahead else "")
     return f"applying: {job['rows_done']} of {job['row_count']} rows"
 
 
@@ -1247,7 +1227,7 @@ def _wait(target: Target, job: dict[str, Any], *, quiet: bool = False) -> dict[s
     said = seen = None
     still_since, warned = time.monotonic(), False
     while job["status"] in BEING_WORKED:
-        now = (job["status"], job["rows_previewed"], job["rows_done"])
+        now = (job["status"], job["ahead"], job["rows_previewed"], job["rows_done"])
         if not quiet and now != said:
             client.say(_how_far(job), err=True)
             said = now
@@ -1301,6 +1281,16 @@ def _show_applied(rows: list[dict[str, Any]]) -> None:
             client.say(f"    {where}{reason['message']}")
 
 
+def _previewing(target: Target, job: dict[str, Any]) -> str:
+    """Say that the server previews a job in the background (P-325), and what a person
+    runs next: the command that waits for it, and the one that applies it."""
+    waits, applies = _next_steps(target, job["hid"])
+    return (
+        f"previewing: the server previews its {job['row_count']} rows; `{waits}` waits for "
+        f"it, and `{applies}` applies it once it is previewed"
+    )
+
+
 def _next_steps(target: Target, hid: str) -> tuple[str, str]:
     """Return the commands, as a person runs them next, that wait for a job and that
     apply it."""
@@ -1331,7 +1321,7 @@ def _ended(
     if job["status"] == "failed":
         raise client.fail(f"the preview failed: {job['failure']}", client.EXIT_SERVER)
     if job["status"] == PREVIEWING:
-        client.say(f"previewing: the server previews it; `{waits}` waits for its end", err=True)
+        client.say(_previewing(target, job), err=True)
         return
     if job["status"] in BEING_APPLIED:
         client.say(f"{job['status']}: the server applies it; `{waits}` waits for its end", err=True)
@@ -1356,20 +1346,14 @@ def _ended(
             _say_notes(target, job, printed)
             _say_list_of_marked(target, job)
         return
-    rows = []
-    for outcome in ("stale", "rejected"):
-        offset = 0
-        while True:
-            page = client.call(
-                target,
-                "GET",
-                f"/imports/{hid}/rows",
-                params={"applied_outcome": outcome, "limit": 1000, "offset": offset},
-            )
-            rows += [row for row in page["items"] if row["outcome"] != "rejected"]
-            offset += len(page["items"])
-            if not page["items"] or offset >= page["total"]:
-                break
+    rows = [
+        row
+        for outcome in ("stale", "rejected")
+        for row in client.pages(target, f"/imports/{hid}/rows", {"applied_outcome": outcome})[
+            "items"
+        ]
+        if row["outcome"] != "rejected"
+    ]
     if not as_json:
         _say_notes(target, job, printed)
         _show_applied(sorted(rows, key=lambda row: row["row"]))
@@ -1428,7 +1412,12 @@ def show_import(
     for name in (*shown, "stale", "failure"):
         if job[name] is not None:
             client.say(f"{name}: {job[name]}")
+    if job["ahead"]:
+        client.say(f"ahead: {job['ahead']}")
     client.say(f"preview: {_counts(job)}")
+    if job["status"] != PREVIEWING:
+        # The rows that found no record and have a note, as --wait prints them (P-377).
+        _say_notes(target, job)
 
 
 @imports_.command("apply")
@@ -1459,16 +1448,10 @@ def created(
     """List the records an import made, each with what it is now, and then the vendors
     and catalog entries it made because a row named them (P-234)."""
     target = client.load_target(url, token)
-    found: list[dict[str, Any]] = []
-    while True:
-        page = client.call(
-            target, "GET", f"/imports/{hid}/created", params={"limit": 1000, "offset": len(found)}
-        )
-        found += page["items"]
-        if not page["items"] or len(found) >= page["total"]:
-            break
+    page = client.pages(target, f"/imports/{hid}/created")
+    found = page["items"]
     if format_ == "json":
-        typer.echo(json.dumps({**page, "items": found, "limit": len(found), "offset": 0}, indent=2))
+        typer.echo(json.dumps({**page, "limit": len(found), "offset": 0}, indent=2))
         return
     if found:
         rows = [["row", "kind", "name", "state", "hid"]]
@@ -3088,27 +3071,19 @@ def cover(
     if named:
         hids = [find_item(target, text)["hid"] for text in named]
     else:
-        while True:
-            page = client.call(
-                target,
-                "GET",
-                "/items",
-                params={
-                    "filter": filter_,
-                    "fields": "hid",
-                    "limit": 1000,
-                    "offset": len(hids),
-                    "include_archived": include_archived,
-                    "include_drafts": include_drafts,
-                },
+        params = {
+            "filter": filter_,
+            "fields": "hid",
+            "include_archived": include_archived,
+            "include_drafts": include_drafts,
+        }
+        # How many match is asked first, so that too many are refused before they are read.
+        matching = client.call(target, "GET", "/items", params={**params, "limit": 1})["total"]
+        if matching > COVER_AT_ONCE:
+            raise client.fail(
+                f"more than {COVER_AT_ONCE} items match: narrow the filter", client.EXIT_INVALID
             )
-            hids += [item["hid"] for item in page["items"]]
-            if not page["items"] or len(hids) >= page["total"]:
-                break
-            if len(hids) > COVER_AT_ONCE:
-                raise client.fail(
-                    f"more than {COVER_AT_ONCE} items match: narrow the filter", client.EXIT_INVALID
-                )
+        hids = [item["hid"] for item in client.pages(target, "/items", params)["items"]]
     period = _period(
         from_ or found["effective"]["starts_on"]["value"],
         to or found["effective"]["ends_on"]["value"],
@@ -3389,15 +3364,9 @@ def _section_rows(found: dict[str, Any], extra: str) -> list[list[str]]:
 
 def _all_of_section(target: Target, path: str, params: dict[str, Any]) -> dict[str, Any]:
     """Return a report with every item of the section that is asked for."""
-    found = client.call(target, "GET", path, params={**params, "limit": 1000})
-    while found["section"] and len(found["items"]) < found["total"]:
-        more = client.call(
-            target, "GET", path, params={**params, "limit": 1000, "offset": len(found["items"])}
-        )
-        if not more["items"]:
-            break
-        found["items"] += more["items"]
-    return found
+    if params.get("section"):
+        return client.pages(target, path, params)
+    return client.call(target, "GET", path, params={**params, "limit": client.PAGE})
 
 
 @report.command("coverage")
@@ -3498,18 +3467,14 @@ def renewals_worklist(
         "within_days": within_days,
         "include_drafts": include_drafts,
     }
-    found = client.call(target, "GET", "/reports/renewals", params={**params, "limit": 1000})
     rows_of = "items" if section == "overlapping" else "contracts"
-    while section and len(found[rows_of]) < found["total"]:
-        more = client.call(
-            target,
-            "GET",
-            "/reports/renewals",
-            params={**params, "limit": 1000, "offset": len(found[rows_of])},
+    found = (
+        client.pages(target, "/reports/renewals", params, rows=rows_of)
+        if section
+        else client.call(
+            target, "GET", "/reports/renewals", params={**params, "limit": client.PAGE}
         )
-        if not more[rows_of]:
-            break
-        found[rows_of] += more[rows_of]
+    )
     if format_ == "json":
         typer.echo(json.dumps(found, indent=2))
         return
@@ -3682,18 +3647,7 @@ def replacements_report(
     """List the replacements: the item that left and the item that took its place."""
     _checked_format(format_)
     target = client.load_target(url, token)
-    params = {"filter": filter_, "sort": sort, "limit": 1000}
-    found = client.call(target, "GET", "/reports/replacements", params=params)
-    while len(found["items"]) < found["total"]:
-        more = client.call(
-            target,
-            "GET",
-            "/reports/replacements",
-            params={**params, "offset": len(found["items"])},
-        )
-        if not more["items"]:
-            break
-        found["items"] += more["items"]
+    found = client.pages(target, "/reports/replacements", {"filter": filter_, "sort": sort})
     if format_ == "json":
         typer.echo(json.dumps(found, indent=2))
         return
@@ -3973,14 +3927,7 @@ def capacity_records(
     """List the records of the capacity balance, a week to a row, the oldest first."""
     _checked_format(format_)
     target = client.load_target(url, token)
-    found: list[dict[str, Any]] = []
-    while True:
-        page = client.call(
-            target, "GET", "/capacity-records", params={"limit": 1000, "offset": len(found)}
-        )
-        found += page["items"]
-        if not page["items"] or len(found) >= page["total"]:
-            break
+    found = client.pages(target, "/capacity-records")["items"]
     if format_ == "json":
         typer.echo(json.dumps(found, indent=2))
         return
@@ -4278,17 +4225,7 @@ def find_circuit_group(target: Target, text: str) -> dict[str, Any]:
 
 
 def _group_members(target: Target, group_hid: str) -> list[dict[str, Any]]:
-    members: list[dict[str, Any]] = []
-    while True:
-        page = client.call(
-            target,
-            "GET",
-            f"/circuit-groups/{group_hid}/members",
-            params={"limit": 1000, "offset": len(members)},
-        )
-        members += page["items"]
-        if not page["items"] or len(members) >= page["total"]:
-            return members
+    return client.pages(target, f"/circuit-groups/{group_hid}/members")["items"]
 
 
 @circuit_groups.command("show")

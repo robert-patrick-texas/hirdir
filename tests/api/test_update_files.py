@@ -523,6 +523,36 @@ def test_where_two_records_have_the_identifier_the_note_names_both(
 
 
 @pytest.mark.parametrize("kind", list(KINDS))
+def test_a_row_whose_identifier_two_records_have_says_they_are_registered(
+    make: Maker, files: Files, kind: str
+) -> None:
+    """One sentence names one record or two (P-373 (4)): two of the other kind, and one of
+    each kind, are both refused on the identifier, in a file that makes records."""
+    system = _system(make)
+    other = "device_groups" if kind == "items" else "items"
+    of_other, mine = KINDS[other][2], KINDS[kind][2]
+    _known(make, system, other, "site2-a", "node-1")
+    _known(make, system, other, "site2-b", "node-1")
+    _known(make, system, kind, "site2-c", "node-2")
+    _known(make, system, other, "site2-d", "node-2")
+
+    preview = files.preview(kind, lines("external_id", "node-1", "node-2"), system=SYSTEM)
+
+    under = "registered with the system under this"
+    each = sorted([f"the {mine} site2-c", f"the {of_other} site2-d"], reverse=True)
+    assert [row["reasons"] for row in preview["rows"]] == [
+        [
+            {
+                "field": "external_id",
+                "message": f"the {of_other} site2-b and the {of_other} site2-a are {under}: "
+                f"what the system reports of it goes in a file of {KINDS[other][3]}",
+            }
+        ],
+        [{"field": "external_id", "message": f"{each[0]} and {each[1]} are {under}"}],
+    ]
+
+
+@pytest.mark.parametrize("kind", list(KINDS))
 def test_where_one_of_several_is_retired_the_note_says_to_bring_back_the_right_one(
     make: Maker, files: Files, admin: dict[str, str], kind: str
 ) -> None:
@@ -639,7 +669,10 @@ def test_a_row_that_names_a_retired_record_is_refused_whatever_it_names_it_by(
         more = anew if mode != "update" and field == "external_id" else ""
         reason = {"field": field, "message": said + more}
         if mode == "create" and field != "external_id":
-            reason = {"field": "", "message": "this record exists already, and the mode is create"}
+            # The record that the row finds is named (P-377 (3)).
+            named = value if field == "" else "site2-sw-01"
+            said_now = f"{named} is the {what} site2-sw-01 now, and the mode is create"
+            reason = {"field": "", "message": said_now}
         assert (one["outcome"], one["reasons"]) == ("rejected", [reason])
 
     assert make.get(path) == before

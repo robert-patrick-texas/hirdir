@@ -82,6 +82,7 @@ from hirdir.domain import (
     inheritance,
     interfaces,
     items,
+    labels,
     lifecycle,
     moves,
     not_renewed,
@@ -790,10 +791,11 @@ class Entity:
 
     def found_now(self, run: Run, values: Mapping[str, Any], record: Any) -> str:
         """Say what stands in the way of a row that was previewed to make its record, now
-        that its key finds `record`: that record, by its kind and what it is known by, its
-        key with no row, or else its HID (P-365)."""
+        that its key finds `record`: that record, by its kind and its label, or else its
+        key with no row, or its HID (P-365, P-373)."""
         kind = self.record_type.replace("_", " ")
-        known = self.key({}, record) or record.hid
+        named = labels.of_records(run.db, self.record_type, [record]).get(record.hid)
+        known = named or self.key({}, record) or record.hid
         return f"{self.key(values, record)} is the {kind} {known} now"
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
@@ -867,7 +869,11 @@ class Reported(Entity):
         raise NotImplementedError
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to a record. The first rule that applies decides.
+        return self.find_how(run, values)[0]
+
+    def find_how(self, run: Run, values: Mapping[str, Any]) -> tuple[Any | None, bool]:
+        """Match a row to a record, and say whether the system's identifier found it. The
+        first rule that applies decides.
 
         A row of a file read from an external system that gives `external_id` is first
         the record registered with that system under it, whatever it is called now
@@ -875,11 +881,12 @@ class Reported(Entity):
         the identifier (P-349). Otherwise the order is on the data model page under
         "Identity and matching". A record found so that the system knows under another
         identifier, and an identifier two records have, are errors on the row, never a
-        guess.
+        guess. Whether a retired record found so is refused is the mode's rule, which
+        `imports` reads.
         """
         given = values.get("external_id")
         if run.system_hid is None or not given:
-            return self._find(run, values)
+            return self._find(run, values), False
         registered = systems.registered_as(run.db, run.system_hid, self.holder, given)
         if len(registered) > 1:
             what = systems.HOLDERS[self.holder][1]
@@ -888,16 +895,12 @@ class Reported(Entity):
                 {"external_id": f"more than one {what} is registered with the system under this"},
             )
         if registered:
-            record = run.db.get_one(self.model, getattr(registered[0], self.holder))
-            # A retired record is not changed by what a tool reports (P-248). Where the
-            # mode makes records, the row may make a new one instead.
-            systems.refuse_retired(record, "external_id", anew=not run.only_there)
-            return record
+            return run.db.get_one(self.model, getattr(registered[0], self.holder)), True
         found = self._find(run, values)
         if found is not None:
             known = systems.find_registration(run.db, run.system_hid, self.holder, found.hid)
             systems.refuse_known_otherwise(known, self.holder, given)
-        return found
+        return found, False
 
     def known_now(self, run: Run, values: Mapping[str, Any]) -> str | None:
         """Return the note on a row whose HID names no record: which record the file's
@@ -2017,6 +2020,18 @@ class CatalogEntries(Entity):
         whatever name of the vendor each row uses (P-365), so that each is made by its own
         row, with the HID it gives (P-311), and none is made first for the reference."""
         vendors: dict[str, str] = {}
+        # A row that names its model by its HID, and not by its vendor and PID, stands for
+        # the vendor and the PID of that model, each read once for the file (P-377).
+        alone = {row.get("hid") for row in rows if not (row.get("vendor") and row.get("pid"))}
+        models = _by_hid(run.db, CatalogEntry, alone)
+
+        def own(row: Mapping[str, Any], name: str) -> Any:
+            """Return the vendor or the PID a row gives, or its model's where it gives none."""
+            entry = models.get(row.get("hid") or "")
+            given = row.get(name)
+            if given or entry is None:
+                return given
+            return entry.vendor_hid if name == "vendor" else entry.pid
 
         def model(vendor: Any, pid: Any) -> tuple[str, str] | None:
             if isinstance(vendor, str) and vendor.strip() and isinstance(pid, str) and pid.strip():
@@ -2031,13 +2046,13 @@ class CatalogEntries(Entity):
 
         at: dict[tuple[str, str], int] = {}
         for number, row in enumerate(rows, start=1):
-            known = model(row.get("vendor"), row.get("pid"))
+            known = model(own(row, "vendor"), own(row, "pid"))
             if known is not None:
                 at.setdefault(known, number)
         for number, row in enumerate(rows, start=1):
             # A successor is named by an alias too, and by a PID before any alias (P-337).
             for alias in row.get("pid_aliases") or ():
-                known = model(row.get("vendor"), alias)
+                known = model(own(row, "vendor"), alias)
                 if known is not None:
                     at.setdefault(known, number)
 
@@ -2047,7 +2062,7 @@ class CatalogEntries(Entity):
             count = 0
             while True:
                 row = rows[number - 1]
-                vendor = row.get("successor_vendor") or row.get("vendor")
+                vendor = row.get("successor_vendor") or own(row, "vendor")
                 following = at.get(model(vendor, row.get("successor_pid")) or ("", ""))
                 if following is None or following in seen:
                     return count
@@ -2637,7 +2652,10 @@ class Items(Reported):
         if record is None:
             # What a tool reports may give no more than what it knows the item by (P-334).
             return values.get("serial_number") or values.get("external_id") or ""
-        return record.name or record.hostname or record.serial_number or record.asset_tag or ""
+        # What the item is called, by the rule of `items.shown_name`, or else nothing.
+        return next(
+            (getattr(record, name) for name in items.CALLED_BY if getattr(record, name)), ""
+        )
 
     def _entry(
         self, run: Run, record: Any | None, values: Mapping[str, Any]

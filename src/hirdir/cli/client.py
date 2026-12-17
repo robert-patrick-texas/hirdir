@@ -290,6 +290,26 @@ def call(
     raise _refusal(response)
 
 
+# The rows a command asks for at a time where it reads every page of a route.
+PAGE = 1000
+
+
+def pages(
+    target: Target, path: str, params: dict[str, Any] | None = None, *, rows: str = "items"
+) -> dict[str, Any]:
+    """Return the answer of a route that answers a page at a time, with every row of it
+    under `rows`: the first page's answer, and the rows of each page after it, until
+    `total` are read or a page comes back empty."""
+    given = {**(params or {}), "limit": PAGE}
+    found = call(target, "GET", path, params=given)
+    while len(found[rows]) < found["total"]:
+        more = call(target, "GET", path, params={**given, "offset": len(found[rows])})
+        if not more[rows]:
+            break
+        found[rows] += more[rows]
+    return found
+
+
 @contextmanager
 def download(
     target: Target, path: str, body: Any = None, *, params: dict[str, Any] | None = None

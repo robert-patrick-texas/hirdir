@@ -7,8 +7,9 @@ another model has (`catalog.spelling_taken`), in which order a file of models is
 (`CatalogEntries.order`), and why a create row is left out as stale where a model now
 stands in its way.
 
-Not pinned: the rows that name a model by its HID alone in the order (P-377 (6)), and
-the field of a stale reason (P-377 (4)), which moves to the cell of its conflict.
+Since P-377 (6), the rows that name a model by its HID alone count in the order, by the
+vendor and the PID of their model. Not pinned: the field of a stale reason (P-377 (4)),
+which moves to the cell of its conflict.
 """
 
 from typing import Any
@@ -251,6 +252,25 @@ ORDER = {
         ],
         [1, 2],
     ),
+    # P-377 (6): a row that names its model by its HID alone, by that model's vendor and PID.
+    "a successor by an alias that a row by its model's HID alone gives": (
+        [
+            _model("Example Networks", "SW-20", successor_pid="SW-9-B"),
+            {"hid": "{nine}", "pid_aliases": ["SW-9-B"]},
+        ],
+        [2, 1],
+    ),
+    "a successor by the PID of a row by its model's HID alone": (
+        [
+            _model("Example Networks", "SW-20", successor_pid="SW-9"),
+            {"hid": "{nine}", "description": "the successor"},
+        ],
+        [2, 1],
+    ),
+    "a row by its model's HID alone that names a successor a later row makes": (
+        [{"hid": "{one}", "successor_pid": "SW-21"}, _model("Example Networks", "SW-21")],
+        [2, 1],
+    ),
 }
 
 
@@ -261,11 +281,10 @@ def test_a_file_of_models_works_a_successor_before_the_model_that_names_it(
     run = Run(db, audit.SYSTEM, None, "upsert")
     found = {}
     for case, (rows, _) in ORDER.items():
+        hids = {name: one["hid"] for name, one in vendors.items()}
         named = [
             {
-                name: value.replace("{networks}", vendors["networks"]["hid"])
-                if isinstance(value, str)
-                else value
+                name: value.format(**hids) if isinstance(value, str) else value
                 for name, value in row.items()
             }
             for row in rows

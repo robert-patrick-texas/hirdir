@@ -294,9 +294,14 @@ def the_one(db: Session, text: str, field: str) -> Item:
     return found[0]
 
 
+# What an item is called where one line must name it: the first it has of these (P-207).
+CALLED_BY = ("name", "hostname", "serial_number", "asset_tag")
+
+
 def shown_name(item: Item) -> str:
-    """Return what an item is called where one line must name it."""
-    return item.name or item.hostname or item.serial_number or item.asset_tag or item.hid
+    """Return what an item is called where one line must name it: the first it has of
+    `CALLED_BY`, or else its HID."""
+    return next((getattr(item, name) for name in CALLED_BY if getattr(item, name)), item.hid)
 
 
 def _known_by(item: Item, value: str | None) -> str:

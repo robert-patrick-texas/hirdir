@@ -26,8 +26,13 @@ from hirdir.db.models import ImportJob
 from tests.api.inventory import Maker
 
 runner = CliRunner()
-# The routes that a command reads every page of, and the rows of a page here.
-PAGED = re.compile(r"/imports/[^/]+/(rows|created)$|/reports/duplicates$")
+# The routes that a command reads every page of, by `client.pages`, and the rows of a page
+# here.
+PAGED = re.compile(
+    r"/imports/[^/]+/(rows|created)$|/reports/(duplicates|coverage|end-of-life|renewals"
+    r"|replacements)$|/(device-groups|circuit-groups)/[^/]+/members$|/capacity-records$"
+    r"|^/api/v1/items$|/reference-files$|/[^/]+/[^/]+/references$"
+)
 PAGE = 2
 # What a command that waits says of how far a job has got.
 HOW_FAR = re.compile(r"^(previewing|queued|applying): .*\n", re.MULTILINE)
@@ -80,8 +85,9 @@ def _job_of(make: Maker) -> str:
     return make.get("/imports")["items"][0]["hid"]
 
 
-# Pins today's answer for 0.9.25 (P-370).
-def test_the_message_of_a_preview_in_the_background_in_its_two_wordings(
+# Pins today's answer for 0.9.25 (P-370); one wording since P-373 (5), where a job that a
+# command waited for and found still previewed was told in shorter words.
+def test_the_message_of_a_preview_in_the_background_is_said_one_way(
     run: Hirdir, make: Maker, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     lines = ["hostname", *(f"site2-sw-{number:03d}" for number in range(1, 102))]
@@ -97,7 +103,8 @@ def test_the_message_of_a_preview_in_the_background_in_its_two_wordings(
     target = cli_client.load_target(None, None)
     cli_inventory._ended(target, {**found, "status": "previewing"}, as_json=False)
     assert _said(capsys.readouterr().err, {job: "job"}) == (
-        "previewing: the server previews it; `hirdir imports show {job} --wait` waits for its end\n"
+        "previewing: the server previews its 101 rows; `hirdir imports show {job} --wait` "
+        "waits for it, and `hirdir imports apply {job}` applies it once it is previewed\n"
     )
 
 
@@ -148,8 +155,8 @@ ENDED = {
     ),
     "failed": ("hirdir: the preview failed: an error nobody foresaw\n", 6),
     "previewing": (
-        "previewing: the server previews it; `hirdir imports show {job} --wait` waits for its "
-        "end\n",
+        "previewing: the server previews its 3 rows; `hirdir imports show {job} --wait` waits "
+        "for it, and `hirdir imports apply {job}` applies it once it is previewed\n",
         None,
     ),
     "queued": (

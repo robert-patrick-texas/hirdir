@@ -101,7 +101,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.addresses import comparable
-from hirdir.domain.items import MAX_DEPTH, mac_digits
+from hirdir.domain.items import CALLED_BY, MAX_DEPTH, mac_digits
 from hirdir.io import hosted
 from hirdir.io.filters import Field, refuse
 
@@ -1558,9 +1558,9 @@ _SEEN_MASTER: Any = aliased(Item, name="observed_master")
 
 
 def shown_name(item: Any) -> ColumnElement[Any]:
-    """Return the name an item is shown by where another record names it: its name,
-    or else its hostname, its serial number or its asset tag."""
-    return func.coalesce(item.name, item.hostname, item.serial_number, item.asset_tag)
+    """Return the name an item is shown by where another record names it, as
+    `items.shown_name` says: the first it has of `items.CALLED_BY`."""
+    return func.coalesce(*(getattr(item, name) for name in CALLED_BY))
 
 
 def _of_master(value: Any) -> ColumnElement[Any]:

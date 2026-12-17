@@ -192,16 +192,9 @@ def list_references(
     """List references: every one, or what a record has, its own first and then those of
     the records it stands under."""
     target = client.load_target(url, token)
-    found: list[dict[str, Any]] = []
     path = _records_path(target, of) if of else "/reference-files"
     params: dict[str, Any] = {} if of else {"kind": kind, "title": title}
-    while True:
-        page = client.call(
-            target, "GET", path, params={**params, "limit": 1000, "offset": len(found)}
-        )
-        found += page["items"]
-        if not page["items"] or len(found) >= page["total"]:
-            break
+    found = client.pages(target, path, params)["items"]
     if of and kind:
         found = [one for one in found if one["kind"] == kind]
     if format_ == "json":

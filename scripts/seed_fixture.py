@@ -1782,7 +1782,7 @@ def make_circuits(
     vendors, desks = _carriers(db)
     desks = {vendors[name]: hid for name, hid in desks.items()}
     routers = _routers(planned)
-    circuits = plan_circuits(dice, made, shape, vendors)
+    plans = plan_circuits(dice, made, shape, vendors)
     # The private network of each carrier of MPLS, a circuit group of the kind network,
     # which the Z side of each of its MPLS circuits reaches (P-319, P-320).
     networks = {
@@ -1798,15 +1798,15 @@ def make_circuits(
         ).hid
         for carrier in MPLS.carriers
     }
-    for one in circuits:
+    for one in plans:
         if one.kind is MPLS and one.far is None:
             one.fields["z_group_hid"] = networks[one.fields["carrier_hid"]]
     site_desks: dict[str, str] = {}
-    for number, one in enumerate(circuits, start=1):
+    for number, one in enumerate(plans, start=1):
         one.hid = circuit_records.create_circuit(db, SEED, dict(one.fields)).hid
         _connect(db, dice, number, one, routers, desks, site_desks)
-    gone = [one for one in circuits if one.retire]
-    for name, description, owner, members in _circuit_groups(made, circuits, shape):
+    gone = [one for one in plans if one.retire]
+    for name, description, owner, members in _circuit_groups(made, plans, shape):
         group = circuit_groups.create_group(
             db, SEED, {"name": name, "description": description, "owner_hid": owner}
         )

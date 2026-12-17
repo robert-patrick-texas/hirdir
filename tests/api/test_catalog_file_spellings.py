@@ -455,8 +455,8 @@ def test_the_pid_that_a_model_had_is_another_models_alias_and_its_spellings_stay
         files,
         make,
         [
-            # No row of the file gives SW-1 by its vendor and its PID, so these are worked
-            # where they stand: a row that did would be worked before them (P-365).
+            # The third row gives SW-1 to its model, which it names by its HID alone, and
+            # is worked before the first, which names SW-1 as its successor (P-377 (6)).
             row("SW-0", successor_vendor=NETWORKS_INC, successor_pid="SW-1"),
             of(one, pid="SW-9", pid_aliases="SW-1-A;SW-9-A"),
             of(two, pid_aliases="SW-1"),
@@ -468,7 +468,7 @@ def test_the_pid_that_a_model_had_is_another_models_alias_and_its_spellings_stay
         apart,
     )
     assert answers == [
-        follows("SW-0", "SW-1"),
+        follows("SW-0", "SW-2"),
         updated(pid=("SW-1", "SW-9"), pid_aliases=(["SW-1-A"], ["SW-1-A", "SW-9-A"])),
         respelled([], ["SW-1"]),
         has_pid("SW-9", "SW-9"),
@@ -500,8 +500,9 @@ def test_what_a_refused_row_gave_is_free_again(
                 successor_pid="SW-NEW",
                 est_value="-5",
             ),
-            # By its HID, which leaves the row before where it stands (P-365).
-            of(ten, pid_aliases="SW-3-A;SW-NEW;SW-3"),
+            # By its HID. It gives no SW-NEW: a row that did would be worked before the row
+            # that names it (P-377 (6)). The model that row made for the reference is gone.
+            of(ten, pid_aliases="SW-3-A;SW-3"),
             # A model that was there, renamed, respelled and refused, is as it was.
             of(there, pid="SW-8", pid_aliases="SW-8-A", tags="no-such-tag"),
             row("SW-5", "SW-9-A"),
@@ -520,7 +521,7 @@ def test_what_a_refused_row_gave_is_free_again(
         no_tag,
         made("SW-2", "SW-1-A", "SW-1"),
         refused("est_value", "a number that is not negative"),
-        respelled([], ["SW-3-A", "SW-NEW", "SW-3"]),
+        respelled([], ["SW-3-A", "SW-3"]),
         no_tag,
         has_alias("SW-9-A", "SW-9"),
         made("SW-6", "SW-8", "SW-8-A"),
@@ -537,7 +538,7 @@ def test_what_a_refused_row_gave_is_free_again(
     ]
     assert catalog(make) == {
         "Example Cables CAB-3": ["CAB-1-A", "CAB-2"],
-        "Example Networks SW-10": ["SW-3-A", "SW-NEW", "SW-3"],
+        "Example Networks SW-10": ["SW-3-A", "SW-3"],
         "Example Networks SW-2": ["SW-1-A", "SW-1"],
         "Example Networks SW-6": ["SW-8", "SW-8-A"],
         "Example Networks SW-9": ["SW-9-A"],
@@ -876,17 +877,18 @@ def test_each_mode_finds_a_model_by_its_spellings_as_they_stand(
         apart,
         mode=mode,
     )
-    exists = refused("", "this record exists already, and the mode is create")
+    # The model that the row finds is named (P-377 (3)).
+    exists = ", and the mode is create"
     unmatched = ("unmatched", {}, [])
     assert (
         answers
         == {
             "create": [
-                exists,
+                refused("", f"SW-1-A is an alias of {NETWORKS} SW-1{exists}"),
                 has_alias("SW-1-A", "SW-1"),
                 made("SW-4", "SW-4-A"),
                 twice(at[2]),
-                exists,
+                refused("", f"this vendor already has the PID SW-2{exists}"),
                 made("SW-5", "SW-4-B"),
                 made("SW-1-B"),
             ],
@@ -1286,6 +1288,33 @@ def test_each_batch_of_an_apply_reads_what_was_changed_since_the_one_before_it(
     assert batches == [BATCH, len(RESTING)]
     assert (job["status"], job["stale"]) == ("applied", 6)
     assert applied_as(make, job, IN_THE_SECOND) == AFTER_THE_CHANGE
+
+
+def test_a_create_row_left_out_as_stale_keeps_the_field_of_its_conflict(
+    files: Files, make: Maker, model: Callable
+) -> None:
+    """As a rejected row does, so that the page points at the cell (P-377 (4)). A row whose
+    own key finds a model now is about the row as a whole, as before."""
+    preview = files.preview("catalog_entries", table([row("SW-40", "SW-41"), row("SW-42")]))
+    assert preview["job"]["rejected"] == 0
+    model("SW-41")
+    model("SW-42")
+    job = files.apply(preview)
+    assert [(one["applied_outcome"], one["applied_reasons"]) for one in all_rows(make, job)] == [
+        (
+            "stale",
+            [
+                {
+                    "field": "pid_aliases",
+                    "message": "this vendor already has the PID SW-41: preview it again",
+                }
+            ],
+        ),
+        (
+            "stale",
+            [{"field": "", "message": "this vendor already has the PID SW-42: preview it again"}],
+        ),
+    ]
 
 
 @pytest.fixture

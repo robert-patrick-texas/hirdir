@@ -68,15 +68,15 @@ def get_vendor(db: Session, hid: str) -> Vendor:
 
 
 def find_vendor(db: Session, name: str) -> Vendor | None:
-    """Return the vendor known by name, as its own name or as one of its aliases."""
+    """Return the vendor known by name, as its own name or as one of its aliases. The
+    aliases are searched by the database, where every vendor was read for each name that
+    is no vendor's own (P-378)."""
     wanted = records.key(name)
     vendor = db.scalar(select(Vendor).where(Vendor.name_key == wanted))
     if vendor is not None:
         return vendor
-    for candidate in db.scalars(select(Vendor)):
-        if wanted in {records.key(alias) for alias in candidate.aliases}:
-            return candidate
-    return None
+    aliased = dialect.lists_text(Vendor.aliases, [wanted])
+    return db.scalar(select(Vendor).where(aliased).order_by(Vendor.hid).limit(1))
 
 
 def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) -> dict[str, Any]:
@@ -279,9 +279,13 @@ def models_where(
 # --- how a tool recognizes a model (P-337, P-351) ---
 
 
-def _label(db: Session, entry: CatalogEntry) -> str:
+def model_label(vendor: Vendor, entry: CatalogEntry) -> str:
     """Return how a model is named to people: its vendor and its PID."""
-    return f"{get_vendor(db, entry.vendor_hid).name} {entry.pid}"
+    return f"{vendor.name} {entry.pid}"
+
+
+def _label(db: Session, entry: CatalogEntry) -> str:
+    return model_label(get_vendor(db, entry.vendor_hid), entry)
 
 
 def _checked_aliases(given: Any, own_key: str) -> list[str]:

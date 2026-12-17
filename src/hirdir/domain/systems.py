@@ -29,7 +29,7 @@ from hirdir.db.models import (
     Registration,
     Vendor,
 )
-from hirdir.domain import audit, boxes, choices, health, records, settings
+from hirdir.domain import audit, boxes, choices, health, items, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     AnotherKind,
@@ -910,6 +910,20 @@ def remove_registration(db: Session, context: AuditContext, hid: str) -> None:
 FILE_OF = {"item_hid": "items", "group_hid": "device groups"}
 
 
+def other_file(field: str) -> str:
+    """Return the file that carries what a system reports of the other kind of record
+    than `field` names: device groups for `item_hid`, items for `group_hid`."""
+    return next(files for other, files in FILE_OF.items() if other != field)
+
+
+def registered(named: Sequence[str], where: str) -> str:
+    """Return the sentence that says which records are registered with a system under an
+    identifier, `where` saying with what and as what: `the item A is registered ...` of
+    one, and `the item A and the item B are registered ...` of two."""
+    verb = "is" if len(named) == 1 else "are"
+    return f"{' and '.join(named)} {verb} registered {where}"
+
+
 def registered_as(db: Session, system_hid: str, field: str, external_id: str) -> list[Registration]:
     """Return the registrations that an identifier of a system finds, of items or of
     groups as `field` names them: the live one, or two where a mistake gave two records
@@ -948,21 +962,18 @@ def registered_as(db: Session, system_hid: str, field: str, external_id: str) ->
     if not others:
         return live or [one for one in found[:1] if getattr(one, field)]
     holders = [_holder(db, one) for one in live]
-    named = " and ".join(sorted((said_of(one) for one in holders), reverse=True))
+    named = sorted((said_of(one) for one in holders), reverse=True)
+    said = registered(named, "with the system under this")
     if len(others) < len(live):
-        raise Invalid(
-            f"more than one record is registered as {given}",
-            {"external_id": f"{named} are both registered with the system under this"},
-        )
-    where = next(kind for other, kind in FILE_OF.items() if other != field)
+        raise Invalid(f"more than one record is registered as {given}", {"external_id": said})
     # A retired one is brought back first, since its own file refuses it (P-364).
     retired = any(one.record_status == "retired" for one in holders)
     first = "bring it back first. What" if retired else "what"
     raise AnotherKind(
-        f"{named} is registered as {given}",
+        registered(named, f"as {given}"),
         {
-            "external_id": f"{named} is registered with the system under this: {first} the "
-            f"system reports of it goes in a file of {where}"
+            "external_id": f"{said}: {first} the system reports of it goes in a file of "
+            f"{other_file(field)}"
         },
     )
 
@@ -1000,27 +1011,25 @@ def known_now(db: Session, system_hid: str, field: str, external_id: str, hid: s
     # A row that names a retired record is refused, whatever HID it gives.
     retired = any(one.record_status == "retired" for one in holders)
     model, _ = HOLDERS[field]
+    where = f"with {system} as {given}"
     if len(holders) == 1:
         [holder] = holders
         steps = ["bring it back"] if retired else []
         if holder.hid != hid:
             steps.append(f"give {system} its HID, {holder.hid}")
-        note = f"{said[0]} is registered with {system} as {given}"
+        note = registered(said, where)
         if steps:
             note += f": {', then '.join(steps)}"
         of_it = "it"
     else:
-        named = " and ".join(
-            f"{one} ({holder.hid})" for one, holder in zip(said, holders, strict=True)
-        )
+        named = [f"{one} ({holder.hid})" for one, holder in zip(said, holders, strict=True)]
         back = "bring it back if it is retired, " if retired else ""
-        note = f"{named} are registered with {system} as {given}: leave only the right one "
-        note += f"registered, {back}then give {system} its HID"
+        note = f"{registered(named, where)}: leave only the right one registered, {back}then "
+        note += f"give {system} its HID"
         of_it = "a device group" if model is Item else "an item"
     if all(isinstance(one, model) for one in holders):
         return note
-    where = next(files for other, files in FILE_OF.items() if other != field)
-    return f"{note}. What {system} reports of {of_it} goes in a file of {where}"
+    return f"{note}. What {system} reports of {of_it} goes in a file of {other_file(field)}"
 
 
 def _holder(db: Session, registration: Registration) -> Item | DeviceGroup:
@@ -1091,12 +1100,12 @@ def reported(
 
     A registration that is `removed` is left as it is, since a person removed it, and
     only a person registers the record again (P-349). What is returned then is the note
-    that says so, and None otherwise.
+    that says so, and None otherwise. A retired record is refused before it comes here,
+    by the rules of an import (P-377).
     """
     now = clock.now()
     given = external_id.strip()
     model, what = HOLDERS[field]
-    refuse_retired(db.get_one(model, holder_hid), "external_id")
     others = [
         one
         for one in registered_as(db, system_hid, field, given)
@@ -1151,9 +1160,7 @@ def confirm(db: Session, registration: Registration, at: Any) -> None:
 
 def holder_name(holder: Item | DeviceGroup) -> str:
     """Return what an item or a group that is registered is called."""
-    if isinstance(holder, DeviceGroup):
-        return holder.name
-    return holder.name or holder.hostname or holder.serial_number or holder.asset_tag or holder.hid
+    return holder.name if isinstance(holder, DeviceGroup) else items.shown_name(holder)
 
 
 def said_of(holder: Item | DeviceGroup, retired: bool = True) -> str:

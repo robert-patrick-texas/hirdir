@@ -65,8 +65,10 @@ class Mark:
 
 
 def shown_name(item: Item) -> str:
-    """Return what an item is called where one line must name it."""
-    return item.name or item.hostname or item.serial_number or item.asset_tag or item.hid
+    """Return what an item is called where one line must name it, by `items.shown_name`."""
+    from hirdir.domain import items
+
+    return items.shown_name(item)
 
 
 def kinds_of(db: Session, entry_hids: set[str | None]) -> dict[str, str]:

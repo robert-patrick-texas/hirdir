@@ -32,6 +32,15 @@ def test_vendor_names_and_aliases_are_unique_without_regard_to_case(make: Maker)
     assert errors(make.post("/vendors", {"name": "   "}, 422)) == {"name": "must not be blank"}
 
 
+def test_a_vendor_is_found_by_an_alias_in_any_alphabet_whatever_its_case(make: Maker) -> None:
+    """The aliases are searched by the database, which folds the case as Python does,
+    where every vendor was read for each name that was no vendor's own (P-378)."""
+    make.vendor("Example Netze", aliases=["Straße Netze", "Élan Optique"])
+    for name in ("STRASSE NETZE", "élan optique", "ÉLAN OPTIQUE"):
+        assert "Example Netze" in make.post("/vendors", {"name": name}, 409)["detail"]
+    assert make.post("/vendors", {"name": "Strasse"})["name"] == "Strasse"
+
+
 def test_vendor_changes_are_versioned_and_audited(make: Maker) -> None:
     vendor = make.vendor("Cisco")
     changed = make.patch(f"/vendors/{vendor['hid']}", {"row_version": 1, "notes": "renewal in May"})
