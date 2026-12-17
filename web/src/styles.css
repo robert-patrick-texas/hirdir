@@ -514,11 +514,15 @@ html {
 }
 
 /* 0.9.26: a dialog wraps its words, also where it is opened from the buttons of a row,
-   which keep to one line: they ran past its edge, as in Remove a country (P-381 (5)). */
+   which keep to one line: they ran past its edge, as in Remove a country (P-381 (5)). It
+   keeps a margin within a narrow window, and a word longer than its line, as an IPv6
+   address, breaks where it must: such a word made the dialog wider than the window, which
+   cut the end of the address and of the button. */
 dialog {
-  max-width: 30rem;
+  max-width: min(30rem, calc(100% - 2rem));
   padding: 1rem 1.25rem;
   white-space: normal;
+  overflow-wrap: anywhere;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
