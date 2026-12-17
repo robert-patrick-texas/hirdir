@@ -7,9 +7,10 @@
 //   again, the same save, made again, is done. What the form keeps of what was typed once
 //   the record is read again is not pinned: that changes.
 //
-//   0.9.25, round 2: two more scenarios at the end hold what changed. A form written by
+//   0.9.25, round 2: three more scenarios at the end hold what changed. A form written by
 //   hand keeps what is chosen in it while another form reads the record again, and takes
 //   away a stale refusal, or "could not be reached", once the page has the newer record.
+//   What is chosen and not changed follows the record read again after its own save.
 //
 //   The forms: an item's condition, its move to another state, its standing in a state,
 //   its purchase line, its retirement and its return; the name and description of a group
@@ -622,5 +623,35 @@ test("the region chosen to move a place stays while another form's save reads th
   await expect(page.getByTestId("place-path")).toHaveText(`${to} > ${name}`);
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen);
+});
+
+// 0.9.25 (P-374 (1)): the part of what is seen on an item's page is no longer made anew for
+// each version of the item, so the status chosen in it follows the item read again, as a
+// form of details does, until it is changed here.
+test("what is seen of an item, recorded and then cleared: the status chosen follows the item read again", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const item = await openNewItem(page, request, headers, "seen");
+  const part = region(page, "Record what is seen");
+  const status = part.getByLabel("Observed status");
+  await settled();
+  await status.selectOption("online");
+  const recorded = answer(page, "PATCH", item.path);
+  await part.getByRole("button", { name: "Record what is seen" }).click();
+  expect((await recorded).status()).toBe(200);
+  await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "online");
+  await expect(status).toHaveValue("online");
+
+  const cleared = answer(page, "PATCH", item.path);
+  await part.getByRole("button", { name: "Clear what is seen" }).click();
+  expect((await cleared).status()).toBe(200);
+  await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "");
+  await expect(status).toHaveValue("");
+  await expect(part.getByRole("button", { name: "Record what is seen" })).toBeDisabled();
   await expectClean(page, seen);
 });
