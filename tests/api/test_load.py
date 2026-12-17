@@ -19,6 +19,7 @@ from typing import Any
 
 import anyio
 import pytest
+from anyio import to_thread
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event
@@ -1545,6 +1546,21 @@ def test_a_request_whose_client_has_gone_gives_back_its_turn_and_runs_nothing(
     assert [wire.status for wire in wires] == [200, None, 200]
     assert turns.value == 1
     assert counted(meter, ticking) == (2, 0, 1, 0)
+
+
+def test_the_server_answers_in_as_many_threads_as_requests_have_turns(
+    config: Config, built: tuple[FastAPI, Config], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The threads that answer requests are set as the server starts, from the
+    connections the pool keeps, as the turns at the database are (P-368)."""
+    monkeypatch.setitem(POOL, "pool_size", 7)
+    app = application(config, built)
+    with TestClient(app) as client:
+        assert client.portal is not None, "the server has started"
+        threads = client.portal.call(
+            lambda: to_thread.current_default_thread_limiter().total_tokens
+        )
+    assert (threads, app.state.turns.value) == (7, 7)
 
 
 def test_the_health_word_of_a_monitor_needs_no_turn_and_no_thread(

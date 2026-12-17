@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import anyio
+from anyio import to_thread
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from sqlalchemy.exc import SQLAlchemyError
@@ -566,7 +567,7 @@ def bind(app: FastAPI, config: Config) -> None:
     # ceiling as the settings of this database have it (P-265).
     measures.start(app.state)
     # The turns of the requests of the API at the database, one for each connection
-    # that the pool keeps (P-368).
+    # that the pool keeps (P-368), as many as the threads that answer them.
     app.state.turns = anyio.Semaphore(POOL["pool_size"])
 
 
@@ -592,6 +593,8 @@ def _lifespan(scheduled: bool, work: bool) -> Callable[[FastAPI], Any]:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        # As many threads answer requests as have a turn at the database (P-368).
+        to_thread.current_default_thread_limiter().total_tokens = POOL["pool_size"]
         applying = background.running(app.state, ahead=scheduled) if work else None
         if applying is not None:
             await run_in_threadpool(applying.__enter__)
