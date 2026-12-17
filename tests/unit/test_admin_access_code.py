@@ -114,15 +114,28 @@ def test_a_line_of_a_real_pipe_that_ends_in_crlf_gives_the_code_without_its_end(
     assert typed_code("Access code") == "kim-lee-code-02"
 
 
-def test_a_pipe_that_gives_no_code_is_refused_and_nothing_is_made(
-    tmp_path: Path, monkeypatch
+@pytest.mark.parametrize("command", ["create-user", "reset-access-code"])
+def test_a_pipe_that_gives_no_code_is_refused_with_why_and_nothing_is_changed(
+    tmp_path: Path, monkeypatch, command: str
 ) -> None:
+    """The refusal says what is wrong at its field, as a client command does: an empty
+    line, or a space at either end, is no code (P-382)."""
     config = _installed(tmp_path, monkeypatch)
-    for given in ("", "\n", " kim-lee-code-01\n"):
-        refused = runner.invoke(app, MADE, input=given)
+    given = MADE
+    if command == "reset-access-code":
+        runner.invoke(app, MADE, input="twelve-chars\n")
+        given = ["admin", "reset-access-code", "--access-code", "ada"]
+    for typed in ("", "\n", " kim-lee-code-01\n"):
+        refused = runner.invoke(app, given, input=typed)
         assert refused.exit_code == 4, refused.output
-        assert "the access code is not acceptable" in refused.output
-    assert _usernames(config) == []
+        assert refused.stderr.splitlines() == [
+            "hirdir: the access code is not acceptable",
+            "  access_code: must not be empty or begin or end with a space",
+        ]
+    if command == "create-user":
+        assert _usernames(config) == []
+    else:
+        assert _accepts(config, "ada", "twelve-chars")
 
 
 @pytest.mark.parametrize("command", ["create-user", "reset-access-code"])

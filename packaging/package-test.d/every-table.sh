@@ -1562,7 +1562,7 @@ agents_and_kinds() {
     made="$made | $code $(matches '^hirdir: pkg-cli-agent-2 is an agent, and an agent is never Admin$' "$work/create-user.log")"
     code=0
     inside hirdir admin create-user pkg-cli-agent-2 --kind agent --for pkg-agent-reconcile --role viewer >"$work/create-user.log" 2>&1 || code=$?
-    made="$made | $code $(matches 'an agent is answerable to a person' "$work/create-user.log")"
+    made="$made | $code $(matches '^hirdir: pkg-agent-reconcile is an agent: an agent is answerable to a person$' "$work/create-user.log")"
     api GET '/users?q=pkg-cli-agent&retired=yes&limit=1000'
     made="$made | $(json '[[u["username"], u["kind"], u["answerable"]["username"], u["role"], u["contact"]] for u in d["items"]]')"
     expect "S61 hirdir admin create-user --kind agent --for pkg-kim --role viewer makes an agent answerable to Kim, with no access code; with no --for it is a mistake of usage, exit 2; with --role admin it is refused, exit 4, an agent is never Admin; answerable to an agent, it is refused, exit 4; and nothing else is made" \

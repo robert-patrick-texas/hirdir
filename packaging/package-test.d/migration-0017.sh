@@ -324,10 +324,10 @@ length_0017() {
     api POST /users '{"username": "upgrade-17-never", "access_code": "eleven-char"}'
     made="$made $status $(json '[e["field"] for e in d["errors"]]')"
     admin_code "$version" eleven-char reset-access-code upgrade-17-short >"$work/admin-code.log" 2>&1 || code=$?
-    made="$made $code $(matches 'at least 12 characters' "$work/admin-code.log")"
+    made="$made $code $(matches '^hirdir: the access code is too short: at least 12 characters$' "$work/admin-code.log")"
     code=0
     admin_code "$version" eleven-char create-user upgrade-17-never >"$work/admin-code.log" 2>&1 || code=$?
-    made="$made $code $(matches 'at least 12 characters' "$work/admin-code.log")"
+    made="$made $code $(matches '^hirdir: the access code is too short: at least 12 characters$' "$work/admin-code.log")"
     api GET '/users?q=upgrade-17-never&retired=yes'
     made="$made $(json_field total)"
     signed_0017 short

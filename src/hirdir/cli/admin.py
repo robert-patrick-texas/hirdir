@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from hirdir import clock
 from hirdir import config as config_module
 from hirdir.auth.roles import Role
-from hirdir.cli.client import say, typed_code
+from hirdir.cli.client import fail, field_lines, say, typed_code
 from hirdir.config import Config
 from hirdir.db import migrate as migrations
 from hirdir.db.engine import SQLITE_PRAGMAS, make_engine, make_sessions
@@ -62,6 +62,12 @@ admin = typer.Typer(
 def _fail(message: str, code: int = 1) -> typer.Exit:
     say(f"hirdir: {message}", err=True)
     return typer.Exit(code)
+
+
+def _refused(error: DomainError) -> typer.Exit:
+    """Say why a rule refused a change, and what is wrong at each field, as a client
+    command says a refusal, and return the exit for it (P-382)."""
+    return fail(str(error), 4, field_lines(str(error), getattr(error, "fields", {}).items()))
 
 
 def _become_owner_of(directory: Path) -> None:
@@ -319,7 +325,7 @@ def create_user(
             force = accounts.in_force(db, [user])[user.hid]
             db.commit()
         except DomainError as error:
-            raise _fail(str(error), 4) from error
+            raise _refused(error) from error
     # A person: `created ada with the admin role`; an agent: `created agent-reconcile, an
     # agent answerable to sam, with the inventory role`, the role left out with none.
     agent = f", an agent answerable to {responsible.username}" if responsible is not None else ""
@@ -370,7 +376,7 @@ def reset_access_code(
             code = accounts.set_access_code(db, audit.SYSTEM, user.hid, typed)
             db.commit()
         except DomainError as error:
-            raise _fail(str(error), 4) from error
+            raise _refused(error) from error
     say(f"every session of {user.username} has ended")
     if not access_code:
         say(f"access code: {code}")
@@ -993,8 +999,8 @@ def load_examples() -> None:
             examples.load(db, source, told)
     except DomainError as error:
         say(f"hirdir: {error}", err=True)
-        for name, why in getattr(error, "fields", {}).items():
-            say(f"  {name}: {why}", err=True)
+        for line in field_lines(str(error), getattr(error, "fields", {}).items()):
+            say(line, err=True)
         if loaded:
             say(
                 f"the {len(loaded)} files before it stay loaded; to clear them: hirdir admin reset",
