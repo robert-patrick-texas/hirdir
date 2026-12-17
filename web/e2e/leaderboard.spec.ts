@@ -30,8 +30,9 @@ import {
   type Response,
 } from "@playwright/test";
 import { answer, listed, queried } from "./answers";
+import { type Headers, session } from "./referenceSteps";
 import { noSidewaysScroll } from "./structure";
-import { type Account, expectClean, mark, signIn, test, watch } from "./support";
+import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -44,17 +45,6 @@ const BUDGET = 120_000;
 const suffix = mark("leaderboard");
 const name = (one: string) => `${one} ${suffix}`;
 const mine = `hostname:contains:${suffix}`;
-
-type Headers = { Authorization: string };
-
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 async function make(
   request: APIRequestContext,

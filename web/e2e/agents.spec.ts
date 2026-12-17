@@ -308,7 +308,7 @@ test("P-316: the Audit page narrows to the changes of agents, each written for i
     hostname,
   });
   // The agent changes the item, with its own token.
-  const asAgent = { Authorization: `Bearer ${token.secret}` };
+  const asAgent = { Authorization: `Bearer ${token.secret}`, Connection: "close" };
   const now = await read<{ row_version: number }>(request, headers, `/items/${item.hid}`);
   const changed = await request.patch(`./api/v1/items/${item.hid}`, {
     headers: asAgent,

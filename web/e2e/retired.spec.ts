@@ -30,7 +30,7 @@ import {
   type Page,
   type TestInfo,
 } from "@playwright/test";
-import { type Headers, make, session } from "./referenceSteps";
+import { type Headers, make, session, signsIn } from "./referenceSteps";
 import {
   chain,
   goAhead,
@@ -246,10 +246,7 @@ test("P-292, P-296: an account is retired, left out of the list until asked for,
     region(page, "Retire").getByRole("button", { name: "Retire account" }),
   ).toBeVisible();
   // The new code signs the account in.
-  const signedIn = await request.post("./api/v1/auth/sign-in", {
-    data: { username: renamed, access_code: code },
-  });
-  expect(signedIn.status()).toBe(200);
+  expect(await signsIn(request, renamed, code)).toBe(200);
   rows = await usersListed(page);
   await expect(row(renamed).getByTestId("user-state")).toHaveText("Active");
   await expectClean(page, seen, ["409 POST"]);
@@ -657,10 +654,7 @@ test("P-296: an Admin who retires their own account, from the page of their cont
   expect((await read<Status>(request, headers, `/users/${own.user.hid}`)).record_status).toBe(
     "retired",
   );
-  const again = await request.post("./api/v1/auth/sign-in", {
-    data: { username: own.user.username, access_code: own.accessCode },
-  });
-  expect(again.status()).toBe(401);
+  expect(await signsIn(request, own.user.username, own.accessCode)).toBe(401);
   await expectClean(page, seen);
 });
 

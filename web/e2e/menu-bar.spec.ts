@@ -22,6 +22,7 @@
 // reads only where the window is and what has focus, never what is in a list.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { session } from "./referenceSteps";
 import { main as menuBar } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -105,12 +106,7 @@ test("a page opened from a link far down another page begins at its top", async 
 
 /** A contact and an operator behind it, so that Contacts and Operators have a row each. */
 async function people(request: APIRequestContext, account: Account): Promise<void> {
-  const signedIn = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(signedIn.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await signedIn.json()) as { token: string };
-  const headers = { Authorization: `Bearer ${token}` };
+  const headers = await session(request, account);
   const id = mark("menu-bar");
   const contact = await request.post("./api/v1/contacts", {
     headers,

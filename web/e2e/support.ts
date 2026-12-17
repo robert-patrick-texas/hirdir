@@ -62,6 +62,11 @@
 //      minor-items.spec.ts, stack.spec.ts and wireless.spec.ts do with what they share
 //      in structure.ts, and the three geography files with what they share in
 //      geographySteps.ts.
+//   8. Send its own requests to the API with the headers that `session` of
+//      referenceSteps.ts gives, and see whether a code signs in with `signsIn` there:
+//      each request then closes its connection (P-309, P-382). A connection kept open
+//      between requests is closed by the server once it has been idle for 5 seconds, and
+//      a request sent on it as it closes was answered `read ECONNRESET`.
 
 // 0.7.0, the renewal alert (P-128): whether the banner shows depends on every contract
 // of the inventory, so renewal-alert.spec.ts reads what every other file changes, which
@@ -176,21 +181,25 @@ async function answered(response: APIResponse, status: number, what: string): Pr
   return response.json();
 }
 
-/** What is sent to the API as the Admin of the environment, who signs in for it. */
+/**
+ * What is sent to the API as the Admin of the environment, who signs in for it. Each
+ * request has a connection of its own, as the files' own requests have (P-382).
+ */
 async function asAdmin<T>(
   api: APIRequestContext,
-  send: (headers: { Authorization: string }) => Promise<T>,
+  send: (headers: { Authorization: string; Connection: "close" }) => Promise<T>,
 ): Promise<T> {
   expect(adminName, "set E2E_USERNAME to an Admin").not.toBe("");
   expect(adminCode, "set E2E_ACCESS_CODE to that Admin's access code").not.toBe("");
   const session = (await answered(
     await api.post("./api/v1/auth/sign-in", {
+      headers: { Connection: "close" },
       data: { username: adminName, access_code: adminCode },
     }),
     200,
     `${adminName}, the Admin of the environment, did not sign in`,
   )) as { token: string };
-  return send({ Authorization: `Bearer ${session.token}` });
+  return send({ Authorization: `Bearer ${session.token}`, Connection: "close" });
 }
 
 /** A new person, the contact a new account is made with (P-172). */

@@ -30,8 +30,9 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { type Headers, session } from "./referenceSteps";
 import { main as menuBar } from "./structure";
-import { type Account, expectClean, mark, signIn, test, watch } from "./support";
+import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -52,18 +53,6 @@ const HELP = {
 
 // The settings this file changes, which it puts back as it found them.
 const SETTINGS = ["product_name", ...Object.keys(HELP), "help_on_sign_in"] as const;
-
-type Headers = { Authorization: string };
-
-/** Sign in through the API as the account of the file, for what is done there. */
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 async function send<T = { hid: string }>(
   request: APIRequestContext,

@@ -14,6 +14,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { type Headers, session } from "./referenceSteps";
 import { whenApplied } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -24,17 +25,6 @@ const label = (name: string) => `${name} ${id}`;
 /** A host name of this file, which begins with its mark. */
 const host = (name: string) => `${id}-${name}`;
 const net = `2001:db8:5${id.slice(-3)}`;
-
-type Headers = { Authorization: string };
-
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 async function make(
   request: APIRequestContext,

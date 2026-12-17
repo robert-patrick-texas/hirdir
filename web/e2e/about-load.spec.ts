@@ -24,6 +24,7 @@
 // of a server past its ceiling are in busy.spec.ts, which runs by itself.
 
 import { type APIRequestContext, expect, type Page, type Request } from "@playwright/test";
+import { session } from "./referenceSteps";
 import { noSidewaysScroll } from "./structure";
 import { type Account, expectClean, signIn, test, watch } from "./support";
 
@@ -51,13 +52,8 @@ interface Load {
 
 /** The server's measures as the API answers them to the account of the file. */
 async function loadOf(request: APIRequestContext, account: Account): Promise<Load> {
-  const session = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(session.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await session.json()) as { token: string };
   const answer = await request.get("./api/v1/about/load", {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: await session(request, account),
   });
   expect(answer.status(), "GET /about/load").toBe(200);
   return (await answer.json()) as Load;
