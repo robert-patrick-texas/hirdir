@@ -212,7 +212,7 @@ def _beside(db: Session, include_drafts: bool, figures: weights.Figures, today: 
     the row of every region above that one, as an item is.
     """
     # A place counts by its own status, as an item does.
-    statuses = ("active", "draft") if include_drafts else ("active",)
+    statuses = records.view_statuses(include_drafts)
     region_weight = weights.place_in_force(Region.support_weight)
     site_weight = weights.site_in_force(figures)
     location_weight = weights.place_in_force(Location.support_weight)
@@ -457,8 +457,11 @@ def balance(
         for choice in choices.list_choices(db, capacity.CATEGORY_LIST)
         if choice.active and choice.value != capacity.OTHER_WORK
     ]
+    # The lines of the widest view, the one with the drafts: each view keeps its own.
     held = list(
-        db.scalars(select(CapacityLine).where(CapacityLine.record_status.in_(("active", "draft"))))
+        db.scalars(
+            select(CapacityLine).where(CapacityLine.record_status.in_(records.view_statuses(True)))
+        )
     )
     if staff is not None:
         held = staff.applied(held)
@@ -470,7 +473,8 @@ def balance(
     named = select(CapacityLine.hid, CapacityLine.name).where(CapacityLine.hid.in_(wanted))
     names: dict[str, str] = dict(db.execute(named).all())
 
-    def view(statuses: tuple[str, ...], include_drafts: bool) -> View:
+    def view(include_drafts: bool) -> View:
+        statuses = records.view_statuses(include_drafts)
         return _view(
             db,
             include_drafts,
@@ -482,7 +486,7 @@ def balance(
             names,
         )
 
-    return Balance(today, per_unit, view(("active",), False), view(("active", "draft"), True))
+    return Balance(today, per_unit, view(False), view(True))
 
 
 def kept_balance(db: Session) -> Balance:

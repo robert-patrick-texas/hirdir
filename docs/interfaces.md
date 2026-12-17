@@ -3501,6 +3501,7 @@ model](data-model.md#circuits) page names them, and what is worked out when it i
   "a_installed_on": "2027-03-29", "a_activated_on": "2027-04-10", "a_disconnected_on": null,
   "z_installed_on": "2027-04-02", "z_activated_on": null, "z_disconnected_on": null,
   "monthly_cost": "1000.00", "annual_cost": "12000.00", "in_service": true,
+  "at_other_side": { "in_service": true, "monthly_cost": "1000.00" },
   "a_side": null,
   "z_side": { "location_hid": "0193a1f4-...", "name": "Building 1",
               "path": "Americas > Central > Site-2 > Building 1",
@@ -3538,6 +3539,9 @@ to that one by hand. `effective.z_installed_on`, `effective.z_activated_on` and
 `effective.z_disconnected_on` are the Z side's dates in force, its own with the source
 `own`, or the A side's with `a_side`, or blank with `none` (P-320); `in_service`,
 `monthly_cost` and `annual_cost` follow the dates of the side `cost_side` names.
+`at_other_side` says what `in_service` and `monthly_cost` would be today if the
+circuit were counted at its other side, whose dates would then decide: a draft's
+`monthly_cost` there is what it would cost as planned (P-374 (5)).
 `down_mbps` is the rate toward the A side and `up_mbps` the rate away from it, so a device
 on the A side receives at the download rate, and one on the Z side at the upload rate
 (P-330). `carriers` is the segments of the circuit's path, each with its carrier, by
@@ -3898,7 +3902,7 @@ refused leaves the others as they went.
 | A value | `field=value` sets, `field=` clears. A field is named as a column of an import |
 | The box of a system | `hirdir items set ITEM --register SYSTEM` asks an external system to take the item, and `--unregister SYSTEM` takes the item from it, each by the system's name or HID and as often as needed; with `--filter` or `--all` and `--apply` they do so for many (P-349) |
 | The external systems of a record | `show` of an item, a group, a place and a circuit prints a line `system` for each external system that has the record, with the status of its registration and its ID there, and a line `link` for each link into one (P-341). A system that has nothing of the record, and no link to it, is left out. With `--format json` the answer of `GET /{kind}/{hid}/systems` is in `systems`. `hirdir external-ids list` lists the IDs entered for records; they are entered on a record's page, through the API or by a file |
-| A circuit | `hirdir circuits show` takes the HID, the enterprise circuit ID or a name that one circuit alone has, and prints the circuit with its sides and their site contacts, each with the level it came from, its primary carrier and its segments, each with its role, its side and the ID its carrier gives it, the account team and the support desk in force, marked `(vendor)` where they are the carrier's, its devices with the interface it lands on at each, its cost lines with the monthly and annual totals, and its groups, the network its Z side names marked `(Z side)`; the dates of each side, the Z side's in force marked `(A side)` where they are the A side's. `hirdir circuits set CIRCUIT field=value` changes the fields of one circuit, each named as a column of its file names it (`carrier`, `owner`, `a_location`, `z_group`, `z_activated_on`), as a change on its page does: a value given is the circuit's own, also one that is the default it has or a Z side's date the same as the A side's, and its groups are changed with `hirdir circuit-groups`. `hirdir circuits retire` retires it. `hirdir circuits add-contact CIRCUIT CONTACT --role ROLE`, with `--side a` or `--side z` for a site contact, names a contact, and `remove-contact` removes one; `hirdir vendors add-contact` and `remove-contact` do the same for a carrier. Segments, cost lines and devices are given by a file or on the circuit's page |
+| A circuit | `hirdir circuits show` takes the HID, the enterprise circuit ID or a name that one circuit alone has, and prints the circuit with its sides and their site contacts, each with the level it came from, its primary carrier and its segments, each with its role, its side and the ID its carrier gives it, the account team and the support desk in force, marked `(vendor)` where they are the carrier's, its devices with the interface it lands on at each, its cost lines with the monthly and annual totals, and its groups, the network its Z side names marked `(Z side)`; the dates of each side, the Z side's in force marked `(A side)` where they are the A side's. Of a draft it prints `in_service: false (a draft is not yet in service)`, and its monthly and annual cost marked `(what it will cost)`, as its page says (P-377 (2)). A draft that its dates do not count today costs 0.00, with no mark. `hirdir circuits set CIRCUIT field=value` changes the fields of one circuit, each named as a column of its file names it (`carrier`, `owner`, `a_location`, `z_group`, `z_activated_on`), as a change on its page does: a value given is the circuit's own, also one that is the default it has or a Z side's date the same as the A side's, and its groups are changed with `hirdir circuit-groups`. `hirdir circuits retire` retires it. `hirdir circuits add-contact CIRCUIT CONTACT --role ROLE`, with `--side a` or `--side z` for a site contact, names a contact, and `remove-contact` removes one; `hirdir vendors add-contact` and `remove-contact` do the same for a carrier. Segments, cost lines and devices are given by a file or on the circuit's page |
 | Circuit groups | `hirdir circuit-groups list` and `show GROUP`, by HID or name, the group with its kind, a network's carrier, and its circuits and their cost, each circuit whose Z side names it marked `z_side`; `hirdir circuit-groups add GROUP CIRCUIT...` and `remove GROUP CIRCUIT...`, which change the group's memberships at once, with no preview, as members are added to a device group by one request: what changes is named on the command line. A circuit that is in a network by its Z side alone is not taken out by `remove`, which says so and changes nothing: its Z side is changed with `hirdir circuits set` |
 | Circuit costs | `hirdir report circuit-costs` prints the totals and one row for each value of `--by`, for `--year`, the present fiscal year unless given |
 | Try | `hirdir report capacity --try KEY=VALUE`, as often as needed, for the six weights, `weight_per_resource_unit` and `stack_discount_pct`, `KEY=` to try a weight blank, and `--try-staff-add NAME=QUANTITYxUNITS`, `--try-staff-change LINE=QUANTITYxUNITS` and `--try-staff-leave-out LINE`, a line by its name or HID, prints the balance in force beside the one tried, a column for each view in force and tried. A part of `QUANTITYxUNITS` left blank in a change is as it is, `LINE=4x` changing the quantity alone, and a line added with no quantity has 1. Nothing is saved |
@@ -4902,7 +4906,10 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   activation or disconnection differ, that the other side's dates then decide whether it
   is in service and the months its cost counts, and whether it is in service today
   either way or would stop or start being; where it would, the button asks first, in a
-  dialog that says so.
+  dialog that says so. Of a draft, they also say what its planned cost would be: `and
+  its planned cost would be 0.00 a month, where it is 100.00 now`, or `and its planned
+  cost stays 100.00 a month` (P-377 (5)). The server answers both, in `at_other_side`
+  (P-374 (5)).
 - **The form of a circuit.** The A side's dates, `A side: installed on` and the others,
   are under the A side, and the Z side's under the Z side; beneath a blank Z date the
   form says what it is read as, from what the form holds now: `Blank: the A side's,

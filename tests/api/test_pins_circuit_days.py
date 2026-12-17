@@ -1,8 +1,9 @@
 """Whether a circuit is costed, in service and carries its weight on a day (P-373 (2),
-P-374 (5), P-378): every copy of the rule answers the one table of cases in
-`tests/pins/circuit-days.json`, which the web UI's `circuitDays.test.ts` reads too.
+P-374 (5), P-378): every place that reads the rule answers the one table of cases in
+`tests/pins/circuit-days.json`. The web UI keeps no copy: it reads what the server says a
+circuit would be at its other side (`at_other_side`, P-374 (5)).
 
-The copies: the Python rule (`domain/circuits.py`), the SQL of the same rule
+The places: the Python rule (`domain/circuits.py`), the SQL of the same rule
 (`costed_column`, `in_service_column`, `carries_weight_column`), the circuit list's
 records and its filters, a circuit group's record and the group list's filters, an export
 of the circuits and of the groups, the report of what circuits cost in a year and the
@@ -170,6 +171,24 @@ def test_the_circuit_list_answers_each_case_in_its_records_and_its_filters(held:
     assert _listed(held, "/circuits", "monthly_cost:gt:0", **archived) == _not_drafts(
         _names("costed")
     )
+
+
+# The web UI's table of 0.9.25's round 1 moved here (P-374 (5)): the server says, on each
+# circuit, what it would be at its other side, and the web UI keeps no copy of the rule.
+def test_a_circuit_says_what_it_would_be_at_its_other_side_in_each_case(held: Maker) -> None:
+    every: dict[str, Any] = {"include_archived": "true", "include_drafts": "true"}
+    page = held.get("/circuits", limit=500, **every)
+    expected = {
+        case["name"]: {
+            "in_service": case["in_service_at_other_side"],
+            "monthly_cost": MONTHLY if case["costed_at_other_side"] else "0.00",
+        }
+        for case in CASES
+    }
+    assert {row["name"]: row["at_other_side"] for row in page["items"]} == expected
+    assert {
+        row["name"]: held.get(f"/circuits/{row['hid']}")["at_other_side"] for row in page["items"]
+    } == expected
 
 
 # Pins today's answer for 0.9.25 (P-370).

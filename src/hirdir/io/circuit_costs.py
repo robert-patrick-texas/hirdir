@@ -148,47 +148,6 @@ def _condition(by: str, key: str | None, label: str | None) -> dict[str, Any]:
     return {"field": name, "op": "eq", "value": key}
 
 
-def _window_of(side: str, first: date, last: date) -> dict[str, Any]:
-    """Return the condition of the circuit list that keeps the circuits counted by one
-    side's dates that are costed on some day from `first` to `last`, as
-    `rules.costed_between` has it: activated by the last day, not disconnected before the
-    first, and, retired, with a disconnection. The Z side's are those in force (P-320)."""
-    activated, disconnected = (
-        ("a_activated_on", "a_disconnected_on")
-        if side == "a"
-        else ("effective.z_activated_on", "effective.z_disconnected_on")
-    )
-    return {
-        "and": [
-            {"field": "cost_side", "op": "eq", "value": side},
-            {
-                "or": [
-                    {"field": activated, "op": "empty", "value": True},
-                    {"field": activated, "op": "lte", "value": last.isoformat()},
-                ]
-            },
-            {
-                "or": [
-                    {"field": disconnected, "op": "empty", "value": True},
-                    {"field": disconnected, "op": "gte", "value": first.isoformat()},
-                ]
-            },
-            {
-                "or": [
-                    {"field": "record_status", "op": "ne", "value": "retired"},
-                    {"field": disconnected, "op": "empty", "value": False},
-                ]
-            },
-        ]
-    }
-
-
-def _window(first: date, last: date) -> dict[str, Any]:
-    """Return the condition of the circuit list that keeps the circuits costed on some
-    day from `first` to `last`, each by the dates of the side `cost_side` names."""
-    return {"or": [_window_of(side, first, last) for side in rules.SIDES]}
-
-
 def _overlaps(line: CircuitCost, served: tuple[date, date]) -> bool:
     """Say whether a line is billed on some day of a circuit's service in the year."""
     return not (line.starts_on and line.starts_on > served[1]) and not (
@@ -246,6 +205,8 @@ def circuit_costs(
         one.hid: one for one in db.scalars(select(Location).where(Location.hid.in_(counted_at)))
     }
     atlas.take(locations.values())
+    # Their sites, read at once, where a row read each by itself for its key or its label.
+    atlas.read_sites(location.site_hid for location in locations.values())
     grouped, tagged = _memberships(db, [c.hid for c in held], by)
 
     totals = _Tally()
@@ -286,7 +247,7 @@ def circuit_costs(
 
     labels = _labels(db, atlas, by, [key for key in tallies if key is not None])
     # The filters list the circuits costed on some day of the year (P-151).
-    in_year = filters.both(asked, _window(first, last))
+    in_year = filters.both(asked, rules.as_filter(rules.COSTED, first, last))
     rows = [
         _row(by, key, labels.get(key) if key is not None else None, tally, in_year)
         for key, tally in tallies.items()

@@ -287,6 +287,15 @@ MONTHLY_COST = (
 )
 
 
+class CircuitAtOtherSide(Model):
+    """What a circuit would be today if it were counted at its other side (P-374 (5))."""
+
+    in_service: bool = Field(description="Whether it would be in service today.")
+    monthly_cost: SignedMoneySum = Field(
+        description="What it would cost a month today: a draft's is what it would cost as planned."
+    )
+
+
 class CircuitOut(Model):
     """A telecommunication circuit, with what is worked out when it is read.
 
@@ -350,6 +359,10 @@ class CircuitOut(Model):
     monthly_cost: SignedMoneySum = Field(description=MONTHLY_COST)
     annual_cost: SignedMoneySum = Field(description="Twelve times the monthly cost.")
     in_service: bool = Field(description=IN_SERVICE)
+    at_other_side: CircuitAtOtherSide = Field(
+        description="What in_service and monthly_cost would be today if it were counted at "
+        "its other side, whose dates would then decide (P-374 (5))."
+    )
     carriers: list[CircuitCarrierOut] | None = Field(
         description="The segments of its path, each with its carrier, by priority (P-347)."
     )

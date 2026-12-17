@@ -10810,6 +10810,13 @@ export interface components {
       row_version: number;
       sort?: number | null;
     };
+    /** What a circuit would be today if it were counted at its other side (P-374 (5)). */
+    CircuitAtOtherSide: {
+      /** Whether it would be in service today. */
+      in_service: boolean;
+      /** What it would cost a month today: a draft's is what it would cost as planned. */
+      monthly_cost: string;
+    };
     /**
      * A segment to record for a circuit. Left out, its priority puts it last. A second one
      * of the same carrier, role and side needs an ID to tell the two apart.
@@ -11186,6 +11193,8 @@ export interface components {
       a_side: components["schemas"]["CircuitSide"] | null;
       /** Twelve times the monthly cost. */
       annual_cost: string;
+      /** What in_service and monthly_cost would be today if it were counted at its other side, whose dates would then decide (P-374 (5)). */
+      at_other_side: components["schemas"]["CircuitAtOtherSide"];
       billing_account: string | null;
       billing_contract: string | null;
       /** The primary carrier. */

@@ -34,6 +34,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.inheritance import Effective
+from hirdir.io import fields, listing
 
 # The parts of a circuit that a list leaves out unless `fields` names them.
 PARTS = ("carriers", "costs", "devices", "groups", "contacts")
@@ -179,6 +180,7 @@ _SHAPED = (
     "monthly_cost",
     "annual_cost",
     "in_service",
+    "at_other_side",
     *PARTS,
     "effective",
     "tags",
@@ -253,6 +255,7 @@ def circuits_out(db: Session, found: Sequence[Circuit], parts: bool = True) -> l
                 monthly_cost=monthly,
                 annual_cost=monthly * circuit_records.MONTHS,
                 in_service=circuits.in_service_on(circuit, day),
+                at_other_side=_at_other_side(circuit, lines[circuit.hid], day),
                 carriers=[carried[link.hid] for link in carriers[circuit.hid]] if parts else None,
                 costs=[costed[line.hid] for line in lines[circuit.hid]] if parts else None,
                 devices=[connected[link.hid] for link in devices[circuit.hid]] if parts else None,
@@ -277,6 +280,17 @@ def circuits_out(db: Session, found: Sequence[Circuit], parts: bool = True) -> l
     return out
 
 
+def _at_other_side(
+    circuit: Circuit, lines: Sequence[CircuitCost], day: date
+) -> c.CircuitAtOtherSide:
+    """Return what a circuit would be on a day if it were counted at its other side."""
+    other = circuits.other_side(circuit.cost_side)
+    return c.CircuitAtOtherSide(
+        in_service=circuits.in_service_on(circuit, day, other),
+        monthly_cost=circuit_records.cost_on(circuit, lines, day, other),
+    )
+
+
 def circuit_out(db: Session, circuit: Circuit) -> c.CircuitOut:
     """Return one circuit, with its parts."""
     return circuits_out(db, [circuit])[0]
@@ -296,6 +310,10 @@ _GROUP_SHAPED = (
 )
 
 
+# What a group's circuits add up to today, as the list of groups works it out (P-373 (2)).
+_GROUP_SUMS = ("circuits", "in_service", "monthly_cost", "annual_cost")
+
+
 def _vendor_ref(vendor: Vendor | None) -> r.VendorRef | None:
     return r.VendorRef(hid=vendor.hid, name=vendor.name) if vendor is not None else None
 
@@ -306,7 +324,7 @@ def groups_out(db: Session, found: Sequence[CircuitGroup]) -> list[c.CircuitGrou
     owners = _by_hid(db, Owner, {group.owner_hid for group in found})
     carriers = _by_hid(db, Vendor, {group.carrier_hid for group in found})
     labels = tags.labels_of(db, circuit_groups.RECORD_TYPE, hids)
-    summed = circuit_groups.summaries(db, hids, circuit_records.today(db))
+    summed = listing.worked_out(db, fields.CIRCUIT_GROUPS, hids, _GROUP_SUMS)
     return [
         c.CircuitGroupOut(
             **{
@@ -316,10 +334,7 @@ def groups_out(db: Session, found: Sequence[CircuitGroup]) -> list[c.CircuitGrou
             },
             owner=_owner_ref(owners.get(group.owner_hid or "")),
             carrier=_vendor_ref(carriers.get(group.carrier_hid or "")),
-            circuits=summed[group.hid].circuits,
-            in_service=summed[group.hid].in_service,
-            monthly_cost=summed[group.hid].monthly_cost,
-            annual_cost=summed[group.hid].annual_cost,
+            **summed[group.hid],
             tags=labels[group.hid],
         )
         for group in found

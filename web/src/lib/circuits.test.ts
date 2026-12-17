@@ -11,12 +11,10 @@ import {
   circuitsWithin,
   connectedHids,
   contactSourcePath,
-  costedBy,
   countingSide,
   dateInForce,
   devicePath,
   devicesBody,
-  inServiceBy,
   letsGoOf,
   lineCarrier,
   lineCarriers,
@@ -580,51 +578,68 @@ describe("a Z side's location and carrier network, each letting go of the other"
   });
 });
 
-describe("whether a circuit is in service by the dates of one side (P-320 (4))", () => {
+describe("what switching the side whose dates decide says (P-320 (4), P-374 (5))", () => {
+  // The A side is activated on 10 January and the Z side, of its own, on 1 June.
   const circuit = {
     ...NO_DATES,
     record_status: "active" as const,
     a_activated_on: "2027-01-10",
     z_activated_on: "2027-06-01",
     effective: zInForce({ activated_on: "2027-06-01" }, { activated_on: "2027-01-10" }),
+    monthly_cost: "100.00",
   };
 
-  it("reads each side's activation and disconnection, the Z side's in force", () => {
-    expect(inServiceBy(circuit, "a", "2027-04-10")).toBe(true);
-    expect(inServiceBy(circuit, "z", "2027-04-10")).toBe(false);
-    expect(inServiceBy(circuit, "z", "2027-06-01")).toBe(true);
-    expect(inServiceBy({ ...circuit, record_status: "retired" }, "a", "2027-04-10")).toBe(false);
-  });
-
-  // P-362: a draft is never in service; within its dates it is costed at what it will cost.
-  it("holds a draft out of service, and costed within its dates", () => {
-    const draft = { ...circuit, record_status: "draft" as const };
-    expect(inServiceBy(draft, "a", "2027-04-10")).toBe(false);
-    expect(costedBy(draft, "a", "2027-04-10")).toBe(true);
-    expect(costedBy(draft, "z", "2027-04-10")).toBe(false);
-    expect(
-      switchServiceText({ ...draft, cost_side: "a", in_service: false }, "2027-04-10"),
-    ).toMatch(/it is not in service today either way\.$/);
-  });
-
-  // Review of 0.9.18, finding 4: one press can take it out of service today.
-  it("says what switching the side whose dates decide does to whether it is in service", () => {
-    const atA = { ...circuit, cost_side: "a" as const, in_service: true };
-    expect(switchServiceText(atA, "2027-04-10")).toBe(
+  // Review of 0.9.18, finding 4: one press can take it out of service today. The server
+  // says what the other side's dates would give, in at_other_side.
+  it("says what switching does to whether it is in service, as the server answers it", () => {
+    const atA = {
+      ...circuit,
+      cost_side: "a" as const,
+      in_service: true,
+      at_other_side: { in_service: false, monthly_cost: "0.00" },
+    };
+    expect(switchServiceText(atA)).toBe(
       "The Z side's dates then decide whether it is in service, and the months its cost counts: it would not be in service today, which it is now, and would cost nothing today.",
     );
-    const atZ = { ...circuit, cost_side: "z" as const, in_service: false };
-    expect(switchServiceText(atZ, "2027-04-10")).toMatch(
-      /it would be in service today, which it is not now\.$/,
-    );
-    expect(switchServiceText(atA, "2027-07-01")).toMatch(/it is in service today either way\.$/);
+    const atZ = {
+      ...circuit,
+      cost_side: "z" as const,
+      in_service: false,
+      monthly_cost: "0.00",
+      at_other_side: { in_service: true, monthly_cost: "100.00" },
+    };
+    expect(switchServiceText(atZ)).toMatch(/it would be in service today, which it is not now\.$/);
+    expect(
+      switchServiceText({ ...atA, at_other_side: { in_service: true, monthly_cost: "100.00" } }),
+    ).toMatch(/it is in service today either way\.$/);
     const same = {
       ...NO_DATES,
       record_status: "active" as const,
       cost_side: "a" as const,
       in_service: true,
+      monthly_cost: "100.00",
+      at_other_side: { in_service: true, monthly_cost: "100.00" },
     };
-    expect(switchServiceText(same, "2027-04-10")).toBe("");
+    expect(switchServiceText(same)).toBe("");
+  });
+
+  // P-362: a draft is never in service. P-377 (5): the words say what its planned cost becomes.
+  it("says of a draft what its planned cost would be at the other side", () => {
+    const draft = {
+      ...circuit,
+      record_status: "draft" as const,
+      cost_side: "a" as const,
+      in_service: false,
+      at_other_side: { in_service: false, monthly_cost: "0.00" },
+    };
+    expect(switchServiceText(draft)).toBe(
+      "The Z side's dates then decide whether it is in service, and the months its cost counts: it is not in service today either way, and its planned cost would be 0.00 a month, where it is 100.00 now.",
+    );
+    expect(
+      switchServiceText({ ...draft, at_other_side: { in_service: false, monthly_cost: "100.00" } }),
+    ).toMatch(
+      /it is not in service today either way, and its planned cost stays 100\.00 a month\.$/,
+    );
   });
 });
 

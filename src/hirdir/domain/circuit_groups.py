@@ -15,8 +15,6 @@ are read when the group is read, and are not stored as memberships.
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from datetime import date
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import and_, func, select, union
@@ -36,20 +34,6 @@ MEMBER_FIELDS = ("group_hid", "circuit_hid")
 KINDS = circuits.GROUP_KINDS
 # How many circuits a refusal names by name, beside how many there are.
 NAMED_AT_MOST = 5
-
-
-@dataclass(frozen=True)
-class Summary:
-    """What the circuits of a group add up to on a day, each circuit once."""
-
-    circuits: int
-    in_service: int
-    monthly_cost: Decimal
-
-    @property
-    def annual_cost(self) -> Decimal:
-        """Twelve times the monthly cost."""
-        return self.monthly_cost * circuit_records.MONTHS
 
 
 @dataclass(frozen=True)
@@ -131,20 +115,6 @@ def _of_group(group_hids: Sequence[str]) -> Any:
     )
 
 
-def members_of(db: Session, group_hids: Collection[str]) -> dict[str, list[Listed]]:
-    """Return the circuits of each group by the circuit's name, each once: those added
-    to it, with their memberships, and those whose Z side names it (P-320)."""
-    found: dict[str, list[Listed]] = {hid: [] for hid in group_hids}
-    wanted = sorted(set(group_hids))
-    for start in range(0, len(wanted), 500):
-        rows = db.execute(
-            _of_group(wanted[start : start + 500]).order_by(Circuit.name_key, Circuit.hid)
-        )
-        for group_hid, circuit, member in rows:
-            found[group_hid].append(Listed(member, circuit, circuit.z_group_hid == group_hid))
-    return found
-
-
 def groups_of(db: Session, circuit_hids: Collection[str]) -> dict[str, list[CircuitGroup]]:
     """Return the groups each circuit was added to, by name: retired ones too, which say
     so. The network a Z side names is not among them unless the circuit was added to it
@@ -184,27 +154,6 @@ def every_group_of(db: Session, found: Sequence[Circuit]) -> dict[str, list[Grou
             listed.sort(key=lambda one: (one.group.name_key, one.group.hid))
         result[circuit.hid] = listed
     return result
-
-
-def summaries(db: Session, group_hids: Collection[str], day: date) -> dict[str, Summary]:
-    """Return what the circuits of each group add up to on a day: how many there are,
-    how many of them are in service, and what those in service cost a month, each
-    circuit once."""
-    members = members_of(db, group_hids)
-    held = {one.circuit.hid for listed in members.values() for one in listed}
-    lines = circuit_records.lines_of(db, held)
-    found = {}
-    for hid, listed in members.items():
-        serving = [one.circuit for one in listed if circuits.in_service_on(one.circuit, day)]
-        found[hid] = Summary(
-            circuits=len(listed),
-            in_service=len(serving),
-            monthly_cost=sum(
-                (circuit_records.monthly_cost(lines[circuit.hid], day) for circuit in serving),
-                Decimal("0.00"),
-            ),
-        )
-    return found
 
 
 def get_member(db: Session, group_hid: str, member_hid: str) -> CircuitGroupMember:

@@ -293,11 +293,15 @@ def monthly_cost(lines: Sequence[CircuitCost], day: date) -> Decimal:
     return sum((line.monthly_cost for line in lines if in_date(line, day)), Decimal("0.00"))
 
 
-def cost_on(circuit: Circuit, lines: Sequence[CircuitCost], day: date) -> Decimal:
+def cost_on(
+    circuit: Circuit, lines: Sequence[CircuitCost], day: date, side: str | None = None
+) -> Decimal:
     """Return what a circuit costs a month on a day: its lines billed that day where it is
     costed, and nothing where it is not. A draft is read only where drafts are shown, at
-    what it will cost (P-362)."""
-    return monthly_cost(lines, day) if circuits.costed_on(circuit, day) else Decimal("0.00")
+    what it will cost (P-362). `side` is the side whose dates decide: the side
+    `cost_side` names unless given."""
+    costed = circuits.costed_on(circuit, day, side)
+    return monthly_cost(lines, day) if costed else Decimal("0.00")
 
 
 def line_in_date_column(line: Any = CircuitCost, day: Any = None) -> ColumnElement[bool]:

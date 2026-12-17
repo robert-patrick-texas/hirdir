@@ -1,6 +1,6 @@
 """Reading one page of a list: filtered, sorted and counted by the database."""
 
-from collections.abc import Generator, Sequence
+from collections.abc import Collection, Generator, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -53,6 +53,23 @@ def _answered() -> Generator[None]:
             if isinstance(error, DBAPIError):
                 raise
             raise filters.refuse("a value in the filter cannot be compared") from None
+
+
+def worked_out(
+    db: Session, listing: Listing, hids: Collection[str], names: Sequence[str]
+) -> dict[str, dict[str, Any]]:
+    """Return fields of some records of a list, by HID, as the list works them out for its
+    filters and sorts, so that a record says what the list finds it by (P-373 (2))."""
+    terms = [listing.fields[name].expression.label(name) for name in names]
+    found: dict[str, dict[str, Any]] = {}
+    wanted = sorted(set(hids))
+    for start in range(0, len(wanted), 500):
+        statement = listing.joined_for(select(listing.model.hid, *terms), terms).where(
+            listing.model.hid.in_(wanted[start : start + 500])
+        )
+        for hid, *values in db.execute(statement):
+            found[hid] = dict(zip(names, values, strict=True))
+    return found
 
 
 def _counting(listing: Listing, where: list[ColumnElement[bool]]) -> Any:

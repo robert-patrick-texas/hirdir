@@ -102,6 +102,7 @@ from hirdir.domain.lifecycle import UNSET
 from hirdir.io import fields
 from hirdir.io.columns import Column
 from hirdir.io.fields import Listing
+from hirdir.io.listing import worked_out
 
 _MISSING: Final[Any] = object()
 FEW = 2
@@ -5697,7 +5698,9 @@ class CircuitGroups(Entity):
         its_owners = _by_hid(db, Owner, {group.owner_hid for group in found})
         carriers = _by_hid(db, Vendor, {group.carrier_hid for group in found})
         labels = tags.labels_of(db, self.record_type, hids)
-        summed = circuit_groups.summaries(db, hids, circuit_records.today(db))
+        summed = worked_out(
+            db, fields.CIRCUIT_GROUPS, hids, ("circuits", "monthly_cost", "annual_cost")
+        )
         return [
             {
                 **_kept(group),
@@ -5713,9 +5716,7 @@ class CircuitGroups(Entity):
                 "notes": group.notes,
                 "record_status": group.record_status,
                 "tags": labels[group.hid],
-                "circuits": summed[group.hid].circuits,
-                "monthly_cost": summed[group.hid].monthly_cost,
-                "annual_cost": summed[group.hid].annual_cost,
+                **summed[group.hid],
             }
             for group in found
         ]
