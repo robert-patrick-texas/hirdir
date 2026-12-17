@@ -70,8 +70,10 @@ SKIP_DIRS = {
     "playwright-report",
     "blob-report",
 }
-# The copy of the format the projects share, which is another repository's (P-346).
-SKIP_PATHS = {"contract/netops"}
+# The copy of the format the projects share, which is another repository's (P-346), and
+# the instructions for agents that build hirdir, which are for no reader of the pages
+# (P-371). A link to either leads to the file on GitHub.
+SKIP_PATHS = {"contract/netops", "CLAUDE.md"}
 
 # Navigation order and labels (None: the page's first heading). Pages not listed here sit
 # after the leading group, alphabetically. Release notes follow under their own heading,
@@ -91,7 +93,6 @@ LEADING: list[tuple[str, str | None]] = [
 ]
 TRAILING: list[tuple[str, str | None]] = [
     ("LICENSE.md", "Licence"),
-    ("CLAUDE.md", None),
 ]
 RELEASES = PurePosixPath("docs/releases")
 RELEASES_HEADING = "Releases"
@@ -270,7 +271,8 @@ def ignored(root: Path, paths: list[PurePosixPath]) -> set[PurePosixPath]:
 def discover(root: Path) -> list[PurePosixPath]:
     """Every Markdown file under ``root`` that git does not ignore.
 
-    Hidden and skipped directories are left out as well.
+    Hidden directories, and the directories and files of SKIP_DIRS and SKIP_PATHS, are left
+    out as well.
     """
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
@@ -281,11 +283,10 @@ def discover(root: Path) -> list[PurePosixPath]:
             and d not in SKIP_DIRS
             and Path(dirpath, d).relative_to(root).as_posix() not in SKIP_PATHS
         )
-        found += [
-            PurePosixPath(Path(dirpath, name).relative_to(root).as_posix())
-            for name in filenames
-            if name.endswith(".md")
-        ]
+        for name in filenames:
+            path = Path(dirpath, name).relative_to(root).as_posix()
+            if name.endswith(".md") and path not in SKIP_PATHS:
+                found.append(PurePosixPath(path))
     left_out = ignored(root, found)
     return [path for path in found if path not in left_out]
 
