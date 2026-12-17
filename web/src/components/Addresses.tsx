@@ -250,7 +250,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           onClose={() => setEditing("")}
         />
       )}
-      {mayEdit && !adding && (
+      {/* 0.9.25: offered once the addresses are read, so that the new one is offered as the
+          primary of its family only where the record has none. */}
+      {mayEdit && !adding && addresses.data && (
         <p className="actions">
           <button
             type="button"
