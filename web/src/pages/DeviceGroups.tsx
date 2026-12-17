@@ -67,10 +67,10 @@ import {
   type Member,
   type MemberAdd,
   managedAsText,
+  memberSpecs,
   ownerDisputed,
   type PendingMember,
   roleLabel,
-  roleOptions,
   rolesOf,
   serialSourceText,
   stackProblem,
@@ -1975,38 +1975,7 @@ function ChangeMember({
   onClose,
 }: OneMemberProps & { onSaved: () => void }) {
   const ended = member.left_on !== null;
-  const specs = useMemo<FieldSpec[]>(
-    () => [
-      ...(ended
-        ? []
-        : ([
-            {
-              name: "role",
-              label: "Role",
-              kind: "choice",
-              options: roleOptions(group.type),
-              ...(group.type === "stack"
-                ? {
-                    hint: "The intended master is the member given the priority. It is optional, and marking a member takes the mark from the one that had it.",
-                  }
-                : {}),
-            },
-            {
-              name: "position",
-              label: "Position",
-              kind: "integer",
-              hint: "The member number in a stack",
-            },
-          ] satisfies FieldSpec[])),
-      { name: "joined_on", label: "Joined on", kind: "date", hint: "Today or before" },
-      ...(ended
-        ? ([
-            { name: "left_on", label: "Left on", kind: "date", hint: "Today or before" },
-          ] satisfies FieldSpec[])
-        : []),
-    ],
-    [group.type, ended],
-  );
+  const specs = useMemo(() => memberSpecs(group.type, ended), [group.type, ended]);
   return (
     <section className="panel" aria-labelledby="change-member">
       <h3 id="change-member">The membership of {itemName(member.item)}</h3>

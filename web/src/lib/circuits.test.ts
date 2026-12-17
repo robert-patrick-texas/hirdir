@@ -448,6 +448,19 @@ describe("the segments of a circuit (P-347)", () => {
     expect(field(specsOf(telecom, transit), "role")?.options).toHaveLength(2);
     expect(field(specsOf(telecom), "role")?.options).toHaveLength(1);
   });
+
+  // 0.9.27: the server refuses a blank priority of a segment that is there, so the form
+  // refuses it at the field before anything is sent; a new one left blank comes last.
+  it("need a priority once they are made, and not before", () => {
+    const record = segment as unknown as Record<string, unknown> & { row_version: number };
+    const specs = specsOf(telecom, segment);
+    expect(buildPatch(specs, record, { ...formOf(specs, record), priority: "" }).errors).toEqual({
+      priority: "Must not be blank.",
+    });
+    const fresh = specsOf(telecom);
+    const typed = { ...formOf(fresh), vendor_hid: "telecom", role: "last_mile" };
+    expect(buildCreate(fresh, typed).errors).toEqual({});
+  });
 });
 
 describe("devices", () => {

@@ -429,6 +429,8 @@ export function segmentSpecs(
       label: "Priority",
       kind: "integer",
       maxLength: 4,
+      // 0.9.27: a segment that is there keeps a priority: the server refuses a blank.
+      ...(segment ? { required: true } : {}),
       hint: `The order in which they are listed.${segment ? "" : " Left blank, after the last."}`,
     },
     { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },

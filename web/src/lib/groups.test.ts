@@ -7,6 +7,7 @@ import {
   isGroupType,
   MANAGED_AS,
   managedAsText,
+  memberSpecs,
   membershipText,
   nextPosition,
   ownerDisputed,
@@ -18,6 +19,7 @@ import {
   stackProblem,
   takesTheMark,
 } from "./groups";
+import { buildPatch, formOf } from "./patch";
 
 const ONE = "0193a1f4-0000-7000-8000-000000000001";
 const TWO = "0193a1f4-0000-7000-8000-000000000002";
@@ -62,6 +64,28 @@ describe("ownerDisputed", () => {
     expect(ownerDisputed({ members_disagree: ["owner_hid"] })).toBe(true);
     expect(ownerDisputed({ members_disagree: [] })).toBe(false);
     expect(ownerDisputed({ members_disagree: ["location_hid"] })).toBe(false);
+  });
+});
+
+// 0.9.27: the server refuses a membership's blank day it joined, so the form refuses it at
+// the field before anything is sent, of a current membership and of one that has ended.
+describe("memberSpecs", () => {
+  it("need the day a membership joined", () => {
+    const member = {
+      row_version: 3,
+      role: "member",
+      position: 2,
+      joined_on: "2026-01-05",
+      left_on: null,
+    } as Record<string, unknown> & { row_version: number };
+    for (const [type, ended] of [
+      ["stack", false],
+      ["cluster", true],
+    ] as const) {
+      const specs = memberSpecs(type, ended);
+      const values = { ...formOf(specs, member), joined_on: "" };
+      expect(buildPatch(specs, member, values).errors).toEqual({ joined_on: "Must not be blank." });
+    }
   });
 });
 
