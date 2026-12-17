@@ -74,6 +74,12 @@ def _network(make: Maker) -> str:
     return make.network("Red")["hid"]
 
 
+def _agreement(make: Maker) -> str:
+    return make.post("/agreements", {"name": "Example Cover", "vendor_hid": make.vendor()["hid"]})[
+        "hid"
+    ]
+
+
 def _request(make: Maker) -> str:
     return make.post("/purchase-requests", {"reference": "PR-0001"})["hid"]
 
@@ -101,6 +107,7 @@ CASES: list[tuple[str, str, Callable[[Maker], str], str]] = [
     ("capacity_lines", "effect", _line, BLANK),
     # Where a clear set a status or a kind of its own (P-381 (1), the safest reading).
     ("networks", "kind", _network, BLANK),
+    ("agreements", "status", _agreement, BLANK),
     ("contracts", "status", _contract, BLANK),
     ("purchase_requests", "status", _request, BLANK),
     ("registrations", "status", _registration, BLANK),
