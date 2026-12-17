@@ -128,7 +128,7 @@ class Listing:
         return self.joined_reading(query, terms)
 
 
-def _reads(terms: Sequence[Any], tables: frozenset[str]) -> bool:
+def reads(terms: Sequence[Any], tables: frozenset[str]) -> bool:
     """Say whether a term reads a column of a table of one of the names, at any depth."""
     return any(
         getattr(getattr(element, "table", None), "name", None) in tables
@@ -1316,7 +1316,7 @@ def _item_joined_reading(query: Select[Any], terms: Sequence[Any] | None = None)
     tables of the walk, each once: what the item's line has from its groups and what the
     top of the line has through what it runs on; and then the records the walks lead
     to."""
-    read = [walk for walk in ITEM_WALKS if terms is None or _reads(terms, walk.tables)]
+    read = [walk for walk in ITEM_WALKS if terms is None or reads(terms, walk.tables)]
     if _OPERATOR in read and _LOCATION not in read:
         read.append(_LOCATION)
     query = _item_joined(query)

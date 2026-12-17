@@ -299,7 +299,7 @@ class _Terms:
         reading = [*query.selected_columns, *self.where, *(join.reads if join else ())]
         statement = ITEMS.joined_for(query.select_from(Item), reading)
         for group in (self.stack, self.cluster):
-            if fields._reads(reading, frozenset({group.name})):
+            if fields.reads(reading, frozenset({group.name})):
                 statement = statement.outerjoin(group, group.c.item_hid == Item.hid)
         statement = statement.where(*self.where)
         return statement if join is None else join.add(statement)
