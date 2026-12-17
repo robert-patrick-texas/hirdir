@@ -297,7 +297,10 @@ test("whoever goes elsewhere while a save or an apply is answered is left there"
   await tag.fill(`ET-${suffix}`);
   await page.route(`**/api/v1/items/${hid}`, hold);
   await press(tag);
-  await expect(page.getByRole("button", { name: "Undo changes" })).toBeDisabled();
+  // 0.9.25: the condition is a form of details too, with an Undo of its own (P-374 (1)).
+  await expect(
+    region(page, "Details").getByRole("button", { name: "Undo changes" }),
+  ).toBeDisabled();
   await find.focus();
   letGo();
   await expect(page.getByText("The item was saved.")).toBeVisible();
