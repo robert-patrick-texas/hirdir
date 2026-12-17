@@ -11,7 +11,7 @@ import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { type Action, type Heard, hearChanges, staleAfterLost, useAction } from "./hooks";
+import { type Action, type Heard, hearChanges, staleAfterLost, useAction, useHeld } from "./hooks";
 import {
   buildCreate,
   buildPatch,
@@ -1214,5 +1214,40 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
     await elsewhere.run(() => Promise.reject(stale()));
     expect(staleAfterLost(elsewhere.now.error)).toBe(false);
     await elsewhere.leave();
+  });
+});
+
+/** A part that draws nothing and holds useHeld of what the record has. */
+function Held({
+  stored,
+  seen,
+}: {
+  stored: string;
+  seen: { now: ReturnType<typeof useHeld<string>> };
+}) {
+  const held = useHeld(stored);
+  useEffect(() => {
+    seen.now = held;
+  });
+  return null;
+}
+
+// 0.9.25: a value a form written by hand holds of its record (P-374 (1)).
+describe("a value a form written by hand holds of its record (useHeld)", () => {
+  it("follows the record read again until it is changed, then keeps what was chosen, and undo takes the record's", async () => {
+    const seen = { now: undefined as unknown as ReturnType<typeof useHeld<string>> };
+    const root = createRoot(stage.container as unknown as Element);
+    const record = (stored: string) =>
+      act(async () => root.render(createElement(Held, { stored, seen })));
+    await record("LOC-000001");
+    expect(seen.now[0]).toBe("LOC-000001");
+    await record("LOC-000002");
+    expect(seen.now[0]).toBe("LOC-000002");
+    await act(async () => seen.now[1]("LOC-000009"));
+    await record("LOC-000003");
+    expect(seen.now[0]).toBe("LOC-000009");
+    await act(async () => seen.now[2]());
+    expect(seen.now[0]).toBe("LOC-000003");
+    await act(async () => root.unmount());
   });
 });
