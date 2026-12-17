@@ -294,14 +294,14 @@ class _Terms:
 
     def source(self, query: Any, join: _Join | None = None) -> Any:
         """Return a statement over the view, with what it reads joined in: of an item's
-        walks, those that its columns, the view and the grouping's join read (P-378)."""
+        walks, its stack and its cluster, those that its columns, the view and the
+        grouping's join read (P-378)."""
         reading = [*query.selected_columns, *self.where, *(join.reads if join else ())]
-        statement = (
-            ITEMS.joined_for(query.select_from(Item), reading)
-            .outerjoin(self.stack, self.stack.c.item_hid == Item.hid)
-            .outerjoin(self.cluster, self.cluster.c.item_hid == Item.hid)
-            .where(*self.where)
-        )
+        statement = ITEMS.joined_for(query.select_from(Item), reading)
+        for group in (self.stack, self.cluster):
+            if fields._reads(reading, frozenset({group.name})):
+                statement = statement.outerjoin(group, group.c.item_hid == Item.hid)
+        statement = statement.where(*self.where)
         return statement if join is None else join.add(statement)
 
 
