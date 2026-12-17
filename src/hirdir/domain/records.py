@@ -20,6 +20,18 @@ from hirdir.domain.errors import Invalid, StaleVersion
 
 RECORD_STATUSES = ("draft", "active", "retired")
 RETIRED = "retired"
+
+
+def view_statuses(include_drafts: bool, include_archived: bool = False) -> tuple[str, ...]:
+    """Return the statuses of the records a view counts (P-373 (1)): `active`, `draft`
+    where the drafts are shown, and `retired` where the retired are."""
+    return (
+        "active",
+        *(("draft",) if include_drafts else ()),
+        *((RETIRED,) if include_archived else ()),
+    )
+
+
 # Whether the record being made is one a row of a file makes retired (P-311): it is made
 # so, in its one create event, and the links it keeps to records that are retired too
 # are taken, as a retired record keeps its links in the app.

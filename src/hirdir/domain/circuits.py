@@ -20,6 +20,7 @@ from sqlalchemy import ColumnElement, and_, case, func, or_
 
 from hirdir.db import dialect
 from hirdir.db.models import Circuit
+from hirdir.domain import records
 from hirdir.domain.inheritance import NOTHING, Effective
 
 # The two sides: the A side, the source, and the Z side, the destination.
@@ -197,6 +198,6 @@ def carries_weight_column(today: date, include_drafts: bool = False) -> ColumnEl
     """
     disconnected = deciding_column("disconnected_on")
     return and_(
-        Circuit.record_status.in_(("active", "draft") if include_drafts else ("active",)),
+        Circuit.record_status.in_(records.view_statuses(include_drafts)),
         or_(disconnected.is_(None), disconnected >= today),
     )

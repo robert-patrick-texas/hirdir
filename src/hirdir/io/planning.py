@@ -1000,9 +1000,7 @@ def portfolio(
     )
 
     def in_view(model: Any) -> list[Any]:
-        statuses = ["active"]
-        statuses += ["draft"] if include_drafts else []
-        statuses += ["retired"] if include_archived else []
+        statuses = records.view_statuses(include_drafts, include_archived)
         return [model.vendor_hid == vendor.hid, model.record_status.in_(statuses)]
 
     # The contracts it provides, and those that were bought through it.

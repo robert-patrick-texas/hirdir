@@ -314,7 +314,7 @@ def _terms(
     discount = int(figures.stack_discount_pct * 100)
     # A draft stack is not yet one device on the network. In a view that holds the
     # drafts it is, as a draft item is counted there.
-    statuses = ("active", "draft") if include_drafts else ("active",)
+    statuses = records.view_statuses(include_drafts)
     stack, cluster = _current("stack", statuses), _current("cluster", statuses)
     major = Item.parent_item_hid.is_(None)
     counted = and_(
@@ -1077,18 +1077,16 @@ class Duplicate:
 
 def _held(include_archived: bool, include_drafts: bool) -> Any:
     """Return the addresses whose item or group a list would show."""
-    group_view: list[ColumnElement[bool]] = []
-    if not include_drafts:
-        group_view.append(DeviceGroup.record_status != "draft")
-    if not include_archived:
-        group_view.append(DeviceGroup.record_status != "retired")
+    group_view = DeviceGroup.record_status.in_(
+        records.view_statuses(include_drafts, include_archived)
+    )
     of_items = ITEMS.joined(select(Address.hid).join(Item, Item.hid == Address.item_hid)).where(
         *default_view(ITEMS, include_archived, include_drafts)
     )
     of_groups = (
         select(Address.hid)
         .join(DeviceGroup, DeviceGroup.hid == Address.group_hid)
-        .where(*group_view)
+        .where(group_view)
     )
     return of_items.union_all(of_groups)
 
