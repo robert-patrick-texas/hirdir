@@ -233,13 +233,16 @@ ORDER = {
         ],
         [1, 2],
     ),
-    "a PID before an alias of another row": (
+    # SW-20 is the PID of row 3 and an alias of row 2: the successor of row 1 is row 3,
+    # and row 1 is worked after it; were it row 2, row 1 would be worked after row 4 too.
+    "a successor by a PID before one by an alias of another row": (
         [
-            _model("Example Networks", "SW-20"),
-            _model("Example Networks", "SW-21", pid_aliases=["SW-20"]),
             _model("Example Networks", "SW-22", successor_pid="SW-20"),
+            _model("Example Networks", "SW-21", pid_aliases=["SW-20"], successor_pid="SW-23"),
+            _model("Example Networks", "SW-20"),
+            _model("Example Networks", "SW-23"),
         ],
-        [1, 2, 3],
+        [3, 4, 1, 2],
     ),
     "a successor that is no row of the file": (
         [
