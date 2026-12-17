@@ -4,7 +4,7 @@ Pins today's answer for 0.9.25 (P-370), so that the lanes that make the message 
 preview in the background in one function, and that write one loop for every command
 that reads every page of a route, see at once if a word or a row moves. The loops are
 tried on pages of two: the routes they read are answered two rows at a time, so that a
-list of five is read in three pages and must still be printed whole.
+list of three or more is read in two pages or more and must still be printed whole.
 """
 
 import re
@@ -204,23 +204,43 @@ def test_how_a_job_ended_is_said_in_each_state(
 
 
 # Pins today's answer for 0.9.25 (P-370).
-def test_an_apply_prints_every_stale_row_however_many_pages_they_take(
-    run: Hirdir, make: Maker, tmp_path: Path
+def test_an_apply_prints_every_stale_and_refused_row_however_many_pages_they_take(
+    run: Hirdir, client: TestClient, admin: dict[str, str], make: Maker, tmp_path: Path
 ) -> None:
-    items = [make.item(hostname=f"site2-sw-{number:03d}") for number in range(1, 6)]
-    lines = ["hostname,description", *(f"{one['hostname']},changed" for one in items)]
+    # Rows 1, 3 and 5 change an item that is changed after the preview: stale. Rows 2, 4
+    # and 6 put on a tag that is deleted after it: refused when they are applied. Each
+    # list takes two pages.
+    tag = make.post("/tags", {"label": "lab"})
+    items = [make.item(hostname=f"site2-sw-{number:03d}") for number in range(1, 7)]
+    lines = ["hostname,description,tags"]
+    lines += [
+        f"{one['hostname']},changed,{'lab' if number % 2 == 0 else ''}"
+        for number, one in enumerate(items, start=1)
+    ]
     run("import", str(_file(tmp_path, lines)), "--entity", "items", "--mode", "update")
     job = _job_of(make)
-    for one in items:
+    for one in items[::2]:
         make.patch(f"/items/{one['hid']}", {"row_version": one["row_version"], "comments": "moved"})
+    response = client.delete(f"/api/v1/tags/{tag['hid']}", headers=admin)
+    assert response.status_code == 204, response.text
     said = run("imports", "apply", job, expect=5).output
     # How far the apply has got is left out: P-377 (2) says how many jobs are ahead.
     said = HOW_FAR.sub("", said)
-    stale = "    changed since the preview: preview it again\n"
     assert _said(said, {job: "job"}) == (
-        "".join(f"row {number}  stale  site2-sw-{number:03d}\n{stale}" for number in range(1, 6))
-        + "hirdir: applied: 0 of 5 rows; 5 changed since the preview and were left out: preview "
-        "them again\n"
+        "row 1  stale  site2-sw-001\n"
+        "    changed since the preview: preview it again\n"
+        "row 2  rejected  site2-sw-002\n"
+        "    tags: there is no tag lab\n"
+        "row 3  stale  site2-sw-003\n"
+        "    changed since the preview: preview it again\n"
+        "row 4  rejected  site2-sw-004\n"
+        "    tags: there is no tag lab\n"
+        "row 5  stale  site2-sw-005\n"
+        "    changed since the preview: preview it again\n"
+        "row 6  rejected  site2-sw-006\n"
+        "    tags: there is no tag lab\n"
+        "hirdir: applied: 0 of 6 rows; 3 changed since the preview and were left out; 3 were "
+        "refused when they were applied: preview them again\n"
     )
 
 
