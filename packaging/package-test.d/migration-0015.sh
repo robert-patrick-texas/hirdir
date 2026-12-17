@@ -43,7 +43,7 @@ routes_0015="capacity:/reports/capacity coverage:/reports/coverage renewals:/rep
 # had hold other rows now than they did, the audit trail among them, with their names.
 # The copy and its directory are removed again.
 migrated_0015() {
-    inside runuser -u hirdir -- bash -c '
+    fed_inside runuser -u hirdir -- bash -s -- "$1" 2>&1 <<'SH' | tail -n 1
 set -e
 scratch=$(mktemp -d)
 trap "rm -rf \"${scratch:?}\"" EXIT
@@ -65,7 +65,8 @@ differing = [table for table in had if rows(before, table) != rows(after, table)
 (kept,) = after.execute(\"SELECT count(*) FROM kept_answers\").fetchone()
 new = sorted(set(tables(after)) - set(tables(before)))
 print(revision, \"new:\", *new, \"| kept_answers:\", kept, \"rows |\", len(had) - len(differing), \"of\", len(had), \"tables as they were\", *differing)
-" "$1" "$scratch/hirdir.db"' migrated_0015 "$1" 2>&1 | tail -n 1
+" "$1" "$scratch/hirdir.db"
+SH
 }
 
 # What the previous release has of this, and what the upgrade is to leave as it is. The

@@ -28,6 +28,7 @@ dev = [
     "pytest-testmon>=2.3.0",
     "pytest-xdist>=3.8.0",
     "ruff",
+    "shellcheck-py>=0.12.0.1",
     "ty",
 ]
 docs = ["markdown-it-py", "mdit-py-plugins", "pygments"]
