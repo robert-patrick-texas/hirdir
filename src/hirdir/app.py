@@ -170,19 +170,24 @@ class _Looked:
 
     def __init__(self, receive: Receive) -> None:
         self._receive = receive
-        self._held: list[Message] = []
+        # The one message that was looked at and is not handed on yet.
+        self._held: Message | None = None
 
     async def __call__(self) -> Message:
-        return self._held.pop() if self._held else await self._receive()
+        if self._held is None:
+            return await self._receive()
+        held, self._held = self._held, None
+        return held
 
     async def gone(self) -> bool:
         """Say whether the client of the request has gone, without waiting for it. A
         piece of its body that is there already is held for the application, and a
         client that is still sending its body is still there."""
-        with anyio.CancelScope() as looking:
-            looking.cancel()
-            self._held.append(await self._receive())
-        return bool(self._held) and self._held[0]["type"] == "http.disconnect"
+        if self._held is None:
+            with anyio.CancelScope() as looking:
+                looking.cancel()
+                self._held = await self._receive()
+        return self._held is not None and self._held["type"] == "http.disconnect"
 
 
 class _Answer:
