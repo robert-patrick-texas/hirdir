@@ -209,10 +209,13 @@ def holds(
         "disconnected": disconnected,
     }
     days = {Day.FIRST: first, Day.LAST: first if last is None else last}
-    return all(
-        any(_IN_PYTHON[test.op](read[test.reads], _compared(test, days)) for test in clause)
-        for clause in rule
-    )
+    for clause in rule:
+        for test in clause:
+            if _IN_PYTHON[test.op](read[test.reads], _compared(test, days)):
+                break
+        else:
+            return False
+    return True
 
 
 def column(
