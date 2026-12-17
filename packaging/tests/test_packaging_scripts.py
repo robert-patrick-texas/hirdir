@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.stand_ins import stand_ins
 
 PACKAGING = Path(__file__).resolve().parents[1]
 ROOT = PACKAGING.parent
@@ -39,17 +40,13 @@ def run(folder: Path, script: str, tools: dict[str, str], status: int = 0) -> st
     """Run a script of bash in a folder, as the package test runs, with these stand-ins
     before the tools of the host, and see that it ends with this status. Return what it
     printed, and what it said on its errors after that."""
-    stand_ins = folder / "bin"
-    stand_ins.mkdir()
-    for name, text in tools.items():
-        (stand_ins / name).write_text(text)
-        (stand_ins / name).chmod(0o755)
+    tools_first = stand_ins(folder / "bin", tools)
     bash = shutil.which("bash")
     assert bash is not None
     done = subprocess.run(  # noqa: S603 - our own script, with stand-ins of our own
         [bash, "-c", f"set -euo pipefail\n{script}"],
         cwd=folder,
-        env={"PATH": f"{stand_ins}:/usr/bin:/bin"},
+        env={"PATH": f"{tools_first}:/usr/bin:/bin"},
         capture_output=True,
         text=True,
         timeout=60,
@@ -62,16 +59,14 @@ def run(folder: Path, script: str, tools: dict[str, str], status: int = 0) -> st
 # docker run: says whether the port that the browser is to listen on is claimed, so that
 # no other run of a test on the host could draw it too.
 DOCKER = """#!/usr/bin/env python3
-import socket, sys
+import sys
+sys.path.insert(0, PORTS)
+import ports
 if sys.argv[1] == "run":
     port = int(sys.argv[sys.argv.index("--port") + 1])
-    with socket.socket(type=socket.SOCK_DGRAM) as other:
-        try:
-            other.bind(("127.0.0.1", port))
-            print("the port is not claimed", file=sys.stderr)
-        except OSError:
-            print("the port is claimed", file=sys.stderr)
-"""
+    said = "claimed" if ports.claimed(port) else "not claimed"
+    print("the port is", said, file=sys.stderr)
+""".replace("PORTS", repr(str(ROOT / "tests/acceptance")))
 
 
 def test_the_browser_listens_on_a_port_that_is_claimed(tmp_path: Path) -> None:

@@ -8,7 +8,7 @@ which have no list to find one in.
 Each route is tried on a record of the examples, the one of its kind that has the most
 of the fields its `PATCH` takes, as `hirdir admin load-examples` loads them. Each field
 is sent as null by itself, by an Admin; a field that changed is given its value back
-before the next. The table, `pins/patch_null.json`, says for each route and field:
+before the next. The table, `tests/pins/patch_null.json`, says for each route and field:
 `cleared` where it had a value and has none after; `blank, as it was` where it had none;
 `kept` where the request was answered 200 and the value stayed; `set to` and the value,
 where it was answered 200 and the field took another value; `not shown` where the answer
@@ -37,7 +37,7 @@ from hirdir.io import examples
 from tests.conftest import ADMIN_CODE, application, sign_in
 
 TABLE: dict[str, dict[str, str]] = json.loads(
-    (Path(__file__).parent / "pins" / "patch_null.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[1] / "pins" / "patch_null.json").read_text(encoding="utf-8")
 )
 # The routes of the signed-in person's own records, which have no list to find one in:
 # they change a contact and an operator by the rules of `PATCH /contacts/{hid}` and
