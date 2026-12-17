@@ -8,11 +8,16 @@ whose answer P-373 (7) changes.
 
 Each route is tried on a record of the examples, the one of its kind that has the most
 of the fields its `PATCH` takes, as `hirdir admin load-examples` loads them. Each field
-is sent as null by itself, by an Admin; a field that is cleared is given its value back
+is sent as null by itself, by an Admin; a field that changed is given its value back
 before the next. The table, `pins/patch_null.json`, says for each route and field:
 `cleared` where it had a value and has none after; `blank, as it was` where it had none;
-`kept` where the request was answered 200 and the value stayed; `not shown` where the
-answer does not hold the field; or the status and what the refusal says of each field.
+`kept` where the request was answered 200 and the value stayed; `set to` and the value,
+where it was answered 200 and the field took another value; `not shown` where the answer
+does not hold the field; or the status and what the refusal says of each field.
+
+A field that is `kept` or `set to` a value reads null as neither a clear nor a 422.
+P-373 (7) makes it one of the two, so the table does not hold such a field to today's
+answer alone: a clear, or a 422 on the field, passes there too. Any other answer fails.
 """
 
 import json
@@ -42,6 +47,15 @@ NAMED = re.compile(r"\{[a-z_]+\}")
 # the capacity balance says why.
 ALONG = {"/api/v1/capacity-records/{hid}": {"note": "a correction"}}
 HID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def agrees(field: str, pinned: str | None, said: str) -> bool:
+    """Say whether what a `PATCH` of null did with a field is the pinned answer, or, where
+    null is read as neither a clear nor a 422 today, one that P-373 (7) asks for."""
+    if pinned == said:
+        return True
+    ignored = pinned is not None and (pinned == "kept" or pinned.startswith("set to "))
+    return ignored and (said == "cleared" or said.startswith(f"422 {field}: "))
 
 
 @pytest.fixture(scope="module")
@@ -162,14 +176,18 @@ class Patcher:
         self.now = after = answer.json()
         if field not in after:
             return "not shown"
-        if after[field] not in (None, [], ""):
+        if after[field] == before.get(field) and after[field] not in (None, [], ""):
             return "kept"
-        if before.get(field) in (None, [], ""):
+        if after[field] not in (None, [], ""):
+            said = f"set to {json.dumps(after[field])}"
+        elif before.get(field) in (None, [], ""):
             return "blank, as it was"
+        else:
+            said = "cleared"
         restored = self.patch(after["row_version"], {field: before[field]})
         assert restored.status_code == 200, (field, restored.text)
         self.now = restored.json()
-        return "cleared"
+        return said
 
 
 def _made(client: TestClient, headers: dict[str, str], path: str) -> None:
@@ -209,8 +227,12 @@ def test_a_patch_with_null_clears_or_refuses_each_field_of_every_record(
     assert sorted(routes) == sorted(TABLE), "a route was added or taken away"
     found = {path: observe(admin_client, path, fields) for path, fields in routes.items()}
     wrong = {
-        path: {field: (TABLE[path].get(field), said) for field, said in answers.items()}
+        path: {
+            field: (TABLE[path].get(field), answers.get(field))
+            for field in {*answers, *TABLE[path]}
+            if field not in answers or not agrees(field, TABLE[path].get(field), answers[field])
+        }
         for path, answers in found.items()
-        if answers != TABLE[path]
     }
+    wrong = {path: fields for path, fields in wrong.items() if fields}
     assert not wrong, wrong

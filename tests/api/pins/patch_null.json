@@ -2,7 +2,7 @@
   "/api/v1/addresses/{hid}": {
     "address": "422 address: an IPv4 or IPv6 address",
     "network_hid": "cleared",
-    "role": "kept",
+    "role": "set to \"management\"",
     "is_primary": "kept"
   },
   "/api/v1/agreements/{hid}": {
@@ -328,7 +328,7 @@
   },
   "/api/v1/networks/{hid}": {
     "label": "422 label: must not be blank",
-    "kind": "kept"
+    "kind": "set to \"network\""
   },
   "/api/v1/operators/{hid}": {
     "label": "422 label: at most 40 characters, not blank, with no semicolon",
@@ -340,8 +340,8 @@
   "/api/v1/owners/{hid}": {
     "label": "422 label: must not be blank",
     "organization": "cleared",
-    "is_external": "kept",
-    "exception_reason": "cleared",
+    "is_external": "set to false",
+    "exception_reason": "422 exception_reason: say why this owner is an exception",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
     "tags": "blank, as it was"
   },
