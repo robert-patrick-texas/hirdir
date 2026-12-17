@@ -1059,8 +1059,6 @@ class LoadPerson(Model):
     last_at: datetime = Field(description="When the last of its requests came.")
 
 
-
-
 class Load(Model):
     """The server's own measures of its last ten minutes, kept in memory (P-265, P-266)."""
 
