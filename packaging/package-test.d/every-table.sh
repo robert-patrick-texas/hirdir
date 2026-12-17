@@ -932,7 +932,7 @@ own_and_retired() {
         "$made $code $(head -n 1 "$work/cli.whoami") | $(matches '^operator +PKO3  #1f6feb$' "$work/cli.whoami")" \
         '0 1 1 1 0 True 0 [null, ["PKO3"]] 0 pkg-own  role: viewer  groups: - | 1'
     code=0
-    printf '%s\n' "$own_new" "$own_cli" "$own_cli" |
+    printf '%s\n' "$own_new" "$own_cli" |
         inside --token --fed env XDG_CONFIG_HOME=/tmp/pkg-own HIRDIR_URL=http://127.0.0.1:8715 \
             hirdir profile access-code >"$work/cli.code" 2>"$work/cli.err" || code=$?
     made="$code $(matches 'the access code of pkg-own is changed; every other session has ended, and this one goes on until ' "$work/cli.code") $(matches 'the token given by --token or HIRDIR_TOKEN has ended: use the one kept' "$work/cli.err")"
@@ -946,7 +946,7 @@ own_and_retired() {
     made="$made $status"
     sign_in pkg-own "$own_cli"
     token=$admin_token
-    expect "S56 hirdir profile access-code asks for the code they have and twice for the new one, changes it and keeps the new session: the token it was given has ended, which it says; the session it kept answers; the code before signs in no longer, and the new one does" \
+    expect "S56 hirdir profile access-code reads the code they have and the new one from its input, a line each, as it does where that is not a terminal (P-382), changes it and keeps the new session: the token it was given has ended, which it says; the session it kept answers; the code before signs in no longer, and the new one does" \
         "$made $status" '0 1 1 401 0 pkg-own  role: viewer  groups: - 401 200'
 
     # S57. An account in two groups with a role of its own.

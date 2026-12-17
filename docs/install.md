@@ -3011,6 +3011,9 @@ Look at the scripts that give an access code to `hirdir admin`:
   --access-code ada`. A script of before, which gives the code after `--access-code`,
   is refused as a mistake of usage, exit `2`, and nothing is made or changed. Without
   `--access-code`, hirdir makes the code and prints it once, as before.
+- **`hirdir profile access-code` reads the new code once from its input** where that is
+  not a terminal, as `hirdir admin` does, where it read it twice. On a terminal it still
+  asks for it twice.
 
 Going back to 0.9.25 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the
