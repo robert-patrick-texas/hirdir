@@ -26,10 +26,12 @@ server, with the ceiling its settings have. The acceptance scenarios start a ser
 it is released, with its ceiling.
 """
 
+import io
 import shutil
 import sqlite3
-from collections.abc import Iterator
-from contextlib import closing
+import sys
+from collections.abc import Generator, Iterator, Mapping
+from contextlib import closing, contextmanager
 from dataclasses import replace
 from pathlib import Path
 
@@ -37,6 +39,7 @@ import pytest
 from argon2 import PasswordHasher
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from typer.testing import CliRunner
 
 from hirdir.app import bind, create_app
 from hirdir.auth import codes
@@ -165,6 +168,31 @@ def sign_in(client: TestClient, username: str, code: str) -> dict[str, str]:
     response = client.post("/api/v1/auth/sign-in", json={"username": username, "access_code": code})
     assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+class _Terminal(io.StringIO):
+    """Standard input that is a terminal."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+class TerminalRunner(CliRunner):
+    """A CliRunner whose input is a terminal, where a person types: a command that asks
+    whether its input is one is told that it is, and asks (P-382). The prompts of a
+    CliRunner read what it is given to type by themselves. The input of any other
+    CliRunner is a pipe."""
+
+    @contextmanager
+    def isolation(
+        self,
+        input: str | bytes | None = None,
+        env: Mapping[str, str | None] | None = None,
+        color: bool = False,
+    ) -> Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]:
+        with super().isolation(input, env, color) as streams:
+            sys.stdin = _Terminal()
+            yield streams
 
 
 @pytest.fixture

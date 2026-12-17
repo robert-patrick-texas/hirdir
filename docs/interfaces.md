@@ -3926,13 +3926,14 @@ database directly, because it must work before any account exists:
 
 ```bash
 hirdir admin create-user --role admin NAME       # prints a new access code once, as long as access_code_min_length asks
-hirdir admin create-user --access-code CODE NAME # a code of your choosing, of access_code_min_length at the least
+hirdir admin create-user --access-code NAME      # a code of your choosing, asked for twice or read from the input
 hirdir admin create-user --role admin --name 'Ada Example' --email ada@example.org NAME   # and its contact
 hirdir admin create-user --group NOC --group 'Field team' NAME   # in each group by its name; a group's role is the user's (P-304)
 hirdir admin create-user --no-role NAME          # a person who holds no role, with the warning that it cannot sign in (P-313)
 hirdir admin create-user --kind service --role viewer NAME   # a service account, which holds tokens
 hirdir admin create-user --kind agent --for sam --role inventory NAME   # an agent, answerable to sam (P-316)
-hirdir admin reset-access-code NAME
+hirdir admin reset-access-code NAME              # prints a new access code once, and ends every session
+hirdir admin reset-access-code --access-code NAME   # a code of your choosing, as create-user takes it
 hirdir admin migrate
 hirdir admin backup
 hirdir admin restore FILE
@@ -3966,6 +3967,15 @@ is no person or is retired, `--role admin` and a `--group` that grants Admin are
 refused by the rules, exit `4`, with nothing made. The agent made prints `created NAME,
 an agent answerable to sam, with the inventory role`, and, where sam holds no role or is
 disabled, `NAME's tokens are refused while sam holds no role`.
+
+`--access-code` of `hirdir admin create-user` and `hirdir admin reset-access-code` takes
+no value (P-382): the command asks for the code, `Access code` and then `Access code
+again`, neither shown as it is typed, and asks again where the two differ. Where its
+input is not a terminal, as in a pipe or a script, it reads the code from the first line
+of its input, the line's end left off, and asks nothing. So the code is never on a
+command line, where `ps` and the shell's history show it. The code is held to the rules
+of a typed code, and is not printed back. Without `--access-code`, the server makes the
+code and the command prints it once.
 
 `hirdir admin serve` answers requests and applies nothing. `hirdir admin work` is the
 second process of the service (P-267): it applies the imports and bulk edits that

@@ -212,6 +212,26 @@ def test_a_request_in_a_container_has_its_token_from_a_file_and_a_code_on_its_in
     ]
 
 
+def test_hirdir_admin_is_given_a_code_on_its_input_from_0_9_26(tmp_path: Path) -> None:
+    """From 0.9.26 `--access-code` of `hirdir admin` takes no value and reads the code on
+    its input, so the package test gives it there. A release before takes the code only
+    as the value of the option, on the command line, and is given it so (P-382)."""
+    said = run(
+        tmp_path,
+        "work=$PWD container=pkg-container\n"
+        + function("inside", "admin_code")
+        + "admin_code 0.9.26 pkg-code-0001 create-user pkg-admin --role admin\n"
+        "admin_code 1.0.0 pkg-code-0001 reset-access-code pkg-admin\n"
+        "admin_code 0.9.25 old-code-0001 reset-access-code pkg-admin\n",
+        {"docker": EXEC},
+    )
+    assert said.splitlines() == [
+        "hirdir admin create-user pkg-admin --role admin --access-code pkg-code-0001",
+        "hirdir admin reset-access-code pkg-admin --access-code pkg-code-0001",
+        "hirdir admin reset-access-code pkg-admin --access-code old-code-0001 -",
+    ]
+
+
 def secretless(real: str) -> str:
     """A stand-in for a tool of the host that fails where a token or an access code of the
     test is among its arguments, which every user of the host sees in ps, and otherwise

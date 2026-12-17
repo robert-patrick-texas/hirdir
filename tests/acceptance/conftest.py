@@ -37,11 +37,13 @@ class Server:
     url: str
     env: dict[str, str]
 
-    def admin(self, *arguments: str) -> str:
-        """Run `hirdir admin` with arguments and return what it printed."""
+    def admin(self, *arguments: str, code: str | None = None) -> str:
+        """Run `hirdir admin` with arguments and return what it printed. An access code is
+        given on its input, a pipe, as `--access-code` reads it (P-382)."""
         result = subprocess.run(  # noqa: S603 - our own command with fixed arguments
             [*HIRDIR, "admin", *arguments],
             env=self.env,
+            input=None if code is None else f"{code}\n",
             capture_output=True,
             text=True,
             check=False,
@@ -128,7 +130,9 @@ def started(tmp_path: Path, first_admin: bool = True) -> Generator[Server]:
             assert time.monotonic() < deadline, "the background work did not get under way"
             time.sleep(0.05)
         if first_admin:
-            running.admin("create-user", ADMIN[0], "--role", "admin", "--access-code", ADMIN[1])
+            running.admin(
+                "create-user", ADMIN[0], "--role", "admin", "--access-code", code=ADMIN[1]
+            )
         yield running
     finally:
         if worker is not None:

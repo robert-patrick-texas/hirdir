@@ -38,9 +38,17 @@ On a host that already has `hirdir`, the same command upgrades it: see
 sudo hirdir admin create-user --role admin --name 'Ada Example' --email ada@example.org ada
 ```
 
-The command prints an access code once. Give `--access-code` to choose the code instead:
-a code that is typed has at least 12 characters, unless the setting
-`access_code_min_length` says another length.
+The command prints an access code once. Give `--access-code` to choose the code instead.
+It then asks for the code twice, shown nowhere, or reads it from one line of its input
+where that is not a terminal, so that the code is never on the command line:
+
+```bash
+printf '%s\n' "$CODE" | sudo hirdir admin create-user --role admin --access-code ada
+```
+
+A code that is typed has at least 12 characters, unless the setting
+`access_code_min_length` says another length. `hirdir admin reset-access-code
+--access-code` takes a code of your choosing in the same way.
 `--name`, `--email`, `--phone` and `--phone2` make the contact that the user is: every
 person is a contact, and a user is a contact who signs in. Left out, the user has no
 contact and is shown by its username until an Admin gives it one.
@@ -2992,6 +3000,17 @@ event. It takes its backup and stops and starts the service as every upgrade doe
 
 Every import and bulk edit from before is as it was: one that waits to be applied is
 applied as before.
+
+Look at the scripts that give an access code to `hirdir admin`:
+
+- **`--access-code` takes no value** (P-382). `hirdir admin create-user --access-code` and
+  `hirdir admin reset-access-code --access-code` ask for the code twice on a terminal, and
+  read it from one line of their input where that is not a terminal. So the code is no
+  longer on a command line, where `ps` and the shell's history show it. A script gives
+  it on the input: `printf '%s\n' "$CODE" | sudo hirdir admin reset-access-code
+  --access-code ada`. A script of before, which gives the code after `--access-code`,
+  is refused as a mistake of usage, exit `2`, and nothing is made or changed. Without
+  `--access-code`, hirdir makes the code and prints it once, as before.
 
 Going back to 0.9.25 is by the backup the upgrade took, as
 [Going back to the release before](#going-back-to-the-release-before) says, since the

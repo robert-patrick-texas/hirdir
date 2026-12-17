@@ -279,7 +279,7 @@ fresh_inventory() {
     echo "$port" >"$state/port"
     (umask 077 && od -An -tx1 -N16 /dev/urandom | tr -d ' \n' >"$state/access-code")
     if ! { hirdir_admin migrate &&
-        hirdir_admin create-user "$admin" --role admin --access-code "$(cat "$state/access-code")"; } \
+        hirdir_admin create-user "$admin" --role admin --access-code <"$state/access-code"; } \
         >"$state/setup.log" 2>&1; then
         tail -n 20 "$state/setup.log" >&2
         die "the inventory was not made: see $state/setup.log"

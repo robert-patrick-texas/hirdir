@@ -55,6 +55,20 @@ inside() {
     docker exec "${options[@]}" "$into" "$@"
 }
 
+# admin_code RELEASE CODE ARGUMENT...: run hirdir admin ARGUMENT... in the container with
+# an access code of a person's choosing, CODE, given as hirdir RELEASE takes it. From
+# 0.9.26 --access-code takes no value and the code goes on the input (P-382), so it is
+# on no command line. A release before takes it only as the value of --access-code.
+admin_code() {
+    local release=$1 code=$2
+    shift 2
+    if dpkg --compare-versions "$release" ge 0.9.26; then
+        printf '%s\n' "$code" | inside --fed hirdir admin "$@" --access-code
+    else
+        inside hirdir admin "$@" --access-code "$code"
+    fi
+}
+
 # request METHOD PATH [curl options]: one request from the host through nginx. It sets
 # $status, leaves the body in $work/body, and keeps the headers of every response of
 # the run in $work/headers.all for the check that none of them set a cookie.

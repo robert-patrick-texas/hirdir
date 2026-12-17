@@ -139,7 +139,7 @@ before_0017() {
     grants_made=$((grants_made + 3))
     # And an Admin that hirdir admin makes, on the host, with a code that is typed
     # there, as the first Admin of an install may have been made.
-    inside hirdir admin create-user upgrade-17-cli --role admin --access-code "$typed_cli_0017" >"$work/create-user.log" 2>&1 || true
+    admin_code "$previous_version" "$typed_cli_0017" create-user upgrade-17-cli --role admin >"$work/create-user.log" 2>&1 || true
     made="$made $(grep -c '^created upgrade-17-cli with the admin role$' "$work/create-user.log" || true) $(grep -c '^access code: ' "$work/create-user.log" || true)"
     wanted="$wanted 1 0"
     codes_0017[cli]=$typed_cli_0017
@@ -323,10 +323,10 @@ length_0017() {
     made="$made $status $(json '[[e["field"], e["message"]] for e in d["errors"]]')"
     api POST /users '{"username": "upgrade-17-never", "access_code": "eleven-char"}'
     made="$made $status $(json '[e["field"] for e in d["errors"]]')"
-    inside hirdir admin reset-access-code upgrade-17-short --access-code eleven-char >"$work/admin-code.log" 2>&1 || code=$?
+    admin_code "$version" eleven-char reset-access-code upgrade-17-short >"$work/admin-code.log" 2>&1 || code=$?
     made="$made $code $(matches 'at least 12 characters' "$work/admin-code.log")"
     code=0
-    inside hirdir admin create-user upgrade-17-never --access-code eleven-char >"$work/admin-code.log" 2>&1 || code=$?
+    admin_code "$version" eleven-char create-user upgrade-17-never >"$work/admin-code.log" 2>&1 || code=$?
     made="$made $code $(matches 'at least 12 characters' "$work/admin-code.log")"
     api GET '/users?q=upgrade-17-never&retired=yes'
     made="$made $(json_field total)"

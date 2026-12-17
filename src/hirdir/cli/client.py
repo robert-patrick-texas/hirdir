@@ -8,6 +8,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import sys
 import tomllib
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
@@ -101,6 +102,17 @@ def say(text: str, *, err: bool = False) -> None:
     """Print one line for a person to read: every line the CLI prints but for JSON, whose
     own form escapes a control character, and for a file, which is written as it is."""
     typer.echo(shown(text), err=err)
+
+
+def typed_code(prompt: str, again: str | None = None) -> str:
+    """Return an access code that a person types, shown nowhere (P-382). On a terminal it
+    is asked for with `prompt`, and with `again` a second time, until the two agree. Where
+    the input is not a terminal, as a pipe, it is the first line of the input, its end left
+    off, and nothing is asked. So a script gives a code on the input, and never on a
+    command line, where `ps` and the shell's history show it."""
+    if sys.stdin.isatty():
+        return typer.prompt(prompt, hide_input=True, confirmation_prompt=again or False)
+    return sys.stdin.readline().removesuffix("\n").removesuffix("\r")
 
 
 def fail(message: str, code: int, more: Iterable[str] = ()) -> typer.Exit:

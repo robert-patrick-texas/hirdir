@@ -1519,7 +1519,8 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     it: migration 0022 adds a plain index on the status of the import jobs, named as the
     model names it, creates no table, changes no row and writes no event; and the file of
     the package test names the index as table_read prints it and compares the jobs and
-    their rows as it compares the tables of the inventory (P-379)."""
+    their rows as it compares the tables of the inventory (P-379); and the notes say that
+    `--access-code` of `hirdir admin` takes no value now (P-382)."""
     from hirdir.db.models import ImportJob, ImportRow
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
@@ -1562,6 +1563,9 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     assert f"One index is added, `{index.name}`, on the status of the import jobs" in page
     assert "Nothing that is held is changed, and the upgrade writes no audit event." in page
     assert "Going back to 0.9.25 is by the backup the upgrade took" in page
+    # A change of the command line before 1.0.0, which a script of before meets.
+    assert "**`--access-code` takes no value** (P-382)." in page
+    assert "is refused as a mistake of usage, exit `2`, and nothing is made or changed" in page
 
 
 def test_what_git_ignores_is_never_packed() -> None:
