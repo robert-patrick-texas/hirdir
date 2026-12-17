@@ -441,3 +441,28 @@ def test_a_link_to_a_retired_record_is_noted_by_its_label(
         "links to the retired site Americas > Central > Site-9",
         "links to the retired circuit EC-1001",
     ]
+
+
+# A row that makes its record with an HID no record has is refused where its key, or the
+# identifier of its system, finds another record: the refusal names that record by its
+# label (P-373 (5)), where it gave the row's own key, also where the identifier, and not
+# the key, found the record.
+def test_a_new_hid_names_the_record_found_in_its_place_by_its_label(
+    files: Files, make: Maker, entry: dict[str, Any]
+) -> None:
+    found = _items(make, entry)
+    _register(make, _system(make), found[1], "sw-02")
+    said = []
+    for text, system in (
+        (f"hid,vendor,pid,serial_number\n{new_hid()},Example Networks,SW-48,SN-L1\n", None),
+        (f"hid,asset_tag,hostname\n{new_hid()},AT-L4,site2-sw-04\n", None),
+        (f"hid,external_id,hostname\n{new_hid()},ext-sw-02,site2-sw-09\n", SYSTEM),
+    ):
+        (row,) = files.preview("items", text, system=system)["rows"]
+        said += [(one["field"], one["message"]) for one in row["reasons"]]
+    leave = "give that, or leave the HID out"
+    assert said == [
+        ("hid", f"Core A has the HID {found[0]['hid']}: {leave}"),
+        ("hid", f"AT-L4 has the HID {found[3]['hid']}: {leave}"),
+        ("hid", f"site2-sw-02 has the HID {found[1]['hid']}: {leave}"),
+    ]

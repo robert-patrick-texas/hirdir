@@ -172,9 +172,9 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
     It is refused where the text is no HID as the server makes one, a UUID of version
     7; where a record of any table has that HID, or had it and was deleted or removed,
     which the audit trail says, since an HID is one record's for good and a file brings
-    nothing back; where the row's own key finds another record, which it names, so that
-    a file of another inventory makes no second of what this one has; and in a bulk
-    edit, which changes records that exist.
+    nothing back; where the row's own key, or the system's identifier, finds another
+    record, which it names by its label, so that a file of another inventory makes no
+    second of what this one has; and in a bulk edit, which changes records that exist.
     """
     db = run.db
     if run.mode == "update":
@@ -210,7 +210,9 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
         # registration is written.
         other = None
     if other is not None and other.hid not in run.made:
-        named = which.key(values, other)
+        # Named by its label, since the system's identifier may have found it, and not the
+        # row's key.
+        named = which.called(run, other)
         raise Conflict(
             f"this row names {named}, which is another record, by an HID it does not have",
             {"hid": f"{named} has the HID {other.hid}: give that, or leave the HID out"},
