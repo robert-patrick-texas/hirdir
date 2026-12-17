@@ -4145,6 +4145,10 @@ def show_circuit(
     weight = found["effective"]["support_weight"]
     if weight["value"] is not None and weight["source"] != "own":
         weight = {**weight, "value": f"{weight['value']} ({weight['source']})"}
+    # A draft is not yet in service, and its cost is what it will cost (P-377 (2)).
+    draft = found["record_status"] == "draft"
+    in_service = str(found["in_service"]).lower()
+    planned = " (what it will cost)" if draft else ""
     lines: list[tuple[str, Any]] = [
         ("hid", found["hid"]),
         ("name", found["name"]),
@@ -4165,7 +4169,7 @@ def show_circuit(
         ("billing_contract", found["billing_contract"]),
         *_circuit_dates(found),
         ("production", found["production"]),
-        ("in_service", found["in_service"]),
+        ("in_service", f"{in_service} (a draft is not yet in service)" if draft else in_service),
         ("support_weight", weight["value"]),
         ("owner", found["owner"]["label"] if found["owner"] else None),
         ("owner_exception", found["owner_exception_reason"] or found["owner_exception"] or None),
@@ -4178,7 +4182,10 @@ def show_circuit(
             ("device", f"{device['name']} on the {device['side'].upper()} side{lands}{retired}")
         )
     lines += [("cost", _cost_line(line)) for line in found["costs"] or []]
-    lines += [("monthly_cost", found["monthly_cost"]), ("annual_cost", found["annual_cost"])]
+    lines += [
+        ("monthly_cost", f"{found['monthly_cost']}{planned}"),
+        ("annual_cost", f"{found['annual_cost']}{planned}"),
+    ]
     for group in found["groups"] or []:
         retired = " (retired)" if group["record_status"] == "retired" else ""
         reached = " (Z side)" if group.get("z_side") else ""
