@@ -8,9 +8,10 @@
 //   the record is read again is not pinned: that changes.
 //
 //   The forms: an item's condition, its move to another state, its standing in a state,
-//   its retirement and its return; the name and description of a group of users; a
-//   place's move; an operator's hand-over, here Leave open; and a user's retirement. Those of a user's
-//   contact given or taken and of whom an agent answers to are pinned so in
+//   its purchase line, its retirement and its return; the name and description of a group
+//   of users; a place's move; an operator's hand-over, here Leave open; the master that is
+//   seen of a stack; the side where a circuit's cost counts; and a user's retirement. Those
+//   of a user's contact given or taken and of whom an agent answers to are pinned so in
 //   forms-late.spec.ts.
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
@@ -38,6 +39,17 @@ const STALE =
 /** The refusal a form shows: the first paragraph of its error. */
 function refusal(part: Locator): Locator {
   return part.locator(".alert-error > p").first();
+}
+
+/**
+ * Press Reload under a stale refusal, and wait until the form has taken the record read
+ * again: the refusal is gone then, today and once the form is keyed by its HID (P-374 (1)).
+ */
+async function reload(page: Page, part: Locator, path: string): Promise<void> {
+  const reread = answer(page, "GET", path);
+  await part.getByRole("button", { name: "Reload" }).click();
+  expect((await reread).status()).toBe(200);
+  await expect(refusal(part)).toHaveCount(0);
 }
 
 /** Move an item to a state through the API, as somebody else would. */
@@ -98,7 +110,7 @@ test("an item's condition: a save over another's change is refused as stale, and
   expect((await refused).status()).toBe(409);
   await expect(refusal(form)).toHaveText(STALE);
 
-  await form.getByRole("button", { name: "Reload" }).click();
+  await reload(page, form, item.path);
   await expect(page.getByTestId("condition")).toHaveAttribute("data-condition", "");
   await form.getByLabel("Condition").selectOption({ index: 1 });
   const chosen = await form.getByLabel("Condition").inputValue();
@@ -133,7 +145,7 @@ test("an item's move to another state: refused as stale over another's change, a
   await expect(refusal(form)).toHaveText(STALE);
   await expect(page.getByTestId("state")).toHaveText("Delivered");
 
-  await form.getByRole("button", { name: "Reload" }).click();
+  await reload(page, form, item.path);
   await expect(page.getByTestId("state")).toHaveText("Delivered");
   await move();
   await expect(page.getByTestId("state")).toHaveText("Assigned");
@@ -174,7 +186,7 @@ test("an item's standing in its state: refused as stale over another's change, a
   await expect(refusal(form)).toHaveText(STALE);
   await expect(page.getByTestId("disposition")).toHaveText("Production");
 
-  await form.getByRole("button", { name: "Reload" }).click();
+  await reload(page, form, path);
   await expect(page.getByTestId("intent")).toHaveText("Expected online");
   await standing();
   await expect(page.getByTestId("disposition")).toHaveText("Spare");
@@ -203,7 +215,7 @@ test("an item's retirement and its return: each refused as stale over another's 
   expect((await refused).status()).toBe(409);
   await expect(refusal(part)).toHaveText(STALE);
 
-  await part.getByRole("button", { name: "Reload" }).click();
+  await reload(page, part, item.path);
   await expect(part.getByRole("button", { name: "Retire item" })).toBeEnabled();
   await retire();
   const retired = region(page, "Retired");
@@ -216,7 +228,7 @@ test("an item's retirement and its return: each refused as stale over another's 
   await retired.getByRole("button", { name: "Bring back as active" }).click();
   expect((await back).status()).toBe(409);
   await expect(refusal(retired)).toHaveText(STALE);
-  await retired.getByRole("button", { name: "Reload" }).click();
+  await reload(page, retired, item.path);
   await expect(retired.getByRole("button", { name: "Bring back as active" })).toBeEnabled();
   await retired.getByRole("button", { name: "Bring back as active" }).click();
   await expect(region(page, "Retire").getByRole("button", { name: "Retire item" })).toBeVisible();
@@ -248,7 +260,7 @@ test("a group's name and description: a save over another's change is refused as
   expect((await refused).status()).toBe(409);
   await expect(refusal(form)).toHaveText(STALE);
 
-  await form.getByRole("button", { name: "Reload" }).click();
+  await reload(page, form, path);
   await expect(form.getByLabel("Description")).toHaveValue("Second");
   await form.getByLabel("Name").fill(`${name} renamed`);
   const saved = answer(page, "PATCH", path);
@@ -286,7 +298,7 @@ test("an operator's hand-over, left open: refused as stale over another's change
   expect((await refused).status()).toBe(409);
   await expect(refusal(part)).toHaveText(STALE);
 
-  await part.getByRole("button", { name: "Reload" }).click();
+  await reload(page, part, path);
   await expect(part.getByRole("button", { name: "Leave open" })).toBeEnabled();
   await part.getByRole("button", { name: "Leave open" }).click();
   await expect(
@@ -320,7 +332,7 @@ test("a user's retirement: refused as stale over another's change, and done afte
   expect((await refused).status()).toBe(409);
   await expect(refusal(ask)).toHaveText(STALE);
 
-  await ask.getByRole("button", { name: "Reload" }).click();
+  await reload(page, ask, path);
   await expect(goAhead(ask)).toBeEnabled();
   await goAhead(ask).click();
   await expect(page.getByTestId("user-state")).toHaveText("Retired");
@@ -357,9 +369,157 @@ test("a place's move: refused as stale over another's change, and done after Rel
   await expect(refusal(part)).toHaveText(STALE);
   await expect(page.getByTestId("place-path")).toHaveText(`${from} > ${name}`);
 
-  await part.getByRole("button", { name: "Reload" }).click();
-  await settled();
+  await reload(page, part, path);
   await move();
   await expect(page.getByTestId("place-path")).toHaveText(`${to} > ${name}`);
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("an item's purchase line: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Vendor ${suffix}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: `PID-${suffix}`,
+  });
+  const reference = `REQ-${suffix}`;
+  await make(request, headers, "/purchase-requests", {
+    reference,
+    status: "ordered",
+    lines: [{ catalog_entry_hid: model.hid, quantity: 2 }],
+  });
+  const line = `${reference}/1`;
+  const hostname = `${suffix}-purchase`;
+  const item = await make(request, headers, "/items", {
+    hostname,
+    lifecycle_state: "Delivered",
+    catalog_entry_hid: model.hid,
+  });
+  const path = `/items/${item.hid}`;
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: hostname })).toBeVisible();
+  const purchase = region(page, "Purchase");
+  const form = page.getByTestId("set-purchase-line");
+  // Today the form closes when the item is read again; P-374 (1) keeps it open. Either way
+  // it is opened here, and the line is chosen again.
+  const name = async () => {
+    const opens = purchase.getByRole("button", { name: "Name the line it arrived on" });
+    if (await opens.isVisible()) await opens.click();
+    await form.getByLabel("Purchase line", { exact: true }).fill(line);
+    await form
+      .getByRole("list", { name: "Lines that match" })
+      .getByRole("button", { name: new RegExp(`^${line} · `) })
+      .click();
+    await form.getByRole("button", { name: "Save" }).click();
+  };
+  await settled();
+  await changeItem(request, headers, path);
+  const refused = answer(page, "PATCH", path);
+  await name();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+  await expect(page.getByTestId("item-purchase-line")).toHaveText("No line of a purchase request");
+
+  await reload(page, form, path);
+  const saved = answer(page, "PATCH", path);
+  await name();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("item-purchase-line")).toContainText(line);
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("a stack's master that is seen: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const members = [`${suffix}-member-1`, `${suffix}-member-2`];
+  const made = [];
+  for (const hostname of members) {
+    made.push(await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" }));
+  }
+  const name = `${suffix}-stack`;
+  const stack = await make(request, headers, "/device-groups", {
+    name,
+    type: "stack",
+    members: made.map((member) => ({ item_hid: member.hid })),
+  });
+  const path = `/device-groups/${stack.hid}`;
+  await page.goto(`./groups/${stack.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const part = region(page, "The master that is seen");
+  const record = async () => {
+    await part.getByLabel("Member seen as master").selectOption({ label: `2: ${members[1]}` });
+    await part.getByRole("button", { name: "Record the master that is seen" }).click();
+  };
+  await settled();
+  await change(request, headers, "patch", path, { expected_members: 2 });
+  const refused = answer(page, "PATCH", path);
+  await record();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expect(page.getByTestId("group-observed-master")).toHaveText("Nobody has recorded one");
+
+  await reload(page, part, path);
+  const saved = answer(page, "PATCH", path);
+  await record();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("group-observed-master")).toContainText(members[1] ?? "");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// Pins today's answer for 0.9.25 (P-370).
+test("the side where a circuit's cost counts: refused as stale over another's change, and done after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const top = await make(request, headers, "/regions", { name: `Counts ${suffix}` });
+  const site = await make(request, headers, "/sites", {
+    name: `Counts ${suffix}`,
+    region_hid: top.hid,
+  });
+  const room = await make(request, headers, "/locations", {
+    name: `Counts ${suffix}`,
+    site_hid: site.hid,
+  });
+  const name = `${suffix} counts`;
+  const circuit = await make(request, headers, "/circuits", {
+    name,
+    a_location_hid: room.hid,
+    z_note: "carrier network",
+  });
+  const path = `/circuits/${circuit.hid}`;
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const part = region(page, "Where it counts");
+  const counts = page.getByTestId("counts-at");
+  await expect(counts).toHaveAttribute("data-side", "a");
+  await settled();
+  await change(request, headers, "patch", path, {
+    billing_account: `Changed by another admin ${suffix}`,
+  });
+  const refused = answer(page, "PATCH", path);
+  await part.getByRole("button", { name: "Count it at the Z side" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expect(counts).toHaveAttribute("data-side", "a");
+
+  await reload(page, part, path);
+  const saved = answer(page, "PATCH", path);
+  await part.getByRole("button", { name: "Count it at the Z side" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(counts).toHaveAttribute("data-side", "z");
   await expectClean(page, seen, ["409 PATCH"]);
 });
