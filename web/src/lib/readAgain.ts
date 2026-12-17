@@ -16,60 +16,33 @@ export function tryingText(what: string, error: ApiError, shown = true): string 
   return `The ${what} could not be read. ${error.status === 0 ? "The server could not be reached." : why} This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
 }
 
-/**
- * How the job on the page is read again and again: how many answers have come, where the
- * last was good, or that it could not be read; null where none is followed.
- */
-export type Following = number | "unread" | null;
-
-/** The readings of the list of jobs that failed since the last that did not. */
-export interface Failures {
-  /** The list that was asked for: the failures of another are none of this one. */
-  of: string;
-  last: ApiError | null;
-  /**
-   * The list says it from this answer of the job on, and at once where none is followed.
-   * Null where it says nothing: none failed, or the job's part says it.
-   */
-  from: number | null;
+/** What the past imports do with the failure of their last reading. */
+export interface ListFailure {
+  /** Said as a failure that the page goes on trying. */
+  trying: ApiError | null;
+  /** Said as a refusal, which is not tried again by itself. */
+  refused: ApiError | null;
+  /** Whether the list is read again by the clock. */
+  again: boolean;
 }
-
-export const NO_FAILURES: Failures = { of: "", last: null, from: null };
 
 /**
- * The failures once `error` is what the list `of` has: the same error is the same reading,
- * and none while it is read again (`reading`) says nothing yet.
- *
- * What fails while the job cannot be read either is the server's, and is said by the job's
- * part. So a failure waits for two good answers of the job: the first may have been asked
- * for before it, and the second was not.
+ * 0.9.25: who speaks of a failure on the Import page, in one rule (P-374): the job's part,
+ * while a job is followed above the past imports, and the past imports only where none is.
+ * Beside a followed job the list says nothing of its own failure, and is read again until
+ * a reading is answered. Where none is followed, a list that holds a job under way says its
+ * failure and goes on trying, and one that holds none says it as a refusal, and is not read
+ * again by itself. A list that holds a job under way is read again whatever it says.
  */
-export function failuresNext(
-  was: Failures,
-  of: string,
-  error: ApiError | null,
-  reading: boolean,
-  job: Following,
-): Failures {
-  const same = was.of === of;
-  let { last, from } = same ? was : NO_FAILURES;
-  if (error !== null && error !== last) {
-    last = error;
-    from ??= typeof job === "number" ? job + 2 : 0;
-  } else if (error === null && !reading) {
-    last = null;
-    from = null;
-  }
-  if (job === "unread") from = null;
-  return same && last === was.last && from === was.from ? was : { of, last, from };
-}
-
-/** What the list says of its failures: nothing that the job's part says. */
-export function listSays({ last, from }: Failures, job: Following): ApiError | null {
-  return from !== null && (typeof job !== "number" || job >= from) ? last : null;
-}
-
-/** Whether a failure is tried again by itself: beside a job, and wherever nothing was said of it. */
-export function triesAgain({ last, from }: Failures, job: Following): boolean {
-  return last !== null && (job !== null || from === null);
+export function listFailure(
+  failure: ApiError | null,
+  followed: boolean,
+  underWay: boolean,
+): ListFailure {
+  const said = followed ? null : failure;
+  return {
+    trying: underWay ? said : null,
+    refused: underWay ? null : said,
+    again: underWay || (followed && failure !== null),
+  };
 }

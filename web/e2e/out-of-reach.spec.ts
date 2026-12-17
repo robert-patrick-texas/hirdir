@@ -9,10 +9,10 @@
 //   2. The server goes as Apply is pressed, with no job of the list under way yet: the
 //      job's part alone says it, and the list is read again once the server is back.
 //   3. The past imports alone: with no job open, they say it, once; with a job open that
-//      can be read, they say that the list could not be. Asked for another list while the
-//      server is away, they leave it to the job's part all the same, and are read again as
-//      soon as the job is; where no job is followed and no list ever came, they say why, and
-//      not that the page goes on trying, since it does not.
+//      can be read, they say nothing of it, and go on trying (0.9.25, P-374). Asked for
+//      another list while the server is away, they leave it to the job's part all the same,
+//      and are read again as soon as the job is; where no job is followed and no list ever
+//      came, they say why, and not that the page goes on trying, since it does not.
 //   4. A busy server keeps its own words and its wait, with Try again, and the keyboard that
 //      pressed it goes to the heading as the button goes, unless it was put elsewhere. A job
 //      that the server has no more, and a session that ended, are not tried again.
@@ -294,7 +294,7 @@ test("a server that goes as Apply is pressed is said by the job alone, and the l
   await cleanButForReach(page, seen);
 });
 
-test("the past imports say it, once, where no job is open and one of them is under way, and their own failure beside a job that can be read", async ({
+test("the past imports say it, once, where no job is open and one of them is under way, and nothing of it beside a job that can be read", async ({
   page,
   account,
   request,
@@ -306,22 +306,36 @@ test("the past imports say it, once, where no job is open and one of them is und
   const reads = new Reads(page, (job) => job.file_name === file);
   await reads.hold();
   const past = pastImports(page);
-  for (const where of ["./import", `./import/${hid}`]) {
-    reads.list = "under way";
-    await page.goto(where);
-    await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
-    const heard = await hear(page, "list");
-    reads.list = "out of reach";
-    await expect(past.getByTestId("trying"), where).toHaveText(trying("list"));
-    await reads.more("list", 3);
-    await expect(past.getByTestId("trying"), where).toHaveText(trying("list"));
-    await expect(page.getByTestId("trying"), where).toHaveCount(1);
-    await expect(past.locator("tbody tr"), where).toHaveAttribute("data-status", "applying");
-    expect(await heard(), where).toEqual([trying("list")]);
-    reads.list = "under way";
-    await expect(page.getByTestId("trying"), where).toHaveCount(0);
-    expect(await heard(), where).toEqual([trying("list"), ""]);
-  }
+  reads.list = "under way";
+  await page.goto("./import");
+  await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
+  const heard = await hear(page, "list");
+  reads.list = "out of reach";
+  await expect(past.getByTestId("trying")).toHaveText(trying("list"));
+  await reads.more("list", 3);
+  await expect(past.getByTestId("trying")).toHaveText(trying("list"));
+  await expect(page.getByTestId("trying")).toHaveCount(1);
+  await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
+  expect(await heard()).toEqual([trying("list")]);
+  reads.list = "under way";
+  await expect(page.getByTestId("trying")).toHaveCount(0);
+  expect(await heard()).toEqual([trying("list"), ""]);
+
+  // 0.9.25: beside a job that is followed and read, the job's part speaks, and the past
+  // imports say nothing of their own failure: they go on trying, and keep their rows on
+  // show (P-374).
+  await page.goto(`./import/${hid}`);
+  await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
+  const beside = await hear(page, "list");
+  reads.list = "out of reach";
+  await reads.more("list", 3);
+  await expect(page.getByTestId("trying")).toHaveCount(0);
+  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
+  reads.list = "under way";
+  await reads.more("list", 1);
+  await expect(page.getByTestId("trying")).toHaveCount(0);
+  expect(await beside()).toEqual([]);
   await cleanButForReach(page, seen);
 });
 

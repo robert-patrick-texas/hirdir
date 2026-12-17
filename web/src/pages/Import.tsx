@@ -60,7 +60,7 @@ import {
 } from "../lib/preview";
 import { fieldErrors } from "../lib/problems";
 import { useSite } from "../lib/product";
-import { type Following, failuresNext, listSays, NO_FAILURES, triesAgain } from "../lib/readAgain";
+import { listFailure } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { systemPath } from "../lib/systems";
 import { IMPORTS_SORT } from "../lib/tableSorts";
@@ -101,9 +101,9 @@ export function Import() {
   const [jobsTurn, setJobsTurn] = useState(0);
   // Counts the applies that ended here, after each of which the tables are counted again.
   const [appliedTurn, setAppliedTurn] = useState(0);
-  // 0.9.23: whether the job on the page can be read while it is followed: while it cannot,
-  // its own part says so, and the past imports beneath it do not (P-360).
-  const [following, setFollowing] = useState<Following>(null);
+  // 0.9.25: whether a job is followed on the page: while one is, its own part says what
+  // fails, and the past imports beneath it say nothing of it (P-360, P-374).
+  const [followed, setFollowed] = useState(false);
   const mayImport = allows(user.role, "inventory");
 
   /** Send a file to be previewed, and show the preview it becomes. */
@@ -184,11 +184,11 @@ export function Import() {
           busy={busy}
           onChanged={() => setJobsTurn((turn) => turn + 1)}
           onEnded={() => setAppliedTurn((turn) => turn + 1)}
-          onFollowing={setFollowing}
+          onFollowed={setFollowed}
           again={mine ? () => preview(mine.file, mine.entity, mine.mode, mine.from) : undefined}
         />
       )}
-      <PastJobs turn={jobsTurn} current={hid} following={following} />
+      <PastJobs turn={jobsTurn} current={hid} followed={followed} />
     </>
   );
 }
@@ -360,8 +360,8 @@ interface OneJobProps {
   onChanged: () => void;
   /** 0.9.13: an apply ended: what the tables hold has changed (P-286). */
   onEnded: () => void;
-  /** 0.9.23: how the job is being read while it is followed, and null once it is not (P-360). */
-  onFollowing: (following: Following) => void;
+  /** 0.9.25: whether the job is followed, read again and again (P-374). */
+  onFollowed: (followed: boolean) => void;
   again: (() => void) | undefined;
 }
 
@@ -372,7 +372,7 @@ interface OneJobProps {
  * and followed again. 0.9.19: a preview in the background is shown, once it has come, as
  * one answered at once is: its counts as the job has them, and its first rows read (P-325).
  */
-function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowing, again }: OneJobProps) {
+function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowed, again }: OneJobProps) {
   const [turn, setTurn] = useState(0);
   // 0.9.19: the answer of a file sent from this page takes the keyboard, and so the view,
   // to its job, whether it is previewed at once or in the background: once, as the job
@@ -401,11 +401,11 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowing, again }: One
   });
   const job: Job | undefined = followed.job;
   const bulk = job?.source === "bulk";
-  const following = !followed.follows ? null : followed.error ? "unread" : followed.answers;
+  const follows = followed.follows;
   useEffect(() => {
-    onFollowing(following);
-    return () => onFollowing(null);
-  }, [following, onFollowing]);
+    onFollowed(follows);
+    return () => onFollowed(false);
+  }, [follows, onFollowed]);
 
   return (
     <section aria-labelledby="import-job" data-testid="import-job" data-status={job?.status}>
@@ -548,8 +548,8 @@ function notAsked(job: Job): boolean {
 interface PastJobsProps {
   turn: number;
   current: string;
-  /** 0.9.23: how the job on the page is being read while it is followed (P-360). */
-  following: Following;
+  /** 0.9.25: whether a job is followed on the page, whose part says what fails (P-374). */
+  followed: boolean;
 }
 
 /** What was read of the past imports, and the reading it answers. */
@@ -564,7 +564,7 @@ interface ListRead {
 }
 
 /** The previews that were made, newest first until a header is clicked: files, or bulk edits. */
-function PastJobs({ turn, current, following }: PastJobsProps) {
+function PastJobs({ turn, current, followed }: PastJobsProps) {
   const [source, setSource] = useState<Job["source"]>("file");
   const [offset, setOffset] = useState(0);
   // The server pages this list and sorts it, over every job and not the page on show: a
@@ -579,30 +579,24 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
   const [read, setRead] = useState<ListRead>({ key: "", of: "", data: undefined, error: null });
   const loading = read.key !== key;
   const mine = read.of === asked;
+  // The last reading's failure, kept until a reading is answered, to be said once (P-360).
   const error = mine ? read.error : null;
-  // 0.9.23: its failures are kept until one is answered, to be said once (P-360).
-  const [failures, setFailures] = useState(NO_FAILURES);
-  const failed = failuresNext(failures, asked, error, loading, following);
-  if (failed !== failures) setFailures(failed);
-  const says = listSays(failed, following);
   // Where the list could not be read in another order, the rows in the order before do not
   // come back on show each time it is tried again.
   const shown = { data: mine ? read.data : undefined, error };
   const held = sort.held(shown);
-  const jobs = failed.last === null ? held : shown;
+  const jobs = error === null ? held : shown;
   const items = jobs.data?.items ?? [];
   const holdsAll = jobs.data ? jobs.data.total === items.length : false;
   // A job of the list that is being previewed or applied is followed here too: the list
   // is read again a moment after each answer, until none of those on show is under way;
-  // and after the answer of a busy server, no sooner than it says (P-265).
-  // 0.9.23: and while a job is followed on the page, a reading that failed is tried again
-  // whatever the list holds, as where it holds nothing yet (P-360).
-  // 0.9.25: each reading is timed from its answer, by `useWatch` (P-374).
-  const underWay = items.some(isUnderWay);
-  const tries = underWay || triesAgain(failed, following);
+  // and after the answer of a busy server, no sooner than it says (P-265). 0.9.25: each
+  // reading is timed from its answer, by `useWatch`, and who speaks of a failure is one
+  // rule, `listFailure` (P-374).
+  const failure = listFailure(error, followed, items.some(isUnderWay));
   useWatch({
     key,
-    on: loading || tries,
+    on: loading || failure.again,
     answered: loading ? undefined : { failure: error },
     every: JOBS_POLL_MS,
     ask: async (signal, reading) => {
@@ -650,9 +644,9 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
           <option value="bulk">Bulk edits</option>
         </SelectField>
       </div>
-      <Problem error={tries ? null : says} />
-      <GoesOnTrying what="list" error={tries ? says : null} shown={jobs.data !== undefined} />
-      {(loading || tries) && !says && !jobs.data && (
+      <Problem error={failure.refused} />
+      <GoesOnTrying what="list" error={failure.trying} shown={jobs.data !== undefined} />
+      {(loading || failure.again) && !failure.refused && !failure.trying && !jobs.data && (
         <p role="status" className="muted loading-late">
           Loading…
         </p>

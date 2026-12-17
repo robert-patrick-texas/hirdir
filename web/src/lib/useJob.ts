@@ -31,8 +31,6 @@ export interface FollowedJob {
    * and the server has not said that it has it no more (0.9.24, P-366).
    */
   follows: boolean;
-  /** 0.9.23: how many answers have come, good or bad. */
-  answers: number;
   loading: boolean;
   /** Read it again now. */
   reload: () => void;
@@ -63,8 +61,6 @@ interface State {
   error: ApiError | null;
   /** Whether it is still to be read for the first time. */
   loading: boolean;
-  /** How many answers have come, good or bad. */
-  answers: number;
 }
 
 /** Read a job, and read it again every moment while it is followed. */
@@ -77,7 +73,6 @@ export function useJob(
     job: first,
     error: null,
     loading: afresh,
-    answers: 0,
   }));
   const ended = useEffectEvent((job: Job) => onEnded?.(job));
   const previewed = useEffectEvent((job: Job) => onPreviewed?.(job));
@@ -105,13 +100,7 @@ export function useJob(
           path: { hid: asked },
           signal,
         });
-        setState((was) => ({
-          hid: asked,
-          job: read,
-          error: null,
-          loading: false,
-          answers: was.answers + 1,
-        }));
+        setState({ hid: asked, job: read, error: null, loading: false });
       } catch (thrown) {
         const failure = toApiError(thrown);
         if (failure.aborted) throw failure;
@@ -123,7 +112,6 @@ export function useJob(
           job: failure.status === 404 ? undefined : was.job,
           error: failure,
           loading: false,
-          answers: was.answers + 1,
         }));
         throw failure;
       }
@@ -145,5 +133,5 @@ export function useJob(
   const started = useCallback((given: Job) => {
     setState((was) => ({ ...was, hid: given.hid, job: given, error: null, loading: false }));
   }, []);
-  return { job, error, follows, answers: state.answers, loading, reload, started };
+  return { job, error, follows, loading, reload, started };
 }

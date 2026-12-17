@@ -928,6 +928,12 @@ const WHO_SPEAKS: Speaks[] = [
     jobSays: trying("import", ERROR, true),
     listSays: "",
   },
+  // 0.9.25: the list fails and the job is read well: the list says nothing of it, and goes
+  // on trying, where it said its own failure once the job had been read twice after it
+  // (P-374).
+  { job: "followed", list: "away", read: "answered", jobSays: "", listSays: "" },
+  { job: "followed", list: "busy", read: "answered", jobSays: "", listSays: "" },
+  { job: "followed", list: "error", read: "answered", jobSays: "", listSays: "" },
   // Both fail: the server's failure is said once, by the job's part.
   {
     job: "followed",
