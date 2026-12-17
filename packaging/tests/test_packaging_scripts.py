@@ -35,9 +35,10 @@ def function(*names: str) -> str:
     return "".join(texts)
 
 
-def run(folder: Path, script: str, tools: dict[str, str]) -> str:
+def run(folder: Path, script: str, tools: dict[str, str], status: int = 0) -> str:
     """Run a script of bash in a folder, as the package test runs, with these stand-ins
-    before the tools of the host. Return what it printed."""
+    before the tools of the host, and see that it ends with this status. Return what it
+    printed, and what it said on its errors after that."""
     stand_ins = folder / "bin"
     stand_ins.mkdir()
     for name, text in tools.items():
@@ -54,8 +55,8 @@ def run(folder: Path, script: str, tools: dict[str, str]) -> str:
         timeout=60,
         check=False,
     )
-    assert done.returncode == 0, done.stderr
-    return done.stdout
+    assert done.returncode == status, done.stdout + done.stderr
+    return done.stdout + done.stderr if status else done.stdout
 
 
 # docker run: says whether the port that the browser is to listen on is claimed, so that
@@ -324,6 +325,193 @@ def test_a_report_and_the_command_line_are_read_on_one_day(
     assert said.split(" ", 2) == [str(reads), "0", printed]
 
 
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ("--fresh --browser-check", "usage: packaging/package-test.sh [--e2e] [--upgrade | "),
+        ("--browser-check --e2e", "package-test: there is no dist/hirdir_1.2.3_amd64.deb."),
+        ("--upgrade-alone", "package-test: there is no dist/hirdir_1.2.3_amd64.deb."),
+        ("--nothing", "usage: packaging/package-test.sh [--e2e] [--upgrade | "),
+    ],
+    ids=["two passes", "the short check", "the upgrade alone", "no such option"],
+)
+def test_one_pass_is_named_at_most(tmp_path: Path, given: str, said: str) -> None:
+    """A pass that is named is known, and two named together are refused before anything
+    is looked for; the short browser check is a pass of its own (P-305)."""
+    (tmp_path / "packaging").mkdir()
+    shutil.copy(PACKAGING / "package-test.sh", tmp_path / "packaging/package-test.sh")
+    out = run(
+        tmp_path,
+        f"bash packaging/package-test.sh {given}\n",
+        {"make": "#!/bin/sh\necho 1.2.3\n"},
+        status=2,
+    )
+    assert out.startswith(said)
+
+
+@pytest.mark.parametrize("e2e", [0, 1], ids=["by itself", "with every browser scenario"])
+def test_every_pass_runs_the_short_check_last_once_the_others_have_ended(
+    tmp_path: Path, e2e: int
+) -> None:
+    """The first three passes may run side by side, and the short browser check runs by
+    itself once they have ended: a container that starts changes the host's network under
+    a browser (P-309). With --e2e, the fresh pass runs every browser scenario, the short
+    check's among them, and the check does not run again."""
+    (tmp_path / "packaging/container").mkdir(parents=True)
+    (tmp_path / "packaging/container/Dockerfile.systemd").write_text("")
+    out = run(
+        tmp_path,
+        f"e2e={e2e} deb=dist/new.deb version=1.2.3 head=0021\n"
+        "previous=dist/old.deb previous_version=1.2.2 previous_head=0020 crossing='no migration'\n"
+        "passes_at_once() { echo 3; }\n"
+        "one_pass() {\n"
+        '    echo "began $*" >>"$OLDPWD/order"\n'
+        "    sleep 0.1\n"
+        '    echo "ended $1" >>"$OLDPWD/order"\n'
+        '    echo "package-test: ${1#--}: 1 PASS, 0 FAIL, 0 SKIP"\n'
+        "}\n"
+        f"cd {tmp_path}\nOLDPWD={tmp_path}\n{function('every_pass')}every_pass\n",
+        {"docker": "#!/bin/sh\ncat >/dev/null\n"},
+    )
+    assert out.endswith("package-test: all checks passed\n"), out
+    order = (tmp_path / "order").read_text().splitlines()
+    others = ["--upgrade", "--failed-upgrade", "--fresh --e2e" if e2e else "--fresh"]
+    assert sorted(line for line in order if line.startswith("began")) == sorted(
+        [f"began {one}" for one in others] + ([] if e2e else ["began --browser-check"])
+    )
+    if not e2e:
+        assert order[-2:] == ["began --browser-check", "ended --browser-check"]
+
+
+# The answers of the API to a preview of more than a hundred rows: the job, at once, and
+# then the job as it is read, previewing until its third read.
+PREVIEWED = """
+work=$PWD reads=0
+posted() {
+    status=$ANSWER
+    echo '{"job": {"hid": "IJ-1", "status": "previewing"}, "rows": []}' >"$work/body"
+}
+api() {
+    status=200
+    case $2 in
+        /imports/IJ-1)
+            reads=$((reads + 1))
+            if [ "$reads" -lt 3 ]; then now=previewing; else now=previewed; fi
+            echo '{"hid": "IJ-1", "status": "'$now'", "not_reported_first": ["IT-1"]}' >"$work/body"
+            ;;
+        "/imports/IJ-1/rows?limit=100") echo '{"items": [{"row": 2}]}' >"$work/body" ;;
+    esac
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("path", "answer", "body"),
+    [
+        (
+            "/imports/preview?entity=tags",
+            202,
+            {
+                "job": {"hid": "IJ-1", "not_reported_first": ["IT-1"], "status": "previewed"},
+                "rows": [{"row": 2}],
+                "not_reported_first": ["IT-1"],
+            },
+        ),
+        (
+            "/imports/preview?entity=tags",
+            201,
+            {"job": {"hid": "IJ-1", "status": "previewing"}, "rows": []},
+        ),
+        ("/items/bulk-update", 202, {"job": {"hid": "IJ-1", "status": "previewing"}, "rows": []}),
+    ],
+    ids=["previewed in the background", "previewed at once", "no preview"],
+)
+def test_a_preview_answered_202_is_followed_until_it_is_previewed(
+    tmp_path: Path, path: str, answer: int, body: dict
+) -> None:
+    """Whatever reads the answer of a preview reads a preview worked in the background as
+    one worked in its request, with the status as it came (P-325)."""
+    out = run(
+        tmp_path,
+        f"ANSWER={answer}\n{PREVIEWED}"
+        + function("json_field", "json", "previewed_by", "followed", "send")
+        + f"send '{path}' file.csv\n"
+        + 'echo "$status $reads"\n',
+        {},
+    )
+    assert out == f"{answer} {3 if body.get('not_reported_first') else 0}\n"
+    assert json.loads((tmp_path / "body").read_text()) == body
+
+
+def test_a_preview_of_more_than_a_hundred_rows_is_answered_202_from_0_9_19(tmp_path: Path) -> None:
+    """As a release before it answers 201 to every file it previews (P-325)."""
+    out = run(
+        tmp_path,
+        "in_request_rows=100\n"
+        + function("preview_status")
+        + "for version in 0.9.18 0.9.19 1.0.0; do\n"
+        + '    echo "$version $(preview_status 100) $(preview_status 101)"\n'
+        + "done\n",
+        {},
+    )
+    assert out.splitlines() == ["0.9.18 201 201", "0.9.19 201 202", "1.0.0 201 202"]
+
+
+# What a package lists, as dpkg-deb -c prints it, and the calls of docker, each written to
+# the file "said" with the PASS and FAIL lines of the package test, in their order.
+LISTED = "-rw-r--r-- root/root 10 2026-12-01 00:00 ./usr/share/doc/hirdir/html/{}\n"
+STARTED = """#!/bin/sh
+echo "docker $1" >>said
+case $1 in
+    build) cat >/dev/null ;;
+    exec) echo running ;;
+    port) echo 127.0.0.1:12345 ;;
+esac
+"""
+
+
+@pytest.mark.parametrize(
+    ("pages", "seen"),
+    [
+        (["index.html", "docs/install.html"], "PASS  pkg the package has no HTML page"),
+        (
+            ["index.html", "STATUS.html", "notes/index.html"],
+            "FAIL  pkg the package has no HTML page",
+        ),
+    ],
+    ids=["none ignored", "two ignored"],
+)
+def test_a_package_with_a_page_of_a_file_that_git_ignores_fails_before_anything_starts(
+    tmp_path: Path, pages: list[str], seen: str
+) -> None:
+    """Each page is asked about by its source: X.html is of X.md, and a directory's
+    index.html of its README.md (P-342)."""
+    (tmp_path / ".gitignore").write_text("/STATUS.md\n/notes/\n")
+    (tmp_path / "packaging/container").mkdir(parents=True)
+    (tmp_path / "packaging/container/Dockerfile.systemd").write_text("")
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)  # noqa: S603, S607
+    (tmp_path / "listed").write_text("".join(LISTED.format(page) for page in pages))
+    run(
+        tmp_path,
+        "deb=new.deb container=pkg-container image=pkg-image work=$PWD mode=fresh\n"
+        "section() { :; }\n"
+        'pass() { echo "PASS  $*" >>said; }\n'
+        'fail() { echo "FAIL  $*" >>said; }\n'
+        + function("check", "expect", "inside", "start_container")
+        + "start_container\n",
+        {"dpkg-deb": "#!/bin/sh\ncat listed\n", "docker": STARTED},
+    )
+    said = (tmp_path / "said").read_text().splitlines()
+    checked = next(n for n, line in enumerate(said) if "has no HTML page" in line)
+    assert said[checked].startswith(seen)
+    assert said.index("docker build") > checked
+    if seen.startswith("FAIL"):
+        assert said[checked : checked + 2] == [
+            f"{seen} of a file that git ignores (got 'STATUS.md",
+            "notes/README.md', wanted '')",
+        ]
+
+
 # docker build reads its Dockerfile; docker run lists what the build is given and makes
 # the package where it is to be.
 BUILDER = """#!/usr/bin/env python3
@@ -384,6 +572,8 @@ def test_the_pages_and_pictures_that_a_package_ships_are_built_anew(tmp_path: Pa
     # Added, not committed: a commit would need a name and the host's way of signing.
     for command in (["init", "--quiet"], ["add", "."]):
         subprocess.run(["git", "-C", str(tree), *command], check=True)  # noqa: S603, S607
+    # A new file that git does not ignore goes with what git tracks.
+    (tree / "src/hirdir/new.py").write_text("")
     run(
         tmp_path,
         f"cd {tree}\nexport LISTED={tmp_path}/listed HIRDIR_UV_CACHE=\n"
@@ -395,3 +585,6 @@ def test_the_pages_and_pictures_that_a_package_ships_are_built_anew(tmp_path: Pa
     assert shipped == ["html/.nojekyll", "html/images/shown.png", "html/index.html"]
     assert "src/hirdir/static/index.html" in listed
     assert "images/private.png" not in listed
+    # The wheel is hatchling's, which leaves out what .gitignore names: the file goes
+    # into the container with the source, and so does a new file that git does not ignore.
+    assert {".gitignore", "src/hirdir/new.py"} <= set(listed)

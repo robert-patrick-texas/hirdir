@@ -808,11 +808,9 @@ def test_the_short_browser_check_is_a_pass_that_runs_a_spec_file_of_the_web_ui()
     assert len(alone) >= 6
     assert not any(re.search(pattern.replace("\\/", "/"), name) for pattern in alone)
 
-    # A pass of its own, which every pass runs by itself once the others have ended.
-    assert "--upgrade | --failed-upgrade | --fresh | --browser-check)" in script
-    assert "| --fresh | --browser-check]" in script
-    every = script.split("\nevery_pass() {\n", 1)[1].split("\n}\n", 1)[0]
-    assert every.index("    wait\n") < every.index("one_pass --browser-check")
+    # A pass of its own, which every pass runs by itself once the others have ended:
+    # test_packaging_scripts.py runs both. What the pass itself does is in the body of the
+    # script, which no stand-in runs.
     (pass_itself,) = re.findall(
         r'\n    if \[ "\$mode" = browser-check \]; then\n(.*?)\n    elif ', script, re.S
     )
@@ -1237,11 +1235,8 @@ def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_backgroun
     script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
     (most,) = re.findall(r"^in_request_rows=(\d+)$", script, re.M)
     assert int(most) == imports.IN_PLACE_UP_TO == 100
-    assert "\n    case $1 in /imports/preview*) followed ;; esac\n" in script
-    assert (
-        '    if [ "$1" -gt "$in_request_rows" ] && dpkg --compare-versions "$version" ge 0.9.19;'
-        in script
-    )
+    # test_packaging_scripts.py runs the preview that is followed, and the status that is
+    # expected of each release.
     assert not re.findall(r'"201 \[\\"previewed\\", \$', script)
     assert 'expect "pkg a preview of a file of $more tags, ' in script
 
@@ -1513,26 +1508,11 @@ def test_what_git_ignores_is_never_packed() -> None:
     left_out = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     for local in ("/STATUS.md", "/CLAUDE.local.md", "/local-notes/", "/.claude/"):
         assert local in left_out
-    # The source goes to the build container as git lists it, the tracked files and
-    # the new ones it does not ignore, and never as the directories hold it.
-    build = (PACKAGING / "build-deb.sh").read_text(encoding="utf-8")
-    assert 'git ls-files -z --cached --others --exclude-standard -- "${paths[@]}" |\n' in build
-    assert '} | tar --create --file="$stage/source.tar" --null --files-from=-\n' in build
-    # test_packaging_scripts.py runs the script. It proves that the web UI is the one
-    # thing git ignores that is packed, and that the pages are built anew.
-    # The wheel is hatchling's, which leaves out what .gitignore names: the file goes
-    # into the container with the source.
-    assert "paths=(.python-version .gitignore pyproject.toml " in build
-    # And the package test asks the same of the package it was given, in every pass.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
-    assert script.count('expect "pkg the package has no HTML page of a file that git ignores"') == 1
-    start = script.index("\nstart_container() {\n")
-    assert (
-        start
-        < script.index("no HTML page of a file that git ignores")
-        < script.index("docker build --quiet", start)
-    )
-    assert 'git check-ignore --stdin 2>&1)" ""\n' in script
+    # test_packaging_scripts.py runs packaging/build-deb.sh. It proves that the source
+    # goes to the build container as git lists it, the tracked files, .gitignore and the
+    # new ones it does not ignore, that the web UI is the one thing git ignores that is
+    # packed, and that the pages are built anew. It runs the package test's start of a
+    # pass too, which fails a package with a page of a file that git ignores.
     process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
     assert (
         "A file that git\nignores is not in the repository and is never published (P-342)."
