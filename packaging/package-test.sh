@@ -9711,20 +9711,27 @@ print(json.load(open("web/node_modules/@playwright/test/package.json", encoding=
         echo "package-test: no port could be claimed for the browser" >&2
         exit 1
     }
+    # The browser has a network of its own, the bridge of its container, so that a change of
+    # this host's network, as a container that another session starts or stops, never
+    # cancels its requests (net::ERR_NETWORK_CHANGED). Its server is published on 127.0.0.1
+    # alone, and it reaches the site through its client: PW_TEST_CONNECT_EXPOSE_NETWORK hands
+    # its requests for the loopback to the test runner on this host (the owner, 2026-12-16).
     # --unsafe lets the browser take the arguments its client gives, which a server drops
     # otherwise: Chromium is to take the throwaway certificate from its start (see
     # web/playwright.config.ts). While the pass runs, any process that reaches
     # 127.0.0.1 may so start a program in this container, which docker access gives
     # already (the owner, 2026-12-16).
-    docker run --detach --name "$browser" --network host --ipc host \
+    docker run --detach --name "$browser" --ipc host \
+        --publish "127.0.0.1:$browser_port:$browser_port" \
         "mcr.microsoft.com/playwright:v$playwright" \
         npx --yes "playwright@$playwright" run-server --unsafe \
-        --host 127.0.0.1 --port "$browser_port" >/dev/null
+        --host 0.0.0.0 --port "$browser_port" >/dev/null
     for _ in $(seq 1 120); do
         if curl --silent --output /dev/null "http://127.0.0.1:$browser_port/"; then break; fi
         sleep 1
     done
     export PW_TEST_CONNECT_WS_ENDPOINT="ws://127.0.0.1:$browser_port/"
+    export PW_TEST_CONNECT_EXPOSE_NETWORK="<loopback>"
 }
 
 browser_scenarios() {
