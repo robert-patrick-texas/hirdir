@@ -2933,6 +2933,54 @@ Going back to 0.9.23 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.23_amd64.deb
 ```
 
+### From 0.9.24 to 0.9.25
+
+The schema stays at revision `0021`: 0.9.25 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. The package
+no longer ships `/usr/share/doc/hirdir/html/CLAUDE.html`, the instructions for those who
+build hirdir. 0.9.25 makes the code simpler (P-370), and most answers stay as they were.
+Look at the scripts that read these:
+
+- **Null in a `PATCH` is read one way for every field** (P-373 (7)). Null clears a field that
+  may be blank. A field that always has a value refuses null with 422: `true or false` for a
+  yes or no field, `must not be blank` for any other. About 30 fields answered 200 to null
+  and kept their value, or set a default, and now refuse it, among them a contract's
+  `status`, an item's `quantity`, an address's `role`, a cluster's `managed_as` and the
+  `share` of a capacity line that multiplies. A group's `description` sent as null is
+  cleared. On the command line, `field=` for such a field is refused the same way, as in
+  `hirdir contracts set status=`.
+- **New in the API, nothing taken away:** `worker` on every answer that holds an import job or
+  a bulk edit's job (`running`, `not_running` or `in_process`, as on `GET /about/load`), and
+  `at_other_side` on a circuit's record: whether it would be in service today, and what it
+  would cost a month, if its other side's dates decided.
+- **Records are named one way in the words of an import** (P-373 (5), P-377 (3)). A stale
+  reason, a refusal, a note and what an import made name a site, a location and a region in
+  a region by their path, a country and a state by their name, a model by its vendor and
+  PID, and a circuit by its enterprise circuit ID, or else its name. A create row that is
+  refused names the record its key finds. Two records under one identifier are "A and B are
+  registered". A script that matches these words reads them again.
+- **A file read from a system makes no retired record** (P-373 (6)): such a row is rejected
+  at `record_status`, with or without its `external_id`. A catalog file counts in its order a
+  row that names its model by its HID alone (P-377 (6)).
+- **The command line** (P-377 (2)) says the jobs ahead in words, as
+  `previewing: waiting, 2 jobs ahead`. `hirdir imports show` prints `ahead: N` and the noted
+  rows without `--wait`. `hirdir circuits show` of a draft says that it is not yet in
+  service. A wait reads the job's `worker` and no longer asks `GET /about/load`.
+  `hirdir contracts cover --filter` refuses more than 10,000 items before it reads them.
+- **A request whose client has gone gives back its turn** (P-372). It is not run, and the
+  server's measures count it as failed.
+- **An export holds one connection** (P-373 (9)). `/exports/all` stores its audit event just
+  before its first piece, where it stored it just after.
+- **Run hirdir behind nginx only** (P-372), as the package sets it up: see
+  [Put it behind nginx](#put-it-behind-nginx).
+
+Going back to 0.9.24 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.24_amd64.deb
+```
+
 ## Remove
 
 ```bash

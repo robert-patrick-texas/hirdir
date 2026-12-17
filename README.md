@@ -7,10 +7,14 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.24](docs/releases/v0.9.24.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.25](docs/releases/v0.9.25.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.25, simpler code.** Each rule is written once, behind tests that hold what hirdir
+  answered before. An update reads an empty value one way for every field, records are
+  named one way in the words of an import, and every "Loading…" is heard by a screen
+  reader. Abandoned requests no longer keep the server busy. There is no migration.
 - **0.9.24, corrections.** The server answers a burst of 1,000 requests in turn, where 100
   at once stalled and failed. A draft circuit is no longer in service but shows its
   planned cost. An import no longer changes a retired record, and the notes far down a
@@ -33,14 +37,14 @@ when it must be replaced.
   took about three minutes. A large preview runs in the background and the page shows
   how far it has got. Every filtered, sorted page of the item list answers within
   300 ms at 50,000 items.
-- **0.9.18, circuits and addresses.** Each side of a circuit has its own dates, and the
-  far side can name the carrier network it reaches. Countries and states are picked from
-  ISO 3166 lists. Phone numbers, email addresses and names are tidied into one form as
-  they are typed or pasted.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.18, circuits and addresses.** Each side of a circuit has its own dates, and the
+  far side can name the carrier network it reaches. Countries and states are picked from
+  ISO 3166 lists. Phone numbers, email addresses and names are tidied into one form as
+  they are typed or pasted.
 - **0.9.17, agents.** Agent accounts act for a person, are held to that person's role
   and are marked in the audit trail. A user's page says where each of its roles comes
   from. Export everything loads back whole into an empty inventory.
@@ -72,7 +76,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.24.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.25.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -147,10 +151,10 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.24 is the latest release. How it fits with vakr and sunstone is in
-[Integrations](docs/integrations.md). Next is 0.9.25, to make the code simpler. Later
-comes 1.0.0: an accessibility pass, complete user and operator documentation, backup and
-restore checked, and the timing run again on the release. The order of work is in the
+0.9.25 is the latest release. How it fits with vakr and sunstone is in
+[Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
+and operator documentation, backup and restore checked, and the timing run again on the
+release. The order of work is in the
 [build plan](docs/build-plan.md).
 
 Every example in this repository is fictional.
