@@ -9,12 +9,14 @@
 // fails keeps the job as it was last read, and is tried again; a job that the server has
 // no more is let go (P-360). 0.9.24: a job that could not be read at all, as one opened
 // while the server is away, is tried again in the same way until it is read (P-366).
+// 0.9.25: it is read by the clock as everything is, by `useWatch`: a second after each
+// answer, nothing while the tab is hidden, and at once on coming back (P-374).
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { type ApiError, api } from "../api";
 import { hearAskAgain, noteRead, toApiError } from "./hooks";
 import { isUnderWay, type Job, whatEnded } from "./preview";
-import { waitAsTold } from "./watch";
+import { useWatch } from "./useWatch";
 
 /** How long a page waits before it reads a job that is under way again, in milliseconds. */
 export const POLL_MS = 1000;
@@ -59,8 +61,9 @@ interface State {
   hid: string;
   job: Job | undefined;
   error: ApiError | null;
+  /** Whether it is still to be read for the first time. */
   loading: boolean;
-  /** How many answers have come, good or bad: the next read is timed from the last. */
+  /** How many answers have come, good or bad. */
   answers: number;
 }
 
@@ -76,52 +79,56 @@ export function useJob(
     loading: afresh,
     answers: 0,
   }));
-  // Each turn is one read. A page that has the job already reads it when it is applied.
-  const [turn, setTurn] = useState(afresh ? 1 : 0);
   const ended = useEffectEvent((job: Job) => onEnded?.(job));
   const previewed = useEffectEvent((job: Job) => onPreviewed?.(job));
   // The status the job was last seen in, to tell when what was under way has ended.
   const seen = useRef<Job["status"] | undefined>(undefined);
 
-  useEffect(() => {
-    if (turn === 0) return;
-    const controller = new AbortController();
-    api.request("get", "/api/v1/imports/{hid}", { path: { hid }, signal: controller.signal }).then(
-      (job) => {
-        if (controller.signal.aborted) return;
-        setState((was) => ({ hid, job, error: null, loading: false, answers: was.answers + 1 }));
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        const failure = toApiError(error);
+  const job = state.hid === hid ? state.job : first;
+  const error = state.hid === hid ? state.error : null;
+  const loading = state.hid === hid ? state.loading : afresh;
+  const follows = job === undefined ? error !== null && error.status !== 404 : isUnderWay(job);
+
+  // It is read at once where it is still to be read, and while it is followed again a
+  // moment after each answer, and after a read that failed too: the server may have been
+  // busy or away then. A page that has the job already, as the answer of a preview or of
+  // an apply holds it, reads it a moment after that answer. 0.9.10: an answer that says
+  // how long to leave the server alone is waited for that long (P-265).
+  const reload = useWatch({
+    key: hid,
+    on: loading || follows,
+    answered: loading ? undefined : { failure: error },
+    every: POLL_MS,
+    ask: async (signal, asked) => {
+      try {
+        const read = await api.request("get", "/api/v1/imports/{hid}", {
+          path: { hid: asked },
+          signal,
+        });
+        setState((was) => ({
+          hid: asked,
+          job: read,
+          error: null,
+          loading: false,
+          answers: was.answers + 1,
+        }));
+      } catch (thrown) {
+        const failure = toApiError(thrown);
+        if (failure.aborted) throw failure;
         noteRead(failure);
         setState((was) => ({
           ...was,
-          hid,
+          hid: asked,
           // Gone, as where a backup from before it was put back: there is nothing to follow.
           job: failure.status === 404 ? undefined : was.job,
           error: failure,
           loading: false,
           answers: was.answers + 1,
         }));
-      },
-    );
-    return () => controller.abort();
-  }, [hid, turn]);
-
-  const job = state.hid === hid ? state.job : first;
-  const error = state.hid === hid ? state.error : null;
-  const follows = job === undefined ? error !== null && error.status !== 404 : isUnderWay(job);
-
-  // While it is followed, the job is read again a moment after each answer, and after a
-  // read that failed too: the server may have been busy or away then. Each answer is a
-  // new state, which times the next read from itself. 0.9.10: an answer that says how
-  // long to leave the server alone is waited for that long (P-265).
-  useEffect(() => {
-    if (!follows || state.loading) return;
-    const timer = setTimeout(() => setTurn((count) => count + 1), waitAsTold(POLL_MS, state.error));
-    return () => clearTimeout(timer);
-  }, [follows, state]);
+        throw failure;
+      }
+    },
+  });
 
   // A preview or an apply that was under way and is no longer has ended, whichever way.
   useEffect(() => {
@@ -132,20 +139,11 @@ export function useJob(
     else if (what === "apply") ended(job);
   }, [job]);
 
-  const reload = useCallback(() => setTurn((count) => count + 1), []);
   // What a busy server did not answer is asked for again with Try again (P-265).
-  const refusedBusy = state.error?.busy != null;
+  const refusedBusy = error?.busy != null;
   useEffect(() => (refusedBusy ? hearAskAgain(reload) : undefined), [refusedBusy, reload]);
   const started = useCallback((given: Job) => {
     setState((was) => ({ ...was, hid: given.hid, job: given, error: null, loading: false }));
   }, []);
-  return {
-    job,
-    error,
-    follows,
-    answers: state.answers,
-    loading: state.hid === hid ? state.loading : first === undefined,
-    reload,
-    started,
-  };
+  return { job, error, follows, answers: state.answers, loading, reload, started };
 }

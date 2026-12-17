@@ -7,8 +7,9 @@
 // met.
 //
 // A person watches this while the server is in trouble, so watching it is cheap: one
-// request of `GET /about/load` every five seconds while the page is in front, none while
-// it is hidden, one at once on coming back, and never two at a time (`lib/watch.ts`).
+// request of `GET /about/load` five seconds after each answer while the page is in front,
+// none while it is hidden, one at once on coming back, and never two at a time
+// (`lib/useWatch.ts`).
 // What is read is kept here and nowhere above, so nothing else of About is drawn again
 // by the clock; each part below is drawn again only when its own numbers are other than
 // they were, since a part that holds the same in a new answer is kept as it is (P-264),
@@ -16,7 +17,7 @@
 // the slowest requests and the people, come last, so that a row more or less moves
 // nothing that is read above them.
 
-import { Fragment, memo, useEffect, useState } from "react";
+import { Fragment, memo, useState } from "react";
 import { api } from "../api";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth";
@@ -50,14 +51,14 @@ import {
 import { sentence } from "../lib/problems";
 import { allows } from "../lib/roles";
 import { bandHealth, bandLabels, healthWords, speedWords } from "../lib/serverHealth";
-import { watchEvery } from "../lib/watch";
+import { useWatch } from "../lib/useWatch";
 import { HealthShape } from "./HealthMark";
 import { LoadGraph } from "./LoadGraph";
 import { Problem } from "./Problem";
 import { Time } from "./Time";
 import { ValueLink } from "./ValueLink";
 
-/** From one request to the next, in milliseconds. */
+/** From an answer to the next request, in milliseconds. */
 const EVERY_MS = 5000;
 
 interface Watched {
@@ -67,45 +68,31 @@ interface Watched {
   failed: { at: number; error: ApiError } | null;
 }
 
-/** The server's measures, read again every five seconds while the page is in front. */
+/** The server's measures, read again five seconds after each answer while the page is in front. */
 function useServerLoad(): Watched {
   const [watched, setWatched] = useState<Watched>({ load: null, failed: null });
-  useEffect(() => {
-    let gone = false;
-    const watch = watchEvery({
-      every: EVERY_MS,
-      visible: () => document.visibilityState === "visible",
-      ask: async (signal) => {
-        try {
-          const load = loadOf(await api.request("get", "/api/v1/about/load", { signal }));
-          if (!load) {
-            throw new ApiError({
-              status: 0,
-              title: "Unreadable answer",
-              detail: "The server's answer could not be read.",
-            });
-          }
-          if (!gone) setWatched((was) => ({ load: kept(was.load, load), failed: null }));
-        } catch (thrown) {
-          if (!gone) {
-            setWatched((was) => ({
-              load: was.load,
-              failed: { at: Date.now(), error: toApiError(thrown) },
-            }));
-          }
-          throw thrown;
+  useWatch({
+    every: EVERY_MS,
+    ask: async (signal) => {
+      try {
+        const load = loadOf(await api.request("get", "/api/v1/about/load", { signal }));
+        if (!load) {
+          throw new ApiError({
+            status: 0,
+            title: "Unreadable answer",
+            detail: "The server's answer could not be read.",
+          });
         }
-      },
-    });
-    const look = () => watch.look();
-    document.addEventListener("visibilitychange", look);
-    watch.start();
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", look);
-      watch.stop();
-    };
-  }, []);
+        setWatched((was) => ({ load: kept(was.load, load), failed: null }));
+      } catch (thrown) {
+        const error = toApiError(thrown);
+        // Let go as the page is left: there is nothing to say.
+        if (!error.aborted)
+          setWatched((was) => ({ load: was.load, failed: { at: Date.now(), error } }));
+        throw error;
+      }
+    },
+  });
   return watched;
 }
 

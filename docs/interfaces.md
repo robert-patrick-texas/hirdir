@@ -5322,7 +5322,12 @@ drawn.
 
 0.9.24: the same holds for any answer that names a wait in `Retry-After`, as a proxy's
 `429` can: a job and the list of past imports are not read again before that wait ends
-(P-366). A request waits 30 seconds at most for the server to begin its answer. A server
+(P-366). 0.9.25: what a page reads again by the clock, a job that is followed, the list of
+past imports while it holds one under way, and About's measures, is read by one rule
+(P-374). Each is read again a while after its last answer, a second for a job, two for the
+list and five for About, and no sooner than a failure's `Retry-After` says. Nothing is
+read while the tab is hidden, and each is read at once when the tab comes back. A job and
+the list went on being read in a hidden tab before. A request waits 30 seconds at most for the server to begin its answer. A server
 that has not begun it by then is said to be out of reach, in the words of a server that
 is away: "The server could not be reached. Check the connection and try again." A
 request that sends a file has no such limit while the file is sent, as the time to send it
@@ -5513,10 +5518,11 @@ are the page's own in light and in dark.
 About asks `GET /about/load` when it opens and every five seconds after, while it is on
 show and its tab is in front, and not otherwise (P-266): nothing is asked while the tab
 is hidden, and coming back asks once at once. One request is out at a time: the next is
-asked five seconds after the last was sent, and a full five seconds after an answer that
-failed or took longer than that, so requests never pile up on a server that is slow. 0.9.25:
-one with no answer in 30 seconds is given up, as on every page, where About gave up after
-fifteen seconds before. The page then says it in the words every page uses: "The server
+asked five seconds after the answer to the last, and later where a failed answer names a
+longer wait in `Retry-After`, so requests never pile up on a server that is slow. Before
+0.9.25 the five seconds were counted from when the last was sent, and a wait that an
+answer named was not kept (P-374). 0.9.25: one with no answer in 30 seconds is given up,
+as on every page, where About gave up after fifteen seconds before. The page then says it in the words every page uses: "The server
 could not be reached. Check the connection and try again." (P-374). Under the heading the
 page says when its
 numbers were read, by the server's clock in the application's time zone, and where the

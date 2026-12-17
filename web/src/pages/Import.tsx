@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { type ApiError, api } from "../api";
+import type { Schemas } from "../api/client";
 import { useAuth } from "../auth";
 import { CheckField, SelectField } from "../components/Field";
 import { GoesOnTrying } from "../components/GoesOnTrying";
@@ -20,7 +21,7 @@ import { SortTh } from "../components/SortTh";
 import { TableExports } from "../components/TableExports";
 import { Time } from "../components/Time";
 import { countText, plural } from "../lib/format";
-import { toApiError, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { hearAskAgain, noteRead, toApiError, useTitle } from "../lib/hooks";
 import { completeHint, notReportedList, notReportedText } from "../lib/hostFollows";
 import { Keys, withKey } from "../lib/idempotency";
 import {
@@ -66,7 +67,7 @@ import { IMPORTS_SORT } from "../lib/tableSorts";
 import type { Entity } from "../lib/transfer";
 import { POLL_MS, useJob } from "../lib/useJob";
 import { useServerSort } from "../lib/useServerSort";
-import { waitAsTold } from "../lib/watch";
+import { useWatch } from "../lib/useWatch";
 
 const JOBS_PAGE = 20;
 // How long the list of past imports waits to be read again while one of it is applying.
@@ -551,6 +552,17 @@ interface PastJobsProps {
   following: Following;
 }
 
+/** What was read of the past imports, and the reading it answers. */
+interface ListRead {
+  /** The reading it answers: the list asked for, and the turn that asked for it again. */
+  key: string;
+  /** The list asked for: what is read again of the same list stays on show. */
+  of: string;
+  data: Schemas["Page_ImportJobOut_"] | undefined;
+  /** The last reading's failure, until one is answered. */
+  error: ApiError | null;
+}
+
 /** The previews that were made, newest first until a header is clicked: files, or bulk edits. */
 function PastJobs({ turn, current, following }: PastJobsProps) {
   const [source, setSource] = useState<Job["source"]>("file");
@@ -559,28 +571,25 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
   // header asks for the list in its order, from the first page.
   const sort = useServerSort<Job>({ fields: IMPORTS_SORT, onChange: () => setOffset(0) });
   const asked = `imports ${source} ${offset} ${sort.param ?? ""}`;
-  const read = useLoad(asked, (signal) =>
-    api.request("get", "/api/v1/imports", {
-      query: {
-        source,
-        ...sort.query,
-        limit: JOBS_PAGE,
-        offset,
-      },
-      signal,
-    }),
-  );
-  const { loading, reload, error } = read;
-  // 0.9.23: each reading takes the last one's error away, so its failures are kept here
-  // until one is answered, to be said once (P-360).
+  // 0.9.19: a job that began or ended on the page is read again with the rest of the
+  // list, which stays on show meanwhile, and is not said to be loading (review P5). Try
+  // again asks for it again too (P-265).
+  const [again, setAgain] = useState(0);
+  const key = `${asked} ${turn} ${again}`;
+  const [read, setRead] = useState<ListRead>({ key: "", of: "", data: undefined, error: null });
+  const loading = read.key !== key;
+  const mine = read.of === asked;
+  const error = mine ? read.error : null;
+  // 0.9.23: its failures are kept until one is answered, to be said once (P-360).
   const [failures, setFailures] = useState(NO_FAILURES);
   const failed = failuresNext(failures, asked, error, loading, following);
   if (failed !== failures) setFailures(failed);
   const says = listSays(failed, following);
   // Where the list could not be read in another order, the rows in the order before do not
   // come back on show each time it is tried again.
-  const held = sort.held(read);
-  const jobs = failed.last === null ? held : read;
+  const shown = { data: mine ? read.data : undefined, error };
+  const held = sort.held(shown);
+  const jobs = failed.last === null ? held : shown;
   const items = jobs.data?.items ?? [];
   const holdsAll = jobs.data ? jobs.data.total === items.length : false;
   // A job of the list that is being previewed or applied is followed here too: the list
@@ -588,16 +597,39 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
   // and after the answer of a busy server, no sooner than it says (P-265).
   // 0.9.23: and while a job is followed on the page, a reading that failed is tried again
   // whatever the list holds, as where it holds nothing yet (P-360).
+  // 0.9.25: each reading is timed from its answer, by `useWatch` (P-374).
   const underWay = items.some(isUnderWay);
   const tries = underWay || triesAgain(failed, following);
-  // 0.9.19: a job that began or ended on the page is read again with the rest of the
-  // list, which stays on show meanwhile, and is not said to be loading (review P5).
-  useReloadOn(turn, reload);
-  useEffect(() => {
-    if (!tries || loading) return;
-    const timer = setTimeout(reload, waitAsTold(JOBS_POLL_MS, error));
-    return () => clearTimeout(timer);
-  }, [tries, loading, reload, error]);
+  useWatch({
+    key,
+    on: loading || tries,
+    answered: loading ? undefined : { failure: error },
+    every: JOBS_POLL_MS,
+    ask: async (signal, reading) => {
+      // The list as it is asked for now: another asked for meanwhile lets this reading go.
+      const of = asked;
+      try {
+        const page = await api.request("get", "/api/v1/imports", {
+          query: { source, ...sort.query, limit: JOBS_PAGE, offset },
+          signal,
+        });
+        setRead({ key: reading, of, data: page, error: null });
+      } catch (thrown) {
+        const failure = toApiError(thrown);
+        if (failure.aborted) throw failure;
+        noteRead(failure);
+        setRead((was) => ({
+          key: reading,
+          of,
+          data: was.of === of ? was.data : undefined,
+          error: failure,
+        }));
+        throw failure;
+      }
+    },
+  });
+  const busy = error?.busy != null;
+  useEffect(() => (busy ? hearAskAgain(() => setAgain((count) => count + 1)) : undefined), [busy]);
 
   return (
     <section aria-labelledby="import-jobs">
