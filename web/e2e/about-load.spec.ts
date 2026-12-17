@@ -24,6 +24,7 @@
 // of a server past its ceiling are in busy.spec.ts, which runs by itself.
 
 import { type APIRequestContext, expect, type Page, type Request } from "@playwright/test";
+import { noSidewaysScroll } from "./structure";
 import { type Account, expectClean, signIn, test, watch } from "./support";
 
 const isLoad = (url: string) => new URL(url).pathname.endsWith("/api/v1/about/load");
@@ -322,11 +323,7 @@ test("About shows the server's own measures and one graph, and is no wider than 
 
   // The page is no wider than the window with the graph on it, at a desk and on a
   // narrow window, where the graph is drawn smaller to fit.
-  const wider = () =>
-    page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-  expect(await wider(), "wider than a window of 1280").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   const box = await graph.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 1280, "the graph is within the window").toBe(
     true,
@@ -338,7 +335,7 @@ test("About shows the server's own measures and one graph, and is no wider than 
     narrow && narrow.x >= 0 && narrow.x + narrow.width <= 480,
     "the graph is within a window of 480",
   ).toBe(true);
-  expect(await wider(), "wider than a window of 480").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   await expectClean(page, seen);
 });
 
