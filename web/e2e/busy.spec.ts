@@ -32,8 +32,9 @@
 // that all it looks at while the server refuses falls within one such stretch.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { type Headers, session } from "./referenceSteps";
 import { main as menuBar } from "./structure";
-import { type Account, mark, signIn, test, watch } from "./support";
+import { mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -57,18 +58,6 @@ const LOAD_SECONDS = 120;
 const lowest = (over: number) =>
   ({ busy_over_seconds: over, busy_response_ms: 1, busy_cpu_percent: 0 }) as const;
 const SETTINGS = ["busy_over_seconds", "busy_response_ms", "busy_cpu_percent"] as const;
-
-type Headers = { Authorization: string };
-
-/** Sign in through the API as the account of the file, for what is done there. */
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 async function send<T = { hid: string }>(
   request: APIRequestContext,

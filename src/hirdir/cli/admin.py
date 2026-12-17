@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 from hirdir import clock
 from hirdir import config as config_module
 from hirdir.auth.roles import Role
-from hirdir.cli.client import say
+from hirdir.cli.client import say, typed_code
 from hirdir.config import Config
 from hirdir.db import migrate as migrations
 from hirdir.db.engine import SQLITE_PRAGMAS, make_engine, make_sessions
@@ -206,6 +206,15 @@ def migrate() -> None:
     say(f"schema is at revision {migrations.head(config.database_url)}")
 
 
+# --access-code of create-user and reset-access-code, which takes no value: the code is
+# typed on the input, never on the command line (P-382).
+TYPED_CODE = (
+    "Set a code of your choosing instead of having one made: asked for twice on a terminal, "
+    "or read from one line of the input."
+)
+CODE_PROMPTS = ("Access code", "Access code again")
+
+
 @admin.command("create-user")
 def create_user(
     username: str,
@@ -216,9 +225,7 @@ def create_user(
     email: Annotated[str, typer.Option(help="The email of that contact.")] = "",
     phone: Annotated[str, typer.Option(help="Its number.")] = "",
     phone2: Annotated[str, typer.Option(help="Its second number.")] = "",
-    access_code: Annotated[
-        str | None, typer.Option(help="Set this code instead of generating one.")
-    ] = None,
+    access_code: Annotated[bool, typer.Option("--access-code", help=TYPED_CODE)] = False,
     kind: Annotated[
         str,
         typer.Option(
@@ -254,7 +261,8 @@ def create_user(
         ),
     ] = False,
 ) -> None:
-    """Create a user and print the access code, which is not shown again.
+    """Create a user and print the access code, which is not shown again, or set a code of
+    your choosing with --access-code, typed on the input and never on the command line.
 
     The person is a contact: --name, with --email, --phone and --phone2 where known,
     makes it with the user. Without them the user has no contact until an Admin gives
@@ -277,6 +285,7 @@ def create_user(
     person = {"name": name, "email": email, "phone": phone, "phone2": phone2}
     if not name and (email or phone or phone2):
         raise _fail("--email, --phone and --phone2 are of the contact that --name makes", 2)
+    typed = typed_code(*CODE_PROMPTS) if access_code else None
     config = _load()
     with make_sessions(make_engine(config.database_url))() as db:
         try:
@@ -298,7 +307,7 @@ def create_user(
                 username=username,
                 kind=kind,
                 answerable_hid=responsible.hid if responsible is not None else None,
-                access_code=access_code,
+                access_code=typed,
                 contact={key: value for key, value in person.items() if value} if name else None,
             )
             if role:
@@ -320,7 +329,7 @@ def create_user(
         say(f"in the group{'s' if len(groups) > 1 else ''} " + ", ".join(g.name for g in groups))
         if not role and held is not None:
             say(f"{user.username} holds the {held.value} role through its groups")
-    if code and access_code is None:
+    if code and not access_code:
         say(f"access code: {code}")
     if held is None:
         # An account with no role does not sign in, and the tokens of a service account
@@ -348,23 +357,22 @@ NO_ROLE_WARNING = {
 @admin.command("reset-access-code")
 def reset_access_code(
     username: str,
-    access_code: Annotated[
-        str | None, typer.Option(help="Set this code instead of generating one.")
-    ] = None,
+    access_code: Annotated[bool, typer.Option("--access-code", help=TYPED_CODE)] = False,
 ) -> None:
     """Give a user a new access code and end every session they have."""
+    typed = typed_code(*CODE_PROMPTS) if access_code else None
     config = _load()
     with make_sessions(make_engine(config.database_url))() as db:
         user = accounts.find_user(db, username)
         if user is None:
             raise _fail(f"there is no user named {username}", 4)
         try:
-            code = accounts.set_access_code(db, audit.SYSTEM, user.hid, access_code)
+            code = accounts.set_access_code(db, audit.SYSTEM, user.hid, typed)
             db.commit()
         except DomainError as error:
             raise _fail(str(error), 4) from error
     say(f"every session of {user.username} has ended")
-    if access_code is None:
+    if not access_code:
         say(f"access code: {code}")
 
 

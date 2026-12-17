@@ -33,8 +33,9 @@
 // in the name of every file and record it makes.
 
 import { type APIRequestContext, expect as expects, type Page, type Route } from "@playwright/test";
+import { type Headers, session } from "./referenceSteps";
 import { region, whenApplied } from "./structure";
-import { type Account, expectClean, mark, signIn, test, type Watch, watch } from "./support";
+import { expectClean, mark, signIn, test, type Watch, watch } from "./support";
 
 // What the page says comes with a later read, or with the second one after it: on a slow
 // host that is longer than the 5 seconds an expectation waits by default.
@@ -45,17 +46,7 @@ const trying = (what: string, shown = true) =>
   `The ${what} could not be read. The server could not be reached. This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
 const BUSY = "The server is busy and did not answer this. Try again in 60 seconds.";
 
-type Headers = { Authorization: string };
 type Job = { hid: string; status: string; file_name: string | null; source: string };
-
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 /** Preview a file of two contacts through the API: few enough to be answered at once. */
 async function previewed(

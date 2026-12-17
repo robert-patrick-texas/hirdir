@@ -11,22 +11,12 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { expectHeard, listen } from "./heard";
-import { type Account, expectClean, mark, signIn, test, watch } from "./support";
+import { type Headers, session } from "./referenceSteps";
+import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
 const id = mark("review-3b");
-
-type Headers = { Authorization: string };
-
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 async function make(
   request: APIRequestContext,

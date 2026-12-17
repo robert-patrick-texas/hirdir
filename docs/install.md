@@ -38,9 +38,17 @@ On a host that already has `hirdir`, the same command upgrades it: see
 sudo hirdir admin create-user --role admin --name 'Ada Example' --email ada@example.org ada
 ```
 
-The command prints an access code once. Give `--access-code` to choose the code instead:
-a code that is typed has at least 12 characters, unless the setting
-`access_code_min_length` says another length.
+The command prints an access code once. Give `--access-code` to choose the code instead.
+It then asks for the code twice, shown nowhere, or reads it from one line of its input
+where that is not a terminal, so that the code is never on the command line:
+
+```bash
+printf '%s\n' "$CODE" | sudo hirdir admin create-user --role admin --access-code ada
+```
+
+A code that is typed has at least 12 characters, unless the setting
+`access_code_min_length` says another length. `hirdir admin reset-access-code
+--access-code` takes a code of your choosing in the same way.
 `--name`, `--email`, `--phone` and `--phone2` make the contact that the user is: every
 person is a contact, and a user is a contact who signs in. Left out, the user has no
 contact and is shown by its username until an Admin gives it one.
@@ -2980,6 +2988,37 @@ Going back to 0.9.24 needs no backup, because the schema is the same:
 ```bash
 sudo apt install --allow-downgrades ./hirdir_0.9.24_amd64.deb
 ```
+
+### From 0.9.25 to 0.9.26
+
+The schema goes from revision `0021` to `0022`. One index is added, `import_jobs_status`,
+on the status of the import jobs (P-379). The process of the background work finds the next
+job by it, once a second, and a job that waits counts the jobs ahead of it by it. Before,
+both read every job kept. Nothing that is held is changed, and the upgrade writes no audit
+event. It takes its backup and stops and starts the service as every upgrade does.
+`/etc/hirdir/config.toml` gains no setting.
+
+Every import and bulk edit from before is as it was: one that waits to be applied is
+applied as before.
+
+Look at the scripts that give an access code to `hirdir admin`:
+
+- **`--access-code` takes no value** (P-382). `hirdir admin create-user --access-code` and
+  `hirdir admin reset-access-code --access-code` ask for the code twice on a terminal, and
+  read it from one line of their input where that is not a terminal. So the code is no
+  longer on a command line, where `ps` and the shell's history show it. A script gives
+  it on the input: `printf '%s\n' "$CODE" | sudo hirdir admin reset-access-code
+  --access-code ada`. A script of before, which gives the code after `--access-code`,
+  is refused as a mistake of usage, exit `2`, and nothing is made or changed. Without
+  `--access-code`, hirdir makes the code and prints it once, as before.
+- **`hirdir profile access-code` reads the new code once from its input** where that is
+  not a terminal, as `hirdir admin` does, where it read it twice. On a terminal it still
+  asks for it twice.
+
+Going back to 0.9.25 is by the backup the upgrade took, as
+[Going back to the release before](#going-back-to-the-release-before) says, since the
+schema changed: what was entered since is lost, every import previewed or applied since
+among it.
 
 ## Remove
 

@@ -13,7 +13,7 @@
 
 import type { APIRequestContext, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { type Headers, session } from "./referenceSteps";
+import { type Headers, session, signsIn } from "./referenceSteps";
 import { region } from "./structure";
 import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -53,14 +53,6 @@ async function besideItsBox(box: Locator, button: Locator, narrow = false) {
   expect(gap, "Generate is just right of the box").toBeLessThanOrEqual(16);
   expect(b.y, "Generate is level with the box").toBeLessThan(a.y + a.height);
   expect(b.y + b.height, "Generate is level with the box").toBeGreaterThan(a.y);
-}
-
-/** Whether a username signs in with a code, through the API. */
-async function signsIn(request: APIRequestContext, username: string, code: string) {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username, access_code: code },
-  });
-  return answer.status();
 }
 
 test("New user: Generate puts a made code in the box, and the person is made with it", async ({

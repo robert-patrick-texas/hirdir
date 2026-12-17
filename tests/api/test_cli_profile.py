@@ -12,7 +12,7 @@ from typer.testing import CliRunner, Result
 from hirdir.cli import client as cli_client
 from hirdir.cli.main import app
 from tests.api.inventory import API, Maker
-from tests.conftest import sign_in
+from tests.conftest import TerminalRunner, sign_in
 
 runner = CliRunner()
 CODE = "kim-lee-code-01"
@@ -37,9 +37,20 @@ def hirdir(client: TestClient, monkeypatch, tmp_path: Path):
     monkeypatch.setenv("HIRDIR_URL", "http://testserver")
     monkeypatch.delenv("HIRDIR_TOKEN", raising=False)
 
-    def run(headers: dict, *arguments: str, expect: int = 0, typed: str | None = None) -> Result:
+    def run(
+        headers: dict,
+        *arguments: str,
+        expect: int = 0,
+        typed: str | None = None,
+        piped: str | None = None,
+    ) -> Result:
+        """What is `typed` is typed at a terminal; what is `piped` is the input of a pipe."""
         token = headers["Authorization"].removeprefix("Bearer ")
-        result = runner.invoke(app, [*arguments, "--token", token], input=typed)
+        given = [*arguments, "--token", token]
+        if typed is not None:
+            result = TerminalRunner().invoke(app, given, input=typed)
+        else:
+            result = runner.invoke(app, given, input=piped)
         assert result.exit_code == expect, result.output
         return result
 
@@ -299,7 +310,20 @@ def test_a_new_code_typed_two_ways_is_asked_for_again(
 ) -> None:
     kim, _ = _person(client, admin)
     typed = f"{CODE}\n{NEW_CODE}\nkim-lee-code-03\n{NEW_CODE}\n{NEW_CODE}\n"
-    hirdir(kim, "profile", "access-code", typed=typed)
+    asked = hirdir(kim, "profile", "access-code", typed=typed).output
+    assert "Error: The two entered values do not match." in asked
+    sign_in(client, "klee", NEW_CODE)
+
+
+def test_a_pipe_gives_each_code_on_a_line_of_its_own_and_nothing_is_asked(
+    client: TestClient, admin: dict, hirdir
+) -> None:
+    """Where the input is not a terminal, the new code is read once, as `hirdir admin`
+    reads a code (P-382); a line after it is not read."""
+    kim, _ = _person(client, admin)
+    done = hirdir(kim, "profile", "access-code", piped=f"{CODE}\n{NEW_CODE}\nkim-lee-code-03\n")
+    assert "the access code of klee is changed" in done.output
+    assert "access code: " not in done.output
     sign_in(client, "klee", NEW_CODE)
 
 

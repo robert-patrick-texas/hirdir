@@ -1292,7 +1292,7 @@ def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_backgroun
 
 
 def test_the_install_page_and_the_package_test_say_of_a_carriers_circuit_id_as_the_code() -> None:
-    """The notes of the upgrade to 0.9.20, the newest, and what the package test asks for
+    """The notes of the upgrade to 0.9.20, and what the package test asks for
     it: migration 0021 renames the ID a carrier gives a circuit, and the key of it, in the
     two tables that hold one, makes the index of each key again and keeps its uniqueness;
     the file of the package test says each of these as the models do; and the fields, the
@@ -1305,8 +1305,8 @@ def test_the_install_page_and_the_package_test_say_of_a_carriers_circuit_id_as_t
     from hirdir.io.entities import entity
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
-    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
-    assert revision == "0021"
+    # 0021 was the newest when 0.9.20 was made; 0022 of 0.9.26 follows it.
+    revision = "0021"
     (migration,) = versions.glob(f"{revision}_*.py")
     source = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0020"' in source
@@ -1510,6 +1510,62 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
         for name in names:
             assert name in schemas[schema]["properties"]
             assert f"`{name}`" in page
+
+
+def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_as_the_code() -> (
+    None
+):
+    """The notes of the upgrade to 0.9.26, the newest, and what the package test asks for
+    it: migration 0022 adds a plain index on the status of the import jobs, named as the
+    model names it, creates no table, changes no row and writes no event; and the file of
+    the package test names the index as table_read prints it and compares the jobs and
+    their rows as it compares the tables of the inventory (P-379); and the notes say that
+    `--access-code` of `hirdir admin` takes no value now (P-382)."""
+    from hirdir.db.models import ImportJob, ImportRow
+
+    versions = ROOT / "src/hirdir/db/migrations/versions"
+    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
+    assert revision == "0022"
+    (migration,) = versions.glob(f"{revision}_*.py")
+    source = migration.read_text(encoding="utf-8")
+    assert 'down_revision = "0021"' in source
+    # An index and no table, no row and no event: the pass whose migration fails puts the
+    # trigger in its way, and the upgrade is to leave every job and the audit trail as
+    # they were.
+    for absent in ("op.create_table", "op.execute", "audit_events"):
+        assert absent not in source
+    jobs, rows = ImportJob.__tablename__, ImportRow.__tablename__
+    held = ImportJob.metadata.tables[jobs]
+    (index,) = [one for one in held.indexes if one.name == "import_jobs_status"]
+    assert ([column.name for column in index.columns], index.unique) == (["status"], False)
+    assert f'op.create_index("{index.name}", "{jobs}", ["status"])' in source
+    assert f'op.drop_index("{index.name}", table_name="{jobs}")' in source
+
+    hook = (PACKAGING / "package-test.d" / f"migration-{revision}.sh").read_text(encoding="utf-8")
+    assert "\nwrites_no_event=yes\n" in hook
+    assert "upgrade_events" not in hook
+    assert "fail_by" not in hook
+    assert (
+        f"\nalso new_keys {jobs} 'index {index.name} on status unique=0 origin=c partial=0'\n"
+        in hook
+    )
+    for table in (jobs, rows):
+        assert f'*) more_tables="${{more_tables:+$more_tables }}{table}" ;; esac\n' in hook
+        assert f"\nmay_add[{table}]=yes\n" in hook
+    for function in ("before_0022", "changed_0022", "after_0022"):
+        assert f"\n{function}() {{\n" in hook
+
+    # The notes.
+    assert "### From 0.9.25 to 0.9.26" in INSTALL
+    notes = INSTALL.split("### From 0.9.25 to 0.9.26\n", 1)[1].split("\n### ", 1)[0]
+    page = " ".join(notes.split())
+    assert f"The schema goes from revision `0021` to `{revision}`." in page
+    assert f"One index is added, `{index.name}`, on the status of the import jobs" in page
+    assert "Nothing that is held is changed, and the upgrade writes no audit event." in page
+    assert "Going back to 0.9.25 is by the backup the upgrade took" in page
+    # A change of the command line before 1.0.0, which a script of before meets.
+    assert "**`--access-code` takes no value** (P-382)." in page
+    assert "is refused as a mistake of usage, exit `2`, and nothing is made or changed" in page
 
 
 def test_what_git_ignores_is_never_packed() -> None:

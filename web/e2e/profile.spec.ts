@@ -34,7 +34,7 @@
 // with no role answers its sign-in with one.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
-import { type Headers, make, session } from "./referenceSteps";
+import { type Headers, make, session, signsIn } from "./referenceSteps";
 import { noSidewaysScroll, region } from "./structure";
 import {
   type Account,
@@ -504,14 +504,11 @@ test("P-294, P-295: a View-only person changes their details, their operator and
 
   // The other session has ended; the old code signs in no longer, and the new one does.
   expect((await request.get("./api/v1/auth/me", { headers: elsewhere })).status()).toBe(401);
-  const old = await request.post("./api/v1/auth/sign-in", {
-    data: { username: viewer.username, access_code: viewer.accessCode },
-  });
-  expect(old.status(), "the old code signs in no longer").toBe(401);
-  const now = await request.post("./api/v1/auth/sign-in", {
-    data: { username: viewer.username, access_code: fresh },
-  });
-  expect(now.status(), "the new code signs in").toBe(200);
+  expect(
+    await signsIn(request, viewer.username, viewer.accessCode),
+    "the old code signs in no longer",
+  ).toBe(401);
+  expect(await signsIn(request, viewer.username, fresh), "the new code signs in").toBe(200);
 
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "422 POST", "422 POST"]);
   await disable(request, headers, [viewer]);
@@ -757,10 +754,10 @@ test("P-300: Generate on the profile fills both new boxes with a code made by th
   await expect(wanted).not.toHaveValue(`Typed-over-${suffix}`);
   const made = await wanted.inputValue();
   await expect(again).toHaveValue(made);
-  const before = await request.post("./api/v1/auth/sign-in", {
-    data: { username: person.username, access_code: person.accessCode },
-  });
-  expect(before.status(), "nothing is saved by Generate").toBe(200);
+  expect(
+    await signsIn(request, person.username, person.accessCode),
+    "nothing is saved by Generate",
+  ).toBe(200);
 
   // The code in hand is still asked for: changed with it, the made code is shown once,
   // with Copy, and the boxes are emptied and masked again.
@@ -777,10 +774,7 @@ test("P-300: Generate on the profile fills both new boxes with a code made by th
   await expect(wanted).toHaveAttribute("type", "password");
   await secret.getByRole("button", { name: "Done" }).click();
   await expect(secret).toHaveCount(0);
-  const now = await request.post("./api/v1/auth/sign-in", {
-    data: { username: person.username, access_code: made },
-  });
-  expect(now.status(), "the made code signs in").toBe(200);
+  expect(await signsIn(request, person.username, made), "the made code signs in").toBe(200);
 
   // The same code again: refused by the server at New access code, in its words, with
   // the three boxes as typed and the page signed in still.

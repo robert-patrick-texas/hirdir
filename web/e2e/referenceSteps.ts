@@ -1,6 +1,7 @@
 // What the browser scenarios of reference files share (release 0.9.0, P-158 to P-163):
 // records made through the API as the spec file's own Admin, files of a few bytes that
-// are what their names say, and the section Files and links of a record's page.
+// are what their names say, and the section Files and links of a record's page. Every
+// spec file signs in through the API with `session` and `signsIn` here (P-382).
 
 import { readFile } from "node:fs/promises";
 import { crc32, deflateSync } from "node:zlib";
@@ -32,6 +33,22 @@ export async function session(request: APIRequestContext, account: Account): Pro
   expect(answer.status(), "the account of the file signs in through the API").toBe(200);
   const { token } = (await answer.json()) as { token: string };
   return { Authorization: `Bearer ${token}`, Connection: "close" };
+}
+
+/**
+ * Whether a username signs in with a code through the API: the status of the answer. The
+ * sign-in is a request of the file's own, and so has a connection of its own too.
+ */
+export async function signsIn(
+  request: APIRequestContext,
+  username: string,
+  code: string,
+): Promise<number> {
+  const answer = await request.post("./api/v1/auth/sign-in", {
+    headers: { Connection: "close" },
+    data: { username, access_code: code },
+  });
+  return answer.status();
 }
 
 /** Make a record through the API. */

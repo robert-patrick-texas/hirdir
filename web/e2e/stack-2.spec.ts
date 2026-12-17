@@ -15,6 +15,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { type Headers, session } from "./referenceSteps";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 import { retireSystems } from "./systemSteps";
 
@@ -28,17 +29,6 @@ const host = (name: string) => `${id}-${name}`;
 const serial = (name: string) => `${name}${id.slice(-6).toUpperCase()}`;
 // Addresses of the documentation range, made of the mark so that a run again differs.
 const net = `2001:db8:4${id.slice(-3)}`;
-
-type Headers = { Authorization: string };
-
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 async function make(
   request: APIRequestContext,

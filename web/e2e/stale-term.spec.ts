@@ -16,8 +16,9 @@
 
 import { type APIRequestContext, expect } from "@playwright/test";
 import { dayAfter, newContract, openContract } from "./contractSteps";
+import { type Headers, session } from "./referenceSteps";
 import { importFile, region } from "./structure";
-import { type Account, expectClean, mark, signIn, test, watch } from "./support";
+import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
@@ -29,18 +30,6 @@ const note = "Checked with the vendor on the telephone";
 // The zone where it is the earliest day on Earth, and the one where it is the latest.
 const BEHIND = "Etc/GMT+12";
 const AHEAD = "Etc/GMT-14";
-
-type Headers = { Authorization: string };
-
-/** Sign in through the API as the account of the file, for what the test does there. */
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 interface Zone {
   value: string;

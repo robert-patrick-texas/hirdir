@@ -200,19 +200,16 @@ def access_code(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Change your access code. Asks for the code you have and for the new one, neither
-    shown as it is typed, or with --generate has the server make the new one (P-300).
+    """Change your access code. Asks for the code you have and twice for the new one,
+    neither shown as it is typed, or reads each from one line of the input where that is
+    not a terminal (P-382); or with --generate has the server make the new one (P-300).
     Ends every other session of yours and keeps this one."""
     target = client.load_target(url, token)
-    current = typer.prompt("Current access code", hide_input=True)
+    current = client.typed_code("Current access code")
     if generate:
         new = client.call(target, "GET", "/auth/new-access-code")["access_code"]
     else:
-        new = typer.prompt(
-            "New access code",
-            hide_input=True,
-            confirmation_prompt="New access code again",
-        )
+        new = client.typed_code("New access code", "New access code again")
     session = client.call(
         target,
         "POST",

@@ -1999,6 +1999,17 @@ segment of one carrier (S71); the cloud service takes no registration until a pe
 makes it `registered`; and the monitor from before reads its bundle by the short name
 that the migration gave it (S72).
 
+`migration-0022.sh` is the one that 0.9.26 brings, and what it looks for is what
+[install.md](install.md#from-0925-to-0926) tells an operator of that upgrade, and P-379 of
+[decisions.md](decisions.md). Under P-306 the upgrade to 0.9.26 is tested from 0.9.25
+alone. The migration adds one index, `import_jobs_status` on `import_jobs.status`; it
+creates no table, changes no row and writes no event. With the previous release the file
+makes two import jobs of the same file of two states, one that waits to be applied and one
+that is applied. It names the index as a key that the migration adds, and `import_jobs`
+and `import_rows` as tables beside the inventory. After the upgrade the backup holds both
+jobs and no such index, and each job answers the status it had. Last, the job that waited
+is applied.
+
 **A migration that fails**, in a release that has one, is made to fail in the database,
 never by changing the package, and how is read from the package as well. Where the new
 version creates a table, the table it creates last is put there beforehand, as
@@ -2044,6 +2055,8 @@ Migration `0021` creates `observed_members`, the last of its tables, before it c
 `external_systems`, `circuit_carriers` and the other tables changed, the systems given
 their levels and the rows of the imports that wait written again, and the pass looks for
 all of them as they were.
+Migration `0022` creates no table: the trigger refuses it once `import_jobs_status` is
+made, and the pass looks for `import_jobs` with the keys it had and no more.
 The
 trigger disturbs nothing else: the previous release serves with it in place, and the
 backup that the upgrade takes holds it. The file of a migration may ask for the trigger

@@ -19,6 +19,7 @@
 // past imports, which every file adds to, it looks at its own rows.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { type Headers, session } from "./referenceSteps";
 import { whenApplied } from "./structure";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -29,17 +30,7 @@ const suffix = mark("background");
 // between batches for the requests that wait.
 const MANY = 300;
 
-type Headers = { Authorization: string };
 type Job = { hid: string; status: string; rows_done: number; row_count: number };
-
-async function signedIn(api: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await api.post("./api/v1/auth/sign-in", {
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), `${account.username} signs in`).toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
-}
 
 /**
  * Preview a file of contacts, as the person whose headers these are. 0.9.19: a file of
@@ -127,10 +118,10 @@ test("an apply is followed, left and come back to, and one that stopped is resum
   // The second account asks for a large apply and then a small one, which waits behind
   // it, and is disabled while it waits.
   const ivy = await createAccount(request, `e2e-${suffix}-ivy`, "inventory");
-  const asIvy = await signedIn(request, ivy);
+  const asIvy = await session(request, ivy);
   // Signed in before the files are asked for: a sign-in takes time, and the small file may
   // be applied meanwhile.
-  const asAdmin = await signedIn(request, account);
+  const asAdmin = await session(request, account);
   const many = await preview(request, asIvy, `contacts-${suffix}-many.csv`, range(MANY));
   const few = await preview(request, asIvy, `contacts-${suffix}-few.csv`, [MANY + 1, MANY + 2]);
   const first = await apply(request, asIvy, many);
