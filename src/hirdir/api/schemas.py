@@ -1021,6 +1021,11 @@ class LoadPerson(Model):
     last_at: datetime = Field(description="When the last of its requests came.")
 
 
+# Whether the background work is being done: by the process of its own, by nothing, or by
+# this process (P-267). `GET /about/load` and a job's answer say it alike (P-374).
+WorkerState = Literal["running", "not_running", "in_process"]
+
+
 class Load(Model):
     """The server's own measures of its last ten minutes, kept in memory (P-265, P-266)."""
 
@@ -1057,7 +1062,7 @@ class Load(Model):
     in_flight: LoadInFlight
     process: LoadProcess
     host: LoadHost
-    worker: Literal["running", "not_running", "in_process"] = Field(
+    worker: WorkerState = Field(
         description="Whether the background work is being done: by the process of its "
         "own, by nothing, or by this process (P-267)."
     )

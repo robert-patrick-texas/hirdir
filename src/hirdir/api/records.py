@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, PlainSerializer, WithJsonSchema
 
-from hirdir.api.schemas import Model, OperatorBrief, UserOut
+from hirdir.api.schemas import Model, OperatorBrief, UserOut, WorkerState
 from hirdir.domain import purchases, removal, settings
 from hirdir.domain.inheritance import Source
 from hirdir.io import listing
@@ -5332,6 +5332,12 @@ class ImportJobOut(Model):
         "each by when it was asked for. Counted only while the job waits, `queued`, or "
         "`previewing` with no row counted yet. 0 where nothing is ahead of it: the background "
         "work has taken it up, or takes it up next (P-366)."
+    )
+    worker: WorkerState = Field(
+        description="Whether the background work is being done as the job is read, as "
+        "`worker` of `GET /about/load` says: by the process of its own, by nothing, or by "
+        "the server itself (P-267). A job that waits, `queued` or `previewing` with no row "
+        "counted, waits for as long as it is `not_running` (P-374)."
     )
     created: int = Field(description="Rows that create a record, as the preview found.")
     updated: int = Field(description="Rows that change a record, as the preview found.")

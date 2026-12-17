@@ -16777,6 +16777,16 @@
             "description": "Rows that change a record, as the preview found.",
             "title": "Updated",
             "type": "integer"
+          },
+          "worker": {
+            "description": "Whether the background work is being done as the job is read, as `worker` of `GET /about/load` says: by the process of its own, by nothing, or by the server itself (P-267). A job that waits, `queued` or `previewing` with no row counted, waits for as long as it is `not_running` (P-374).",
+            "enum": [
+              "running",
+              "not_running",
+              "in_process"
+            ],
+            "title": "Worker",
+            "type": "string"
           }
         },
         "required": [
@@ -16790,6 +16800,7 @@
           "row_count",
           "rows_previewed",
           "ahead",
+          "worker",
           "created",
           "updated",
           "unchanged",

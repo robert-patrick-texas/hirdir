@@ -366,31 +366,29 @@ function noneCounted(job: Pick<Job, "status" | "rows_previewed">): boolean {
 
 /**
  * A preview in the background that waits its turn: a job is ahead of it, `ahead`, or the
- * background work that takes it up is not running, as `worker` of `GET /about/load` says
- * (review R1). One with nothing ahead has begun, with none of its rows counted yet (P-366).
+ * background work that takes it up is not running, as the job says, `worker` (review R1,
+ * P-374). One with nothing ahead has begun, with none of its rows counted yet (P-366).
  */
 export function previewWaiting(
-  job: Pick<Job, "status" | "rows_previewed" | "ahead">,
-  worker?: unknown,
+  job: Pick<Job, "status" | "rows_previewed" | "ahead" | "worker">,
 ): boolean {
-  return noneCounted(job) && (job.ahead > 0 || worker === "not_running");
+  return noneCounted(job) && (job.ahead > 0 || job.worker === "not_running");
 }
 
 /**
  * Whether a job may still wait for the background work to take it up: a preview with none
- * of its rows counted, or an apply that waits. The page asks whether that work runs while
- * it may.
+ * of its rows counted, or an apply that waits.
  */
 export function waitsItsTurn(job: Pick<Job, "status" | "rows_previewed">): boolean {
   return noneCounted(job) || job.status === "queued";
 }
 
 /**
- * What is said of a job that waits where the background work is not running, as
- * `worker` of `GET /about/load` says (P-267): nothing where it runs, or is not known.
+ * What is said of a job that waits where the background work is not running, as the job
+ * says, `worker` (P-267, P-374): nothing where it runs.
  */
-export function workerNote(job: Pick<Job, "status" | "rows_previewed">, worker: unknown): string {
-  if (worker !== "not_running" || !waitsItsTurn(job)) return "";
+export function workerNote(job: Pick<Job, "status" | "rows_previewed" | "worker">): string {
+  if (job.worker !== "not_running" || !waitsItsTurn(job)) return "";
   const what = isPreviewing(job) ? "preview" : "apply";
   return `The background work is not running: the ${what} waits for it to be started.`;
 }
@@ -420,17 +418,12 @@ function quarterText(
  * What the page says aloud of a job, politely: each change of its state, and between,
  * how far it has got by the quarter, so that a preview or an apply of 10,000 rows is not
  * read out at every reading of it, while its numbers on show move at each (review R2).
- * A stop and a failure are said by `jobAlarm`. `worker` is what `GET /about/load` said of
- * the background work, where the page asked.
+ * A stop and a failure are said by `jobAlarm`.
  */
-export function jobSaid(
-  job: Job,
-  worker?: unknown,
-  noun: [one: string, many: string] = jobNoun(job),
-): string {
+export function jobSaid(job: Job, noun: [one: string, many: string] = jobNoun(job)): string {
   switch (job.status) {
     case "previewing":
-      if (previewWaiting(job, worker)) return "Waiting to be previewed, in its turn.";
+      if (previewWaiting(job)) return "Waiting to be previewed, in its turn.";
       return (
         quarterText(job.rows_previewed, job.row_count, noun, "previewed") || "Being previewed."
       );

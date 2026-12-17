@@ -115,7 +115,7 @@ def begun(request: Request, background_tasks: BackgroundTasks, db: Db, job: Any)
     after the answer is sent, so that it finds the job it is woken for.
     """
     background_tasks.add_task(background.wake, request.app.state)
-    return shapes.job_out(db, job)
+    return shapes.job_out(db, job, background.worker_state(request.app.state))
 
 
 def previewed(
@@ -126,7 +126,7 @@ def previewed(
     if job.status == imports.PREVIEWING:
         response.status_code = 202
         background_tasks.add_task(background.wake, request.app.state)
-    return shapes.preview_out(db, job)
+    return shapes.preview_out(db, job, background.worker_state(request.app.state))
 
 
 @imports_.post(
@@ -234,6 +234,7 @@ def apply_import(
 def list_imports(
     _: Viewer,
     db: Db,
+    request: Request,
     source: Annotated[
         Literal["file", "bulk"], Query(description="Imports of files, or bulk edits.")
     ] = "file",
@@ -245,15 +246,20 @@ def list_imports(
     says otherwise."""
     arrange = tables.arrange(tables.IMPORT_JOBS, sort)
     page, total = imports.list_jobs(db, source, limit, offset, arrange)
+    worker = background.worker_state(request.app.state)
     return Page(
-        items=[shapes.job_out(db, job) for job in page], total=total, limit=limit, offset=offset
+        items=[shapes.job_out(db, job, worker) for job in page],
+        total=total,
+        limit=limit,
+        offset=offset,
     )
 
 
 @imports_.get("/{hid}")
-def get_import(hid: str, _: Viewer, db: Db) -> r.ImportJobOut:
+def get_import(hid: str, _: Viewer, db: Db, request: Request) -> r.ImportJobOut:
     """Return one stored preview, of an import or of a bulk edit."""
-    return shapes.job_out(db, imports.get_job(db, hid))
+    job = imports.get_job(db, hid)
+    return shapes.job_out(db, job, background.worker_state(request.app.state))
 
 
 @imports_.get("/{hid}/rows", responses=STILL_PREVIEWING)

@@ -12652,6 +12652,8 @@ export interface components {
       unmatched_first: components["schemas"]["UnmatchedRow"][];
       /** Rows that change a record, as the preview found. */
       updated: number;
+      /** Whether the background work is being done as the job is read, as `worker` of `GET /about/load` says: by the process of its own, by nothing, or by the server itself (P-267). A job that waits, `queued` or `previewing` with no row counted, waits for as long as it is `not_running` (P-374). */
+      worker: "running" | "not_running" | "in_process";
     };
     /** A preview: the job with its counts, and the first of its rows. */
     ImportPreview: {

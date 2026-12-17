@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.api import circuit_shapes
 from hirdir.api import records as shapes
+from hirdir.api.schemas import WorkerState
 from hirdir.db.models import (
     Address,
     Agreement,
@@ -1672,11 +1673,19 @@ def rule_out(rule: LifecycleRule) -> shapes.LifecycleRuleOut:
 
 
 # The fields of a job that are worked out when it is read, and not stored on it.
-_WORKED_OUT = ("system", "not_reported_held", "not_reported_first", "unmatched_first", "ahead")
+_WORKED_OUT = (
+    "system",
+    "not_reported_held",
+    "not_reported_first",
+    "unmatched_first",
+    "ahead",
+    "worker",
+)
 
 
-def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
-    """Return a stored preview with the username of whoever made it."""
+def job_out(db: Session, job: ImportJob, worker: WorkerState) -> shapes.ImportJobOut:
+    """Return a stored preview with the username of whoever made it, and `worker`, whether
+    the background work is being done as it is read (P-374)."""
     maker = db.get(User, job.created_by) if job.created_by else None
     applier = db.get(User, job.applied_by) if job.applied_by else None
     system = db.get(ExternalSystem, job.system_hid) if job.system_hid else None
@@ -1687,6 +1696,7 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
             if not name.endswith("_by_name") and name not in _WORKED_OUT
         },
         ahead=imports.ahead(db, job),
+        worker=worker,
         system=_system_ref(system) if system is not None else None,
         not_reported_held=imports.not_reported_held(job),
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
@@ -1709,13 +1719,13 @@ def row_out(row: ImportRow) -> shapes.ImportRowOut:
     return shapes.ImportRowOut.model_validate(row)
 
 
-def preview_out(db: Session, job: ImportJob) -> shapes.ImportPreview:
+def preview_out(db: Session, job: ImportJob, worker: WorkerState) -> shapes.ImportPreview:
     """Return a preview: the job, and the first of its rows; none while the background
     work previews it (P-325)."""
     previewing = job.status == imports.PREVIEWING
     rows = [] if previewing else imports.list_rows(db, job.hid, None, FIRST_ROWS, 0)[0]
     return shapes.ImportPreview(
-        job=job_out(db, job),
+        job=job_out(db, job, worker),
         rows=[row_out(row) for row in rows],
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
         unmatched_first=_unmatched(db, job),

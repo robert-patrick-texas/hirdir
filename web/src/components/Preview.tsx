@@ -57,7 +57,6 @@ import {
   stoppedText,
   unmatchedMore,
   unmatchedText,
-  waitsItsTurn,
   workerNote,
 } from "../lib/preview";
 import { allows } from "../lib/roles";
@@ -65,7 +64,6 @@ import { useSaid } from "../lib/said";
 import type { SortColumns } from "../lib/sort";
 import { PREVIEW_ROWS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
-import { useWorker } from "../lib/useWorker";
 import { SelectField } from "./Field";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
@@ -673,12 +671,8 @@ export function ApplyPreview(props: ApplyPreviewProps) {
   const working = busy || props.busy === true;
   const rest = rowsToApply(job);
   const mayApply = allows(user.role, "inventory");
-  const worker = useWorker(waitsItsTurn(job));
-  const note = workerNote(job, worker);
-  const said = useSaid(
-    [jobSaid(job, worker, noun), note].filter(Boolean).join(" "),
-    isUnderWay(job),
-  );
+  const note = workerNote(job);
+  const said = useSaid([jobSaid(job, noun), note].filter(Boolean).join(" "), isUnderWay(job));
   const alarm = useSaid(jobAlarm(job), false);
 
   // 0.9.23: a button pressed here is disabled until the answer comes, and gone once the
@@ -753,7 +747,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         {isPreviewing(job) && (
           <WhileUnderWay testId="preview-progress">
             <p>
-              {previewWaiting(job, worker) ? (
+              {previewWaiting(job) ? (
                 <strong data-testid="preview-progress-state">
                   Waiting to be previewed, in its turn.
                 </strong>
