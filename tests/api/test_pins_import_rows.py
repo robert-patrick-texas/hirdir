@@ -16,6 +16,11 @@ each case of its kind, source and mode, and each row names its own record, so th
 row leans on another. In the words, `{name}` stands for the HID of the record `name`.
 `hid_external_id-deleted` is the story of P-357: a record deleted, and another entered
 under its identifier, `hid_external_id-deleted-again`, while the tool sends the old HID.
+
+A second table, `REPORTED`, holds the rows from a system that find their record by its
+HID where the identifier they give is not the one the system has for it
+(`systems.reported`): it is another record's, the record has another, or the record's
+registration was removed.
 """
 
 import json
@@ -76,9 +81,9 @@ HOLDER = {"items": "item_hid", "device_groups": "group_hid"}
 
 
 class Lab:
-    """The records of every case of one kind of file, each named for its case."""
+    """The records of the cases of one kind of file, each named for its case."""
 
-    def __init__(self, make: Maker, admin: Maker, kind: str, source: str) -> None:
+    def __init__(self, make: Maker, admin: Maker, kind: str) -> None:
         self.make, self.admin, self.kind = make, admin, kind
         self.system = make.post(
             "/external-systems", {"name": SYSTEM, "kind": "monitoring", "integration": "registered"}
@@ -87,18 +92,24 @@ class Lab:
         self.entry = make.entry(vendor, "SW-48")
         self.hids: dict[str, str] = {}
         self.kinds: dict[str, str] = {}
-        for finder in FINDERS[kind, source]:
+
+    def add_cases(self, source: str) -> None:
+        """Make the record of every case of the table, for a plain file or one from a
+        system."""
+        for finder in FINDERS[self.kind, source]:
             other = finder in OTHER_KIND
             for state in states_of(finder):
                 if state != "none":
-                    self._record(f"{finder}-{state}", state, OTHER[kind] if other else kind)
+                    self.add(f"{finder}-{state}", state, OTHER[self.kind] if other else self.kind)
         if source == "system":
             # A record deleted, and another entered under its identifier (P-357).
-            self._record(
-                "hid_external_id-deleted-again", "active", kind, "ext-hid_external_id-deleted"
+            self.add(
+                "hid_external_id-deleted-again", "active", self.kind, "ext-hid_external_id-deleted"
             )
 
-    def _record(self, name: str, state: str, kind: str, external_id: str | None = None) -> None:
+    def add(self, name: str, state: str, kind: str, external_id: str | None = None) -> None:
+        """Make a record named `name` of a kind, registered with the system under
+        `ext-<name>` or `external_id`, and then retired or deleted as `state` says."""
         field, was, _ = CHANGED[kind]
         if kind == "items":
             record = self.make.item(
@@ -241,7 +252,8 @@ def observe(
     mode: str,
 ) -> list[dict[str, Any]]:
     """Return what an import answers today for every case of one kind, source and mode."""
-    lab = Lab(Maker(client, inventory), Maker(client, admin), kind, source)
+    lab = Lab(Maker(client, inventory), Maker(client, admin), kind)
+    lab.add_cases(source)
     cases = [(finder, state) for finder in FINDERS[kind, source] for state in states_of(finder)]
     names = {case: f"{case[0]}-{case[1]}" for case in cases}
     before = {
@@ -321,3 +333,110 @@ def test_what_an_import_does_with_a_row_by_mode_source_finder_and_record(
     ]
     wrong = [(was, now) for was, now in zip(wanted, found, strict=True) if was != now]
     assert not wrong, wrong
+
+
+# A row from a system that finds its record by its HID, where the system has another
+# record under the identifier the row gives, or has this one under another, or where its
+# registration was removed (`systems.reported`, `refuse_known_otherwise`). The record the
+# row finds is named first, then the identifier the row gives, then what the import does
+# with the row; `{what}` is the kind of record. Each case has records of its own, named
+# for what they are. One record holds an identifier in each: the sentence for two changes
+# by P-373 (4).
+REPORTED: dict[str, tuple[str, str, dict[str, Any]]] = {
+    "the identifier of another record of its kind": (
+        "mine",
+        "ext-theirs",
+        {
+            "outcome": "rejected",
+            "reasons": [
+                "external_id: another {what}, theirs, is registered with the system under this"
+            ],
+            "notes": [],
+            "applied": "rejected",
+            "record_after": "same active",
+            "registration_after": "as before",
+        },
+    ),
+    "an identifier where the system has the record under another": (
+        "known",
+        "ext-new",
+        {
+            "outcome": "rejected",
+            "reasons": [
+                "external_id: the {what} this row finds is registered with the system as ext-known"
+            ],
+            "notes": [],
+            "applied": "rejected",
+            "record_after": "same active",
+            "registration_after": "as before",
+        },
+    ),
+    "the identifier of a registration that a person removed": (
+        "removed",
+        "ext-removed",
+        {
+            "outcome": "update",
+            "reasons": [],
+            "notes": [
+                "its registration with Example Monitor is removed, and stays so until a person "
+                "registers it again"
+            ],
+            "applied": "update",
+            "record_after": "changed active",
+            "registration_after": "as before",
+        },
+    ),
+}
+WHAT = {"items": "item", "device_groups": "device group"}
+
+
+# Pins today's answer for 0.9.25 (P-370).
+@pytest.mark.parametrize("mode", ["update", "upsert"])
+@pytest.mark.parametrize("kind", ["items", "device_groups"])
+def test_what_a_row_from_a_system_says_where_the_system_has_another_identifier_or_record(
+    client: TestClient, inventory: dict[str, str], admin: dict[str, str], kind: str, mode: str
+) -> None:
+    lab = Lab(Maker(client, inventory), Maker(client, admin), kind)
+    for name in ("mine", "theirs", "known", "removed"):
+        lab.add(name, "active", kind)
+    [removed] = lab.make.get("/registrations", filter=f"{HOLDER[kind]}:eq:{lab.hids['removed']}")[
+        "items"
+    ]
+    lab.make.patch(
+        f"/registrations/{removed['hid']}",
+        {"row_version": removed["row_version"], "status": "removed"},
+    )
+    before = {
+        name: (lab.seen(kind, hid), lab.registration(kind, hid)) for name, hid in lab.hids.items()
+    }
+    field, _, new = CHANGED[kind]
+    rows = [
+        {"hid": lab.hids[name], "external_id": given, field: new}
+        for name, given, _ in REPORTED.values()
+    ]
+    files = Files(client, inventory)
+    preview = files.preview(kind, _csv(rows), mode=mode, system=SYSTEM)
+    files.apply(preview, skip_rejected="true")
+    done = lab.make.get(f"/imports/{preview['job']['hid']}/rows")["items"]
+    found = {}
+    for (case, (name, _, _)), row in zip(REPORTED.items(), done, strict=True):
+        hid = lab.hids[name]
+        found[case] = {
+            "outcome": row["outcome"],
+            "reasons": [f"{one['field']}: {lab.words(one['message'])}" for one in row["reasons"]],
+            "notes": [lab.words(note) for note in row["notes"]],
+            "applied": row["applied_outcome"],
+            "record_after": _record_after(kind, before[name][0], lab.seen(kind, hid), False),
+            "registration_after": _registration_after(before[name][1], lab.registration(kind, hid)),
+        }
+    wanted = {
+        case: {
+            **said,
+            "reasons": [reason.format(what=WHAT[kind]) for reason in said["reasons"]],
+        }
+        for case, (_, _, said) in REPORTED.items()
+    }
+    assert found == wanted
+    # The record whose identifier the first row gives is as it was.
+    theirs = lab.hids["theirs"]
+    assert (lab.seen(kind, theirs), lab.registration(kind, theirs)) == before["theirs"]

@@ -7,7 +7,8 @@ The places are: what an import made (`io/made.py`), also once it is deleted; the
 records a `complete` file would mark not reported, and the note on a row whose
 identifier is a record's of the other kind (`systems.holder_name`, `said_of`); the
 reason of a row left out as stale (`Entity.found_now`); a request that retires several
-(`removal.Kind.label`); and where a value in force comes from (`shapes._label_of`).
+(`removal.Kind.label`); and where a value in force comes from (`shapes._label_of`). The
+other kinds of record are pinned in what an import made and in a stale reason.
 """
 
 from typing import Any
@@ -236,25 +237,83 @@ def test_a_value_in_force_names_the_record_it_comes_from_by_its_label(
     assert labels == LABELS["value in force from"]
 
 
-# A file of each other kind of record, and what an import that made its record names it
-# by: a place by its path, a model by its vendor and PID, the rest by the first they have
-# of a name, a label, a number, a reference, a title or an address.
+# A file of each other kind of record; what an import that made its record names it by:
+# a place by its path, a model by its vendor and PID, the rest by the first they have of a
+# name, a label, a number, a reference, a title or an address; and why a row of the file
+# that was previewed before the record was made is left out as stale. That reason names
+# the record by its row's key, then by what it is known by. A model's reason says what
+# stands in its way, in the words of `catalog.spelling_taken` (test_pins_catalog.py).
+# Fault, pinned as it is: a site and a location are named by their path in what an import
+# made, and by their name alone in a stale reason (P-373 (5)).
 OTHER_KINDS = (
-    ("regions", "name\nAmericas\n", "Americas"),
-    ("sites", "name,region\nSite-2,Americas\n", "Americas > Site-2"),
-    ("locations", "name,site,kind\nRoom 1,Americas > Site-2,room\n", "Americas > Site-2 > Room 1"),
-    ("vendors", "name\nSample Co\n", "Sample Co"),
-    ("catalog_entries", "vendor,pid\nSample Co,SC-1\n", "Sample Co SC-1"),
-    ("owners", "label\nNetwork Engineering\n", "Network Engineering"),
-    ("contacts", "name,email\nKim Lee,kim.lee@example.net\n", "Kim Lee"),
-    ("tags", "label\nlab\n", "lab"),
+    (
+        "regions",
+        "name\nAmericas\n",
+        "Americas",
+        "Americas is the region Americas now: preview it again",
+    ),
+    (
+        "sites",
+        "name,region\nSite-2,Americas\n",
+        "Americas > Site-2",
+        "Americas > Site-2 is the site Site-2 now: preview it again",
+    ),
+    (
+        "locations",
+        "name,site,kind\nRoom 1,Americas > Site-2,room\n",
+        "Americas > Site-2 > Room 1",
+        "Americas > Site-2 > Room 1 is the location Room 1 now: preview it again",
+    ),
+    (
+        "vendors",
+        "name\nSample Co\n",
+        "Sample Co",
+        "Sample Co is the vendor Sample Co now: preview it again",
+    ),
+    (
+        "catalog_entries",
+        "vendor,pid\nSample Co,SC-1\n",
+        "Sample Co SC-1",
+        "this vendor already has the PID SC-1: preview it again",
+    ),
+    (
+        "owners",
+        "label\nNetwork Engineering\n",
+        "Network Engineering",
+        "Network Engineering is the owner Network Engineering now: preview it again",
+    ),
+    (
+        "contacts",
+        "name,email\nKim Lee,kim.lee@example.net\n",
+        "Kim Lee",
+        "kim.lee@example.net is the contact Kim Lee now: preview it again",
+    ),
+    ("tags", "label\nlab\n", "lab", "lab is the tag lab now: preview it again"),
 )
 
 
 # Pins today's answer for 0.9.25 (P-370).
 def test_an_import_names_what_it_made_of_each_other_kind(files: Files, make: Maker) -> None:
     labels = []
-    for entity, text, _ in OTHER_KINDS:
+    for entity, text, _, _ in OTHER_KINDS:
         job = files.load(entity, text, mode="create")
         labels += [one["label"] for one in make.get(f"/imports/{job['hid']}/created")["items"]]
-    assert labels == [label for _, _, label in OTHER_KINDS]
+    assert labels == [label for _, _, label, _ in OTHER_KINDS]
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_a_stale_row_names_the_record_its_key_finds_now_of_each_other_kind(
+    files: Files, make: Maker
+) -> None:
+    reasons = []
+    for entity, text, _, _ in OTHER_KINDS:
+        # Each file leans on the records the files before it made: a site on its region.
+        preview = files.preview(entity, text, mode="create")
+        files.load(entity, text, mode="create")
+        job = files.apply(preview)
+        rows = make.get(f"/imports/{job['hid']}/rows")["items"]
+        reasons += [
+            (row["applied_outcome"], [one["message"] for one in row["applied_reasons"]])
+            for row in rows
+        ]
+    assert reasons == [("stale", [said]) for *_, said in OTHER_KINDS]
