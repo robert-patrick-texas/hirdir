@@ -313,11 +313,14 @@ def _started(lines: str, path: Path, output: Any) -> subprocess.Popen[str]:
     )
 
 
-# Writes to the path it is given, says so, and waits to be ended.
+# Writes to the path it is given, says so, and waits to be ended. It puts SIGHUP back to
+# its default first, as a terminal starts a command: under nohup every child starts with
+# SIGHUP ignored, and the export leaves alone a signal that is ignored (P-382 (4)).
 WAITS = """
-import sys, time
+import signal, sys, time
 from pathlib import Path
 from hirdir.cli import client
+signal.signal(signal.SIGHUP, signal.SIG_DFL)
 with client.written_whole(Path(sys.argv[1])) as handle:
     handle.write("half of it")
     handle.flush()
