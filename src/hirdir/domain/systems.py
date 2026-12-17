@@ -1100,12 +1100,12 @@ def reported(
 
     A registration that is `removed` is left as it is, since a person removed it, and
     only a person registers the record again (P-349). What is returned then is the note
-    that says so, and None otherwise.
+    that says so, and None otherwise. A retired record is refused before it comes here,
+    by the rules of an import (P-377).
     """
     now = clock.now()
     given = external_id.strip()
     model, what = HOLDERS[field]
-    refuse_retired(db.get_one(model, holder_hid), "external_id")
     others = [
         one
         for one in registered_as(db, system_hid, field, given)

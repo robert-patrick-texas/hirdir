@@ -64,6 +64,30 @@ def test_a_row_that_makes_a_record_may_make_it_retired_in_one_event(
     assert {"field": "record_status", "old": None, "new": "retired"} in events[0]["changes"]
 
 
+@pytest.mark.parametrize("kind", ["items", "device_groups"])
+@pytest.mark.parametrize("mode", ["create", "upsert"])
+def test_a_file_read_from_a_system_makes_no_retired_record(
+    files: Files, make: Maker, kind: str, mode: str
+) -> None:
+    """A tool's report changes no retired record (P-363), and makes none: such a row is
+    refused at `record_status`, whether it gives its identifier or not (P-377 (6)). A
+    plain file still makes one (P-311)."""
+    system = {"name": "Example Monitor", "kind": "monitoring", "integration": "registered"}
+    make.post("/external-systems", system)
+    group = ",stack" if kind == "device_groups" else ""
+    head = "hid,name,record_status" + (",type" if group else "")
+    without = f"{head}\n{new_hid()},ex-gone,retired{group}\n"
+    given = f"{head},external_id\n{new_hid()},ex-gone,retired{group},node-1\n"
+    refused = [
+        {"field": "record_status", "message": "a file read from a system makes no retired record"}
+    ]
+    for text in (without, given):
+        (row,) = files.preview(kind, text, mode=mode, system=system["name"])["rows"]
+        assert (row["outcome"], row["reasons"]) == ("rejected", refused)
+    (row,) = files.preview(kind, without, mode=mode)["rows"]
+    assert (row["outcome"], row["notes"]) == ("create", ["makes the record retired"])
+
+
 def test_a_row_does_not_retire_a_record_that_is_there(files: Files, make: Maker) -> None:
     make.owner("Voice Services")
     said = _reasons(files, "owners", "label,record_status\nVoice Services,retired\n")

@@ -367,8 +367,100 @@ def _not_here(result: Result, values: Mapping[str, Any], note: str | None = None
     result.changes, result.notes = [], [] if note is None else [note]
 
 
+# How a row found its record (P-373): by the HID it gives; by its key; by the identifier
+# that the file's system has for it (P-248); or none, to be made, with the HID the row gives
+# where it gives one (P-311).
+BY_HID, BY_KEY, BY_IDENTIFIER, MADE = "hid", "key", "identifier", "made"
+
+
+@dataclass
+class _Found:
+    """The record a row names, or None, and how it was found."""
+
+    record: Any | None
+    how: str
+    made_as: str | None = None
+
+
+def _found(run: Run, which: Entity, values: dict[str, Any]) -> _Found:
+    """Find the record a row names, and say how. A row with an HID is its record's, or, in
+    a list that every inventory starts with, the one its key finds (P-321); where none
+    has the HID, the row makes its record with it, which `_made_as` refuses where it is
+    not to be had. In a file that changes only what is there, a key that names a record
+    that is not there finds none (P-334). What the mode lets a row do is `_held`'s."""
+    hid = values.get("hid")
+    if hid:
+        record = run.db.get(which.model, hid)
+        if record is not None:
+            return _Found(record, BY_HID)
+        if which.keyed_beside_hid:
+            others = {name: value for name, value in values.items() if name != "hid"}
+            record = which.find(run, others)
+            if record is not None:
+                return _Found(record, BY_KEY)
+        if run.only_there:
+            return _Found(None, BY_HID)
+        return _Found(None, MADE, _made_as(run, which, values, hid))
+    try:
+        if isinstance(which, Reported):
+            record, by_identifier = which.find_how(run, values)
+        else:
+            record, by_identifier = which.find(run, values), False
+    except NoSuchRecord:
+        if not run.only_there:
+            raise
+        return _Found(None, BY_KEY)
+    if record is None:
+        return _Found(None, MADE)
+    return _Found(record, BY_IDENTIFIER if by_identifier else BY_KEY)
+
+
+def _held(run: Run, which: Entity, values: dict[str, Any], found: _Found, claimed: bool) -> None:
+    """Refuse a row that its mode, or the file it is in, does not let do what it would.
+
+    Every rule of the mode is here, in the order the row is told of them (P-373): a
+    retired item or group that the system's identifier found, which a tool's report does
+    not change in any mode, though in a mode that makes records the row may make a new one
+    once its registration is removed (P-248, P-363); a record that an earlier row of the
+    file named; a record that is there, in the mode `create`, which is named (P-377); a
+    retired item or group that the row names otherwise, in a file that changes only what
+    is there or that a system's report fills (P-363); a new record in a bulk edit; and a
+    new record made retired in a file read from a system, which a tool's report does not
+    make (P-377). A row of a file that changes only what is there and finds nothing is no
+    refusal: it is `unmatched` (P-334).
+    """
+    record = found.record
+    tells_retired = isinstance(which, Reported) and (run.only_there or run.system_hid is not None)
+    if record is None:
+        if run.mode == "update":
+            raise Invalid(
+                "there is no such record", {"hid": "a bulk edit changes records that exist"}
+            )
+        if run.system_hid is not None and says_retired(values):
+            raise Invalid(
+                "a tool's report makes no retired record",
+                {"record_status": "a file read from a system makes no retired record"},
+            )
+        return
+    if tells_retired and found.how == BY_IDENTIFIER:
+        systems.refuse_retired(record, "external_id", anew=not run.only_there)
+    if record.hid in run.seen:
+        raise Invalid(
+            f"row {run.seen[record.hid]} names the same record",
+            {"": f"row {run.seen[record.hid]} of the file names the same record"},
+        )
+    if run.mode == "create" and not claimed:
+        raise Conflict(
+            "the record exists already",
+            {"": f"{which.found_now(run, values, record)}, and the mode is create"},
+        )
+    if tells_retired:
+        systems.refuse_retired(record, "hid" if found.how == BY_HID else "")
+
+
 def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> None:
-    """Work one row: find its record, write it, and say in result what that changed.
+    """Work one row: find its record (`_found`), hold it to the rules of the mode
+    (`_held`), write it, and say in result what that changed.
 
     The result is filled in as the row goes, so that a row which is refused part-way
     still says which record it was about. Where the run reads its rows back together
@@ -379,53 +471,19 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
     not there (P-334).
     """
     db = run.db
-    hid = values.get("hid")
-    made_as: str | None = None
-    if hid:
-        record = db.get(which.model, hid)
-        if record is None and which.keyed_beside_hid:
-            record = which.find(
-                run, {name: value for name, value in values.items() if name != "hid"}
-            )
-        if record is None and not run.only_there:
-            made_as = _made_as(run, which, values, hid)
-    else:
-        try:
-            record = which.find(run, values)
-        except NoSuchRecord:
-            if not run.only_there:
-                raise
-            record = None
+    found = _found(run, which, values)
+    record, made_as = found.record, found.made_as
     result.key = which.key(values, record)
     if record is None and run.only_there:
         # Whose the identifier of a row with the HID of no record is now (P-358).
-        tells = hid and isinstance(which, Reported)
+        tells = found.how == BY_HID and isinstance(which, Reported)
         _not_here(result, values, which.known_now(run, values) if tells else None)
         return
     # A record that an earlier row made for a reference is this row's to describe.
     claimed = record is not None and record.hid in run.stubs
     if record is not None and not claimed:
         result.record_hid, result.row_version = record.hid, record.row_version
-    if record is not None:
-        if record.hid in run.seen:
-            raise Invalid(
-                f"row {run.seen[record.hid]} names the same record",
-                {"": f"row {run.seen[record.hid]} of the file names the same record"},
-            )
-        if run.mode == "create" and not claimed:
-            # The record its key finds is named, as a stale row names it (P-377).
-            raise Conflict(
-                "the record exists already",
-                {"": f"{which.found_now(run, values, record)}, and the mode is create"},
-            )
-        if isinstance(which, Reported) and (run.only_there or run.system_hid is not None):
-            # A file that changes only what is there changes no retired item or group,
-            # whatever the row names it by, and nor does a file read from a system, in any
-            # mode (P-248, P-363). A row that a system's identifier found was refused when
-            # it was found.
-            systems.refuse_retired(record, "hid" if hid else "")
-    elif run.mode == "update":
-        raise Invalid("there is no such record", {"hid": "a bulk edit changes records that exist"})
+    _held(run, which, values, found, claimed)
     new = record is None or claimed
     later: _Later | None = run.later
     before = later.before(record) if later is not None and not new else None

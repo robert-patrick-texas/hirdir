@@ -868,7 +868,11 @@ class Reported(Entity):
         raise NotImplementedError
 
     def find(self, run: Run, values: Mapping[str, Any]) -> Any | None:
-        """Match a row to a record. The first rule that applies decides.
+        return self.find_how(run, values)[0]
+
+    def find_how(self, run: Run, values: Mapping[str, Any]) -> tuple[Any | None, bool]:
+        """Match a row to a record, and say whether the system's identifier found it. The
+        first rule that applies decides.
 
         A row of a file read from an external system that gives `external_id` is first
         the record registered with that system under it, whatever it is called now
@@ -876,11 +880,12 @@ class Reported(Entity):
         the identifier (P-349). Otherwise the order is on the data model page under
         "Identity and matching". A record found so that the system knows under another
         identifier, and an identifier two records have, are errors on the row, never a
-        guess.
+        guess. Whether a retired record found so is refused is the mode's rule, which
+        `imports` reads.
         """
         given = values.get("external_id")
         if run.system_hid is None or not given:
-            return self._find(run, values)
+            return self._find(run, values), False
         registered = systems.registered_as(run.db, run.system_hid, self.holder, given)
         if len(registered) > 1:
             what = systems.HOLDERS[self.holder][1]
@@ -889,16 +894,12 @@ class Reported(Entity):
                 {"external_id": f"more than one {what} is registered with the system under this"},
             )
         if registered:
-            record = run.db.get_one(self.model, getattr(registered[0], self.holder))
-            # A retired record is not changed by what a tool reports (P-248). Where the
-            # mode makes records, the row may make a new one instead.
-            systems.refuse_retired(record, "external_id", anew=not run.only_there)
-            return record
+            return run.db.get_one(self.model, getattr(registered[0], self.holder)), True
         found = self._find(run, values)
         if found is not None:
             known = systems.find_registration(run.db, run.system_hid, self.holder, found.hid)
             systems.refuse_known_otherwise(known, self.holder, given)
-        return found
+        return found, False
 
     def known_now(self, run: Run, values: Mapping[str, Any]) -> str | None:
         """Return the note on a row whose HID names no record: which record the file's
