@@ -180,6 +180,7 @@ _SHAPED = (
     "monthly_cost",
     "annual_cost",
     "in_service",
+    "at_other_side",
     *PARTS,
     "effective",
     "tags",
@@ -254,6 +255,7 @@ def circuits_out(db: Session, found: Sequence[Circuit], parts: bool = True) -> l
                 monthly_cost=monthly,
                 annual_cost=monthly * circuit_records.MONTHS,
                 in_service=circuits.in_service_on(circuit, day),
+                at_other_side=_at_other_side(circuit, lines[circuit.hid], day),
                 carriers=[carried[link.hid] for link in carriers[circuit.hid]] if parts else None,
                 costs=[costed[line.hid] for line in lines[circuit.hid]] if parts else None,
                 devices=[connected[link.hid] for link in devices[circuit.hid]] if parts else None,
@@ -276,6 +278,17 @@ def circuits_out(db: Session, found: Sequence[Circuit], parts: bool = True) -> l
             )
         )
     return out
+
+
+def _at_other_side(
+    circuit: Circuit, lines: Sequence[CircuitCost], day: date
+) -> c.CircuitAtOtherSide:
+    """Return what a circuit would be on a day if it were counted at its other side."""
+    other = circuits.other_side(circuit.cost_side)
+    return c.CircuitAtOtherSide(
+        in_service=circuits.in_service_on(circuit, day, other),
+        monthly_cost=circuit_records.cost_on(circuit, lines, day, other),
+    )
 
 
 def circuit_out(db: Session, circuit: Circuit) -> c.CircuitOut:

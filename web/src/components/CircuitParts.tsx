@@ -18,7 +18,6 @@ import {
   devicePath,
   devicesBody,
   groupKindLabel,
-  inServiceBy,
   lineCarrier,
   lineCarriers,
   mbpsText,
@@ -333,9 +332,9 @@ export function WhereItCounts(props: ChangeProps & { onReload: () => void }) {
   const otherAt = sideOf(circuit, other).at;
   // 0.9.18: the dates of the side named decide whether it is in service, the months its
   // cost counts and its weight, wherever its cost counts (P-320 (4), review finding 4).
-  const day = today();
-  const service = switchServiceText(circuit, day);
-  const changesToday = inServiceBy(circuit, other, day) !== circuit.in_service;
+  // The server says what the other side's dates would give (P-374 (5)).
+  const service = switchServiceText(circuit);
+  const changesToday = circuit.at_other_side.in_service !== circuit.in_service;
   const switchLabel = `Count it at the ${sideLabel(other)}`;
 
   async function switchSide() {

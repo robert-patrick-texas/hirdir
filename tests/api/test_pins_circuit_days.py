@@ -172,6 +172,24 @@ def test_the_circuit_list_answers_each_case_in_its_records_and_its_filters(held:
     )
 
 
+# The web UI's table of 0.9.25's round 1 moved here (P-374 (5)): the server says, on each
+# circuit, what it would be at its other side, and the web UI keeps no copy of the rule.
+def test_a_circuit_says_what_it_would_be_at_its_other_side_in_each_case(held: Maker) -> None:
+    every: dict[str, Any] = {"include_archived": "true", "include_drafts": "true"}
+    page = held.get("/circuits", limit=500, **every)
+    expected = {
+        case["name"]: {
+            "in_service": case["in_service_at_other_side"],
+            "monthly_cost": MONTHLY if case["costed_at_other_side"] else "0.00",
+        }
+        for case in CASES
+    }
+    assert {row["name"]: row["at_other_side"] for row in page["items"]} == expected
+    assert {
+        row["name"]: held.get(f"/circuits/{row['hid']}")["at_other_side"] for row in page["items"]
+    } == expected
+
+
 # Pins today's answer for 0.9.25 (P-370).
 def test_a_circuit_group_answers_each_case_in_its_record_its_members_and_the_list(
     held: Maker,

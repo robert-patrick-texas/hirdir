@@ -41,6 +41,11 @@ A_DATES = tuple(f"a_{day}" for day in DAYS)
 Z_DATES = tuple(f"z_{day}" for day in DAYS)
 
 
+def other_side(side: str) -> str:
+    """Return the side that is not `side`."""
+    return "z" if side == "a" else "a"
+
+
 def cost_location_hid(circuit: Circuit) -> str | None:
     """Return the location whose site the circuit's cost and weight count at.
 

@@ -565,13 +565,13 @@ export function notInServiceText(
   if (circuit.record_status === "draft") {
     const draft = "A draft is not yet in service.";
     const kept = "Its lines keep their amounts.";
-    if (costedBy(circuit, side, day)) {
-      return `${draft} Its monthly and annual cost show what it will cost.`;
-    }
     if (activated && activated > day) {
       return `${draft} It costs 0.00 until ${it} is activated on ${activated}. ${kept}`;
     }
-    return `${draft} ${It} was disconnected on ${disconnected}, so it costs 0.00. ${kept}`;
+    if (disconnected && disconnected < day) {
+      return `${draft} ${It} was disconnected on ${disconnected}, so it costs 0.00. ${kept}`;
+    }
+    return `${draft} Its monthly and annual cost show what it will cost.`;
   }
   if (activated && activated > day) {
     return `It is not in service until ${it} is activated on ${activated}. ${then}`;
@@ -682,32 +682,6 @@ export function letsGoOf(other: string): (value: FormValue, before: FormValues) 
   };
 }
 
-/**
- * Whether a circuit's lines count on a day by the dates of one side (P-320 (4), P-362):
- * active or a draft, on a day not before that side's activation and not after its
- * disconnection, a blank being open; retired, only until a disconnection that side has.
- * The Z side's are those in force. A draft counts at what it will cost.
- */
-export function costedBy(
-  circuit: CircuitDates & Pick<Circuit, "record_status">,
-  side: Side,
-  day: string,
-): boolean {
-  const activated = dateInForce(circuit, side, "activated_on").value;
-  const disconnected = dateInForce(circuit, side, "disconnected_on").value;
-  if (circuit.record_status === "retired" && disconnected === null) return false;
-  return (activated === null || activated <= day) && (disconnected === null || disconnected >= day);
-}
-
-/** Whether a circuit is in service on a day by the dates of one side: costed, and not a draft (P-362). */
-export function inServiceBy(
-  circuit: CircuitDates & Pick<Circuit, "record_status">,
-  side: Side,
-  day: string,
-): boolean {
-  return circuit.record_status !== "draft" && costedBy(circuit, side, day);
-}
-
 /** Whether the two sides differ in the dates that decide service: the activation, the disconnection. */
 export function deciderDatesDiffer(circuit: CircuitDates): boolean {
   return (["activated_on", "disconnected_on"] as const).some(
@@ -718,18 +692,26 @@ export function deciderDatesDiffer(circuit: CircuitDates): boolean {
 /**
  * What switching `cost_side` does to whether the circuit is in service (P-320 (4)): blank
  * where both sides' dates are the same; otherwise that the other side's dates then decide,
- * and whether that changes today's answer.
+ * and whether that changes today's answer, which the server gives in `at_other_side`
+ * (P-374 (5)). Of a draft, which is in service at neither side, what its planned cost
+ * would be (P-377 (5)).
  */
 export function switchServiceText(
-  circuit: CircuitDates & Pick<Circuit, "record_status" | "cost_side" | "in_service">,
-  day: string,
+  circuit: CircuitDates &
+    Pick<Circuit, "record_status" | "cost_side" | "in_service" | "monthly_cost" | "at_other_side">,
 ): string {
   if (!deciderDatesDiffer(circuit)) return "";
   const other: Side = circuit.cost_side === "z" ? "a" : "z";
-  const then = inServiceBy(circuit, other, day);
+  const then = circuit.at_other_side.in_service;
   const whose = `The ${sideLabel(other)}'s dates then decide whether it is in service, and the months its cost counts`;
   if (then === circuit.in_service) {
-    return `${whose}: it is ${then ? "" : "not "}in service today either way.`;
+    const either = `${whose}: it is ${then ? "" : "not "}in service today either way`;
+    if (circuit.record_status !== "draft") return `${either}.`;
+    const now = moneyText(circuit.monthly_cost);
+    const would = moneyText(circuit.at_other_side.monthly_cost);
+    return would === now
+      ? `${either}, and its planned cost stays ${now} a month.`
+      : `${either}, and its planned cost would be ${would} a month, where it is ${now} now.`;
   }
   return then
     ? `${whose}: it would be in service today, which it is not now.`

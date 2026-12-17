@@ -5569,6 +5569,32 @@
         "title": "ChoicePatch",
         "type": "object"
       },
+      "CircuitAtOtherSide": {
+        "additionalProperties": false,
+        "description": "What a circuit would be today if it were counted at its other side (P-374 (5)).",
+        "properties": {
+          "in_service": {
+            "description": "Whether it would be in service today.",
+            "title": "In Service",
+            "type": "boolean"
+          },
+          "monthly_cost": {
+            "description": "What it would cost a month today: a draft's is what it would cost as planned.",
+            "examples": [
+              "1000.00"
+            ],
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "title": "Monthly Cost",
+            "type": "string"
+          }
+        },
+        "required": [
+          "in_service",
+          "monthly_cost"
+        ],
+        "title": "CircuitAtOtherSide",
+        "type": "object"
+      },
       "CircuitCarrierAdd": {
         "additionalProperties": false,
         "description": "A segment to record for a circuit. Left out, its priority puts it last. A second one\nof the same carrier, role and side needs an ID to tell the two apart.",
@@ -7856,6 +7882,10 @@
             "title": "Annual Cost",
             "type": "string"
           },
+          "at_other_side": {
+            "$ref": "#/components/schemas/CircuitAtOtherSide",
+            "description": "What in_service and monthly_cost would be today if it were counted at its other side, whose dates would then decide (P-374 (5))."
+          },
           "billing_account": {
             "anyOf": [
               {
@@ -8393,6 +8423,7 @@
           "monthly_cost",
           "annual_cost",
           "in_service",
+          "at_other_side",
           "carriers",
           "costs",
           "devices",

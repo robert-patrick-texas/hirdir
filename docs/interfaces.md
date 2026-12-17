@@ -3501,6 +3501,7 @@ model](data-model.md#circuits) page names them, and what is worked out when it i
   "a_installed_on": "2027-03-29", "a_activated_on": "2027-04-10", "a_disconnected_on": null,
   "z_installed_on": "2027-04-02", "z_activated_on": null, "z_disconnected_on": null,
   "monthly_cost": "1000.00", "annual_cost": "12000.00", "in_service": true,
+  "at_other_side": { "in_service": true, "monthly_cost": "1000.00" },
   "a_side": null,
   "z_side": { "location_hid": "0193a1f4-...", "name": "Building 1",
               "path": "Americas > Central > Site-2 > Building 1",
@@ -3538,6 +3539,9 @@ to that one by hand. `effective.z_installed_on`, `effective.z_activated_on` and
 `effective.z_disconnected_on` are the Z side's dates in force, its own with the source
 `own`, or the A side's with `a_side`, or blank with `none` (P-320); `in_service`,
 `monthly_cost` and `annual_cost` follow the dates of the side `cost_side` names.
+`at_other_side` says what `in_service` and `monthly_cost` would be today if the
+circuit were counted at its other side, whose dates would then decide: a draft's
+`monthly_cost` there is what it would cost as planned (P-374 (5)).
 `down_mbps` is the rate toward the A side and `up_mbps` the rate away from it, so a device
 on the A side receives at the download rate, and one on the Z side at the upload rate
 (P-330). `carriers` is the segments of the circuit's path, each with its carrier, by
@@ -4902,7 +4906,10 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   activation or disconnection differ, that the other side's dates then decide whether it
   is in service and the months its cost counts, and whether it is in service today
   either way or would stop or start being; where it would, the button asks first, in a
-  dialog that says so.
+  dialog that says so. Of a draft, they also say what its planned cost would be: `and
+  its planned cost would be 0.00 a month, where it is 100.00 now`, or `and its planned
+  cost stays 100.00 a month` (P-377 (5)). The server answers both, in `at_other_side`
+  (P-374 (5)).
 - **The form of a circuit.** The A side's dates, `A side: installed on` and the others,
   are under the A side, and the Z side's under the Z side; beneath a blank Z date the
   form says what it is read as, from what the form holds now: `Blank: the A side's,
