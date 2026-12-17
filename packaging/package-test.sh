@@ -9711,9 +9711,14 @@ print(json.load(open("web/node_modules/@playwright/test/package.json", encoding=
         echo "package-test: no port could be claimed for the browser" >&2
         exit 1
     }
+    # --unsafe lets the browser take the arguments its client gives, which a server drops
+    # otherwise: Chromium is to take the throwaway certificate from its start (see
+    # web/playwright.config.ts). While the pass runs, any process that reaches
+    # 127.0.0.1 may so start a program in this container, which docker access gives
+    # already (the owner, 2026-12-16).
     docker run --detach --name "$browser" --network host --ipc host \
         "mcr.microsoft.com/playwright:v$playwright" \
-        npx --yes "playwright@$playwright" run-server \
+        npx --yes "playwright@$playwright" run-server --unsafe \
         --host 127.0.0.1 --port "$browser_port" >/dev/null
     for _ in $(seq 1 120); do
         if curl --silent --output /dev/null "http://127.0.0.1:$browser_port/"; then break; fi
