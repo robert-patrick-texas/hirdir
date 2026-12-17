@@ -1134,7 +1134,7 @@ def duplicates(
     # Who holds each address of the page: the page is joined, however long it is.
     of_page = paged.subquery("page")
     rows = db.execute(
-        select(Address, Network.label, func.coalesce(Item.name, Item.hostname), DeviceGroup.name)
+        select(Address, Network.label, fields.shown_name(Item), DeviceGroup.name)
         .join(held, held.c.hid == Address.hid)
         .join(
             of_page,

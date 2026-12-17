@@ -181,3 +181,38 @@ def test_a_reference_file_names_an_item_by_the_name_it_is_shown_by(
     assert on == SHOWN_NAME
     assert again == SHOWN_NAME
     assert listed == SHOWN_NAME
+
+
+# P-383 (2).
+def test_a_list_finds_and_sorts_an_item_by_the_name_it_shows(
+    make: Maker, entry: dict[str, Any]
+) -> None:
+    """A list's filter and sort see an item that a row names by the name the row shows of
+    it: the item a minor item is in, the item of an address, and the item that left in
+    the report of replacements. Until 0.9.27 they saw its name or host name alone."""
+    items = _items(make, entry)
+    for number, item in enumerate(items):
+        make.item(name=f"PS-{number}", parent_item_hid=item["hid"])
+        make.post("/addresses", {"address": f"192.0.2.{number + 1}", "item_hid": item["hid"]})
+    for number, item in enumerate(items):
+        came = make.item(catalog_entry_hid=entry["hid"], serial_number=f"SN-R{number}")
+        body = {
+            "row_version": make.get(f"/items/{item['hid']}")["row_version"],
+            "reason": "rma",
+            "new_item_hid": came["hid"],
+            "replaced_on": "2026-01-01",
+        }
+        make.post(f"/items/{item['hid']}/replace", body)
+    lists = (
+        ("/items", "parent.name", "parent", "is_major:eq:false"),
+        ("/addresses", "item.name", "item", ""),
+        ("/reports/replacements", "old.name", "old_item", ""),
+    )
+    for path, field, shape, only in lists:
+        rows = make.get(path, sort=field, limit=100, filter=only)["items"]
+        assert [row[shape]["name"] for row in rows] == sorted(SHOWN_NAME, key=str.casefold), path
+        for name in SHOWN_NAME:
+            # The first word: a word of a filter ends at a space.
+            word = name.split()[0]
+            found = make.get(path, filter=f"{only} {field}:contains:{word}")
+            assert [row[shape]["name"] for row in found["items"]] == [name], (path, name)
