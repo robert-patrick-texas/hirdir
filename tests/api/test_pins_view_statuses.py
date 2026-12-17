@@ -1,12 +1,13 @@
 """The statuses each view counts (P-373 (1)): `active`, `draft` where the drafts are
 shown, and `retired` where a view shows the retired too. Each copy is pinned by what its
 view answers of records in each status: the capacity balance's places, staff lines and
-items (`io/balance.py`); a stack that is one node only while its status is counted
-(`io/reports.py` `_terms`, which the summary, the management report, the portfolio
-and the balance read: the summary and the portfolio stand for them); and a vendor's
-contracts, agreements and capacity lines in its portfolio (`io/planning.py`). The
-circuits that carry their weight are pinned in `test_pins_circuit_days.py`. No kind of
-record has a status for deleted: a deleted record is gone.
+items (`io/balance.py`), and the tree of the places (`io/places.py`); a stack that is
+one node only while its status is counted (`io/reports.py` `_terms`, which the
+summary, the management report, the portfolio and the balance read: the summary and the
+portfolio stand for them); and a vendor's contracts, agreements and capacity lines in
+its portfolio (`io/planning.py`). The circuits that carry their weight are pinned in
+`test_pins_circuit_days.py`. No kind of record has a status for deleted: a deleted
+record is gone.
 """
 
 from typing import Any
@@ -34,7 +35,7 @@ def _in(make: Maker, path: str, status: str, body: dict[str, Any]) -> dict[str, 
 
 
 # Pins today's answer for 0.9.25 (P-370).
-def test_the_capacity_balance_counts_the_active_and_with_the_drafts_the_drafts(
+def test_the_capacity_balance_and_the_tree_of_places_count_each_status_in_their_view(
     make: Maker,
 ) -> None:
     top = make.region("Top")
@@ -63,6 +64,18 @@ def test_the_capacity_balance_counts_the_active_and_with_the_drafts_the_drafts(
             status,
             {**item, "lifecycle_state": "Prod", "support_weight": str(weight)},
         )
+
+    def tree(params: dict[str, Any]) -> list[str]:
+        listed: list[str] = []
+
+        def walk(nodes: list[dict[str, Any]]) -> None:
+            for node in nodes:
+                listed.append(node["path"])
+                walk(node.get("children") or [])
+
+        walk(make.get("/geography/tree", **params)["roots"])
+        return listed
+
     found = make.get("/reports/capacity")
     assert {
         part: (found["active"][part], found["with_drafts"][part])
@@ -72,6 +85,28 @@ def test_the_capacity_balance_counts_the_active_and_with_the_drafts_the_drafts(
         "places_weight": ("146", "219"),
         "supply": ("2", "3"),
         "items_weight": ("2", "3"),
+    }
+    # The tree of the places shows a place of each status in the views that show it.
+    shown = ["Region active", "Top", "Top > Hub", "Top > Hub > Room active", "Top > Site active"]
+    assert {view: tree(params) for view, params in VIEWS.items()} == {
+        (False, False): shown,
+        (True, False): sorted(
+            [*shown, "Region draft", "Top > Hub > Room draft", "Top > Site draft"]
+        ),
+        (False, True): sorted(
+            [*shown, "Region retired", "Top > Hub > Room retired", "Top > Site retired"]
+        ),
+        (True, True): sorted(
+            [
+                *shown,
+                "Region draft",
+                "Region retired",
+                "Top > Hub > Room draft",
+                "Top > Hub > Room retired",
+                "Top > Site draft",
+                "Top > Site retired",
+            ]
+        ),
     }
 
 
