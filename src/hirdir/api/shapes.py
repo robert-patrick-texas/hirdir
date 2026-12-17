@@ -1671,28 +1671,50 @@ def rule_out(rule: LifecycleRule) -> shapes.LifecycleRuleOut:
     return shapes.LifecycleRuleOut.model_validate(rule)
 
 
-# The fields of a job that are worked out when it is read, and not stored on it.
-_WORKED_OUT = ("system", "not_reported_held", "not_reported_first", "unmatched_first", "ahead")
-
-
 def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
-    """Return a stored preview with the username of whoever made it."""
+    """Return a stored preview with the username of whoever made it, and what is worked
+    out when it is read: how many jobs are ahead of it, its system, why it marks nothing
+    not reported, and its first unmatched rows and records not reported."""
     maker = db.get(User, job.created_by) if job.created_by else None
     applier = db.get(User, job.applied_by) if job.applied_by else None
     system = db.get(ExternalSystem, job.system_hid) if job.system_hid else None
-    return shapes.ImportJobOut(
-        **{
-            name: getattr(job, name)
-            for name in shapes.ImportJobOut.model_fields
-            if not name.endswith("_by_name") and name not in _WORKED_OUT
-        },
-        ahead=imports.ahead(db, job),
-        system=_system_ref(system) if system is not None else None,
-        not_reported_held=imports.not_reported_held(job),
-        not_reported_first=_labelled(imports.not_reported_first(db, job)),
-        unmatched_first=_unmatched(db, job),
-        created_by_name=maker.username if maker else None,
-        applied_by_name=applier.username if applier else None,
+    # Each field of the answer, one to a line, in the order of the shape.
+    return shapes.ImportJobOut.model_validate(
+        {
+            "hid": job.hid,
+            "source": job.source,
+            "entity": job.entity,
+            "mode": job.mode,
+            "file_name": job.file_name,
+            "file_sha256": job.file_sha256,
+            "status": job.status,
+            "row_count": job.row_count,
+            "rows_previewed": job.rows_previewed,
+            "ahead": imports.ahead(db, job),
+            "created": job.created,
+            "updated": job.updated,
+            "unchanged": job.unchanged,
+            "unmatched": job.unmatched,
+            "unmatched_first": _unmatched(db, job),
+            "rejected": job.rejected,
+            "rows_done": job.rows_done,
+            "applied": job.applied,
+            "stale": job.stale,
+            "skip_rejected": job.skip_rejected,
+            "system_hid": job.system_hid,
+            "system": _system_ref(system) if system is not None else None,
+            "complete": job.complete,
+            "not_reported": job.not_reported,
+            "not_reported_held": imports.not_reported_held(job),
+            "not_reported_first": _labelled(imports.not_reported_first(db, job)),
+            "failure": job.failure,
+            "applied_at": job.applied_at,
+            "applied_by": job.applied_by,
+            "applied_by_name": applier.username if applier else None,
+            "created_at": job.created_at,
+            "created_by": job.created_by,
+            "created_by_name": maker.username if maker else None,
+        }
     )
 
 
