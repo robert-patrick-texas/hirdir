@@ -264,6 +264,15 @@ def _current(kind: str, statuses: tuple[str, ...]) -> Any:
 
 
 @dataclass(frozen=True)
+class _Join:
+    """A join that a grouping adds to the statements of a report, and the terms of an
+    item's walks that it reads, which the statements then join too (P-378)."""
+
+    add: Callable[[Any], Any]
+    reads: tuple[Any, ...] = ()
+
+
+@dataclass(frozen=True)
 class _Terms:
     """The pieces every statement of a report is made of, for one view."""
 
@@ -283,14 +292,17 @@ class _Terms:
     defaulted: ColumnElement[Any]
     raised: ColumnElement[Any]
 
-    def source(self, query: Any) -> Any:
-        """Return a statement over the view, with what the measures read joined in."""
-        return (
-            ITEMS.joined(query.select_from(Item))
+    def source(self, query: Any, join: _Join | None = None) -> Any:
+        """Return a statement over the view, with what it reads joined in: of an item's
+        walks, those that its columns, the view and the grouping's join read (P-378)."""
+        reading = [*query.selected_columns, *self.where, *(join.reads if join else ())]
+        statement = (
+            ITEMS.joined_for(query.select_from(Item), reading)
             .outerjoin(self.stack, self.stack.c.item_hid == Item.hid)
             .outerjoin(self.cluster, self.cluster.c.item_hid == Item.hid)
             .where(*self.where)
         )
+        return statement if join is None else join.add(statement)
 
 
 def _terms(
@@ -374,7 +386,7 @@ def _terms(
     )
 
 
-def _grouping(by: str) -> tuple[Any, Any, Any]:
+def _grouping(by: str) -> tuple[Any, Any, _Join | None]:
     """Return what a report is grouped by: the key, its label, and a join it needs."""
     if by == "vendor":
         return Vendor.hid, Vendor.name, None
@@ -399,7 +411,7 @@ def _grouping(by: str) -> tuple[Any, Any, Any]:
         def within(query: Any) -> Any:
             return query.outerjoin(above, above.c.hid == fields.ITEM_SITE.region_hid)
 
-        return above.c.above, above.c.above, within
+        return above.c.above, above.c.above, _Join(within, (fields.ITEM_SITE.region_hid,))
     if by == "contract":
         # Every contract that covers an item today. An item is so in the row of each,
         # and what no contract covers is in the blank row.
@@ -424,7 +436,7 @@ def _grouping(by: str) -> tuple[Any, Any, Any]:
         def covered(query: Any) -> Any:
             return query.outerjoin(covering, covering.c.item_hid == Item.hid)
 
-        return covering.c.contract_hid, covering.c.label, covered
+        return covering.c.contract_hid, covering.c.label, _Join(covered)
     if by == "group":
         # Every group an item is under, and the blank row the items under none.
         under = fields.UNDER_GROUPS
@@ -435,7 +447,7 @@ def _grouping(by: str) -> tuple[Any, Any, Any]:
                 named, named.hid == under.c.group_hid
             )
 
-        return under.c.group_hid, named.name, grouped
+        return under.c.group_hid, named.name, _Join(grouped)
     if by == "model":
         # A model is a vendor's product, whatever its type; the blank row is what has
         # no catalog entry (P-180).
@@ -455,7 +467,7 @@ def _grouping(by: str) -> tuple[Any, Any, Any]:
             link, and_(link.record_type == "item", link.record_hid == Item.hid)
         ).outerjoin(tag, tag.hid == link.tag_hid)
 
-    return tag.hid, tag.label, tagged
+    return tag.hid, tag.label, _Join(tagged)
 
 
 # The lists of choices that say what people call the values a report may be by.
@@ -632,7 +644,11 @@ def weight_counts(
 
 
 def _sums(
-    db: Session, terms: _Terms, amounts: tuple[Any, ...], key: Any = None, join: Any = None
+    db: Session,
+    terms: _Terms,
+    amounts: tuple[Any, ...],
+    key: Any = None,
+    join: _Join | None = None,
 ) -> dict[Any, list[int]]:
     """Return, for each value of a key, the exact sums of amounts times quantity.
 
@@ -643,9 +659,7 @@ def _sums(
     """
     paired = amounts is terms.weight
     head = () if key is None else (key,)
-    statement = terms.source(select(*head, *amounts, func.sum(Item.quantity)))
-    if join is not None:
-        statement = join(statement)
+    statement = terms.source(select(*head, *amounts, func.sum(Item.quantity)), join)
     found: dict[Any, list[int]] = {}
     for row in _run(db, statement.group_by(*head, *amounts)):
         sums = found.setdefault(row[0] if head else None, [0, 0])
@@ -910,9 +924,7 @@ def summary(
     if by is None:
         return Summary(None, totals, conditions=lists.conditions)
     key, label, join = _grouping(by)
-    counting = terms.source(select(key, label, *counts))
-    if join is not None:
-        counting = join(counting)
+    counting = terms.source(select(key, label, *counts), join)
     sums = _sums(db, terms, terms.weight, key, join)
     found = _run(db, counting.group_by(key, label))
     called = _labels(db, by, [row[0] for row in found])
@@ -932,15 +944,15 @@ def summary(
     return Summary(by, totals, _in_order(rows), lists.conditions)
 
 
-def _involved(db: Session, terms: _Terms, key: Any, join: Any) -> dict[Any, list[Involved]]:
+def _involved(
+    db: Session, terms: _Terms, key: Any, join: _Join | None
+) -> dict[Any, list[Involved]]:
     """Return, for each value of a key, the operators in force among its items, each
     with its items, its components and its support weight: the one with the most
     first, and what nobody is assigned to last."""
     operator = fields.ITEM_OPERATOR.hid
-    counting = terms.source(select(key, operator, terms.items, terms.components))
-    weighing = terms.source(select(key, operator, *terms.weight, func.sum(Item.quantity)))
-    if join is not None:
-        counting, weighing = join(counting), join(weighing)
+    counting = terms.source(select(key, operator, terms.items, terms.components), join)
+    weighing = terms.source(select(key, operator, *terms.weight, func.sum(Item.quantity)), join)
     weights: dict[tuple[Any, Any], int] = {}
     for value, hid, weight, share, quantity in _run(
         db, weighing.group_by(key, operator, *terms.weight)
@@ -997,9 +1009,7 @@ def management(
         **_money(whole, _sums(db, terms, terms.money).get(None, [0, 0])), filter=lists.of()
     )
     key, label, join = _grouping(by)
-    counting = terms.source(select(key, label, *counts))
-    if join is not None:
-        counting = join(counting)
+    counting = terms.source(select(key, label, *counts), join)
     sums = _sums(db, terms, terms.money, key, join)
     found = _run(db, counting.group_by(key, label))
     called = _labels(db, by, [row[0] for row in found])

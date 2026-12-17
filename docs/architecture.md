@@ -3095,8 +3095,10 @@ with every answer as it was:
   its key, and cannot leave out a table it works out. A page and a count know all they
   filter and sort by (`Listing.joined_for`), and join the tables of the owner, the
   location, the planned location or the operator only where one of those is read; the
-  operator reads the location, whose place may give it. A report, which reads them,
-  joins all four. Where nothing runs on a host the table of the hosts is written as a
+  operator reads the location, whose place may give it. A statement of a report joins
+  the walks that its counts, the view it counts and the join of its grouping read, and
+  no other (P-378): where it joined all four, the summary anew took 0.93 s and takes
+  0.35 s on the fixture. Where nothing runs on a host the table of the hosts is written as a
   table of no rows, as the step through the host is written as nothing (P-246).
 - **The total of a page is counted as its rows are read** (`count(*) OVER ()`), where
   the page named the matched rows a second time to count them.
