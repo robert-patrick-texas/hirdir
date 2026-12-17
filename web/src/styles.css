@@ -513,9 +513,12 @@ html {
   margin: 0.4rem 0 0;
 }
 
+/* 0.9.26: a dialog wraps its words, also where it is opened from the buttons of a row,
+   which keep to one line: they ran past its edge, as in Remove a country (P-381 (5)). */
 dialog {
   max-width: 30rem;
   padding: 1rem 1.25rem;
+  white-space: normal;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
