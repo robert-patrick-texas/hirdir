@@ -21,12 +21,12 @@
 // is in the name of every record and file it makes. The system of the second scenario is
 // registered, so it shows a box on every item and group: it is retired at its end.
 
-import type { APIRequestContext, Page, Route } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer } from "./answers";
 import { expectHeard, heardOn, listen, said } from "./heard";
-import { hold, late } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
+import { hold, holdJobs, late } from "./slow";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -58,35 +58,6 @@ function contacts(name: string, part: string) {
   };
 }
 
-/** The answer of a preview, a read of a job, or of the past imports. */
-function holdsJobs(url: URL): boolean {
-  return /\/api\/v1\/imports(\/[^/]+)?$/.test(url.pathname);
-}
-
-/**
- * Answer the page's preview of a file, its reads of the job and of the past imports, as the
- * server answers them, but changed by what `as` gives for the file: the job as it would be
- * at that moment. Nothing is changed where `as` gives null.
- */
-async function holdJob(
-  page: Page,
-  as: (file: string | null) => Record<string, unknown> | null,
-): Promise<void> {
-  const changed = (job: Job) => ({ ...job, ...as(job.file_name) });
-  await page.route(holdsJobs, async (route: Route) => {
-    const response = await route.fetch();
-    if (response.status() >= 300) return route.fulfill({ response });
-    const read = (await response.json()) as Job | { items: Job[] } | { job: Job };
-    const json =
-      "items" in read
-        ? { ...read, items: read.items.map(changed) }
-        : "job" in read
-          ? { ...read, job: changed(read.job) }
-          : changed(read);
-    await route.fulfill({ response, json });
-  });
-}
-
 /** Choose a file on the Import page and press Preview: the answer is the job, at once. */
 async function send(page: Page, file: ReturnType<typeof contacts>): Promise<Job> {
   await page.goto("./import");
@@ -112,7 +83,7 @@ test("a preview with nothing ahead of it says at once that it has begun, and one
   const behind = `contacts-${suffix}-behind.csv`;
   // Each file's job as it is at this moment, until it is let go.
   const as = new Map<string, Record<string, unknown>>();
-  await holdJob(page, (file) => as.get(file ?? "") ?? null);
+  await holdJobs(page, (job) => as.get(String(job.file_name)) ?? null, { previews: true });
   // Late before it is changed: the route made last is asked first.
   await late(page);
   const job = page.getByTestId("import-job");

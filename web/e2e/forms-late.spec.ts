@@ -37,9 +37,10 @@ import { type APIRequestContext, expect, type Locator, type Page } from "@playwr
 import { choosePerson, makeAgent } from "./agentSteps";
 import { answer } from "./answers";
 import { expectHeard, heardOn, listen } from "./heard";
-import { hold, late, open, saves } from "./keyboardSteps";
+import { open, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, makePerson, putAway, read } from "./retiredSteps";
+import { hold, late } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 

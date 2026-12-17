@@ -131,3 +131,24 @@ export async function pick(within: Locator, label: string, typed: string, name: 
 export function memberRow(page: Page, hostname: string): Locator {
   return page.getByTestId("members").locator("tbody tr", { hasText: hostname });
 }
+
+/**
+ * The page scrolls nowhere sideways: it is no wider than its window. Where it is wider, the
+ * message names what runs past the window.
+ */
+export async function noSidewaysScroll(page: Page): Promise<void> {
+  const found = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    return {
+      scrolls: document.documentElement.scrollWidth > width,
+      past: [...document.querySelectorAll("main *")]
+        .filter((part) => part.getBoundingClientRect().right > width + 0.5)
+        .slice(-3)
+        .map(
+          (part) =>
+            `${part.tagName.toLowerCase()}.${part.className}: ${(part.textContent ?? "").slice(0, 60)}`,
+        ),
+    };
+  });
+  expect(found.scrolls, `the page scrolls nowhere sideways: ${found.past.join(" | ")}`).toBe(false);
+}

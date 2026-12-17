@@ -23,9 +23,10 @@
 // contact and file it loads is named with its mark, and in the past imports, which every
 // file adds to, it looks at its own rows.
 
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { heardOn, listen, said } from "./heard";
+import { holdJobs } from "./slow";
 import { count, whenApplied } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -49,36 +50,6 @@ function contacts(name: string, part: string, rows: number) {
     mimeType: "text/csv",
     buffer: Buffer.from(`${["name,email", ...lines].join("\n")}\n`, "utf8"),
   };
-}
-
-/** A read of a job, `GET /imports/{hid}`, or of the past imports, `GET /imports`. */
-function readsJobs(url: URL): boolean {
-  return /\/api\/v1\/imports(\/[^/]+)?$/.test(url.pathname);
-}
-
-/**
- * Answer the page's reads of the job of a file, and of the past imports that hold it, as
- * the server answers them but changed by what `as` gives, while it gives anything: the
- * job as it would be while it waits or is previewed. Taken away by `page.unrouteAll`, which
- * waits for a read in flight.
- */
-async function holdJob(
-  page: Page,
-  file: string,
-  as: () => Record<string, unknown> | null,
-): Promise<void> {
-  const changed = (job: Job) => {
-    const by = as();
-    return by !== null && job.file_name === file ? { ...job, ...by } : job;
-  };
-  await page.route(readsJobs, async (route: Route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    if (response.status() !== 200) return route.fulfill({ response });
-    const read = (await response.json()) as Job | { items: Job[] };
-    const json = "items" in read ? { ...read, items: read.items.map(changed) } : changed(read);
-    await route.fulfill({ response, json });
-  });
 }
 
 /** Choose a file on the Import page and press Preview: the answer is the job, at once. */
@@ -120,7 +91,8 @@ test("a file of more than a hundred rows is followed while it waits and is previ
   await signIn(page, account);
   const name = `contacts-${suffix}-many.csv`;
   let phase: "waiting" | "moving" | "free" = "waiting";
-  await holdJob(page, name, () => {
+  await holdJobs(page, (job) => {
+    if (job.file_name !== name) return null;
     if (phase === "waiting") {
       return { status: "previewing", rows_previewed: 0, worker: "not_running", ...NOTHING };
     }
@@ -230,12 +202,11 @@ test("a preview that failed in the background says why, offers to send the file 
   // As the server words it, to follow a colon.
   const why =
     "an error nobody foresaw ended it (ExampleError); the request ID is 0000-example; send the file again";
-  await holdJob(page, name, () => ({
-    status: "failed",
-    rows_previewed: 40,
-    ...NOTHING,
-    failure: why,
-  }));
+  await holdJobs(page, (job) =>
+    job.file_name === name
+      ? { status: "failed", rows_previewed: 40, ...NOTHING, failure: why }
+      : null,
+  );
   const first = await send(page, contacts(name, "failed", MANY));
 
   const job = page.getByTestId("import-job");

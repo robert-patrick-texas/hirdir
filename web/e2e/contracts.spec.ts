@@ -21,7 +21,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { regionsAround } from "./heard";
-import { hold } from "./keyboardSteps";
+import { hold } from "./slow";
 import { importFile, main, openItem, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 

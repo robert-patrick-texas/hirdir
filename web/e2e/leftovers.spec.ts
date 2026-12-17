@@ -12,7 +12,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { type Headers, make, session } from "./referenceSteps";
-import { region } from "./structure";
+import { noSidewaysScroll, region } from "./structure";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
 const suffix = mark("leftovers");
@@ -26,24 +26,6 @@ function longLabel(tail: string, length = 40): string {
 /** The colour picker of a form. */
 function picker(form: Locator): Locator {
   return form.getByRole("group", { name: "Colour", exact: true });
-}
-
-/** That the page scrolls nowhere sideways, with what runs past the window where it does. */
-async function fitsTheWindow(page: Page): Promise<void> {
-  const found = await page.evaluate(() => {
-    const width = document.documentElement.clientWidth;
-    return {
-      scrolls: document.documentElement.scrollWidth > width,
-      past: [...document.querySelectorAll("main *")]
-        .filter((part) => part.getBoundingClientRect().right > width + 0.5)
-        .slice(-3)
-        .map(
-          (part) =>
-            `${part.tagName.toLowerCase()}.${part.className}: ${(part.textContent ?? "").slice(0, 60)}`,
-        ),
-    };
-  });
-  expect(found.scrolls, `the page scrolls nowhere sideways: ${found.past.join(" | ")}`).toBe(false);
 }
 
 /**
@@ -66,7 +48,7 @@ async function sampleFits(colour: Locator, label: string): Promise<void> {
   expect(found.sample, "the sample ends inside the picker").toBeLessThanOrEqual(found.picker + 0.5);
   expect(found.picker, "the picker ends inside the window").toBeLessThanOrEqual(found.window + 0.5);
   expect(found.own, "nothing of the picker is cut off").toBe(false);
-  await fitsTheWindow(colour.page());
+  await noSidewaysScroll(colour.page());
 }
 
 /** A record read through the API, as the file's own Admin. */
@@ -154,11 +136,11 @@ test("P-311: a label of 40 characters stays inside the colour picker's sample at
     await page.goto(`./operators/${operator.hid}`);
     await expect(page.getByTestId("operator-heading")).toContainText(word);
     await expect(page.locator(".person-chain")).toContainText(word);
-    await fitsTheWindow(page);
+    await noSidewaysScroll(page);
     await page.goto(`./contacts/${user.contact.hid}`);
     await expect(page.locator(".facts")).toContainText(word);
     await expect(page.getByTestId("contact-operators")).toContainText(word);
-    await fitsTheWindow(page);
+    await noSidewaysScroll(page);
   } finally {
     await disable(request, headers, person);
   }

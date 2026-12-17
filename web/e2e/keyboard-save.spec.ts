@@ -27,9 +27,10 @@ import {
   type Route,
 } from "@playwright/test";
 import { answer } from "./answers";
-import { expectKeyboardOn, hold, open, press, saves } from "./keyboardSteps";
+import { expectKeyboardOn, open, press, saves } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, read } from "./retiredSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
