@@ -11104,16 +11104,9 @@
             "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its name, or its hostname when it has no name.",
-            "title": "Name"
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "title": "Name",
+            "type": "string"
           },
           "pid": {
             "anyOf": [
@@ -18945,16 +18938,9 @@
             "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its name, or its hostname when it has no name.",
-            "title": "Name"
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "title": "Name",
+            "type": "string"
           },
           "pid": {
             "anyOf": [
@@ -22997,16 +22983,9 @@
             "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its name, or its hostname when it has no name.",
-            "title": "Name"
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "title": "Name",
+            "type": "string"
           },
           "pid": {
             "anyOf": [
@@ -27880,7 +27859,7 @@
             "type": "string"
           },
           "label": {
-            "description": "What it is known by: an item by its host name, name, asset tag or serial number, a model by its vendor and PID, any other by its name or label.",
+            "description": "What it is known by: an item by its name, host name, serial number or asset tag, the first it has, a model by its vendor and PID, any other by its name or label.",
             "title": "Label",
             "type": "string"
           },
@@ -31074,15 +31053,9 @@
             "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "title": "Name",
+            "type": "string"
           },
           "reason": {
             "title": "Reason",
@@ -32056,16 +32029,9 @@
             "type": "boolean"
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its name, or its hostname when it has no name.",
-            "title": "Name"
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "title": "Name",
+            "type": "string"
           },
           "position": {
             "anyOf": [

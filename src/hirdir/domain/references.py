@@ -225,10 +225,6 @@ def _holders(db: Session, hids: Any, field: str, most: int = MAX_ATTACHMENTS) ->
     return list(found.values())
 
 
-def _item_label(item: Item) -> str:
-    return item.hostname or item.name or item.asset_tag or item.serial_number or item.hid
-
-
 def label(db: Session, atlas: Atlas, holder: Holder) -> str:
     """Return how a record is named to a person: a place by its path, a model by its
     vendor and PID, a circuit and an item by their names."""
@@ -246,7 +242,7 @@ def label(db: Session, atlas: Atlas, holder: Holder) -> str:
         return catalog.model_label(vendor, record) if vendor else record.pid
     if holder.kind == "circuit":
         return circuit_records.label(record)
-    return _item_label(record)
+    return items.shown_name(record)
 
 
 def holder_of(db: Session, attachment: ReferenceAttachment) -> Holder:

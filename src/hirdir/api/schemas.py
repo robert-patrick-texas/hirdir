@@ -74,8 +74,9 @@ class ProblemRecord(Model):
         description="Its kind, as the audit trail names it: `item`, `catalog_entry`, `vendor`."
     )
     label: str = Field(
-        description="What it is known by: an item by its host name, name, asset tag or "
-        "serial number, a model by its vendor and PID, any other by its name or label."
+        description="What it is known by: an item by its name, host name, serial number or "
+        "asset tag, the first it has, a model by its vendor and PID, any other by its name or "
+        "label."
     )
 
 

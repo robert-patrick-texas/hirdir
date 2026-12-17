@@ -149,7 +149,7 @@ def item_refs(db: Session, items: list[Item]) -> dict[str, shapes.ItemRef]:
     return {
         item.hid: shapes.ItemRef(
             hid=item.hid,
-            name=item.name or item.hostname,
+            name=item_rules.shown_name(item),
             serial_number=item.serial_number,
             asset_tag=item.asset_tag,
             catalog_entry_hid=item.catalog_entry_hid,
@@ -833,7 +833,7 @@ def _replacement_refs(
         return shapes.ReplacementRef(
             hid=found.hid,
             item_hid=other_hid,
-            name=other.name or other.hostname,
+            name=item_rules.shown_name(other),
             serial_number=other.serial_number,
             reason=found.reason,
             reference=found.reference,
@@ -1517,7 +1517,7 @@ def _member_difference(
         if item is None
         else shapes.MemberOnRecord(
             hid=item.hid,
-            name=item.name or item.hostname,
+            name=item_rules.shown_name(item),
             serial_number=item.serial_number,
             pid=model.pid if model is not None else None,
         ),
@@ -1530,7 +1530,7 @@ def _member_difference(
         if known.item is None
         else shapes.SeenOnRecord(
             hid=known.item.hid,
-            name=known.item.name or known.item.hostname,
+            name=item_rules.shown_name(known.item),
             member=known.is_member,
             position=known.position,
             stack=None if known.stack is None else _group_ref(known.stack),

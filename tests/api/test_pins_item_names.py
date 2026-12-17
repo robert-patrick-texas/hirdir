@@ -1,15 +1,14 @@
 """What an item is called where another record names it (P-383 (2)).
 
-Pins today's answer for 0.9.27, so that the lane that names an item by `items.shown_name`
-everywhere changes each answer on purpose. Today four shapes of the API take the name, or
-else the host name (`ItemRef`, `ReplacementRef`, `MemberOnRecord`, `SeenOnRecord`), and
-give null for an item that has neither. A reference file names the records it is on, an
-item by its host name, then its name, then its asset tag, then its serial number
-(`references._item_label`), in the answer of a reference file and in what a record lists.
+Since 0.9.27 an item is named everywhere by `items.shown_name`: the first it has of its
+name, host name, serial number and asset tag, else its HID. So it is in the four shapes of
+the API that name an item on another record (`ItemRef`, `ReplacementRef`, `MemberOnRecord`,
+`SeenOnRecord`), which took the name, or else the host name, and gave null for an item that
+had neither. And so it is in a reference file, in its answer and in what a record lists,
+which named an item by its host name first.
 
 The items have every name, a host name alone, a serial number and an asset tag, a serial
-number alone, and an asset tag alone, each beside its model. `items.shown_name` would call
-them "Core A", "site2-sw-02", "SN-N3", "SN-N4" and "AT-N5". An item with nothing but a
+number alone, and an asset tag alone, each beside its model. An item with nothing but a
 model is refused: it needs something to know it by.
 """
 
@@ -27,10 +26,10 @@ ITEMS: tuple[dict[str, str], ...] = (
     {"serial_number": "SN-N4"},
     {"asset_tag": "AT-N5"},
 )
-# What the shapes that take the name, or else the host name, give for each item.
-NAME_OR_HOSTNAME = ["Core A", "site2-sw-02", None, None, None]
-# What a reference file gives for each item.
-REFERENCE_LABEL = ["site2-core-a", "site2-sw-02", "AT-N3", "SN-N4", "AT-N5"]
+# What each item is called: until 0.9.27 the shapes gave "Core A", "site2-sw-02" and null
+# for the others, and a reference file "site2-core-a", "site2-sw-02", "AT-N3", "SN-N4" and
+# "AT-N5".
+SHOWN_NAME = ["Core A", "site2-sw-02", "SN-N3", "SN-N4", "AT-N5"]
 
 
 @pytest.fixture
@@ -42,8 +41,8 @@ def _items(make: Maker, entry: dict[str, Any]) -> list[dict[str, Any]]:
     return [make.item(catalog_entry_hid=entry["hid"], **fields) for fields in ITEMS]
 
 
-# Pins today's answer for 0.9.27 (P-383 (2)).
-def test_another_record_names_an_item_by_its_name_or_else_its_host_name(
+# P-383 (2).
+def test_another_record_names_an_item_by_the_name_it_is_shown_by(
     make: Maker, entry: dict[str, Any]
 ) -> None:
     """`ItemRef`: the item a minor item is in, and the items of the report of
@@ -53,7 +52,7 @@ def test_another_record_names_an_item_by_its_name_or_else_its_host_name(
     for number, item in enumerate(items):
         minor = make.item(name=f"PS-{number}", parent_item_hid=item["hid"])
         parents.append(minor["parent"]["name"])
-    assert parents == NAME_OR_HOSTNAME
+    assert parents == SHOWN_NAME
 
     new = []
     for number, item in enumerate(items):
@@ -71,11 +70,11 @@ def test_another_record_names_an_item_by_its_name_or_else_its_host_name(
     rows = make.get("/reports/replacements", limit=100)["items"]
     by_old = {row["old_item_hid"]: row["old_item"]["name"] for row in rows}
     old = [by_old[item["hid"]] for item in items]
-    assert (old, new) == (NAME_OR_HOSTNAME, NAME_OR_HOSTNAME)
+    assert (old, new) == (SHOWN_NAME, SHOWN_NAME)
 
 
-# Pins today's answer for 0.9.27 (P-383 (2)).
-def test_a_replacement_names_the_other_item_by_its_name_or_else_its_host_name(
+# P-383 (2).
+def test_a_replacement_names_the_other_item_by_the_name_it_is_shown_by(
     make: Maker, entry: dict[str, Any]
 ) -> None:
     """`ReplacementRef`: the item that took an item's place, and the one whose place it
@@ -101,11 +100,11 @@ def test_a_replacement_names_the_other_item_by_its_name_or_else_its_host_name(
         }
         make.post(f"/items/{item['hid']}/replace", body)
         replaces.append(make.get(f"/items/{came['hid']}")["replaces"]["name"])
-    assert (replaced_by, replaces) == (NAME_OR_HOSTNAME, NAME_OR_HOSTNAME)
+    assert (replaced_by, replaces) == (SHOWN_NAME, SHOWN_NAME)
 
 
-# Pins today's answer for 0.9.27 (P-383 (2)).
-def test_a_stack_seen_otherwise_names_its_members_and_the_items_seen_by_name_or_host_name(
+# P-383 (2).
+def test_a_stack_seen_otherwise_names_its_members_and_the_items_seen_by_their_shown_names(
     make: Maker, entry: dict[str, Any]
 ) -> None:
     """`MemberOnRecord`: the member on record at a number where something else was seen,
@@ -146,16 +145,16 @@ def test_a_stack_seen_otherwise_names_its_members_and_the_items_seen_by_name_or_
     assert named == [
         (1, "other", "Core A", "Core A-S"),
         (2, "not_seen", "site2-sw-02", None),
-        (3, "other", None, None),
-        (4, "other", None, None),
-        (5, "not_seen", None, None),
+        (3, "other", "SN-N3", "SN-S2"),
+        (4, "other", "SN-N4", "SN-S3"),
+        (5, "not_seen", "AT-N5", None),
         (6, "not_recorded", None, "site2-sw-02-S"),
-        (7, "not_recorded", None, None),
+        (7, "not_recorded", None, "SN-S4"),
     ]
 
 
-# Pins today's answer for 0.9.27 (P-383 (2)).
-def test_a_reference_file_names_an_item_by_its_host_name_first(
+# P-383 (2).
+def test_a_reference_file_names_an_item_by_the_name_it_is_shown_by(
     make: Maker, entry: dict[str, Any]
 ) -> None:
     """`references.label`: the records a reference file is on, and the source of a
@@ -179,6 +178,6 @@ def test_a_reference_file_names_an_item_by_its_host_name_first(
     listed = [
         make.get(f"/items/{one['hid']}/references")["items"][0]["source_label"] for one in items
     ]
-    assert on == REFERENCE_LABEL
-    assert again == REFERENCE_LABEL
-    assert listed == REFERENCE_LABEL
+    assert on == SHOWN_NAME
+    assert again == SHOWN_NAME
+    assert listed == SHOWN_NAME

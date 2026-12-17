@@ -11726,8 +11726,8 @@ export interface components {
       cluster: string | null;
       cluster_hid: string | null;
       hid: string;
-      /** Its name, or its hostname when it has no name. */
-      name: string | null;
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      name: string;
       pid: string | null;
       serial_number: string | null;
     };
@@ -13027,8 +13027,8 @@ export interface components {
       /** Its model, which `pid` names (P-232). */
       catalog_entry_hid: string | null;
       hid: string;
-      /** Its name, or its hostname when it has no name. */
-      name: string | null;
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      name: string;
       pid: string | null;
       serial_number: string | null;
     };
@@ -13775,8 +13775,8 @@ export interface components {
     MemberOnRecord: {
       /** The HID of the item. */
       hid: string;
-      /** Its name, or its hostname when it has no name. */
-      name: string | null;
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      name: string;
       pid: string | null;
       serial_number: string | null;
     };
@@ -14683,7 +14683,7 @@ export interface components {
     /** The record that already has the value a change was refused for (P-207). */
     ProblemRecord: {
       hid: string;
-      /** What it is known by: an item by its host name, name, asset tag or serial number, a model by its vendor and PID, any other by its name or label. */
+      /** What it is known by: an item by its name, host name, serial number or asset tag, the first it has, a model by its vendor and PID, any other by its name or label. */
       label: string;
       /** Its kind, as the audit trail names it: `item`, `catalog_entry`, `vendor`. */
       record_type: string;
@@ -15246,7 +15246,8 @@ export interface components {
       /** The replacement. */
       hid: string;
       item_hid: string;
-      name: string | null;
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      name: string;
       reason: string;
       reference: string | null;
       replaced_on: string;
@@ -15432,8 +15433,8 @@ export interface components {
       hid: string;
       /** It is a current member of this stack. */
       member: boolean;
-      /** Its name, or its hostname when it has no name. */
-      name: string | null;
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      name: string;
       /** Its member number on record, where it has one. */
       position: number | null;
       /** Another stack that it is a current member of. An item is in one stack at a time: it joins this one once its membership of the other has ended. */

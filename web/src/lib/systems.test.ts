@@ -96,7 +96,7 @@ describe("the record a registration is of", () => {
         group_hid: null,
         item: {
           hid: "i-1",
-          name: null,
+          name: "FCW0000X001",
           serial_number: "FCW0000X001",
           asset_tag: null,
           catalog_entry_hid: null,

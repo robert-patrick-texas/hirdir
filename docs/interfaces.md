@@ -17,7 +17,7 @@ and CLI's types are generated from it.
 | Record routes | `GET /items`, `POST /items`, `GET /items/{hid}`, `PATCH /items/{hid}`, `POST /items/{hid}/retire` |
 | Lists | `GET` with `filter`, `sort`, `limit`, `offset`, `fields`. Returns `{items, total, limit, offset}`. `limit` is at most 1000 and `offset` at most 10,000,000 |
 | Fewer fields | `fields=hid,name,catalog.pid` returns only the fields named, of each record of a list. A name is a field of the record as the route returns it, or one field of a record within it, written with a dot. `hid` and `row_version` are always returned. A name the record does not have is a `422` |
-| A record named on another | An item that another record names, as the `item` of a coverage and of a membership, holds its `hid`, `name`, `serial_number`, `asset_tag`, `catalog_entry_hid` and `pid`; a contract so named, as the `contract` of a coverage, holds its `hid`, `number`, `vendor_hid`, `vendor`, `status` and `record_status`: each value that names a record comes with its HID, so that a list makes it a link (P-232) |
+| A record named on another | An item that another record names, as the `item` of a coverage and of a membership, holds its `hid`, `name`, `serial_number`, `asset_tag`, `catalog_entry_hid` and `pid`. Its `name`, as in a replacement and in what a tool saw of a stack, is what it is known by: the first it has of its name, host name, serial number and asset tag, else its HID, so it is never blank (P-383 (2)). A contract so named, as the `contract` of a coverage, holds its `hid`, `number`, `vendor_hid`, `vendor`, `status` and `record_status`: each value that names a record comes with its HID, so that a list makes it a link (P-232) |
 | Other paged tables | The users, the audit trail, the stored previews and their rows, the duplicates report, the members of a group, the coverage of a contract, the lines of a purchase request, the records of the capacity balance, and the minor items and the history of an item are paged with `limit` and `offset`, and take `sort` as a list does. With no `sort` each is in the order it always had. See [Sorting](#sorting) |
 | Default view | A list leaves out drafts, retired records and items in Archived. `include_drafts=true` and `include_archived=true` show them. A record is always reachable by its HID |
 | Large filters | `POST /items/query` takes the same parameters as a JSON body, and so does `/query` on catalog entries, device groups, addresses, locations, circuits and circuit groups |
@@ -3708,6 +3708,8 @@ reference, a `409` that names that reference. The answer is `201` with the refer
   "created_at": "2026-11-16T15:04:05Z", "created_by": "...", "updated_at": "...", "updated_by": "..." }
 ```
 
+The `label` of an attachment is what the record is known by: a place by its path, a model by its vendor and PID, a circuit by its label, and an item by the first it has of its name, host name, serial number and asset tag. Until 0.9.27 it named an item by its host name first (P-383 (2)).
+
 `shown_in_page` is true for a JPEG, PNG, GIF or WebP picture, which the web UI shows;
 every other file is downloaded. `content_missing` is true only after a restore that was
 told to go on without some content (P-161).
@@ -3731,7 +3733,7 @@ record has, paged with `limit` and `offset`: its own first, then each level it s
 under, nearest first, as the data model tables, and within a level by title. Each entry
 is the reference, as above, with `attachment_hid`, the attachment it is listed by,
 `source`, `own`, `catalog`, `location`, `site` or `region`, `source_hid` and
-`source_label`, the path or name of the record it is attached to. A reference attached
+`source_label`, the record it is attached to, by the `label` of its attachment. A reference attached
 at two levels is listed at the nearer.
 
 **Changing.** `PATCH /reference-files/{hid}` changes `title`, `kind`, `notes`, and the

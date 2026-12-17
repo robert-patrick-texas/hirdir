@@ -1311,11 +1311,18 @@ class HealthOut(Model):
 ObservedStatus = Literal["online", "degraded", "unreachable", "present"]
 
 
+# What an item is called where another record names it, as `items.shown_name` gives it.
+ITEM_NAME = (
+    "What it is known by: the first it has of its name, host name, serial number and asset "
+    "tag, else its HID (P-383 (2))."
+)
+
+
 class ItemRef(Model):
     """An item, as named on another record."""
 
     hid: str
-    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    name: str = Field(description=ITEM_NAME)
     serial_number: str | None
     asset_tag: str | None
     catalog_entry_hid: str | None = Field(description="Its model, which `pid` names (P-232).")
@@ -1461,7 +1468,7 @@ class ReplacementRef(Model):
 
     hid: str = Field(description="The replacement.")
     item_hid: str
-    name: str | None
+    name: str = Field(description=ITEM_NAME)
     serial_number: str | None
     reason: str
     reference: str | None
@@ -2352,7 +2359,7 @@ class MemberOnRecord(Model):
     """A current member of a stack, as it is named where what was seen differs."""
 
     hid: str = Field(description="The HID of the item.")
-    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    name: str = Field(description=ITEM_NAME)
     serial_number: str | None
     pid: str | None
 
@@ -2370,7 +2377,7 @@ class SeenOnRecord(Model):
     """The item on record that has the serial number that was seen at a member number."""
 
     hid: str = Field(description="The HID of the item.")
-    name: str | None = Field(description="Its name, or its hostname when it has no name.")
+    name: str = Field(description=ITEM_NAME)
     member: bool = Field(description="It is a current member of this stack.")
     position: int | None = Field(description="Its member number on record, where it has one.")
     stack: DeviceGroupRef | None = Field(
