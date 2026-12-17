@@ -135,6 +135,22 @@ def test_a_bulk_edit_lists_the_model_it_made_and_no_item(
     ]
 
 
+def test_an_import_of_circuits_lists_each_by_its_enterprise_circuit_id_or_else_its_name(
+    make: Maker, files: Files
+) -> None:
+    # As every other place names a circuit, a stale reason among them (P-373 (5)).
+    files.load("regions", "name\nAmericas\n")
+    files.load("sites", "name,region\nSite-2,Americas\n")
+    files.load("locations", "name,site,kind\nRoom 1,Americas > Site-2,room\n")
+    room = "Americas > Site-2 > Room 1"
+    text = (
+        "name,enterprise_circuit_id,a_location,z_note\n"
+        f"Site-2 internet,EC-0042,{room},carrier\nSite-2 uplink,,{room},carrier\n"
+    )
+    job = files.load("circuits", text)
+    assert [one["label"] for one in _made(make, job)["items"]] == ["EC-0042", "Site-2 uplink"]
+
+
 def test_an_import_of_places_lists_them_by_path_and_a_preview_made_nothing(
     make: Maker, files: Files
 ) -> None:

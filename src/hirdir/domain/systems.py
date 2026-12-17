@@ -29,7 +29,7 @@ from hirdir.db.models import (
     Registration,
     Vendor,
 )
-from hirdir.domain import audit, boxes, choices, health, records, settings
+from hirdir.domain import audit, boxes, choices, health, items, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     AnotherKind,
@@ -1160,9 +1160,7 @@ def confirm(db: Session, registration: Registration, at: Any) -> None:
 
 def holder_name(holder: Item | DeviceGroup) -> str:
     """Return what an item or a group that is registered is called."""
-    if isinstance(holder, DeviceGroup):
-        return holder.name
-    return holder.name or holder.hostname or holder.serial_number or holder.asset_tag or holder.hid
+    return holder.name if isinstance(holder, DeviceGroup) else items.shown_name(holder)
 
 
 def said_of(holder: Item | DeviceGroup, retired: bool = True) -> str:

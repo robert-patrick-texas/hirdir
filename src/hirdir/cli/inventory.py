@@ -21,6 +21,7 @@ from hirdir import clock
 from hirdir.cli import client, people
 from hirdir.cli.client import Target
 from hirdir.domain import settings
+from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
 
@@ -279,7 +280,8 @@ def _is_hid(text: str) -> bool:
 
 
 def _shown_name(item: dict[str, Any]) -> str:
-    return item["name"] or item["hostname"] or item["serial_number"] or item["asset_tag"] or ""
+    """Return what an item is called, by the rule of `items.shown_name`."""
+    return next((item[name] for name in CALLED_BY if item[name]), "")
 
 
 def find_item(target: Target, text: str) -> dict[str, Any]:

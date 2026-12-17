@@ -82,6 +82,7 @@ from hirdir.domain import (
     inheritance,
     interfaces,
     items,
+    labels,
     lifecycle,
     moves,
     not_renewed,
@@ -789,10 +790,11 @@ class Entity:
 
     def found_now(self, run: Run, values: Mapping[str, Any], record: Any) -> str:
         """Say what stands in the way of a row that was previewed to make its record, now
-        that its key finds `record`: that record, by its kind and what it is known by, its
-        key with no row, or else its HID (P-365)."""
+        that its key finds `record`: that record, by its kind and its label, or else its
+        key with no row, or its HID (P-365, P-373)."""
         kind = self.record_type.replace("_", " ")
-        known = self.key({}, record) or record.hid
+        named = labels.of_records(run.db, self.record_type, [record]).get(record.hid)
+        known = named or self.key({}, record) or record.hid
         return f"{self.key(values, record)} is the {kind} {known} now"
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:

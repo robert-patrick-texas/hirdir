@@ -279,9 +279,13 @@ def models_where(
 # --- how a tool recognizes a model (P-337, P-351) ---
 
 
-def _label(db: Session, entry: CatalogEntry) -> str:
+def model_label(vendor: Vendor, entry: CatalogEntry) -> str:
     """Return how a model is named to people: its vendor and its PID."""
-    return f"{get_vendor(db, entry.vendor_hid).name} {entry.pid}"
+    return f"{vendor.name} {entry.pid}"
+
+
+def _label(db: Session, entry: CatalogEntry) -> str:
+    return model_label(get_vendor(db, entry.vendor_hid), entry)
 
 
 def _checked_aliases(given: Any, own_key: str) -> list[str]:

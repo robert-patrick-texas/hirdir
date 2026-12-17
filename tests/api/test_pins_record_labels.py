@@ -271,10 +271,10 @@ def test_an_item_that_names_a_retired_host_names_the_host_by_its_label(
 # a place by its path, a model by its vendor and PID, the rest by the first they have of a
 # name, a label, a number, a reference, a title or an address; and why a row of the file
 # that was previewed before the record was made is left out as stale. That reason names
-# the record by its row's key, then by what it is known by. A model's reason says what
-# stands in its way, in the words of `catalog.spelling_taken` (test_pins_catalog.py).
-# Fault, pinned as it is: a site and a location are named by their path in what an import
-# made, and by their name alone in a stale reason (P-373 (5)).
+# the record by its row's key, then by its label. A model's reason says what stands in its
+# way, in the words of `catalog.spelling_taken` (test_pins_catalog.py). A site and a
+# location are named by their path in both, where a stale reason named them by their name
+# alone before P-373 (5).
 OTHER_KINDS = (
     (
         "regions",
@@ -286,13 +286,14 @@ OTHER_KINDS = (
         "sites",
         "name,region\nSite-2,Americas\n",
         "Americas > Site-2",
-        "Americas > Site-2 is the site Site-2 now: preview it again",
+        "Americas > Site-2 is the site Americas > Site-2 now: preview it again",
     ),
     (
         "locations",
         "name,site,kind\nRoom 1,Americas > Site-2,room\n",
         "Americas > Site-2 > Room 1",
-        "Americas > Site-2 > Room 1 is the location Room 1 now: preview it again",
+        "Americas > Site-2 > Room 1 is the location Americas > Site-2 > Room 1 now: "
+        "preview it again",
     ),
     (
         "vendors",
