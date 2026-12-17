@@ -22,7 +22,7 @@ export function tryingText(what: string, error: ApiError, shown = true): string 
  * Why a reading failed, for a page that reads it again by itself. The words of a request
  * with no answer ask the reader to try again: here the page does, and they are left out.
  */
-export function whyNotRead(error: ApiError): string {
+function whyNotRead(error: ApiError): string {
   return error.status === 0 ? "The server could not be reached." : sentence(error.message);
 }
 
