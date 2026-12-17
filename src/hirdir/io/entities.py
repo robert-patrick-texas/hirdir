@@ -5293,7 +5293,7 @@ class DeviceGroupMembers(Entity):
     name = "device_group_members"
     record_type = "device_group_member"
     model = DeviceGroupMember
-    kept = frozenset({"role", "observed_master", "master_observed_at", "made_of"})
+    kept = frozenset({"role", "observed_master", "made_of"})
     listing = fields.DEVICE_GROUP_MEMBERS
     columns = (
         HID,
@@ -5485,6 +5485,11 @@ class DeviceGroupMembers(Entity):
         seen = bool(seen) and member.left_on is None
         fields: dict[str, Any]
         if seen:
+            # The moment of the master that stays seen is not cleared by itself (P-385 (1)).
+            cleared = "master_observed_at" in values and values["master_observed_at"] is None
+            if cleared and group.observed_master_hid == member.item_hid:
+                said = "give observed_master false, and the moment goes with it"
+                raise Invalid("a moment is not cleared by itself", {"master_observed_at": said})
             fields = {"observed_master_hid": member.item_hid}
             if values.get("master_observed_at") is not None:
                 fields["master_observed_at"] = values["master_observed_at"]
