@@ -234,3 +234,27 @@ def test_a_value_in_force_names_the_record_it_comes_from_by_its_label(
     found = make.get(f"/items/{member['hid']}")["effective"]["operator_hid"]
     labels.append(found["source_label"] if found["source_hid"] == group["hid"] else found)
     assert labels == LABELS["value in force from"]
+
+
+# A file of each other kind of record, and what an import that made its record names it
+# by: a place by its path, a model by its vendor and PID, the rest by the first they have
+# of a name, a label, a number, a reference, a title or an address.
+OTHER_KINDS = (
+    ("regions", "name\nAmericas\n", "Americas"),
+    ("sites", "name,region\nSite-2,Americas\n", "Americas > Site-2"),
+    ("locations", "name,site,kind\nRoom 1,Americas > Site-2,room\n", "Americas > Site-2 > Room 1"),
+    ("vendors", "name\nSample Co\n", "Sample Co"),
+    ("catalog_entries", "vendor,pid\nSample Co,SC-1\n", "Sample Co SC-1"),
+    ("owners", "label\nNetwork Engineering\n", "Network Engineering"),
+    ("contacts", "name,email\nKim Lee,kim.lee@example.net\n", "Kim Lee"),
+    ("tags", "label\nlab\n", "lab"),
+)
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_an_import_names_what_it_made_of_each_other_kind(files: Files, make: Maker) -> None:
+    labels = []
+    for entity, text, _ in OTHER_KINDS:
+        job = files.load(entity, text, mode="create")
+        labels += [one["label"] for one in make.get(f"/imports/{job['hid']}/created")["items"]]
+    assert labels == [label for _, _, label in OTHER_KINDS]
