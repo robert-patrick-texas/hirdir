@@ -15,6 +15,8 @@ import type { APIRequestContext, Locator, Page, Response } from "@playwright/tes
 import { expect } from "@playwright/test";
 import { answer, listed, queried } from "./answers";
 import { expectHeard, listen } from "./heard";
+import { type Headers, session } from "./referenceSteps";
+import { hold } from "./slow";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -23,25 +25,6 @@ const id = mark("review-3a");
 const label = (name: string) => `${name} ${id}`;
 /** A host name of this file, which begins with its mark. */
 const host = (name: string) => `${id}-${name}`;
-
-/**
- * What the file's own requests to the API are sent with: the session, and a connection
- * of their own. P-309: the request client keeps a connection open between requests, and
- * the server closes one that has been idle for 5 seconds; on a busy host a request sent
- * on it as it closes was answered `read ECONNRESET`. A connection that ends with its
- * answer is never sent on idle.
- */
-type Headers = { Authorization: string; Connection: "close" };
-
-async function session(request: APIRequestContext, account: Account): Promise<Headers> {
-  const answer = await request.post("./api/v1/auth/sign-in", {
-    headers: { Connection: "close" },
-    data: { username: account.username, access_code: account.accessCode },
-  });
-  expect(answer.status(), "the account of the file signs in through the API").toBe(200);
-  const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}`, Connection: "close" };
-}
 
 // P-309: each read and each save of the server is waited for before what the page shows
 // of it is expected, with answer, listed and queried of answers.ts.
@@ -138,28 +121,6 @@ async function saveItem(page: Page, save: Locator, hid: string) {
   expect((await answered).status(), "the save is answered as saved").toBe(200);
 }
 
-/** A request held back until it is let go, as a busy server answers late. */
-async function holdBack(page: Page, url: string, method: string) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let asked = 0;
-  await page.route(url, async (route) => {
-    if (route.request().method() === method) {
-      asked += 1;
-      await held;
-    }
-    // A request the page has given up meanwhile, as a read replaced by a newer one, is gone.
-    await route.continue().catch(() => {});
-  });
-  return {
-    release,
-    asked: () => asked,
-    done: () => page.unroute(url),
-  };
-}
-
 test("what is typed into an item's details after Save, while the page reads it again, is kept and saved (P-202)", async ({
   page,
   account,
@@ -179,7 +140,7 @@ test("what is typed into an item's details after Save, while the page reads it a
   const saved = page.getByRole("status").filter({ hasText: "The item was saved." });
 
   // The page's reading of the item after the save is held back, as a busy server's.
-  const reread = await holdBack(page, `**/api/v1/items/${item}`, "GET");
+  const reread = await hold(page, "GET", `**/api/v1/items/${item}`);
   await serial.fill(`SER-${id}`);
   await saveItem(page, save, item);
   await expect(saved).toBeVisible();
@@ -187,9 +148,8 @@ test("what is typed into an item's details after Save, while the page reads it a
   // Typed in the moment after Save, before the item has been read again.
   await tag.fill(`TAG-${id}`);
   const answered = answer(page, "GET", `/items/${item}`);
-  reread.release();
+  reread();
   await answered;
-  await reread.done();
   // The item read again shows its serial number, and what was typed meanwhile stays.
   await expect(form.getByLabel("Serial number")).toHaveValue(`SER-${id}`);
   await expect(form.getByLabel("Asset tag")).toHaveValue(`TAG-${id}`);
@@ -205,15 +165,14 @@ test("what is typed into an item's details after Save, while the page reads it a
 
   // Saved again before the page has read the item: the second save goes with the version
   // the first was answered with, and is not refused as stale.
-  const late = await holdBack(page, `**/api/v1/items/${item}`, "GET");
+  const late = await hold(page, "GET", `**/api/v1/items/${item}`);
   await form.getByLabel("FQDN").fill(`${host("mill-sw-01")}.example.net`);
   await saveItem(page, save, item);
   await expect.poll(late.asked, "the page reads the item again").toBeGreaterThan(0);
   await form.getByLabel("MAC address").fill("00:00:5e:00:53:01");
   await saveItem(page, save, item);
   expect((await read(request, headers, `/items/${item}`)).mac_address).toBeTruthy();
-  late.release();
-  await late.done();
+  late();
   await expect(saved).toBeVisible();
   const now = await read(request, headers, `/items/${item}`);
   expect(now.fqdn).toBe(`${host("mill-sw-01")}.example.net`);
@@ -244,7 +203,7 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
   const save = form.getByRole("button", { name: "Save", exact: true });
   const saved = page.getByRole("status").filter({ hasText: "The item was saved." });
 
-  const reread = await holdBack(page, `**/api/v1/items/${item}`, "GET");
+  const reread = await hold(page, "GET", `**/api/v1/items/${item}`);
   await form.getByLabel("Serial number").fill(`SER2-${id}`);
   await saveItem(page, save, item);
   await expect(saved).toBeVisible();
@@ -262,9 +221,8 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
   });
   expect(other.status(), await other.text()).toBe(200);
   const answered = answer(page, "GET", `/items/${item}`);
-  reread.release();
+  reread();
   await answered;
-  await reread.done();
 
   // What was typed stays, and the person is told what saving it replaces.
   const note = `Changed meanwhile to “THEIRS-${id}”; saving replaces it.`;

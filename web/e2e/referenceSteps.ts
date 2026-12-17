@@ -14,16 +14,24 @@ import {
 } from "@playwright/test";
 import type { Account } from "./support";
 
-export type Headers = { Authorization: string };
+/**
+ * What the file's own requests to the API are sent with: the session, and a connection
+ * of their own. P-309: the request client keeps a connection open between requests, and
+ * the server closes one that has been idle for 5 seconds; on a busy host a request sent
+ * on it as it closes was answered `read ECONNRESET`. A connection that ends with its
+ * answer is never sent on idle.
+ */
+export type Headers = { Authorization: string; Connection: "close" };
 
-/** Sign the spec file's own account in through the API, for making its records. */
+/** Sign the spec file's own account in through the API, for its own reads and records. */
 export async function session(request: APIRequestContext, account: Account): Promise<Headers> {
   const answer = await request.post("./api/v1/auth/sign-in", {
+    headers: { Connection: "close" },
     data: { username: account.username, access_code: account.accessCode },
   });
   expect(answer.status(), "the account of the file signs in through the API").toBe(200);
   const { token } = (await answer.json()) as { token: string };
-  return { Authorization: `Bearer ${token}` };
+  return { Authorization: `Bearer ${token}`, Connection: "close" };
 }
 
 /** Make a record through the API. */

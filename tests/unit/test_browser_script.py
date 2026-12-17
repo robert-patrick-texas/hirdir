@@ -6,13 +6,15 @@ import json
 import os
 import shutil
 import signal
-import socket
 import subprocess
 import time
 from itertools import pairwise
 from pathlib import Path
 
 import pytest
+
+from tests.acceptance import ports
+from tests.stand_ins import stand_ins, tool
 
 ROOT = Path(__file__).resolve().parents[2]
 # The tools of the host that the script uses, named one by one, so that a host with no
@@ -38,17 +40,15 @@ case "$*" in
     "python dir") echo /opt/pythons ;;
     *test_load.py*) echo "${FREE:-62}" ;;
     *"hirdir admin migrate")
-        python3 -c 'import socket
-with socket.socket(type=socket.SOCK_DGRAM) as other:
-    try:
-        other.bind(("127.0.0.1", int(open("port").read())))
-        print("the port is not claimed")
-    except OSError:
-        print("the port is claimed")'
+        python3 -c 'import sys
+sys.path.insert(0, "PORTS")
+import ports
+said = "claimed" if ports.claimed(int(open("port").read())) else "not claimed"
+print("the port is", said)'
         exit 1 ;;
     *) echo "not here: uv $*" >&2; exit 1 ;;
 esac
-"""
+""".replace("PORTS", str(ROOT / "tests/acceptance"))
 
 
 class Tree:
@@ -56,11 +56,9 @@ class Tree:
 
     def __init__(self, path: Path) -> None:
         self.path = path / "tree"
-        self.bin = path / "bin"
         self.calls_file = path / "calls"
         for folder in ("scripts", "web/e2e", "web/node_modules/.bin"):
             (self.path / folder).mkdir(parents=True)
-        self.bin.mkdir()
         for name in ("browser.sh", "browser.Dockerfile"):
             shutil.copy(ROOT / "scripts" / name, self.path / "scripts" / name)
         (self.path / "tests/acceptance").mkdir(parents=True)
@@ -69,19 +67,9 @@ class Tree:
         (self.path / "web/package.json").write_text(json.dumps(versions, indent=2))
         for name in ("circuits", "stack"):
             (self.path / f"web/e2e/{name}.spec.ts").write_text("")
-        self.tool("web/node_modules/.bin/playwright", "#!/bin/sh\n", self.path)
-        for name in TOOLS:
-            found = shutil.which(name)
-            assert found is not None, name
-            (self.bin / name).symlink_to(found)
-        self.tool("docker", DOCKER)
-        self.tool("uv", UV)
-        self.tool("node", '#!/bin/sh\nprintf "ordinary\\tchromium\\t\\n"\n')
-
-    def tool(self, name: str, text: str, folder: Path | None = None) -> None:
-        path = (folder or self.bin) / name
-        path.write_text(text)
-        path.chmod(0o755)
+        tool(self.path / "web/node_modules/.bin", "playwright", "#!/bin/sh\n")
+        node = '#!/bin/sh\nprintf "ordinary\\tchromium\\t\\n"\n'
+        self.bin = stand_ins(path / "bin", {"docker": DOCKER, "uv": UV, "node": node}, TOOLS)
 
     def start(self, *arguments: str, **env: str) -> subprocess.Popen[str]:
         return subprocess.Popen(  # noqa: S603 - our own script with fixed arguments
@@ -243,11 +231,6 @@ def test_the_port_drawn_is_claimed_until_the_run_ends(tree: Tree) -> None:
     assert 20000 <= port < 32768
     # Let go once the run has ended.
     until = time.monotonic() + 10
-    while True:
-        with socket.socket(type=socket.SOCK_DGRAM) as other:
-            try:
-                other.bind(("127.0.0.1", port))
-                break
-            except OSError:
-                assert time.monotonic() < until, "the claim outlived the run"
+    while ports.claimed(port):
+        assert time.monotonic() < until, "the claim outlived the run"
         time.sleep(0.05)

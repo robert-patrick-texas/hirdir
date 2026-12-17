@@ -203,7 +203,7 @@ what the release is:
   purchase line of another model, and the contracts that still count an item out of
   service: the test makes each with 0.6.0 and sees what 0.6.1 says of it.
 - **A release that brings a unit of systemd** asks of the unit what it asks, in
-  `packaging/package-test.sh`, of a package that has it and of an installation that has
+  `packaging/package-test.d/units.sh`, of a package that has it and of an installation that has
   it, read from the package and from the container, and names no release. 0.9.10
   brought `hirdir-worker.service`, the second process of the service (P-267):
   `ships_worker` says whether a package has the unit and `has_worker` whether the
@@ -216,7 +216,7 @@ what the release is:
   record of a week that has none, that process does a moment after the server answers,
   and what a pass asks next must find it done.
 - **A release that brings a new kind of record** adds it to the inventory in
-  `packaging/package-test.sh`, to be made where the previous release is at the revision
+  `packaging/package-test.d/previous-state.sh`, to be made where the previous release is at the revision
   that brought it. That is for the upgrades to come, which then carry it: the upgrade
   to the release itself starts from a release that could not store it. The kinds of
   0.5.0 and of 0.6.0 are made by `witness_places` and `witness_money` there, which are

@@ -80,13 +80,7 @@ pass_users_0018="upgrade-admin upgrade-engineer upgrade-robot"
 # signed_0018 KIND: sign in as the user of that kind that before_0018 made, with its
 # access code, through the API of whichever version serves. $status is the answer's, and
 # $token is the session where it is 200, and as it was otherwise.
-signed_0018() {
-    local body
-    body=$(python3 -c 'import json, sys; print(json.dumps({"username": sys.argv[1], "access_code": sys.argv[2]}))' \
-        "upgrade-18-$1" "${codes_0018[$1]:-none}")
-    api POST /auth/sign-in "$body"
-    if [ "$status" = 200 ]; then token=$(json_field token); fi
-}
+signed_0018() { sign_in "upgrade-18-$1" "${codes_0018[$1]:-none}"; }
 
 # signs_0018: what each user of the file answers when it signs in, and each token, as
 # "kind status" pairs, through whichever version serves. It leaves $token as it found it.

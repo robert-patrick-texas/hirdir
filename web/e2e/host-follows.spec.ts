@@ -30,6 +30,7 @@
 
 import type { APIRequestContext, Browser, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { hold } from "./slow";
 import { count, openGroup, openItem, whenApplied } from "./structure";
 import { type Account, createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
@@ -165,22 +166,6 @@ function linkTo(scope: Locator, name: string, hid: string): Locator {
   return scope.locator(`a[href$="/items/${hid}"]`, { hasText: name });
 }
 
-/** Hold back the requests that match until `release` is called. */
-async function holdBack(page: Page, pattern: string, method = "GET") {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route(pattern, async (route) => {
-    if (route.request().method() === method) await held;
-    await route.continue().catch(() => {});
-  });
-  return () => {
-    release();
-    return page.unroute(pattern);
-  };
-}
-
 test("Retire on a server names what runs on it, and on that, before it asks, and the message says how many went with it (P-247)", async ({
   page,
   account,
@@ -193,12 +178,12 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
   await openItem(page, esx(1));
   // What runs on it is read when the question opens: until it is, the question cannot
   // be answered.
-  const release = await holdBack(page, "**/api/v1/items/*/hosted");
+  const release = await hold(page, "GET", "**/api/v1/items/*/hosted");
   await page.getByRole("button", { name: "Retire item", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: `Retire ${esx(1)}?` });
   await expect(dialog.getByRole("status")).toHaveText("Reading what runs on it…");
   await expect(dialog.getByRole("button", { name: "Retire item" })).toBeDisabled();
-  await release();
+  release();
   const hosted = dialog.getByTestId("hosted-question");
   await expect(hosted).toHaveAttribute("data-count", "3");
   await expect(hosted.locator("p").first()).toHaveText(
@@ -230,12 +215,12 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
   await page.goto(`./items?filter=${encodeURIComponent(`hostname:prefix:${host("esx-0")}`)}`);
   await rowBox(page, "grid-items", esx(2)).check();
   await rowBox(page, "grid-items", esx(3)).check();
-  const releaseDry = await holdBack(page, "**/api/v1/items/retire", "POST");
+  const releaseDry = await hold(page, "POST", "**/api/v1/items/retire");
   await page.getByRole("button", { name: "Retire (2)" }).click();
   const ask = page.getByTestId("removal-dialog");
   await expect(ask.getByRole("status")).toHaveText("Asking the server what would be retired…");
   await expect(ask.getByRole("button", { name: "Retire", exact: true })).toBeDisabled();
-  await releaseDry();
+  releaseDry();
   await expect(ask.getByTestId("retire-will")).toHaveText("2 items will be retired.");
   const going = ask.getByTestId("retire-hosted");
   await expect(going).toHaveAttribute("data-count", "2");

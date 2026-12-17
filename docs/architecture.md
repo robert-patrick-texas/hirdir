@@ -72,7 +72,8 @@ src/hirdir/
 web/                 TypeScript source of the web UI
 tests/               unit/, api/, acceptance/, e2e/
 packaging/           build-deb.sh, control files, systemd units, nginx files, hirdir-setup, container/,
-                     package-test.sh and package-test.d/, what one migration or release alone has in it
+                     package-test.sh and package-test.d/, the sections of the package test and what one
+                     migration or release alone has in it
 scripts/             build_docs.py, docs.css, release_facts.py, release_body.py, seed_examples.py, seed_fixture.py,
                      time_filters.py
 contract/            the OpenAPI document and the schema of a filter, written from the code, and netops/, a copy of the
@@ -1310,6 +1311,15 @@ the fresh pass hold the short check's, that pass is not run again by itself. A r
 runs the passes one after another, each named ([release-process.md](release-process.md#steps)). Each pass starts an Ubuntu 26.04 container of its own with systemd as its init under rootful
 Docker and installs with apt, as an operator does.
 
+The package test puts no token and no access code on a command line, of the host or of
+`docker exec`, where another user of the host sees it in `ps`. curl reads the token and
+the body of a request from files of mode 0600 in the run's own folder. `docker exec` reads
+the token from such a file too. python3 and a command in the container are given an
+access code on their input. The shell itself looks for a code or a token in a file, not
+grep. The one exception is `hirdir admin`, which takes a typed code only as an option:
+the fixed codes of `packaging/package-test.d/migration-0017.sh` go on its `docker exec`
+command line. They are written in that file, so they hide nothing.
+
 | Pass | What it does |
 |---|---|
 | `--upgrade` | Installs the previous release behind nginx under a prefix of its own, changes the configuration file, and through that release's API makes an Admin, a second user in a group that holds a role, a service account with a token, an inventory as below, and the audit events of all of it. It keeps a session token in hand, upgrades with apt, and checks: the backup was taken before the migration and is named; the schema is at the new revision by `hirdir admin check`, the readiness probe and `/api/v1/about`, and every table the migration creates is there, or, where it creates none, the database has the tables it had, or, where there is no migration, the schema is the same statement for statement; the audit trail holds no event of the upgrade, but for those of a migration whose file names their request ID and for the one that the service of 0.7.0 or later writes by itself when it starts in a week whose capacity balance has no record, which is allowed for by name; every account, group, grant, token and audit event is as it was, and so is the inventory, with every vendor `reviewed`; the session token, the access codes and the service token from before still work; the one conffile is untouched and dpkg asked nothing; the settings file, which the operator edited, holds every line it had, and the new settings after them when the version has any, and from 0.7.0 `hirdir admin config --current` sets in a complete file what the operator set; the nginx snippet is the new version's under the old prefix, and when it changed the upgrade said that it reloaded nginx; a file of more than a megabyte is previewed under the old prefix before anything else has touched nginx; and, where the new version has the unit of the background work, both units are enabled and running once the upgrade is done, also from a release that had no such unit; and, where the upgrade runs migration `0015`, that a copy of the upgrade's backup, migrated where no service runs, holds `kept_answers` empty and every other table row for row as the backup has it, that the second process then fills the table, and that the four long reports answer as the previous release answered them. Then it does everything the fresh pass does |
@@ -1325,7 +1335,7 @@ package the script reads its version and the revision that its migrations end at
 Where the two revisions are the same, the upgrade has no migration. Where they differ,
 the migrations after the first revision are those the upgrade runs, and the tables
 they create are read from the package too. Each upgrade pass says what it found in its
-first lines. What every upgrade must show is in `packaging/package-test.sh` and holds
+first lines. What every upgrade must show is in the package test's sections and holds
 for any pair, so a release with no migration changes nothing in the test.
 
 **The inventory that is upgraded** is made for what an upgrade could harm, through
@@ -1505,8 +1515,15 @@ uniquenesses and foreign keys likewise, but for those it is said to drop, which 
 gone; and every row must hold what it held in the
 columns it had.
 
+**The sections of the package test** are files of their own in `packaging/package-test.d/`,
+each named for what it tests, such as `helpers.sh`, `units.sh` and `previous-state.sh`.
+`packaging/package-test.sh` reads them in its order, and runs the pass that it is asked
+for. shellcheck checks each section there (`--external-sources --check-sourced`), with
+the names of the whole, so no section silences a check of a name that another one
+gives.
+
 **What one upgrade alone has** is kept apart from all of that, in
-`packaging/package-test.d/`:
+`packaging/package-test.d/` too:
 
 - `migration-<revision>.sh` is read when the upgrade runs that migration.
 - `release-<version>.sh` is read when the upgrade crosses that release: the previous

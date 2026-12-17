@@ -17,7 +17,7 @@
 // past its ceiling.
 
 import { expect, type Page } from "@playwright/test";
-import { main as menuBar } from "./structure";
+import { main as menuBar, noSidewaysScroll } from "./structure";
 import { expectClean, signIn, test, watch } from "./support";
 
 const SPEED =
@@ -91,18 +91,14 @@ test("the mark of health is in the menu bar of every page, says the health in wo
 
   // The menu bar is no wider than the window with the mark in it, and the mark is on the
   // row of who is signed in, before the name.
-  const wider = () =>
-    page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-  expect(await wider(), "wider than a window of 1280").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   const box = await healthMark(page).boundingBox();
   const who = await page.locator(".who-name").boundingBox();
   expect(box && who && box.x + box.width <= who.x, "the mark stands before the name").toBe(true);
   expect(box && who && Math.abs(box.y + box.height / 2 - (who.y + who.height / 2)) < 12).toBe(true);
   await page.setViewportSize({ width: 480, height: 800 });
   await expect(healthMark(page)).toBeVisible();
-  expect(await wider(), "wider than a window of 480").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   await page.setViewportSize({ width: 1280, height: 700 });
 
   // A page that stands open asks nothing: no request is sent by the clock for the mark,

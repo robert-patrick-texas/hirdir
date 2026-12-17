@@ -20,8 +20,9 @@
 // item it loads is named with its mark, and the grid is filtered down to them; among the
 // bulk edits, which every file adds to, it looks at its own row.
 
-import { type BrowserContext, expect, type Route } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { answer } from "./answers";
+import { holdJobs } from "./slow";
 import { count, importFile, whenApplied } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -37,45 +38,6 @@ const hostnames = Array.from(
 );
 
 type Job = { hid: string; status: string; source: string; created_by_name: string | null };
-
-/** A read of a job, `GET /imports/{hid}`, or of the list of them, `GET /imports`. */
-function readsJobs(url: URL): boolean {
-  return /\/api\/v1\/imports(\/[^/]+)?$/.test(url.pathname);
-}
-
-/**
- * Answer every page's reads of the bulk edits this file's account made, while `held` says
- * so, as the server answers them but being previewed, with nothing ahead of them and
- * `counted` of their items worked.
- */
-async function holdBulk(
-  context: BrowserContext,
-  by: string,
-  held: () => boolean,
-  counted: () => number,
-) {
-  const changed = (job: Job) =>
-    held() && job.source === "bulk" && job.created_by_name === by
-      ? {
-          ...job,
-          status: "previewing",
-          rows_previewed: counted(),
-          ahead: 0,
-          created: 0,
-          updated: 0,
-          unchanged: 0,
-          rejected: 0,
-        }
-      : job;
-  await context.route(readsJobs, async (route: Route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    if (response.status() !== 200) return route.fulfill({ response });
-    const read = (await response.json()) as Job | { items: Job[] };
-    const json = "items" in read ? { ...read, items: read.items.map(changed) } : changed(read);
-    await route.fulfill({ response, json });
-  });
-}
 
 test("a bulk edit of more than a hundred items is followed in the panel while it is previewed, changed, and applied", async ({
   page,
@@ -106,11 +68,21 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
 
   let held = true;
   let counted = 0;
-  await holdBulk(
-    page.context(),
-    account.username,
-    () => held,
-    () => counted,
+  // Every page's reads of the bulk edits of this file's account are answered as being
+  // previewed while `held` says so, with nothing ahead of them and `counted` of their items
+  // worked.
+  await holdJobs(page.context(), (job) =>
+    held && job.source === "bulk" && job.created_by_name === account.username
+      ? {
+          status: "previewing",
+          rows_previewed: counted,
+          ahead: 0,
+          created: 0,
+          updated: 0,
+          unchanged: 0,
+          rejected: 0,
+        }
+      : null,
   );
   let previewed = answer(page, "POST", "/items/bulk-update");
   await bulk.getByRole("button", { name: "Preview the change" }).click();

@@ -45,13 +45,7 @@ operator_0016=""
 # signed_0016 KIND: sign in as the user of that kind that before_0016 made, with its
 # access code, through the API of whichever version serves. $status is the answer's,
 # and $token is the session where it is 200, and as it was otherwise.
-signed_0016() {
-    local body
-    body=$(python3 -c 'import json, sys; print(json.dumps({"username": sys.argv[1], "access_code": sys.argv[2]}))' \
-        "upgrade-16-$1" "${codes_0016[$1]:-none}")
-    api POST /auth/sign-in "$body"
-    if [ "$status" = 200 ]; then token=$(json_field token); fi
-}
+signed_0016() { sign_in "upgrade-16-$1" "${codes_0016[$1]:-none}"; }
 
 # mine_0016: the users that before_0016 made, of the last response, GET /users, each as
 # the API gives it, by username.
@@ -258,7 +252,7 @@ print(json.dumps([
     for secret in "${codes_0016[@]}" "$secret_0016" $(sqlite_text "SELECT access_code_hash FROM users WHERE username LIKE 'upgrade-16-%' AND access_code_hash IS NOT NULL UNION ALL SELECT token_hash FROM service_tokens WHERE user_hid = '${users_0016[robot]}'"); do
         [ -n "$secret" ] || continue
         looked=$((looked + 1))
-        if grep -qF -- "$secret" "$work/users-0016.csv"; then found=$((found + 1)); fi
+        if contains "$(<"$work/users-0016.csv")" "$secret"; then found=$((found + 1)); fi
     done
     expect "pkg and it holds none of their access codes, nor the token of the service account, nor what the database keeps of either: the four codes, the token and the five hashes, $looked looked for" \
         "$found $looked" "0 10"

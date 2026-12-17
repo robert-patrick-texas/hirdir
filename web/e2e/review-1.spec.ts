@@ -12,6 +12,7 @@
 
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { noSidewaysScroll } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -257,10 +258,6 @@ test("the Capacity page is no wider than the window", async ({ page, account }) 
   await page.goto("./capacity");
   await expect(page.getByRole("heading", { level: 1, name: "Capacity" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  const [scroll, client] = await page.evaluate(() => [
-    document.documentElement.scrollWidth,
-    document.documentElement.clientWidth,
-  ]);
-  expect(scroll, "the page does not scroll sideways").toBeLessThanOrEqual(client);
+  await noSidewaysScroll(page);
   await expectClean(page, seen);
 });

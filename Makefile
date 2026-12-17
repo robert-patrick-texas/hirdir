@@ -8,8 +8,11 @@ WORKERS = $$(uv run python scripts/test_load.py --wait)
 PYTEST = uv run pytest --numprocesses $(WORKERS) --dist worksteal
 # shellcheck, of the development dependencies, on every shell script that git tracks: each
 # file whose first line runs sh or bash, or names the shell of a file that another script
-# reads with source. tests/unit/test_shell_scripts.py finds them by the same rule.
-SHELLCHECK = git ls-files -z | xargs -0 awk 'FNR == 1 && /^[\#](!.*[\/ ](ba)?sh( |$$)| shellcheck shell=)/ { print FILENAME } { nextfile }' | xargs uv run shellcheck
+# reads with source by a name that it works out. A file that a script reads with source
+# by its own name, as packaging/package-test.sh reads its sections, is checked there, with
+# the names of the whole (-x -a). tests/unit/test_shell_scripts.py finds them by the same
+# rule.
+SHELLCHECK = git ls-files -z | xargs -0 awk 'FNR == 1 && /^[\#](!.*[\/ ](ba)?sh( |$$)| shellcheck shell=)/ { print FILENAME } { nextfile }' | xargs uv run shellcheck --external-sources --check-sourced
 
 help:           ## list the targets
 	@grep -E '^[a-z-]+: .*##' Makefile | sed -E 's/:.*## /\t/' | expand -t 16

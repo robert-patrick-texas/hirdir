@@ -13,6 +13,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer, queried } from "./answers";
+import { hold } from "./slow";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -137,28 +138,6 @@ async function records(request: APIRequestContext, account: Account): Promise<vo
   });
 }
 
-/** A request held back until it is let go, as a busy server answers late. */
-async function holdBack(page: Page, url: string, method: string) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  let asked = 0;
-  await page.route(url, async (route) => {
-    if (route.request().method() === method) {
-      asked += 1;
-      await held;
-    }
-    // A request the page has given up meanwhile, as a read replaced by a newer one, is gone.
-    await route.continue().catch(() => {});
-  });
-  return {
-    release,
-    asked: () => asked,
-    done: () => page.unroute(url),
-  };
-}
-
 /** A stack's page, from the list of groups, once the server has answered with the stack. */
 async function openStack(page: Page, name: string) {
   await page.goto(`./groups?filter=${encodeURIComponent(`name:eq:${name}`)}`);
@@ -210,14 +189,13 @@ test("the picker of members says where each switch stands, the spares first, and
 
   // The spares first, though by name the members come before them, each with its state,
   // disposition and place; asked while the server is busy, the offers come when it answers.
-  const held = await holdBack(page, "**/api/v1/items/query", "POST");
+  const held = await hold(page, "POST", "**/api/v1/items/query");
   // The random part of the mark is in the host names and in the serial numbers.
   await form.getByLabel("Find an item to add", { exact: true }).fill(id.slice(-6));
   await expect.poll(held.asked).toBeGreaterThan(0);
   const offered = queried(page, "/items/query", id.slice(-6));
-  held.release();
+  held();
   await offered;
-  await held.done();
   await expect(offers(page).first()).toContainText(spares[0] ?? "");
   await expect(offers(page).nth(1)).toContainText(spares[1] ?? "");
   await expect(offers(page).first()).toContainText(`Prod · Spare · ${site} > ${depot}`);
@@ -250,7 +228,7 @@ test("a stack is found by its name in Find an item, which names it above the row
   await signIn(page, account);
 
   // The line that names the stack comes late, beside the heading: the rows do not move.
-  const held = await holdBack(page, "**/api/v1/device-groups/query", "POST");
+  const held = await hold(page, "POST", "**/api/v1/device-groups/query");
   const find = page.getByRole("search", { name: "Find an item" });
   await find.getByRole("searchbox").fill(stack);
   const listed = queried(page, "/items/query", stack);
@@ -263,9 +241,8 @@ test("a stack is found by its name in Find an item, which names it above the row
   await expect(page.getByTestId("groups-named")).toHaveText("");
   // Let go, the stack is looked for by the server, as late as a busy one answers.
   const looked = queried(page, "/device-groups/query", stack);
-  held.release();
+  held();
   await looked;
-  await held.done();
   const named = page.getByTestId("groups-named");
   await expect(named).toHaveText(`The words name the stack ${stack}, with 2 members.`);
   expect((await grid.boundingBox())?.y, "the rows stay where they were").toBe(before?.y);

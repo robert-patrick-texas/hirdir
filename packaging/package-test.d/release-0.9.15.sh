@@ -29,13 +29,7 @@ robot_secret_0_9_15=""
 
 # idle_signed_0_9_15: sign in as the person with no role, through the API of whichever
 # version serves. $status is the answer's, and $token is the session where it is 200.
-idle_signed_0_9_15() {
-    local body
-    body=$(python3 -c 'import json, sys; print(json.dumps({"username": "upgrade-15-idle", "access_code": sys.argv[1]}))' \
-        "$idle_code_0_9_15")
-    api POST /auth/sign-in "$body"
-    if [ "$status" = 200 ]; then token=$(json_field token); fi
-}
+idle_signed_0_9_15() { sign_in upgrade-15-idle "$idle_code_0_9_15"; }
 
 # What the previous release lets an account with no role do: a person with no role is
 # made and signs in, and keeps its session, and a service account with no role is made

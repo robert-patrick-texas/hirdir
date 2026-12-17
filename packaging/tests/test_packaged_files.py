@@ -15,6 +15,10 @@ PACKAGING = Path(__file__).resolve().parents[1]
 ROOT = PACKAGING.parent
 ARCHITECTURE = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
 INSTALL = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+# The package test: its main script, and each section of it that the main script reads.
+MAIN = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+SECTIONS = re.findall(r"^\. (packaging/package-test\.d/[\w-]+\.sh)$", MAIN, re.M)
+SCRIPT = MAIN + "".join((ROOT / name).read_text(encoding="utf-8") for name in SECTIONS)
 MB = 1024 * 1024
 # The files of examples/ in the order they load in: a record names the ones it refers to.
 LOAD_ORDER = [
@@ -129,7 +133,7 @@ def test_the_examples_load_in_one_order_wherever_it_is_written() -> None:
     """The package test, the install page and examples/README.md give the same files."""
     readme = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
     assert re.findall(r"^\d+\. `(.+)\.csv`$", readme, re.M) == LOAD_ORDER
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     (tested,) = re.findall(r"^load_order=\((.+)\)$", script, re.M)
     assert tested.split() == LOAD_ORDER
     # And it is the order the server itself gives its entities.
@@ -143,7 +147,7 @@ def test_the_examples_load_in_one_order_wherever_it_is_written() -> None:
 
 def test_the_package_test_names_the_tables_that_a_reset_clears() -> None:
     """Its check of hirdir admin reset reads every table a reset clears, new ones too."""
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     (named,) = re.findall(r'^inventory_tables="(.+)"$', script, re.M)
     assert sorted(named.split()) == sorted(model.__tablename__ for model in reset.CLEARED)
 
@@ -154,7 +158,7 @@ def test_what_one_upgrade_alone_has_is_in_a_file_the_package_test_will_find() ->
     One that is named otherwise would be passed over without a word, and so would a
     function of it whose name does not end in the revision or the version of its file.
     """
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     called = {
         what
         for line in script.splitlines()
@@ -165,7 +169,13 @@ def test_what_one_upgrade_alone_has_is_in_a_file_the_package_test_will_find() ->
     revisions = {
         path.name[:4] for path in (ROOT / "src/hirdir/db/migrations/versions").glob("[0-9]*.py")
     }
-    files_read = sorted((PACKAGING / "package-test.d").iterdir())
+    # Beside them are the sections of the package test, each read by its name, once.
+    assert len(SECTIONS) == len(set(SECTIONS)) > 30
+    files_read = sorted(
+        path
+        for path in (PACKAGING / "package-test.d").iterdir()
+        if f"packaging/package-test.d/{path.name}" not in SECTIONS
+    )
     assert files_read
     for path in files_read:
         name = re.fullmatch(r"(?:migration-(\d{4})|release-(\d+\.\d+\.\d+))\.sh", path.name)
@@ -378,7 +388,7 @@ def test_the_install_page_and_the_package_test_say_of_the_long_reports_what_the_
     importlib.import_module("hirdir.api.reports")
     ahead = sorted(kept._ahead)
     assert len(ahead) == 4
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     (four,) = re.findall(r"^four = (\[.+\])$", script, re.M)
     assert sorted(re.findall(r'"(\w+)"', four)) == ahead
     assert f"put_setting {name} " in script
@@ -451,7 +461,7 @@ def test_the_install_page_and_the_package_test_say_of_the_notes_of_a_user_what_t
     assert '"--all"' in (ROOT / "src/hirdir/cli/inventory.py").read_text(encoding="utf-8")
 
     # What the package test looks for in the users file and in the audit trail.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     (header,) = re.findall(r'\[(\\"username\\", .*?)\]', script)
     assert json.loads("[" + header.replace('\\"', '"') + "]") == list(users_file.COLUMNS)
     assert f'[\\"{exports.TAKEN_ACTION}\\", \\"{exports.TAKEN_RECORD}\\", null' in script
@@ -545,7 +555,7 @@ def test_the_install_page_and_the_package_test_say_of_a_retired_user_what_the_co
     # setting in them.
     refusal = f'["access_code", "at least {least} characters"]'
     assert refusal in hook
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     assert refusal in script
     assert f"({name})" not in hook + script
     # Every code that the package test types to this version is long enough, but the one
@@ -657,7 +667,7 @@ def test_the_install_page_and_the_package_test_say_of_no_role_what_the_code_says
         assert named in page
 
     # What the package test looks for, in the words the server says it in.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     hook = (PACKAGING / "package-test.d" / "release-0.9.15.sh").read_text(encoding="utf-8")
     session = "the session has been ended: this account holds no role"
     token = "the token is not accepted: its service account holds no role"
@@ -796,7 +806,7 @@ def test_the_short_browser_check_is_a_pass_that_runs_a_spec_file_of_the_web_ui()
     and --e2e run it beside the others; every pass runs the check last, by itself, and
     the release process and the architecture page name it for an ordinary release, in
     the place of --e2e (P-305, P-309)."""
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     (spec,) = re.findall(r"^check_spec=(\S+)$", script, re.M)
     source = (ROOT / spec).read_text(encoding="utf-8")
     assert 'from "./support";' in source
@@ -808,11 +818,9 @@ def test_the_short_browser_check_is_a_pass_that_runs_a_spec_file_of_the_web_ui()
     assert len(alone) >= 6
     assert not any(re.search(pattern.replace("\\/", "/"), name) for pattern in alone)
 
-    # A pass of its own, which every pass runs by itself once the others have ended.
-    assert "--upgrade | --failed-upgrade | --fresh | --browser-check)" in script
-    assert "| --fresh | --browser-check]" in script
-    every = script.split("\nevery_pass() {\n", 1)[1].split("\n}\n", 1)[0]
-    assert every.index("    wait\n") < every.index("one_pass --browser-check")
+    # A pass of its own, which every pass runs by itself once the others have ended:
+    # test_packaging_scripts.py runs both. What the pass itself does is in the body of the
+    # script, which no stand-in runs.
     (pass_itself,) = re.findall(
         r'\n    if \[ "\$mode" = browser-check \]; then\n(.*?)\n    elif ', script, re.S
     )
@@ -971,7 +979,7 @@ def test_the_install_page_and_the_package_test_say_of_kinds_and_agents_what_the_
         assert named in page
 
     # The package test asks for it in the words of the server and of hirdir admin.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     assert f"^hirdir: {admin.NO_ROLE_REFUSED}$" in script
     warned = admin.NO_ROLE_WARNING
     assert f"^pkg-admin-made holds no role, and {warned[accounts.PERSON]}$" in script
@@ -1032,7 +1040,7 @@ def test_the_install_page_and_the_package_test_say_of_circuit_sides_and_lists_as
     source = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0018"' in source
     hook = (PACKAGING / "package-test.d" / f"migration-{revision}.sh").read_text(encoding="utf-8")
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
 
     # Two tables, created before the addresses are written: the pass whose migration
     # fails asks for the trigger, so that it fails with all of that done.
@@ -1234,14 +1242,11 @@ def test_the_install_page_and_the_package_test_say_of_a_preview_in_the_backgroun
     # The rows a preview is worked in its request, as the package test and the server
     # count them; and the package test follows a preview that is answered 202, and
     # expects one wherever a file of it has more, not a 201 by its number of rows alone.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     (most,) = re.findall(r"^in_request_rows=(\d+)$", script, re.M)
     assert int(most) == imports.IN_PLACE_UP_TO == 100
-    assert "\n    case $1 in /imports/preview*) followed ;; esac\n" in script
-    assert (
-        '    if [ "$1" -gt "$in_request_rows" ] && dpkg --compare-versions "$version" ge 0.9.19;'
-        in script
-    )
+    # test_packaging_scripts.py runs the preview that is followed, and the status that is
+    # expected of each release.
     assert not re.findall(r'"201 \[\\"previewed\\", \$', script)
     assert 'expect "pkg a preview of a file of $more tags, ' in script
 
@@ -1330,7 +1335,7 @@ def test_the_install_page_and_the_package_test_say_of_a_carriers_circuit_id_as_t
         assert f"ix_{table}_{new}_key" in {index.name for index in held.indexes}
 
     # The witnesses that the release before makes are given the names it takes.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     assert f"if previous_at {revision}; then primary_id={new} other_id={new}; fi\n" in script
 
     # The notes.
@@ -1442,7 +1447,7 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
         assert f"\n{function}() {{\n" in hook
 
     # What a thing is registered with is made registered, where the release before can be.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
+    script = SCRIPT
     assert (
         """
     if previous_at 0021; then
@@ -1513,26 +1518,11 @@ def test_what_git_ignores_is_never_packed() -> None:
     left_out = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     for local in ("/STATUS.md", "/CLAUDE.local.md", "/local-notes/", "/.claude/"):
         assert local in left_out
-    # The source goes to the build container as git lists it, the tracked files and
-    # the new ones it does not ignore, and never as the directories hold it.
-    build = (PACKAGING / "build-deb.sh").read_text(encoding="utf-8")
-    assert 'git ls-files -z --cached --others --exclude-standard -- "${paths[@]}" |\n' in build
-    assert '} | tar --create --file="$stage/source.tar" --null --files-from=-\n' in build
-    # test_packaging_scripts.py runs the script. It proves that the web UI is the one
-    # thing git ignores that is packed, and that the pages are built anew.
-    # The wheel is hatchling's, which leaves out what .gitignore names: the file goes
-    # into the container with the source.
-    assert "paths=(.python-version .gitignore pyproject.toml " in build
-    # And the package test asks the same of the package it was given, in every pass.
-    script = (PACKAGING / "package-test.sh").read_text(encoding="utf-8")
-    assert script.count('expect "pkg the package has no HTML page of a file that git ignores"') == 1
-    start = script.index("\nstart_container() {\n")
-    assert (
-        start
-        < script.index("no HTML page of a file that git ignores")
-        < script.index("docker build --quiet", start)
-    )
-    assert 'git check-ignore --stdin 2>&1)" ""\n' in script
+    # test_packaging_scripts.py runs packaging/build-deb.sh. It proves that the source
+    # goes to the build container as git lists it, the tracked files, .gitignore and the
+    # new ones it does not ignore, that the web UI is the one thing git ignores that is
+    # packed, and that the pages are built anew. It runs the package test's start of a
+    # pass too, which fails a package with a page of a file that git ignores.
     process = (ROOT / "docs" / "release-process.md").read_text(encoding="utf-8")
     assert (
         "A file that git\nignores is not in the repository and is never published (P-342)."

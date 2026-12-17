@@ -35,7 +35,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { type Headers, make, session } from "./referenceSteps";
-import { region } from "./structure";
+import { noSidewaysScroll, region } from "./structure";
 import {
   type Account,
   createAccount,
@@ -52,13 +52,6 @@ const suffix = mark("profile");
 /** The link of who is signed in, in the menu bar. */
 function who(page: Page): Locator {
   return page.getByRole("banner").locator("a.who-name");
-}
-
-/** How much wider than the window the page is, in pixels: none, where nothing scrolls sideways. */
-function wider(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
 }
 
 /** A record read through the API, as the file's own Admin. */
@@ -232,10 +225,10 @@ test("P-289: the name in the menu bar leads to the profile by the keyboard, and 
   await page.unroute("**/api/v1/auth/me/access-code");
 
   // Whole in view at 1280 pixels, and at 360, with nothing to scroll sideways.
-  expect(await wider(page), "wider than a window of 1280").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(saveCode).toBeVisible();
-  expect(await wider(page), "wider than a window of 360").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
 
   await expectClean(page, seen, ["429 POST"]);
   await disable(request, headers, [clerk]);
@@ -423,11 +416,11 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   // Whole in view at 1280 pixels, and at 360, with nothing to scroll sideways.
   await openProfile(page);
   await expect(colour.locator(".colour-swatch")).toHaveCount(64);
-  expect(await wider(page), "wider than a window of 1280").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(saveDetails).toBeVisible();
   await expect(colour.locator(".colour-swatch").last()).toBeVisible();
-  expect(await wider(page), "wider than a window of 360").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   await page.setViewportSize({ width: 1280, height: 800 });
 
   // --- Access code. Another session of the person, to be ended by the change.
@@ -608,11 +601,11 @@ test("P-294: a person behind two operators has each, one after another, and chan
     `/operators/${made[second]}`,
   );
   expect(stored).toMatchObject({ label: second, colour: "#8250df" });
-  expect(await wider(page), "wider than a window of 1280").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   // At 360 pixels the longest label fits, in its heading and on its button.
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(saveTwo).toBeVisible();
-  expect(await wider(page), "wider than a window of 360").toBeLessThanOrEqual(0);
+  await noSidewaysScroll(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expectClean(page, seen);
 

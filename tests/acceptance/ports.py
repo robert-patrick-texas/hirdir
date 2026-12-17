@@ -42,6 +42,16 @@ def own_port() -> int:
         return port
 
 
+def claimed(port: int) -> bool:
+    """Say whether a port is claimed: whether another worker or script would pass it over."""
+    with socket.socket(type=socket.SOCK_DGRAM) as other:
+        try:
+            other.bind(("127.0.0.1", port))
+        except OSError:
+            return True
+    return False
+
+
 if __name__ == "__main__":
     print(own_port(), flush=True)
     sys.stdin.read()

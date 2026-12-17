@@ -30,6 +30,7 @@ import {
   type Response,
 } from "@playwright/test";
 import { answer, listed, queried } from "./answers";
+import { noSidewaysScroll } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -64,15 +65,6 @@ async function make(
   const answer = await request.post(`./api/v1${path}`, { headers, data });
   expect(answer.status(), `post ${path}: ${await answer.text()}`).toBe(201);
   return (await answer.json()) as { hid: string };
-}
-
-/** The page does not scroll sideways. */
-async function noSidewaysScroll(page: Page) {
-  const [scroll, client] = await page.evaluate(() => [
-    document.documentElement.scrollWidth,
-    document.documentElement.clientWidth,
-  ]);
-  expect(scroll, "the page is no wider than the window").toBeLessThanOrEqual(client);
 }
 
 /**

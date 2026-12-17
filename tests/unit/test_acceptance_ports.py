@@ -37,13 +37,12 @@ def _two_free() -> tuple[int, int]:
     found: list[int] = []
     while len(found) < 2:
         port = ports.drawn()
-        with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
+        with socket.socket() as tcp:
             try:
                 tcp.bind(("127.0.0.1", port))
-                udp.bind(("127.0.0.1", port))
             except OSError:
                 continue
-        if port not in found:
+        if not ports.claimed(port) and port not in found:
             found.append(port)
     return found[0], found[1]
 
@@ -103,11 +102,9 @@ def test_a_script_holds_a_claim_in_a_process_of_its_own_until_its_input_ends() -
         port = int(claim.stdout.readline())
         # Below the ports that the system gives out by itself.
         assert 20000 <= port < 32768
-        with socket.socket(type=socket.SOCK_DGRAM) as other, pytest.raises(OSError, match="in use"):
-            other.bind(("127.0.0.1", port))
+        assert ports.claimed(port)
         with socket.socket() as server:
             server.bind(("127.0.0.1", port))
         claim.stdin.close()
         assert claim.wait(timeout=10) == 0
-    with socket.socket(type=socket.SOCK_DGRAM) as other:
-        other.bind(("127.0.0.1", port))
+    assert not ports.claimed(port)

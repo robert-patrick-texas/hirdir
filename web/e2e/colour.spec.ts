@@ -17,7 +17,7 @@
 // alone; the next free colour depends on every operator, and is not named.
 
 import { expect, type Locator, type Page } from "@playwright/test";
-import { region } from "./structure";
+import { noSidewaysScroll, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -254,16 +254,11 @@ test("with the colours held back the box takes a colour, and the picker fits 360
     const widest = Math.max(
       ...[...fieldset.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right),
     );
-    return {
-      widest,
-      right,
-      scrolls: document.documentElement.scrollWidth > window.innerWidth,
-      own: fieldset.scrollWidth > fieldset.clientWidth,
-    };
+    return { widest, right, own: fieldset.scrollWidth > fieldset.clientWidth };
   });
   expect(fits.widest).toBeLessThanOrEqual(fits.right);
   expect(fits.own).toBe(false);
-  expect(fits.scrolls).toBe(false);
+  await noSidewaysScroll(page);
   // The dark theme's text, on the dark ground.
   expect(await next.locator("legend").evaluate((legend) => getComputedStyle(legend).color)).toBe(
     "rgb(228, 232, 236)",

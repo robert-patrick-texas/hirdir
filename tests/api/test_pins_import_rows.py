@@ -2,7 +2,7 @@
 
 Pins today's answer for 0.9.25 (P-370), so that the lane that splits `imports._one`
 into a part that finds the record and a part that reads the rules of the mode sees at
-once if an answer moves. One table, `pins/import_rows.json`, holds every case: the kind
+once if an answer moves. One table, `tests/pins/import_rows.json`, holds every case: the kind
 of file; a plain file or one read from a system; the mode; what the row gives that
 finds a record; and the record, active, retired, deleted or none. Each case says the
 row's outcome at the preview, why it is rejected (the field, then the words; an empty
@@ -35,7 +35,7 @@ from tests.api.inventory import Maker
 from tests.api.test_files import Files
 
 CASES: list[dict[str, Any]] = json.loads(
-    (Path(__file__).parent / "pins" / "import_rows.json").read_text(encoding="utf-8")
+    (Path(__file__).resolve().parents[1] / "pins" / "import_rows.json").read_text(encoding="utf-8")
 )
 SYSTEM = "Example Monitor"
 STATES = ("active", "retired", "deleted", "none")

@@ -15,6 +15,7 @@
 //   does not scroll sideways in a window 1280 pixels wide.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { noSidewaysScroll } from "./structure";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -58,15 +59,6 @@ function walkOf(page: Page, field: string): Locator {
 /** The boxes of a walk, in its order. */
 function boxes(walk: Locator): Locator {
   return walk.getByTestId("walk-step");
-}
-
-/** The page does not scroll sideways. */
-async function noSidewaysScroll(page: Page) {
-  const [scroll, client] = await page.evaluate(() => [
-    document.documentElement.scrollWidth,
-    document.documentElement.clientWidth,
-  ]);
-  expect(scroll, "the page is no wider than the window").toBeLessThanOrEqual(client);
 }
 
 const ids: Record<string, string> = {};
