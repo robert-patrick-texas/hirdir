@@ -5448,7 +5448,9 @@ and goes with the next save, also where the save is refused. Save, or Enter, pre
 again meanwhile saves what the form holds then, once the first save is answered, and
 sends nothing where the first was refused. A save that takes longer than a moment says
 Saving… beside the buttons. A refusal is shown at the top of the form and under its field;
-it takes the keyboard only from somebody who has not gone on. Reload, after a save that
+it takes the keyboard only from somebody who has not gone on. 0.9.26: a refusal whose field
+has no input in the form, and whose message is in the very words of the refusal, is said
+once, and not again beneath it with the field's name (P-380). Reload, after a save that
 was stale, drops what was typed and reads the record again. A form that closes once it
 has saved, as one beneath a row does, has its fields disabled meanwhile.
 
