@@ -28,7 +28,11 @@ export function OperatorMark({ mark, withPerson = false, testId }: OperatorMarkP
       data-operator={mark.hid}
       data-open={mark.open ? "true" : "false"}
     >
-      <Link to={operatorPath(mark.hid)} title={markTitle(mark) || undefined}>
+      <Link
+        to={operatorPath(mark.hid)}
+        title={markTitle(mark) || undefined}
+        className="operator-label"
+      >
         <span
           className="swatch operator-dot"
           aria-hidden="true"

@@ -504,6 +504,7 @@ function MadeWithUser({ created }: { created: Created }) {
             <Link
               to={operatorTo}
               state={createdState({ kind: "Operator", name: mark.label, to: operatorTo })}
+              className="operator-label"
             >
               <span
                 className="swatch operator-dot"
