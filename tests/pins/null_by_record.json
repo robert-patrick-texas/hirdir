@@ -1,0 +1,1840 @@
+{
+  "/api/v1/capacity-lines/{hid}": {
+    "a staff line that adds, which counts people": {
+      "applies_to": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 applies_to: only a line that multiplies applies to staff lines"
+      },
+      "category": {
+        "read": "a value",
+        "null": "422 category: a value of the capacity_category list other than other_work",
+        "value": "kept"
+      },
+      "effect": {
+        "read": "a value",
+        "null": "422 effect: must not be blank",
+        "value": "kept"
+      },
+      "factor": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 factor: only a line that multiplies has one: its effect is multiply"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "share": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 share: only a line that multiplies has one: its effect is multiply"
+      },
+      "units_each": {
+        "read": "a value",
+        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "value": "kept"
+      }
+    },
+    "a tool line that adds": {
+      "applies_to": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 applies_to: only a line that multiplies applies to staff lines"
+      },
+      "category": {
+        "read": "a value",
+        "null": "422 category: a value of the capacity_category list other than other_work",
+        "value": "kept"
+      },
+      "effect": {
+        "read": "a value",
+        "null": "422 effect: must not be blank",
+        "value": "kept"
+      },
+      "factor": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 factor: only a line that multiplies has one: its effect is multiply"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "share": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 share: only a line that multiplies has one: its effect is multiply"
+      },
+      "units_each": {
+        "read": "a value",
+        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "value": "kept"
+      }
+    },
+    "a line that multiplies": {
+      "applies_to": {
+        "read": "a value",
+        "null": "422 applies_to: at least one supply line of the category staff that adds",
+        "value": "kept"
+      },
+      "category": {
+        "read": "a value",
+        "null": "422 category: a value of the capacity_category list other than other_work",
+        "value": "kept"
+      },
+      "effect": {
+        "read": "a value",
+        "null": "422 effect: must not be blank",
+        "value": "kept"
+      },
+      "factor": {
+        "read": "a value",
+        "null": "422 factor: how much more one person does with it, at least 1",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 quantity: blank: a line that multiplies works on the units of other lines"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "share": {
+        "read": "a value",
+        "null": "422 share: must not be blank",
+        "value": "kept"
+      },
+      "units_each": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 units_each: blank: a line that multiplies works on the units of other lines"
+      }
+    },
+    "a demand line": {
+      "applies_to": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 applies_to: only a line that multiplies applies to staff lines"
+      },
+      "category": {
+        "read": "a value",
+        "null": "kept",
+        "value": "kept"
+      },
+      "effect": {
+        "read": "a value",
+        "null": "422 effect: must not be blank",
+        "value": "kept"
+      },
+      "factor": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 factor: only a line that multiplies has one: its effect is multiply"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "share": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 share: only a line that multiplies has one: its effect is multiply"
+      },
+      "units_each": {
+        "read": "a value",
+        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "value": "kept"
+      }
+    },
+    "a draft line": {
+      "applies_to": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 applies_to: only a line that multiplies applies to staff lines"
+      },
+      "category": {
+        "read": "a value",
+        "null": "422 category: a value of the capacity_category list other than other_work",
+        "value": "kept"
+      },
+      "effect": {
+        "read": "a value",
+        "null": "422 effect: must not be blank",
+        "value": "kept"
+      },
+      "factor": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 factor: only a line that multiplies has one: its effect is multiply"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "share": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 share: only a line that multiplies has one: its effect is multiply"
+      },
+      "units_each": {
+        "read": "a value",
+        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "value": "kept"
+      }
+    },
+    "a retired line": {
+      "applies_to": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 applies_to: only a line that multiplies applies to staff lines"
+      },
+      "category": {
+        "read": "a value",
+        "null": "422 category: a value of the capacity_category list other than other_work",
+        "value": "kept"
+      },
+      "effect": {
+        "read": "a value",
+        "null": "422 effect: must not be blank",
+        "value": "kept"
+      },
+      "factor": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 factor: only a line that multiplies has one: its effect is multiply"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "422 record_status: Input should be 'draft' or 'active'"
+      },
+      "share": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 share: only a line that multiplies has one: its effect is multiply"
+      },
+      "units_each": {
+        "read": "a value",
+        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/capacity-records/{hid}": {
+    "a week kept with no note": {
+      "note": {
+        "read": "blank",
+        "null": "422 note: must not be blank",
+        "value": "set"
+      }
+    }
+  },
+  "/api/v1/circuits/{hid}": {
+    "a location at each side": {
+      "a_location_hid": {
+        "read": "a value",
+        "null": "422 a_note: a side with no location has a note of where it ends",
+        "value": "kept"
+      },
+      "carrier_hid": {
+        "read": "a value",
+        "null": "422 carrier_circuit_id: the ID a carrier gives needs carrier_hid",
+        "value": "kept"
+      },
+      "cost_side": {
+        "read": "a value",
+        "null": "422 cost_side: one of a, z",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "port_mbps": {
+        "read": "a value",
+        "null": "cleared",
+        "value": "kept"
+      },
+      "production": {
+        "read": "a value",
+        "null": "422 production: true or false",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "z_group_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 z_location_hid: a Z side names a location or a network, not both; z_group_hid: a Z side names a location or a network, not both"
+      },
+      "z_location_hid": {
+        "read": "a value",
+        "null": "422 z_note: a side with no location and no network has a note of where it ends",
+        "value": "kept"
+      },
+      "z_note": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      }
+    },
+    "a network at its Z side": {
+      "a_location_hid": {
+        "read": "a value",
+        "null": "422 a_location_hid: at least one side of a circuit is a location; z_location_hid: at least one side of a circuit is a location",
+        "value": "kept"
+      },
+      "carrier_hid": {
+        "read": "a value",
+        "null": "422 carrier_circuit_id: the ID a carrier gives needs carrier_hid",
+        "value": "kept"
+      },
+      "cost_side": {
+        "read": "a value",
+        "null": "422 cost_side: one of a, z",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "port_mbps": {
+        "read": "a value",
+        "null": "cleared",
+        "value": "kept"
+      },
+      "production": {
+        "read": "a value",
+        "null": "422 production: true or false",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "z_group_hid": {
+        "read": "a value",
+        "null": "422 z_note: a side with no location and no network has a note of where it ends",
+        "value": "kept"
+      },
+      "z_location_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 z_location_hid: a Z side names a location or a network, not both; z_group_hid: a Z side names a location or a network, not both"
+      },
+      "z_note": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      }
+    },
+    "a note alone at its Z side, with a rate": {
+      "a_location_hid": {
+        "read": "a value",
+        "null": "422 a_location_hid: at least one side of a circuit is a location; z_location_hid: at least one side of a circuit is a location",
+        "value": "kept"
+      },
+      "carrier_hid": {
+        "read": "a value",
+        "null": "422 carrier_circuit_id: the ID a carrier gives needs carrier_hid",
+        "value": "kept"
+      },
+      "cost_side": {
+        "read": "a value",
+        "null": "422 cost_side: one of a, z",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "port_mbps": {
+        "read": "a value",
+        "null": "422 down_mbps: a rate needs port_mbps",
+        "value": "kept"
+      },
+      "production": {
+        "read": "a value",
+        "null": "422 production: true or false",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "z_group_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "z_location_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "z_note": {
+        "read": "a value",
+        "null": "422 z_note: a side with no location and no network has a note of where it ends",
+        "value": "kept"
+      }
+    },
+    "a note beside its A side's location, and a carrier with no ID": {
+      "a_location_hid": {
+        "read": "a value",
+        "null": "cleared",
+        "value": "kept"
+      },
+      "carrier_hid": {
+        "read": "a value",
+        "null": "cleared",
+        "value": "kept"
+      },
+      "cost_side": {
+        "read": "a value",
+        "null": "422 cost_side: one of a, z",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "port_mbps": {
+        "read": "a value",
+        "null": "cleared",
+        "value": "kept"
+      },
+      "production": {
+        "read": "a value",
+        "null": "422 production: true or false",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "z_group_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 z_location_hid: a Z side names a location or a network, not both; z_group_hid: a Z side names a location or a network, not both"
+      },
+      "z_location_hid": {
+        "read": "a value",
+        "null": "422 z_note: a side with no location and no network has a note of where it ends",
+        "value": "kept"
+      },
+      "z_note": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      }
+    },
+    "no carrier and no port": {
+      "a_location_hid": {
+        "read": "a value",
+        "null": "422 a_location_hid: at least one side of a circuit is a location; z_location_hid: at least one side of a circuit is a location",
+        "value": "kept"
+      },
+      "carrier_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "cost_side": {
+        "read": "a value",
+        "null": "422 cost_side: one of a, z",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "port_mbps": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "production": {
+        "read": "a value",
+        "null": "422 production: true or false",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "z_group_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "z_location_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "z_note": {
+        "read": "a value",
+        "null": "422 z_note: a side with no location and no network has a note of where it ends",
+        "value": "kept"
+      }
+    },
+    "a retired circuit": {
+      "a_location_hid": {
+        "read": "a value",
+        "null": "422 a_location_hid: at least one side of a circuit is a location; z_location_hid: at least one side of a circuit is a location",
+        "value": "kept"
+      },
+      "carrier_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "cost_side": {
+        "read": "a value",
+        "null": "422 cost_side: one of a, z",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "port_mbps": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "production": {
+        "read": "a value",
+        "null": "422 production: true or false",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "422 record_status: Input should be 'draft' or 'active'"
+      },
+      "z_group_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "z_location_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "z_note": {
+        "read": "a value",
+        "null": "422 z_note: a side with no location and no network has a note of where it ends",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/circuits/{hid}/contacts/{link_hid}": {
+    "a contact at a side": {
+      "contact_hid": {
+        "read": "a value",
+        "null": "422 contact_hid: must not be blank",
+        "value": "kept"
+      },
+      "priority": {
+        "read": "a value",
+        "null": "422 priority: a whole number from 1, the first listed, to 1000",
+        "value": "kept"
+      },
+      "role": {
+        "read": "a value",
+        "null": "422 role: must not be blank",
+        "value": "kept"
+      },
+      "side": {
+        "read": "a value",
+        "null": "422 role: one of account_manager, support_contact",
+        "value": "kept"
+      }
+    },
+    "the carrier's contact": {
+      "contact_hid": {
+        "read": "a value",
+        "null": "422 contact_hid: must not be blank",
+        "value": "kept"
+      },
+      "priority": {
+        "read": "a value",
+        "null": "422 priority: a whole number from 1, the first listed, to 1000",
+        "value": "kept"
+      },
+      "role": {
+        "read": "a value",
+        "null": "422 role: must not be blank",
+        "value": "kept"
+      },
+      "side": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 role: one of shipping, technical, federal, operational, escalation"
+      }
+    }
+  },
+  "/api/v1/contact-assignments/{hid}": {
+    "an assignment of a contact": {
+      "contact_hid": {
+        "read": "a value",
+        "null": "422 contact_hid: name the contact, or set stop_inheritance for none here",
+        "value": "kept"
+      },
+      "priority": {
+        "read": "a value",
+        "null": "422 priority: a whole number from 1, the primary, to 1000",
+        "value": "kept"
+      },
+      "role": {
+        "read": "a value",
+        "null": "422 role: must not be blank",
+        "value": "kept"
+      },
+      "stop_inheritance": {
+        "read": "a value",
+        "null": "422 stop_inheritance: true or false",
+        "value": "kept"
+      }
+    },
+    "an assignment that stops inheritance": {
+      "contact_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 stop_inheritance: it says: none here, and do not look further up"
+      },
+      "priority": {
+        "read": "a value",
+        "null": "422 priority: a whole number from 1, the primary, to 1000",
+        "value": "kept"
+      },
+      "role": {
+        "read": "a value",
+        "null": "422 role: must not be blank",
+        "value": "kept"
+      },
+      "stop_inheritance": {
+        "read": "a value",
+        "null": "422 stop_inheritance: true or false",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/contracts/{hid}": {
+    "a contract in an agreement": {
+      "ends_with_term": {
+        "read": "a value",
+        "null": "422 ends_with_term: true or false",
+        "value": "kept"
+      },
+      "number": {
+        "read": "a value",
+        "null": "422 number: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "status": {
+        "read": "a value",
+        "null": "422 status: must not be blank",
+        "value": "kept"
+      },
+      "vendor_hid": {
+        "read": "a value",
+        "null": "kept",
+        "value": "kept"
+      }
+    },
+    "a contract alone": {
+      "ends_with_term": {
+        "read": "a value",
+        "null": "422 ends_with_term: true or false",
+        "value": "kept"
+      },
+      "number": {
+        "read": "a value",
+        "null": "422 number: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "status": {
+        "read": "a value",
+        "null": "422 status: must not be blank",
+        "value": "kept"
+      },
+      "vendor_hid": {
+        "read": "a value",
+        "null": "422 vendor_hid: must not be blank",
+        "value": "kept"
+      }
+    },
+    "a retired contract": {
+      "ends_with_term": {
+        "read": "a value",
+        "null": "422 ends_with_term: true or false",
+        "value": "kept"
+      },
+      "number": {
+        "read": "a value",
+        "null": "422 number: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "422 record_status: Input should be 'draft' or 'active'"
+      },
+      "status": {
+        "read": "a value",
+        "null": "422 status: must not be blank",
+        "value": "kept"
+      },
+      "vendor_hid": {
+        "read": "a value",
+        "null": "422 vendor_hid: must not be blank",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/device-groups/{hid}": {
+    "a stack whose status and master were seen": {
+      "managed_as": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 managed_as: a stack is always one managed node; leave this blank"
+      },
+      "master_observed_at": {
+        "read": "a value",
+        "null": "422 master_observed_at: clear observed_master_hid, and the moment goes with it",
+        "value": "kept"
+      },
+      "members_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 members_observed_at: give observed_members with it"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "observed_at": {
+        "read": "a value",
+        "null": "422 observed_at: clear observed_status, and the moment goes with it",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "type": {
+        "read": "a value",
+        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "value": "kept"
+      }
+    },
+    "a stack whose members were seen": {
+      "managed_as": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 managed_as: a stack is always one managed node; leave this blank"
+      },
+      "master_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 master_observed_at: give observed_master_hid with it"
+      },
+      "members_observed_at": {
+        "read": "a value",
+        "null": "422 members_observed_at: clear observed_members, and the moment goes with it",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "type": {
+        "read": "a value",
+        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "value": "kept"
+      }
+    },
+    "a cluster": {
+      "managed_as": {
+        "read": "a value",
+        "null": "422 managed_as: must not be blank",
+        "value": "kept"
+      },
+      "master_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 master_observed_at: give observed_master_hid with it"
+      },
+      "members_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 members_observed_at: give observed_members with it"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "type": {
+        "read": "a value",
+        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "value": "kept"
+      }
+    },
+    "a controller domain": {
+      "managed_as": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 managed_as: a stack is always one managed node; leave this blank"
+      },
+      "master_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 master_observed_at: give observed_master_hid with it"
+      },
+      "members_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 members_observed_at: give observed_members with it"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "type": {
+        "read": "a value",
+        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "value": "kept"
+      }
+    },
+    "a retired cluster": {
+      "managed_as": {
+        "read": "a value",
+        "null": "422 managed_as: must not be blank",
+        "value": "kept"
+      },
+      "master_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 master_observed_at: give observed_master_hid with it"
+      },
+      "members_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 members_observed_at: give observed_members with it"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank",
+        "value": "kept"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "422 record_status: Input should be 'draft' or 'active'"
+      },
+      "type": {
+        "read": "a value",
+        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/device-groups/{hid}/members/{member_hid}": {
+    "a current member": {
+      "joined_on": {
+        "read": "a value",
+        "null": "422 joined_on: a date, as YYYY-MM-DD",
+        "value": "kept"
+      },
+      "role": {
+        "read": "a value",
+        "null": "422 role: must not be blank",
+        "value": "kept"
+      },
+      "left_on": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set, and not given back: 422 left_on: only its dates are corrected; an item that is back is added again"
+      }
+    },
+    "a member that left": {
+      "joined_on": {
+        "read": "a value",
+        "null": "422 joined_on: a date, as YYYY-MM-DD",
+        "value": "kept"
+      },
+      "role": {
+        "read": "a value",
+        "null": "422 role: must not be blank",
+        "value": "kept"
+      },
+      "left_on": {
+        "read": "a value",
+        "null": "422 left_on: only its dates are corrected; an item that is back is added again",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/external-systems/{hid}": {
+    "a general system": {
+      "identifies": {
+        "read": "a value",
+        "null": "422 identifies: must not be blank",
+        "value": "kept"
+      },
+      "integration": {
+        "read": "a value",
+        "null": "422 integration: one of general, linked, registered",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "shows_on": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      }
+    },
+    "a linked system": {
+      "identifies": {
+        "read": "a value",
+        "null": "422 identifies: must not be blank",
+        "value": "kept"
+      },
+      "integration": {
+        "read": "a value",
+        "null": "422 integration: one of general, linked, registered",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "shows_on": {
+        "read": "a value",
+        "null": "cleared",
+        "value": "kept"
+      }
+    },
+    "a registered system": {
+      "identifies": {
+        "read": "a value",
+        "null": "422 identifies: must not be blank",
+        "value": "kept"
+      },
+      "integration": {
+        "read": "a value",
+        "null": "422 integration: one of general, linked, registered",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "shows_on": {
+        "read": "a value",
+        "null": "kept",
+        "value": "kept"
+      }
+    },
+    "a retired system": {
+      "identifies": {
+        "read": "a value",
+        "null": "422 identifies: must not be blank",
+        "value": "kept"
+      },
+      "integration": {
+        "read": "a value",
+        "null": "422 integration: one of general, linked, registered",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: not blank, and with no semicolon",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "422 record_status: Input should be 'draft' or 'active'"
+      },
+      "shows_on": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      }
+    }
+  },
+  "/api/v1/items/{hid}": {
+    "an item in Prod with nothing seen": {
+      "expected_online": {
+        "read": "a value",
+        "null": "422 expected_online: true or false",
+        "value": "kept"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "a value",
+        "null": "422 disposition: an item in Prod is one of Production, Spare",
+        "value": "kept"
+      }
+    },
+    "an item whose status and hardware were seen": {
+      "expected_online": {
+        "read": "a value",
+        "null": "422 expected_online: true or false",
+        "value": "kept"
+      },
+      "hardware_observed_at": {
+        "read": "a value",
+        "null": "422 hardware_observed_at: clear observed_vendor, observed_pid or observed_serial_number, and the moment goes with it",
+        "value": "kept"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "a value",
+        "null": "422 observed_at: clear observed_status, and the moment goes with it",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "a value",
+        "null": "422 disposition: an item in Prod is one of Production, Spare",
+        "value": "kept"
+      }
+    },
+    "an item in Test, whose rule allows one disposition": {
+      "expected_online": {
+        "read": "a value",
+        "null": "422 expected_online: true or false",
+        "value": "kept"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "a value",
+        "null": "422 disposition: an item in Test is one of Staging",
+        "value": "kept"
+      }
+    },
+    "an item in a state with no disposition": {
+      "expected_online": {
+        "read": "a value",
+        "null": "422 expected_online: true or false",
+        "value": "kept"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 disposition: an item in Delivered carries no disposition"
+      }
+    },
+    "a minor item in a state that keeps its disposition, with none": {
+      "expected_online": {
+        "read": "a value",
+        "null": "422 expected_online: true or false",
+        "value": "kept"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set, and not given back: 422 disposition: an item in Pending-Removal is one of Excess, Spare"
+      }
+    },
+    "an item with no lifecycle state": {
+      "expected_online": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 expected_online: give the item a lifecycle state first"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "a value",
+        "null": "422 observed_at: clear observed_status, and the moment goes with it",
+        "value": "kept"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 disposition: give the item a lifecycle state first"
+      }
+    },
+    "a draft item": {
+      "expected_online": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 expected_online: give the item a lifecycle state first"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 disposition: give the item a lifecycle state first"
+      }
+    },
+    "a retired item": {
+      "expected_online": {
+        "read": "a value",
+        "null": "422 expected_online: true or false",
+        "value": "kept"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "422 record_status: Input should be 'draft' or 'active'"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 disposition: an item in Purchased carries no disposition"
+      }
+    },
+    "a virtual machine that runs on an item": {
+      "expected_online": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 expected_online: give the item a lifecycle state first"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 host_observed_at: give observed_host_hid with it"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 disposition: give the item a lifecycle state first"
+      }
+    },
+    "a virtual machine seen on an item": {
+      "expected_online": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 expected_online: give the item a lifecycle state first"
+      },
+      "hardware_observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 hardware_observed_at: give observed_vendor, observed_pid or observed_serial_number with it"
+      },
+      "host_observed_at": {
+        "read": "a value",
+        "null": "422 host_observed_at: clear observed_host_hid, which clears its moment",
+        "value": "kept"
+      },
+      "observed_at": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 observed_at: give observed_status with it"
+      },
+      "quantity": {
+        "read": "a value",
+        "null": "422 quantity: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "disposition": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 disposition: give the item a lifecycle state first"
+      }
+    }
+  },
+  "/api/v1/locations/{hid}": {
+    "a location at a point of the map": {
+      "latitude": {
+        "read": "a value",
+        "null": "422 latitude: give both, or neither",
+        "value": "kept"
+      },
+      "longitude": {
+        "read": "a value",
+        "null": "422 longitude: give both, or neither",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "ship_same_as_address": {
+        "read": "a value",
+        "null": "422 ship_same_as_address: true or false",
+        "value": "kept"
+      }
+    },
+    "a location with no point": {
+      "latitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "longitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "ship_same_as_address": {
+        "read": "a value",
+        "null": "422 ship_same_as_address: true or false",
+        "value": "kept"
+      }
+    },
+    "a draft location": {
+      "latitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "longitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "ship_same_as_address": {
+        "read": "a value",
+        "null": "422 ship_same_as_address: true or false",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/owners/{hid}": {
+    "an owner that is an exception": {
+      "exception_reason": {
+        "read": "a value",
+        "null": "422 exception_reason: say why this owner is an exception",
+        "value": "kept"
+      },
+      "is_external": {
+        "read": "a value",
+        "null": "422 is_external: true or false",
+        "value": "kept"
+      },
+      "label": {
+        "read": "a value",
+        "null": "422 label: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      }
+    },
+    "an owner that is not": {
+      "exception_reason": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "is_external": {
+        "read": "a value",
+        "null": "422 is_external: true or false",
+        "value": "kept"
+      },
+      "label": {
+        "read": "a value",
+        "null": "422 label: must not be blank",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/reference-files/{hid}": {
+    "a link": {
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: one of photograph, map, sketch, floor_plan, diagram, administration_guide, installation_guide, data_sheet, release_notes, letter_of_authorization, test_results, other",
+        "value": "kept"
+      },
+      "title": {
+        "read": "a value",
+        "null": "422 title: a title of 1 to 200 characters, with neither < nor >",
+        "value": "kept"
+      },
+      "url": {
+        "read": "a value",
+        "null": "422 url: an address that begins with https://",
+        "value": "kept"
+      }
+    },
+    "a file": {
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: one of photograph, map, sketch, floor_plan, diagram, administration_guide, installation_guide, data_sheet, release_notes, letter_of_authorization, test_results, other",
+        "value": "kept"
+      },
+      "title": {
+        "read": "a value",
+        "null": "422 title: a title of 1 to 200 characters, with neither < nor >",
+        "value": "kept"
+      },
+      "url": {
+        "read": "blank",
+        "null": "422 url: a file is changed by a new edition of it",
+        "value": "422 url: a file is changed by a new edition of it"
+      }
+    }
+  },
+  "/api/v1/sites/{hid}": {
+    "a site at a point of the map": {
+      "latitude": {
+        "read": "a value",
+        "null": "422 latitude: give both, or neither",
+        "value": "kept"
+      },
+      "longitude": {
+        "read": "a value",
+        "null": "422 longitude: give both, or neither",
+        "value": "kept"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "region_hid": {
+        "read": "a value",
+        "null": "422 region_hid: must not be blank",
+        "value": "kept"
+      },
+      "ship_same_as_address": {
+        "read": "a value",
+        "null": "422 ship_same_as_address: true or false",
+        "value": "kept"
+      }
+    },
+    "a site with no point": {
+      "latitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "longitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "region_hid": {
+        "read": "a value",
+        "null": "422 region_hid: must not be blank",
+        "value": "kept"
+      },
+      "ship_same_as_address": {
+        "read": "a value",
+        "null": "422 ship_same_as_address: true or false",
+        "value": "kept"
+      }
+    },
+    "a draft site": {
+      "latitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "longitude": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "set"
+      },
+      "name": {
+        "read": "a value",
+        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "value": "kept"
+      },
+      "record_status": {
+        "read": "a value",
+        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "value": "kept"
+      },
+      "region_hid": {
+        "read": "a value",
+        "null": "422 region_hid: must not be blank",
+        "value": "kept"
+      },
+      "ship_same_as_address": {
+        "read": "a value",
+        "null": "422 ship_same_as_address: true or false",
+        "value": "kept"
+      }
+    }
+  },
+  "/api/v1/users/{hid}": {
+    "a person": {
+      "answerable_hid": {
+        "read": "blank",
+        "null": "blank, as it was",
+        "value": "422 answerable_hid: an agent alone is answerable to a person"
+      },
+      "disabled": {
+        "read": "a value",
+        "null": "422 disabled: true or false",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "username": {
+        "read": "a value",
+        "null": "422 username: must not be blank",
+        "value": "kept"
+      }
+    },
+    "an agent": {
+      "answerable_hid": {
+        "read": "a value",
+        "null": "422 answerable_hid: an agent is answerable to a person",
+        "value": "kept"
+      },
+      "disabled": {
+        "read": "a value",
+        "null": "422 disabled: true or false",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "username": {
+        "read": "a value",
+        "null": "422 username: must not be blank",
+        "value": "kept"
+      }
+    },
+    "a retired agent": {
+      "answerable_hid": {
+        "read": "a value",
+        "null": "409 answerable_hid: this account is retired",
+        "value": "kept"
+      },
+      "disabled": {
+        "read": "a value",
+        "null": "422 disabled: true or false",
+        "value": "kept"
+      },
+      "kind": {
+        "read": "a value",
+        "null": "422 kind: must not be blank",
+        "value": "kept"
+      },
+      "username": {
+        "read": "a value",
+        "null": "422 username: must not be blank",
+        "value": "kept"
+      }
+    }
+  }
+}
