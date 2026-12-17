@@ -3147,14 +3147,10 @@ def default_view(
     if not listing.has_status:
         return []
     model = listing.model
-    left_out: list[ColumnElement[bool]] = []
-    if not include_drafts:
-        left_out.append(model.record_status != "draft")
-    if not include_archived:
-        left_out.append(model.record_status != "retired")
-        if model is Item:
-            # The state in force: a module of an archived chassis is archived with it.
-            left_out.append(or_(STATE_IN_FORCE.is_(None), STATE_IN_FORCE != lifecycle.ARCHIVED))
+    left_out = [model.record_status.in_(records.view_statuses(include_drafts, include_archived))]
+    if not include_archived and model is Item:
+        # The state in force: a module of an archived chassis is archived with it.
+        left_out.append(or_(STATE_IN_FORCE.is_(None), STATE_IN_FORCE != lifecycle.ARCHIVED))
     return left_out
 
 
