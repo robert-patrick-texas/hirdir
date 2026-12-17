@@ -564,6 +564,12 @@ fieldset:has(> .scroll) {
   max-width: max-content;
 }
 
+/* 0.9.26: its words keep to a width that reads well, and so do not set how wide it is: the
+   renewal's hint made it as wide as the form, about 170 characters a line at 1280 pixels. */
+:where(fieldset:has(> .scroll)) > p {
+  max-width: 60ch;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
