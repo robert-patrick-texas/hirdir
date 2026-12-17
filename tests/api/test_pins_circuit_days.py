@@ -1,8 +1,9 @@
 """Whether a circuit is costed, in service and carries its weight on a day (P-373 (2),
-P-374 (5), P-378): every copy of the rule answers the one table of cases in
-`tests/pins/circuit-days.json`, which the web UI's `circuitDays.test.ts` reads too.
+P-374 (5), P-378): every place that reads the rule answers the one table of cases in
+`tests/pins/circuit-days.json`. The web UI keeps no copy: it reads what the server says a
+circuit would be at its other side (`at_other_side`, P-374 (5)).
 
-The copies: the Python rule (`domain/circuits.py`), the SQL of the same rule
+The places: the Python rule (`domain/circuits.py`), the SQL of the same rule
 (`costed_column`, `in_service_column`, `carries_weight_column`), the circuit list's
 records and its filters, a circuit group's record and the group list's filters, an export
 of the circuits and of the groups, the report of what circuits cost in a year and the
