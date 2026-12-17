@@ -468,26 +468,28 @@ expect() {
 
 contains() { case $1 in *"$2"*) return 0 ;; *) return 1 ;; esac; }
 
-# Run a command in the container, as root.
-inside() { docker exec --env DEBIAN_FRONTEND=noninteractive "$container" "$@"; }
-
-# fed_inside COMMAND...: the same, with the input of this script given to the command:
-# a script for bash -s, or an access code, which a command line would show to others.
-fed_inside() { docker exec --interactive --env DEBIAN_FRONTEND=noninteractive "$container" "$@"; }
-
-# with_token [--interactive] COMMAND...: run a command in the container, as inside does,
-# with HIRDIR_TOKEN set to the token in $token. With --interactive, the command gets the
-# input of this script, as with fed_inside. docker exec reads the token from a file that
-# only this user can read. On its command line, every user of the host would see it in ps.
-with_token() {
-    local input=()
-    if [ "$1" = --interactive ]; then
-        input=(--interactive)
+# inside [--fed] [--token] [--clean] COMMAND...: run a command in the container, as root.
+#   --fed    the command gets the input of this script: a script for bash -s, or an access
+#            code, which a command line would show to every user of the host
+#   --token  HIRDIR_TOKEN is set to the token in $token. docker exec reads it from a file
+#            that only this user can read. On its command line, every user of the host
+#            would see it in ps
+#   --clean  in the second container, which has never had hirdir: see reference_files
+inside() {
+    local into=$container options=(--env DEBIAN_FRONTEND=noninteractive)
+    while :; do
+        case $1 in
+            --fed) options+=(--interactive) ;;
+            --token)
+                (umask 077 && printf 'HIRDIR_TOKEN=%s\n' "$token" >"$work/token.env")
+                options+=(--env-file "$work/token.env")
+                ;;
+            --clean) into=$clean_container ;;
+            *) break ;;
+        esac
         shift
-    fi
-    (umask 077 && printf 'HIRDIR_TOKEN=%s\n' "$token" >"$work/token.env")
-    docker exec "${input[@]}" --env DEBIAN_FRONTEND=noninteractive --env-file "$work/token.env" \
-        "$container" "$@"
+    done
+    docker exec "${options[@]}" "$into" "$@"
 }
 
 # request METHOD PATH [curl options]: one request from the host through nginx. It sets
@@ -846,7 +848,7 @@ has_worker() { inside test -e /usr/lib/systemd/system/hirdir-worker.service; }
 # stale are worked out only once the change is as old as the setting says, so whoever
 # needs them worked out asks, with wait_ahead, and does not take it from this.
 worker_under_way() {
-    fed_inside bash -s >/dev/null 2>&1 <<'SH'
+    inside --fed bash -s >/dev/null 2>&1 <<'SH'
 id=$(systemctl show --property InvocationID --value hirdir-worker.service) &&
     [ -n "$id" ] &&
     journalctl --quiet --no-pager --output cat _SYSTEMD_INVOCATION_ID="$id" | grep -q 'is under way$'
@@ -902,7 +904,7 @@ print(listening)' "$1" 2>&1
 # unit that runs. Prints "nothing", or what is left. For a purge, and for going back to
 # a release that has no such unit.
 worker_left() {
-    fed_inside bash -s 2>&1 <<'SH'
+    inside --fed bash -s 2>&1 <<'SH'
 left=""
 pgrep -f "[h]irdir admin work" >/dev/null && left="$left a process"
 [ -e /usr/lib/systemd/system/hirdir-worker.service ] && left="$left the unit file"
@@ -1011,7 +1013,7 @@ wait_status() {
 # pass that installs no nginx. The body is given on the input, as it may hold an access
 # code.
 local_status() {
-    printf '%s' "${3-}" | fed_inside /opt/hirdir/python/bin/python3 -I -c '
+    printf '%s' "${3-}" | inside --fed /opt/hirdir/python/bin/python3 -I -c '
 import sys, urllib.error, urllib.request
 
 body = sys.stdin.buffer.read() or None
@@ -1034,7 +1036,7 @@ except OSError:
 # Python of the package, with the token in $token and the body on its input. Sets
 # $status and leaves the body in $work/body.
 local_api() {
-    printf '%s' "${3-}" | with_token --interactive /opt/hirdir/python/bin/python3 -I -c '
+    printf '%s' "${3-}" | inside --token --fed /opt/hirdir/python/bin/python3 -I -c '
 import os, sys, urllib.error, urllib.request
 
 headers = {"Content-Type": "application/json"}
@@ -1074,7 +1076,7 @@ wait_local_ready() {
 # $token, straight to the service on its loopback port inside the container. Prints the
 # status and the content type of the answer, which is hirdir's own and not nginx's.
 past_nginx() {
-    with_token /opt/hirdir/python/bin/python3 -I -c '
+    inside --token /opt/hirdir/python/bin/python3 -I -c '
 import os, sys, urllib.error, urllib.request
 
 head = b"label\n"
@@ -1293,8 +1295,8 @@ apt_get() { inside apt-get -o Dpkg::Use-Pty=0 --yes "$@" >"$work/apt.log" 2>&1; 
 # beside it, or of the settings file or the nginx snippet, which were conffiles up to
 # 0.2.1 and are written by the package itself since.
 conffiles() {
-    inside bash -c 'sha256sum /etc/nginx/conf.d/hirdir.conf;
-        ls /etc/hirdir /etc/nginx/conf.d /etc/nginx/snippets | grep -E "\.dpkg-|\.ucf-" || true' 2>&1
+    inside sha256sum /etc/nginx/conf.d/hirdir.conf 2>&1
+    inside ls /etc/hirdir /etc/nginx/conf.d /etc/nginx/snippets 2>&1 | grep -E '\.dpkg-|\.ucf-' || true
 }
 
 # The settings file of the installation.
@@ -1373,7 +1375,7 @@ start_container() {
     fi
     state=starting
     for _ in $(seq 60); do
-        state=$(docker exec "$container" systemctl is-system-running 2>/dev/null || true)
+        state=$(inside systemctl is-system-running 2>/dev/null || true)
         case $state in running | degraded) break ;; esac
         sleep 1
     done
@@ -1867,7 +1869,7 @@ failed_upgrade() {
     # The older package takes the nginx snippet for its conffile again. dpkg must not
     # ask about it: there is nobody to answer, and the installation would stop there.
     expect "pkg dpkg kept the nginx snippet that $version wrote, and left no second copy of it" \
-        "$(snippet_body | sha256sum) $(inside bash -c 'ls /etc/nginx/snippets | grep -c "\.dpkg-"' 2>&1)" \
+        "$(snippet_body | sha256sum) $(inside ls /etc/nginx/snippets 2>&1 | grep -c '\.dpkg-')" \
         "$(shipped_snippet "$deb" | grep -v '# prefix$' | sha256sum) 0"
     expect "pkg the schema is at revision $revision_before again" "$(revision_now)" "$revision_before"
     if wait_local_ready; then
@@ -4029,7 +4031,7 @@ upgrade() {
             "$unsaid" ""
     else
         expect "pkg $version has no setting that $previous_version had not, and the file is as the operator left it, with no copy made beside it" \
-            "$(settings_kept "$work/settings-before.toml") $(inside bash -c 'ls /etc/hirdir | grep -c "\.bak$"' 2>&1)" "kept same 0"
+            "$(settings_kept "$work/settings-before.toml") $(inside ls /etc/hirdir 2>&1 | grep -c '\.bak$')" "kept same 0"
         check "pkg and the upgrade says nothing of the settings file" \
             bash -c "! grep -q '/etc/hirdir/config.toml' '$work/install.log'"
     fi
@@ -4992,7 +4994,7 @@ files() {
         "$code $(grep -c 'stop it first' "$work/load-examples.out")" "1 1"
     check "pkg systemctl stop hirdir, to put the inventory back as it was" inside systemctl stop hirdir.service
     code=0
-    inside bash -c 'echo no | hirdir admin reset' >"$work/reset.out" 2>&1 || code=$?
+    echo no | inside --fed hirdir admin reset >"$work/reset.out" 2>&1 || code=$?
     expect "pkg with the service stopped it asks for the word reset, and without it changes nothing: every table that a reset clears holds rows, the replacements, groups, members, networks and addresses of 0.4.0, the regions, sites, locations, contacts, operators, assignments and members of owners of 0.5.0, the agreements, contracts, coverage, purchase requests, purchase lines, external systems, registrations and capacity lines of 0.6.0, and the targets of a capacity line, the records of the capacity balance, the contacts of the contracts and the renewal alerts that were seen of 0.7.0, and the circuits, their carriers, cost lines, devices and contacts, the contacts of vendors and the circuit groups with their members of 0.8.0, and the references and what they are on of 0.9.0 too, the IDs of records in other systems and the members seen of a stack of 0.9.20, and the long reports that the second process of 0.9.11 keeps, which are no record" \
         "$code $(grep -c 'nothing was changed' "$work/reset.out") $(inventory_left)" "1 1 $inventory_tables users"
     local people lists=""
@@ -5021,7 +5023,7 @@ files() {
     # reset left, from the copy inside the application, which a host whose dpkg leaves
     # out /usr/share/doc has too, and a reset takes them again (P-166).
     local example_files loaded_files name left_out="" differing
-    example_files=$(inside bash -c 'ls /usr/share/doc/hirdir/examples/*.csv | wc -l')
+    example_files=$(inside ls /usr/share/doc/hirdir/examples | grep -c '\.csv$' || true)
     loaded_files=$example_files
     # From 0.9.18 it leaves out the lists that a reset keeps (P-321).
     for name in "${held_lists[@]}"; do
@@ -5035,7 +5037,7 @@ files() {
     expect "pkg hirdir admin load-examples loads each of the $loaded_files files of the examples${left_out:+ but${left_out}, the lists that every inventory has and a reset keeps}, from inside the application, into the inventory that the reset emptied" \
         "$code $(grep -c '^loading the examples from /opt/hirdir/.*/hirdir/examples:$' "$work/load-examples.out") $(grep -cE '^ +[0-9,]+  [a-z-]+[.]csv$' "$work/load-examples.out") $(grep -cE "^ +[0-9,]+  (${held_lists[*]// /|})[.]csv$" "$work/load-examples.out") $(grep -c '^loaded [0-9,]* records of the examples$' "$work/load-examples.out")" \
         "0 1 $loaded_files 0 1"
-    differing=$(fed_inside bash -s <<'SH'
+    differing=$(inside --fed bash -s <<'SH'
 cd /usr/share/doc/hirdir/examples &&
     for f in *.csv; do cmp -s "$f" /opt/hirdir/venv/lib/python*/site-packages/hirdir/examples/"$f" || echo "$f"; done
 echo same
@@ -5417,7 +5419,7 @@ own_and_retired() {
         '0 1 1 1 0 True 0 [null, ["PKO3"]] 0 pkg-own  role: viewer  groups: - | 1'
     code=0
     printf '%s\n' "$own_new" "$own_cli" "$own_cli" |
-        with_token --interactive env XDG_CONFIG_HOME=/tmp/pkg-own HIRDIR_URL=http://127.0.0.1:8715 \
+        inside --token --fed env XDG_CONFIG_HOME=/tmp/pkg-own HIRDIR_URL=http://127.0.0.1:8715 \
             hirdir profile access-code >"$work/cli.code" 2>"$work/cli.err" || code=$?
     made="$code $(matches 'the access code of pkg-own is changed; every other session has ended, and this one goes on until ' "$work/cli.code") $(matches 'the token given by --token or HIRDIR_TOKEN has ended: use the one kept' "$work/cli.err")"
     api GET /auth/me
@@ -5520,7 +5522,7 @@ own_and_retired() {
     api GET /auth/me
     made="$made $(json '[d["role"], d["groups"]]')"
     code=0
-    printf '%s\n' "$back" | fed_inside env XDG_CONFIG_HOME=/tmp/pkg-leaver \
+    printf '%s\n' "$back" | inside --fed env XDG_CONFIG_HOME=/tmp/pkg-leaver \
         hirdir sign-in --url http://127.0.0.1:8715 --username pkg-leaver >"$work/cli.sign-in" 2>"$work/cli.err" || code=$?
     made="$made $code $(matches 'signed in as pkg-leaver \(viewer\) until ' "$work/cli.sign-in")"
     inside rm -rf /tmp/pkg-leaver
@@ -5680,7 +5682,7 @@ roles_and_codes() {
     sign_in pkg-stores "$stores_code"
     made="$status $(json '[d["title"], d["detail"], d["help"], "token" in d]')"
     code=0
-    printf '%s\n' "$stores_code" | fed_inside env XDG_CONFIG_HOME=/tmp/pkg-stores \
+    printf '%s\n' "$stores_code" | inside --fed env XDG_CONFIG_HOME=/tmp/pkg-stores \
         hirdir sign-in --url http://127.0.0.1:8715 --username pkg-stores >"$work/cli.sign-in" 2>"$work/cli.err" || code=$?
     made="$made | $code $(matches '^hirdir: this account holds no role, and so cannot sign in: an Admin gives it one$' "$work/cli.err") $(matches '^whom to ask: Example Service Desk, service.desk@example.net, \+1 555 0190, https://help.example.net/desk$' "$work/cli.err") $(matches 'signed in' "$work/cli.sign-in") $( (inside find /tmp/pkg-stores -type f 2>/dev/null || true) | wc -l)"
     inside rm -rf /tmp/pkg-stores
@@ -5818,7 +5820,7 @@ roles_and_codes() {
     sign_in pkg-coder "$typed"
     code=0
     printf '%s\n' "$typed" |
-        with_token --interactive env XDG_CONFIG_HOME=/tmp/pkg-coder HIRDIR_URL=http://127.0.0.1:8715 \
+        inside --token --fed env XDG_CONFIG_HOME=/tmp/pkg-coder HIRDIR_URL=http://127.0.0.1:8715 \
             hirdir profile access-code --generate >"$work/cli.code" 2>"$work/cli.err" || code=$?
     again=$(sed -n 's/^new access code, shown this once: //p' "$work/cli.code")
     made="$code $(matches 'the access code of pkg-coder is changed; every other session has ended, and this one goes on until ' "$work/cli.code") ${#again}"
@@ -6128,7 +6130,7 @@ print(urllib.parse.urlencode([("file_name", sys.argv[1]), ("kind", sys.argv[2]),
         # Not into /tmp: systemd mounts a tmpfs there inside the container, over the
         # directory that docker cp writes into, so a file copied there is never seen.
         docker cp --quiet "$file" "$container:/srv/upload" || true
-        with_token /opt/hirdir/python/bin/python3 -I -c '
+        inside --token /opt/hirdir/python/bin/python3 -I -c '
 import os, sys, urllib.error, urllib.request
 
 with open("/srv/upload", "rb") as sent:
@@ -6168,7 +6170,7 @@ downloaded() {
 # from the service inside the container with the token in $token, one to a line, or the
 # status where it was not given. For every pass, the one with no nginx among them.
 stored_sums() {
-    with_token /opt/hirdir/python/bin/python3 -I -c '
+    inside --token /opt/hirdir/python/bin/python3 -I -c '
 import hashlib, os, sys, urllib.error, urllib.request
 
 for hid in sys.argv[1:]:
@@ -6182,8 +6184,6 @@ for hid in sys.argv[1:]:
         print(error.code)' "$@" 2>&1
 }
 
-# in_clean COMMAND...: run a command in the second container, which has never had hirdir.
-in_clean() { docker exec --env DEBIAN_FRONTEND=noninteractive "$clean_container" "$@"; }
 clean_container=""
 
 # clean_install: start a second container from the same image, with no port published,
@@ -6197,23 +6197,23 @@ clean_install() {
         return 1
     fi
     for _ in $(seq 60); do
-        state=$(in_clean systemctl is-system-running 2>/dev/null || true)
+        state=$(inside --clean systemctl is-system-running 2>/dev/null || true)
         case $state in running | degraded) break ;; esac
         sleep 1
     done
-    in_clean mkdir -p /srv/debs
+    inside --clean mkdir -p /srv/debs
     docker cp --quiet "$deb" "$clean_container:/srv/debs/hirdir-new.deb"
-    in_clean chmod -R a+rX /srv/debs
-    in_clean apt-get -o Dpkg::Use-Pty=0 --yes update >"$work/apt-clean.log" 2>&1 &&
-        in_clean apt-get -o Dpkg::Use-Pty=0 --yes install /srv/debs/hirdir-new.deb >>"$work/apt-clean.log" 2>&1
+    inside --clean chmod -R a+rX /srv/debs
+    inside --clean apt-get -o Dpkg::Use-Pty=0 --yes update >"$work/apt-clean.log" 2>&1 &&
+        inside --clean apt-get -o Dpkg::Use-Pty=0 --yes install /srv/debs/hirdir-new.deb >>"$work/apt-clean.log" 2>&1
 }
 
 # clean_downloads USERNAME ACCESS_CODE HID...: in the second container, sign in straight
 # to the service and download the content of each reference. Prints the HID and the
 # SHA-256 of what came, or the status, one to a line. The access code goes to the command
-# on its input, as with fed_inside, so that it is on no command line.
+# on its input, as inside --fed gives it, so that it is on no command line.
 clean_downloads() {
-    printf '%s\n' "$2" | docker exec --interactive "$clean_container" /opt/hirdir/python/bin/python3 -I -c '
+    printf '%s\n' "$2" | inside --clean --fed /opt/hirdir/python/bin/python3 -I -c '
 import hashlib, json, sys, urllib.error, urllib.request
 
 def call(path, body=None, token=None):
@@ -6315,23 +6315,23 @@ reference_files() {
         fail "S53 the package installs on a second, clean host"
         tail -n 20 "$work/apt-clean.log"
     fi
-    in_clean systemctl stop hirdir.service || true
+    inside --clean systemctl stop hirdir.service || true
     docker cp --quiet "$work/copied/${backup##*/}" "$clean_container:/var/lib/hirdir/backups/" || true
-    in_clean chown -R hirdir:hirdir /var/lib/hirdir/backups || true
+    inside --clean chown -R hirdir:hirdir /var/lib/hirdir/backups || true
     clean_restore=0
-    in_clean hirdir admin restore "/var/lib/hirdir/backups/${backup##*/}" >"$work/restore-clean.log" 2>&1 || clean_restore=$?
+    inside --clean hirdir admin restore "/var/lib/hirdir/backups/${backup##*/}" >"$work/restore-clean.log" 2>&1 || clean_restore=$?
     expect "S53 copied there without the files beside it, the backup is not restored: hirdir admin restore says that the three files are missing, names them, and changes nothing" \
-        "$clean_restore $(grep -c "3 of the 3 reference files" "$work/restore-clean.log") $(grep -c 'Nothing was changed' "$work/restore-clean.log") $(grep -c "$photo (rack-row.png)" "$work/restore-clean.log") $(in_clean test -e /var/lib/hirdir/hirdir.db.before-restore && echo aside || echo none)" \
+        "$clean_restore $(grep -c "3 of the 3 reference files" "$work/restore-clean.log") $(grep -c 'Nothing was changed' "$work/restore-clean.log") $(grep -c "$photo (rack-row.png)" "$work/restore-clean.log") $(inside --clean test -e /var/lib/hirdir/hirdir.db.before-restore && echo aside || echo none)" \
         "1 1 1 1 none"
     docker cp --quiet "$work/copied/files" "$clean_container:/var/lib/hirdir/backups/files" || true
-    in_clean chown -R hirdir:hirdir /var/lib/hirdir/backups || true
+    inside --clean chown -R hirdir:hirdir /var/lib/hirdir/backups || true
     clean_restore=0
-    in_clean hirdir admin restore "/var/lib/hirdir/backups/${backup##*/}" >"$work/restore-clean.log" 2>&1 || clean_restore=$?
+    inside --clean hirdir admin restore "/var/lib/hirdir/backups/${backup##*/}" >"$work/restore-clean.log" 2>&1 || clean_restore=$?
     expect "S53 with the files/ beside it, hirdir admin restore puts the backup in place and the content of the three into the store" \
         "$clean_restore $(grep -c '^the content of 3 files was taken from /var/lib/hirdir/backups/files$' "$work/restore-clean.log")" "0 1"
-    in_clean systemctl start hirdir.service || true
+    inside --clean systemctl start hirdir.service || true
     for _ in $(seq 30); do
-        if in_clean /opt/hirdir/python/bin/python3 -I -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8715/api/v1/health/ready", timeout=2)' 2>/dev/null; then break; fi
+        if inside --clean /opt/hirdir/python/bin/python3 -I -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8715/api/v1/health/ready", timeout=2)' 2>/dev/null; then break; fi
         sleep 1
     done
     wanted="$photo $(sha "$work/rack-row.png")
@@ -6340,9 +6340,9 @@ $survey $(sha "$work/site-survey.pdf")"
     expect "S53 there, the Admin signs in with the access code from the first host, and every file comes back byte for byte" \
         "$(clean_downloads "$admin" "$admin_code" "$photo" "$plan" "$survey")" "$wanted"
     expect "S53 and hirdir admin check there counts the three, and exits 0" \
-        "$(in_clean hirdir admin check 2>&1 | grep -c '^reference files: 3 with content, kept in 3 files of ') $(in_clean hirdir admin check >/dev/null 2>&1 && echo 0)" "1 0"
+        "$(inside --clean hirdir admin check 2>&1 | grep -c '^reference files: 3 with content, kept in 3 files of ') $(inside --clean hirdir admin check >/dev/null 2>&1 && echo 0)" "1 0"
     expect "S53 the store there holds each file once, linked to the files beside the backup as a backup links them, the hirdir user's alone" \
-        "$(in_clean bash -c 'find /var/lib/hirdir/files -type f ! -path "*/.incoming/*" -printf "%m:%u:%n\n" | sort | uniq -c | xargs' 2>&1)" "3 640:hirdir:2"
+        "$(inside --clean find /var/lib/hirdir/files -type f ! -path '*/.incoming/*' -printf '%m:%u:%n\n' 2>&1 | sort | uniq -c | xargs)" "3 640:hirdir:2"
     docker rm --force "$clean_container" >/dev/null 2>&1 || true
     clean_container=""
 
@@ -6352,7 +6352,7 @@ $survey $(sha "$work/site-survey.pdf")"
     clean_restore=0
     inside hirdir admin restore "${before:-/nonexistent}" >"$work/restore.log" 2>&1 || clean_restore=$?
     expect "pkg hirdir admin restore of the backup taken before them sets aside the content of the three, which that backup does not name, in /var/lib/hirdir/files.before-restore/" \
-        "$clean_restore $(grep -c '^the content of 3 files that the restored database does not name is kept at /var/lib/hirdir/files.before-restore$' "$work/restore.log") $(inside bash -c 'find /var/lib/hirdir/files -type f ! -path "*/.incoming/*" | wc -l; find /var/lib/hirdir/files.before-restore -type f | wc -l' 2>&1 | xargs)" \
+        "$clean_restore $(grep -c '^the content of 3 files that the restored database does not name is kept at /var/lib/hirdir/files.before-restore$' "$work/restore.log") $(inside find /var/lib/hirdir/files -type f ! -path '*/.incoming/*' 2>&1 | wc -l) $(inside find /var/lib/hirdir/files.before-restore -type f 2>&1 | wc -l)" \
         "0 1 0 3"
     check "pkg systemctl start hirdir" inside systemctl start hirdir.service
     if wait_ready; then
@@ -6377,7 +6377,7 @@ $survey $(sha "$work/site-survey.pdf")"
 #
 # What a preview that is out of date exits with, 5, is not shown here: it takes a change
 # made between a preview and its apply, which tests/api/test_cli.py makes.
-cli() { with_token env HIRDIR_URL=http://127.0.0.1:8715 hirdir "$@"; }
+cli() { inside --token env HIRDIR_URL=http://127.0.0.1:8715 hirdir "$@"; }
 
 # matches PATTERN FILE: how many lines of a file match an extended pattern. Where
 # nothing matches it prints 0 and does not fail, so that it can be kept in a variable:
@@ -6486,12 +6486,12 @@ client_commands() {
     cli_run /dev/null import /usr/share/doc/hirdir/examples/tags.csv --entity tags
     expect "S13 hirdir import of the packaged examples/tags.csv previews it: every row unchanged, nothing applied" \
         "$code $(grep -c 'preview: 0 created, 0 updated, 4 unchanged, 0 rejected' "$work/cli.err")" "0 1"
-    inside bash -c 'printf "label,colour\npackage-test-cli,#1f6feb\n" >/tmp/cli-tags.csv'
+    printf 'label,colour\npackage-test-cli,#1f6feb\n' | inside --fed tee /tmp/cli-tags.csv >/dev/null
     cli_run /dev/null import /tmp/cli-tags.csv --entity tags --apply
     api GET /tags
     expect "S12 hirdir import --apply loads a file: the tag it holds is there" \
         "$code $(grep -c 'applied: 1 created' "$work/cli.err") $(json 'sum(t["label"] == "package-test-cli" for t in d)')" "0 1 1"
-    inside bash -c 'printf "vendor,pid,serial_number,owner\nCisco,C9300-48P,PKG0000X901,Nobody At All\n" >/tmp/cli-bad.csv'
+    printf 'vendor,pid,serial_number,owner\nCisco,C9300-48P,PKG0000X901,Nobody At All\n' | inside --fed tee /tmp/cli-bad.csv >/dev/null
     cli_run "$work/cli.out" import /tmp/cli-bad.csv --entity items --apply
     expect "pkg a file with a rejected row exits with 4, says why, and applies nothing" \
         "$code $(grep -c 'there is no owner Nobody At All' "$work/cli.out") $(grep -c 'nothing was applied' "$work/cli.err")" "4 1 1"
@@ -7799,7 +7799,7 @@ client_cover() {
     made="$code $(table '[len(rows), [k in head for k in ("covered", "covered_until", "contracts")], [[r["covered"], r["covered_until"], r["contracts"]] for r in rows if r["asset_tag"] == "AT-000107"]]' "$work/cli-portfolio.csv")"
     cli_run /dev/null vendors portfolio Cisco --format json --output /tmp/cli-portfolio.json
     expect "S31 and as csv it writes the items of the vendor, one row each ($received), with whether each is covered, until when and by which contracts: the spare under the contract that was renewed has its new number; with --format json and --output it writes them to a file, as the envelope of an import" \
-        "$made | $code $(inside bash -c 'grep -c "\"schema\": \"hirdir/1\", \"entity\": \"items\"" /tmp/cli-portfolio.json' 2>&1)" \
+        "$made | $code $(inside grep -c '"schema": "hirdir/1", "entity": "items"' /tmp/cli-portfolio.json 2>&1)" \
         "0 [$received, [true, true, true], [[\"true\", \"2028-08-31\", \"CON-2027-0107\"]]] | 0 1"
 
     # The reports of 0.6.0.
@@ -9355,7 +9355,7 @@ reinstall() {
         "$(inside systemctl is-enabled hirdir-upgrade.timer 2>&1) $(inside systemctl is-active hirdir-upgrade.timer 2>&1)" \
         "disabled inactive"
     inside systemctl enable --now hirdir-upgrade.timer >/dev/null 2>&1 || true
-    when=$(fed_inside bash -s 2>&1 <<'SH'
+    when=$(inside --fed bash -s 2>&1 <<'SH'
 next=$(systemctl show hirdir-upgrade.timer --property=NextElapseUSecRealtime --value)
 hour=$(date --date="$next" +%-H)
 if [ "$hour" -ge 21 ] || [ "$hour" -lt 3 ]; then echo late at night; else echo "at $next"; fi
@@ -9502,13 +9502,13 @@ second_process() {
         inside systemctl start hirdir-worker.service
     wait_worker || true
     code=0
-    inside bash -c 'echo no | hirdir admin reset' >"$work/worker-alone.out" 2>&1 || code=$?
+    echo no | inside --fed hirdir admin reset >"$work/worker-alone.out" 2>&1 || code=$?
     expect "pkg with the process of the background work alone running, hirdir admin reset refuses, names it and not the server, and says that systemctl stop hirdir stops both" \
         "$(units_are) $code $(grep -c "the service is running, the process of the background work (hirdir-worker.service): stop it first, with \`sudo systemctl stop hirdir\`, which stops the server and the process of the background work" "$work/worker-alone.out") $(grep -c 'the server on' "$work/worker-alone.out")" \
         "inactive active 1 1 0"
     check "pkg systemctl stop hirdir-worker" inside systemctl stop hirdir-worker.service
     code=0
-    inside bash -c 'echo no | hirdir admin reset' >"$work/worker-alone.out" 2>&1 || code=$?
+    echo no | inside --fed hirdir admin reset >"$work/worker-alone.out" 2>&1 || code=$?
     expect "pkg with both stopped it goes on, asks for the word reset, and without it changes nothing" \
         "$code $(grep -c 'nothing was changed' "$work/worker-alone.out") $(grep -c 'the service is running' "$work/worker-alone.out")" \
         "1 1 0"
@@ -9708,9 +9708,9 @@ state() {
     expect "pkg hirdir-backup.timer is enabled" "$(inside systemctl is-enabled hirdir-backup.timer 2>&1)" enabled
     expect "pkg hirdir-backup.timer is waiting" "$(inside systemctl is-active hirdir-backup.timer 2>&1)" active
     sleep 1 # A backup is named by the second it was made in.
-    count=$(inside bash -c 'ls /var/lib/hirdir/backups | wc -l')
+    count=$(inside ls /var/lib/hirdir/backups | wc -l || true)
     check "pkg hirdir-backup.service runs" inside systemctl start hirdir-backup.service
-    expect "pkg and writes one more backup" "$(inside bash -c 'ls /var/lib/hirdir/backups | wc -l')" "$((count + 1))"
+    expect "pkg and writes one more backup" "$(inside ls /var/lib/hirdir/backups | wc -l)" "$((count + 1))"
 }
 
 # ---- the browser scenarios --------------------------------------------------------------
@@ -9906,7 +9906,7 @@ own_site() {
     inside openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 \
         -subj /CN=localhost -keyout /etc/ssl/private/package-test.key \
         -out /etc/ssl/certs/package-test.pem >/dev/null 2>&1 || true
-    docker exec --interactive "$container" tee "$site" >/dev/null <<'SITE'
+    inside --fed tee "$site" >/dev/null <<'SITE'
 server {
     listen 443 ssl;
     server_name localhost;
@@ -10008,9 +10008,9 @@ purge() {
         check "S01 the purge leaves no $path" inside test ! -e "$path"
     done
     expect "pkg the purge leaves no unit of hirdir in /usr/lib/systemd/system, and nothing of the unit of the background work: no process, no unit, nothing that enabled it" \
-        "$(inside bash -c 'ls /usr/lib/systemd/system | grep -c "^hirdir"' 2>&1) $(worker_left)" "0 nothing"
-    check "S01 the purge leaves no hirdir user" bash -c "! docker exec '$container' getent passwd hirdir"
-    check "S01 the purge leaves no hirdir group" bash -c "! docker exec '$container' getent group hirdir"
+        "$(inside ls /usr/lib/systemd/system 2>&1 | grep -c '^hirdir') $(worker_left)" "0 nothing"
+    check "S01 the purge leaves no hirdir user" inside bash -c '! getent passwd hirdir'
+    check "S01 the purge leaves no hirdir group" inside bash -c '! getent group hirdir'
     check "S01 the purge leaves no unit enabled" \
         inside bash -c '! find /etc/systemd/system -name "hirdir*" | grep -q .'
     check "S01 after the purge nginx still accepts its configuration" inside nginx -t

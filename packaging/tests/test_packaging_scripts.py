@@ -149,9 +149,9 @@ def test_a_client_command_in_the_container_has_its_token_from_a_file(tmp_path: P
     said = run(
         tmp_path,
         f"work=$PWD container=pkg-container token=pkg-token-0001\n"
-        f"{function('inside')}{function('with_token')}{function('cli')}"
+        f"{function('inside', 'cli')}"
         "cli items list\n"
-        "printf 'pkg-code-0001\\n' | with_token --interactive hirdir profile access-code\n",
+        "printf 'pkg-code-0001\\n' | inside --token --fed hirdir profile access-code\n",
         {"docker": EXEC},
     )
     assert said.splitlines() == [
@@ -161,14 +161,14 @@ def test_a_client_command_in_the_container_has_its_token_from_a_file(tmp_path: P
     ]
     # Every command of the package test that is given a token is given it so: the one
     # HIRDIR_TOKEN on a command line is one that is no token, to be refused; and no
-    # script in quotes is given the token after it, but the printf of with_token and the
+    # script in quotes is given the token after it, but the printf of inside --token and the
     # one of authorized, which writes it to a file for curl.
     given = {found for text in SCRIPTS for found in re.findall(r"HIRDIR_TOKEN=\S+", text)}
     assert given == {"HIRDIR_TOKEN=%s\\n'", "HIRDIR_TOKEN=not-a-token"}
-    lines = [line for text in SCRIPTS for line in text.splitlines()]
+    lines = [line.strip() for text in SCRIPTS for line in text.splitlines()]
     assert [line for line in lines if re.search(r"'\s+\"\$token\"", line)] == [
-        '    (umask 077 && printf \'HIRDIR_TOKEN=%s\\n\' "$token" >"$work/token.env")',
-        '    (umask 077 && printf \'Authorization: Bearer %s\\n\' "$token" >"$work/token.header")',
+        '(umask 077 && printf \'HIRDIR_TOKEN=%s\\n\' "$token" >"$work/token.env")',
+        '(umask 077 && printf \'Authorization: Bearer %s\\n\' "$token" >"$work/token.header")',
     ]
 
 
@@ -180,9 +180,8 @@ def test_a_request_in_a_container_has_its_token_from_a_file_and_a_code_on_its_in
     said = run(
         tmp_path,
         "work=$PWD container=pkg-container clean_container=pkg-clean token=pkg-token-0001\n"
-        f"{function('with_token')}{function('local_api')}{function('past_nginx')}"
-        f"{function('stored_sums')}{function('clean_downloads')}"
-        'local_api PATCH /items/IT-1 \'{"name": "Rex"}\'\n'
+        + function("inside", "local_api", "past_nginx", "stored_sums", "clean_downloads")
+        + 'local_api PATCH /items/IT-1 \'{"name": "Rex"}\'\n'
         'echo "$status $(cat body)"\n'
         "past_nginx 300\n"
         "stored_sums RF-1 RF-2\n"
@@ -259,7 +258,7 @@ def test_no_token_and_no_access_code_is_on_a_command_line_of_the_host(tmp_path: 
         "work=$PWD container=pkg-container prefix=/hirdir port=8443 responses=0\n"
         "declare -A codes_0016=([person]=pkg-code-0001)\n"
         + function("request", "authorized", "api", "json_field", "sign_in_body", "sign_in")
-        + function("signed_0016", "fed_inside", "with_token", "local_api", "local_status")
+        + function("signed_0016", "inside", "local_api", "local_status")
         + "mode=fresh token=pkg-token-0001\n"
         'api POST /users \'{"access_code": "pkg-code-0001"}\'\n'
         "sign_in pkg-admin pkg-code-0001\n"

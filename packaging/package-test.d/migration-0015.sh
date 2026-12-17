@@ -43,7 +43,7 @@ routes_0015="capacity:/reports/capacity coverage:/reports/coverage renewals:/rep
 # had hold other rows now than they did, the audit trail among them, with their names.
 # The copy and its directory are removed again.
 migrated_0015() {
-    fed_inside runuser -u hirdir -- bash -s -- "$1" 2>&1 <<'SH' | tail -n 1
+    inside --fed runuser -u hirdir -- bash -s -- "$1" 2>&1 <<'SH' | tail -n 1
 set -e
 scratch=$(mktemp -d)
 trap "rm -rf \"${scratch:?}\"" EXIT
