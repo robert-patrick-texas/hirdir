@@ -28,10 +28,12 @@ export function madeState(text: string): { made: string } {
 interface MakeStackProps {
   item: Item;
   onCancel: () => void;
+  /** 0.9.26: read the item again, as Reload under a stale refusal does (P-381 (2)). */
+  onReload: () => void;
 }
 
 /** Make it a stack: the name, what goes to the stack, and more members, sent as one request. */
-export function MakeStack({ item, onCancel }: MakeStackProps) {
+export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
   const navigate = useNavigate();
   const rules = useRules();
   // 0.9.20: its registrations with the systems that know the node go to the stack (P-349).
@@ -84,7 +86,7 @@ export function MakeStack({ item, onCancel }: MakeStackProps) {
     <section className="panel make-stack" aria-labelledby="make-stack">
       <h3 id="make-stack">Make it a stack</h3>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={known} />
+        <Problem error={action.error} shown={known} onReload={onReload} />
         <Problem error={rules.error ?? systems.error} />
         <div className="fields">
           <TextField

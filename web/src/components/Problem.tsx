@@ -57,8 +57,11 @@ export function Problem(props: ProblemProps) {
   const [reloaded, setReloaded] = useState<ApiError | null>(null);
   const visible = error && !error.aborted && error !== reloaded ? error : null;
   const cause = useContext(StaleCause);
-  // A message about a field the form shows is shown beside its input, not here.
-  const others = fieldErrors(visible, shown).rest;
+  // A message about a field the form shows is shown beside its input, not here. 0.9.26: nor
+  // is one in the very words of the refusal, said above already (P-380).
+  const others = fieldErrors(visible, shown).rest.filter(
+    ([, message]) => sentence(message) !== sentence(visible?.message ?? ""),
+  );
   // 0.9.10: a busy server is said in the page's own words, which need no title before
   // them (P-265); the 503 of a change that waited keeps the server's, under its title.
   const heading =

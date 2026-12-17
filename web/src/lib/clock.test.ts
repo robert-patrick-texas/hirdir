@@ -842,6 +842,30 @@ describe("the server's own measures on About, read again by the clock (watchEver
     expect(readsOf(LOAD)).toEqual([0, 5000, 40_000]);
   });
 
+  // 0.9.26: it said "Try again in 30 seconds." and then "This page goes on trying." (P-381 (3)).
+  it.each([
+    ["a proxy's 429 that says to wait 30 seconds", () => tooMany(30), 30_000, ""],
+    ["a proxy's 429 that says to wait 2 seconds", () => tooMany(2), 5000, ""],
+    [
+      "a busy server that says to wait 5 seconds",
+      FAILS.busy,
+      5000,
+      "The server is busy and did not answer this. ",
+    ],
+  ])("says once when it tries again after %s, and tries then", async (_, fails, wait, why) => {
+    serve({ [LOAD]: inTurn(ok(load()), fails, ok(load())) });
+    const page = await open("/about");
+    await passTo(5500);
+    const since = page.all().find((one) => one.getAttribute("data-testid") === "load-since");
+    expect(since?.getAttribute("data-stale")).toBe("true");
+    expect(since?.textContent).toContain(
+      `. ${why}This page tries again in ${wait / 1000} seconds. These are the numbers of`,
+    );
+    expect(since?.textContent).not.toMatch(/Try again|goes on trying/);
+    await passTo(5000 + wait + 500);
+    expect(readsOf(LOAD)).toEqual([0, 5000, 5000 + wait]);
+  });
+
   it("lets go of the request that is out when the page is left, and asks nothing more", async () => {
     serve({
       [LOAD]: inTurn(

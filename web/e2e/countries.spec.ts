@@ -442,6 +442,35 @@ test("the question before a country is removed waits for its states, which go wi
   await expectClean(page, seen);
 });
 
+// 0.9.26: the dialog took the white-space of the row it is in, and drew its words on one
+// line, cut at its edge (P-381 (5)).
+test("the question before a country is removed shows its whole text at 1280 pixels", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openList(page, "Countries");
+  const row = countryRow(page, code);
+  await expect(row.getByRole("link", { name: `The states of ${land}: 1 state` })).toBeVisible();
+  await row.getByRole("button", { name: `Remove ${land}` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Its one state is removed with it, in the same change.");
+  // No heading or paragraph of it runs past its edge.
+  const cut = await dialog.evaluate((box) => {
+    const edge = box.getBoundingClientRect().right;
+    return [...box.querySelectorAll("h2, p")]
+      .filter(
+        (one) => one.scrollWidth > one.clientWidth || one.getBoundingClientRect().right > edge,
+      )
+      .map((one) => one.textContent);
+  });
+  expect(cut, "the words that run past the edge of the dialog").toEqual([]);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expectClean(page, seen);
+});
+
 test("a country an address holds is not removed; once none does, it is removed with its state", async ({
   page,
   account,

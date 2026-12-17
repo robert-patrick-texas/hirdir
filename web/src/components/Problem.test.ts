@@ -1,7 +1,8 @@
 // What a refusal names of the record that has a value already (P-207), as the review of
 // the web of 0.9.18 found it on Admin › Choices (finding 12): a record with no page of
 // its own that the message names already is not named a second time beneath it; one
-// with a page is named, as a link to it.
+// with a page is named, as a link to it. 0.9.26: a field's message in the very words of the
+// refusal is not said a second time beneath it either (P-380).
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -58,5 +59,35 @@ describe("the record a refusal names as having the value", () => {
     );
     expect(markup).toContain("The item that has it:");
     expect(markup).toContain('href="/items/i-1"');
+  });
+});
+
+describe("0.9.26: a field's message in the very words of the refusal (P-380)", () => {
+  const why = "the circuit is retired: bring it back first";
+
+  it("is said once, and not again beneath it with the field's name", () => {
+    const markup = shown(
+      new ApiError({
+        status: 422,
+        title: "Invalid input",
+        detail: why,
+        fields: { cost_side: why },
+      }),
+    );
+    expect(markup.match(/circuit is retired: bring it back first/g)).toHaveLength(1);
+    expect(markup).not.toContain("cost_side");
+  });
+
+  it("is listed where it says more than the refusal", () => {
+    const markup = shown(
+      new ApiError({
+        status: 422,
+        title: "Invalid input",
+        detail: "Depot, where the A side is, is retired",
+        fields: { record_status: "give that side another location, or none, with the change" },
+      }),
+    );
+    expect(markup).toContain("Depot, where the A side is, is retired.");
+    expect(markup).toContain("give that side another location, or none, with the change");
   });
 });

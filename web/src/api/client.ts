@@ -144,13 +144,16 @@ export type DeletedRecord = Schemas["ProblemDeleted"];
  */
 export type BusyServer = Schemas["ProblemBusy"];
 
+/** 0.9.26: that a busy server did not take a request, before when to try again (P-381 (3)). */
+export const BUSY_WORDS = "The server is busy and did not answer this.";
+
 /**
  * What the page says of a request a busy server did not take, with the seconds of
  * `Retry-After` where the answer names them. They are the words of the failure itself,
  * so every place that says why a request failed says them, and no page has its own.
  */
 export function busyWords(retryAfter: number | null): string {
-  return `The server is busy and did not answer this. Try again ${againIn(retryAfter)}.`;
+  return `${BUSY_WORDS} Try again ${againIn(retryAfter)}.`;
 }
 
 /** When to try again, as `Retry-After` says: "in 5 seconds", or "shortly" where it names none. */
