@@ -12973,7 +12973,8 @@ export interface components {
       end_of_sale?: string | null;
       end_of_sw_support?: string | null;
       est_value?: string | null;
-      expected_online?: boolean;
+      /** An item with a lifecycle state is expected online or not, and null is refused. An item with no state has none, and null leaves it so. */
+      expected_online?: boolean | null;
       fqdn?: string | null;
       /** When they were seen. Left out, now. Cleared with all three. */
       hardware_observed_at?: string | null;

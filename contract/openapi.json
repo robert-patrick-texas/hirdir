@@ -18826,8 +18826,16 @@
             "title": "Est Value"
           },
           "expected_online": {
-            "title": "Expected Online",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An item with a lifecycle state is expected online or not, and null is refused. An item with no state has none, and null leaves it so.",
+            "title": "Expected Online"
           },
           "fqdn": {
             "anyOf": [

@@ -40,9 +40,14 @@ def test_examples_are_current() -> None:
 # --- what a change takes ------------------------------------------------------------------
 
 # The yes or no fields of a change that a blank says something in: an item's do_not_renew,
-# which is then its model's, and a lifecycle rule's entry_online, which is then worked out
-# from the disposition.
-BLANK_SAYS = {("ItemPatch", "do_not_renew"), ("LifecycleRulePatch", "entry_online")}
+# which is then its model's; an item's expected_online, which an item with no lifecycle
+# state has none of; and a lifecycle rule's entry_online, which is then worked out from
+# the disposition.
+BLANK_SAYS = {
+    ("ItemPatch", "do_not_renew"),
+    ("ItemPatch", "expected_online"),
+    ("LifecycleRulePatch", "entry_online"),
+}
 
 
 def test_a_yes_or_no_field_of_a_change_takes_no_null_unless_a_blank_says_something() -> None:

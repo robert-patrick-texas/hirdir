@@ -1969,7 +1969,13 @@ class ItemPatch(Model):
     comments: LongText | None = None
     quantity: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1_000_000_000)
     disposition: str | None = Field(default=None, max_length=12)
-    expected_online: Annotated[bool | None, NOT_NULL] = None
+    expected_online: bool | None = Field(
+        default=None,
+        description=(
+            "An item with a lifecycle state is expected online or not, and null is refused. "
+            "An item with no state has none, and null leaves it so."
+        ),
+    )
     condition: str | None = Field(default=None, max_length=40)
     observed_status: ObservedStatus | None = Field(
         default=None, description="Null clears it, and the moment with it."
