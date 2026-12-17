@@ -37,6 +37,7 @@ import {
   recordPath,
   refusedAtApply,
   rowsQuery,
+  rowsShown,
   rowsToApply,
   statusLabel,
   stoppedText,
@@ -60,6 +61,7 @@ function job(more: Partial<Job> = {}): Job {
     row_count: 9,
     rows_previewed: 9,
     ahead: 0,
+    worker: "running",
     created: 2,
     updated: 3,
     unchanged: 3,
@@ -123,6 +125,7 @@ describe("outcomes", () => {
       { value: "update", label: "Update (3)" },
       { value: "unchanged", label: "Unchanged (3)" },
       { value: "rejected", label: "Rejected (1)" },
+      { value: "noted", label: "With a note" },
     ]);
   });
 
@@ -160,6 +163,7 @@ describe("a file that changes only what is there (P-334)", () => {
       "Unchanged (3)",
       "Not found here (2)",
       "Rejected (1)",
+      "With a note",
     ]);
     expect(countsText(only())).toBe(
       "0 to create, 3 to update, 3 unchanged, 2 not found here, 1 rejected",
@@ -225,6 +229,13 @@ describe("rowsQuery", () => {
   it("asks for one page of all rows, or of one outcome", () => {
     expect(rowsQuery("", 0)).toEqual({ limit: ROWS_PAGE, offset: 0 });
     expect(rowsQuery("rejected", 200)).toEqual({ outcome: "rejected", limit: 100, offset: 200 });
+  });
+
+  it("0.9.25: asks for the rows with a note, of any outcome (P-377)", () => {
+    expect(rowsQuery("noted", 100)).toEqual({ noted: true, limit: 100, offset: 100 });
+    expect(rowsShown("noted")).toBe("noted");
+    expect(rowsShown("unmatched")).toBe("unmatched");
+    expect(rowsShown("deleted")).toBe("");
   });
 
   it("never asks for a place before the first row", () => {
@@ -491,29 +502,34 @@ describe("the jobs ahead of a preview (0.9.24, P-366)", () => {
     });
 
   it("a preview with nothing ahead of it has begun, though none of its rows is counted yet", () => {
-    for (const worker of ["running", "in_process", undefined]) {
-      expect(previewWaiting(begun(), worker)).toBe(false);
-      expect(jobSaid(begun(), worker)).toBe("Being previewed.");
+    for (const worker of ["running", "in_process"] as const) {
+      expect(previewWaiting(begun({ worker }))).toBe(false);
+      expect(jobSaid(begun({ worker }))).toBe("Being previewed.");
     }
-    expect(jobSaid(begun({ source: "bulk" }), "running")).toBe("Being previewed.");
+    expect(jobSaid(begun({ source: "bulk" }))).toBe("Being previewed.");
   });
 
   it("one with a job ahead of it, or with no background work running to take it up, waits", () => {
-    expect(previewWaiting(begun({ ahead: 2 }), "running")).toBe(true);
-    expect(jobSaid(begun({ ahead: 1 }), "running")).toBe("Waiting to be previewed, in its turn.");
-    expect(previewWaiting(begun(), "not_running")).toBe(true);
-    expect(jobSaid(begun(), "not_running")).toBe("Waiting to be previewed, in its turn.");
+    expect(previewWaiting(begun({ ahead: 2 }))).toBe(true);
+    expect(jobSaid(begun({ ahead: 1 }))).toBe("Waiting to be previewed, in its turn.");
+    expect(previewWaiting(begun({ worker: "not_running" }))).toBe(true);
+    expect(jobSaid(begun({ worker: "not_running" }))).toBe("Waiting to be previewed, in its turn.");
     // 0.9.25: the status of the past imports and of the job's facts follows the same rule
-    // of the jobs ahead (P-371).
+    // of the jobs ahead (P-371), and of the background work that is not running, which the
+    // job says itself (P-374).
     expect(statusLabel(begun({ ahead: 1 }))).toBe("Waiting to be previewed");
+    expect(statusLabel(begun({ worker: "not_running" }))).toBe("Waiting to be previewed");
     expect(statusLabel(begun())).toBe("Being previewed");
     expect(statusLabel(begun({ ahead: 0, rows_previewed: 40 }))).toBe("Being previewed");
-    expect(workerNote(begun(), "not_running")).toBe(
+    expect(statusLabel(begun({ rows_previewed: 40, worker: "not_running" }))).toBe(
+      "Being previewed",
+    );
+    expect(workerNote(begun({ worker: "not_running" }))).toBe(
       "The background work is not running: the preview waits for it to be started.",
     );
   });
 
-  it("the page asks whether the background work runs while a job may still wait for it", () => {
+  it("a job may still wait for the background work while none of it is worked", () => {
     expect(waitsItsTurn(begun())).toBe(true);
     expect(waitsItsTurn(begun({ ahead: 3 }))).toBe(true);
     expect(waitsItsTurn(begun({ rows_previewed: 50 }))).toBe(false);
@@ -521,10 +537,10 @@ describe("the jobs ahead of a preview (0.9.24, P-366)", () => {
   });
 
   it("an apply that waits keeps its words: its status says it is not taken up yet", () => {
-    expect(jobSaid(job({ status: "queued", ahead: 0 }), "running")).toBe(
+    expect(jobSaid(job({ status: "queued", ahead: 0 }))).toBe(
       "Waiting to be applied, in its turn.",
     );
-    expect(jobSaid(job({ status: "queued", ahead: 2 }), "running")).toBe(
+    expect(jobSaid(job({ status: "queued", ahead: 2 }))).toBe(
       "Waiting to be applied, in its turn.",
     );
   });
@@ -563,11 +579,12 @@ describe("the unmatched rows with a note, further on in the file (0.9.24, P-364)
     expect(unmatchedMore(12, 5_000, 0)).toBe(
       "and 4,988 more: choose Not found here under Rows to see every one",
     );
+    // 0.9.25: with the choice that shows the rows with a note at once (P-377).
     expect(unmatchedMore(20, 5_000, 17)).toBe(
-      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one",
+      "and 4,980 more, 17 of them with a note: choose Not found here under Rows to see every one, or With a note to see the rows with a note",
     );
     expect(unmatchedMore(11, 12, 1)).toBe(
-      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one",
+      "and 1 more, 1 of them with a note: choose Not found here under Rows to see every one, or With a note to see the rows with a note",
     );
     expect(unmatchedMore(10, 10, 0)).toBe("");
   });
@@ -599,18 +616,19 @@ describe("the review of the preview in the background (0.9.19)", () => {
   });
 
   it("R1: says once that the background work is not running, of a job that waits for it", () => {
-    expect(workerNote(big(), "not_running")).toBe(
+    const stopped = "not_running" as const;
+    expect(workerNote(big({ worker: stopped }))).toBe(
       "The background work is not running: the preview waits for it to be started.",
     );
-    expect(workerNote(job({ status: "queued" }), "not_running")).toBe(
+    expect(workerNote(job({ status: "queued", worker: stopped }))).toBe(
       "The background work is not running: the apply waits for it to be started.",
     );
-    for (const worker of ["running", "in_process", undefined, "anything"]) {
-      expect(workerNote(big(), worker)).toBe("");
+    for (const worker of ["running", "in_process"] as const) {
+      expect(workerNote(big({ worker }))).toBe("");
     }
     // A job under way is being worked, whatever was last read of the work.
-    expect(workerNote(big({ rows_previewed: 50 }), "not_running")).toBe("");
-    expect(workerNote(job({ status: "applying" }), "not_running")).toBe("");
+    expect(workerNote(big({ rows_previewed: 50, worker: stopped }))).toBe("");
+    expect(workerNote(job({ status: "applying", worker: stopped }))).toBe("");
   });
 
   it("R2: what is said aloud moves only by the quarter, however often the job is read", () => {

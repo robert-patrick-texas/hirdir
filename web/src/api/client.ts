@@ -150,9 +150,12 @@ export type BusyServer = Schemas["ProblemBusy"];
  * so every place that says why a request failed says them, and no page has its own.
  */
 export function busyWords(retryAfter: number | null): string {
-  const when =
-    retryAfter !== null && retryAfter > 0 ? `in ${plural(retryAfter, "second")}` : "shortly";
-  return `The server is busy and did not answer this. Try again ${when}.`;
+  return `The server is busy and did not answer this. Try again ${againIn(retryAfter)}.`;
+}
+
+/** When to try again, as `Retry-After` says: "in 5 seconds", or "shortly" where it names none. */
+export function againIn(retryAfter: number | null): string {
+  return retryAfter !== null && retryAfter > 0 ? `in ${plural(retryAfter, "second")}` : "shortly";
 }
 
 /** A request the server refused, or that never reached it (status 0). */
@@ -549,7 +552,9 @@ export function createClient(deps: ClientDeps): Client {
    * Send a file as the body of a request with an XMLHttpRequest, which says how much of
    * it has gone, and read the answer as every other. It is given no cookie to send, as
    * none is ever set, and it follows no redirect: an answer from anywhere else than
-   * where it was sent is taken for no answer, as `fetch` is told to.
+   * where it was sent is taken for no answer, as `fetch` is told to. 0.9.25: once the
+   * last of the file has gone, its answer is waited for `ANSWER_MS`, as that of every
+   * request: the time to send the file is not the server's (P-374).
    */
   async function transfer(
     method: string,
@@ -568,6 +573,11 @@ export function createClient(deps: ClientDeps): Client {
       }
       const request = make();
       const stop = () => request.abort();
+      let late: ReturnType<typeof setTimeout> | undefined;
+      const ended = () => {
+        clearTimeout(late);
+        signal?.removeEventListener("abort", stop);
+      };
       request.open(method.toUpperCase(), url);
       request.withCredentials = false;
       request.responseType = "text";
@@ -579,17 +589,25 @@ export function createClient(deps: ClientDeps): Client {
         const total = event.lengthComputable ? event.total : file.size;
         onProgress?.({ sent: event.loaded, total });
       });
+      request.upload.addEventListener("load", () => {
+        // Said first: the stop that follows ends the request with no word of its own.
+        late = setTimeout(() => {
+          reject(new ApiError(NO_ANSWER));
+          request.abort();
+        }, ANSWER_MS);
+      });
       request.addEventListener("load", () => {
-        signal?.removeEventListener("abort", stop);
+        ended();
         const moved = request.responseURL !== "" && request.responseURL !== url;
         if (moved) reject(new ApiError(NO_ANSWER));
         else resolve(responseOf(request));
       });
       request.addEventListener("error", () => {
-        signal?.removeEventListener("abort", stop);
+        ended();
         reject(new ApiError(NO_ANSWER));
       });
       request.addEventListener("abort", () => {
+        ended();
         reject(new ApiError({ status: 0, title: "Aborted" }));
       });
       signal?.addEventListener("abort", stop, { once: true });

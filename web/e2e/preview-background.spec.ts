@@ -17,7 +17,7 @@
 // hundred rows a second, so the page's reads of the job are answered here as being
 // previewed, from the server's own answer, until the page has been looked at; and a
 // failure, and a second process that is not running, which nothing the browser does can
-// cause, are answered here too.
+// cause, are answered here too: the job says so itself, `worker` (P-374).
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, every
 // contact and file it loads is named with its mark, and in the past imports, which every
@@ -81,16 +81,6 @@ async function holdJob(
   });
 }
 
-/** Answer `GET /about/load` as the server does, but with the background work not running. */
-async function workNotRunning(page: Page, held: () => boolean): Promise<void> {
-  await page.route("**/api/v1/about/load", async (route: Route) => {
-    const response = await route.fetch();
-    if (!held() || response.status() !== 200) return route.fulfill({ response });
-    const load = (await response.json()) as Record<string, unknown>;
-    await route.fulfill({ response, json: { ...load, worker: "not_running" } });
-  });
-}
-
 /** Choose a file on the Import page and press Preview: the answer is the job, at once. */
 async function send(page: Page, file: ReturnType<typeof contacts>) {
   await page.goto("./import");
@@ -131,11 +121,12 @@ test("a file of more than a hundred rows is followed while it waits and is previ
   const name = `contacts-${suffix}-many.csv`;
   let phase: "waiting" | "moving" | "free" = "waiting";
   await holdJob(page, name, () => {
-    if (phase === "waiting") return { status: "previewing", rows_previewed: 0, ...NOTHING };
+    if (phase === "waiting") {
+      return { status: "previewing", rows_previewed: 0, worker: "not_running", ...NOTHING };
+    }
     if (phase === "moving") return { status: "previewing", rows_previewed: 50, ...NOTHING };
     return null;
   });
-  await workNotRunning(page, () => phase === "waiting");
   const sent = await send(page, contacts(name, "many", MANY));
 
   // Waiting its turn: said so, and that the background work is not running. The keyboard,
@@ -157,6 +148,8 @@ test("a file of more than a hundred rows is followed while it waits and is previ
   await expect(heardSay).toHaveText(
     "Waiting to be previewed, in its turn. The background work is not running: the preview waits for it to be started.",
   );
+  // 0.9.25: the past imports read the same of the job, from the job itself (P-374).
+  await expect(pastRow(page, name).getByTestId("job-status")).toHaveText("Waiting to be previewed");
 
   // Moving: how far it has got, and nothing to apply or page.
   phase = "moving";

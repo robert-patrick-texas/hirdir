@@ -65,7 +65,21 @@ export function saysUnmatched(job: Pick<Job, "source" | "mode" | "unmatched">): 
   return job.unmatched > 0 || (job.source === "file" && job.mode === "update");
 }
 
-/** The choices of the filter over a preview's rows, each with its count. */
+/**
+ * The rows a preview shows under Rows: all of them, those of one outcome, or, 0.9.25, those
+ * that have a note, of any outcome (P-377).
+ */
+export type RowsShown = Outcome | "" | "noted";
+
+/** The rows a choice of the filter over a preview's rows shows: all, where it is no other. */
+export function rowsShown(value: string): RowsShown {
+  return value === "noted" || isOutcome(value) ? value : "";
+}
+
+/**
+ * The choices of the filter over a preview's rows, each with its count; and the rows with a
+ * note, which the job does not count.
+ */
 export function outcomeOptions(job: Job): Option[] {
   return [
     { value: "", label: `All rows (${countText(job.row_count)})` },
@@ -75,16 +89,17 @@ export function outcomeOptions(job: Job): Option[] {
         label: `${OUTCOME_LABELS[outcome]} (${countText(outcomeCount(job, outcome))})`,
       }),
     ),
+    { value: "noted", label: "With a note" },
   ];
 }
 
 /** The query of `GET /imports/{hid}/rows` for one page of rows. */
 export function rowsQuery(
-  outcome: Outcome | "",
+  shown: RowsShown,
   offset: number,
-): { outcome?: Outcome; limit: number; offset: number } {
+): { outcome?: Outcome; noted?: true; limit: number; offset: number } {
   return {
-    ...(outcome === "" ? {} : { outcome }),
+    ...(shown === "noted" ? { noted: true } : shown === "" ? {} : { outcome: shown }),
     limit: ROWS_PAGE,
     offset: Math.max(0, Math.floor(offset)),
   };
@@ -102,10 +117,10 @@ export interface RowsPage {
  */
 export function firstPage(
   preview: Preview | null | undefined,
-  outcome: Outcome | "",
+  shown: RowsShown,
   offset: number,
 ): RowsPage | null {
-  if (!preview || outcome !== "" || offset !== 0) return null;
+  if (!preview || shown !== "" || offset !== 0) return null;
   const whole = Math.min(ROWS_PAGE, preview.job.row_count);
   if (preview.rows.length !== whole) return null;
   return { items: preview.rows, total: preview.job.row_count };
@@ -219,8 +234,11 @@ export function notedQuery(job: Pick<Job, "unmatched" | "unmatched_first">) {
 export function unmatchedMore(listed: number, unmatched: number, notedLeft: number): string {
   const more = unmatched - listed;
   if (more <= 0) return "";
-  const noted = notedLeft > 0 ? `, ${countText(notedLeft)} of them with a note` : "";
-  return `and ${countText(more)} more${noted}: choose Not found here under Rows to see every one`;
+  const every = `and ${countText(more)} more`;
+  const all = "choose Not found here under Rows to see every one";
+  if (notedLeft <= 0) return `${every}: ${all}`;
+  // 0.9.25: and the rows with a note, at once (P-377).
+  return `${every}, ${countText(notedLeft)} of them with a note: ${all}, or With a note to see the rows with a note`;
 }
 
 /** What the rows of a tool's file are of, where they find none. */
@@ -366,31 +384,29 @@ function noneCounted(job: Pick<Job, "status" | "rows_previewed">): boolean {
 
 /**
  * A preview in the background that waits its turn: a job is ahead of it, `ahead`, or the
- * background work that takes it up is not running, as `worker` of `GET /about/load` says
- * (review R1). One with nothing ahead has begun, with none of its rows counted yet (P-366).
+ * background work that takes it up is not running, as the job says, `worker` (review R1,
+ * P-374). One with nothing ahead has begun, with none of its rows counted yet (P-366).
  */
 export function previewWaiting(
-  job: Pick<Job, "status" | "rows_previewed" | "ahead">,
-  worker?: unknown,
+  job: Pick<Job, "status" | "rows_previewed" | "ahead" | "worker">,
 ): boolean {
-  return noneCounted(job) && (job.ahead > 0 || worker === "not_running");
+  return noneCounted(job) && (job.ahead > 0 || job.worker === "not_running");
 }
 
 /**
  * Whether a job may still wait for the background work to take it up: a preview with none
- * of its rows counted, or an apply that waits. The page asks whether that work runs while
- * it may.
+ * of its rows counted, or an apply that waits.
  */
 export function waitsItsTurn(job: Pick<Job, "status" | "rows_previewed">): boolean {
   return noneCounted(job) || job.status === "queued";
 }
 
 /**
- * What is said of a job that waits where the background work is not running, as
- * `worker` of `GET /about/load` says (P-267): nothing where it runs, or is not known.
+ * What is said of a job that waits where the background work is not running, as the job
+ * says, `worker` (P-267, P-374): nothing where it runs.
  */
-export function workerNote(job: Pick<Job, "status" | "rows_previewed">, worker: unknown): string {
-  if (worker !== "not_running" || !waitsItsTurn(job)) return "";
+export function workerNote(job: Pick<Job, "status" | "rows_previewed" | "worker">): string {
+  if (job.worker !== "not_running" || !waitsItsTurn(job)) return "";
   const what = isPreviewing(job) ? "preview" : "apply";
   return `The background work is not running: the ${what} waits for it to be started.`;
 }
@@ -420,17 +436,12 @@ function quarterText(
  * What the page says aloud of a job, politely: each change of its state, and between,
  * how far it has got by the quarter, so that a preview or an apply of 10,000 rows is not
  * read out at every reading of it, while its numbers on show move at each (review R2).
- * A stop and a failure are said by `jobAlarm`. `worker` is what `GET /about/load` said of
- * the background work, where the page asked.
+ * A stop and a failure are said by `jobAlarm`.
  */
-export function jobSaid(
-  job: Job,
-  worker?: unknown,
-  noun: [one: string, many: string] = jobNoun(job),
-): string {
+export function jobSaid(job: Job, noun: [one: string, many: string] = jobNoun(job)): string {
   switch (job.status) {
     case "previewing":
-      if (previewWaiting(job, worker)) return "Waiting to be previewed, in its turn.";
+      if (previewWaiting(job)) return "Waiting to be previewed, in its turn.";
       return (
         quarterText(job.rows_previewed, job.row_count, noun, "previewed") || "Being previewed."
       );

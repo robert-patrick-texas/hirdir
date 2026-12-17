@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { memoryStorage, SessionStore } from "../lib/session";
-import { ApiError, type ClientDeps, createClient, type Progress } from "./client";
+import { ANSWER_MS, ApiError, type ClientDeps, createClient, type Progress } from "./client";
 
 const BASE = "https://inventory.example/hirdir/";
 const LATER = "2999-01-01T00:00:00Z";
@@ -26,9 +26,10 @@ class FakeRequest {
   answerHeaders = "";
   aborted = false;
   private readonly listeners = new Map<string, Array<() => void>>();
-  private readonly progress: Listener[] = [];
+  private readonly uploads = new Map<string, Listener[]>();
   readonly upload = {
-    addEventListener: (_: string, listener: Listener) => this.progress.push(listener),
+    addEventListener: (name: string, listener: Listener) =>
+      this.uploads.set(name, [...(this.uploads.get(name) ?? []), listener]),
   };
 
   open(method: string, url: string) {
@@ -59,7 +60,16 @@ class FakeRequest {
 
   /** How much of the body has gone. */
   sent(loaded: number, total: number) {
-    for (const listener of this.progress) listener({ loaded, total, lengthComputable: true });
+    for (const listener of this.uploads.get("progress") ?? []) {
+      listener({ loaded, total, lengthComputable: true });
+    }
+  }
+
+  /** The last of the body has gone. */
+  uploaded() {
+    for (const listener of this.uploads.get("load") ?? []) {
+      listener({ loaded: 1, total: 1, lengthComputable: true });
+    }
   }
 
   /** The server's answer. */
@@ -216,6 +226,55 @@ describe("a file sent as the body of a request", () => {
     const error = (await sending.catch((thrown: unknown) => thrown)) as ApiError;
     expect(request.aborted).toBe(true);
     expect(error.aborted).toBe(true);
+  });
+
+  it("0.9.25: waits for its answer as long as any request, once the file has gone (P-374)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, made: requests } = setup();
+      const sending = client.sendFile("post", "/api/v1/reference-files", {
+        query: { title: "A", kind: "other", file_name: "a.pdf", attach_to: ["loc-1"] },
+        file: new Blob(["%PDF-"]),
+      });
+      const failed: Promise<unknown> = sending.catch((thrown: unknown) => thrown);
+      const request = await made(requests);
+      // However long the file takes to send, nothing is given up meanwhile.
+      await vi.advanceTimersByTimeAsync(10 * ANSWER_MS);
+      expect(request.aborted).toBe(false);
+      request.uploaded();
+      await vi.advanceTimersByTimeAsync(ANSWER_MS - 1);
+      expect(request.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(request.aborted).toBe(true);
+      const error = (await failed) as ApiError;
+      expect(error.status).toBe(0);
+      expect(error.aborted).toBe(false);
+      expect(error.message).toBe(
+        "The server could not be reached. Check the connection and try again.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("0.9.25: is not given up once its answer has come in time (P-374)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { client, made: requests } = setup();
+      const sending = client.sendFile("post", "/api/v1/reference-files", {
+        query: { title: "A", kind: "other", file_name: "a.pdf", attach_to: ["loc-1"] },
+        file: new Blob(["%PDF-"]),
+      });
+      const request = await made(requests);
+      request.uploaded();
+      await vi.advanceTimersByTimeAsync(ANSWER_MS - 1);
+      request.answer(201, REFERENCE);
+      expect(await sending).toEqual(REFERENCE);
+      await vi.advanceTimersByTimeAsync(2 * ANSWER_MS);
+      expect(request.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is no answer when the connection fails", async () => {

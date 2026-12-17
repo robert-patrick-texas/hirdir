@@ -1622,20 +1622,24 @@ main:has(.geography) {
 
 /* --- the mark of an operator --------------------------------------------------------- */
 
-/* The label with a dot in its colour beside it. The label is always written out. */
-.operator-mark {
-  white-space: nowrap;
+/* The label with a dot in its colour beside it, and after it, where it is shown, the
+   person behind it or a badge. The label is always written out. One rule for its white
+   space, wherever it is shown (0.9.25, P-374): the dot and the label are one piece, which
+   goes beneath what is before it where there is no room beside it, so a short label is
+   never broken inside. A label of one word wider than its line breaks at any letter,
+   rather than run past the page. What follows the label is one piece too. In a table,
+   which scrolls sideways in its own box, the label is never broken: its column is as
+   wide as it. */
+.operator-label,
+.operator-person,
+.operator-mark .mark {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-/* A long label breaks where the window is narrower than it: in the heading of its page,
-   in a paragraph, among the facts of a page and in the chain of its person (0.9.24,
-   P-366). */
-h1 .operator-mark,
-p .operator-mark,
-.facts .operator-mark,
-.person-chain .operator-mark {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.scroll .operator-label {
+  white-space: nowrap;
 }
 
 .operator-dot {
@@ -2622,24 +2626,6 @@ fieldset.extension-list {
   }
 }
 
-/* --- the name of a row of a report (P-180) ------------------------------------------- */
-
-/* The person behind a label goes beneath it when the column is narrow, so that a table
-   with a Rank column still fits where it fit; the label itself is never broken. */
-.scroll th[scope="row"] .operator-mark {
-  white-space: normal;
-}
-
-.scroll th[scope="row"] .operator-mark > a {
-  white-space: nowrap;
-}
-
-.scroll th[scope="row"] .operator-person,
-.scroll th[scope="row"] .operator-mark .mark {
-  display: inline-block;
-  white-space: nowrap;
-}
-
 /* --- 0.9.5, lane B: Find an item in the menu bar (P-187) --------------------------------- */
 
 /* On the row of who is signed in, at its right, so that the menu bar is no taller. */
@@ -3281,9 +3267,7 @@ table.load-table th.load-band {
   white-space: nowrap;
 }
 
-table[data-testid="users"] th[scope="row"],
-.scroll td.user-operators .operator-mark,
-.scroll td.user-operators .operator-mark > a {
+table[data-testid="users"] th[scope="row"] {
   white-space: normal;
   overflow-wrap: anywhere;
 }

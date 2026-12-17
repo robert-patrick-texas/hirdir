@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
-import { waitAfter, waitAsTold, watchEvery } from "./watch";
+import { waitAsTold, watchEvery } from "./watch";
 
 /** A clock that is moved by hand, with the timers that go off as it moves. */
 function clock() {
@@ -46,7 +46,7 @@ interface Asked {
   at: number;
   signal: AbortSignal;
   answer: () => void;
-  fail: () => void;
+  fail: (why: unknown) => void;
 }
 
 /** A watch whose requests are answered by hand. */
@@ -56,9 +56,7 @@ function setup(options: { visible?: boolean } = {}) {
   const page = { visible: options.visible ?? true };
   const watch = watchEvery({
     every: 5000,
-    giveUp: 15_000,
     visible: () => page.visible,
-    now: time.now,
     setTimer: time.setTimer,
     clearTimer: time.clearTimer,
     ask: (signal) =>
@@ -67,38 +65,21 @@ function setup(options: { visible?: boolean } = {}) {
           at: time.now(),
           signal,
           answer: resolve,
-          fail: () => reject(new Error("no answer")),
+          fail: reject,
         });
         signal.addEventListener("abort", () => reject(new Error("let go")));
       }),
   });
-  /** Answer the request that is out, after it has taken so long. */
-  async function answer(took = 0, failed = false) {
+  /** Answer the request that is out, after it has taken so long: well, or with a failure. */
+  async function answer(took = 0, failure: unknown = null) {
     await time.pass(took);
     const last = asked.at(-1);
-    if (failed) last?.fail();
+    if (failure !== null) last?.fail(failure);
     else last?.answer();
     await settled();
   }
   return { time, asked, page, watch, answer };
 }
-
-describe("waitAfter", () => {
-  it("is what is left of the time between two requests, counted from the sending", () => {
-    expect(waitAfter(5000, 0, false)).toBe(5000);
-    expect(waitAfter(5000, 40, false)).toBe(4960);
-    expect(waitAfter(5000, 4999, false)).toBe(1);
-  });
-
-  it("is the whole of it after an answer that failed, or that took that long", () => {
-    expect(waitAfter(5000, 40, true)).toBe(5000);
-    expect(waitAfter(5000, 5000, false)).toBe(5000);
-    expect(waitAfter(5000, 12_000, false)).toBe(5000);
-    expect(waitAfter(5000, Number.NaN, false)).toBe(5000);
-    // A clock that went back is no reason to wait longer than that.
-    expect(waitAfter(5000, -30, false)).toBe(5000);
-  });
-});
 
 describe("waitAsTold", () => {
   it("is the usual wait after an answer, and after a failure that names no wait", () => {
@@ -113,6 +94,8 @@ describe("waitAsTold", () => {
     expect(waitAsTold(8000, { retryAfter: 5 })).toBe(8000);
     expect(waitAsTold(1000, { retryAfter: null })).toBe(1000);
     expect(waitAsTold(1000, { retryAfter: 0 })).toBe(1000);
+    expect(waitAsTold(1000, new Error("no answer"))).toBe(1000);
+    expect(waitAsTold(1000, undefined)).toBe(1000);
     const busy = new ApiError({
       status: 503,
       title: "Busy",
@@ -129,18 +112,45 @@ describe("waitAsTold", () => {
 });
 
 describe("watchEvery", () => {
-  it("asks at once, and again every five seconds from when it last asked", async () => {
+  it("0.9.25: asks at once, and again five seconds after each answer (P-374)", async () => {
     const { time, asked, watch, answer } = setup();
     watch.start();
     expect(asked.map((one) => one.at)).toEqual([0]);
     await answer(40);
-    await time.pass(4959);
+    await time.pass(4999);
     expect(asked).toHaveLength(1);
     await time.pass(1);
-    expect(asked.map((one) => one.at)).toEqual([0, 5000]);
+    expect(asked.map((one) => one.at)).toEqual([0, 5040]);
     await answer(200);
-    await time.pass(4800);
-    expect(asked.map((one) => one.at)).toEqual([0, 5000, 10_000]);
+    await time.pass(5000);
+    expect(asked.map((one) => one.at)).toEqual([0, 5040, 10_240]);
+  });
+
+  it("0.9.25: begins as after any answer where the page has just had one (P-374)", async () => {
+    const { time, asked, watch } = setup();
+    watch.start({ failure: null });
+    await time.pass(4999);
+    expect(asked).toHaveLength(0);
+    await time.pass(1);
+    expect(asked.map((one) => one.at)).toEqual([5000]);
+    watch.stop();
+    const busy = setup();
+    busy.watch.start({ failure: { retryAfter: 9 } });
+    await busy.time.pass(8999);
+    expect(busy.asked).toHaveLength(0);
+    await busy.time.pass(1);
+    expect(busy.asked.map((one) => one.at)).toEqual([9000]);
+  });
+
+  it("0.9.25: waits as long as a failure says, where that is longer (P-374)", async () => {
+    const { time, asked, watch, answer } = setup();
+    watch.start();
+    const tooMany = new ApiError({ status: 429, title: "Too Many Requests", retryAfter: 30 });
+    await answer(100, tooMany);
+    await time.pass(29_999);
+    expect(asked).toHaveLength(1);
+    await time.pass(1);
+    expect(asked.map((one) => one.at)).toEqual([0, 30_100]);
   });
 
   it("never has two requests out, however long an answer takes", async () => {
@@ -162,27 +172,15 @@ describe("watchEvery", () => {
   it("waits the whole five seconds after a request that failed", async () => {
     const { time, asked, watch, answer } = setup();
     watch.start();
-    await answer(100, true);
+    await answer(100, new Error("no answer"));
     await time.pass(4999);
     expect(asked).toHaveLength(1);
     await time.pass(1);
     expect(asked.map((one) => one.at)).toEqual([0, 5100]);
     // And goes on asking, one at a time, while they fail.
-    await answer(0, true);
+    await answer(0, new Error("no answer"));
     await time.pass(5000);
     expect(asked.map((one) => one.at)).toEqual([0, 5100, 10_100]);
-  });
-
-  it("gives up a request with no answer in fifteen seconds, and asks again later", async () => {
-    const { time, asked, watch } = setup();
-    watch.start();
-    await time.pass(14_999);
-    expect(asked[0]?.signal.aborted).toBe(false);
-    await time.pass(1);
-    expect(asked[0]?.signal.aborted).toBe(true);
-    expect(asked).toHaveLength(1);
-    await time.pass(5000);
-    expect(asked.map((one) => one.at)).toEqual([0, 20_000]);
   });
 
   it("asks nothing while the page is hidden, and once at once on coming back", async () => {
@@ -198,8 +196,8 @@ describe("watchEvery", () => {
     watch.look();
     expect(asked.map((one) => one.at)).toEqual([0, 60_010]);
     await answer(10);
-    await time.pass(4990);
-    expect(asked.map((one) => one.at)).toEqual([0, 60_010, 65_010]);
+    await time.pass(5000);
+    expect(asked.map((one) => one.at)).toEqual([0, 60_010, 65_020]);
   });
 
   it("asks nothing when it starts hidden, until the page comes to the front", async () => {
@@ -212,7 +210,7 @@ describe("watchEvery", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("asks at once on coming to the front again, and is then five seconds from that", async () => {
+  it("asks at once on coming to the front again, and is then five seconds from its answer", async () => {
     const { time, asked, watch, answer } = setup();
     watch.start();
     await answer(10);
@@ -224,8 +222,8 @@ describe("watchEvery", () => {
     await time.pass(2990);
     // The request that was due at five seconds is not asked as well.
     expect(asked).toHaveLength(2);
-    await time.pass(2000);
-    expect(asked.map((one) => one.at)).toEqual([0, 2010, 7010]);
+    await time.pass(2010);
+    expect(asked.map((one) => one.at)).toEqual([0, 2010, 7020]);
   });
 
   it("schedules nothing after an answer that comes while the page is hidden", async () => {
@@ -255,9 +253,7 @@ describe("watchEvery", () => {
     let asked = 0;
     const watch = watchEvery({
       every: 5000,
-      giveUp: 15_000,
       visible: () => true,
-      now: time.now,
       setTimer: time.setTimer,
       clearTimer: time.clearTimer,
       ask: () => {

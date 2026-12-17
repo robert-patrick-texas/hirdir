@@ -5,13 +5,17 @@
 //
 // The pages are drawn by React into a stand-in for the browser's document, with the clock
 // in the test's hands and every answer of the server given here, so that a request that is
-// not sent is seen not to be, with no wait. About's limit of 15 seconds for an answer is
-// left out: it becomes 30 (P-374 (7)). So are the words of a proxy's 429 and the Loading…
-// of the past imports while the server is away (P-377 (5)). So are the reads of whether the
-// background work runs, asked while a job waits its turn (useWorker): P-374 (6) puts that on
-// the job's answer, and the page no longer asks. So is what the past imports say of their own
-// failure while the job on the page is followed and read well: P-374 (4) says the list
-// speaks only when no job is followed.
+// not sent is seen not to be, with no wait. Round 1 left out three answers that 0.9.25
+// changes, pinned since as they are now: the words of a proxy's 429 and the Loading… of the
+// past imports while the server is away (P-377 (5)), and what the past imports say of their
+// own failure while the job on the page is followed and read well, which is nothing: the
+// list speaks only when no job is followed (P-374 (4)).
+//
+// 0.9.25: the four readers are one hook, `useWatch` (P-374 (3)). Every reader reads
+// nothing while the tab is hidden, honours `Retry-After` and counts from the answer: the
+// cases that moved say what they answered before. About waits 30 seconds for an answer, as
+// every page does (P-374 (7)). The reads of whether the background work runs, which the
+// page asked while a job waited its turn, are gone: the job says it (P-374 (6)).
 
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +23,9 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerLoad } from "../components/ServerLoad";
 import { Import } from "../pages/Import";
+import { askAgain } from "./hooks";
+import type { Job } from "./preview";
+import { useJob } from "./useJob";
 
 const stage = vi.hoisted(() => {
   const HTML = "http://www.w3.org/1999/xhtml";
@@ -229,7 +236,10 @@ interface Asked {
   signal: AbortSignal | null;
 }
 
-/** An answer, or none at all: the server is away. An answer "after" comes so late. */
+/**
+ * An answer, or none at all: the server is away. An answer "after" comes so late, and one
+ * "after" -1 at once, before the page has done what sending did.
+ */
 type Given = Response | "away";
 type Answer = Given | { after: number; answer: Given };
 
@@ -281,8 +291,11 @@ vi.stubGlobal("fetch", (input: string, init: RequestInit = {}) => {
   const { after, answer } =
     given instanceof Response || given === "away" ? { after: 0, answer: given } : given;
   return new Promise<Response>((done, fail) => {
+    // A request that is let go ends at once, as in a browser.
+    init.signal?.addEventListener("abort", () => fail(new DOMException("Aborted", "AbortError")));
     const come = () => (answer === "away" ? fail(new TypeError("Failed to fetch")) : done(answer));
-    if (after > 0) setTimeout(come, after);
+    if (after < 0) come();
+    else if (after > 0) setTimeout(come, after);
     else coming.push(come);
   });
 });
@@ -358,12 +371,23 @@ async function open(path: string): Promise<Node> {
         createElement(Route, { path: "/import", element: createElement(Import) }),
         createElement(Route, { path: "/import/:hid", element: createElement(Import) }),
         createElement(Route, { path: "/about", element: createElement(ServerLoad) }),
+        createElement(Route, { path: "/given", element: createElement(GivenJob) }),
       ),
     ),
   );
   leave = () => root.unmount();
   await settle();
   return container;
+}
+
+/**
+ * A job the page holds already and reads afresh, as the Import page holds the answer of a
+ * file it sent: one that is previewed, and so not followed.
+ */
+function GivenJob() {
+  const given = job("previewed") as unknown as Job;
+  const followed = useJob(given.hid, { first: given, afresh: true });
+  return createElement("p", null, followed.error?.message ?? "");
 }
 
 /** Leave the page: what it shows is gone. */
@@ -490,6 +514,7 @@ function inTurn(...answers: (() => Answer)[]): () => Answer {
 
 const ok = (body: unknown) => () => json(body);
 const late = (after: number, answer: () => Given) => (): Answer => ({ after, answer: answer() });
+const atOnce = (answer: () => Given) => (): Answer => ({ after: -1, answer: answer() });
 
 /** Answer each route by its own rule, and anything else as not found. */
 function serve(routes: Record<string, () => Answer>): void {
@@ -580,13 +605,30 @@ describe("the job on the Import page, read again by the clock (useJob)", () => {
     expect(readsOf(JOB)).toEqual([0, 1000, 2000]);
   });
 
-  it("goes on reading while the tab is behind others", async () => {
+  // 0.9.25: it went on reading while the tab was behind others (P-374).
+  it("reads nothing while the tab is behind others, and at once on coming back", async () => {
     serve({ [JOB]: ok(job("applying")), [LIST]: ok(list()) });
     await open("/import/IMP-000001");
     await passTo(500);
     stage.doc.show(false);
     await passTo(3500);
-    expect(readsOf(JOB)).toEqual([0, 1000, 2000, 3000]);
+    expect(readsOf(JOB)).toEqual([0]);
+    stage.doc.show(true);
+    await settle();
+    await passTo(4600);
+    expect(readsOf(JOB)).toEqual([0, 3500, 4500]);
+  });
+
+  it("reads a job it holds again at Try again, where a busy server refused its reading", async () => {
+    serve({ [JOB]: inTurn(FAILS.busy, ok(job("previewed"))) });
+    await open("/given");
+    await passTo(20_000);
+    expect(readsOf(JOB)).toEqual([0]);
+    askAgain();
+    await settle();
+    expect(readsOf(JOB)).toEqual([0, 20_000]);
+    await passTo(40_000);
+    expect(readsOf(JOB)).toEqual([0, 20_000]);
   });
 
   it("lets go of the read that is out when the page is left, and reads nothing more", async () => {
@@ -682,22 +724,38 @@ describe("the past imports, read again by the clock (PastJobs)", () => {
     expect(readsOf(LIST)).toEqual([0, 2000]);
   });
 
-  it("goes on reading while the tab is behind others, and reads nothing once the page is left", async () => {
+  // 0.9.25: it went on reading while the tab was behind others (P-374).
+  it("reads nothing while the tab is behind others, at once on coming back, and nothing once the page is left", async () => {
     serve({ [LIST]: ok(list("applying")) });
     await open("/import");
     await passTo(500);
     stage.doc.show(false);
     await passTo(4500);
-    expect(readsOf(LIST)).toEqual([0, 2000, 4000]);
+    expect(readsOf(LIST)).toEqual([0]);
+    stage.doc.show(true);
+    await settle();
+    await passTo(6600);
+    expect(readsOf(LIST)).toEqual([0, 4500, 6500]);
     await close();
     await passTo(20_000);
-    expect(readsOf(LIST)).toEqual([0, 2000, 4000]);
+    expect(readsOf(LIST)).toEqual([0, 4500, 6500]);
+  });
+
+  // 0.9.25: the reading was timed from a change of what the page drew, which an answer
+  // that came before the page drew the reading did not make: the list was read no more
+  // (P-374).
+  it("reads the list again two seconds after an answer that comes before the page has drawn its reading", async () => {
+    serve({ [LIST]: atOnce(() => json(list("applying"))) });
+    await open("/import");
+    await passTo(6500);
+    expect(readsOf(LIST)).toEqual([0, 2000, 4000, 6000]);
   });
 });
 
 // Pins today's answer for 0.9.25 (P-370).
 describe("the server's own measures on About, read again by the clock (watchEvery)", () => {
-  it("asks at once, and every five seconds counted from when it last asked", async () => {
+  // 0.9.25: it counted the five seconds from when it last asked (P-374).
+  it("asks at once, and five seconds after each answer", async () => {
     serve({
       [LOAD]: inTurn(
         ok(load()),
@@ -706,8 +764,8 @@ describe("the server's own measures on About, read again by the clock (watchEver
       ),
     });
     await open("/about");
-    await passTo(15_500);
-    expect(readsOf(LOAD)).toEqual([0, 5000, 10_000, 15_000]);
+    await passTo(17_500);
+    expect(readsOf(LOAD)).toEqual([0, 5000, 12_000, 17_000]);
   });
 
   it("asks a whole five seconds after an answer that took five seconds or more", async () => {
@@ -723,15 +781,16 @@ describe("the server's own measures on About, read again by the clock (watchEver
   });
 
   it.each([
-    ["the server is away", FAILS.away],
-    ["an error of the server", FAILS.error],
-    ["a busy server that says to wait 5 seconds", FAILS.busy],
-    ["a proxy's 429 that says to wait 30 seconds", () => tooMany(30)],
-  ])("asks five seconds after a request that failed: %s", async (_, fails) => {
+    ["the server is away", 5000, FAILS.away],
+    ["an error of the server", 5000, FAILS.error],
+    ["a busy server that says to wait 5 seconds", 5000, FAILS.busy],
+    // 0.9.25: it asked five seconds after, whatever the answer said (P-374).
+    ["a proxy's 429 that says to wait 30 seconds", 30_000, () => tooMany(30)],
+  ])("asks after a request that failed: %s, %i ms after it", async (_, wait, fails) => {
     serve({ [LOAD]: inTurn(late(1500, fails), ok(load())) });
     await open("/about");
-    await passTo(12_000);
-    expect(readsOf(LOAD)).toEqual([0, 6500, 11_500]);
+    await passTo(1500 + wait + 5500);
+    expect(readsOf(LOAD)).toEqual([0, 1500 + wait, 6500 + wait]);
   });
 
   it("asks nothing while the tab is behind others, and once at once on coming back", async () => {
@@ -760,6 +819,27 @@ describe("the server's own measures on About, read again by the clock (watchEver
     stage.doc.show(true);
     await passTo(2000);
     expect(readsOf(LOAD)).toEqual([0]);
+  });
+
+  it("0.9.25: gives up a request with no answer in 30 seconds, as every page does, in the same words (P-374)", async () => {
+    serve({
+      [LOAD]: inTurn(
+        ok(load()),
+        late(60_000, () => json(load())),
+        ok(load()),
+      ),
+    });
+    const page = await open("/about");
+    await passTo(34_999);
+    expect(readsOf(LOAD)).toEqual([0, 5000]);
+    await passTo(35_500);
+    const since = page.all().find((one) => one.getAttribute("data-testid") === "load-since");
+    expect(since?.getAttribute("data-stale")).toBe("true");
+    expect(since?.textContent).toContain(
+      ": The server could not be reached. Check the connection and try again. These are the numbers of",
+    );
+    await passTo(40_500);
+    expect(readsOf(LOAD)).toEqual([0, 5000, 40_000]);
   });
 
   it("lets go of the request that is out when the page is left, and asks nothing more", async () => {
@@ -875,6 +955,12 @@ const WHO_SPEAKS: Speaks[] = [
     jobSays: trying("import", ERROR, true),
     listSays: "",
   },
+  // 0.9.25: the list fails and the job is read well: the list says nothing of it, and goes
+  // on trying, where it said its own failure once the job had been read twice after it
+  // (P-374).
+  { job: "followed", list: "away", read: "answered", jobSays: "", listSays: "" },
+  { job: "followed", list: "busy", read: "answered", jobSays: "", listSays: "" },
+  { job: "followed", list: "error", read: "answered", jobSays: "", listSays: "" },
   // Both fail: the server's failure is said once, by the job's part.
   {
     job: "followed",
@@ -913,6 +999,25 @@ const WHO_SPEAKS: Speaks[] = [
     listSays: "",
   },
 ];
+
+describe("0.9.25: plainer words on the Import page (P-377)", () => {
+  it("says of a proxy's 429 on a job that the page tries again, and when, with no button", async () => {
+    serve({ [JOB]: inTurn(ok(job("applying")), () => tooMany(6)), [LIST]: ok(list("applied")) });
+    const page = await open("/import/IMP-000001");
+    await passTo(1500);
+    expect(saysOf(jobPart(page))).toBe(
+      "goes on trying: The import could not be read. This page tries again in 6 seconds.",
+    );
+  });
+
+  it("says no Loading… of the past imports for as long as the server is away beside a job", async () => {
+    serve({ [JOB]: FAILS.away, [LIST]: FAILS.away });
+    const page = await open("/import/IMP-000001");
+    await passTo(12_000);
+    expect(readsOf(LIST).length).toBeGreaterThan(3);
+    expect(listPart(page)?.textContent).not.toContain("Loading…");
+  });
+});
 
 // Pins today's answer for 0.9.25 (P-370).
 describe("who speaks of a failure on the Import page (P-360)", () => {

@@ -11,6 +11,9 @@ import {
 } from "./sort";
 import type { SortControl } from "./useSorting";
 
+/** What a table read: its rows where they have come, and why they did not. */
+type Held = Pick<Loaded<unknown>, "data" | "error">;
+
 interface Options<T> {
   /** The field of the route's `sort` behind each column the server sorts by. */
   fields: SortFields;
@@ -40,9 +43,9 @@ export interface ServerSort<T> {
   /**
    * What was read, kept on show while the rows are read again in another order: the
    * table does not go away at a click on a header, and the header that was pressed
-   * keeps the focus. Wrap the `useLoad` of the rows in it.
+   * keeps the focus. Wrap the `useLoad` of the rows in it, or what else holds them.
    */
-  held: <D>(loaded: Loaded<D>) => Loaded<D>;
+  held: <L extends Held>(loaded: L) => L;
 }
 
 /**
@@ -67,7 +70,7 @@ export function useServerSort<T>({ fields, local = {}, onChange }: Options<T>): 
     onChange?.();
   }
 
-  function held<D>(loaded: Loaded<D>): Loaded<D> {
+  function held<L extends Held>(loaded: L): L {
     if (loaded.data !== undefined) {
       // Remembered during the render that brought it: the next order is shown over it.
       if (kept.data !== loaded.data || kept.pending) {
@@ -76,7 +79,7 @@ export function useServerSort<T>({ fields, local = {}, onChange }: Options<T>): 
       return loaded;
     }
     if (!kept.pending || loaded.error || kept.data === undefined) return loaded;
-    return { ...loaded, data: kept.data as D };
+    return { ...loaded, data: kept.data };
   }
 
   return {

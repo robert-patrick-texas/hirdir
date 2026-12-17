@@ -21,7 +21,6 @@ import {
   failureText,
   firstPage,
   hasPreview,
-  isOutcome,
   isPreviewing,
   isUnderWay,
   isWorking,
@@ -36,7 +35,6 @@ import {
   NOT_APPLIED_LEAD,
   notedQuery,
   OLD_FAILURE,
-  type Outcome,
   outcomeLabel,
   outcomeOptions,
   PREVIEW_FAILED_LEAD,
@@ -47,17 +45,18 @@ import {
   previewWaiting,
   progressText,
   ROWS_PAGE,
+  type RowsShown,
   reasonText,
   recordPath,
   refusedAtApply,
   rowsQuery,
+  rowsShown,
   rowsToApply,
   STOPPED_LEAD,
   saysUnmatched,
   stoppedText,
   unmatchedMore,
   unmatchedText,
-  waitsItsTurn,
   workerNote,
 } from "../lib/preview";
 import { allows } from "../lib/roles";
@@ -65,7 +64,6 @@ import { useSaid } from "../lib/said";
 import type { SortColumns } from "../lib/sort";
 import { PREVIEW_ROWS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
-import { useWorker } from "../lib/useWorker";
 import { SelectField } from "./Field";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
@@ -242,17 +240,18 @@ interface PreviewRowsProps {
 }
 
 /**
- * The rows of a preview, a page at a time, all of them or those of one outcome. Once an
- * apply has begun, each row also says what the apply did with it. 0.9.19: none while the
- * job is being previewed, when the server lists none, or when its preview failed; once it
- * is previewed they are read, the first of them too (P-325).
+ * The rows of a preview, a page at a time, all of them, those of one outcome, or, 0.9.25,
+ * those with a note (P-377). Once an apply has begun, each row also says what the apply did
+ * with it. 0.9.19: none while the job is being previewed, when the server lists none, or
+ * when its preview failed; once it is previewed they are read, the first of them too
+ * (P-325).
  */
 export function PreviewRows(props: PreviewRowsProps) {
   return hasPreview(props.job) ? <RowsOfPreview {...props} /> : null;
 }
 
 function RowsOfPreview({ job, preview, turn = 0 }: PreviewRowsProps) {
-  const [outcome, setOutcome] = useState<Outcome | "">("");
+  const [outcome, setOutcome] = useState<RowsShown>("");
   const [offset, setOffset] = useState(0);
   // The server pages the rows and sorts them, over every row and not the page on show: a
   // header asks for the rows in its order, from the first page.
@@ -290,7 +289,7 @@ function RowsOfPreview({ job, preview, turn = 0 }: PreviewRowsProps) {
           name="outcome"
           value={outcome}
           onChange={(next) => {
-            setOutcome(isOutcome(next) ? next : "");
+            setOutcome(rowsShown(next));
             setOffset(0);
           }}
         >
@@ -345,7 +344,11 @@ function RowsOfPreview({ job, preview, turn = 0 }: PreviewRowsProps) {
                 {rows.data.items.length === 0 && (
                   <tr>
                     <td colSpan={applying ? 6 : 5} className="muted">
-                      {outcome === "" ? "There are no rows." : "No row has this outcome."}
+                      {outcome === ""
+                        ? "There are no rows."
+                        : outcome === "noted"
+                          ? "No row has a note."
+                          : "No row has this outcome."}
                     </td>
                   </tr>
                 )}
@@ -673,12 +676,8 @@ export function ApplyPreview(props: ApplyPreviewProps) {
   const working = busy || props.busy === true;
   const rest = rowsToApply(job);
   const mayApply = allows(user.role, "inventory");
-  const worker = useWorker(waitsItsTurn(job));
-  const note = workerNote(job, worker);
-  const said = useSaid(
-    [jobSaid(job, worker, noun), note].filter(Boolean).join(" "),
-    isUnderWay(job),
-  );
+  const note = workerNote(job);
+  const said = useSaid([jobSaid(job, noun), note].filter(Boolean).join(" "), isUnderWay(job));
   const alarm = useSaid(jobAlarm(job), false);
 
   // 0.9.23: a button pressed here is disabled until the answer comes, and gone once the
@@ -753,7 +752,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         {isPreviewing(job) && (
           <WhileUnderWay testId="preview-progress">
             <p>
-              {previewWaiting(job, worker) ? (
+              {previewWaiting(job) ? (
                 <strong data-testid="preview-progress-state">
                   Waiting to be previewed, in its turn.
                 </strong>

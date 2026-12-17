@@ -23,7 +23,7 @@ from hirdir.auth.roles import Role
 from hirdir.db.engine import make_engine, make_sessions
 from hirdir.db.models import ImportJob, ImportRow
 from hirdir.domain import audit
-from hirdir.io import imports, kept
+from hirdir.io import background, imports, kept
 from tests.api import test_cli
 from tests.api.inventory import API, Maker, previewed, wait_for_job
 
@@ -557,6 +557,48 @@ def test_a_job_that_waits_says_how_many_jobs_are_taken_up_before_it(
     assert (later["status"], later["ahead"]) == ("previewing", 1)
     go_on.set()
     assert wait_for_job(client, make.headers, later["hid"])["ahead"] == 0
+
+
+def test_a_job_says_whether_the_background_work_is_being_done_as_about_does(
+    make: Maker, client: TestClient, catalog: dict
+) -> None:
+    """Each answer that holds a job says `worker` as `GET /about/load` says it when the job
+    is read, so that a page that follows a job that waits needs no second read to say why
+    (P-374)."""
+    state = cast(FastAPI, client.app).state
+    waiting = send(make, csv(switches(101))).json()["job"]
+
+    def said() -> set[str]:
+        """What every answer that holds a job says, and what About says."""
+        tags = send(make, "label\nlab\n", entity="tags").json()["job"]
+        queued = client.post(f"{API}/imports/{tags['hid']}/apply", headers=make.headers)
+        assert queued.status_code == 202, queued.text
+        bulk = client.post(
+            f"{API}/items/bulk-update",
+            json={"all_rows": True, "set": {"comments": "x"}},
+            headers=make.headers,
+        )
+        assert bulk.status_code == 201, bulk.text
+        listed = (
+            make.get("/imports", limit=10)["items"] + make.get("/imports", source="bulk")["items"]
+        )
+        return {
+            tags["worker"],
+            queued.json()["worker"],
+            bulk.json()["job"]["worker"],
+            make.get(f"/imports/{waiting['hid']}")["worker"],
+            *(job["worker"] for job in listed),
+            make.get("/about/load")["worker"],
+        }
+
+    # The routes of a test are worked by a thread of the server itself.
+    assert waiting["worker"] == "in_process"
+    assert said() == {"in_process"}
+    state.worker.stop()
+    assert said() == {"not_running"}
+    # The process of its own holds its lock while it runs.
+    with background.hold_lock(state.config.state_dir):
+        assert said() == {"running"}
 
 
 def test_how_many_are_ahead_is_one_count_read_only_while_a_job_waits(

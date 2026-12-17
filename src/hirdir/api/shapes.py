@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.api import circuit_shapes
 from hirdir.api import records as shapes
+from hirdir.api.schemas import WorkerState
 from hirdir.db.models import (
     Address,
     Agreement,
@@ -1671,10 +1672,11 @@ def rule_out(rule: LifecycleRule) -> shapes.LifecycleRuleOut:
     return shapes.LifecycleRuleOut.model_validate(rule)
 
 
-def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
+def job_out(db: Session, job: ImportJob, worker: WorkerState) -> shapes.ImportJobOut:
     """Return a stored preview with the username of whoever made it, and what is worked
     out when it is read: how many jobs are ahead of it, its system, why it marks nothing
-    not reported, and its first unmatched rows and records not reported."""
+    not reported, its first unmatched rows and records not reported, and `worker`, whether
+    the background work is being done as it is read (P-374)."""
     maker = db.get(User, job.created_by) if job.created_by else None
     applier = db.get(User, job.applied_by) if job.applied_by else None
     system = db.get(ExternalSystem, job.system_hid) if job.system_hid else None
@@ -1691,6 +1693,7 @@ def job_out(db: Session, job: ImportJob) -> shapes.ImportJobOut:
             "row_count": job.row_count,
             "rows_previewed": job.rows_previewed,
             "ahead": imports.ahead(db, job),
+            "worker": worker,
             "created": job.created,
             "updated": job.updated,
             "unchanged": job.unchanged,
@@ -1731,13 +1734,13 @@ def row_out(row: ImportRow) -> shapes.ImportRowOut:
     return shapes.ImportRowOut.model_validate(row)
 
 
-def preview_out(db: Session, job: ImportJob) -> shapes.ImportPreview:
+def preview_out(db: Session, job: ImportJob, worker: WorkerState) -> shapes.ImportPreview:
     """Return a preview: the job, and the first of its rows; none while the background
     work previews it (P-325)."""
     previewing = job.status == imports.PREVIEWING
     rows = [] if previewing else imports.list_rows(db, job.hid, None, FIRST_ROWS, 0)[0]
     return shapes.ImportPreview(
-        job=job_out(db, job),
+        job=job_out(db, job, worker),
         rows=[row_out(row) for row in rows],
         not_reported_first=_labelled(imports.not_reported_first(db, job)),
         unmatched_first=_unmatched(db, job),
