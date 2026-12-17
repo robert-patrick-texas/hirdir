@@ -261,8 +261,11 @@ def _checked(
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         values["name"] = name
         values["name_key"] = records.key(name)
-    if "effect" in fields or line is None:
-        values["effect"] = records.checked_choice(fields.get("effect") or ADD, EFFECTS, "effect")
+    if "effect" in fields:
+        effect = records.required("effect", fields["effect"])
+        values["effect"] = records.checked_choice(effect, EFFECTS, "effect")
+    elif line is None:
+        values["effect"] = ADD
     for name in ("quantity", "units_each", "factor", "share"):
         if name in fields:
             given = fields[name]

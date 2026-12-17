@@ -364,6 +364,23 @@ def checked_status(value: Any, allowed: tuple[str, ...] = ("draft", "active")) -
     return status
 
 
+def checked_truth(name: str, value: Any) -> bool:
+    """Return a yes or no that a change gives, or refuse anything but true or false. Such
+    a field always has a value, so a file's `!clear` is refused in it, as the API
+    refuses null there (P-381)."""
+    if not isinstance(value, bool):
+        raise Invalid(f"{name} is not acceptable", {name: "true or false"})
+    return value
+
+
+def required(name: str, value: Any) -> Any:
+    """Return what a change gives a field that always has a value, or refuse a clear: a
+    file's `!clear` is refused there, as the API refuses null (P-381)."""
+    if value is None:
+        raise Invalid(f"{name} is not acceptable", {name: "must not be blank"})
+    return value
+
+
 def checked_day(name: str, value: Any) -> date | None:
     """Return a day a change gives, or refuse what is not a date."""
     if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):

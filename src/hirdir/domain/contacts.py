@@ -675,7 +675,7 @@ def _checked_assignment(
             raise Invalid("an assignment is in a role", {"role": "must not be blank"})
         values["role"] = choices.checked(db, geography.ROLE_LIST, role, "role")
     role = values.get("role", assignment.role if assignment is not None else "")
-    stop = bool(final("stop_inheritance", False))
+    stop = records.checked_truth("stop_inheritance", final("stop_inheritance", False))
     contact_hid = final("contact_hid") or None
     if stop and contact_hid is not None:
         raise Invalid(

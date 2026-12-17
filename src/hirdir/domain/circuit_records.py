@@ -606,9 +606,12 @@ def _network(db: Session, value: Any, circuit: Circuit | None) -> str | None:
     return hid
 
 
-def _checked(db: Session, fields: dict[str, Any], circuit: Circuit | None) -> dict[str, Any]:
-    """Return the values to store for fields, checked against the circuit as it will be."""
-    values: dict[str, Any] = {}
+def _checked(
+    db: Session, fields: dict[str, Any], circuit: Circuit | None, *, retiring: bool = False
+) -> dict[str, Any]:
+    """Return the values to store for fields, checked against the circuit as it will be.
+    With `retiring`, the circuit is to be retired, as the retire route asks."""
+    values: dict[str, Any] = {"record_status": records.RETIRED} if retiring else {}
     if "name" in fields:
         name = records.clean(fields["name"])
         if name is None:
@@ -653,9 +656,7 @@ def _checked(db: Session, fields: dict[str, Any], circuit: Circuit | None) -> di
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
     if "production" in fields:
-        if not isinstance(fields["production"], bool):
-            raise Invalid("production is not acceptable", {"production": "true or false"})
-        values["production"] = fields["production"]
+        values["production"] = records.checked_truth("production", fields["production"])
     if "support_weight" in fields:
         values["support_weight"] = _weight(fields["support_weight"])
     if "owner_hid" in fields:
@@ -699,6 +700,7 @@ def _check_whole(db: Session, values: dict[str, Any], circuit: Circuit | None, f
         if given is not None and given > port:
             raise Invalid(f"{rate} is above the port speed", {rate: "not more than port_mbps"})
     _check_dates(final)
+    _check_disconnection(db, values, circuit, final)
     carrier = final("carrier_hid")
     if final("carrier_circuit_id") is not None and carrier is None:
         raise Invalid(
@@ -754,6 +756,40 @@ def _check_whole(db: Session, values: dict[str, Any], circuit: Circuit | None, f
                     "another network, or none, with the change"
                 },
             )
+
+
+def _check_disconnection(
+    db: Session, values: dict[str, Any], circuit: Circuit | None, final: Any
+) -> None:
+    """Hold a retired circuit to its cost side's disconnection (P-380): a circuit that is
+    not a draft is retired on that day or after, and a retired circuit's day is not moved
+    to one to come. A circuit retired so before 0.9.26 stays as it is. A row of a file
+    that makes one retired is taken, and its notes ask for the date to be corrected."""
+    if final("record_status") != records.RETIRED:
+        return
+    side = final("cost_side")
+    dated = SimpleNamespace(cost_side=side, **{name: final(name) for name in DATES})
+    _, day = circuits.deciding_dates(dated)
+    if day is None or day <= today(db):
+        return
+    if circuit is None:
+        if records.noted_in_file(
+            f"the circuit is retired and disconnected on {day}, a day to come: correct the date"
+        ):
+            return
+    elif circuit.record_status == "draft":
+        return
+    elif circuit.record_status == records.RETIRED:
+        if circuits.deciding_dates(circuit)[1] == day:
+            return
+        read = ["cost_side", f"{side}_disconnected_on"]
+        if side == "z" and final("z_disconnected_on") is None:
+            read.append("a_disconnected_on")
+        why = "the circuit is retired: bring it back first"
+        moved = [name for name in read if name in values and values[name] != getattr(circuit, name)]
+        raise Invalid(why, dict.fromkeys(moved, why))
+    why = f"the circuit is disconnected on {day}: retire it on that day or after"
+    raise Invalid(why, {"record_status": why})
 
 
 def _check_dates(final: Any) -> None:
@@ -825,15 +861,8 @@ def update_circuit(
 def retire_circuit(db: Session, context: AuditContext, hid: str, row_version: int) -> Circuit:
     """Retire a circuit. Its parts and its groups stay on record, and it takes no new part."""
     circuit = get_circuit(db, hid)
-    records.apply(
-        db,
-        context,
-        RECORD_TYPE,
-        circuit,
-        row_version,
-        {"record_status": "retired"},
-        action="retire",
-    )
+    values = _checked(db, {}, circuit, retiring=True)
+    records.apply(db, context, RECORD_TYPE, circuit, row_version, values, action="retire")
     return circuit
 
 

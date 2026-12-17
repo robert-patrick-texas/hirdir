@@ -715,7 +715,7 @@ def _same_as_address(fields: dict[str, Any], values: dict[str, Any], record: Any
     and a shipping address of the record's own beside it would say two things.
     """
     if SAME in fields:
-        values[SAME] = bool(fields[SAME])
+        values[SAME] = records.checked_truth(SAME, fields[SAME])
 
     def final(name: str) -> Any:
         return values.get(name, getattr(record, name) if record is not None else None)

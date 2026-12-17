@@ -207,6 +207,9 @@ class Run:
         self.notes: list[str] = []
         self._undo: list[Callable[[], None]] = []
         self._vendors: dict[str, str] = {}
+        # The names that no vendor answered to, which are not looked for again until a
+        # vendor is made or changed (P-382 (5)).
+        self._no_vendor: set[str] = set()
         self._entries: dict[tuple[str, str], str] = {}
         self._owners: dict[str, str] = {}
         # The row being worked, and the rows that named a master of each stack: the
@@ -334,8 +337,9 @@ class Run:
 
     def renamed(self) -> None:
         """A row has changed a vendor or a catalog entry itself: what was looked up
-        under their names is looked up afresh."""
+        under their names, and found or not, is looked up afresh."""
         self._vendors.clear()
+        self._no_vendor.clear()
         self._entries.clear()
 
     def claim(self, hid: str) -> None:
@@ -352,13 +356,13 @@ class Run:
                 return vendor
         key = records.key(text)
         known = self._vendors.get(key)
-        if known is None:
-            # Only what was found is remembered. That a vendor is not there is looked
-            # up again each time, because a row of the file may have made it since.
+        if known is None and key not in self._no_vendor:
             found = catalog.find_vendor(self.db, text)
             if found is not None:
                 known = found.hid
                 self._learn(self._vendors, key, known)
+            else:
+                self._no_vendor.add(key)
         if known is not None:
             return self._get(Vendor, known)
         if not create:
@@ -369,6 +373,7 @@ class Run:
             vendor = catalog.create_vendor(
                 self.db, self.context, {"name": text, "review_status": MADE_BY_A_FILE}
             )
+        self._no_vendor.discard(key)
         self._learn(self._vendors, key, vendor.hid)
         self._stub(vendor.hid, f"creates the vendor {vendor.name}, to be reviewed")
         return vendor
@@ -1174,8 +1179,6 @@ class Owners(Entity):
             ),
             **_status(values, record),
         }
-        if given.get("is_external", _MISSING) is None:
-            given["is_external"] = False
         if given.get("tags", _MISSING) is None:
             given["tags"] = []
         if record is None:
@@ -1225,8 +1228,6 @@ class _Places(Entity):
         given = {**_plain_fields(values, (*self._fields, "tags")), **_status(values, record)}
         if given.get("tags", _MISSING) is None:
             given["tags"] = []
-        if given.get(geography.SAME, _MISSING) is None:
-            given[geography.SAME] = False
         if given.get(records.LINKS, _MISSING) is None:
             given[records.LINKS] = []
         return given
@@ -1828,8 +1829,6 @@ class ContactAssignments(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = _plain_fields(values, ("role", "priority", "stop_inheritance"))
-        if given.get("stop_inheritance", _MISSING) is None:
-            given["stop_inheritance"] = False
         if "contact" in values:
             contact = values["contact"]
             given["contact_hid"] = run.contact(contact).hid if contact is not None else None
@@ -1927,8 +1926,11 @@ class OwnerMembers(Entity):
         for name in ("owner", "contact"):
             if name not in values:
                 continue
-            named = run.owner(values[name]) if name == "owner" else run.contact(values[name])
-            if named.hid != getattr(record, f"{name}_hid"):
+            # A cleared cell names none, which is not the member's own either (P-381).
+            text, named = values[name], None
+            if text is not None:
+                named = run.owner(text) if name == "owner" else run.contact(text)
+            if named is None or named.hid != getattr(record, f"{name}_hid"):
                 raise Invalid(
                     "a member stays with its owner and its contact",
                     {name: "remove this member and add the other"},
@@ -4170,8 +4172,6 @@ class Coverage(Entity):
 
     def write(self, run: Run, record: Any | None, values: Mapping[str, Any], new: bool) -> Any:
         given = _plain_fields(values, ("starts_on", "ends_on", "left_service"))
-        if given.get("left_service", _MISSING) is None:
-            given["left_service"] = False
         if record is None:
             for name in ("contract", "item"):
                 if not values.get(name):
@@ -5408,10 +5408,11 @@ class DeviceGroupMembers(Entity):
         for name, model in (("group", DeviceGroup), ("item", Item)):
             if name not in values:
                 continue
-            named = (
-                run.group(values[name]) if model is DeviceGroup else run.item(values[name], name)
-            )
-            if named.hid != getattr(record, f"{name}_hid"):
+            # A cleared cell names none, which is not the membership's own either (P-381).
+            text, named = values[name], None
+            if text is not None:
+                named = run.group(text) if model is DeviceGroup else run.item(text, name)
+            if named is None or named.hid != getattr(record, f"{name}_hid"):
                 raise Invalid(
                     "a membership stays with its group and its item",
                     {name: "end this membership and add the other"},
@@ -5599,8 +5600,6 @@ class Addresses(Entity):
         if "network" in values:
             network = values["network"]
             given["network_hid"] = run.network(network).hid if network is not None else None
-        if given.get("is_primary", _MISSING) is None:
-            given["is_primary"] = False
         if record is None:
             given.update(self._holder(run, values))
             return addresses.create_address(run.db, run.context, _new(given))
@@ -5923,9 +5922,6 @@ class Circuits(Entity):
             wanted = given.get(f"z_{day}")
             if own is None and wanted is not None and wanted in (before, after):
                 del given[f"z_{day}"]
-        if "production" in given and given["production"] is None:
-            # True unless said: a cleared cell says nothing.
-            given["production"] = True
         # A rate that is the full rate of the port, on a circuit that gives none of its
         # own, leaves it at the port's: an import makes no override of what it inherits.
         port = given.get("port_mbps", record.port_mbps if record is not None else None)

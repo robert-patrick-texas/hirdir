@@ -301,7 +301,8 @@ def _shared(db: Session, fields: dict[str, Any], record: Any | None) -> dict[str
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
     if "status" in fields:
-        values["status"] = records.checked_choice(fields["status"] or ACTIVE, STATUSES, "status")
+        status = records.required("status", fields["status"])
+        values["status"] = records.checked_choice(status, STATUSES, "status")
     for name in (*TEXTS, "next_number", "next_purchase_reference"):
         if name in fields:
             values[name] = records.clean(fields[name])
@@ -1019,10 +1020,7 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
         )
     for name in ("ends_with_term", "next_with_agreement"):
         if name in fields:
-            marked = fields[name] or False
-            if not isinstance(marked, bool):
-                raise Invalid("the mark is true or false", {name: "true or false"})
-            values[name] = marked
+            values[name] = records.checked_truth(name, fields[name])
     if values.get("next_with_agreement") and (
         final("agreement_hid") is None
         or final("next_starts_on") is not None
@@ -2138,7 +2136,9 @@ def add_coverage(
             item_hid=item.hid,
             starts_on=starts_on,
             ends_on=ends_on,
-            left_service=bool(entry.get("left_service")),
+            left_service=records.checked_truth(
+                f"{where}left_service", entry.get("left_service", False)
+            ),
         )
         # What is not so is not said: a coverage that began as any other says nothing
         # of an item that left.
@@ -2179,7 +2179,7 @@ def update_coverage(
             )
     moved = any(values[name] != getattr(coverage, name) for name in values)
     if "left_service" in fields:
-        values["left_service"] = bool(fields["left_service"])
+        values["left_service"] = records.checked_truth("left_service", fields["left_service"])
     # What says nothing new is not a change, and is not refused: a file of coverage
     # that is loaded back as it was exported holds those of retired contracts too.
     changes = any(values[name] != getattr(coverage, name) for name in values)

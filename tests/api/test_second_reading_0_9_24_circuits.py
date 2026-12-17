@@ -15,10 +15,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.ids import new_hid
 from tests.api.test_circuits import Desk
+from tests.api.test_files import Files
 
 TODAY = date.today()
 LONG_AGO = "2020-01-01"
+ROOM = "Americas > Central > Site-2 > Building 1 > Room 102"
 # The first of a month a little more than two years ahead.
 FUTURE = (TODAY + timedelta(days=800)).replace(day=1)
 
@@ -62,14 +65,21 @@ def lab(desk: Desk) -> dict[str, dict[str, Any]]:
             "Retired gone", a_activated_on=LONG_AGO, a_disconnected_on="2025-06-30"
         ),
         "retired_open": circuit("Retired open", a_activated_on=LONG_AGO),
-        "retired_later": circuit(
-            "Retired later", a_activated_on=LONG_AGO, a_disconnected_on=soon_gone
-        ),
     }
-    for name in ("retired_gone", "retired_open", "retired_later"):
+    for name in ("retired_gone", "retired_open"):
         record = made[name]
         desk.post(f"/circuits/{record['hid']}/retire", {"row_version": record["row_version"]}, 200)
         made[name] = desk.again(record)
+    # Retired before its disconnection, as a circuit retired before 0.9.26 may be: since
+    # then, a file that makes it retired is the one way to have it (P-380).
+    files, hid = Files(desk.client, desk.headers), new_hid()
+    files.load(
+        "circuits",
+        "hid,name,a_location,z_note,a_activated_on,a_disconnected_on,record_status\n"
+        f"{hid},Retired later,{ROOM},carrier network,{LONG_AGO},{soon_gone},retired\n",
+    )
+    files.load("circuit_costs", f"circuit,description,monthly_cost\n{hid},Port,100.00\n")
+    made["retired_later"] = desk.get(f"/circuits/{hid}")
     return made
 
 

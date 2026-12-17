@@ -1,19 +1,23 @@
-"""Scenarios S47 to S50 and S63 of docs/build-plan.md, against a real server process: a circuit
-with its two sides, its carriers and their IDs and the devices at each end, a dark
+"""Scenarios S47 to S50, S63 and S76 of docs/build-plan.md, against a real server process: a
+circuit with its two sides, its carriers and their IDs and the devices at each end, a dark
 fiber known by the enterprise's own ID, what circuits cost by carrier, site and group,
 the site contacts and the carrier's account manager of a circuit, and circuits carried
-to an empty inventory in files and back; and a circuit into a carrier's network, counted by
-its Z side's dates."""
+to an empty inventory in files and back; a circuit into a carrier's network, counted by
+its Z side's dates; and a circuit retired once its cost side is disconnected."""
 
 import csv
 import io
-from datetime import date
+import subprocess
+import zipfile
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.acceptance.conftest import ADMIN, Server, started
+from hirdir import clock
+from hirdir.ids import new_hid
+from tests.acceptance.conftest import ADMIN, HIRDIR, Server, started
 from tests.acceptance.test_file_scenarios import Desk as Files
 from tests.acceptance.test_geography_scenarios import Geography
 from tests.acceptance.test_item_scenarios import IVY
@@ -28,6 +32,10 @@ CARRIED = (
     "circuit_carriers",
     "circuit_costs",
 )
+# The columns of the row of S76 that makes a circuit retired, and its two sides.
+FILED = "hid,name,a_location,z_location,a_disconnected_on,record_status"
+ROOM = "Americas > Central > Site-2 > Building 1 > Room 102"
+ANNEX = "Americas > Central > Site-3 > Annex"
 
 
 class Desk(Geography):
@@ -474,3 +482,96 @@ def test_s63_a_circuit_into_a_carriers_network_counted_by_its_z_sides_dates(desk
     assert "EC-0051" in retired["detail"]
     assert [one["hid"] for one in retired["depends_on"]] == [circuit["hid"]]
     assert desk.get(f"/circuit-groups/{network['hid']}")["record_status"] == "active"
+
+
+def _hirdir(server: Server, desk: Desk, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run a client command of `hirdir` as the person at the desk."""
+    token = desk.client.headers["Authorization"].removeprefix("Bearer ")
+    env = {**server.env, "HIRDIR_URL": server.url.removesuffix("/api/v1"), "HIRDIR_TOKEN": token}
+    return subprocess.run(  # noqa: S603 - our own command with fixed arguments
+        [*HIRDIR, *arguments], env=env, capture_output=True, text=True, check=False
+    )
+
+
+def test_s76_a_circuit_is_retired_once_its_cost_side_is_disconnected(
+    server: Server, desk: Desk, tmp_path: Path
+) -> None:
+    places = _two_sites(desk)
+    sides = {"a_location_hid": places["room"]["hid"], "z_location_hid": places["annex"]["hid"]}
+    # Today as the server reads it, in the application's time zone. Where the day turns
+    # while the scenario runs, today is yesterday to the server, which retires it alike.
+    today = clock.today()
+    next_month, later = today + timedelta(days=40), today + timedelta(days=100)
+
+    def retire(circuit: dict[str, Any], expect: int = 200) -> dict[str, Any]:
+        body = {"row_version": circuit["row_version"]}
+        return desk.post(f"/circuits/{circuit['hid']}/retire", body, expect)
+
+    # Its cost side is disconnected next month, and its other side later still.
+    held = desk.circuit(
+        "Site-2 to Site-3",
+        enterprise_circuit_id="EC-0076",
+        **sides,
+        a_disconnected_on=next_month.isoformat(),
+        z_disconnected_on=later.isoformat(),
+    )
+    why = f"the circuit is disconnected on {next_month}: retire it on that day or after"
+    refused = retire(held, 422)
+    assert refused["errors"] == [{"field": "record_status", "message": why}]
+    said = _hirdir(server, desk, "circuits", "retire", "EC-0076")
+    assert said.returncode == 4, said.stdout
+    assert why in said.stderr
+    assert desk.get(f"/circuits/{held['hid']}")["record_status"] == "active"
+
+    # Disconnected today, with no disconnection, its other side alone later, and a draft.
+    others = {
+        "Site-2 old link": {"a_disconnected_on": today.isoformat()},
+        "Site-2 spare": {},
+        "Site-3 uplink": {"z_disconnected_on": later.isoformat()},
+        "Site-3 order": {"record_status": "draft", "a_disconnected_on": next_month.isoformat()},
+    }
+    retired = {name: retire(desk.circuit(name, **sides, **more)) for name, more in others.items()}
+    assert {one["record_status"] for one in retired.values()} == {"retired"}
+
+    # A retired circuit's cost-side disconnection moved to a day to come, and another's
+    # cost side moved to a side disconnected later: both refused at that field.
+    gone, other = retired["Site-2 old link"], retired["Site-3 uplink"]
+    path = f"/circuits/{gone['hid']}"
+    moved = {"row_version": gone["row_version"], "a_disconnected_on": next_month.isoformat()}
+    held_back = "the circuit is retired: bring it back first"
+    assert desk.patch(path, moved, 422)["errors"] == [
+        {"field": "a_disconnected_on", "message": held_back}
+    ]
+    turned = {"row_version": other["row_version"], "cost_side": "z"}
+    assert desk.patch(f"/circuits/{other['hid']}", turned, 422)["errors"] == [
+        {"field": "cost_side", "message": held_back}
+    ]
+
+    # A file of every table that holds a retired circuit disconnected on a day to come,
+    # as an inventory may hold one from before, loads whole into an empty inventory.
+    loading = Files(desk.client)
+    kept = new_hid()
+    row = f"{kept},Site-3 to Site-2,{ROOM},{ANNEX},{next_month},retired"
+    loading.apply(loading.preview("circuits", f"{FILED}\n{row}\n"))
+    note = (
+        f"the circuit is retired and disconnected on {next_month}, a day to come: correct the date"
+    )
+    taken = desk.client.post("/exports/all", json={"format": "csv"})
+    assert taken.status_code == 200, taken.text
+    archive = zipfile.ZipFile(io.BytesIO(taken.content))
+    with started(tmp_path / "empty") as empty:
+        person = _person(empty)
+        into = Files(person.client)
+        for name in archive.namelist():
+            entity = Path(name).stem.replace("-", "_")
+            preview = into.preview(entity, archive.read(name).decode())
+            assert preview["job"]["rejected"] == 0, (entity, preview["rows"])
+            if entity == "circuits":
+                notes = {one["key"]: one["notes"] for one in preview["rows"]}
+                assert note in notes["Site-3 to Site-2"], notes
+            assert into.apply(preview)["status"] == "applied", entity
+        loaded = person.get(f"/circuits/{kept}")
+        assert (loaded["record_status"], loaded["a_disconnected_on"]) == (
+            "retired",
+            next_month.isoformat(),
+        )

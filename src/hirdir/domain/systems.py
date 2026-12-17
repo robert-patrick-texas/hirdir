@@ -420,7 +420,10 @@ def _checked_identifies(
 def _checked_kind(db: Session, kind: Any, system: ExternalSystem | None) -> str:
     """Return the kind a system is given: a value of the list that it offers, or `other`
     where none is given and `other` is offered. A value a system holds already is kept
-    by a change that gives it again, though it is offered no more (P-170)."""
+    by a change that gives it again, though it is offered no more (P-170). A system's kind
+    is not cleared (P-381)."""
+    if system is not None:
+        records.required("kind", kind)
     text = kind.strip() if isinstance(kind, str) else ""
     if system is not None and text and records.key(text) == records.key(system.kind):
         return system.kind
@@ -543,9 +546,8 @@ def _checked_registration(
     if "external_id" in fields:
         values["external_id"] = records.clean(fields["external_id"])
     if "status" in fields:
-        values["status"] = records.checked_choice(
-            fields["status"] or REGISTERED, STATUSES, "status"
-        )
+        status = records.required("status", fields["status"])
+        values["status"] = records.checked_choice(status, STATUSES, "status")
     if "confirmed_at" in fields:
         at = fields["confirmed_at"]
         values["confirmed_at"] = (
@@ -668,7 +670,7 @@ def create_registration(
     # A retired item or group keeps its registrations (P-311).
     if records.refuses_retired(holder, what, kept=True):
         raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
-    values = _checked_registration(db, {"status": None, **fields}, None)
+    values = _checked_registration(db, {"status": REGISTERED, **fields}, None)
     # A file brings back one that ended before the system was lowered, as an export of an
     # inventory holds it: it registers nothing.
     if context.via != "import" or values["status"] != REMOVED:
@@ -721,7 +723,7 @@ def update_registration(
     begins_again = (
         registration.status == REMOVED
         and "status" in fields
-        and records.key(str(fields["status"] or REGISTERED)) != REMOVED
+        and records.key(str(records.required("status", fields["status"]))) != REMOVED
     )
     if begins_again:
         system = get_system(db, registration.system_hid)

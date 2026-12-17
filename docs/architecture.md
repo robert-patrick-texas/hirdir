@@ -3334,6 +3334,19 @@ with the audit events and the catalog they leave. Files of items and bulk edits 
 did: 3,000 new items 5.2 s to preview and 6.3 s to apply, where they took 5.3 and 6.3, and a
 bulk edit of 3,000 items 4.3 and 4.2 s, where it took 4.1 and 4.1, at a load of 10.
 
+**A file of new vendors at 0.9.26** (P-382 (5)). A run of a file keeps the vendor names it
+did not find, and looks for them again only once a row makes or changes a vendor, or a
+batch of an apply begins. A catalog file of 500 models, each of a vendor that is not there,
+was previewed and applied by the API's test client, the median of three runs, at a load of 5 to 10:
+
+| 500 new vendors | `find_vendor` calls, 0.9.25 | 0.9.26 | Time, 0.9.25 | 0.9.26 |
+|---|--:|--:|--:|--:|
+| Preview | 2,000 (1.37 s) | 1,000 (0.69 s) | 3.46 s | 2.83 s |
+| Apply | 2,000 (1.43 s) | 1,500 (1.10 s) | 3.02 s | 2.69 s |
+
+What is left is one look for each name, one more in each batch of an apply, and the check of
+each new vendor's name against the names and aliases of the others.
+
 What was looked at and left then:
 
 - A file of a few models pays for the one read: on a catalog of 10,000, a preview of one row

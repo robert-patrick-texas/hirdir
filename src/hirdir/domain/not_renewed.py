@@ -17,20 +17,18 @@ from sqlalchemy import ColumnElement, false, func, select
 from sqlalchemy.orm import Session
 
 from hirdir.db.models import CatalogEntry, Item
-from hirdir.domain.errors import Invalid
+from hirdir.domain import records
 
 FIELD = "do_not_renew"
 AT_ONCE = 500
 
 
 def checked(value: Any, inherits: bool) -> bool | None:
-    """Return the flag a change gives. For an item, blank is to inherit; for a catalog
-    entry, blank is false."""
-    if value is None:
-        return None if inherits else False
-    if not isinstance(value, bool):
-        raise Invalid("do_not_renew is not acceptable", {FIELD: "true or false"})
-    return value
+    """Return the flag a change gives. For an item, blank is to inherit; a catalog
+    entry's is true or false, and is not cleared (P-381)."""
+    if value is None and inherits:
+        return None
+    return records.checked_truth(FIELD, value)
 
 
 def value_of(item: Any = Item, entry: Any = CatalogEntry) -> ColumnElement[Any]:
