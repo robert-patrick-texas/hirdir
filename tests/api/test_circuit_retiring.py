@@ -43,7 +43,7 @@ def files(client: TestClient, inventory: dict[str, str]) -> Files:
 
 
 @pytest.fixture
-def sides(desk: Desk) -> dict[str, str]:
+def sides(desk: Desk) -> dict[str, Any]:
     """The two sides of every circuit here: Room 102 at Site-2, and the Annex at Site-3."""
     places = desk.places()
     return {"a_location_hid": places["room"]["hid"], "z_location_hid": places["annex"]["hid"]}
@@ -69,7 +69,7 @@ def _change(desk: Desk, circuit: dict[str, Any], expect: int = 200, **fields: An
     ],
 )
 def test_a_circuit_whose_cost_side_is_disconnected_on_a_day_to_come_is_not_retired(
-    desk: Desk, sides: dict[str, str], counted: dict[str, str]
+    desk: Desk, sides: dict[str, Any], counted: dict[str, Any]
 ) -> None:
     made = desk.circuit("Site-2 to Site-3", **sides, **counted)
     refused = _retire(desk, made, 422)
@@ -90,20 +90,20 @@ def test_a_circuit_whose_cost_side_is_disconnected_on_a_day_to_come_is_not_retir
     ],
 )
 def test_a_circuit_disconnected_by_today_or_never_or_later_at_its_other_side_is_retired(
-    desk: Desk, sides: dict[str, str], dates: dict[str, str]
+    desk: Desk, sides: dict[str, Any], dates: dict[str, Any]
 ) -> None:
     made = desk.circuit("Site-2 to Site-3", **sides, **dates)
     assert _retire(desk, made)["record_status"] == "retired"
 
 
-def test_a_draft_is_retired_whatever_its_day(desk: Desk, sides: dict[str, str]) -> None:
+def test_a_draft_is_retired_whatever_its_day(desk: Desk, sides: dict[str, Any]) -> None:
     draft = desk.circuit(
         "Site-2 to Site-3", **sides, record_status="draft", a_disconnected_on="2027-03-31"
     )
     assert _retire(desk, draft)["record_status"] == "retired"
 
 
-def test_the_command_line_prints_the_refusal(run, desk: Desk, sides: dict[str, str]) -> None:
+def test_the_command_line_prints_the_refusal(run, desk: Desk, sides: dict[str, Any]) -> None:
     desk.circuit("Site-2 to Site-3", enterprise_circuit_id="EC-0042", **sides)
     desk.circuit(
         "Site-3 uplink", enterprise_circuit_id="EC-0043", **sides, a_disconnected_on="2027-03-31"
@@ -113,7 +113,7 @@ def test_the_command_line_prints_the_refusal(run, desk: Desk, sides: dict[str, s
 
 
 def test_a_retired_circuit_is_not_given_a_disconnection_to_come(
-    desk: Desk, sides: dict[str, str]
+    desk: Desk, sides: dict[str, Any]
 ) -> None:
     gone = desk.circuit(
         "Site-2 to Site-3", **sides, a_disconnected_on="2026-12-01", z_disconnected_on="2027-06-30"
@@ -140,7 +140,7 @@ def test_a_retired_circuit_is_not_given_a_disconnection_to_come(
 
 
 def test_a_z_side_that_reads_the_a_sides_day_is_held_at_the_field_that_moves_it(
-    desk: Desk, sides: dict[str, str]
+    desk: Desk, sides: dict[str, Any]
 ) -> None:
     gone = desk.circuit("Site-2 to Site-3", **sides, cost_side="z", a_disconnected_on="2026-12-01")
     _retire(desk, gone)
@@ -153,7 +153,7 @@ def test_a_z_side_that_reads_the_a_sides_day_is_held_at_the_field_that_moves_it(
 
 
 def test_a_file_that_makes_such_a_circuit_retired_loads_with_a_note(
-    desk: Desk, files: Files, sides: dict[str, str]
+    desk: Desk, files: Files, sides: dict[str, Any]
 ) -> None:
     head = "hid,name,a_location,z_location,a_disconnected_on,z_disconnected_on,record_status"
     hid = new_hid()
