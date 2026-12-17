@@ -5530,7 +5530,10 @@ reads the same version again. 0.9.26: on an item's page, the button that makes a
 item its host, where the item is entered as installed in it or holds its serial number,
 and Make it a stack offer Reload after a stale refusal, as the other forms of the page do
 (P-381 (2)). Join a stack sends no version of the item, so it is never refused as
-stale. A form of details counts a field as changed only where it would send
+stale. Make it a stack keeps to a window 360 pixels wide, its stale refusal and Reload
+too: each of its fields is as wide as the column of the facts it is in, where that is
+narrower than a field's usual width. It held the item's page 103 pixels wider than such a
+window before. A form of details counts a field as changed only where it would send
 another value: text with spaces around it, or a set in another order, is no change
 (P-374 (2)). No in a yes or no field is a value, and a new record sends it (P-373 (7)).
 

@@ -772,6 +772,13 @@ tr.dim th {
   grid-column: 1 / -1;
 }
 
+/* 0.9.26: a form among the facts of a page, as Make it a stack on an item's page, keeps to
+   a narrow window: a field is as wide as the column of the facts where that is narrower
+   than 17rem. It held the item's page 103 pixels wider than a window of 360 pixels. */
+.facts .fields {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+}
+
 .field-group h3 {
   margin-top: 0.75rem;
 }

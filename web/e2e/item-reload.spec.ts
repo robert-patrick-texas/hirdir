@@ -8,7 +8,8 @@
 //   switch that stands alone.
 //
 // Join a stack, beside them, sends no version of the item: the server does not refuse it as
-// stale, and it has no scenario here.
+// stale, and it has no scenario here. Make it a stack keeps to a window 360 pixels wide, with
+// its stale refusal and Reload, where its fields held the page wider (0.9.26).
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark
 // is in every name it gives a record: the vendor, the models and the items, made through
@@ -21,6 +22,7 @@ import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change } from "./retiredSteps";
+import { noSidewaysScroll } from "./structure";
 import { expectClean, mark, test } from "./support";
 
 const id = mark("item-reload");
@@ -205,5 +207,43 @@ test("Make it a stack, of a switch that stands alone, offers Reload after a stal
   await form.getByRole("button", { name: "Make the stack" }).click();
   expect((await done).status()).toBe(201);
   await expect(page.getByRole("heading", { level: 1, name: stackName })).toBeVisible();
+  await expectClean(page, seen, ["409 POST"]);
+});
+
+// 0.9.26: the fields of the form held the item's page 103 pixels wider than the window.
+test("Make it a stack, opened at 360 pixels, scrolls the item's page nowhere sideways, with its stale refusal too", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const made = await modelsOf(request, headers);
+  const name = host("narrow-sw1");
+  const switchHid = (
+    await make(request, headers, "/items", {
+      catalog_entry_hid: made.switch,
+      hostname: name,
+      serial_number: serial("NAR"),
+      lifecycle_state: "Prod",
+    })
+  ).hid;
+  const path = await openItem(page, switchHid, name);
+  await noSidewaysScroll(page);
+  await page.getByTestId("stack-member").getByRole("button", { name: "Make it a stack" }).click();
+  const form = page.getByRole("region", { name: "Make it a stack" });
+  await expect(form.getByLabel("Name of the stack")).toBeVisible();
+  await settled();
+  await noSidewaysScroll(page);
+
+  await changeItem(request, headers, path);
+  const refused = answer(page, "POST", `${path}/make-stack`);
+  await form.getByRole("button", { name: "Make the stack" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(form)).toHaveText(STALE);
+  await noSidewaysScroll(page);
+  await reload(page, form, path);
+  await noSidewaysScroll(page);
   await expectClean(page, seen, ["409 POST"]);
 });
