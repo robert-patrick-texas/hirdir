@@ -3944,14 +3944,14 @@ database directly, because it must work before any account exists:
 
 ```bash
 hirdir admin create-user --role admin NAME       # prints a new access code once, as long as access_code_min_length asks
-hirdir admin create-user --access-code NAME      # a code of your choosing, asked for twice or read from the input
+hirdir admin create-user NAME --access-code      # a code of your choosing, asked for twice or read from the input
 hirdir admin create-user --role admin --name 'Ada Example' --email ada@example.org NAME   # and its contact
 hirdir admin create-user --group NOC --group 'Field team' NAME   # in each group by its name; a group's role is the user's (P-304)
 hirdir admin create-user --no-role NAME          # a person who holds no role, with the warning that it cannot sign in (P-313)
 hirdir admin create-user --kind service --role viewer NAME   # a service account, which holds tokens
 hirdir admin create-user --kind agent --for sam --role inventory NAME   # an agent, answerable to sam (P-316)
 hirdir admin reset-access-code NAME              # prints a new access code once, and ends every session
-hirdir admin reset-access-code --access-code NAME   # a code of your choosing, as create-user takes it
+hirdir admin reset-access-code NAME --access-code   # a code of your choosing, as create-user takes it
 hirdir admin migrate
 hirdir admin backup
 hirdir admin restore FILE
