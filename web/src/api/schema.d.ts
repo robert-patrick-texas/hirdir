@@ -10079,7 +10079,7 @@ export interface components {
     };
     /** Fields of an address to change, and the version they were read at. */
     AddressPatch: {
-      address?: string | null;
+      address?: string;
       is_primary?: boolean;
       network_hid?: string | null;
       role?: "management" | "interface" | "loopback" | "secondary" | "virtual";
@@ -10179,11 +10179,11 @@ export interface components {
       account_manager?: string | null;
       annual_cost?: string | null;
       ends_on?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       number?: string | null;
       purchase_reference?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       reseller_hid?: string | null;
       row_version: number;
       starts_on?: string | null;
@@ -10192,7 +10192,7 @@ export interface components {
       support_level?: string | null;
       support_url?: string | null;
       tags?: string[] | null;
-      vendor_hid?: string | null;
+      vendor_hid?: string;
     };
     /** A support agreement, as named on a contract that is in it. */
     AgreementRef: {
@@ -10351,8 +10351,8 @@ export interface components {
     /** Fields of an assignment to change, and the version they were read at. */
     AssignmentPatch: {
       contact_hid?: string | null;
-      priority?: number | null;
-      role?: string | null;
+      priority?: number;
+      role?: string;
       row_version: number;
       stop_inheritance?: boolean;
     };
@@ -10494,14 +10494,14 @@ export interface components {
       annual_cost?: string | null;
       /** Changed whole. */
       applies_to?: string[] | null;
-      category?: string | null;
+      category?: string;
       effect?: "add" | "multiply";
       ends_on?: string | null;
       factor?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       quantity?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       region_hid?: string | null;
       row_version: number;
       share?: string | null;
@@ -10751,16 +10751,16 @@ export interface components {
       end_of_sw_support?: string | null;
       est_value?: string | null;
       function?: string | null;
-      kind?: string | null;
+      kind?: string;
       ldos?: string | null;
       /** Up to 20, in order, changed whole: an empty list has none. */
       links?: components["schemas"]["LinkIn"][] | null;
       model_name?: string | null;
-      pid?: string | null;
+      pid?: string;
       /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
       pid_aliases?: string[] | null;
-      record_status?: "draft" | "active" | null;
-      review_status?: string | null;
+      record_status?: "draft" | "active";
+      review_status?: string;
       row_version: number;
       stack_discount_pct?: string | null;
       successor_hid?: string | null;
@@ -10769,7 +10769,7 @@ export interface components {
       sys_object_ids?: string[] | null;
       tags?: string[] | null;
       type?: string | null;
-      vendor_hid?: string | null;
+      vendor_hid?: string;
     };
     /** A catalog entry, as shown on an item. */
     CatalogRef: {
@@ -10805,9 +10805,9 @@ export interface components {
     /** Fields of a choice to change, and the version they were read at. */
     ChoicePatch: {
       active?: boolean;
-      label?: string | null;
+      label?: string;
       row_version: number;
-      sort?: number | null;
+      sort?: number;
     };
     /** What a circuit would be today if it were counted at its other side (P-374 (5)). */
     CircuitAtOtherSide: {
@@ -10857,11 +10857,11 @@ export interface components {
     CircuitCarrierPatch: {
       carrier_circuit_id?: string | null;
       notes?: string | null;
-      priority?: number | null;
-      role?: string | null;
+      priority?: number;
+      role?: string;
       row_version: number;
       side?: "a" | "z" | null;
-      vendor_hid?: string | null;
+      vendor_hid?: string;
     };
     /** A circuit, as the item or the device group it connects lists it. */
     CircuitConnection: {
@@ -10916,9 +10916,9 @@ export interface components {
      * stays with its circuit, and its role is one its side takes.
      */
     CircuitContactPatch: {
-      contact_hid?: string | null;
-      priority?: number | null;
-      role?: string | null;
+      contact_hid?: string;
+      priority?: number;
+      role?: string;
       row_version: number;
       /** Sent as null, the naming is one of the carrier's. */
       side?: "a" | "z" | null;
@@ -10954,9 +10954,9 @@ export interface components {
     };
     /** Fields of a cost line to change, and the version they were read at. */
     CircuitCostPatch: {
-      description?: string | null;
+      description?: string;
       ends_on?: string | null;
-      monthly_cost?: string | null;
+      monthly_cost?: string;
       notes?: string | null;
       row_version: number;
       starts_on?: string | null;
@@ -11059,7 +11059,7 @@ export interface components {
       interface?: string | null;
       notes?: string | null;
       row_version: number;
-      side?: "a" | "z" | null;
+      side?: "a" | "z";
     };
     /** Devices to connect to a circuit, all together. */
     CircuitDevicesAdd: {
@@ -11155,11 +11155,11 @@ export interface components {
       carrier_hid?: string | null;
       description?: string | null;
       /** Not made collection while a circuit, retired or not, names it on its Z side (P-320). */
-      kind?: "network" | "collection" | null;
-      name?: string | null;
+      kind?: "network" | "collection";
+      name?: string;
       notes?: string | null;
       owner_hid?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       tags?: string[] | null;
     };
@@ -11275,17 +11275,17 @@ export interface components {
       carrier_circuit_id?: string | null;
       carrier_hid?: string | null;
       circuit_type?: string | null;
-      cost_side?: "a" | "z" | null;
+      cost_side?: "a" | "z";
       description?: string | null;
       down_mbps?: string | null;
       enterprise_circuit_id?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       owner_hid?: string | null;
       port_mbps?: string | null;
       production?: boolean;
       /** Brings a retired circuit back. */
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       support_weight?: string | null;
       tags?: string[] | null;
@@ -11377,12 +11377,12 @@ export interface components {
     /** Fields of a contact to change, and the version they were read at. */
     ContactPatch: {
       email?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       organization?: string | null;
       phone?: string | null;
       phone2?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       tags?: string[] | null;
     };
@@ -11446,9 +11446,9 @@ export interface components {
      * its agreement or its contract.
      */
     ContractContactPatch: {
-      contact_hid?: string | null;
-      priority?: number | null;
-      role?: "account_manager" | "support_contact" | null;
+      contact_hid?: string;
+      priority?: number;
+      role?: "account_manager" | "support_contact";
       row_version: number;
     };
     /** A new contract. Items are put under it afterwards. */
@@ -11590,9 +11590,9 @@ export interface components {
       /** It is not to be renewed, and ends with its present term. */
       ends_with_term?: boolean;
       notes?: string | null;
-      number?: string | null;
+      number?: string;
       purchase_reference?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       reseller_hid?: string | null;
       row_version: number;
       starts_on?: string | null;
@@ -11601,7 +11601,7 @@ export interface components {
       support_level?: string | null;
       support_url?: string | null;
       tags?: string[] | null;
-      vendor_hid?: string | null;
+      vendor_hid?: string;
     };
     /** A contract, as named on what it covers. */
     ContractRef: {
@@ -11774,8 +11774,8 @@ export interface components {
      * address holds is not changed, and the United States keeps `US`.
      */
     CountryPatch: {
-      code?: string | null;
-      name?: string | null;
+      code?: string;
+      name?: string;
       row_version: number;
     };
     /** Items to put under a contract together: all of them, or none. */
@@ -12050,7 +12050,7 @@ export interface components {
       master_observed_at?: string | null;
       /** When they were seen. Left out, now. With observed_members. */
       members_observed_at?: string | null;
-      name?: string | null;
+      name?: string;
       observed_at?: string | null;
       /** A current member of the stack. Null clears it. */
       observed_master_hid?: string | null;
@@ -12061,10 +12061,10 @@ export interface components {
       owner_hid?: string | null;
       parent_group_hid?: string | null;
       planned_location_hid?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       tags?: string[] | null;
-      type?: "stack" | "cluster" | "controller_domain" | "custom" | null;
+      type?: "stack" | "cluster" | "controller_domain" | "custom";
     };
     /** A device group, as named on another record. */
     DeviceGroupRef: {
@@ -12358,14 +12358,14 @@ export interface components {
       /** What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. */
       identifies?: "node" | "hardware";
       /** How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held. */
-      integration?: "general" | "linked" | "registered" | null;
+      integration?: "general" | "linked" | "registered";
       /** A value of the system_kind list, which GET /choices?list=system_kind gives. */
       kind?: string;
       /** The address of its link on a record, with what it takes from the record in braces: `{hid}`, `{name}` and `{external_id}` of any; `{hostname}` and `{fqdn}` of an item or a group; `{serial_number}`, `{asset_tag}` and `{pid}` of an item; `{code}` of a place; `{enterprise_circuit_id}` and `{carrier_circuit_id}` of a circuit. A record with no value for one shows no link, and one that no kind in `shows_on` has is refused. The site is written out, or is the device's own: `{fqdn}`, `{hostname}`, or `{hostname}` and a domain, each with a port or none. Blank, the link is `url`. */
       link_template?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       /** What a bundle written for the system calls it: 2 to 40 lower-case letters, digits and hyphens that begin with a letter, unique. A registered system has one. */
       short_name?: string | null;
@@ -13013,7 +13013,7 @@ export interface components {
       procured_on?: string | null;
       purchase_line_hid?: string | null;
       quantity?: number;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       serial_number?: string | null;
       support_weight?: string | null;
@@ -13129,13 +13129,13 @@ export interface components {
     };
     /** Fields of a lifecycle rule to change, and the version they were read at. */
     LifecycleRulePatch: {
-      dispositions?: string[] | null;
+      dispositions?: string[];
       entry_disposition?: string | null;
       entry_online?: boolean | null;
       keeps_disposition?: boolean;
-      may_be_online?: string[] | null;
-      must_be_online?: string[] | null;
-      next_states?: string[] | null;
+      may_be_online?: string[];
+      must_be_online?: string[];
+      next_states?: string[];
       row_version: number;
     };
     /** An address to reach about a record, with the text to show for it. */
@@ -13582,13 +13582,13 @@ export interface components {
       /** Up to 20, in order, changed whole: an empty list has none. */
       links?: components["schemas"]["LinkIn"][] | null;
       longitude?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       operator_hid?: string | null;
       /** Another location of the same site moves it. Null: in the site. */
       parent_location_hid?: string | null;
       postal_code?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       ship_address1?: string | null;
       ship_address2?: string | null;
@@ -13800,7 +13800,7 @@ export interface components {
       /** Given with left_on on a current membership: what the item is to have from the end, changed with it (P-218). */
       item?: components["schemas"]["LeavingItem"] | null;
       /** Today or before (P-354). */
-      joined_on?: string | null;
+      joined_on?: string;
       /** Given, the membership ends. Today or before (P-354). */
       left_on?: string | null;
       /** In a stack, one that no other current member holds (P-219). */
@@ -13926,7 +13926,7 @@ export interface components {
     /** Fields of a network to change, and the version they were read at. */
     NetworkPatch: {
       kind?: "network" | "vrf" | "other";
-      label?: string | null;
+      label?: string;
       row_version: number;
     };
     /** A network, as named on an address. */
@@ -14099,8 +14099,8 @@ export interface components {
       /** Another contact hands over everything the label is on. Null leaves it open. */
       contact_hid?: string | null;
       description?: string | null;
-      label?: string | null;
-      record_status?: "draft" | "active" | null;
+      label?: string;
+      record_status?: "draft" | "active";
       row_version: number;
     };
     /** A place given the operator as its own. */
@@ -14219,7 +14219,7 @@ export interface components {
     };
     /** Fields of a member of an owner to change, and the version they were read at. */
     OwnerMemberPatch: {
-      priority?: number | null;
+      priority?: number;
       role?: "primary" | "alternate";
       row_version: number;
     };
@@ -14242,9 +14242,9 @@ export interface components {
     OwnerPatch: {
       exception_reason?: string | null;
       is_external?: boolean;
-      label?: string | null;
+      label?: string;
       organization?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       tags?: string[] | null;
     };
@@ -14753,7 +14753,7 @@ export interface components {
       notes?: string | null;
       part_number?: string | null;
       /** Never below what has arrived. */
-      quantity?: number | null;
+      quantity?: number;
       row_version: number;
     };
     /** The line of a purchase request an item arrived on. */
@@ -14794,7 +14794,7 @@ export interface components {
     /** Fields of a purchase request to change, and the version they were read at. */
     PurchaseRequestPatch: {
       notes?: string | null;
-      reference?: string | null;
+      reference?: string;
       requested_on?: string | null;
       row_version: number;
       status?: "draft" | "pending" | "ordered" | "received" | "cancelled";
@@ -14931,10 +14931,10 @@ export interface components {
     };
     /** What to change of a reference. A field left out is left alone. */
     ReferencePatch: {
-      kind?: string | null;
+      kind?: string;
       notes?: string | null;
       row_version: number;
-      title?: string | null;
+      title?: string;
       /** The address of a link. A file has none. */
       url?: string | null;
     };
@@ -15027,12 +15027,12 @@ export interface components {
       code?: string | null;
       /** Up to 20, in order, changed whole: an empty list has none. */
       links?: components["schemas"]["LinkIn"][] | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       operator_hid?: string | null;
       /** Another region moves it, with everything in it. */
       parent_region_hid?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       row_version: number;
       ship_address1?: string | null;
       ship_address2?: string | null;
@@ -15635,11 +15635,11 @@ export interface components {
       /** Up to 20, in order, changed whole: an empty list has none. */
       links?: components["schemas"]["LinkIn"][] | null;
       longitude?: string | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
       operator_hid?: string | null;
       postal_code?: string | null;
-      record_status?: "draft" | "active" | null;
+      record_status?: "draft" | "active";
       /** Another region moves the site. */
       region_hid?: string;
       row_version: number;
@@ -15738,8 +15738,8 @@ export interface components {
      * address holds is not changed, nor is a state's country.
      */
     StatePatch: {
-      code?: string | null;
-      name?: string | null;
+      code?: string;
+      name?: string;
       row_version: number;
     };
     /** A summary of a view of the items, for the people who run the network. */
@@ -15842,7 +15842,7 @@ export interface components {
     TagPatch: {
       colour?: string | null;
       description?: string | null;
-      label?: string | null;
+      label?: string;
       row_version: number;
     };
     /** A move to another lifecycle state. */
@@ -16035,9 +16035,9 @@ export interface components {
      * stays with its vendor.
      */
     VendorContactPatch: {
-      contact_hid?: string | null;
-      priority?: number | null;
-      role?: "account_manager" | "support_contact" | null;
+      contact_hid?: string;
+      priority?: number;
+      role?: "account_manager" | "support_contact";
       row_version: number;
     };
     /** A new vendor. */
@@ -16069,9 +16069,9 @@ export interface components {
       aliases?: string[] | null;
       /** Its IANA Private Enterprise Number, 9 for Cisco, which no other vendor has: what the SNMP identifiers of its models begin with after `1.3.6.1.4.1.`. */
       enterprise_number?: number | null;
-      name?: string | null;
+      name?: string;
       notes?: string | null;
-      review_status?: string | null;
+      review_status?: string;
       row_version: number;
     };
     /** A vendor, as named on another record. */

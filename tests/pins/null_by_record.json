@@ -8,7 +8,7 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: a value of the capacity_category list other than other_work",
+        "null": "422 category: must not be blank",
         "value": "kept"
       },
       "effect": {
@@ -33,7 +33,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "share": {
@@ -55,7 +55,7 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: a value of the capacity_category list other than other_work",
+        "null": "422 category: must not be blank",
         "value": "kept"
       },
       "effect": {
@@ -80,7 +80,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "share": {
@@ -102,7 +102,7 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: a value of the capacity_category list other than other_work",
+        "null": "422 category: must not be blank",
         "value": "kept"
       },
       "effect": {
@@ -127,7 +127,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "share": {
@@ -149,7 +149,7 @@
       },
       "category": {
         "read": "a value",
-        "null": "kept",
+        "null": "422 category: must not be blank",
         "value": "kept"
       },
       "effect": {
@@ -174,7 +174,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "share": {
@@ -196,7 +196,7 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: a value of the capacity_category list other than other_work",
+        "null": "422 category: must not be blank",
         "value": "kept"
       },
       "effect": {
@@ -221,7 +221,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "share": {
@@ -243,7 +243,7 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: a value of the capacity_category list other than other_work",
+        "null": "422 category: must not be blank",
         "value": "kept"
       },
       "effect": {
@@ -268,7 +268,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "share": {
@@ -306,7 +306,7 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: one of a, z",
+        "null": "422 cost_side: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -326,7 +326,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "z_group_hid": {
@@ -358,7 +358,7 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: one of a, z",
+        "null": "422 cost_side: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -378,7 +378,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "z_group_hid": {
@@ -410,7 +410,7 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: one of a, z",
+        "null": "422 cost_side: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -430,7 +430,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "z_group_hid": {
@@ -462,7 +462,7 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: one of a, z",
+        "null": "422 cost_side: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -482,7 +482,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "z_group_hid": {
@@ -514,7 +514,7 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: one of a, z",
+        "null": "422 cost_side: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -534,7 +534,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "z_group_hid": {
@@ -566,7 +566,7 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: one of a, z",
+        "null": "422 cost_side: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -586,7 +586,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "z_group_hid": {
@@ -615,7 +615,7 @@
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: a whole number from 1, the first listed, to 1000",
+        "null": "422 priority: must not be blank",
         "value": "kept"
       },
       "role": {
@@ -637,7 +637,7 @@
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: a whole number from 1, the first listed, to 1000",
+        "null": "422 priority: must not be blank",
         "value": "kept"
       },
       "role": {
@@ -661,7 +661,7 @@
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: a whole number from 1, the primary, to 1000",
+        "null": "422 priority: must not be blank",
         "value": "kept"
       },
       "role": {
@@ -683,7 +683,7 @@
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: a whole number from 1, the primary, to 1000",
+        "null": "422 priority: must not be blank",
         "value": "kept"
       },
       "role": {
@@ -707,12 +707,12 @@
       },
       "number": {
         "read": "a value",
-        "null": "422 number: not blank, and with no semicolon",
+        "null": "422 number: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "status": {
@@ -722,7 +722,7 @@
       },
       "vendor_hid": {
         "read": "a value",
-        "null": "kept",
+        "null": "422 vendor_hid: must not be blank",
         "value": "kept"
       }
     },
@@ -734,12 +734,12 @@
       },
       "number": {
         "read": "a value",
-        "null": "422 number: not blank, and with no semicolon",
+        "null": "422 number: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "status": {
@@ -761,12 +761,12 @@
       },
       "number": {
         "read": "a value",
-        "null": "422 number: not blank, and with no semicolon",
+        "null": "422 number: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "status": {
@@ -810,12 +810,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "null": "422 type: must not be blank",
         "value": "kept"
       }
     },
@@ -847,12 +847,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "null": "422 type: must not be blank",
         "value": "kept"
       }
     },
@@ -884,12 +884,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "null": "422 type: must not be blank",
         "value": "kept"
       }
     },
@@ -921,12 +921,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "null": "422 type: must not be blank",
         "value": "kept"
       }
     },
@@ -958,12 +958,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: one of stack, cluster, controller_domain, custom",
+        "null": "422 type: must not be blank",
         "value": "kept"
       }
     }
@@ -972,7 +972,7 @@
     "a current member": {
       "joined_on": {
         "read": "a value",
-        "null": "422 joined_on: a date, as YYYY-MM-DD",
+        "null": "422 joined_on: must not be blank",
         "value": "kept"
       },
       "role": {
@@ -989,7 +989,7 @@
     "a member that left": {
       "joined_on": {
         "read": "a value",
-        "null": "422 joined_on: a date, as YYYY-MM-DD",
+        "null": "422 joined_on: must not be blank",
         "value": "kept"
       },
       "role": {
@@ -1013,7 +1013,7 @@
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: one of general, linked, registered",
+        "null": "422 integration: must not be blank",
         "value": "kept"
       },
       "kind": {
@@ -1023,12 +1023,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: not blank, and with no semicolon",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "shows_on": {
@@ -1045,7 +1045,7 @@
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: one of general, linked, registered",
+        "null": "422 integration: must not be blank",
         "value": "kept"
       },
       "kind": {
@@ -1055,12 +1055,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: not blank, and with no semicolon",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "shows_on": {
@@ -1077,7 +1077,7 @@
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: one of general, linked, registered",
+        "null": "422 integration: must not be blank",
         "value": "kept"
       },
       "kind": {
@@ -1087,12 +1087,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: not blank, and with no semicolon",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "shows_on": {
@@ -1109,7 +1109,7 @@
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: one of general, linked, registered",
+        "null": "422 integration: must not be blank",
         "value": "kept"
       },
       "kind": {
@@ -1119,12 +1119,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: not blank, and with no semicolon",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "shows_on": {
@@ -1163,7 +1163,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1200,7 +1200,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1237,7 +1237,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1274,7 +1274,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1311,7 +1311,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1348,7 +1348,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1385,7 +1385,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1422,7 +1422,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "disposition": {
@@ -1459,7 +1459,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1496,7 +1496,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "disposition": {
@@ -1520,12 +1520,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1547,12 +1547,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1574,12 +1574,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1608,7 +1608,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       }
     },
@@ -1630,7 +1630,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       }
     }
@@ -1639,12 +1639,12 @@
     "a link": {
       "kind": {
         "read": "a value",
-        "null": "422 kind: one of photograph, map, sketch, floor_plan, diagram, administration_guide, installation_guide, data_sheet, release_notes, letter_of_authorization, test_results, other",
+        "null": "422 kind: must not be blank",
         "value": "kept"
       },
       "title": {
         "read": "a value",
-        "null": "422 title: a title of 1 to 200 characters, with neither < nor >",
+        "null": "422 title: must not be blank",
         "value": "kept"
       },
       "url": {
@@ -1656,12 +1656,12 @@
     "a file": {
       "kind": {
         "read": "a value",
-        "null": "422 kind: one of photograph, map, sketch, floor_plan, diagram, administration_guide, installation_guide, data_sheet, release_notes, letter_of_authorization, test_results, other",
+        "null": "422 kind: must not be blank",
         "value": "kept"
       },
       "title": {
         "read": "a value",
-        "null": "422 title: a title of 1 to 200 characters, with neither < nor >",
+        "null": "422 title: must not be blank",
         "value": "kept"
       },
       "url": {
@@ -1685,12 +1685,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "region_hid": {
@@ -1717,12 +1717,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "region_hid": {
@@ -1749,12 +1749,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank or hold '>', which separates a path",
+        "null": "422 name: must not be blank",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: one of draft, active; use the retire route to retire",
+        "null": "422 record_status: must not be blank",
         "value": "kept"
       },
       "region_hid": {

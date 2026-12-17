@@ -454,17 +454,10 @@
         "description": "Fields of an address to change, and the version they were read at.",
         "properties": {
           "address": {
-            "anyOf": [
-              {
-                "maxLength": 45,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
+            "maxLength": 45,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
           },
           "is_primary": {
             "title": "Is Primary",
@@ -1133,16 +1126,9 @@
             "title": "Ends On"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -1181,19 +1167,12 @@
             "title": "Purchase Reference"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "reseller_hid": {
             "anyOf": [
@@ -1287,16 +1266,9 @@
             "title": "Tags"
           },
           "vendor_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vendor Hid"
+            "maxLength": 36,
+            "title": "Vendor Hid",
+            "type": "string"
           }
         },
         "required": [
@@ -2334,29 +2306,15 @@
             "title": "Contact Hid"
           },
           "priority": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
           },
           "role": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role"
+            "maxLength": 40,
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -3295,16 +3253,9 @@
             "title": "Applies To"
           },
           "category": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
+            "maxLength": 40,
+            "title": "Category",
+            "type": "string"
           },
           "effect": {
             "enum": [
@@ -3342,16 +3293,9 @@
             "title": "Factor"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -3381,19 +3325,12 @@
             "title": "Quantity"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "region_hid": {
             "anyOf": [
@@ -5076,16 +5013,9 @@
             "title": "Function"
           },
           "kind": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
+            "maxLength": 20,
+            "title": "Kind",
+            "type": "string"
           },
           "ldos": {
             "anyOf": [
@@ -5128,16 +5058,9 @@
             "title": "Model Name"
           },
           "pid": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pid"
+            "maxLength": 100,
+            "title": "Pid",
+            "type": "string"
           },
           "pid_aliases": {
             "anyOf": [
@@ -5157,31 +5080,17 @@
             "title": "Pid Aliases"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "review_status": {
-            "anyOf": [
-              {
-                "maxLength": 12,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Review Status"
+            "maxLength": 12,
+            "title": "Review Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -5275,16 +5184,9 @@
             "title": "Type"
           },
           "vendor_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vendor Hid"
+            "maxLength": 36,
+            "title": "Vendor Hid",
+            "type": "string"
           }
         },
         "required": [
@@ -5470,33 +5372,19 @@
             "type": "boolean"
           },
           "label": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
           },
           "sort": {
-            "anyOf": [
-              {
-                "maximum": 1000000.0,
-                "minimum": -1000000.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sort"
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "Sort",
+            "type": "integer"
           }
         },
         "required": [
@@ -5744,29 +5632,15 @@
             "title": "Notes"
           },
           "priority": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
           },
           "role": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role"
+            "maxLength": 40,
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -5788,16 +5662,9 @@
             "title": "Side"
           },
           "vendor_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vendor Hid"
+            "maxLength": 36,
+            "title": "Vendor Hid",
+            "type": "string"
           }
         },
         "required": [
@@ -6013,41 +5880,20 @@
         "description": "Fields of a naming of a circuit to change, and the version they were read at. It\nstays with its circuit, and its role is one its side takes.",
         "properties": {
           "contact_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Hid"
+            "maxLength": 36,
+            "title": "Contact Hid",
+            "type": "string"
           },
           "priority": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
           },
           "role": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role"
+            "maxLength": 40,
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -6277,16 +6123,9 @@
         "description": "Fields of a cost line to change, and the version they were read at.",
         "properties": {
           "description": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
+            "maxLength": 200,
+            "title": "Description",
+            "type": "string"
           },
           "ends_on": {
             "anyOf": [
@@ -6301,19 +6140,12 @@
             "title": "Ends On"
           },
           "monthly_cost": {
-            "anyOf": [
-              {
-                "examples": [
-                  "-50.00"
-                ],
-                "pattern": "^-?\\d{1,13}(\\.\\d{1,2})?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "examples": [
+              "-50.00"
             ],
-            "title": "Monthly Cost"
+            "pattern": "^-?\\d{1,13}(\\.\\d{1,2})?$",
+            "title": "Monthly Cost",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -7086,19 +6918,12 @@
             "type": "integer"
           },
           "side": {
-            "anyOf": [
-              {
-                "enum": [
-                  "a",
-                  "z"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "a",
+              "z"
             ],
-            "title": "Side"
+            "title": "Side",
+            "type": "string"
           }
         },
         "required": [
@@ -7594,32 +7419,18 @@
             "title": "Description"
           },
           "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "network",
-                  "collection"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Not made collection while a circuit, retired or not, names it on its Z side (P-320).",
-            "title": "Kind"
+            "enum": [
+              "network",
+              "collection"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -7646,19 +7457,12 @@
             "title": "Owner Hid"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -8501,19 +8305,12 @@
             "title": "Circuit Type"
           },
           "cost_side": {
-            "anyOf": [
-              {
-                "enum": [
-                  "a",
-                  "z"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "a",
+              "z"
             ],
-            "title": "Cost Side"
+            "title": "Cost Side",
+            "type": "string"
           },
           "description": {
             "anyOf": [
@@ -8555,16 +8352,9 @@
             "title": "Enterprise Circuit Id"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -8610,20 +8400,13 @@
             "type": "boolean"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Brings a retired circuit back.",
-            "title": "Record Status"
+            "enum": [
+              "draft",
+              "active"
+            ],
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -9200,16 +8983,9 @@
             "title": "Email"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -9260,19 +9036,12 @@
             "title": "Phone2"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -9560,44 +9329,23 @@
         "description": "Fields of a naming to change, and the version they were read at. It stays with\nits agreement or its contract.",
         "properties": {
           "contact_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Hid"
+            "maxLength": 36,
+            "title": "Contact Hid",
+            "type": "string"
           },
           "priority": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
           },
           "role": {
-            "anyOf": [
-              {
-                "enum": [
-                  "account_manager",
-                  "support_contact"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "account_manager",
+              "support_contact"
             ],
-            "title": "Role"
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -10450,16 +10198,9 @@
             "title": "Notes"
           },
           "number": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Number"
+            "maxLength": 100,
+            "title": "Number",
+            "type": "string"
           },
           "purchase_reference": {
             "anyOf": [
@@ -10474,19 +10215,12 @@
             "title": "Purchase Reference"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "reseller_hid": {
             "anyOf": [
@@ -10580,16 +10314,9 @@
             "title": "Tags"
           },
           "vendor_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vendor Hid"
+            "maxLength": 36,
+            "title": "Vendor Hid",
+            "type": "string"
           }
         },
         "required": [
@@ -11581,30 +11308,16 @@
         "description": "Fields of a country to change, and the version they were read at. A code that an\naddress holds is not changed, and the United States keeps `US`.",
         "properties": {
           "code": {
-            "anyOf": [
-              {
-                "maxLength": 2,
-                "minLength": 2,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code"
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Code",
+            "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -13201,16 +12914,9 @@
             "title": "Members Observed At"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "observed_at": {
             "anyOf": [
@@ -13319,19 +13025,12 @@
             "title": "Planned Location Hid"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -13354,21 +13053,14 @@
             "title": "Tags"
           },
           "type": {
-            "anyOf": [
-              {
-                "enum": [
-                  "stack",
-                  "cluster",
-                  "controller_domain",
-                  "custom"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "stack",
+              "cluster",
+              "controller_domain",
+              "custom"
             ],
-            "title": "Type"
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
@@ -15208,21 +14900,14 @@
             "type": "string"
           },
           "integration": {
-            "anyOf": [
-              {
-                "enum": [
-                  "general",
-                  "linked",
-                  "registered"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "How far hirdir works with it. `general`: it is named, and shows on no record. `linked`: it shows as a link on the records it relates to. `registered`: items and device groups are registered with it as well. It is not lowered from `registered` while a registration that is not `removed` is held.",
-            "title": "Integration"
+            "enum": [
+              "general",
+              "linked",
+              "registered"
+            ],
+            "title": "Integration",
+            "type": "string"
           },
           "kind": {
             "description": "A value of the system_kind list, which GET /choices?list=system_kind gives.",
@@ -15244,16 +14929,9 @@
             "title": "Link Template"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -15268,19 +14946,12 @@
             "title": "Notes"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -19157,19 +18828,12 @@
             "type": "integer"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -19748,19 +19412,12 @@
         "description": "Fields of a lifecycle rule to change, and the version they were read at.",
         "properties": {
           "dispositions": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 10,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dispositions"
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Dispositions",
+            "type": "array"
           },
           "entry_disposition": {
             "anyOf": [
@@ -19790,49 +19447,28 @@
             "type": "boolean"
           },
           "may_be_online": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 10,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "May Be Online"
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "May Be Online",
+            "type": "array"
           },
           "must_be_online": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 10,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Must Be Online"
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Be Online",
+            "type": "array"
           },
           "next_states": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 10,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next States"
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Next States",
+            "type": "array"
           },
           "row_version": {
             "title": "Row Version",
@@ -22271,16 +21907,9 @@
             "title": "Longitude"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -22332,19 +21961,12 @@
             "title": "Postal Code"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -23517,17 +23139,10 @@
             "description": "Given with left_on on a current membership: what the item is to have from the end, changed with it (P-218)."
           },
           "joined_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Today or before (P-354).",
-            "title": "Joined On"
+            "format": "date",
+            "title": "Joined On",
+            "type": "string"
           },
           "left_on": {
             "anyOf": [
@@ -24170,16 +23785,9 @@
             "type": "string"
           },
           "label": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -25175,31 +24783,17 @@
             "title": "Description"
           },
           "label": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
+            "maxLength": 40,
+            "title": "Label",
+            "type": "string"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -25840,17 +25434,10 @@
         "description": "Fields of a member of an owner to change, and the version they were read at.",
         "properties": {
           "priority": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
           },
           "role": {
             "enum": [
@@ -25985,16 +25572,9 @@
             "type": "boolean"
           },
           "label": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
           },
           "organization": {
             "anyOf": [
@@ -26009,19 +25589,12 @@
             "title": "Organization"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -28724,18 +28297,11 @@
             "title": "Part Number"
           },
           "quantity": {
-            "anyOf": [
-              {
-                "maximum": 100000.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Never below what has arrived.",
-            "title": "Quantity"
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Quantity",
+            "type": "integer"
           },
           "row_version": {
             "title": "Row Version",
@@ -28974,16 +28540,9 @@
             "title": "Notes"
           },
           "reference": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reference"
+            "maxLength": 100,
+            "title": "Reference",
+            "type": "string"
           },
           "requested_on": {
             "anyOf": [
@@ -29711,16 +29270,9 @@
         "description": "What to change of a reference. A field left out is left alone.",
         "properties": {
           "kind": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
+            "maxLength": 40,
+            "title": "Kind",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -29739,16 +29291,9 @@
             "type": "integer"
           },
           "title": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
           },
           "url": {
             "anyOf": [
@@ -30401,16 +29946,9 @@
             "title": "Links"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -30450,19 +29988,12 @@
             "title": "Parent Region Hid"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -33880,16 +33411,9 @@
             "title": "Longitude"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -33928,19 +33452,12 @@
             "title": "Postal Code"
           },
           "record_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "active"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "active"
             ],
-            "title": "Record Status"
+            "title": "Record Status",
+            "type": "string"
           },
           "region_hid": {
             "description": "Another region moves the site.",
@@ -34460,30 +33977,16 @@
         "description": "Fields of a state to change, and the version they were read at. A code that an\naddress holds is not changed, nor is a state's country.",
         "properties": {
           "code": {
-            "anyOf": [
-              {
-                "maxLength": 3,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Code"
+            "maxLength": 3,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -35091,16 +34594,9 @@
             "title": "Description"
           },
           "label": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -36004,44 +35500,23 @@
         "description": "Fields of a naming of a vendor to change, and the version they were read at. It\nstays with its vendor.",
         "properties": {
           "contact_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Hid"
+            "maxLength": 36,
+            "title": "Contact Hid",
+            "type": "string"
           },
           "priority": {
-            "anyOf": [
-              {
-                "maximum": 1000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "type": "integer"
           },
           "role": {
-            "anyOf": [
-              {
-                "enum": [
-                  "account_manager",
-                  "support_contact"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "account_manager",
+              "support_contact"
             ],
-            "title": "Role"
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -36228,16 +35703,9 @@
             "title": "Enterprise Number"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -36252,16 +35720,9 @@
             "title": "Notes"
           },
           "review_status": {
-            "anyOf": [
-              {
-                "maxLength": 12,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Review Status"
+            "maxLength": 12,
+            "title": "Review Status",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",

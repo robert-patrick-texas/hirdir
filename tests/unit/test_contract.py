@@ -39,32 +39,59 @@ def test_examples_are_current() -> None:
 
 # --- what a change takes ------------------------------------------------------------------
 
-# The yes or no fields of a change that a blank says something in: an item's do_not_renew,
-# which is then its model's; an item's expected_online, which an item with no lifecycle
-# state has none of; and a lifecycle rule's entry_online, which is then worked out from
-# the disposition.
-BLANK_SAYS = {
-    ("ItemPatch", "do_not_renew"),
-    ("ItemPatch", "expected_online"),
-    ("LifecycleRulePatch", "entry_online"),
+# A list that null empties, as [] does: the record shows it as [] where it has none.
+EMPTIED = {
+    "tags",
+    "links",
+    "aliases",
+    "pid_aliases",
+    "sys_object_ids",
+    "observed_members",
+    "shows_on",
+    "applies_to",
+}
+# The other fields of a change that take null though the answer never shows them blank.
+TAKE_NULL = {
+    ("GroupPatch", "description"): "read as blank text where it has none",
+    ("OwnContactPatch", "email"): "the answer's is the account's, blank text where it has none",
+    ("MemberPatch", "item"): "what the item is to have as it leaves; the answer's is the member",
+}
+# The fields of a change that refuse null though the answer shows them blank for some record.
+REFUSE_NULL = {
+    ("CapacityRecordPatch", "note"): "a correction says why; a week that was kept has no note",
 }
 
 
-def test_a_yes_or_no_field_of_a_change_takes_no_null_unless_a_blank_says_something() -> None:
-    """Every other yes or no field always has a value, so it is marked NOT_NULL: the
-    contract shows it without null, and the API refuses null on it (P-373 (7))."""
+def _shows_null(shown: dict[str, object]) -> bool:
+    kinds = shown.get("anyOf", [shown])
+    assert isinstance(kinds, list)
+    return {"type": "null"} in kinds
+
+
+def test_a_field_of_a_change_takes_null_where_the_record_shows_it_blank() -> None:
+    """A field of a `PATCH` that the record never shows blank always has a value, so it is
+    marked NOT_NULL: the contract shows it without null, and the API refuses null in it.
+    One that the record shows blank for some record takes null. Both ways, but for the
+    named exceptions, and for a field that the answer holds by another name (P-383 (1))."""
     spec = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
-    nullable = set()
+    schemas = spec["components"]["schemas"]
+    differ = set()
     for ways in spec["paths"].values():
         if "patch" not in ways:
             continue
-        body = ways["patch"]["requestBody"]["content"]["application/json"]["schema"]
-        name = body["$ref"].rsplit("/", 1)[-1]
-        for field, shown in spec["components"]["schemas"][name]["properties"].items():
-            kinds = {one.get("type") for one in shown.get("anyOf", [shown])}
-            if {"boolean", "null"} <= kinds:
-                nullable.add((name, field))
-    assert nullable == BLANK_SAYS
+        change = ways["patch"]
+        body = change["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        answer = change["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+        name = body.rsplit("/", 1)[-1]
+        read = schemas[answer.rsplit("/", 1)[-1]]["properties"]
+        for field, shown in schemas[name]["properties"].items():
+            if field not in read:
+                continue
+            if _shows_null(shown) != _shows_null(read[field]):
+                differ.add((name, field))
+    named = {*TAKE_NULL, *REFUSE_NULL}
+    emptied = {(name, field) for name, field in differ if field in EMPTIED}
+    assert differ - emptied == named
 
 
 # --- the format the projects share (P-346) ---------------------------------------------

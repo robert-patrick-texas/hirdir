@@ -554,7 +554,7 @@ interface RowEditProps<R extends { hid: string; row_version: number }> {
   testId: string;
   specs: readonly FieldSpec[];
   record: R;
-  save: (body: { row_version: number; code?: string | null; name?: string | null }) => Promise<R>;
+  save: (body: { row_version: number; code?: string; name?: string }) => Promise<R>;
   onSaved: () => void;
   onClose: () => void;
   onReload: () => void;
@@ -567,7 +567,7 @@ function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditP
   return (
     <section className="panel" aria-labelledby={heading} data-testid={testId}>
       <h2 id={heading}>{title}</h2>
-      <EditForm<R, { row_version: number; code?: string | null; name?: string | null }>
+      <EditForm<R, { row_version: number; code?: string; name?: string }>
         closes
         key={`${record.hid} ${record.row_version}`}
         specs={specs}
