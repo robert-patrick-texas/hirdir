@@ -15,6 +15,12 @@
 // the API gives a 422, so that these scenarios read the page alone. The server's own
 // refusals are scenario S76 of the acceptance tests.
 //
+// 0.9.27 (P-384): the server itself now answers such a page with the 409 of a stale page,
+// as it looks at the version first. The last three scenarios hold that against the server:
+// Details, Retire and Where it counts, each sent from a page that read the circuit before
+// somebody else retired it, say that the circuit has changed and offer Reload. Once Reload
+// has read it, the page shows the circuit retired, with Bring back.
+//
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark
 // is in every name it gives a record: the region, the site, the room and the circuits, made
 // through the API as that Admin. It changes no setting, no list of choices and no account
@@ -183,3 +189,48 @@ test("a retired circuit's cost moved to a side disconnected later, after the pag
   await expect(page.getByTestId("counts-at")).toHaveAttribute("data-side", "a");
   await expectClean(page, seen, ["422 PATCH"]);
 });
+
+/** What a form says of a save refused as stale (P-374 (1)). */
+const STALE =
+  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+
+for (const form of ["Details", "Retire", "Where it counts"] as const) {
+  test(`${form}, sent from a page that read the circuit before somebody else retired it, offers Reload, and the page then shows it retired (P-384)`, async ({
+    page,
+    account,
+    request,
+  }) => {
+    const headers = await session(request, account);
+    const seen = await watch(page.context());
+    await signIn(page, account);
+    // Its Z side is disconnected on a day to come, which does not hold back Retire.
+    const key = `stale-${form.toLowerCase().replaceAll(" ", "-")}`;
+    const circuit = await newCircuit(request, headers, key, { z_disconnected_on: later });
+    await openCircuit(page, circuit);
+    // Somebody else retires it.
+    await change(request, headers, "post", `${circuit.path}/retire`);
+    const part = region(page, form);
+    const method = form === "Retire" ? "POST" : "PATCH";
+    const sent = answer(page, method, form === "Retire" ? `${circuit.path}/retire` : circuit.path);
+    if (form === "Details") {
+      const date = part.getByLabel("A side: disconnected on");
+      await date.fill(later);
+      await date.press("Enter");
+    } else if (form === "Retire") {
+      await part.getByRole("button", { name: "Retire this circuit" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Retire", exact: true }).click();
+    } else {
+      await part.getByRole("button", { name: "Count it at the Z side" }).click();
+    }
+    expect((await sent).status()).toBe(409);
+    await expect(part.locator(".alert-error > p").first()).toHaveText(STALE);
+
+    const reread = answer(page, "GET", circuit.path);
+    await part.getByRole("button", { name: "Reload" }).click();
+    expect((await reread).status()).toBe(200);
+    await expect(page.getByTestId("circuit-status")).toHaveText("Retired");
+    await expect(region(page, "Retired").getByRole("button", { name: "Bring back" })).toBeVisible();
+    await expect(page.locator(".alert-error")).toHaveCount(0);
+    await expectClean(page, seen, [`409 ${method}`]);
+  });
+}
