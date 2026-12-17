@@ -1548,6 +1548,48 @@ def test_a_request_whose_client_has_gone_gives_back_its_turn_and_runs_nothing(
     assert counted(meter, ticking) == (2, 0, 1, 0)
 
 
+def test_a_request_whose_turn_came_after_a_wait_is_handed_its_body_whole(
+    ticking: Clock,
+) -> None:
+    """One turn at the database, which a read holds. A save with its whole body waits
+    for it. As its turn comes, the gateway looks whether its client has gone, and holds
+    the body it finds: the save is handed that body all the same (P-372)."""
+    meter = a_meter()
+    turns = anyio.Semaphore(1)
+    body: Message = {"type": "http.request", "body": b'{"name":"rack"}', "more_body": False}
+    heard: list[Message] = []
+
+    async def scene() -> Wire:
+        let_go = asyncio.Event()
+
+        async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+            if scope["method"] == "GET":
+                await let_go.wait()
+            else:
+                heard.append(await receive())
+            await _begin(send)
+            await send({"type": "http.response.body", "body": b"{}"})
+
+        gateway = Gateway(inner, trusted_proxies=(), limits=lambda: (100, 100), kinds=KINDS)
+        length = len(body["body"])
+        save = Wire(meter, "POST", f"{API}/tags", length, pieces=(body,), turns=turns)
+        wires = [Wire(meter, turns=turns), save]
+        held = [asyncio.ensure_future(gateway(w.scope, w.receive, w.send)) for w in wires]
+        await until(lambda: turns.statistics().tasks_waiting == 1)
+        let_go.set()
+        # A save that lost its body would wait for it: it is let go, so as not to wait
+        # for ever.
+        await until(lambda: held[1].done() or save.waiting)
+        save.gone.set()
+        await asyncio.gather(*held)
+        return save
+
+    save = asyncio.run(scene())
+    assert heard == [body]
+    assert save.status == 200
+    assert counted(meter, ticking) == (2, 0, 0, 0)
+
+
 def test_the_server_answers_in_as_many_threads_as_requests_have_turns(
     config: Config, built: tuple[FastAPI, Config], monkeypatch: pytest.MonkeyPatch
 ) -> None:
