@@ -32,7 +32,7 @@ export interface FollowedJob {
    */
   follows: boolean;
   loading: boolean;
-  /** Read it again now. */
+  /** Read it again now, while it is followed and no reading of it is out. */
   reload: () => void;
   /** The server answered an apply with the job: show it, and follow it while it works. */
   started: (job: Job) => void;

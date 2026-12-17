@@ -593,10 +593,10 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
   // and after the answer of a busy server, no sooner than it says (P-265). 0.9.25: each
   // reading is timed from its answer, by `useWatch`, and who speaks of a failure is one
   // rule, `listFailure` (P-374).
-  const failure = listFailure(error, followed, items.some(isUnderWay));
+  const speaks = listFailure(error, followed, items.some(isUnderWay));
   useWatch({
     key,
-    on: loading || failure.again,
+    on: loading || speaks.again,
     answered: loading ? undefined : { failure: error },
     every: JOBS_POLL_MS,
     ask: async (signal, reading) => {
@@ -644,8 +644,8 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
           <option value="bulk">Bulk edits</option>
         </SelectField>
       </div>
-      <Problem error={failure.refused} />
-      <GoesOnTrying what="list" error={failure.trying} shown={jobs.data !== undefined} />
+      <Problem error={speaks.refused} />
+      <GoesOnTrying what="list" error={speaks.trying} shown={jobs.data !== undefined} />
       {/* 0.9.25: while its first reading is out, and not for as long as the server is away
           (P-377). */}
       {loading && !error && !jobs.data && (
