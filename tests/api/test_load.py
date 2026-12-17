@@ -1577,6 +1577,55 @@ def test_the_health_word_of_a_monitor_needs_no_turn_and_no_thread(
     assert wire.sent[-1]["body"] == b'{"status":"ok","detail":""}'
 
 
+# --- one connection at a time (P-373) -------------------------------------------------
+
+ONE_CODE = "one-connection-code"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", f"{API}/exports", {"entity": "tags"}),
+        ("POST", f"{API}/exports/all", {"format": "csv"}),
+        ("GET", f"{API}/exports/netops", None),
+        ("GET", f"{API}/exports/netops/left-out", None),
+    ],
+)
+def test_a_request_that_reads_through_a_session_of_its_own_holds_one_connection(
+    config: Config, built: tuple[FastAPI, Config], method: str, path: str, body: Any
+) -> None:
+    """An export, a bundle and what a bundle leaves out are read through a session of
+    their own. The route gives its connection back first, so the request holds one
+    connection of the pool at a time, as every request with a turn does."""
+    app = application(config, built)
+    with make_sessions(app.state.engine)() as session:
+        user, _ = accounts.create_user(session, audit.SYSTEM, username="ada", access_code=ONE_CODE)
+        accounts.grant_role(session, audit.SYSTEM, role="admin", user_hid=user.hid)
+        session.commit()
+    # Not entered, so that no background work runs beside the request and takes a
+    # connection of its own.
+    client = TestClient(app)
+    headers = sign_in(client, "ada", ONE_CODE)
+    held = {"now": 0, "most": 0}
+
+    def taken(*_: object) -> None:
+        held["now"] += 1
+        held["most"] = max(held["most"], held["now"])
+
+    def given_back(*_: object) -> None:
+        held["now"] -= 1
+
+    event.listen(app.state.engine, "checkout", taken)
+    event.listen(app.state.engine, "checkin", given_back)
+    try:
+        answer = client.request(method, path, json=body, headers=headers)
+    finally:
+        event.remove(app.state.engine, "checkout", taken)
+        event.remove(app.state.engine, "checkin", given_back)
+    assert answer.status_code == 200, answer.text
+    assert held == {"now": 0, "most": 1}
+
+
 # --- the settings of the ceiling -----------------------------------------------------
 
 
