@@ -285,14 +285,18 @@ def test_no_token_and_no_access_code_is_on_a_command_line_of_the_host(tmp_path: 
 
 
 # Every read, of the API or of the command line, is of the day on the clock, and the
-# clock turns to the next day after the read that TURN names.
+# clock turns to the next day after the read that TURN names. The API answers a report
+# as JSON and an export as CSV, and so does the command line.
 CLOCK = """
 work=$PWD
 echo 2026-12-16 >clock
 reads=0
 read_day() {
     reads=$((reads + 1))
-    printf '{"as_of": "%s"}\\n' "$(cat clock)"
+    case $FORMAT in
+        json) printf '{"as_of": "%s"}\\n' "$(cat clock)" ;;
+        csv) printf 'as_of\\n%s\\n' "$(cat clock)" ;;
+    esac
     if [ "$reads" = "$TURN" ]; then echo 2026-12-17 >clock; fi
 }
 api() { read_day >"$work/body"; }
@@ -305,19 +309,29 @@ report() { code=0; read_day >"$1"; }
     [(1, 6), (2, 6), (3, 3)],
     ids=["before the command", "after the command", "after the reads"],
 )
-def test_a_report_and_the_command_line_are_read_on_one_day(
-    tmp_path: Path, turn: int, reads: int
+@pytest.mark.parametrize(
+    ("read", "form"),
+    [("GET /reports/capacity", "json"), ('POST /exports \'{"format": "csv"}\'', "csv")],
+    ids=["a report", "an export"],
+)
+def test_the_api_and_the_command_line_are_read_on_one_day(
+    tmp_path: Path, turn: int, reads: int, read: str, form: str
 ) -> None:
-    """The package test compares a report that the command line prints with what the API
-    answers, and a report counts by the day: a midnight between two reads is read past."""
+    """The package test compares a report or an export that the command line prints with
+    what the API answers, and both count by the day: a midnight between two reads is read
+    past (P-367, P-376)."""
     said = run(
         tmp_path,
-        f"TURN={turn}\n{CLOCK}{function('json')}{function('one_day')}"
-        'one_day /reports/capacity report out.json\necho "$reads $code $answered"\n',
+        f"TURN={turn} FORMAT={form}\n{CLOCK}{function('json', 'one_day')}"
+        f'one_day {read} -- report out\necho "$reads $code"\necho "$answered"\n',
         {},
     )
-    printed = (tmp_path / "out.json").read_text()
-    assert said.split(" ", 2) == [str(reads), "0", printed]
+    printed = (tmp_path / "out").read_text()
+    # The answer of the API is left as it came, and a report's is kept as JSON too.
+    assert (tmp_path / "body").read_text() == printed
+    counted, answered = said.split("\n", 1)
+    assert counted == f"{reads} 0"
+    assert answered == printed or form == "csv"
 
 
 @pytest.mark.parametrize(

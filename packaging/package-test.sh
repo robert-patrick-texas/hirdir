@@ -6417,23 +6417,28 @@ cli_run() {
     cli "$@" >"$out" 2>"$work/cli.err" || code=$?
 }
 
-# one_day PATH COMMAND...: run COMMAND, which reads what GET PATH answers in another way,
-# such as by the command line, between two reads of GET PATH, and set $answered to the
-# JSON of the second. A report counts by the day of the application, so a midnight
-# between the reads would make them differ: where the two answers differ, all three are
-# read again, which a second midnight is a day away from. The last answer is left in
-# $work/body.
+# one_day METHOD PATH [JSON] -- COMMAND...: run COMMAND, which reads in another way what
+# api METHOD PATH [JSON] answers, such as by the command line, between two reads of the
+# API, and set $answered to the JSON of the second. A report counts by the day of the
+# application, and so does a column of an export, such as the items that a contract
+# covers today: a midnight between the reads would make them differ. Where the two
+# answers differ, all three are read again, which a second midnight is a day away from.
+# The last answer is left in $work/body as it came, a CSV file of an export too.
 one_day() {
-    local path=$1 before
+    local read=()
+    while [ "$1" != -- ]; do
+        read+=("$1")
+        shift
+    done
     shift
     for _ in 1 2; do
-        api GET "$path"
-        before=$(json 'd')
+        api "${read[@]}"
+        cp "$work/body" "$work/one-day.before"
         "$@"
-        api GET "$path"
-        answered=$(json 'd')
-        if [ "$answered" = "$before" ]; then return 0; fi
+        api "${read[@]}"
+        if cmp -s "$work/body" "$work/one-day.before"; then break; fi
     done
+    answered=$(json 'd')
 }
 
 client_commands() {
@@ -6536,7 +6541,7 @@ client_commands() {
     cp "$work/cli-summary.json" "$work/body"
     expect "pkg hirdir report summary --by health, as json, has the rows that GET /reports/summary has by health" \
         "$code $(json '[[r["key"], r["component_count"]] for r in d["rows"]]')" "0 $wanted"
-    one_day '/reports/management?by=owner' cli_run "$work/cli-management.json" report management --by owner --format json
+    one_day GET '/reports/management?by=owner' -- cli_run "$work/cli-management.json" report management --by owner --format json
     cp "$work/cli-management.json" "$work/body"
     expect "pkg hirdir report management --by owner, as json, is what GET /reports/management gives: the value and the cost of each owner's items" \
         "$code $(json 'd')" "0 $answered"
@@ -7595,7 +7600,7 @@ client_places() {
     cli_run "$work/cli.move" sites move 'Americas > East > Site-9' 'Americas > Central'
     expect "pkg a site that there is not exits with 4, and nothing is moved" "$code" 4
 
-    one_day /reports/management cli_run "$work/cli-management.json" report management --format json
+    one_day GET /reports/management -- cli_run "$work/cli-management.json" report management --format json
     cp "$work/cli-management.json" "$work/body"
     expect "pkg hirdir report management with no --by, as json, is what GET /reports/management gives, which is by site" \
         "$code $(json_field by) $(json 'd')" "0 site $answered"
@@ -7632,7 +7637,7 @@ client_places() {
     cli_run "$work/cli.release" operators release NO-SUCH-LABEL
     expect "pkg hirdir operators release retires a label, which then stands for nothing; a label that there is not exits with 4" \
         "$wanted $code" "0 retired 4"
-    one_day '/reports/summary?by=site&operators=true' cli_run "$work/cli-summary.json" report summary --by site --operators --format json
+    one_day GET '/reports/summary?by=site&operators=true' -- cli_run "$work/cli-summary.json" report summary --by site --operators --format json
     cp "$work/cli-summary.json" "$work/body"
     expect "pkg hirdir report summary --by site --operators, as json, is what GET /reports/summary gives with operators=true: each site with the operators in force among its items" \
         "$code $(json 'd')" "0 $answered"
@@ -7655,8 +7660,8 @@ client_cover() {
 
     made=""
     for name in agreements:agreements contracts:contracts purchases:purchase_requests systems:external_systems registrations:registrations capacity:capacity_lines; do
-        cli_run "$work/cli-list.csv" "${name%:*}" list --format csv
-        api POST /exports "{\"entity\": \"${name#*:}\", \"format\": \"csv\"}"
+        one_day POST /exports "{\"entity\": \"${name#*:}\", \"format\": \"csv\"}" -- \
+            cli_run "$work/cli-list.csv" "${name%:*}" list --format csv
         [ "$code $(sha256sum <"$work/cli-list.csv")" = "0 $(sha256sum <"$work/body")" ] || made="$made${name%:*} "
     done
     expect "pkg hirdir agreements list, contracts list, purchases list, systems list, registrations list and capacity list, each as csv, write the very file that POST /exports gives for the agreements, the contracts, the purchase requests, the external systems, the registrations and the capacity lines" \
@@ -7848,11 +7853,11 @@ client_cover() {
     expect "pkg hirdir report replacements lists the one replacement of the examples, the switch that left and the one that took its place, with the count of each reason beneath, $received of them a refresh, as GET /reports/replacements counts; with --filter, as csv, it is those rows, the examples' CHG0031877 among them" \
         "$made | $code $(table '[head, sorted(r["reference"] for r in rows)]' "$work/cli-replacements.csv") $(contains "$wanted" '"CHG0031877"' && echo listed)" \
         "0 1 1 | 0 [[\"replaced_on\", \"old_item\", \"new_item\", \"reason\", \"reference\"], $wanted] listed"
-    one_day /reports/capacity cli_run "$work/cli-capacity.json" report capacity --format json
+    one_day GET /reports/capacity -- cli_run "$work/cli-capacity.json" report capacity --format json
     wanted=$answered
     cp "$work/cli-capacity.json" "$work/body"
     made="$code $(json 'd')"
-    one_day /reports/capacity cli_run "$work/cli.capacity" report capacity
+    one_day GET /reports/capacity -- cli_run "$work/cli.capacity" report capacity
     said=$(json '" ".join(d[v][k] for k in ("supply", "balance") for v in ("active", "with_drafts"))')
     received=$(json 'len(d["active"]["by_category"])')
     expect "S39 hirdir report capacity, as json, is what GET /reports/capacity answers; on a terminal it is a table of the measures, without the drafts and with them, the supply and the balance of the examples among them, and a line for the supply of each of the $received categories that supply" \
