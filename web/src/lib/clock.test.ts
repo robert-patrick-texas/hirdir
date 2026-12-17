@@ -7,7 +7,11 @@
 // in the test's hands and every answer of the server given here, so that a request that is
 // not sent is seen not to be, with no wait. About's limit of 15 seconds for an answer is
 // left out: it becomes 30 (P-374 (7)). So are the words of a proxy's 429 and the Loading…
-// of the past imports while the server is away (P-377 (5)).
+// of the past imports while the server is away (P-377 (5)). So are the reads of whether the
+// background work runs, asked while a job waits its turn (useWorker): P-374 (6) puts that on
+// the job's answer, and the page no longer asks. So is what the past imports say of their own
+// failure while the job on the page is followed and read well: P-374 (4) says the list
+// speaks only when no job is followed.
 
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -425,7 +429,7 @@ function list(...statuses: Status[]) {
 }
 
 /** The server's measures, as About draws them. */
-function load(worker = "running") {
+function load() {
   return {
     health: "good",
     refusing: "nothing",
@@ -457,7 +461,7 @@ function load(worker = "running") {
       processors: null,
       load_1m: null,
     },
-    worker,
+    worker: "running",
     points: {
       at: "2026-03-02T11:59:55Z",
       requests: [1],
@@ -692,82 +696,6 @@ describe("the past imports, read again by the clock (PastJobs)", () => {
 });
 
 // Pins today's answer for 0.9.25 (P-370).
-describe("whether the background work runs, asked while a job waits its turn (useWorker)", () => {
-  it("asks at once, and fifteen seconds after each answer, while the apply is queued", async () => {
-    serve({ [JOB]: ok(job("queued")), [LIST]: ok(list()), [LOAD]: ok(load()) });
-    await open("/import/IMP-000001");
-    await passTo(46_000);
-    expect(readsOf(LOAD)).toEqual([0, 15_000, 30_000, 45_000]);
-  });
-
-  it("counts the fifteen seconds from when a slow answer comes", async () => {
-    serve({ [JOB]: ok(job("queued")), [LIST]: ok(list()), [LOAD]: late(2000, () => json(load())) });
-    await open("/import/IMP-000001");
-    await passTo(35_000);
-    expect(readsOf(LOAD)).toEqual([0, 17_000, 34_000]);
-  });
-
-  it("asks while a preview in the background has none of its rows counted", async () => {
-    serve({
-      [JOB]: ok(job("previewing", { rows_previewed: 0, ahead: 1 })),
-      [LIST]: ok(list()),
-      [LOAD]: ok(load()),
-    });
-    await open("/import/IMP-000001");
-    await passTo(16_000);
-    expect(readsOf(LOAD)).toEqual([0, 15_000]);
-  });
-
-  it.each([
-    ["the server is away", FAILS.away],
-    ["an error of the server", FAILS.error],
-    ["a busy server that says to wait 5 seconds", FAILS.busy],
-    ["a proxy's 429 that says to wait 30 seconds", () => tooMany(30)],
-  ])("waits fifteen seconds after a failure too: %s", async (_, fails) => {
-    serve({
-      [JOB]: ok(job("queued")),
-      [LIST]: ok(list()),
-      [LOAD]: inTurn(fails, ok(load())),
-    });
-    await open("/import/IMP-000001");
-    await passTo(31_000);
-    expect(readsOf(LOAD)).toEqual([0, 15_000, 30_000]);
-  });
-
-  it("stops once the job no longer waits, and asks nothing for a job that never did", async () => {
-    let waits = true;
-    serve({
-      [JOB]: () => json(waits ? job("queued") : job("applying")),
-      [LIST]: ok(list()),
-      [LOAD]: ok(load()),
-    });
-    await open("/import/IMP-000001");
-    await passTo(20_000);
-    waits = false;
-    await passTo(60_000);
-    expect(readsOf(LOAD)).toEqual([0, 15_000]);
-    await close();
-    asked = [];
-    serve({ [JOB]: ok(job("applying")), [LIST]: ok(list()), [LOAD]: ok(load()) });
-    await open("/import/IMP-000001");
-    await pass(30_000);
-    expect(readsOf(LOAD)).toEqual([]);
-  });
-
-  it("goes on asking while the tab is behind others, and asks nothing once the page is left", async () => {
-    serve({ [JOB]: ok(job("queued")), [LIST]: ok(list()), [LOAD]: ok(load()) });
-    await open("/import/IMP-000001");
-    await passTo(1000);
-    stage.doc.show(false);
-    await passTo(31_000);
-    expect(readsOf(LOAD)).toEqual([0, 15_000, 30_000]);
-    await close();
-    await passTo(90_000);
-    expect(readsOf(LOAD)).toEqual([0, 15_000, 30_000]);
-  });
-});
-
-// Pins today's answer for 0.9.25 (P-370).
 describe("the server's own measures on About, read again by the clock (watchEvery)", () => {
   it("asks at once, and every five seconds counted from when it last asked", async () => {
     serve({
@@ -925,28 +853,6 @@ const WHO_SPEAKS: Speaks[] = [
     listSays: `refused: Server error. ${ERROR}`,
   },
   { job: "followed", list: "answered", read: "answered", jobSays: "", listSays: "" },
-  // The list fails and the job is read: the list says its own failure, and goes on trying.
-  {
-    job: "followed",
-    list: "away",
-    read: "answered",
-    jobSays: "",
-    listSays: trying("list", AWAY, false),
-  },
-  {
-    job: "followed",
-    list: "busy",
-    read: "answered",
-    jobSays: "",
-    listSays: `goes on trying: ${BUSY}`,
-  },
-  {
-    job: "followed",
-    list: "error",
-    read: "answered",
-    jobSays: "",
-    listSays: trying("list", ERROR, false),
-  },
   // The job fails and the list is read: the job's part says it, and goes on trying.
   {
     job: "followed",
