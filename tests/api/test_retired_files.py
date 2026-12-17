@@ -267,7 +267,7 @@ def test_a_living_record_is_linked_from_a_file_to_a_retired_one_where_the_app_ke
     taken(
         "items",
         "name,vendor,pid,owner\nex-living,Example Vendor,EX-OLD9,Ex Old Team\n",
-        "links to the retired catalog entry EX-OLD9",
+        "links to the retired catalog entry Example Vendor EX-OLD9",
     )
     taken(
         "owner_members",

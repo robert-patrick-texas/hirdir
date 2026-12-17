@@ -13,12 +13,21 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from hirdir.db.models import PurchaseRequest, Vendor
+from hirdir.db.models import CatalogEntry, Circuit, Item, PurchaseLine, PurchaseRequest, Vendor
 from hirdir.domain import catalog, circuit_records, geography, items, purchases, removal
 
 # The fields a record is known by, the first it has, for the kinds that have no rule of
 # their own: a device group, a vendor and an owner by their names, for example.
 KNOWN_BY = ("name", "label", "number", "reference", "title", "address")
+# The kinds that have a rule of their own, by the class of their records, for a record
+# that comes without its kind, as a link to a retired record does.
+_KINDS: dict[type, str] = {
+    Item: items.RECORD_TYPE,
+    **{model: level for level, model in geography.MODELS.items()},
+    CatalogEntry: catalog.RECORD_TYPE,
+    PurchaseLine: purchases.LINE_TYPE,
+    Circuit: circuit_records.RECORD_TYPE,
+}
 
 
 def of_records(db: Session, record_type: str, found: Sequence[Any]) -> dict[str, str]:
@@ -51,6 +60,12 @@ def of_records(db: Session, record_type: str, found: Sequence[Any]) -> dict[str,
         if known is not None:
             named[record.hid] = str(known)
     return named
+
+
+def of_record(db: Session, record: Any) -> str:
+    """Return what one record is called, by the rule of its kind, which its class gives,
+    or its HID where it has nothing it is known by."""
+    return of_records(db, _KINDS.get(type(record), ""), [record]).get(record.hid, record.hid)
 
 
 def was_called(record_type: str, was: Mapping[str, Any]) -> str | None:

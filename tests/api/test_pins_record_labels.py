@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.ids import new_hid
 from tests.api.inventory import Maker, errors
 from tests.api.test_circuits import Desk
 from tests.api.test_files import Files
@@ -393,3 +394,50 @@ def test_a_circuit_is_called_by_its_enterprise_circuit_id_or_else_its_name(
     ]
     assert "site2-rtr-01 is on the circuit EC-1001, which goes to the new one" in refused["detail"]
     assert row["notes"][0].endswith("site2-rtr-01 stays on the circuit EC-1001"), row["notes"]
+
+
+# The note on a row of a file that links its new record to a retired one names that
+# record by its label (P-373 (5)), where it gave the first it had of a name, a label, a
+# PID, a number and a title, or else its HID: so a model by its PID alone, a site by its
+# name, an item with no name by its HID and a circuit by its name.
+def test_a_link_to_a_retired_record_is_noted_by_its_label(
+    client: TestClient, inventory: dict[str, str], files: Files, entry: dict[str, Any]
+) -> None:
+    desk = Desk(client, inventory)
+    desk.post(f"/catalog-entries/{entry['hid']}/retire", {"row_version": 1}, 200)
+    room = desk.layout()["room"]
+    desk.contact("Kim Lee")
+    gone = new_hid()
+    files.load("items", f"hid,hostname,record_status\n{gone},site2-sw-old,retired\n")
+    files.load(
+        "sites", f"hid,name,region,record_status\n{new_hid()},Site-9,Americas > Central,retired\n"
+    )
+    circuit = desk.circuit(
+        "Site-2 internet",
+        enterprise_circuit_id="EC-1001",
+        a_location_hid=room["hid"],
+        z_note="carrier network",
+    )
+    desk.post(f"/circuits/{circuit['hid']}/retire", {"row_version": circuit["row_version"]}, 200)
+    noted = []
+    for entity, text in (
+        ("items", "name,vendor,pid\nex-living,Example Networks,SW-48\n"),
+        ("items", f"name,parent\nex-module,{gone}\n"),
+        (
+            "contact_assignments",
+            "site,role,contact\nAmericas > Central > Site-9,technical,Kim Lee\n",
+        ),
+        (
+            "circuit_contacts",
+            f"circuit,side,role,contact\n{circuit['hid']},,account_manager,Kim Lee\n",
+        ),
+    ):
+        (row,) = files.preview(entity, text)["rows"]
+        assert row["outcome"] == "create", row
+        noted += [said for said in row["notes"] if said.startswith("links to the retired")]
+    assert noted == [
+        "links to the retired catalog entry Example Networks SW-48",
+        "links to the retired item site2-sw-old",
+        "links to the retired site Americas > Central > Site-9",
+        "links to the retired circuit EC-1001",
+    ]

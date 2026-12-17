@@ -24,6 +24,7 @@ import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any, Literal
 
 from sqlalchemy import case, delete, func, insert, select, tuple_, update
@@ -35,7 +36,17 @@ from hirdir import clock, ids
 from hirdir.auth.roles import Role
 from hirdir.db import dialect, engine
 from hirdir.db.models import AuditEvent, ImportJob, ImportRow, User
-from hirdir.domain import accounts, audit, deleted, health, held, records, settings, systems
+from hirdir.domain import (
+    accounts,
+    audit,
+    deleted,
+    health,
+    held,
+    labels,
+    records,
+    settings,
+    systems,
+)
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     AnotherKind,
@@ -512,7 +523,8 @@ def _one(run: Run, which: Entity, values: dict[str, Any], result: Result) -> Non
     # record, as a file carries an inventory over, and not from one that changes a record
     # that is there, which is held to the API's rules as a change by the API is (P-311).
     filed = run.context.via == "import" and new
-    with records.filing() if filed else nullcontext([]) as linked, retired:
+    called = partial(labels.of_record, db)
+    with records.filing(called) if filed else nullcontext([]) as linked, retired:
         if made_as is not None:
             with ids.given(which.record_type, made_as):
                 record = which.write(run, record, values, new)

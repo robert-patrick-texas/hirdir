@@ -78,30 +78,27 @@ def made_retired_by_a_file(db: Session, record_type: str, record: Any) -> bool:
     return not first
 
 
-# The notes of the row of a file that is being worked, where one is (P-311): a link to a
-# retired record that the app keeps once that record is retired, as an item keeps its
-# retired model, is taken from a file, and the row says so in them.
-_FILING: ContextVar[list[str] | None] = ContextVar("filing", default=None)
+# The notes of the row of a file that is being worked, where one is (P-311), and what
+# names a record in them: a link to a retired record that the app keeps once that record
+# is retired, as an item keeps its retired model, is taken from a file, and the row says
+# so in them.
+_FILING: ContextVar[tuple[list[str], Callable[[Any], str]] | None] = ContextVar(
+    "filing", default=None
+)
 
 
 @contextmanager
-def filing() -> Generator[list[str]]:
+def filing(called: Callable[[Any], str]) -> Generator[list[str]]:
     """Within it, a row of a file is worked: the links it makes that the app keeps to a
-    retired record are taken, each said in the notes it yields."""
+    retired record are taken, each said in the notes it yields, with the record named by
+    `called`, its label (P-373 (5)). The labels are built on this module, so the import
+    that works the row gives them."""
     notes: list[str] = []
-    token = _FILING.set(notes)
+    token = _FILING.set((notes, called))
     try:
         yield notes
     finally:
         _FILING.reset(token)
-
-
-def _known_by(found: Any) -> str:
-    for name in ("name", "label", "pid", "number", "title"):
-        value = getattr(found, name, None)
-        if isinstance(value, str) and value:
-            return value
-    return str(getattr(found, "hid", ""))
 
 
 def refuses_retired(found: Any, what: str = "", *, kept: bool = False) -> bool:
@@ -115,18 +112,21 @@ def refuses_retired(found: Any, what: str = "", *, kept: bool = False) -> bool:
     """
     if getattr(found, "record_status", None) != RETIRED or is_making_retired():
         return False
-    return not (
-        kept and noted_in_file(f"links to the retired {what or 'record'} {_known_by(found)}")
-    )
+    filed = _FILING.get()
+    if not kept or filed is None:
+        return True
+    _, called = filed
+    return not noted_in_file(f"links to the retired {what or 'record'} {called(found)}")
 
 
 def noted_in_file(said: str) -> bool:
     """Say whether a row of a file that makes its record is being worked, and put `said`
     in its notes: for what the app keeps on record and would not take anew, so that the
     file of an inventory loads into another as it is (P-311)."""
-    notes = _FILING.get()
-    if notes is None:
+    filed = _FILING.get()
+    if filed is None:
         return False
+    notes, _ = filed
     if said not in notes:
         notes.append(said)
     return True
