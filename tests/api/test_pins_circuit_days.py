@@ -4,8 +4,9 @@ P-374 (5), P-378): every copy of the rule answers the one table of cases in
 
 The copies: the Python rule (`domain/circuits.py`), the SQL of the same rule
 (`costed_column`, `in_service_column`, `carries_weight_column`), the circuit list's
-records and its filters, a circuit group's record and the group list's filters, the report
-of what circuits cost in a year and the filter of its rows, and the capacity balance.
+records and its filters, a circuit group's record and the group list's filters, an export
+of the circuits and of the groups, the report of what circuits cost in a year and the
+filter of its rows, and the capacity balance.
 """
 
 import json
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.db.models import Circuit, CircuitCost, CircuitGroup, CircuitGroupMember
 from hirdir.domain import circuits
-from hirdir.io import balance
+from hirdir.io import balance, entities
 from tests.api import pinned_day
 from tests.api.inventory import Maker
 from tests.conftest import INVENTORY_CODE, sign_in
@@ -178,10 +179,7 @@ def test_a_circuit_group_answers_each_case_in_its_record_its_members_and_the_lis
     page = held.get("/circuit-groups", limit=500)
     assert page["total"] == len(CASES)
     # A group counts its circuits whatever their status, and the cost of those in service.
-    assert {
-        row["name"]: (row["circuits"], row["in_service"], row["monthly_cost"], row["annual_cost"])
-        for row in page["items"]
-    } == {
+    summed = {
         case["name"]: (
             1,
             int(case["in_service"]),
@@ -190,6 +188,16 @@ def test_a_circuit_group_answers_each_case_in_its_record_its_members_and_the_lis
         )
         for case in CASES
     }
+    assert {
+        row["name"]: (row["circuits"], row["in_service"], row["monthly_cost"], row["annual_cost"])
+        for row in page["items"]
+    } == summed
+    # Each group's record, read by itself, answers the same.
+    assert {
+        row["name"]: (one["circuits"], one["in_service"], one["monthly_cost"], one["annual_cost"])
+        for row in page["items"]
+        for one in [held.get(f"/circuit-groups/{row['hid']}")]
+    } == summed
     # The circuit of each, as the group lists it: what it costs where it is costed.
     members = {
         row["name"]: held.get(f"/circuit-groups/{row['hid']}/members")["items"]
@@ -205,7 +213,38 @@ def test_a_circuit_group_answers_each_case_in_its_record_its_members_and_the_lis
     # The filters of the list are the SQL that works the same out again.
     assert _listed(held, "/circuit-groups", "in_service:eq:1") == _names("in_service")
     assert _listed(held, "/circuit-groups", "monthly_cost:gt:0") == _names("in_service")
+    assert _listed(held, "/circuit-groups", "annual_cost:gt:0") == _names("in_service")
     assert _listed(held, "/circuit-groups", "circuits:eq:1") == _names("name")
+
+
+# Pins today's answer for 0.9.25 (P-370).
+def test_an_export_of_the_circuits_and_of_their_groups_answers_each_case(
+    held: Maker, db: Session
+) -> None:
+    monthly = Decimal(MONTHLY)
+    nothing = Decimal("0.00")
+    rows = entities.entity("circuits").read(db, list(db.scalars(select(Circuit))))
+    assert {
+        row["name"]: (row["in_service"], row["monthly_cost"], row["annual_cost"]) for row in rows
+    } == {
+        case["name"]: (
+            case["in_service"],
+            monthly if case["costed"] else nothing,
+            monthly * 12 if case["costed"] else nothing,
+        )
+        for case in CASES
+    }
+    rows = entities.entity("circuit_groups").read(db, list(db.scalars(select(CircuitGroup))))
+    assert {
+        row["name"]: (row["circuits"], row["monthly_cost"], row["annual_cost"]) for row in rows
+    } == {
+        case["name"]: (
+            1,
+            monthly if case["in_service"] else nothing,
+            monthly * 12 if case["in_service"] else nothing,
+        )
+        for case in CASES
+    }
 
 
 # Pins today's answer for 0.9.25 (P-370).
