@@ -1926,8 +1926,11 @@ class OwnerMembers(Entity):
         for name in ("owner", "contact"):
             if name not in values:
                 continue
-            named = run.owner(values[name]) if name == "owner" else run.contact(values[name])
-            if named.hid != getattr(record, f"{name}_hid"):
+            # A cleared cell names none, which is not the member's own either (P-381).
+            text, named = values[name], None
+            if text is not None:
+                named = run.owner(text) if name == "owner" else run.contact(text)
+            if named is None or named.hid != getattr(record, f"{name}_hid"):
                 raise Invalid(
                     "a member stays with its owner and its contact",
                     {name: "remove this member and add the other"},
@@ -5405,10 +5408,11 @@ class DeviceGroupMembers(Entity):
         for name, model in (("group", DeviceGroup), ("item", Item)):
             if name not in values:
                 continue
-            named = (
-                run.group(values[name]) if model is DeviceGroup else run.item(values[name], name)
-            )
-            if named.hid != getattr(record, f"{name}_hid"):
+            # A cleared cell names none, which is not the membership's own either (P-381).
+            text, named = values[name], None
+            if text is not None:
+                named = run.group(text) if model is DeviceGroup else run.item(text, name)
+            if named is None or named.hid != getattr(record, f"{name}_hid"):
                 raise Invalid(
                     "a membership stays with its group and its item",
                     {name: "end this membership and add the other"},

@@ -137,3 +137,37 @@ def test_the_api_refuses_null_in_the_same_fields(make: Maker, client: TestClient
     assert response.status_code == 422, response.text
     told = {one["field"]: one["message"] for one in response.json()["errors"]}
     assert told == {"is_primary": YES_OR_NO, "role": BLANK}
+
+
+def _owner_member(make: Maker) -> str:
+    owner, person = make.owner(), make.contact("Kim Lee")
+    return make.post(f"/owners/{owner['hid']}/members", {"contact_hid": person["hid"]})["hid"]
+
+
+def _group_member(make: Maker) -> str:
+    stack = make.stack("site2-stack", [make.item(hostname="site2-sw-1")])
+    return make.members(stack)[0]["hid"]
+
+
+@pytest.mark.parametrize(
+    ("entity", "column", "made", "said"),
+    [
+        ("owner_members", "owner", _owner_member, "remove this member and add the other"),
+        ("owner_members", "contact", _owner_member, "remove this member and add the other"),
+        ("device_group_members", "group", _group_member, "end this membership and add the other"),
+        ("device_group_members", "item", _group_member, "end this membership and add the other"),
+    ],
+)
+def test_a_clear_of_what_a_member_is_of_is_refused(
+    make: Maker,
+    files: Files,
+    entity: str,
+    column: str,
+    made: Callable[[Maker], str],
+    said: str,
+) -> None:
+    """What a member is of always has a value: a clear in it names none, and is refused
+    as a change of it, where it was a server error (P-381 (1))."""
+    hid = made(make)
+    (row,) = files.preview(entity, f"hid,{column}\n{hid},!clear\n", mode="update")["rows"]
+    assert (row["outcome"], row["reasons"]) == ("rejected", [{"field": column, "message": said}])
