@@ -208,6 +208,7 @@ export function ItemDetail() {
             choices={choices.data}
             mayChange={mayEdit && record.record_status !== "retired"}
             onChanged={changed}
+            onReload={item.reload}
           />
           <Doing
             key={`doing ${record.hid}`}
@@ -493,9 +494,11 @@ interface FactsProps {
   mayChange: boolean;
   /** Said at the top of the page when a change among the facts was made: the item is read again. */
   onChanged: (text: string) => void;
+  /** Read the item again, as Reload under a stale refusal of a form among the facts does. */
+  onReload: () => void;
 }
 
-function Facts({ item, choices, mayChange, onChanged }: FactsProps) {
+function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
   const { catalog } = item;
   // The owner in force: an item with none of its own has the owner of the item it is
   // in, or of its group.
@@ -520,6 +523,7 @@ function Facts({ item, choices, mayChange, onChanged }: FactsProps) {
           item={item}
           mayChange={mayChange}
           onChanged={onChanged}
+          onReload={onReload}
           // 0.9.8: an item known by its host name alone is given a name first (P-243).
           nameFix={mayChange && <ChangeLink field="name" label="Name" text="Give it a name" />}
         />
@@ -528,6 +532,7 @@ function Facts({ item, choices, mayChange, onChanged }: FactsProps) {
           item={item}
           mayChange={mayChange}
           onChanged={onChanged}
+          onReload={onReload}
           change={
             mayChange && (
               <ChangeLink

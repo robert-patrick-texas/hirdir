@@ -5488,7 +5488,11 @@ or from its serial number, Make it a stack and the replacement; what is seen of 
 cluster; what is in force on a place, and Make active; and the retirement of every kind of
 record. Reload takes away the refusal it is pressed under, in every form that offers it. So
 a stale refusal that came after the page had read the newer record goes too, though Reload
-reads the same version again. A form of details counts a field as changed only where it would send
+reads the same version again. 0.9.26: on an item's page, the button that makes another
+item its host, where the item is entered as installed in it or holds its serial number,
+and Make it a stack offer Reload after a stale refusal, as the other forms of the page do
+(P-381 (2)). Join a stack sends no version of the item, so it is never refused as
+stale. A form of details counts a field as changed only where it would send
 another value: text with spaces around it, or a set in another order, is no change
 (P-374 (2)). No in a yes or no field is a value, and a new record sends it (P-373 (7)).
 

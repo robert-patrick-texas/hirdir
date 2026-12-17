@@ -25,6 +25,16 @@ interface HostFactsProps {
   mayChange?: boolean;
   /** Said at the top of the page when the item was changed, which is read again. */
   onChanged?: (text: string) => void;
+  /** 0.9.26: read the item again, as Reload under a stale refusal does (P-381 (2)). */
+  onReload?: () => void;
+}
+
+/** What each form that makes an item the host of this one is given. */
+interface MakeHostProps {
+  item: Item;
+  mayChange: boolean;
+  onChanged: ((text: string) => void) | undefined;
+  onReload: (() => void) | undefined;
 }
 
 /**
@@ -32,15 +42,7 @@ interface HostFactsProps {
  * machine was in its server before 0.9.8: it says so, and one press makes that item its
  * host, taking it out of its parent in the same request, which is the one the server takes.
  */
-function InstalledIn({
-  item,
-  mayChange,
-  onChanged,
-}: {
-  item: Item;
-  mayChange: boolean;
-  onChanged: ((text: string) => void) | undefined;
-}) {
+function InstalledIn({ item, mayChange, onChanged, onReload }: MakeHostProps) {
   const action = useAction(item.row_version, item.hid);
   const parent = item.parent;
   if (!parent) return null;
@@ -67,7 +69,7 @@ function InstalledIn({
           </button>
         </>
       )}
-      <Problem error={action.error} />
+      <Problem error={action.error} onReload={onReload} />
     </div>
   );
 }
@@ -88,15 +90,7 @@ function serialOf(item: Item): { hid: string; label: string } | null {
  * host, as one reported before its switch was entered (P-251): which item has it, and
  * one press that makes that item its host. The server clears the number it held.
  */
-function SerialOf({
-  item,
-  mayChange,
-  onChanged,
-}: {
-  item: Item;
-  mayChange: boolean;
-  onChanged: ((text: string) => void) | undefined;
-}) {
+function SerialOf({ item, mayChange, onChanged, onReload }: MakeHostProps) {
   const action = useAction(item.row_version, item.hid);
   const of = serialOf(item);
   if (!of) return null;
@@ -122,7 +116,7 @@ function SerialOf({
           </button>
         </>
       )}
-      <Problem error={action.error} />
+      <Problem error={action.error} onReload={onReload} />
     </div>
   );
 }
@@ -137,7 +131,8 @@ export function showsHost(item: Item): boolean {
   return runsOnHost(item.catalog?.kind);
 }
 
-export function HostFacts({ item, change, mayChange = false, onChanged }: HostFactsProps) {
+export function HostFacts(props: HostFactsProps) {
+  const { item, change, mayChange = false, onChanged, onReload } = props;
   if (!showsHost(item)) return null;
   const { host } = item;
   const gone = item.review.some((reason) => reason.reason === "host_gone");
@@ -177,9 +172,14 @@ export function HostFacts({ item, change, mayChange = false, onChanged }: HostFa
           </span>
         )}
         {!host && item.parent ? (
-          <InstalledIn item={item} mayChange={mayChange} onChanged={onChanged} />
+          <InstalledIn
+            item={item}
+            mayChange={mayChange}
+            onChanged={onChanged}
+            onReload={onReload}
+          />
         ) : !host && serialOf(item) ? (
-          <SerialOf item={item} mayChange={mayChange} onChanged={onChanged} />
+          <SerialOf item={item} mayChange={mayChange} onChanged={onChanged} onReload={onReload} />
         ) : (
           change
         )}
