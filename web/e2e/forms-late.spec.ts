@@ -56,6 +56,17 @@ test.afterAll(async ({ request, accounts }) => {
   await putAway(request, await session(request, await accounts.of("forms-late")), madeAccounts);
 });
 
+/** Lose the answer of the next save of `path`: the server stores it, and the page hears nothing. */
+async function loseNextSave(page: Page, path: string) {
+  let lost = false;
+  await page.route(`**/api/v1${path}`, async (route) => {
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+}
+
 test("after a stale save, Reload under another form reads the item again, and Details no longer says it has changed", async ({
   page,
   account,
@@ -289,13 +300,7 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   const refusal = details.locator(".alert-error");
   await tag.fill(`LOST-${suffix}`);
   // The server stores the save, and its answer is lost on the way.
-  let lost = false;
-  await page.route(`**/api/v1/items/${item.hid}`, async (route) => {
-    if (lost || route.request().method() !== "PATCH") return route.fallback();
-    lost = true;
-    await route.fetch();
-    await route.abort("connectionreset");
-  });
+  await loseNextSave(page, `/items/${item.hid}`);
   await tag.press("Enter");
   await expect(refusal).toContainText("The server could not be reached.");
   expect(await read(request, headers, `/items/${item.hid}`)).toMatchObject({
@@ -627,13 +632,7 @@ test("once the item is read again after a save whose answer was lost, a later st
   const refusal = details.locator(".alert-error");
   await tag.fill(`KEPT-${suffix}`);
   // The server stores the save, and its answer is lost on the way.
-  let lost = false;
-  await page.route(`**/api/v1${path}`, async (route) => {
-    if (lost || route.request().method() !== "PATCH") return route.fallback();
-    lost = true;
-    await route.fetch();
-    await route.abort("connectionreset");
-  });
+  await loseNextSave(page, path);
   await tag.press("Enter");
   await expect(refusal).toContainText("The server could not be reached.");
 
@@ -665,17 +664,6 @@ test("once the item is read again after a save whose answer was lost, a later st
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
 });
-
-/** Lose the answer of the next save of `path`: the server stores it, and the page hears nothing. */
-async function loseNextSave(page: Page, path: string) {
-  let lost = false;
-  await page.route(`**/api/v1${path}`, async (route) => {
-    if (lost || route.request().method() !== "PATCH") return route.fallback();
-    lost = true;
-    await route.fetch();
-    await route.abort("connectionreset");
-  });
-}
 
 // 0.9.25, round 4: after a save of a record whose answer was lost, a stale refusal of any form
 // of that record says so (P-377 (5)): here Record the hardware seen, and the retirement of an
