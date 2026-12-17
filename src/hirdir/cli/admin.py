@@ -206,6 +206,15 @@ def migrate() -> None:
     say(f"schema is at revision {migrations.head(config.database_url)}")
 
 
+# --access-code of create-user and reset-access-code, which takes no value: the code is
+# typed on the input, never on the command line (P-382).
+TYPED_CODE = (
+    "Set a code of your choosing instead of having one made: asked for twice on a terminal, "
+    "or read from one line of the input."
+)
+CODE_PROMPTS = ("Access code", "Access code again")
+
+
 @admin.command("create-user")
 def create_user(
     username: str,
@@ -331,14 +340,6 @@ def create_user(
         why = "is disabled" if responsible.disabled else "holds no role"
         say(f"{user.username}'s tokens are refused while {responsible.username} {why}", err=True)
 
-
-# --access-code of create-user and reset-access-code, which takes no value: the code is
-# typed on the input, never on the command line (P-382).
-TYPED_CODE = (
-    "Set a code of your choosing instead of having one made: asked for twice on a terminal, "
-    "or read from one line of the input."
-)
-CODE_PROMPTS = ("Access code", "Access code again")
 
 # Why a person is not made with no role, and what to give (P-313).
 NO_ROLE_REFUSED = (
