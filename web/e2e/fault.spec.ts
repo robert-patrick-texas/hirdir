@@ -8,6 +8,7 @@
 // and changes nothing: what it reads is the frame and the words of its own faults.
 
 import { expect, type Page, type Route } from "@playwright/test";
+import { expectHeard, listen } from "./heard";
 import { importFile } from "./structure";
 import { mark, signIn, test } from "./support";
 
@@ -225,6 +226,7 @@ test("a page that cannot be drawn says so; another page clears it; Load again lo
   page,
   account,
 }) => {
+  await listen(page.context());
   await signIn(page, account);
   await page.goto("./items");
   await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
@@ -243,6 +245,7 @@ test("a page that cannot be drawn says so; another page clears it; Load again lo
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await fault(page).getByRole("button", { name: "Copy the text" }).click();
   await expect(fault(page).getByText("Copied.")).toBeVisible();
+  await expectHeard(page, "Copied.");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toBe(await page.getByTestId("fault-text").inputValue());
 

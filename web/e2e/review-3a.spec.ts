@@ -14,6 +14,7 @@ import { readFile } from "node:fs/promises";
 import type { APIRequestContext, Locator, Page, Response } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { answer, listed, queried } from "./answers";
+import { expectHeard, listen } from "./heard";
 import { type Account, expectClean, mark, signIn, test, watch } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -234,6 +235,7 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
     })
   ).hid;
   const seen = await watch(page.context());
+  await listen(page.context());
   await signIn(page, account);
   await openItem(page, item);
   await expect(page.getByRole("heading", { level: 1, name: host("mill-sw-02") })).toBeVisible();
@@ -271,6 +273,8 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
   await expect(form.getByText(note, { exact: true })).toBeVisible();
   await expect(tag).toHaveAccessibleDescription(new RegExp(`THEIRS-${id}.*saving replaces it`));
   await expect(form.getByRole("status").filter({ hasText: `Asset tag: ${note}` })).toHaveCount(1);
+  // P-375: its region was on the page, empty, before the words came, so they are heard.
+  await expectHeard(page, `Asset tag: ${note}`);
   // The field the person did not touch takes the new value, and nothing is said of it.
   await expect(form.getByLabel("FQDN")).not.toHaveAccessibleDescription(/meanwhile/);
 

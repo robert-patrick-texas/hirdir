@@ -272,11 +272,10 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
           {...(labels ? { labels } : {})}
         />
       </StaleCause>
-      {told.length > 0 && (
-        <p role="status" className="visually-hidden" data-testid="changed-meanwhile">
-          {told.join(" ")}
-        </p>
-      )}
+      {/* 0.9.25: on the page while the form is, so that a change of its words is heard (P-375). */}
+      <p role="status" className="visually-hidden" data-testid="changed-meanwhile">
+        {told.join(" ")}
+      </p>
       <FormFields
         specs={specs}
         values={values}

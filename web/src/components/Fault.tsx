@@ -88,8 +88,6 @@ function firstPage(): string {
   return document.baseURI;
 }
 
-type Copied = "" | "done" | "refused";
-
 function FaultPage({ error, componentStack }: { error: unknown; componentStack: string | null }) {
   const { productName } = useSite();
   const id = useId();
@@ -105,12 +103,13 @@ function FaultPage({ error, componentStack }: { error: unknown; componentStack: 
       }),
     [error, componentStack],
   );
-  const [copied, setCopied] = useState<Copied>("");
+  // 0.9.25: on the page from the first, and given its words, so that they are heard (P-375).
+  const [copied, setCopied] = useState("");
 
   function copy() {
     copyText(Promise.resolve(text)).then(
-      () => setCopied("done"),
-      () => setCopied("refused"),
+      () => setCopied("Copied."),
+      () => setCopied("The browser would not copy it: select the text above and copy it."),
     );
   }
 
@@ -144,12 +143,7 @@ function FaultPage({ error, componentStack }: { error: unknown; componentStack: 
         <button type="button" onClick={copy}>
           Copy the text
         </button>
-        {copied === "done" && <span role="status">Copied.</span>}
-        {copied === "refused" && (
-          <span role="status">
-            The browser would not copy it: select the text above and copy it.
-          </span>
-        )}
+        <span role="status">{copied}</span>
       </p>
     </section>
   );
