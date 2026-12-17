@@ -70,6 +70,22 @@ def _line(make: Maker) -> str:
     return make.post("/capacity-lines", {**body, "quantity": "3", "units_each": "1.0"})["hid"]
 
 
+def _network(make: Maker) -> str:
+    return make.network("Red")["hid"]
+
+
+def _request(make: Maker) -> str:
+    return make.post("/purchase-requests", {"reference": "PR-0001"})["hid"]
+
+
+def _registration(make: Maker) -> str:
+    system = {"name": "Example Monitor", "kind": "monitoring", "integration": "registered"}
+    body = {"system_hid": make.post("/external-systems", system)["hid"]}
+    return make.post(
+        "/registrations", {**body, "item_hid": make.item(hostname="site2-sw-1")["hid"]}
+    )["hid"]
+
+
 CASES: list[tuple[str, str, Callable[[Maker], str], str]] = [
     ("owners", "is_external", _owner, YES_OR_NO),
     ("sites", "ship_same_as_address", _site, YES_OR_NO),
@@ -83,6 +99,11 @@ CASES: list[tuple[str, str, Callable[[Maker], str], str]] = [
     ("addresses", "role", _address, BLANK),
     ("external_systems", "kind", _system, BLANK),
     ("capacity_lines", "effect", _line, BLANK),
+    # Where a clear set a status or a kind of its own (P-381 (1), the safest reading).
+    ("networks", "kind", _network, BLANK),
+    ("contracts", "status", _contract, BLANK),
+    ("purchase_requests", "status", _request, BLANK),
+    ("registrations", "status", _registration, BLANK),
 ]
 
 

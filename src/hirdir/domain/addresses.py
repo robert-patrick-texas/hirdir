@@ -113,7 +113,7 @@ def _checked_network(
         values["label"] = label
         values["label_key"] = records.key(label)
     if "kind" in fields:
-        kind = records.key(str(fields["kind"] or KINDS[0]))
+        kind = records.key(str(records.required("kind", fields["kind"])))
         if kind not in KINDS:
             raise Invalid("the kind is not acceptable", {"kind": f"one of {', '.join(KINDS)}"})
         values["kind"] = kind

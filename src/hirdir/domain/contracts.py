@@ -301,7 +301,8 @@ def _shared(db: Session, fields: dict[str, Any], record: Any | None) -> dict[str
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
     if "status" in fields:
-        values["status"] = records.checked_choice(fields["status"] or ACTIVE, STATUSES, "status")
+        status = records.required("status", fields["status"])
+        values["status"] = records.checked_choice(status, STATUSES, "status")
     for name in (*TEXTS, "next_number", "next_purchase_reference"):
         if name in fields:
             values[name] = records.clean(fields[name])

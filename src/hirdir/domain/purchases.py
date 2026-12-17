@@ -117,7 +117,8 @@ def _checked(
     if "requested_on" in fields:
         values["requested_on"] = records.checked_day("requested_on", fields["requested_on"])
     if "status" in fields:
-        values["status"] = records.checked_choice(fields["status"] or PENDING, STATUSES, "status")
+        status = records.required("status", fields["status"])
+        values["status"] = records.checked_choice(status, STATUSES, "status")
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"])
     return values
