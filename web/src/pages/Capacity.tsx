@@ -321,8 +321,10 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       label: "Share",
       kind: "decimal",
       places: 2,
+      // A line that multiplies has one: a new line 1 unless said (P-373 (7)).
+      required: line?.effect === MULTIPLY,
       when: multiplying,
-      hint: "The share of the positions that use it, from 0 to 1. Left blank, 1: all of them.",
+      hint: `The share of the positions that use it, from 0 to 1.${line?.effect === MULTIPLY ? "" : " Left blank, 1: all of them."}`,
     },
     {
       name: "applies_to",

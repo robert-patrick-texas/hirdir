@@ -1969,7 +1969,13 @@ class ItemPatch(Model):
     comments: LongText | None = None
     quantity: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1_000_000_000)
     disposition: str | None = Field(default=None, max_length=12)
-    expected_online: bool | None = None
+    expected_online: bool | None = Field(
+        default=None,
+        description=(
+            "An item with a lifecycle state is expected online or not, and null is refused. "
+            "An item with no state has none, and null leaves it so."
+        ),
+    )
     condition: str | None = Field(default=None, max_length=40)
     observed_status: ObservedStatus | None = Field(
         default=None, description="Null clears it, and the moment with it."
@@ -4104,7 +4110,7 @@ class CapacityLinePatch(Model):
     category: str | None = Field(default=None, max_length=40)
     name: Name | None = None
     effect: Annotated[Effect | None, NOT_NULL] = None
-    quantity: Annotated[Weight | None, NOT_NULL] = None
+    quantity: Weight | None = None
     units_each: Weight | None = None
     factor: Weight | None = None
     share: Share | None = None
@@ -5075,7 +5081,7 @@ class ChoicePatch(Model):
     row_version: int
     label: ShortText | None = None
     sort: int | None = Field(default=None, ge=-1_000_000, le=1_000_000)
-    active: bool | None = None
+    active: Annotated[bool | None, NOT_NULL] = None
 
 
 # --- the lists of countries and states (P-318, P-321) ---
@@ -5224,7 +5230,7 @@ class LifecycleRulePatch(Model):
 
     row_version: int
     dispositions: list[str] | None = Field(default=None, max_length=10)
-    keeps_disposition: bool | None = None
+    keeps_disposition: Annotated[bool | None, NOT_NULL] = None
     may_be_online: list[str] | None = Field(default=None, max_length=10)
     must_be_online: list[str] | None = Field(default=None, max_length=10)
     entry_disposition: str | None = Field(default=None, max_length=12)

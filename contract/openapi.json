@@ -3366,12 +3366,19 @@
             "title": "Notes"
           },
           "quantity": {
-            "examples": [
-              "1.5"
+            "anyOf": [
+              {
+                "examples": [
+                  "1.5"
+                ],
+                "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
-            "title": "Quantity",
-            "type": "string"
+            "title": "Quantity"
           },
           "record_status": {
             "anyOf": [
@@ -5459,15 +5466,8 @@
         "description": "Fields of a choice to change, and the version they were read at.",
         "properties": {
           "active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active"
+            "title": "Active",
+            "type": "boolean"
           },
           "label": {
             "anyOf": [
@@ -8606,15 +8606,8 @@
             "title": "Port Mbps"
           },
           "production": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Production"
+            "title": "Production",
+            "type": "boolean"
           },
           "record_status": {
             "anyOf": [
@@ -18848,6 +18841,7 @@
                 "type": "null"
               }
             ],
+            "description": "An item with a lifecycle state is expected online or not, and null is refused. An item with no state has none, and null leaves it so.",
             "title": "Expected Online"
           },
           "fqdn": {
@@ -19792,15 +19786,8 @@
             "title": "Entry Online"
           },
           "keeps_disposition": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Keeps Disposition"
+            "title": "Keeps Disposition",
+            "type": "boolean"
           },
           "may_be_online": {
             "anyOf": [

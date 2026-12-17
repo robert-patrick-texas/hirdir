@@ -45,6 +45,9 @@ from hirdir.db.engine import make_engine, make_sessions
 from hirdir.io import imports
 
 log = logging.getLogger("hirdir")
+# Whether the background work is being done: by the process of its own, by nothing, or by
+# this process (P-267). `GET /about/load` and a job's answer say it alike (P-374).
+WorkerState = Literal["running", "not_running", "in_process"]
 # How long the worker of a server that does both waits for a signal before it looks for
 # work by itself, in seconds.
 LOOK_EVERY = 5.0
@@ -261,7 +264,7 @@ def working(config: Config) -> Generator[Worker]:
         engine.dispose()
 
 
-def worker_state(state: Any) -> Literal["running", "not_running", "in_process"]:
+def worker_state(state: Any) -> WorkerState:
     """Say whether the background work of an application's database is being done, and
     where: by a thread of this process, by the process of its own (P-267), or by nothing.
 

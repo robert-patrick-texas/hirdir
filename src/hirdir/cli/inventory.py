@@ -3079,7 +3079,7 @@ def cover(
         matching = client.call(target, "GET", "/items", params={**params, "limit": 1})["total"]
         if matching > COVER_AT_ONCE:
             raise client.fail(
-                f"more than {COVER_AT_ONCE} items match: narrow the filter", client.EXIT_INVALID
+                f"more than {COVER_AT_ONCE:,} items match: narrow the filter", client.EXIT_INVALID
             )
         hids = [item["hid"] for item in client.pages(target, "/items", params)["items"]]
     period = _period(

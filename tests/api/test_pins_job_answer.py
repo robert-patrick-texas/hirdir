@@ -1,12 +1,12 @@
 """What a job's answer works out when it is read (P-373 (8)).
 
 Pins today's answer for 0.9.25 (P-370), so that the lane that names the shape of a job's
-answer sees at once if one of the fields that `api/shapes.py` `job_out` works out moves
-(`_WORKED_OUT`): `system`, `not_reported_held`, `not_reported_first`,
-`unmatched_first` and `ahead`, for a job in each state. The job is a `complete` file of
-items read from a system, in the mode `update`: its first row finds an item, its second
-gives the identifier of a stack, and a second item registered with the system is named
-by no row. Another job, asked for before it, waits for the background work while it does.
+answer sees at once if one of the fields that `api/shapes.py` `job_out` works out moves:
+`system`, `not_reported_held`, `not_reported_first`, `unmatched_first` and `ahead`, for
+a job in each state. The job is a `complete` file of items read from a system, in the mode
+`update`: its first row finds an item, its second gives the identifier of a stack, and a
+second item registered with the system is named by no row. Another job, asked for before
+it, waits for the background work while it does.
 """
 
 from datetime import UTC, datetime

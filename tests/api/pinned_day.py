@@ -10,7 +10,7 @@ import pytest
 
 from hirdir import clock
 
-# The tables of cases that the Python tests and the web UI's tests share.
+# The folder of the pins' tables of cases.
 PINS = Path(__file__).resolve().parents[1] / "pins"
 
 

@@ -348,9 +348,12 @@ def folded(expression: Any) -> ColumnElement[str]:
     The database folds both sides of a comparison, so the two always agree with each
     other, in whatever alphabet. SQLite folds them as `hirdir.domain.records.key` does,
     so a key that the application keeps or works out may be one of the two: a ß is ss in
-    both. PostgreSQL's `lower()` leaves a ß and a ς as they are, and there the two would
-    disagree on such a letter, until the `casefold()` of PostgreSQL 18 is used, with a
-    collation the statement names.
+    both. PostgreSQL's `lower()` leaves a ß and a ς as they are, so there "Straße" and
+    "STRASSE" are two texts, which SQLite and `records.key` call one. That is the limit,
+    until the `casefold()` of PostgreSQL 18 is used, with a collation the statement
+    names. There a key also disagrees with the text it was worked out from, on such a
+    letter: so a search gives the text as it was given, folded here, as
+    `hirdir.domain.catalog.find_vendor` does, and the text matches itself.
     """
     return fold(expression)
 
@@ -572,11 +575,13 @@ def _may_list_postgresql(element: may_list, compiler: Any, **kw: Any) -> str:
 
 def lists_text(column: Any, texts: Sequence[str]) -> ColumnElement[bool]:
     """Return the test that a column that holds a list of text has one of some texts among
-    its values. The texts are in lower case, and the case of the values does not count."""
+    its values, whatever the case. The database folds both sides alike (`folded`)."""
     values = list_values(column).table_valued("value")
+    # The look at the whole list is SQLite's alone, which folds as casefold() does.
+    looks = (may_list(column, literal(json.dumps(text.casefold()))) for text in texts)
+    sought = [folded(literal(text)) for text in texts]
     return and_(
-        or_(*(may_list(column, literal(json.dumps(text))) for text in texts)),
-        select(values.c.value).where(folded(values.c.value).in_(texts)).exists(),
+        or_(*looks), select(values.c.value).where(folded(values.c.value).in_(sought)).exists()
     )
 
 

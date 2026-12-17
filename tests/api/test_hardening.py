@@ -401,6 +401,17 @@ def test_null_clears_tags_and_is_refused_for_an_intent(make: Maker) -> None:
     assert (cleared["tags"], cleared["row_version"]) == ([], 2)
 
 
+def test_null_leaves_an_item_with_no_lifecycle_state_with_no_intent(make: Maker) -> None:
+    """An item with no lifecycle state has no intent, so null leaves it blank, as null
+    leaves a stack's managed_as. True or false is refused there (P-373 (7))."""
+    item = make.item(name="site2-patch-01")
+    path = f"/items/{item['hid']}"
+    kept = make.patch(path, {"row_version": 1, "expected_online": None})
+    assert (kept["expected_online"], kept["row_version"]) == (None, 1)
+    refused = make.patch(path, {"row_version": 1, "expected_online": True}, 422)
+    assert errors(refused) == {"expected_online": "give the item a lifecycle state first"}
+
+
 def test_text_with_a_nul_character_is_refused(make: Maker) -> None:
     assert make.post("/items", {"name": "a\x00b"}, 422)["status"] == 422
     assert make.post("/vendors", {"name": "a\x00b"}, 422)["status"] == 422

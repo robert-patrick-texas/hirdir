@@ -194,7 +194,7 @@ class _Related:
         self.record_type = record_type
         self.record = record
         self.values = {name: getattr(record, name, None) for name in PLAIN}
-        self.values["name"] = items.shown_name(record) if isinstance(record, Item) else record.name
+        self.values["name"] = systems.holder_name(record)
         # A segment of the circuit's path, as its ID and what it is, by its carrier.
         self.segments: dict[str, list[tuple[str, str]]] = {}
         self.vendors = self._vendors()

@@ -1,5 +1,5 @@
 {
-  "about": "Pins today's answer for 0.9.25 (P-370). Whether a circuit is costed, in service and carries its weight on a day, at the side it is counted at and at the other side, and what it costs in the fiscal year; each circuit has one cost line of monthly_cost with no dates of its own. A blank date is null. The Python rule, the SQL, the circuit list, the circuit groups, the report of what circuits cost and the web UI each answer these cases (P-373 (2), P-374 (5), P-378).",
+  "about": "Pins today's answer for 0.9.25 (P-370). Whether a circuit is costed, in service and carries its weight on a day, at the side it is counted at and at the other side, and what it costs in the fiscal year; each circuit has one cost line of monthly_cost with no dates of its own. A blank date is null. The Python rule, the SQL, the circuit list, the circuit groups and the report of what circuits cost each answer these cases (P-373 (2), P-378). The web UI keeps no copy of the rule since P-374 (5).",
   "day": "2027-04-10",
   "fiscal_year": {"year": 2027, "starts_on": "2027-01-01", "ends_on": "2027-12-31"},
   "monthly_cost": "100.00",

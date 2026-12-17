@@ -547,6 +547,24 @@ def test_a_cluster_says_how_it_is_managed_and_is_counted_so(make: Maker) -> None
     assert problem["status"] == 422
 
 
+def test_null_leaves_a_stack_unmanaged_and_is_refused_for_a_cluster(make: Maker) -> None:
+    """A cluster is always managed some way, so null is no clear of it: it is refused, as
+    for any field that always has a value. A stack has none, and null leaves it so
+    (P-373 (7))."""
+    cluster = make.group("site2-fw-edge", "cluster", managed_as="members")
+    body = {"row_version": cluster["row_version"], "managed_as": None}
+    problem = make.patch(f"/device-groups/{cluster['hid']}", body, 422)
+    assert errors(problem) == {"managed_as": "must not be blank"}
+    assert make.get(f"/device-groups/{cluster['hid']}")["managed_as"] == "members"
+    stack = make.group("site2-sw-stack1", "stack")
+    body = {"row_version": stack["row_version"], "managed_as": None}
+    stack = make.patch(f"/device-groups/{stack['hid']}", body)
+    assert stack["managed_as"] is None
+    # Made a cluster with nothing said, it is one managed node, as a new cluster is.
+    body = {"row_version": stack["row_version"], "type": "cluster"}
+    assert make.patch(f"/device-groups/{stack['hid']}", body)["managed_as"] == "one"
+
+
 def test_a_stack_inside_a_cluster_counts_through_the_cluster_only_when_it_is_one(
     make: Maker,
 ) -> None:
