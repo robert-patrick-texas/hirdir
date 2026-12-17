@@ -73,12 +73,12 @@ interface DialogProps {
   children: ReactNode;
 }
 
-/** A modal dialog open from the start, which stays open until the page takes it away. */
-
 /** Whether a refusal is for what was said of the linked records, and not as stale. */
 function refusedForLinked(error: ApiError): boolean {
   return !error.stale && (error.status === 409 || error.status === 422);
 }
+
+/** A modal dialog open from the start, which stays open until the page takes it away. */
 function PersonDialog({ title, testId, opener, onCancel, children }: DialogProps) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
