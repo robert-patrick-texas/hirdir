@@ -813,7 +813,9 @@ def test_a_wait_says_once_that_the_background_work_is_not_running(
     run, make: Maker, client: TestClient, catalog: dict, tmp_path, monkeypatch
 ) -> None:
     """A preview waits for the background work. Where nothing of it has moved for a
-    while and that work is not running, the command says so once, and waits on."""
+    while and that work is not running, which the job says (P-374 (6)), the command says
+    so once, and waits on. It asks nothing else of the server for it."""
+    from hirdir.cli import client as cli
     from hirdir.cli import inventory
 
     file = tmp_path / "switches.csv"
@@ -825,18 +827,21 @@ def test_a_wait_says_once_that_the_background_work_is_not_running(
 
     worker = cast(FastAPI, client.app).state.worker
     worker.stop()
-    asked = inventory._not_worked
-    answers: list[bool] = []
+    say, call = cli.say, cli.call
+    paths: list[str] = []
 
-    def asked_then_started(target: Any) -> bool:
-        answer = asked(target)
-        answers.append(answer)
+    def said_then_started(text: str, *, err: bool = False) -> None:
+        say(text, err=err)
         # The process of the background work is started again, as a person would.
-        if not worker.running:
+        if "not running" in text and not worker.running:
             worker.start()
-        return answer
 
-    monkeypatch.setattr(inventory, "_not_worked", asked_then_started)
+    def called(target: Any, method: str, path: str, *args: Any, **kwargs: Any) -> Any:
+        paths.append(path)
+        return call(target, method, path, *args, **kwargs)
+
+    monkeypatch.setattr(cli, "say", said_then_started)
+    monkeypatch.setattr(cli, "call", called)
     waited = run("import", str(file), "--entity", "items")
     assert (
         waited.stderr.count(
@@ -845,5 +850,5 @@ def test_a_wait_says_once_that_the_background_work_is_not_running(
         )
         == 1
     )
-    assert answers[0] is True
+    assert "/about/load" not in paths
     assert "preview: 101 created" in waited.stderr

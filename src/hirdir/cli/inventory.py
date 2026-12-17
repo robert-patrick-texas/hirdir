@@ -1178,8 +1178,9 @@ FIRST_ROWS = 100
 # at the longest, in seconds. A small file is done before a person would notice.
 FIRST_LOOK = 0.05
 LOOK_AT_MOST = 1.0
-# How long nothing of a job may move before the command asks whether the background
-# work is being done, in seconds: a job waits for it, and without it waits on and on.
+# How long nothing of a job may move before the command reads in the job whether the
+# background work is being done, in seconds: a job waits for it, and without it waits on
+# and on.
 STILL_FOR = 10.0
 
 
@@ -1235,9 +1236,10 @@ def _wait(target: Target, job: dict[str, Any], *, quiet: bool = False) -> dict[s
             seen, still_since = now, time.monotonic()
         elif not warned and time.monotonic() - still_since >= STILL_FOR:
             # Nothing has moved for a while: the background work may not be running, and
-            # the job waits for it. Asked again after as long, until it has been said.
+            # the job waits for it. The job says so (P-374 (6)), read again after as long,
+            # until it has been said.
             still_since = time.monotonic()
-            if _not_worked(target):
+            if job["worker"] == "not_running":
                 warned = True
                 what = "preview" if job["status"] == PREVIEWING else "apply"
                 client.say(
@@ -1249,11 +1251,6 @@ def _wait(target: Target, job: dict[str, Any], *, quiet: bool = False) -> dict[s
         pause = min(pause * 2, LOOK_AT_MOST)
         job = client.call(target, "GET", f"/imports/{job['hid']}")
     return job
-
-
-def _not_worked(target: Target) -> bool:
-    """Say whether the server knows that no process does its background work (P-267)."""
-    return client.call(target, "GET", "/about/load")["worker"] == "not_running"
 
 
 def _previewed(target: Target, job: dict[str, Any], *, quiet: bool) -> dict[str, Any]:
