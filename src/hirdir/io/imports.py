@@ -1460,17 +1460,18 @@ def _apply_row(run: Run, which: Entity, was: _Stored, values: dict[str, Any]) ->
         moved = _stale(
             was, replace(result, outcome=was.outcome, changes=was.changes, notes=was.notes)
         )
+        at = ""
         if moved is None and was.outcome == "create" and isinstance(error, Conflict):
             # What the row would make collides with what is there now: a record that its key
             # finds, as in the mode create, or a spelling or a key that it gives besides its
-            # own, which the conflict says. Each is named (P-365).
-            moved = (
-                f"{error}: preview it again"
-                if result.record_hid is None
-                else _found_now(run, which, values, result.record_hid)
-            )
+            # own, which the conflict says at its field, as a rejected row does. Each is
+            # named (P-365, P-377).
+            if result.record_hid is None:
+                at, moved = _reasons(which, error)[0]["field"], f"{error}: preview it again"
+            else:
+                moved = _found_now(run, which, values, result.record_hid)
         if moved is not None:
-            return _Done("stale", [reason("", moved)])
+            return _Done("stale", [reason(at, moved)])
         return _Done("rejected", _reasons(which, error))
     # A row whose record waits to be read back is held now to what is known of it, and
     # to what it changed once its batch is read (P-324).

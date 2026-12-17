@@ -2019,6 +2019,18 @@ class CatalogEntries(Entity):
         whatever name of the vendor each row uses (P-365), so that each is made by its own
         row, with the HID it gives (P-311), and none is made first for the reference."""
         vendors: dict[str, str] = {}
+        # A row that names its model by its HID, and not by its vendor and PID, stands for
+        # the vendor and the PID of that model, each read once for the file (P-377).
+        alone = {row.get("hid") for row in rows if not (row.get("vendor") and row.get("pid"))}
+        models = _by_hid(run.db, CatalogEntry, alone)
+
+        def own(row: Mapping[str, Any], name: str) -> Any:
+            """Return the vendor or the PID a row gives, or its model's where it gives none."""
+            entry = models.get(row.get("hid") or "")
+            given = row.get(name)
+            if given or entry is None:
+                return given
+            return entry.vendor_hid if name == "vendor" else entry.pid
 
         def model(vendor: Any, pid: Any) -> tuple[str, str] | None:
             if isinstance(vendor, str) and vendor.strip() and isinstance(pid, str) and pid.strip():
@@ -2033,13 +2045,13 @@ class CatalogEntries(Entity):
 
         at: dict[tuple[str, str], int] = {}
         for number, row in enumerate(rows, start=1):
-            known = model(row.get("vendor"), row.get("pid"))
+            known = model(own(row, "vendor"), own(row, "pid"))
             if known is not None:
                 at.setdefault(known, number)
         for number, row in enumerate(rows, start=1):
             # A successor is named by an alias too, and by a PID before any alias (P-337).
             for alias in row.get("pid_aliases") or ():
-                known = model(row.get("vendor"), alias)
+                known = model(own(row, "vendor"), alias)
                 if known is not None:
                     at.setdefault(known, number)
 
@@ -2049,7 +2061,7 @@ class CatalogEntries(Entity):
             count = 0
             while True:
                 row = rows[number - 1]
-                vendor = row.get("successor_vendor") or row.get("vendor")
+                vendor = row.get("successor_vendor") or own(row, "vendor")
                 following = at.get(model(vendor, row.get("successor_pid")) or ("", ""))
                 if following is None or following in seen:
                     return count
