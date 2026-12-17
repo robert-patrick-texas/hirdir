@@ -5459,15 +5459,8 @@
         "description": "Fields of a choice to change, and the version they were read at.",
         "properties": {
           "active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active"
+            "title": "Active",
+            "type": "boolean"
           },
           "label": {
             "anyOf": [
@@ -8606,15 +8599,8 @@
             "title": "Port Mbps"
           },
           "production": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Production"
+            "title": "Production",
+            "type": "boolean"
           },
           "record_status": {
             "anyOf": [
@@ -18840,15 +18826,8 @@
             "title": "Est Value"
           },
           "expected_online": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expected Online"
+            "title": "Expected Online",
+            "type": "boolean"
           },
           "fqdn": {
             "anyOf": [
@@ -19792,15 +19771,8 @@
             "title": "Entry Online"
           },
           "keeps_disposition": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Keeps Disposition"
+            "title": "Keeps Disposition",
+            "type": "boolean"
           },
           "may_be_online": {
             "anyOf": [

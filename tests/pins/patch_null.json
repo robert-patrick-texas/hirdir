@@ -3,7 +3,7 @@
     "address": "422 address: an IPv4 or IPv6 address",
     "network_hid": "cleared",
     "role": "422 role: must not be blank",
-    "is_primary": "422 is_primary: must not be blank"
+    "is_primary": "422 is_primary: true or false"
   },
   "/api/v1/agreements/{hid}": {
     "name": "422 name: not blank, and with no semicolon",
@@ -70,7 +70,7 @@
     "annual_support_cost": "cleared",
     "stack_discount_pct": "blank, as it was",
     "successor_hid": "blank, as it was",
-    "do_not_renew": "422 do_not_renew: must not be blank",
+    "do_not_renew": "422 do_not_renew: true or false",
     "review_status": "422 review_status: one of reviewed, unreviewed",
     "links": "blank, as it was",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
@@ -79,7 +79,7 @@
   "/api/v1/choices/{hid}": {
     "label": "422 label: must not be blank",
     "sort": "422 sort: must not be blank",
-    "active": "422 active: must not be blank"
+    "active": "422 active: true or false"
   },
   "/api/v1/circuit-groups/{hid}": {
     "name": "422 name: not blank, and with no semicolon, which separates groups in a file",
@@ -153,7 +153,7 @@
     "contact_hid": "422 contact_hid: name the contact, or set stop_inheritance for none here",
     "role": "422 role: must not be blank",
     "priority": "422 priority: a whole number from 1, the primary, to 1000",
-    "stop_inheritance": "422 stop_inheritance: must not be blank"
+    "stop_inheritance": "422 stop_inheritance: true or false"
   },
   "/api/v1/contacts/{hid}": {
     "name": "422 name: must not be blank",
@@ -182,7 +182,7 @@
     "notes": "cleared",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
     "tags": "blank, as it was",
-    "ends_with_term": "422 ends_with_term: must not be blank"
+    "ends_with_term": "422 ends_with_term: true or false"
   },
   "/api/v1/contracts/{hid}/contacts/{link_hid}": {
     "contact_hid": "422 contact_hid: must not be blank",
@@ -192,7 +192,7 @@
   "/api/v1/contracts/{hid}/coverage/{coverage_hid}": {
     "starts_on": "blank, as it was",
     "ends_on": "cleared",
-    "left_service": "422 left_service: must not be blank"
+    "left_service": "422 left_service: true or false"
   },
   "/api/v1/countries/{hid}": {
     "code": "422 code: two letters, its ISO 3166-1 alpha-2 code, kept in capitals",
@@ -316,7 +316,7 @@
     "ship_postal_code": "blank, as it was",
     "ship_country": "blank, as it was",
     "ship_instructions": "blank, as it was",
-    "ship_same_as_address": "422 ship_same_as_address: must not be blank",
+    "ship_same_as_address": "422 ship_same_as_address: true or false",
     "operator_hid": "blank, as it was",
     "latitude": "blank, as it was",
     "longitude": "blank, as it was",
@@ -340,7 +340,7 @@
   "/api/v1/owners/{hid}": {
     "label": "422 label: must not be blank",
     "organization": "cleared",
-    "is_external": "422 is_external: must not be blank",
+    "is_external": "422 is_external: true or false",
     "exception_reason": "422 exception_reason: say why this owner is an exception",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
     "tags": "blank, as it was"
@@ -412,7 +412,7 @@
     "ship_postal_code": "cleared",
     "ship_country": "cleared",
     "ship_instructions": "blank, as it was",
-    "ship_same_as_address": "422 ship_same_as_address: must not be blank",
+    "ship_same_as_address": "422 ship_same_as_address: true or false",
     "operator_hid": "cleared",
     "latitude": "blank, as it was",
     "longitude": "blank, as it was",
@@ -439,7 +439,7 @@
   "/api/v1/users/{hid}": {
     "username": "422 username: must not be blank",
     "contact_hid": "cleared",
-    "disabled": "422 disabled: must not be blank",
+    "disabled": "422 disabled: true or false",
     "notes": "cleared",
     "kind": "422 kind: must not be blank",
     "answerable_hid": "blank, as it was"

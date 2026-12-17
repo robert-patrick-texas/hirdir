@@ -26,7 +26,7 @@ from hirdir.api.records import (
     VendorRef,
     Weight,
 )
-from hirdir.api.schemas import Model
+from hirdir.api.schemas import NOT_NULL, Model
 from hirdir.domain import settings
 
 
@@ -448,7 +448,7 @@ class CircuitPatch(Model):
     z_installed_on: date | None = None
     z_activated_on: date | None = None
     z_disconnected_on: date | None = None
-    production: bool | None = None
+    production: Annotated[bool | None, NOT_NULL] = None
     support_weight: Weight | None = None
     owner_hid: Hid | None = None
     record_status: Literal["draft", "active"] | None = Field(

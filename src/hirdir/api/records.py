@@ -1969,7 +1969,7 @@ class ItemPatch(Model):
     comments: LongText | None = None
     quantity: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1_000_000_000)
     disposition: str | None = Field(default=None, max_length=12)
-    expected_online: bool | None = None
+    expected_online: Annotated[bool | None, NOT_NULL] = None
     condition: str | None = Field(default=None, max_length=40)
     observed_status: ObservedStatus | None = Field(
         default=None, description="Null clears it, and the moment with it."
@@ -5075,7 +5075,7 @@ class ChoicePatch(Model):
     row_version: int
     label: ShortText | None = None
     sort: int | None = Field(default=None, ge=-1_000_000, le=1_000_000)
-    active: bool | None = None
+    active: Annotated[bool | None, NOT_NULL] = None
 
 
 # --- the lists of countries and states (P-318, P-321) ---
@@ -5224,7 +5224,7 @@ class LifecycleRulePatch(Model):
 
     row_version: int
     dispositions: list[str] | None = Field(default=None, max_length=10)
-    keeps_disposition: bool | None = None
+    keeps_disposition: Annotated[bool | None, NOT_NULL] = None
     may_be_online: list[str] | None = Field(default=None, max_length=10)
     must_be_online: list[str] | None = Field(default=None, max_length=10)
     entry_disposition: str | None = Field(default=None, max_length=12)

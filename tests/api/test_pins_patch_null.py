@@ -1,9 +1,10 @@
 """What a `PATCH` does with null in each field of a record (P-373 (7)).
 
 Pins the answer of 0.9.25 (P-370), where a `PATCH` reads null alike for every record
-(P-373 (7)): a clear for an optional field, and a 422 that says "must not be blank" for one
-that always has a value. It leaves out the routes of the signed-in person's own records,
-which have no list to find one in.
+(P-373 (7)): a clear for an optional field, and a 422 for one that always has a value,
+which says "true or false" for a yes or no and "must not be blank" for any other. It
+leaves out the routes of the signed-in person's own records, which have no list to find
+one in.
 
 Each route is tried on a record of the examples, the one of its kind that has the most
 of the fields its `PATCH` takes, as `hirdir admin load-examples` loads them. Each field

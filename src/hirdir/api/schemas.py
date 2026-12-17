@@ -1,7 +1,7 @@
 """The shapes of requests and responses. These, as OpenAPI, are the contract."""
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, GetCoreSchemaHandler, GetJsonSchemaHandler
 from pydantic.json_schema import JsonSchemaValue
@@ -18,13 +18,21 @@ class _NotNull:
     """A field of a change that always has a value, such as a name, a status or a yes or
     no (P-373 (7)). In a `PATCH` a field left out is left alone, and `null` clears a
     field. Such a field has nothing to be cleared to, so `null` in it is a `422` on it,
-    "must not be blank", and never read as no change. The contract shows it without null.
+    and never read as no change: "true or false" for a yes or no field, and "must not be
+    blank" for any other. The contract shows it without null.
     """
 
     def __get_pydantic_core_schema__(
         self, source: Any, handler: GetCoreSchemaHandler
     ) -> CoreSchema:
-        return core_schema.no_info_before_validator_function(_refuse_null, handler(source))
+        said = "true or false" if bool in get_args(source) else "must not be blank"
+
+        def refuse_null(value: Any) -> Any:
+            if value is None:
+                raise PydanticCustomError("blank", said)
+            return value
+
+        return core_schema.no_info_before_validator_function(refuse_null, handler(source))
 
     def __get_pydantic_json_schema__(
         self, schema: CoreSchema, handler: GetJsonSchemaHandler
@@ -34,12 +42,6 @@ class _NotNull:
         if len(kinds) != 1:
             return shown
         return kinds[0] | {name: value for name, value in shown.items() if name != "anyOf"}
-
-
-def _refuse_null(value: Any) -> Any:
-    if value is None:
-        raise PydanticCustomError("blank", "must not be blank")
-    return value
 
 
 # Marks a field of a change that always has a value: `Annotated[str | None, NOT_NULL]`.

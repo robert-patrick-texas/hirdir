@@ -37,6 +37,31 @@ def test_examples_are_current() -> None:
     assert result.returncode == 0, result.stderr
 
 
+# --- what a change takes ------------------------------------------------------------------
+
+# The yes or no fields of a change that a blank says something in: an item's do_not_renew,
+# which is then its model's, and a lifecycle rule's entry_online, which is then worked out
+# from the disposition.
+BLANK_SAYS = {("ItemPatch", "do_not_renew"), ("LifecycleRulePatch", "entry_online")}
+
+
+def test_a_yes_or_no_field_of_a_change_takes_no_null_unless_a_blank_says_something() -> None:
+    """Every other yes or no field always has a value, so it is marked NOT_NULL: the
+    contract shows it without null, and the API refuses null on it (P-373 (7))."""
+    spec = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
+    nullable = set()
+    for ways in spec["paths"].values():
+        if "patch" not in ways:
+            continue
+        body = ways["patch"]["requestBody"]["content"]["application/json"]["schema"]
+        name = body["$ref"].rsplit("/", 1)[-1]
+        for field, shown in spec["components"]["schemas"][name]["properties"].items():
+            kinds = {one.get("type") for one in shown.get("anyOf", [shown])}
+            if {"boolean", "null"} <= kinds:
+                nullable.add((name, field))
+    assert nullable == BLANK_SAYS
+
+
 # --- the format the projects share (P-346) ---------------------------------------------
 
 NETOPS = ROOT / "contract" / "netops"

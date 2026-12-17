@@ -10804,7 +10804,7 @@ export interface components {
     };
     /** Fields of a choice to change, and the version they were read at. */
     ChoicePatch: {
-      active?: boolean | null;
+      active?: boolean;
       label?: string | null;
       row_version: number;
       sort?: number | null;
@@ -11283,7 +11283,7 @@ export interface components {
       notes?: string | null;
       owner_hid?: string | null;
       port_mbps?: string | null;
-      production?: boolean | null;
+      production?: boolean;
       /** Brings a retired circuit back. */
       record_status?: "draft" | "active" | null;
       row_version: number;
@@ -12973,7 +12973,7 @@ export interface components {
       end_of_sale?: string | null;
       end_of_sw_support?: string | null;
       est_value?: string | null;
-      expected_online?: boolean | null;
+      expected_online?: boolean;
       fqdn?: string | null;
       /** When they were seen. Left out, now. Cleared with all three. */
       hardware_observed_at?: string | null;
@@ -13131,7 +13131,7 @@ export interface components {
       dispositions?: string[] | null;
       entry_disposition?: string | null;
       entry_online?: boolean | null;
-      keeps_disposition?: boolean | null;
+      keeps_disposition?: boolean;
       may_be_online?: string[] | null;
       must_be_online?: string[] | null;
       next_states?: string[] | null;
