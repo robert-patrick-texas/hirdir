@@ -19,6 +19,25 @@ interface ConfirmButtonProps {
   hiddenLabel?: string;
 }
 
+/**
+ * 0.9.26: the question, with each word that holds a hyphen, as a contract's number, kept
+ * whole on one line where it fits (P-381 (5)).
+ */
+function keptWhole(title: string): ReactNode[] {
+  let at = 0;
+  return title.split(/(\S*-\S*)/).map((part) => {
+    const key = at;
+    at += part.length;
+    return part.includes("-") ? (
+      <span key={key} className="whole">
+        {part}
+      </span>
+    ) : (
+      part
+    );
+  });
+}
+
 /** A button for something that cannot be undone: it asks first, in a modal dialog. */
 export function ConfirmButton(props: ConfirmButtonProps) {
   const { label, title, children, confirmLabel, onConfirm, disabled } = props;
@@ -64,7 +83,7 @@ export function ConfirmButton(props: ConfirmButtonProps) {
         {hiddenLabel && <span className="visually-hidden"> {hiddenLabel}</span>}
       </button>
       <dialog ref={dialog} aria-labelledby={`${id}-title`}>
-        <h2 id={`${id}-title`}>{title}</h2>
+        <h2 id={`${id}-title`}>{keptWhole(title)}</h2>
         <div className="dialog-body">{children}</div>
         <p className="actions">
           <button type="button" onClick={() => dialog.current?.close()} disabled={busy}>

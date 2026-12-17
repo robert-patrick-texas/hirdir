@@ -7,6 +7,8 @@ import { useSaid } from "../lib/said";
 
 interface GoesOnTryingProps {
   what: string;
+  /** How long the page waits after an answer before it reads again, in milliseconds. */
+  every: number;
   /** The last reading's, until one is answered. */
   error: ApiError | null;
   /** Whether what was last read is on show. */
@@ -20,11 +22,11 @@ interface GoesOnTryingProps {
  * that failed, once, however many fail after it; and once more where a busy server, which
  * says when to try again, is then out of reach.
  */
-export function GoesOnTrying({ what, error, shown = true }: GoesOnTryingProps) {
+export function GoesOnTrying({ what, every, error, shown = true }: GoesOnTryingProps) {
   const [heard, setHeard] = useState({ words: "", busy: false });
   const busy = !!error?.busy;
   const keeps = heard.words !== "" && (busy || !heard.busy);
-  const words = !error ? "" : keeps ? heard.words : tryingText(what, error, shown);
+  const words = !error ? "" : keeps ? heard.words : tryingText(what, error, every, shown);
   if (words !== heard.words) setHeard({ words, busy });
   const said = useSaid(words, false);
   return (
@@ -34,7 +36,7 @@ export function GoesOnTrying({ what, error, shown = true }: GoesOnTryingProps) {
       </p>
       {error && (
         <div className="alert alert-warn" data-testid="trying" data-status={error.status}>
-          <p>{tryingText(what, error, shown)}</p>
+          <p>{tryingText(what, error, every, shown)}</p>
           {canAskAgain(error) && <TryAgain />}
         </div>
       )}

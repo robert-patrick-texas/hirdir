@@ -34,7 +34,7 @@ import { applyBegun, bulkIntro, isPreviewing, type Preview } from "../lib/previe
 import { fieldErrors } from "../lib/problems";
 import { takers } from "../lib/systems";
 import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
-import { useJob } from "../lib/useJob";
+import { POLL_MS, useJob } from "../lib/useJob";
 import { CheckField, CheckGroupField, SelectField } from "./Field";
 import { FormFields } from "./FormFields";
 import { GoesOnTrying } from "./GoesOnTrying";
@@ -640,7 +640,7 @@ function BulkPreview(props: BulkPreviewProps) {
         followAt={`/import/${encodeURIComponent(job.hid)}`}
       />
       <Problem error={error} />
-      <GoesOnTrying what="bulk edit" error={followed.error} />
+      <GoesOnTrying what="bulk edit" every={POLL_MS} error={followed.error} />
       <p className="actions">
         {unchanged && (
           <button type="button" onClick={onChange} disabled={busy}>

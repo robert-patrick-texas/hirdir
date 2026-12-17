@@ -52,10 +52,8 @@ import { againText } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { bandHealth, bandLabels, healthWords, speedWords } from "../lib/serverHealth";
 import { useWatch } from "../lib/useWatch";
-import { waitAsTold } from "../lib/watch";
 import { HealthShape } from "./HealthMark";
 import { LoadGraph } from "./LoadGraph";
-import { Problem } from "./Problem";
 import { Time } from "./Time";
 import { UnderWay } from "./UnderWay";
 import { ValueLink } from "./ValueLink";
@@ -104,8 +102,7 @@ function Since({ at, failed }: { at: string; failed: Watched["failed"] }) {
     return (
       <p className="alert alert-error" data-testid="load-since" data-stale="true">
         The server's measures could not be read at {clockText(failed.at)}.{" "}
-        {againText(failed.error, waitAsTold(EVERY_MS, failed.error) / 1000)} These are the numbers
-        of {clockText(at)}.
+        {againText(failed.error, EVERY_MS)} These are the numbers of {clockText(at)}.
       </p>
     );
   }
@@ -114,6 +111,25 @@ function Since({ at, failed }: { at: string; failed: Watched["failed"] }) {
       Read at {clockText(at)}, and again every {EVERY_MS / 1000} seconds while this page is in
       front.
     </p>
+  );
+}
+
+/**
+ * 0.9.26: a first reading that failed, before any numbers are on show, said as one after it:
+ * when the page tries again, where it said "Try again in 30 seconds." while the page tried
+ * again by itself (P-381 (3)). The page tries every failure again, so it says each so. The
+ * words name no time, so they stay the same from one failure to the next of its kind, and a
+ * screen reader hears them once.
+ */
+function NotRead({ error }: { error: ApiError | null }) {
+  return (
+    <div className="live" aria-live="assertive" aria-atomic="true">
+      {error && (
+        <p className="alert alert-error" data-testid="load-not-read">
+          The server's measures could not be read. {againText(error, EVERY_MS)}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -601,7 +617,7 @@ export function ServerLoad() {
     <section aria-labelledby="server-load" data-testid="load">
       <h2 id="server-load">The server's own measures</h2>
       {!load && !failed && <UnderWay words="Loading…" />}
-      {!load && <Problem error={failed?.error ?? null} />}
+      {!load && <NotRead error={failed?.error ?? null} />}
       {load && (
         <>
           <Since at={load.at} failed={failed} />

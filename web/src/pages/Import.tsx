@@ -416,6 +416,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowed, again }: OneJ
       <Problem error={followed.follows ? null : followed.error} />
       <GoesOnTrying
         what={bulk ? "bulk edit" : "import"}
+        every={POLL_MS}
         error={followed.follows ? followed.error : null}
         shown={job !== undefined}
       />
@@ -642,7 +643,12 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
         </SelectField>
       </div>
       <Problem error={speaks.refused} />
-      <GoesOnTrying what="list" error={speaks.trying} shown={jobs.data !== undefined} />
+      <GoesOnTrying
+        what="list"
+        every={JOBS_POLL_MS}
+        error={speaks.trying}
+        shown={jobs.data !== undefined}
+      />
       {/* 0.9.25: while its first reading is out, and not for as long as the server is away
           (P-377). */}
       {loading && !error && !jobs.data && <UnderWay words="Loading…" />}

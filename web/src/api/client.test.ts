@@ -309,6 +309,20 @@ describe("503", () => {
     );
   });
 
+  // 0.9.26: a proxy's long Retry-After was said as "3,600 seconds" (P-381 (3)).
+  it.each([
+    ["90", "in 90 seconds"],
+    ["91", "in 2 minutes"],
+    ["3600", "in 60 minutes"],
+  ])(
+    "of a busy server that says to wait %s seconds says it in minutes past 90: %s",
+    async (wait, said) => {
+      const { client } = setup(() => json(503, BUSY, { "Retry-After": wait }));
+      const error = await thrownBy(() => client.request("get", "/api/v1/vendors"));
+      expect(error.message).toBe(`The server is busy and did not answer this. Try again ${said}.`);
+    },
+  );
+
   it("of a busy server that names no time says shortly", async () => {
     const { client } = setup(() =>
       json(503, { ...BUSY, busy: { refusing: "reads", because: ["response_ms", "other"] } }),

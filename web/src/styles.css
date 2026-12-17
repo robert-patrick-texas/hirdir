@@ -514,15 +514,27 @@ html {
 }
 
 /* 0.9.26: a dialog wraps its words, also where it is opened from the buttons of a row,
-   which keep to one line: they ran past its edge, as in Remove a country (P-381 (5)). */
+   which keep to one line: they ran past its edge, as in Remove a country (P-381 (5)). It
+   keeps a margin within a narrow window, and a word longer than its line, as an IPv6
+   address, breaks where it must: such a word made the dialog wider than the window, which
+   cut the end of the address and of the button. */
 dialog {
-  max-width: 30rem;
+  max-width: min(30rem, calc(100% - 2rem));
   padding: 1rem 1.25rem;
   white-space: normal;
+  overflow-wrap: anywhere;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+/* 0.9.26: a word of a dialog's question that holds a hyphen, as a contract's number, is
+   kept whole on one line where it fits, and broken only where it does not: CON-2025-0001
+   broke at its hyphen at 360 pixels. A box of its own goes to the next line whole, where
+   the word's hyphen alone would end a line (P-381 (5)). */
+.whole {
+  display: inline-block;
 }
 
 dialog::backdrop {
@@ -550,6 +562,12 @@ dialog .actions {
 fieldset:has(> .scroll) {
   min-inline-size: 0;
   max-width: max-content;
+}
+
+/* 0.9.26: its words keep to a width that reads well, and so do not set how wide it is: the
+   renewal's hint made it as wide as the form, about 170 characters a line at 1280 pixels. */
+:where(fieldset:has(> .scroll)) > p {
+  max-width: 60ch;
 }
 
 table {
@@ -758,6 +776,13 @@ tr.dim th {
 
 .fields > fieldset {
   grid-column: 1 / -1;
+}
+
+/* 0.9.26: a form among the facts of a page, as Make it a stack on an item's page, keeps to
+   a narrow window: a field is as wide as the column of the facts where that is narrower
+   than 17rem. It held the item's page 103 pixels wider than a window of 360 pixels. */
+.facts .fields {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
 }
 
 .field-group h3 {

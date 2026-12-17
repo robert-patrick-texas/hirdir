@@ -365,6 +365,44 @@ test("the renewal of an agreement, with the contracts that share its period, scr
   await expectClean(page, seen);
 });
 
+// 0.9.26: the hint of the renewal set the part as wide as the form, and ran to about 170
+// characters a line at 1280 pixels.
+test("the renewal of an agreement keeps its words to a width that reads well at 1280 pixels, and its table whole", async ({
+  page,
+  account,
+}) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openAgreement(page, agreement);
+  await region(page, "Renew").getByRole("button", { name: "Renew", exact: true }).click();
+  const members = page.getByTestId("renew-members");
+  const table = members.getByTestId("renew-members-table");
+  await expect(table.locator(`tr[data-member="${coTermedRenewed}"]`)).toBeVisible();
+  // The characters of each line of the hint, a line known by where its boxes stand.
+  const lines = await members.locator("p.hint").evaluate((hint) => {
+    const range = document.createRange();
+    const texts = document.createTreeWalker(hint, NodeFilter.SHOW_TEXT);
+    const counts = new Map<number, number>();
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      for (let at = 0; at < (text.textContent ?? "").length; at += 1) {
+        range.setStart(text, at);
+        range.setEnd(text, at + 1);
+        const box = range.getClientRects()[0];
+        if (box) counts.set(Math.round(box.top), (counts.get(Math.round(box.top)) ?? 0) + 1);
+      }
+    }
+    return [...counts.values()];
+  });
+  expect(Math.max(...lines), "the most characters on a line of the hint").toBeLessThanOrEqual(90);
+  const box = table.locator("xpath=..");
+  expect(
+    await box.evaluate((scroll) => scroll.scrollWidth - scroll.clientWidth),
+    "how far the table scrolls",
+  ).toBe(0);
+  await expectClean(page, seen);
+});
+
 test("D-173: the renewal of an agreement waits for its contracts, which the form asks about", async ({
   page,
   account,

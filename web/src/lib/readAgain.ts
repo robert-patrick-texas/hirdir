@@ -1,21 +1,21 @@
 // What a page says of something it reads again and again, a job under way or the list that
 // holds one, while the readings fail (0.9.23, P-360).
 
-import { type ApiError, againIn, BUSY_WORDS } from "../api/client";
+import { type ApiError, againIn } from "../api/client";
 import { sentence } from "./problems";
+import { waitAsTold } from "./watch";
 
 /**
- * Why a reading failed, and that the page goes on trying; `what` is what was read, and
- * `shown` whether what was last read of it is on show. A busy server says itself when to
- * try again, and is left its own words (P-265). 0.9.25: a proxy's 429 is said as what could
- * not be read, and when the page tries again, which it does by itself (P-377).
+ * Why a reading failed, and when the page reads it again; `what` is what was read, `every`
+ * how long the page waits after an answer before it reads again, in milliseconds, and
+ * `shown` whether what was last read of it is on show. 0.9.25: a proxy's 429 is said as what
+ * could not be read, and when the page tries again, which it does by itself (P-377).
+ * 0.9.26: a busy server too, as About says both, where it was left its own words, which
+ * asked the reader to try again (P-381 (3)).
  */
-export function tryingText(what: string, error: ApiError, shown = true): string {
-  if (error.busy) return sentence(error.message);
-  if (error.status === 429) {
-    return `The ${what} could not be read. This page tries again ${againIn(error.retryAfter)}.`;
-  }
-  return `The ${what} could not be read. ${whyNotRead(error)} This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
+export function tryingText(what: string, error: ApiError, every: number, shown = true): string {
+  const meanwhile = shown ? ", and shows it as last read" : "";
+  return `The ${what} could not be read. ${againText(error, every, meanwhile)}`;
 }
 
 /**
@@ -27,16 +27,18 @@ function whyNotRead(error: ApiError): string {
 }
 
 /**
- * 0.9.26: why About's measures were not read, and when the page reads them again, said once
- * (P-381 (3)). A busy server and a proxy's 429 name a wait, which the page keeps by itself:
- * it says when it tries again, `seconds` after the failure, in place of their words that ask
- * the reader to. Any other failure says why, and that the page goes on trying.
+ * 0.9.26: why a reading failed, and when the page reads it again, for a page that does so by
+ * itself, said once (P-381 (3)): About, and the Import page through `tryingText`. A busy
+ * server and a proxy's 429 name a wait, which the page keeps: it says when it tries again,
+ * in place of their words that ask the reader to. That is the wait the page keeps, `every`
+ * milliseconds after the failure or as long as the answer names. Any other failure says
+ * why, and that the page goes on trying, and what it does `meanwhile`.
  */
-export function againText(error: ApiError, seconds: number): string {
-  const when = `This page tries again ${againIn(seconds)}.`;
-  if (error.busy) return `${BUSY_WORDS} ${when}`;
+export function againText(error: ApiError, every: number, meanwhile = ""): string {
+  const when = `This page tries again ${againIn(waitAsTold(every, error) / 1000)}.`;
+  if (error.busy) return `The server is busy. ${when}`;
   if (error.status === 429) return when;
-  return `${whyNotRead(error)} This page goes on trying.`;
+  return `${whyNotRead(error)} This page goes on trying${meanwhile}.`;
 }
 
 /** What the past imports do with the failure of their last reading. */
