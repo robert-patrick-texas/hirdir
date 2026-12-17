@@ -163,8 +163,8 @@ test("a preview with nothing ahead of it says at once that it has begun, and one
 });
 
 /**
- * The status of the job on the page, and of its row among the past imports, with the bar
- * of how far its preview has got: none while it waits.
+ * The status of the job on the page, and of its row among the past imports, with how far
+ * its preview has got, in the bar and in the rows as previewed: nothing while it waits.
  */
 async function expectStatus(
   page: Page,
@@ -176,8 +176,14 @@ async function expectStatus(
   const row = page.getByTestId("import-jobs").getByRole("row").filter({ hasText: file });
   await expect(row.getByTestId("job-status")).toHaveText(status);
   const bar = row.getByRole("progressbar");
-  if (progress === null) await expect(bar).toHaveCount(0);
-  else await expect(bar).toHaveAccessibleName(progress);
+  const rows = row.getByTestId("job-rows");
+  if (progress === null) {
+    await expect(bar).toHaveCount(0);
+    await expect(rows).toHaveText("—");
+  } else {
+    await expect(bar).toHaveAccessibleName(progress);
+    await expect(rows).toHaveText(progress);
+  }
 }
 
 /** Retire the system of a scenario, so that its box shows on no page of another file. */

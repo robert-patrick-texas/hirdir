@@ -720,7 +720,7 @@ function PastJobs({ turn, current, following }: PastJobsProps) {
                       )}
                     </td>
                     <td data-testid="job-rows">
-                      {isPreviewing(job) ? (
+                      {isPreviewing(job) && !previewWaiting(job) ? (
                         previewingText(job, jobNoun(job))
                       ) : hasPreview(job) ? (
                         countsText(job)
