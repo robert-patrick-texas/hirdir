@@ -134,7 +134,7 @@ function UserPage({ hid }: { hid: string }) {
           )}
           {holdsTokens(user.data.kind) && <Tokens user={user.data} refresh={user.refresh} />}
           <RetireUser
-            key={`retire ${user.data.hid} ${user.data.row_version}`}
+            key={`retire ${user.data.hid}`}
             user={user.data}
             onRetired={(text) => {
               // An Admin who retires their own account is signed out by it.
@@ -434,7 +434,7 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
   const [name, setName] = useState("");
   const [done, setDone] = useState("");
   // 0.9.24: the user read again takes away a stale refusal (P-366).
-  const action = useAction(user.row_version);
+  const action = useAction(user.row_version, user.hid);
   const fields = action.error?.fields ?? {};
 
   async function hand(event: FormEvent) {
@@ -616,7 +616,7 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
  */
 function TakeContact({ user, reload }: { user: User; reload: () => void }) {
   // 0.9.24: the user read again takes away a stale refusal (P-366).
-  const action = useAction(user.row_version);
+  const action = useAction(user.row_version, user.hid);
 
   async function take() {
     const result = await action.run(() =>
@@ -670,7 +670,7 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
   // The contact made here, by its name as a search offers it, where the change was not.
   const [made, setMade] = useState<Option | null>(null);
   // 0.9.24: the user read again takes away a stale refusal (P-366).
-  const action = useAction(user.row_version);
+  const action = useAction(user.row_version, user.hid);
   const fields: Readonly<Record<string, string | undefined>> = {
     ...action.error?.fields,
     ...found,

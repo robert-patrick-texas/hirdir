@@ -8,7 +8,6 @@
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import { ApiError } from "../api/client";
 import { noRoleWords } from "../lib/accounts";
 import { useAction, useLoad } from "../lib/hooks";
 import { goneGroups, goneWords, groupGrants } from "../lib/onboarding";
@@ -141,22 +140,16 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
     out.current = true;
     setWanted(next);
     const path = { hid: group.hid, user_hid: user.hid };
-    let notThere = false;
-    const result = await action.run(async () => {
-      try {
-        return await (next
-          ? api.request("put", "/api/v1/user-groups/{hid}/members/{user_hid}", { path })
-          : api.request("delete", "/api/v1/user-groups/{hid}/members/{user_hid}", { path }));
-      } catch (thrown) {
-        // Not there: the group may have been deleted since the page was read.
-        notThere = thrown instanceof ApiError && thrown.status === 404;
-        throw thrown;
-      }
-    });
+    const result = await action.run(() =>
+      next
+        ? api.request("put", "/api/v1/user-groups/{hid}/members/{user_hid}", { path })
+        : api.request("delete", "/api/v1/user-groups/{hid}/members/{user_hid}", { path }),
+    );
     out.current = false;
     setWanted(null);
     if (result.ok) onChanged(group, next);
-    else if (notThere) onMissing(group);
+    // Not there: the group may have been deleted since the page was read.
+    else if (result.error.status === 404) onMissing(group);
   }
 
   const refusal = action.error && !action.error.aborted ? action.error.message : "";

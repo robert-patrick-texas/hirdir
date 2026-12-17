@@ -21,7 +21,7 @@ and CLI's types are generated from it.
 | Other paged tables | The users, the audit trail, the stored previews and their rows, the duplicates report, the members of a group, the coverage of a contract, the lines of a purchase request, the records of the capacity balance, and the minor items and the history of an item are paged with `limit` and `offset`, and take `sort` as a list does. With no `sort` each is in the order it always had. See [Sorting](#sorting) |
 | Default view | A list leaves out drafts, retired records and items in Archived. `include_drafts=true` and `include_archived=true` show them. A record is always reachable by its HID |
 | Large filters | `POST /items/query` takes the same parameters as a JSON body, and so does `/query` on catalog entries, device groups, addresses, locations, circuits and circuit groups |
-| Updates | `PATCH` with only the fields to change and the `row_version` it was read at. A field left out is left alone. A field sent as `null` is cleared, and one that inherits then inherits again. A change that changes nothing leaves the version alone |
+| Updates | `PATCH` with only the fields to change and the `row_version` it was read at. A field left out is left alone. A field sent as `null` is cleared, and one that inherits then inherits again. A field that always has a value, such as a name, a status or a yes or no, has nothing to be cleared to: `null` in it is a `422` on it, `must not be blank`, in every `PATCH` (P-373 (7)). A change that changes nothing leaves the version alone |
 | Retiring | `POST /items/{hid}/retire` with the `row_version`. `PATCH` with `record_status` of `active` or `draft` brings a record back. `POST /items/retire` and `POST /device-groups/retire` retire several at once, each as its own route does (P-228): see [Retiring several, and deleting](#retiring-several-and-deleting) |
 | Removing | `DELETE /addresses/{hid}`, `DELETE /contact-assignments/{hid}`, `DELETE /owners/{hid}/members/{member_hid}`, `DELETE /contracts/{hid}/coverage/{coverage_hid}`, `DELETE /agreements/{hid}/contacts/{link_hid}`, `DELETE /contracts/{hid}/contacts/{link_hid}`, `DELETE /registrations/{hid}`, `DELETE /external-ids/{hid}`, `DELETE /capacity-records/{hid}`, `DELETE /vendors/{hid}/contacts/{link_hid}`, `DELETE /circuits/{hid}/contacts/{link_hid}`, `DELETE /circuits/{hid}/carriers/{link_hid}`, `DELETE /circuits/{hid}/costs/{line_hid}`, `DELETE /circuits/{hid}/devices/{link_hid}`, `DELETE /circuit-groups/{hid}/members/{member_hid}` and `DELETE /reference-files/{hid}/attachments/{attachment_hid}` for one that was a mistake, `DELETE /reference-files/{hid}`, which erases a reference with its content (P-160), and `DELETE` on a network or a tag that nothing uses. An Admin deletes an item or a device group that was a mistake and that nothing else depends on with `POST /items/delete` and `POST /device-groups/delete` (P-227), and removes a replacement that was a mistake with `POST /item-replacements/{hid}/remove` (P-238). Nothing else is removed: a coverage that was true for a time is ended with a date, a registration that ends is given the status `removed`, and a purchase line is lowered to what was received |
 | Errors | RFC 9457 problem documents. `401` not signed in, `403` role too low, `404`, which for an item or a device group that was deleted holds `deleted`, when, by whom and why, read from the audit trail (P-236), `409` stale `row_version` or uniqueness, naming the field that collides and, where another record has the value, a serial number, an asset tag, a PID, a name or a label, naming that record as `existing`: its `hid`, its `record_type`, as the audit trail names a kind, and its `label`, what it is known by (P-207), `422` invalid input with a list of fields. A lifecycle move or combination that the rules refuse is a `422`. Two requests that collide at the same moment are answered like any other collision: `409`. A change that waited more than five seconds for another to be stored is a `503` with `Retry-After`: nothing of it was done, and it may be sent again. An import or a bulk edit that is being applied holds other changes up a batch at a time, a fraction of a second, and lets them in between two batches. An error nobody foresaw is a `500` problem document that names its request ID, and the details go to the log |
@@ -214,7 +214,8 @@ not retired, or `contact`, with `name`, `email`, `organization`, `phone` and `ph
 new contact made in the same change, or neither. A service account and an agent take
 neither.
 `PATCH /users/{hid}` takes `username`, another name that the same rule holds
-(P-173); `contact_hid`, another contact or `null` for none; and `disabled`. A user
+(P-173); `contact_hid`, another contact or `null` for none; and `disabled`. `null` in
+`username`, `disabled` or `kind` is a `422`, as in every `PATCH`. A user
 answers `contact`, its contact's `hid`, `name`, `email`, `phone`, `phone2` and
 `record_status`, and `display_name` and `email`, the contact's name and email, which
 a change of the user does not take: they are changed on the contact, by
@@ -5444,6 +5445,24 @@ refusal goes from the forms of its contact and from Answerable to once the user 
 again. Once the form has read the record again, a stale refusal after a lost answer
 says that someone else changed the record. A required field left blank is refused at the
 field before anything is sent, "Must not be blank.", in a change as in a new record.
+
+0.9.25: the forms written by hand on a record's page take in the record read again, as a
+form of details does (P-374 (1)). They are, on an item's page, its condition, now a form
+of details with Undo changes, what is seen of it, its standing, its move to another state,
+its place in another item, its purchase line and its retirement; a place's move; an
+operator's hand-over; the master that is seen of a stack; where a circuit's cost counts;
+and on a user's page its retirement, Answerable to and the forms of its contact. Each
+stays on the page while the record is read again, after its own save or another form's.
+What the person chose in it stays, and a field they did not change takes what the record
+now has. A stale refusal, or "The server could not be reached.", goes once the page has a
+newer record. Reload drops a value that the form holds of the record, as a form of details
+does. What is chosen to be done, a state to move to or a person to hand a label to, stays
+through Reload, as on a user's page since 0.9.24. A save refused as stale after a save of
+the same record whose answer was lost says so in every form of that record, not only in
+the form whose answer was lost (P-377 (5)). A form of details counts a field as changed
+only where it would send another value: text with spaces around it, or a set in another
+order, is no change (P-374 (2)). No in a yes or no field is a value, and a new record
+sends it (P-373 (7)).
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

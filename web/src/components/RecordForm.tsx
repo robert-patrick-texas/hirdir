@@ -8,37 +8,34 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
-  useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { toApiError, useAction } from "../lib/hooks";
+import { useAction } from "../lib/hooks";
 import { keyboardLost, useHeldInView } from "../lib/keyboard";
 import {
   atFields,
   buildCreate,
   buildPatch,
+  carryTyped,
+  changedMeanwhile,
   changedValues,
   type FieldSpec,
   type FormValue,
   type FormValues,
   formOf,
   holdsChange,
+  meanwhileNote,
+  savedRecord,
   sentNames,
+  touched,
 } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { useSaid } from "../lib/said";
-import {
-  carryTyped,
-  changedMeanwhile,
-  meanwhileNote,
-  savedRecord,
-  touched,
-} from "../lib/typedAfterSave";
 import { FormFields } from "./FormFields";
-import { Problem, StaleCause } from "./Problem";
+import { Problem } from "./Problem";
 
 /**
  * Bring a refusal to the reader. A form can be longer than the window, with its button at
@@ -114,7 +111,8 @@ interface EditFormProps<R, B> {
  * 0.9.24: no page makes the form anew for the record read again, so no form hands on what
  * it held. A record read again by the Reload of another form takes away what a stale save
  * said here. A save whose answer was lost may have been stored: a stale refusal after it
- * says so, until a newer record is read (P-366).
+ * says so, until a newer record is read (P-366). 0.9.25: in any form of the same record,
+ * as `useAction` notes it for the record (P-377 (5)).
  */
 export function EditForm<R extends { row_version: number }, B extends { row_version: number }>(
   props: EditFormProps<R, B>,
@@ -134,8 +132,12 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // The record as the page last gave it, to see when it has been read again.
   const [given, setGiven] = useState(`${hid} ${record.row_version}`);
   const [found, setFound] = useState<Record<string, string>>({});
-  // 0.9.24: a newer record takes away what a stale save said (P-366).
-  const action = useAction(record.row_version);
+  // The page gives a newer record: two things see it, at two moments, for a reason. The
+  // action sees it at once, so that a stale refusal, or a save that got no answer, goes as
+  // soon as there is a newer version to save against (P-366). `given` below sees it only
+  // once no save is under way, as the answer of that save says which values in the record
+  // are the person's own (P-360).
+  const action = useAction(record.row_version, hid ?? undefined);
   // 0.9.23: while a save is under way, the record as it will be: Save and Undo changes are
   // for what is typed since (P-360).
   const [saving, setSaving] = useState<R | null>(null);
@@ -146,11 +148,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   const refused = atFields(specs, fieldErrors(action.error, sent).shown);
   const [form, refusedNow] = useShownRefusal();
   useHeldInView(form);
-  // 0.9.24: whether a save got no answer since the form last took the record, from a save
-  // or read again. The server may have stored it, and then the version the form holds is
-  // old (P-366).
-  const [unanswered, setUnanswered] = useState(false);
-  const cause = useContext(StaleCause);
 
   // The page read the record again: what was typed since the form took it stays. 0.9.23:
   // one that comes while a save is under way waits for the answer, which says whether a
@@ -169,9 +166,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       setBase({ record, taken: formOf(specs, stored) });
       setValues(carryTyped(specs, base.taken, values, stored));
       if (changed.length > 0) setMeanwhile((was) => [...new Set([...was, ...changed])]);
-      // 0.9.24: a newer record holds what a save whose answer was lost may have stored
-      // (P-366).
-      if (others) setUnanswered(false);
     }
   }
   // Said while the field still holds something other than what the record has.
@@ -203,7 +197,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
     setValues(base.taken);
     setFound({});
     setMeanwhile([]);
-    setUnanswered(false);
     action.clear();
   }
 
@@ -230,14 +223,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       wanted.current = null;
       const { body, changed } = buildPatch<B>(specs, after, sent);
       if (changed.length === 0) break;
-      const result = await action.run(() =>
-        save(body).catch((thrown: unknown) => {
-          if (toApiError(thrown).status === 0) setUnanswered(true);
-          throw thrown;
-        }),
-      );
+      const result = await action.run(() => save(body));
       if (result.ok) {
-        setUnanswered(false);
         after = savedRecord(after, body, result.value);
         setBase({ record: after, taken: sent });
         setMeanwhile([]);
@@ -258,20 +245,18 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   }
   return (
     <form onSubmit={submit} className="stack" noValidate ref={form}>
-      <StaleCause value={unanswered ? UNANSWERED : cause}>
-        <Problem
-          error={action.error}
-          shown={sent}
-          // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
-          // page, which makes it anew for the record read again, or keeps it as it is.
-          onReload={() => {
-            if (closes) action.clear();
-            else undo();
-            onReload();
-          }}
-          {...(labels ? { labels } : {})}
-        />
-      </StaleCause>
+      <Problem
+        error={action.error}
+        shown={sent}
+        // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
+        // page, which makes it anew for the record read again, or keeps it as it is.
+        onReload={() => {
+          if (closes) action.clear();
+          else undo();
+          onReload();
+        }}
+        {...(labels ? { labels } : {})}
+      />
       {told.length > 0 && (
         <p role="status" className="visually-hidden" data-testid="changed-meanwhile">
           {told.join(" ")}
@@ -299,10 +284,6 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
     </form>
   );
 }
-
-/** Why a save is refused as stale after one whose answer was lost (P-366). */
-const UNANSWERED =
-  "Your save before this one got no answer, but the server may have stored it, so this one was not saved.";
 
 /**
  * 0.9.24: what is under way, as Saving…, in a live region that comes onto the page empty and

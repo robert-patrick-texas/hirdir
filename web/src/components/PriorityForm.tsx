@@ -9,7 +9,7 @@ import { fieldErrors } from "../lib/problems";
 import { TextField } from "./Field";
 import { useShownRefusal } from "./RecordForm";
 
-const SPEC = { name: "priority", label: "Priority", kind: "integer" } as const;
+const SPEC = { name: "priority", label: "Priority", kind: "integer", required: true } as const;
 
 /** Change the priority of one naming: 1 is listed, and asked, first. */
 export function PriorityForm(props: {
@@ -29,9 +29,9 @@ export function PriorityForm(props: {
   async function submit(event: FormEvent) {
     event.preventDefault();
     const given = read(SPEC, typed);
-    const wrong = "error" in given ? given.error : given.value === null ? "Must not be blank." : "";
+    const wrong = "error" in given ? given.error : "";
     setFound(wrong);
-    if (wrong || !("value" in given)) {
+    if (!("value" in given)) {
       action.clear();
       refusedNow();
       return;

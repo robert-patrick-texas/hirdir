@@ -193,10 +193,7 @@ function GroupForm({ group, reload }: { group: Group; reload: () => void }) {
         specs={GROUP_SPECS}
         record={group}
         save={(body) =>
-          api.request("patch", "/api/v1/user-groups/{hid}", {
-            path: { hid: group.hid },
-            body: blanksSent(body),
-          })
+          api.request("patch", "/api/v1/user-groups/{hid}", { path: { hid: group.hid }, body })
         }
         onSaved={reload}
         onReload={reload}
@@ -209,14 +206,6 @@ const GROUP_SPECS: FieldSpec[] = [
   { name: "name", label: "Name", kind: "text", required: true, maxLength: 100 },
   { name: "description", label: "Description", kind: "text" },
 ];
-
-/**
- * The server reads null as no change, so a blank description is sent as empty text, which
- * clears it. A blank name is refused in the form, as it is required (P-366).
- */
-function blanksSent(body: Schemas["GroupPatch"]): Schemas["GroupPatch"] {
-  return body.description === null ? { ...body, description: "" } : body;
-}
 
 /**
  * 0.9.17: the roles a group grants, each a grant revoked here by an Admin. Before it is,

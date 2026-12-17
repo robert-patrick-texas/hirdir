@@ -292,6 +292,8 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       label: "Quantity",
       kind: "decimal",
       places: 2,
+      // A line that adds has one: a new line 1 unless said (P-373 (7)).
+      required: line !== null,
       when: adding,
       hint: "Positions, contracted blocks of hours, subscriptions.",
     },

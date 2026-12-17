@@ -469,7 +469,7 @@ export function OperatorDetail() {
           )}
           {mayEdit && record.record_status !== "retired" && (
             <HandOver
-              key={`hand ${record.hid} ${record.row_version}`}
+              key={`hand ${record.hid}`}
               operator={record}
               onChanged={changed}
               onReload={operator.reload}
@@ -808,8 +808,15 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
   const [to, setTo] = useState<PersonChoice>(() => personChoice("user"));
   const [made, setMade] = useState<Option | null>(null);
   const [found, setFound] = useState<Record<string, string>>({});
-  const action = useAction();
+  const action = useAction(operator.row_version, operator.hid);
   const errors: Record<string, string> = { ...action.error?.fields, ...found };
+
+  /** Nothing chosen, after a hand-over. What is chosen stays through Reload. */
+  function begin() {
+    setTo(personChoice("user"));
+    setMade(null);
+    setFound({});
+  }
 
   async function send(choice: PersonChoice | null, done: string) {
     if (choice) {
@@ -834,6 +841,8 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
       });
     });
     if (result.ok) {
+      // 0.9.25: the part stays as the operator is read again, and begins again (P-374 (1)).
+      begin();
       const name = result.value.contact?.name;
       onChanged(done.replace("{name}", name ?? "another person"));
     }

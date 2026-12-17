@@ -2,7 +2,6 @@
 // reasons the server gave. And the form that says what is seen of an item or of a group:
 // set it, state it again with the present moment, or clear it.
 
-import { useState } from "react";
 import { Link } from "react-router";
 import type { ApiError } from "../api";
 import {
@@ -17,6 +16,7 @@ import {
   observedLabel,
   observedWhen,
 } from "../lib/health";
+import { useHeld } from "../lib/hooks";
 import { countText } from "../lib/summary";
 import { SelectField } from "./Field";
 import { Problem } from "./Problem";
@@ -127,10 +127,12 @@ interface ObservationProps {
 /**
  * Say what is seen: choose a status and record it, state the one on record again with
  * the present moment, or clear it. `present` is what a person saw of something that is
- * never on the network, and the form says so.
+ * never on the network, and the form says so. 0.9.25: the status chosen follows the record
+ * read again until it is changed here, so that it says what is seen after a save, and Reload
+ * drops it (P-374 (1)).
  */
 export function Observation({ whose, status, busy, error, onChange, onReload }: ObservationProps) {
-  const [chosen, setChosen] = useState(status ?? "");
+  const [chosen, setChosen, undoChosen] = useHeld(status ?? "");
   const set = observationPatch("set", chosen);
   const again = observationPatch("again", status);
 
@@ -143,7 +145,14 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
         if (set) onChange(set, `What is seen of ${whose} was recorded.`);
       }}
     >
-      <Problem error={error} shown={["observed_status"]} onReload={onReload} />
+      <Problem
+        error={error}
+        shown={["observed_status"]}
+        onReload={() => {
+          undoChosen();
+          onReload();
+        }}
+      />
       <div className="inline">
         <SelectField
           label="Observed status"

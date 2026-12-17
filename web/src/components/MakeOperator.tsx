@@ -10,7 +10,6 @@
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api";
-import { ApiError } from "../api/client";
 import { readColour } from "../lib/colour";
 import { useAction } from "../lib/hooks";
 import { labelProblem, refusedField } from "../lib/onboarding";
@@ -46,23 +45,21 @@ export function MakeOperator({ contactHid, label: proposed, who }: MakeOperatorP
     out.current = true;
     const result = await action.run(async () => {
       const chosen = await sent.colour();
-      try {
-        return await api.request("post", "/api/v1/operators", {
-          body: {
-            label: sent.label,
-            contact_hid: contactHid,
-            record_status: "active",
-            ...(chosen ? { colour: chosen } : {}),
-          },
-        });
-      } catch (thrown) {
-        // Refused for what can be typed here: the label and the colour are opened.
-        if (thrown instanceof ApiError && refusedField(thrown.fields)) setOpen(true);
-        throw thrown;
-      }
+      return await api.request("post", "/api/v1/operators", {
+        body: {
+          label: sent.label,
+          contact_hid: contactHid,
+          record_status: "active",
+          ...(chosen ? { colour: chosen } : {}),
+        },
+      });
     });
     out.current = false;
-    if (!result.ok) return;
+    if (!result.ok) {
+      // Refused for what can be typed here: the label and the colour are opened.
+      if (refusedField(result.error.fields)) setOpen(true);
+      return;
+    }
     const to = operatorPath(result.value.hid);
     navigate(to, { state: createdState({ kind: "Operator", name: result.value.label, to }) });
   }

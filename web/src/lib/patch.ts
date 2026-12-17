@@ -1,8 +1,11 @@
 // Forms and what they send. A form is filled from a record; a save sends only the fields
 // that were changed, with the version the record was read at. A blank is sent as null,
 // which clears a field and makes one that inherits do so again; a required field left
-// blank is refused before anything is sent. An amount is sent as the text that was typed:
-// it never passes through a JavaScript number.
+// blank is refused before anything is sent, as the server refuses null in it (P-373 (7)).
+// An amount is sent as the text that was typed: it never passes through a JavaScript
+// number. 0.9.25: the rules by which a form of details compares what is typed with the
+// record read again are here too, and are those of a change: a value that would be sent
+// the same is no change (P-374 (2)).
 
 import { colourProblem } from "./colour";
 import type { TextFormat } from "./formats";
@@ -281,8 +284,27 @@ function sameSet(one: readonly string[], other: readonly string[]): boolean {
 
 export type Read = { value: unknown } | { error: string };
 
-/** What a form field holds, in the form the server takes it. A blank is null. */
+/** What a required field says when it is left blank, in a new record and in a change. */
+const BLANK = "Must not be blank.";
+
+/**
+ * Whether a value read from a field is one: not blank and not an empty list. 0.9.25: No is
+ * a value, never a blank (P-373 (7)).
+ */
+function given(value: unknown): boolean {
+  return value !== null && !(Array.isArray(value) && value.length === 0);
+}
+
+/**
+ * What a form field holds, in the form the server takes it, or what is wrong with it. A
+ * blank is null, and is refused where the field is required.
+ */
 export function read(spec: FieldSpec, value: FormValue | undefined): Read {
+  const result = readValue(spec, value);
+  return spec.required && "value" in result && !given(result.value) ? { error: BLANK } : result;
+}
+
+function readValue(spec: FieldSpec, value: FormValue | undefined): Read {
   switch (spec.kind) {
     case "boolean":
       return { value: value === true };
@@ -360,11 +382,6 @@ function unchanged(spec: FieldSpec, stored: unknown, wanted: unknown): boolean {
 
 // --- 0.9.18: a blank shown as what it stands for (P-321 (8)) ---
 
-/** Whether a value read from a field is one: not blank, not off, not an empty list. */
-function given(value: unknown): boolean {
-  return value !== null && value !== false && !(Array.isArray(value) && value.length === 0);
-}
-
 /** Whether any of the named fields that the form asks for holds a value. */
 function anyFilled(specs: readonly FieldSpec[], names: readonly string[], values: FormValues) {
   return names.some((name) => {
@@ -416,9 +433,6 @@ function defaulted(
 }
 
 // --- end of 0.9.18 ---
-
-/** What a required field says when it is left blank, in a new record and in a change. */
-const BLANK = "Must not be blank.";
 
 export interface Built<T> {
   body: T;
@@ -477,11 +491,6 @@ export function buildPatch<T extends { row_version: number }>(
       continue;
     }
     if (unchanged(spec, record[spec.name], result.value)) continue;
-    // 0.9.24: as for a new record. The server may read null as no change (P-366).
-    if (spec.required && !given(result.value)) {
-      errors[spec.name] = BLANK;
-      continue;
-    }
     body[spec.name] = result.value;
     changed.push(spec.name);
   }
@@ -514,12 +523,117 @@ export function buildCreate<T>(specs: readonly FieldSpec[], values: FormValues):
       continue;
     }
     const { value } = result;
-    if (!given(value)) {
-      if (spec.required) errors[spec.name] = BLANK;
-      continue;
-    }
+    if (!given(value)) continue;
     body[spec.name] = value;
     changed.push(spec.name);
   }
   return { body: body as T, changed, errors };
+}
+
+// --- what is typed when the record is read again: the rules of a form of details ---
+// 0.9.6: what is typed into a form after its Save, while the page reads the record again,
+// is kept (P-202). A field the person has changed since the form last took the record
+// keeps what was typed; every other field takes what the record now has. The next save
+// goes with the version of the record as it was read, so that it is not refused as stale.
+// 0.9.25: a field is changed where it would send another value, as `buildPatch` compares
+// it: text with spaces around it, or a set in another order, is the same (P-374 (2)).
+
+/**
+ * Whether two values of a field are the same change: what each would send, compared as a
+ * change is. What cannot be sent is compared as it was typed.
+ */
+function alike(spec: FieldSpec, one: FormValue | undefined, other: FormValue | undefined) {
+  const first = read(spec, one);
+  const second = read(spec, other);
+  if ("error" in first || "error" in second) {
+    return JSON.stringify(one ?? "") === JSON.stringify(other ?? "");
+  }
+  return unchanged(spec, first.value, second.value);
+}
+
+/**
+ * The fields that hold something other than what the form took the record as: those that
+ * the form asks for and would send another value for.
+ */
+export function touched(
+  specs: readonly FieldSpec[],
+  taken: FormValues,
+  values: FormValues,
+): string[] {
+  return specs
+    .filter((spec) => asked(spec, values) && !alike(spec, taken[spec.name], values[spec.name]))
+    .map((spec) => spec.name);
+}
+
+/**
+ * The values of a form once the record has been read again: what the person changed since
+ * `taken` stays, and every other field is filled from the record as it now is.
+ */
+export function carryTyped(
+  specs: readonly FieldSpec[],
+  taken: FormValues,
+  values: FormValues,
+  record: Stored,
+): FormValues {
+  const fresh = formOf(specs, record);
+  for (const name of touched(specs, taken, values)) {
+    const typed = values[name];
+    if (typed !== undefined) fresh[name] = typed;
+  }
+  return fresh;
+}
+
+/**
+ * The fields whose typed value is kept over a value someone else saved meanwhile: changed
+ * by the person since `taken`, changed in the record read again since `taken` too, and to
+ * something other than what was typed. Saving replaces what the record now has, and the
+ * person is told so under each of them.
+ */
+export function changedMeanwhile(
+  specs: readonly FieldSpec[],
+  taken: FormValues,
+  values: FormValues,
+  record: Stored,
+): string[] {
+  const fresh = formOf(specs, record);
+  return touched(specs, taken, values).filter((name) => {
+    const spec = specs.find((one) => one.name === name) as FieldSpec;
+    return !alike(spec, fresh[name], taken[name]) && !alike(spec, fresh[name], values[name]);
+  });
+}
+
+/** What a field holds, in the words the form shows it in: a choice by its label. */
+function shown(spec: FieldSpec, value: FormValue | undefined): string {
+  const label = (one: string) => spec.options?.find((option) => option.value === one)?.label ?? one;
+  if (value === undefined || value === "") return "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.map(label).join(", ");
+  if (spec.kind === "tristate") return value === "true" ? "Yes" : value === "false" ? "No" : value;
+  return label(value);
+}
+
+/** What is said under a kept field whose value someone else changed meanwhile. */
+export function meanwhileNote(spec: FieldSpec, value: FormValue | undefined): string {
+  const now = shown(spec, value);
+  return now === ""
+    ? "Emptied meanwhile by someone else; saving replaces that."
+    : `Changed meanwhile to “${now}”; saving replaces it.`;
+}
+
+/**
+ * The record as a save left it, before the page has read it again: what was sent, over
+ * the record as it was, with the version the server answered. Without a version in the
+ * answer there is nothing to go on, and the record stays as it was.
+ */
+export function savedRecord<R extends { row_version: number }>(
+  record: R,
+  body: Readonly<Record<string, unknown>>,
+  answer: unknown,
+): R {
+  const version =
+    answer !== null && typeof answer === "object" && "row_version" in answer
+      ? (answer as { row_version: unknown }).row_version
+      : undefined;
+  if (typeof version !== "number") return record;
+  return { ...record, ...body, row_version: version };
 }

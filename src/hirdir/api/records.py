@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, PlainSerializer, WithJsonSchema
 
-from hirdir.api.schemas import Model, OperatorBrief, UserOut
+from hirdir.api.schemas import NOT_NULL, Model, OperatorBrief, UserOut
 from hirdir.domain import purchases, removal, settings
 from hirdir.domain.inheritance import Source
 from hirdir.io import listing
@@ -338,7 +338,7 @@ class CatalogEntryPatch(Model):
     annual_support_cost: Money | None = None
     stack_discount_pct: Percent | None = None
     successor_hid: Hid | None = None
-    do_not_renew: bool | None = Field(default=None, description="Null is false.")
+    do_not_renew: Annotated[bool | None, NOT_NULL] = None
     review_status: str | None = Field(default=None, max_length=12)
     links: list[LinkIn] | None = Field(default=None, max_length=20, description=LINKS_DESCRIPTION)
     record_status: Literal["draft", "active"] | None = None
@@ -647,7 +647,9 @@ class SitePatch(Model):
     row_version: int
     name: Name | None = None
     code: Code | None = None
-    region_hid: Hid | None = Field(default=None, description="Another region moves the site.")
+    region_hid: Annotated[Hid | None, NOT_NULL] = Field(
+        default=None, description="Another region moves the site."
+    )
     address1: Name | None = None
     address2: Name | None = None
     city: Name | None = None
@@ -661,7 +663,7 @@ class SitePatch(Model):
     ship_postal_code: Name | None = None
     ship_country: Name | None = None
     ship_instructions: LongText | None = None
-    ship_same_as_address: bool | None = None
+    ship_same_as_address: Annotated[bool | None, NOT_NULL] = None
     operator_hid: Hid | None = None
     latitude: Latitude | None = None
     longitude: Longitude | None = None
@@ -785,7 +787,7 @@ class LocationPatch(Model):
     ship_postal_code: Name | None = None
     ship_country: Name | None = None
     ship_instructions: LongText | None = None
-    ship_same_as_address: bool | None = None
+    ship_same_as_address: Annotated[bool | None, NOT_NULL] = None
     operator_hid: Hid | None = None
     latitude: Latitude | None = None
     longitude: Longitude | None = None
@@ -1077,7 +1079,7 @@ class AssignmentPatch(Model):
     contact_hid: Hid | None = None
     role: str | None = Field(default=None, max_length=40)
     priority: int | None = Field(default=None, ge=1, le=1000)
-    stop_inheritance: bool | None = None
+    stop_inheritance: Annotated[bool | None, NOT_NULL] = None
 
 
 class EffectiveContact(ContactRef):
@@ -1234,7 +1236,7 @@ class OwnerMemberPatch(Model):
     """Fields of a member of an owner to change, and the version they were read at."""
 
     row_version: int
-    role: Literal["primary", "alternate"] | None = None
+    role: Annotated[Literal["primary", "alternate"] | None, NOT_NULL] = None
     priority: int | None = Field(default=None, ge=1, le=1000)
 
 
@@ -1271,7 +1273,7 @@ class OwnerPatch(Model):
     row_version: int
     label: Name | None = None
     organization: Name | None = None
-    is_external: bool | None = None
+    is_external: Annotated[bool | None, NOT_NULL] = None
     exception_reason: LongText | None = None
     record_status: Literal["draft", "active"] | None = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
@@ -1965,7 +1967,7 @@ class ItemPatch(Model):
     fqdn: HostName | None = None
     description: LongText | None = None
     comments: LongText | None = None
-    quantity: int | None = Field(default=None, ge=1, le=1_000_000_000)
+    quantity: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=1_000_000_000)
     disposition: str | None = Field(default=None, max_length=12)
     expected_online: bool | None = None
     condition: str | None = Field(default=None, max_length=40)
@@ -2276,7 +2278,7 @@ class MemberPatch(Model):
     """Fields of a membership to change, and the version they were read at."""
 
     row_version: int
-    role: str | None = Field(default=None, max_length=20)
+    role: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=20)
     position: int | None = Field(
         default=None,
         ge=0,
@@ -2730,7 +2732,7 @@ class NetworkPatch(Model):
 
     row_version: int
     label: ShortText | None = None
-    kind: Literal["network", "vrf", "other"] | None = None
+    kind: Annotated[Literal["network", "vrf", "other"] | None, NOT_NULL] = None
 
 
 AddressRole = Literal["management", "interface", "loopback", "secondary", "virtual"]
@@ -2776,8 +2778,8 @@ class AddressPatch(Model):
     row_version: int
     address: AddressText | None = None
     network_hid: Hid | None = None
-    role: AddressRole | None = None
-    is_primary: bool | None = None
+    role: Annotated[AddressRole | None, NOT_NULL] = None
+    is_primary: Annotated[bool | None, NOT_NULL] = None
 
 
 # --- contracts and coverage ----------------------------------------------------------
@@ -2962,7 +2964,7 @@ class AgreementPatch(Model):
     reseller_hid: Hid | None = None
     starts_on: date | None = None
     ends_on: date | None = None
-    status: ContractStatus | None = None
+    status: Annotated[ContractStatus | None, NOT_NULL] = None
     support_level: Name | None = None
     purchase_reference: Name | None = None
     account_manager: LongText | None = None
@@ -3141,7 +3143,7 @@ class ContractPatch(Model):
     reseller_hid: Hid | None = None
     starts_on: date | None = None
     ends_on: date | None = None
-    status: ContractStatus | None = None
+    status: Annotated[ContractStatus | None, NOT_NULL] = None
     support_level: Name | None = None
     purchase_reference: Name | None = None
     account_manager: LongText | None = None
@@ -3151,7 +3153,7 @@ class ContractPatch(Model):
     notes: LongText | None = None
     record_status: Literal["draft", "active"] | None = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
-    ends_with_term: bool | None = Field(
+    ends_with_term: Annotated[bool | None, NOT_NULL] = Field(
         default=None, description="It is not to be renewed, and ends with its present term."
     )
 
@@ -3326,7 +3328,7 @@ class CoveragePatch(Model):
     row_version: int
     starts_on: date | None = None
     ends_on: date | None = None
-    left_service: bool | None = Field(
+    left_service: Annotated[bool | None, NOT_NULL] = Field(
         default=None, description="False says that the vendor has been told the item left."
     )
 
@@ -3590,7 +3592,7 @@ class PurchaseLinePatch(Model):
     quantity: int | None = Field(
         default=None, ge=0, le=purchases.MAX_QUANTITY, description="Never below what has arrived."
     )
-    line: int | None = Field(default=None, ge=1, le=purchases.MAX_QUANTITY)
+    line: Annotated[int | None, NOT_NULL] = Field(default=None, ge=1, le=purchases.MAX_QUANTITY)
     destination_site_hid: Hid | None = None
     expected_on: date | None = None
     notes: LongText | None = None
@@ -3629,7 +3631,7 @@ class PurchaseRequestPatch(Model):
     row_version: int
     reference: ShortText | None = None
     requested_on: date | None = None
-    status: PurchaseStatus | None = None
+    status: Annotated[PurchaseStatus | None, NOT_NULL] = None
     notes: LongText | None = None
 
 
@@ -3768,11 +3770,9 @@ class ExternalSystemPatch(Model):
     row_version: int
     name: Name | None = None
     short_name: ShortText | None = Field(default=None, description=SHORT_NAME)
-    kind: SystemKind | None = None
+    kind: Annotated[SystemKind | None, NOT_NULL] = None
     integration: Integration | None = Field(default=None, description=INTEGRATION)
-    identifies: Identifies | None = Field(
-        default=None, description=f"{IDENTIFIES} Null, it is what its kind gives."
-    )
+    identifies: Annotated[Identifies | None, NOT_NULL] = Field(default=None, description=IDENTIFIES)
     shows_on: list[ShowsOn] | None = Field(
         default=None, max_length=20, description=f"{SHOWS_ON} Null is none."
     )
@@ -3819,7 +3819,7 @@ class RegistrationPatch(Model):
 
     row_version: int
     external_id: Name | None = None
-    status: RegistrationStatus | None = None
+    status: Annotated[RegistrationStatus | None, NOT_NULL] = None
     confirmed_at: datetime | None = None
 
 
@@ -3917,7 +3917,7 @@ class ExternalIdPatch(Model):
     """The ID to give in place of the one held, and the version that was read at."""
 
     row_version: int
-    external_id: Name
+    external_id: Annotated[Name, NOT_NULL]
 
 
 class ExternalIdRef(Model):
@@ -4103,8 +4103,8 @@ class CapacityLinePatch(Model):
     row_version: int
     category: str | None = Field(default=None, max_length=40)
     name: Name | None = None
-    effect: Effect | None = None
-    quantity: Weight | None = None
+    effect: Annotated[Effect | None, NOT_NULL] = None
+    quantity: Annotated[Weight | None, NOT_NULL] = None
     units_each: Weight | None = None
     factor: Weight | None = None
     share: Share | None = None
@@ -4287,9 +4287,11 @@ class CapacityRecordPatch(Model):
     """A correction of a saved week, with why, and the version it was read at."""
 
     row_version: int
-    note: LongText = Field(min_length=1, description="Why the figures are corrected.")
-    active: CapacityFigures | None = None
-    with_drafts: CapacityFigures | None = None
+    note: Annotated[LongText, NOT_NULL] = Field(
+        min_length=1, description="Why the figures are corrected."
+    )
+    active: Annotated[CapacityFigures | None, NOT_NULL] = None
+    with_drafts: Annotated[CapacityFigures | None, NOT_NULL] = None
 
 
 # --- Try, the what-if of the capacity report (P-156) ---

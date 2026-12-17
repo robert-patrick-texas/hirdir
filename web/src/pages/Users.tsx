@@ -1,7 +1,6 @@
 import { type FormEvent, Fragment, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
-import { ApiError } from "../api/client";
 import { ColourPicker, useColours } from "../components/ColourPicker";
 import { createdState } from "../components/Created";
 import {
@@ -600,22 +599,16 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
     }
     setFound({});
     setGone([]);
-    let groupRefused = false;
-    const result = await action.run(async () => {
-      try {
-        return await api.request("post", "/api/v1/users", { body: read.body });
-      } catch (thrown) {
-        groupRefused =
-          thrown instanceof ApiError &&
-          Object.keys(thrown.fields).some((field) => field.startsWith("group_hids"));
-        throw thrown;
-      }
-    });
+    const result = await action.run(() =>
+      api.request("post", "/api/v1/users", { body: read.body }),
+    );
     if (result.ok) {
       onCreated(result.value);
       return;
     }
-    if (groupRefused) await groupsGone();
+    if (Object.keys(result.error.fields).some((field) => field.startsWith("group_hids"))) {
+      await groupsGone();
+    }
   }
 
   /**

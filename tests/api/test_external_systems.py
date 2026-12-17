@@ -261,9 +261,11 @@ def test_what_a_system_identifies_comes_from_its_kind_and_is_an_admins_to_change
     # Once changed it stays through a change of the kind, and one that says it again.
     moved = _change(make, watch, kind="dns", identifies="hardware")
     assert (moved["kind"], moved["identifies"]) == ("dns", "hardware")
-    # Blank is what its kind gives, which is then a change like any other.
-    _change(make, watch, 403, identifies=None)
-    assert _change(desk, watch, identifies=None)["identifies"] == "node"
+    # What its kind gives is said by name, and is then a change like any other. Null is no
+    # value, and is refused as blank, as in every PATCH (P-373 (7)).
+    assert "identifies" in errors(_change(desk, watch, 422, identifies=None))
+    _change(make, watch, 403, identifies="node")
+    assert _change(desk, watch, identifies="node")["identifies"] == "node"
     made = desk.post(SYSTEMS, {"name": "Odd", "kind": "monitoring", "identifies": "hardware"})
     assert made["identifies"] == "hardware"
     body = {"row_version": 1, "notes": "x"}

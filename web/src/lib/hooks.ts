@@ -290,9 +290,28 @@ function tell(heard: Heard): void {
 export interface Action {
   busy: boolean;
   error: ApiError | null;
-  /** Run a change. Returns its answer, or undefined when the server refused it. */
-  run: <T>(change: () => Promise<T>) => Promise<{ ok: true; value: T } | { ok: false }>;
+  /** Run a change. Answers its value, or the refusal, which `error` holds too. */
+  run: <T>(
+    change: () => Promise<T>,
+  ) => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>;
   clear: () => void;
+}
+
+// 0.9.24: a save whose answer was lost may have been stored, and then the version the page
+// holds is old (P-366). 0.9.25: noted for the record, by its HID, with the version the page
+// held, so that a stale refusal of any form of that record says so, until the page reads a
+// newer version (P-377 (5)).
+const lost = new Map<string, number>();
+const afterLost = new WeakSet<ApiError>();
+
+/** Whether a stale refusal came after a save of the same record whose answer was lost. */
+export function staleAfterLost(error: ApiError | null): boolean {
+  return error !== null && afterLost.has(error);
+}
+
+/** Whether a change got no answer: the server could not be reached. */
+function unanswered(error: ApiError): boolean {
+  return error.status === 0 && !error.aborted;
 }
 
 /**
@@ -301,17 +320,25 @@ export interface Action {
  * 0.9.24: `version` is that of the record the change is sent with, as the page has it. A
  * newer one, read again whatever asked for it, takes away a stale refusal: there is nothing
  * to reload (P-366). One that comes while a change is under way comes before its answer,
- * which may still be stale.
+ * which may still be stale. 0.9.25: it takes away "could not be reached" too, and `hid`
+ * names the record, so that a stale refusal after a save of it whose answer was lost says
+ * so in every form of it (P-374 (1), P-377 (5)).
  */
-export function useAction(version?: number): Action {
+export function useAction(version?: number, hid?: string): Action {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [seen, setSeen] = useState(version);
   if (version !== seen) {
     setSeen(version);
-    if (error?.stale) setError(null);
+    if (error?.stale || (error && unanswered(error))) setError(null);
   }
+  // The record as the page has it, for a change sent from it.
+  const record = useRef({ version, hid });
+  useEffect(() => {
+    record.current = { version, hid };
+  }, [version, hid]);
   const run = useCallback<Action["run"]>(async (change) => {
+    const { version: at, hid: whose } = record.current;
     setBusy(true);
     setError(null);
     tell("sent");
@@ -321,15 +348,39 @@ export function useAction(version?: number): Action {
       window.setTimeout(() => tell("done"), 0);
       return { ok: true, value };
     } catch (thrown) {
-      setError(toApiError(thrown));
+      const failure = toApiError(thrown);
+      if (whose !== undefined && at !== undefined) {
+        const was = lost.get(whose);
+        if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));
+        else if (failure.stale && was !== undefined && was >= at) afterLost.add(failure);
+      }
+      setError(failure);
       tell("refused");
-      return { ok: false };
+      return { ok: false, error: failure };
     } finally {
       setBusy(false);
     }
   }, []);
   const clear = useCallback(() => setError(null), []);
   return { busy, error, run, clear };
+}
+
+/**
+ * 0.9.25: a value that a form written by hand holds of its record, as a form of details
+ * holds each of its fields (P-374 (1)). It starts as the record has it, and follows the
+ * record each time the page reads it again, until the person changes it: what they chose
+ * then stays. `undo` takes the record's value again.
+ */
+export function useHeld<T>(stored: T): [T, (value: T) => void, () => void] {
+  const [held, setHeld] = useState({ taken: stored, value: stored });
+  let now = held;
+  if (!Object.is(held.taken, stored)) {
+    now = { taken: stored, value: Object.is(held.value, held.taken) ? stored : held.value };
+    setHeld(now);
+  }
+  const hold = useCallback((value: T) => setHeld((was) => ({ ...was, value })), []);
+  const undo = useCallback(() => setHeld((was) => ({ ...was, value: was.taken })), []);
+  return [now.value, hold, undo];
 }
 
 /** Name the page in the browser's title bar, with the name the site gives the product. */

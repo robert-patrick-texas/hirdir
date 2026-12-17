@@ -1,10 +1,9 @@
 """What a `PATCH` does with null in each field of a record (P-373 (7)).
 
-Pins today's answer for 0.9.25 (P-370). Round 2 makes a `PATCH` read null alike for every
-record, a clear for an optional field and a 422 for a required one, and makes a group's
-description and a user's fields follow it: the table here is the model they follow. It
-leaves out the routes of users, of user groups and of the signed-in user's own records,
-whose answer P-373 (7) changes.
+Pins the answer of 0.9.25 (P-370), where a `PATCH` reads null alike for every record
+(P-373 (7)): a clear for an optional field, and a 422 that says "must not be blank" for one
+that always has a value. It leaves out the routes of the signed-in person's own records,
+which have no list to find one in.
 
 Each route is tried on a record of the examples, the one of its kind that has the most
 of the fields its `PATCH` takes, as `hirdir admin load-examples` loads them. Each field
@@ -15,9 +14,9 @@ before the next. The table, `pins/patch_null.json`, says for each route and fiel
 where it was answered 200 and the field took another value; `not shown` where the answer
 does not hold the field; or the status and what the refusal says of each field.
 
-A field that is `kept` or `set to` a value reads null as neither a clear nor a 422.
-P-373 (7) makes it one of the two, so the table does not hold such a field to today's
-answer alone: a clear, or a 422 on the field, passes there too. Any other answer fails.
+No field is `kept` or `set to` a value since round 2 of 0.9.25, but one: `item` of a member
+of a device group, which is no field of the membership but what the item is to have as it
+leaves. Null there is none, as when it is left out, and the answer's `item` is the member's.
 """
 
 import json
@@ -40,22 +39,15 @@ from tests.conftest import ADMIN_CODE, application, sign_in
 TABLE: dict[str, dict[str, str]] = json.loads(
     (Path(__file__).parent / "pins" / "patch_null.json").read_text(encoding="utf-8")
 )
-# The routes whose answer to null P-373 (7) changes.
-CHANGED = re.compile(r"^/api/v1/(users|user-groups|auth/me)/")
+# The routes of the signed-in person's own records, which have no list to find one in:
+# they change a contact and an operator by the rules of `PATCH /contacts/{hid}` and
+# `PATCH /operators/{hid}`, which the table holds.
+CHANGED = re.compile(r"^/api/v1/auth/me/")
 NAMED = re.compile(r"\{[a-z_]+\}")
 # What a `PATCH` of a route must give beside the field it sends: a correction of a week of
 # the capacity balance says why.
 ALONG = {"/api/v1/capacity-records/{hid}": {"note": "a correction"}}
 HID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}")
-
-
-def agrees(field: str, pinned: str | None, said: str) -> bool:
-    """Say whether what a `PATCH` of null did with a field is the pinned answer, or, where
-    null is read as neither a clear nor a 422 today, one that P-373 (7) asks for."""
-    if pinned == said:
-        return True
-    ignored = pinned is not None and (pinned == "kept" or pinned.startswith("set to "))
-    return ignored and (said == "cleared" or said.startswith(f"422 {field}: "))
 
 
 @pytest.fixture(scope="module")
@@ -192,9 +184,22 @@ class Patcher:
 
 def _made(client: TestClient, headers: dict[str, str], path: str) -> None:
     """Make a record of a kind that the examples have none of: a week of the capacity
-    balance, and a link to a file kept elsewhere, put on an item."""
+    balance, a user with a contact and notes, a group of users, and a link to a file kept
+    elsewhere, put on an item."""
     if path == "/api/v1/capacity-records/{hid}":
         response = client.post(path[:-6], json={"note": "the first week"}, headers=headers)
+    elif path == "/api/v1/users/{hid}":
+        body = {
+            "username": "kim",
+            "kind": "person",
+            "role": "viewer",
+            "contact": {"name": "Kim Lee", "email": "kim@example.com"},
+            "notes": "On call in the first week",
+        }
+        response = client.post(path[:-6], json=body, headers=headers)
+    elif path == "/api/v1/user-groups/{hid}":
+        body = {"name": "Example operations", "description": "The team on call"}
+        response = client.post(path[:-6], json=body, headers=headers)
     elif path == "/api/v1/reference-files/{hid}":
         item = client.get("/api/v1/items", params={"limit": 1}, headers=headers).json()
         kinds = client.get("/api/v1/choices", params={"list": "reference_kind"}, headers=headers)
@@ -230,7 +235,7 @@ def test_a_patch_with_null_clears_or_refuses_each_field_of_every_record(
         path: {
             field: (TABLE[path].get(field), answers.get(field))
             for field in {*answers, *TABLE[path]}
-            if field not in answers or not agrees(field, TABLE[path].get(field), answers[field])
+            if TABLE[path].get(field) != answers.get(field)
         }
         for path, answers in found.items()
     }

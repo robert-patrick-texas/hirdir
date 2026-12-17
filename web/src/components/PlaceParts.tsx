@@ -17,7 +17,7 @@ import {
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { plural } from "../lib/format";
-import { useAction, useLoad, useReloadOn } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn } from "../lib/hooks";
 import {
   EVERY,
   useChoices,
@@ -195,8 +195,9 @@ export function PlaceDetail(props: PlaceDetailProps) {
   const kind = record && isLocation(record) ? record.kind : null;
   const { lists, choices, error: listsError, ready } = usePlaceLists(kind);
   const [done, setDone] = useState("");
-  // Counts the changes made here, so that the parts below that read for themselves, the
-  // contacts given here and the circuits here, read again after each.
+  // Counts the readings of the place, after a change made here and on Reload, so that the
+  // parts below that read for themselves, the contacts given here and the circuits here,
+  // read again with it.
   const [turn, setTurn] = useState(0);
   const [adding, setAdding] = useState<Level | null>(null);
   // A draft place is made active by the action of its own, which asks first: its form
@@ -232,15 +233,19 @@ export function PlaceDetail(props: PlaceDetailProps) {
     if (siteHid) showSite(siteHid);
   }, [siteHid]);
 
-  /** 0.9.24: Reload reads what is in force here again too, which the forms say (P-366). */
+  /**
+   * 0.9.24: Reload reads what is in force here again too, which the forms say (P-366).
+   * 0.9.25: the one way the page reads the place again, after a change made here as on
+   * Reload, with the parts below that read for themselves (P-374 (1)).
+   */
   function reload() {
     place.reload();
     effective.reload();
+    setTurn((count) => count + 1);
   }
 
   function changed(text: string, tree = true) {
     setDone(text);
-    setTurn((count) => count + 1);
     reload();
     if (tree) onTreeChanged();
   }
@@ -458,7 +463,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
             )}
             {editable && (
               <Move
-                key={`move ${record.hid} ${record.row_version}`}
+                key={`move ${record.hid}`}
                 level={level}
                 place={record}
                 onMoved={changed}
@@ -954,7 +959,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
     });
     return [...page.items].sort((one, other) => one.path.localeCompare(other.path));
   });
-  const action = useAction();
+  const action = useAction(place.row_version, place.hid);
   const field =
     level === "region"
       ? "parent_region_hid"
@@ -968,7 +973,8 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
       : isRegion(place)
         ? (place.parent_region_hid ?? "")
         : "";
-  const [wanted, setWanted] = useState(now);
+  // 0.9.25: follows the place read again until it is changed here (P-374 (1)).
+  const [wanted, setWanted, undoWanted] = useHeld(now);
   const refused = fieldErrors(action.error, [field]).shown;
 
   let options: Option[] = [];
@@ -1012,7 +1018,14 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
       <h3 id="move-place">Move</h3>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={regions.error ?? locations.error} />
-        <Problem error={action.error} shown={[field]} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={[field]}
+          onReload={() => {
+            undoWanted();
+            onReload();
+          }}
+        />
         <div className="fields">
           <SelectField
             label={label}

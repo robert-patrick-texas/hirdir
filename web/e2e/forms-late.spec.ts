@@ -652,6 +652,10 @@ test("once the item is read again after a save whose answer was lost, a later st
   await condition.getByLabel("Condition").selectOption({ index: 1 });
   await condition.getByRole("button", { name: "Save condition" }).click();
   await expect(condition.getByText("This record has changed.")).toBeVisible();
+  // 0.9.25: in the words of the form whose answer was lost (P-377 (5)).
+  await expect(condition.locator(".alert-error")).toContainText(
+    "Your save before this one got no answer, but the server may have stored it",
+  );
   const readAgain = answer(page, "GET", path);
   await condition.getByRole("button", { name: "Reload" }).click();
   await readAgain;

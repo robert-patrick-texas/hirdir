@@ -467,15 +467,8 @@
             "title": "Address"
           },
           "is_primary": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Primary"
+            "title": "Is Primary",
+            "type": "boolean"
           },
           "network_hid": {
             "anyOf": [
@@ -490,22 +483,15 @@
             "title": "Network Hid"
           },
           "role": {
-            "anyOf": [
-              {
-                "enum": [
-                  "management",
-                  "interface",
-                  "loopback",
-                  "secondary",
-                  "virtual"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "management",
+              "interface",
+              "loopback",
+              "secondary",
+              "virtual"
             ],
-            "title": "Role"
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -1238,22 +1224,15 @@
             "title": "Starts On"
           },
           "status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "active",
-                  "renewal_pending",
-                  "expired",
-                  "pending",
-                  "cancelled"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "active",
+              "renewal_pending",
+              "expired",
+              "pending",
+              "cancelled"
             ],
-            "title": "Status"
+            "title": "Status",
+            "type": "string"
           },
           "support_contact": {
             "anyOf": [
@@ -2384,15 +2363,8 @@
             "type": "integer"
           },
           "stop_inheritance": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stop Inheritance"
+            "title": "Stop Inheritance",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3335,19 +3307,12 @@
             "title": "Category"
           },
           "effect": {
-            "anyOf": [
-              {
-                "enum": [
-                  "add",
-                  "multiply"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "add",
+              "multiply"
             ],
-            "title": "Effect"
+            "title": "Effect",
+            "type": "string"
           },
           "ends_on": {
             "anyOf": [
@@ -3401,19 +3366,12 @@
             "title": "Notes"
           },
           "quantity": {
-            "anyOf": [
-              {
-                "examples": [
-                  "1.5"
-                ],
-                "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "examples": [
+              "1.5"
             ],
-            "title": "Quantity"
+            "pattern": "^\\d{1,13}(\\.\\d{1,2})?$",
+            "title": "Quantity",
+            "type": "string"
           },
           "record_status": {
             "anyOf": [
@@ -3677,14 +3635,7 @@
         "description": "A correction of a saved week, with why, and the version it was read at.",
         "properties": {
           "active": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CapacityFigures"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/CapacityFigures"
           },
           "note": {
             "description": "Why the figures are corrected.",
@@ -3698,14 +3649,7 @@
             "type": "integer"
           },
           "with_drafts": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CapacityFigures"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/CapacityFigures"
           }
         },
         "required": [
@@ -5058,16 +5002,8 @@
             "title": "Description"
           },
           "do_not_renew": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null is false.",
-            "title": "Do Not Renew"
+            "title": "Do Not Renew",
+            "type": "boolean"
           },
           "end_of_hw_support": {
             "anyOf": [
@@ -10504,16 +10440,9 @@
             "title": "Ends On"
           },
           "ends_with_term": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "It is not to be renewed, and ends with its present term.",
-            "title": "Ends With Term"
+            "title": "Ends With Term",
+            "type": "boolean"
           },
           "notes": {
             "anyOf": [
@@ -10595,22 +10524,15 @@
             "title": "Starts On"
           },
           "status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "active",
-                  "renewal_pending",
-                  "expired",
-                  "pending",
-                  "cancelled"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "active",
+              "renewal_pending",
+              "expired",
+              "pending",
+              "cancelled"
             ],
-            "title": "Status"
+            "title": "Status",
+            "type": "string"
           },
           "support_contact": {
             "anyOf": [
@@ -11923,16 +11845,9 @@
             "title": "Ends On"
           },
           "left_service": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "False says that the vendor has been told the item left.",
-            "title": "Left Service"
+            "title": "Left Service",
+            "type": "boolean"
           },
           "row_version": {
             "title": "Row Version",
@@ -15291,20 +15206,13 @@
         "description": "Fields of an external system to change, and the version they were read at.",
         "properties": {
           "identifies": {
-            "anyOf": [
-              {
-                "enum": [
-                  "node",
-                  "hardware"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "description": "What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it.",
+            "enum": [
+              "node",
+              "hardware"
             ],
-            "description": "What it knows a thing by: the `node`, whose registration a replacement hands on, or the `hardware`, whose registration stays with the item that leaves. An Admin changes it. Null, it is what its kind gives.",
-            "title": "Identifies"
+            "title": "Identifies",
+            "type": "string"
           },
           "integration": {
             "anyOf": [
@@ -15324,17 +15232,10 @@
             "title": "Integration"
           },
           "kind": {
-            "anyOf": [
-              {
-                "description": "A value of the system_kind list, which GET /choices?list=system_kind gives.",
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
+            "description": "A value of the system_kind list, which GET /choices?list=system_kind gives.",
+            "maxLength": 40,
+            "title": "Kind",
+            "type": "string"
           },
           "link_template": {
             "anyOf": [
@@ -15936,20 +15837,14 @@
                 "type": "null"
               }
             ],
+            "description": "Null or blank clears it.",
             "title": "Description"
           },
           "name": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -19251,17 +19146,10 @@
             "title": "Purchase Line Hid"
           },
           "quantity": {
-            "anyOf": [
-              {
-                "maximum": 1000000000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Quantity"
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
           },
           "record_status": {
             "anyOf": [
@@ -22537,15 +22425,8 @@
             "title": "Ship Postal Code"
           },
           "ship_same_as_address": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ship Same As Address"
+            "title": "Ship Same As Address",
+            "type": "boolean"
           },
           "ship_state": {
             "anyOf": [
@@ -23678,16 +23559,9 @@
             "title": "Position"
           },
           "role": {
-            "anyOf": [
-              {
-                "maxLength": 20,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Role"
+            "maxLength": 20,
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -24289,20 +24163,13 @@
         "description": "Fields of a network to change, and the version they were read at.",
         "properties": {
           "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "network",
-                  "vrf",
-                  "other"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "network",
+              "vrf",
+              "other"
             ],
-            "title": "Kind"
+            "title": "Kind",
+            "type": "string"
           },
           "label": {
             "anyOf": [
@@ -25988,19 +25855,12 @@
             "title": "Priority"
           },
           "role": {
-            "anyOf": [
-              {
-                "enum": [
-                  "primary",
-                  "alternate"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "primary",
+              "alternate"
             ],
-            "title": "Role"
+            "title": "Role",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -26123,15 +25983,8 @@
             "title": "Exception Reason"
           },
           "is_external": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is External"
+            "title": "Is External",
+            "type": "boolean"
           },
           "label": {
             "anyOf": [
@@ -28843,17 +28696,10 @@
             "title": "Items"
           },
           "line": {
-            "anyOf": [
-              {
-                "maximum": 100000.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Line"
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Line",
+            "type": "integer"
           },
           "notes": {
             "anyOf": [
@@ -29158,22 +29004,15 @@
             "type": "integer"
           },
           "status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "draft",
-                  "pending",
-                  "ordered",
-                  "received",
-                  "cancelled"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "draft",
+              "pending",
+              "ordered",
+              "received",
+              "cancelled"
             ],
-            "title": "Status"
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
@@ -31056,21 +30895,14 @@
             "type": "integer"
           },
           "status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "registered",
-                  "pending",
-                  "removed",
-                  "not_reported"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "registered",
+              "pending",
+              "removed",
+              "not_reported"
             ],
-            "title": "Status"
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
@@ -34113,17 +33945,10 @@
             "title": "Record Status"
           },
           "region_hid": {
-            "anyOf": [
-              {
-                "maxLength": 36,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Another region moves the site.",
-            "title": "Region Hid"
+            "maxLength": 36,
+            "title": "Region Hid",
+            "type": "string"
           },
           "row_version": {
             "title": "Row Version",
@@ -34202,15 +34027,8 @@
             "title": "Ship Postal Code"
           },
           "ship_same_as_address": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ship Same As Address"
+            "title": "Ship Same As Address",
+            "type": "boolean"
           },
           "ship_state": {
             "anyOf": [
@@ -35997,32 +35815,18 @@
             "title": "Contact Hid"
           },
           "disabled": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disabled"
+            "title": "Disabled",
+            "type": "boolean"
           },
           "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "person",
-                  "service",
-                  "agent"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind` (P-316).",
-            "title": "Kind"
+            "enum": [
+              "person",
+              "service",
+              "agent"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "notes": {
             "anyOf": [
@@ -36042,18 +35846,11 @@
             "type": "integer"
           },
           "username": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Another username (P-173).",
-            "title": "Username"
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
           }
         },
         "required": [

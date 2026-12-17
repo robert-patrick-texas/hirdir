@@ -1,15 +1,49 @@
 """The shapes of requests and responses. These, as OpenAPI, are the contract."""
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, GetCoreSchemaHandler, GetJsonSchemaHandler
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema, PydanticCustomError, core_schema
 
 
 class Model(BaseModel):
     """The base of every schema: built from records, unknown fields refused."""
 
     model_config = ConfigDict(from_attributes=True, extra="forbid")
+
+
+class _NotNull:
+    """A field of a change that always has a value, such as a name, a status or a yes or
+    no (P-373 (7)). In a `PATCH` a field left out is left alone, and `null` clears a
+    field. Such a field has nothing to be cleared to, so `null` in it is a `422` on it,
+    "must not be blank", and never read as no change. The contract shows it without null.
+    """
+
+    def __get_pydantic_core_schema__(
+        self, source: Any, handler: GetCoreSchemaHandler
+    ) -> CoreSchema:
+        return core_schema.no_info_before_validator_function(_refuse_null, handler(source))
+
+    def __get_pydantic_json_schema__(
+        self, schema: CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        shown = handler(schema)
+        kinds = [one for one in shown.get("anyOf", []) if one != {"type": "null"}]
+        if len(kinds) != 1:
+            return shown
+        return kinds[0] | {name: value for name, value in shown.items() if name != "anyOf"}
+
+
+def _refuse_null(value: Any) -> Any:
+    if value is None:
+        raise PydanticCustomError("blank", "must not be blank")
+    return value
+
+
+# Marks a field of a change that always has a value: `Annotated[str | None, NOT_NULL]`.
+NOT_NULL = _NotNull()
 
 
 class Page[T](Model):
@@ -322,7 +356,7 @@ class UserPatch(Model):
     """Fields of a user to change, and the version they were read at."""
 
     row_version: int
-    username: str | None = Field(
+    username: Annotated[str | None, NOT_NULL] = Field(
         default=None, min_length=1, max_length=64, description="Another username (P-173)."
     )
     contact_hid: str | None = Field(
@@ -330,11 +364,11 @@ class UserPatch(Model):
         max_length=36,
         description="Another contact; null for none. A service account and an agent have none.",
     )
-    disabled: bool | None = None
+    disabled: Annotated[bool | None, NOT_NULL] = None
     notes: str | None = Field(
         default=None, max_length=NOTES_LENGTH, description="Null or blank clears them (P-281)."
     )
-    kind: UserKind | None = Field(
+    kind: Annotated[UserKind | None, NOT_NULL] = Field(
         default=None,
         description="The kind is not changed after the account is made: the kind it has is "
         "no change, and any other is a `422` on `kind` (P-316).",
@@ -710,8 +744,8 @@ class GroupPatch(Model):
     """Fields of a user group to change, and the version they were read at."""
 
     row_version: int
-    name: str | None = Field(default=None, min_length=1, max_length=100)
-    description: str | None = None
+    name: Annotated[str | None, NOT_NULL] = Field(default=None, min_length=1, max_length=100)
+    description: str | None = Field(default=None, description="Null or blank clears it.")
 
 
 class GrantOut(Model):

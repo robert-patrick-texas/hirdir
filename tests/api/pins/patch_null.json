@@ -2,8 +2,8 @@
   "/api/v1/addresses/{hid}": {
     "address": "422 address: an IPv4 or IPv6 address",
     "network_hid": "cleared",
-    "role": "set to \"management\"",
-    "is_primary": "kept"
+    "role": "422 role: must not be blank",
+    "is_primary": "422 is_primary: must not be blank"
   },
   "/api/v1/agreements/{hid}": {
     "name": "422 name: not blank, and with no semicolon",
@@ -12,7 +12,7 @@
     "reseller_hid": "cleared",
     "starts_on": "cleared",
     "ends_on": "cleared",
-    "status": "kept",
+    "status": "422 status: must not be blank",
     "support_level": "cleared",
     "purchase_reference": "cleared",
     "account_manager": "cleared",
@@ -31,8 +31,8 @@
   "/api/v1/capacity-lines/{hid}": {
     "category": "422 category: a value of the capacity_category list other than other_work",
     "name": "422 name: must not be blank",
-    "effect": "kept",
-    "quantity": "kept",
+    "effect": "422 effect: must not be blank",
+    "quantity": "422 quantity: must not be blank",
     "units_each": "422 units_each: a number that is not negative, with at most two decimal places",
     "factor": "blank, as it was",
     "share": "blank, as it was",
@@ -47,9 +47,9 @@
     "record_status": "422 record_status: one of draft, active; use the retire route to retire"
   },
   "/api/v1/capacity-records/{hid}": {
-    "note": "422 note: Input should be a valid string",
-    "active": "kept",
-    "with_drafts": "kept"
+    "note": "422 note: must not be blank",
+    "active": "422 active: must not be blank",
+    "with_drafts": "422 with_drafts: must not be blank"
   },
   "/api/v1/catalog-entries/{hid}": {
     "vendor_hid": "422 vendor_hid: must not be blank",
@@ -70,7 +70,7 @@
     "annual_support_cost": "cleared",
     "stack_discount_pct": "blank, as it was",
     "successor_hid": "blank, as it was",
-    "do_not_renew": "kept",
+    "do_not_renew": "422 do_not_renew: must not be blank",
     "review_status": "422 review_status: one of reviewed, unreviewed",
     "links": "blank, as it was",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
@@ -153,7 +153,7 @@
     "contact_hid": "422 contact_hid: name the contact, or set stop_inheritance for none here",
     "role": "422 role: must not be blank",
     "priority": "422 priority: a whole number from 1, the primary, to 1000",
-    "stop_inheritance": "kept"
+    "stop_inheritance": "422 stop_inheritance: must not be blank"
   },
   "/api/v1/contacts/{hid}": {
     "name": "422 name: must not be blank",
@@ -172,7 +172,7 @@
     "reseller_hid": "cleared",
     "starts_on": "cleared",
     "ends_on": "cleared",
-    "status": "kept",
+    "status": "422 status: must not be blank",
     "support_level": "cleared",
     "purchase_reference": "cleared",
     "account_manager": "blank, as it was",
@@ -182,7 +182,7 @@
     "notes": "cleared",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
     "tags": "blank, as it was",
-    "ends_with_term": "kept"
+    "ends_with_term": "422 ends_with_term: must not be blank"
   },
   "/api/v1/contracts/{hid}/contacts/{link_hid}": {
     "contact_hid": "422 contact_hid: must not be blank",
@@ -192,7 +192,7 @@
   "/api/v1/contracts/{hid}/coverage/{coverage_hid}": {
     "starts_on": "blank, as it was",
     "ends_on": "cleared",
-    "left_service": "kept"
+    "left_service": "422 left_service: must not be blank"
   },
   "/api/v1/countries/{hid}": {
     "code": "422 code: two letters, its ISO 3166-1 alpha-2 code, kept in capitals",
@@ -220,21 +220,21 @@
     "tags": "cleared"
   },
   "/api/v1/device-groups/{hid}/members/{member_hid}": {
-    "role": "kept",
+    "role": "422 role: must not be blank",
     "position": "cleared",
     "joined_on": "422 joined_on: a date, as YYYY-MM-DD",
     "left_on": "blank, as it was",
     "item": "kept"
   },
   "/api/v1/external-ids/{hid}": {
-    "external_id": "422 external_id: Input should be a valid string"
+    "external_id": "422 external_id: must not be blank"
   },
   "/api/v1/external-systems/{hid}": {
     "name": "422 name: not blank, and with no semicolon",
     "short_name": "cleared",
-    "kind": "kept",
+    "kind": "422 kind: must not be blank",
     "integration": "422 integration: one of general, linked, registered",
-    "identifies": "kept",
+    "identifies": "422 identifies: must not be blank",
     "shows_on": "cleared",
     "vendor_hid": "cleared",
     "link_template": "cleared",
@@ -252,7 +252,7 @@
     "fqdn": "cleared",
     "description": "blank, as it was",
     "comments": "blank, as it was",
-    "quantity": "kept",
+    "quantity": "422 quantity: must not be blank",
     "disposition": "422 disposition: an item in Prod is one of Production, Spare",
     "expected_online": "422 expected_online: true or false",
     "condition": "cleared",
@@ -316,7 +316,7 @@
     "ship_postal_code": "blank, as it was",
     "ship_country": "blank, as it was",
     "ship_instructions": "blank, as it was",
-    "ship_same_as_address": "kept",
+    "ship_same_as_address": "422 ship_same_as_address: must not be blank",
     "operator_hid": "blank, as it was",
     "latitude": "blank, as it was",
     "longitude": "blank, as it was",
@@ -328,7 +328,7 @@
   },
   "/api/v1/networks/{hid}": {
     "label": "422 label: must not be blank",
-    "kind": "set to \"network\""
+    "kind": "422 kind: must not be blank"
   },
   "/api/v1/operators/{hid}": {
     "label": "422 label: at most 40 characters, not blank, with no semicolon",
@@ -340,13 +340,13 @@
   "/api/v1/owners/{hid}": {
     "label": "422 label: must not be blank",
     "organization": "cleared",
-    "is_external": "set to false",
+    "is_external": "422 is_external: must not be blank",
     "exception_reason": "422 exception_reason: say why this owner is an exception",
     "record_status": "422 record_status: one of draft, active; use the retire route to retire",
     "tags": "blank, as it was"
   },
   "/api/v1/owners/{hid}/members/{member_hid}": {
-    "role": "kept",
+    "role": "422 role: must not be blank",
     "priority": "422 priority: a whole number from 1 to 1000"
   },
   "/api/v1/purchase-lines/{hid}": {
@@ -355,7 +355,7 @@
     "part_number": "cleared",
     "description": "cleared",
     "quantity": "422 quantity: a whole number from 0 to 100000",
-    "line": "kept",
+    "line": "422 line: must not be blank",
     "destination_site_hid": "cleared",
     "expected_on": "cleared",
     "notes": "blank, as it was"
@@ -363,7 +363,7 @@
   "/api/v1/purchase-requests/{hid}": {
     "reference": "422 reference: not blank, with no /, which names a line of it",
     "requested_on": "cleared",
-    "status": "kept",
+    "status": "422 status: must not be blank",
     "notes": "cleared"
   },
   "/api/v1/reference-files/{hid}": {
@@ -392,13 +392,13 @@
   },
   "/api/v1/registrations/{hid}": {
     "external_id": "cleared",
-    "status": "kept",
+    "status": "422 status: must not be blank",
     "confirmed_at": "cleared"
   },
   "/api/v1/sites/{hid}": {
     "name": "422 name: must not be blank or hold '>', which separates a path",
     "code": "cleared",
-    "region_hid": "422 region_hid: there is no region None",
+    "region_hid": "422 region_hid: must not be blank",
     "address1": "cleared",
     "address2": "blank, as it was",
     "city": "cleared",
@@ -412,7 +412,7 @@
     "ship_postal_code": "cleared",
     "ship_country": "cleared",
     "ship_instructions": "blank, as it was",
-    "ship_same_as_address": "kept",
+    "ship_same_as_address": "422 ship_same_as_address: must not be blank",
     "operator_hid": "cleared",
     "latitude": "blank, as it was",
     "longitude": "blank, as it was",
@@ -431,6 +431,18 @@
     "label": "422 label: must not be blank or hold a semicolon, which separates tags in a file",
     "colour": "cleared",
     "description": "cleared"
+  },
+  "/api/v1/user-groups/{hid}": {
+    "name": "422 name: must not be blank",
+    "description": "cleared"
+  },
+  "/api/v1/users/{hid}": {
+    "username": "422 username: must not be blank",
+    "contact_hid": "cleared",
+    "disabled": "422 disabled: must not be blank",
+    "notes": "cleared",
+    "kind": "422 kind: must not be blank",
+    "answerable_hid": "blank, as it was"
   },
   "/api/v1/vendors/{hid}": {
     "name": "422 name: must not be blank",
