@@ -1518,7 +1518,7 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
 def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_as_the_code() -> (
     None
 ):
-    """The notes of the upgrade to 0.9.26, the newest, and what the package test asks for
+    """The notes of the upgrade to 0.9.26, and what the package test asks for
     it: migration 0022 adds a plain index on the status of the import jobs, named as the
     model names it, creates no table, changes no row and writes no event; and the file of
     the package test names the index as table_read prints it and compares the jobs and
@@ -1529,8 +1529,8 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     from hirdir.db.models import ImportJob, ImportRow
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
-    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
-    assert revision == "0022"
+    # 0022 was the newest when 0.9.26 was made; 0023 of 0.9.27 follows it.
+    revision = "0022"
     (migration,) = versions.glob(f"{revision}_*.py")
     source = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0021"' in source
@@ -1590,6 +1590,106 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     assert named in page
     assert "**A file's `!clear` is refused in a field that always has a value**" in page
     assert "A preview made by 0.9.25 that holds such a row has that row refused when" in page
+
+
+def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as_the_code() -> None:
+    """The notes of the upgrade to 0.9.27, the newest, and what the package test asks for
+    it: migration 0023 adds `items.watch`, `full` on every item, and
+    `registrations.own_admin_state`, blank, creates no table and writes no event, and has the
+    rows that wait to make an item say `full`, in the place the file of items has the column;
+    the file of the package test declares each column as the model does, and compares the
+    imports as it compares the tables of the inventory; the fields, the words and the version
+    of the format that the page names are the code's (P-389)."""
+    import json
+    from typing import get_args
+
+    from sqlalchemy.dialects import sqlite
+
+    from hirdir.api import records
+    from hirdir.db.models import ImportJob, ImportRow, Item, Registration
+    from hirdir.domain import items, systems
+    from hirdir.io import bundle
+    from hirdir.io.entities import entity
+
+    versions = ROOT / "src/hirdir/db/migrations/versions"
+    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
+    assert revision == "0023"
+    (migration,) = versions.glob(f"{revision}_*.py")
+    source = migration.read_text(encoding="utf-8")
+    assert 'down_revision = "0022"' in source
+    # Columns and no table, and no event: the pass whose migration fails puts the trigger in
+    # its way, and the upgrade is to leave the audit trail as it was.
+    assert "op.create_table" not in source
+    assert "audit_events" not in source
+    assert 'sa.Column("watch", sa.String(10), nullable=False, server_default="full")' in source
+    assert 'sa.Column("own_admin_state", sa.String(12))' in source
+    # What a row changes is in the order of the columns of the file.
+    columns = [column.name for column in entity("items").settable]
+    before = source.split("BEFORE_WATCH = (", 1)[1].split(")", 1)[0]
+    assert re.findall(r'"([a-z_]+)"', before) == columns[: columns.index("watch")]
+    assert Item.__table__.c.watch.default.arg == items.FULL == "full"
+
+    hook = (PACKAGING / "package-test.d" / f"migration-{revision}.sh").read_text(encoding="utf-8")
+    assert "\nwrites_no_event=yes\n" in hook
+    assert "upgrade_events" not in hook
+    assert "fail_by" not in hook
+    for model, name in ((Item, "watch"), (Registration, "own_admin_state")):
+        column = model.__table__.c[name]
+        declared = column.type.compile(dialect=sqlite.dialect())
+        said = f"{name} {declared} {'NULL' if column.nullable else 'NOT NULL'} -"
+        assert f"\nalso new_columns {model.__tablename__} '{said}'\n" in hook
+    for table in (ImportJob.__tablename__, ImportRow.__tablename__):
+        assert f'*) more_tables="${{more_tables:+$more_tables }}{table}" ;; esac\n' in hook
+        assert f"\nmay_add[{table}]=yes\n" in hook
+    for function in ("before_0023", "changed_0023", "after_0023"):
+        assert f"\n{function}() {{\n" in hook
+    # The version that the bundle says, by which the monitor knows to send its state.
+    assert f'["{bundle.CONTRACT_VERSION}", ["Upgrade witness that waits"]]' in hook
+
+    # The notes.
+    assert "### From 0.9.26 to 0.9.27" in INSTALL
+    notes = INSTALL.split("### From 0.9.26 to 0.9.27\n", 1)[1].split("\n### ", 1)[0]
+    page = " ".join(notes.split("\n## ", 1)[0].split())
+    assert f"The schema goes from revision `0022` to `{revision}`." in page
+    assert "Every item is given `watch` `full`" in page
+    assert "Every registration has a blank state until a report gives one." in page
+    assert "the upgrade writes no audit event" in page
+    assert f"says `contract_version` `{bundle.CONTRACT_VERSION}` now" in page
+    assert f"gives the device `admin_state` `{bundle.PING}`" in page
+    assert "from vakr 0.12.0" in page
+    assert "Going back to 0.9.26 is by the backup the upgrade took" in page
+
+    # The fields and their words are the contract's, and the one rule's.
+    assert get_args(records.Watch) == items.WATCHES
+    assert get_args(records.OwnAdminState) == systems.OWN_STATES
+    schema = json.loads(
+        (ROOT / "contract/netops/contract/netops-exchange.schema.json").read_text(encoding="utf-8")
+    )["$defs"]
+    seen = schema["DeviceObservation"]["properties"]["own_admin_state"]["enum"]
+    assert tuple(seen) == systems.OWN_STATES
+    assert set(bundle.ADMIN_STATES) < set(schema["Device"]["properties"]["admin_state"]["enum"])
+    contract = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
+    shown = contract["components"]["schemas"]
+    for name in ("ItemOut", "ItemCreate", "ItemPatch"):
+        assert "watch" in shown[name]["properties"]
+    for name in ("RegistrationRef", "GroupRegistrationRef", "RegistrationOut"):
+        assert "own_admin_state" in shown[name]["properties"]
+    # Only a tool's report sets the state.
+    for name in ("RegistrationCreate", "RegistrationPatch"):
+        assert "own_admin_state" not in shown[name]["properties"]
+
+
+def test_the_package_test_calls_an_item_by_the_one_rule_of_its_name() -> None:
+    """0.9.27 says the name of an item otherwise where another record names it (P-383 (2)),
+    so the file of that release leaves those names out of the comparison, and holds each to
+    the rule of `items.shown_name`."""
+    from hirdir.domain import items
+
+    hook = (PACKAGING / "package-test.d" / "release-0.9.27.sh").read_text(encoding="utf-8")
+    rule = ", ".join(f'"{name}"' for name in (*items.CALLED_BY, "hid"))
+    assert f"by = ({rule})" in hook
+    for function in ("before_0_9_27", "changed_0_9_27"):
+        assert f"\n{function}() {{\n" in hook
 
 
 def test_what_git_ignores_is_never_packed() -> None:

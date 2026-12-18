@@ -8,13 +8,10 @@ from typing import Any
 
 import pytest
 from alembic import command
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import Engine, inspect, text
 
 from hirdir.db import migrate
 from hirdir.db.engine import make_engine
-from hirdir.db.models import Base
 
 # A job of each status that a job may be in, each with two rows.
 STATUSES = ("previewing", "previewed", "queued", "applying", "applied", "failed")
@@ -80,9 +77,6 @@ def test_the_upgrade_keeps_every_job_and_row_and_makes_the_index(url: str) -> No
         "import_jobs_created_at": (["created_at"], False),
         "import_jobs_status": (["status"], False),
     }
-    # The models and the migrated schema agree.
-    with engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
 
 def test_the_downgrade_drops_the_index_and_keeps_every_job(url: str) -> None:

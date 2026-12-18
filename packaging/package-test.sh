@@ -135,7 +135,7 @@
 # and S60 for an account with no role and the access codes that are made, S61 and S62 for
 # agents, the kind of an account and where a role comes from, and S63 to S65 for the two
 # sides of a circuit and the network it reaches, the lists of countries and states, and
-# the input formats, and S66, S67, S69, S72 and S73 for the levels of an external system
+# the input formats, and S66, S67, S69, S72, S73 and S78 for the levels of an external system
 # and the box, what a tool reports, the bundle that another tool reads, and what an upgrade
 # makes of the systems and the files of 0.9.19. The others, marked pkg, are about the package alone, or about a record that has no
 # scenario of its own yet, such as the condition of an item and the health of a stack.

@@ -51,6 +51,9 @@ RECORD_TYPE = "item"
 TEXTS = ("serial_number", "asset_tag", "name", "hostname", "fqdn", "description", "comments")
 DAYS = ("procured_on", "delivered_on", "in_service_on", "warranty_start", "warranty_end")
 STANDING = ("lifecycle_state", "disposition", "expected_online", "state_reason")
+# How a tool is to watch a device that is expected online: in full, or by ping only (P-389).
+WATCHES = ("full", "ping")
+FULL, PING = WATCHES
 FIELDS = (
     "catalog_entry_hid",
     *TEXTS[:2],
@@ -58,6 +61,7 @@ FIELDS = (
     *TEXTS[2:],
     "quantity",
     *STANDING,
+    "watch",
     "condition",
     "observed_status",
     "observed_at",
@@ -520,6 +524,9 @@ def _checked(
             if condition
             else None
         )
+    if "watch" in fields:
+        watch = records.required("watch", fields["watch"])
+        values["watch"] = records.checked_choice(watch, WATCHES, "watch")
     values.update(health.observation(fields, item, settings.time_zone(db), looked_again))
     values.update(observed.hardware(fields, item, settings.time_zone(db), looked_again))
     if "quantity" in fields:

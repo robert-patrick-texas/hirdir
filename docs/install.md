@@ -3063,6 +3063,71 @@ Going back to 0.9.25 is by the backup the upgrade took, as
 schema changed: what was entered since is lost, every import previewed or applied since
 among it.
 
+### From 0.9.26 to 0.9.27
+
+The schema goes from revision `0022` to `0023`. Two columns are added (P-389): `watch` of
+the items, how a tool is to watch each, and `own_admin_state` of the registrations, the
+state that people set in the tool. Every item is given `watch` `full`, which is how each
+was watched before. Every registration has a blank state until a report gives one. Nothing
+else that is held is changed, and the upgrade writes no audit event. It takes its backup
+and stops and starts the service as every upgrade does. `/etc/hirdir/config.toml` gains no
+setting. Pages that are open ask to be loaded again, as after every upgrade.
+
+An import or a bulk edit that waits to be applied is applied as before, but for a row that
+holds a `!clear` that is refused now: see below. A row that waits to make an item says
+`watch` `full` too, since the item will have it.
+
+These are new:
+
+- **A device can be watched by ping only** (P-389). Set `watch` of an item to `ping`, and
+  the bundle gives the device `admin_state` `ping` while it is expected online. The bundle
+  says `contract_version` `1.1.0` now. No device has `ping` until a person sets it.
+- **vakr sends the state that people set in it** (P-389), from vakr 0.12.0, once it has
+  read a bundle of 0.9.27. It comes in the same files, in `own_admin_state`. hirdir shows
+  it beside what was seen of the device, and changes nothing else by it. An earlier vakr
+  reports as before. There is nothing to set.
+- **A file of items has the column `watch`**, after `expected_online`, in every export. A
+  script that reads the columns by their place reads them by name now. A file from before,
+  which has no such column, loads: it leaves the field as it is, and a new item has `full`.
+
+Look at the scripts and the files that meet these:
+
+- **Null is refused in every field that always has a value** (P-383), `must not be blank`,
+  with a `422` at that field. Most such fields refused null before, in other words. Two took
+  it and kept their value: the `category` of a demand line of capacity, and the `vendor_hid`
+  of a contract in an agreement. Leave the field out to leave it alone. A client made from
+  the contract sees these fields without null now.
+- **An item's `name` in another record is never null** (P-383): on a coverage, a membership,
+  an address, a registration, a purchase line, a replacement and a group's master. It is the
+  item's name, else its host name, serial number or asset tag. A script that tested it for
+  null finds a value. A reference file's `label` and `source_label` give the same name, not
+  the host name first.
+- **A change made from an old version is always a `409`, `Stale version`** (P-386), before
+  any rule of the change. A script that read a record, and sends its change after someone
+  else changed it, gets the `409`, where a rule could answer a `422` or another `409`, such
+  as `the account ... is retired already`. Read the record again, and send the change with
+  its new `row_version`.
+- **`PATCH /auth/me/contact` needs `contact_hid`** (P-386), the contact that was read, as
+  `GET /auth/me` gives it. Without it the answer is a `422`. Where it is not the account's
+  contact now, the answer is the `409`, and nothing is written. `hirdir profile set` sends
+  it. `PATCH /auth/me/operators/{hid}` of a label the person is not behind is the `409` too,
+  where it was a `404`.
+- **A file's `!clear` is refused in more columns** (P-385): a member's `role`, a system's
+  `identifies`, a location's `site`, the `vendor` of an agreement or a contract, an item's
+  `quantity`, a capacity line's `category`, and the columns that say what a record belongs
+  to, such as the contract and the item of a coverage. Before, it was passed over there. A
+  preview made by 0.9.26 that holds such a row has that row refused when it is applied. A
+  blank cell still leaves the field as it is.
+
+On the pages, a save that meets another person's change says "Record changed." with Reload,
+in every form. Reload drops what was typed. A warning is orange and an error is red.
+
+Going back to 0.9.26 is by the backup the upgrade took, as
+[Going back to the release before](#going-back-to-the-release-before) says, since the
+schema changed: what was entered since is lost, every import previewed or applied since
+among it. Then run `vakr inventory pull` where vakr reads hirdir. Until it has read a
+bundle of 0.9.26, vakr sends the column `own_admin_state`, and 0.9.26 refuses the file.
+
 ## Remove
 
 ```bash

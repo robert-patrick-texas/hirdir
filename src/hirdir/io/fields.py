@@ -984,10 +984,11 @@ _ONE_DEVICE = (
 
 
 def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
-    """Return the fields that find a record by an external system that knows it, and by
-    the status of a registration. A registration that is removed counts only where a
-    status is named (P-350). The system is sorted by the first name, and the status by the
-    least of those that are not removed."""
+    """Return the fields that find a record by an external system that knows it, by the
+    status of a registration, and by the state that people set in the system (P-389). A
+    registration that is removed counts only where a status is named (P-350). The system is
+    sorted by the first name, and the status and the state by the least of those that are
+    not removed."""
     standing = Registration.status != systems.REMOVED
     one_of = _one_of(
         select(Registration.hid).join(
@@ -1020,6 +1021,14 @@ def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
             among=one_of,
             ordered_by=first(Registration.status),
             about="registration.system",
+        ),
+        "registration.own_admin_state": Field(
+            "choice",
+            Registration.own_admin_state,
+            among=one_of,
+            ordered_by=first(Registration.own_admin_state),
+            about="registration.system",
+            counts=standing,
         ),
     }
 
@@ -1355,6 +1364,7 @@ ITEMS = Listing(
             "choice",
             "lifecycle_state",
             "disposition",
+            "watch",
             "state_reason",
             "condition",
             "observed_status",
@@ -2592,6 +2602,7 @@ REGISTRATIONS = Listing(
         "external_id": Field("text", Registration.external_id),
         "status": Field("choice", Registration.status),
         "confirmed_at": Field("timestamp", Registration.confirmed_at),
+        "own_admin_state": Field("choice", Registration.own_admin_state),
         "system.name": Field("text", ExternalSystem.name),
         "system.kind": Field("choice", ExternalSystem.kind),
         "item.name": Field("text", shown_name_sql(_REGISTERED_ITEM)),

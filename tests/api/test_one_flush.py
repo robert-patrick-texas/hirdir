@@ -51,6 +51,7 @@ def test_a_new_item_and_its_event_are_stored_by_one_flush(db: Session) -> None:
         "catalog_entry_hid": model.hid,
         "serial_number": "FLUSH001",
         "quantity": 1,
+        "watch": "full",
         "record_status": "active",
     }
     stored = db.get_one(Item, hid)

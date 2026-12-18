@@ -15599,6 +15599,25 @@
             "title": "Hid",
             "type": "string"
           },
+          "own_admin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enabled",
+                  "maintenance",
+                  "ping",
+                  "disabled",
+                  "retired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and once it is `not_reported` or `removed`.",
+            "title": "Own Admin State"
+          },
           "status": {
             "enum": [
               "registered",
@@ -15624,6 +15643,7 @@
           "external_id",
           "status",
           "confirmed_at",
+          "own_admin_state",
           "group"
         ],
         "title": "GroupRegistrationRef",
@@ -17242,6 +17262,16 @@
               }
             ],
             "title": "Warranty Start"
+          },
+          "watch": {
+            "default": "full",
+            "description": "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling.",
+            "enum": [
+              "full",
+              "ping"
+            ],
+            "title": "Watch",
+            "type": "string"
           }
         },
         "title": "ItemCreate",
@@ -18233,6 +18263,15 @@
               }
             ],
             "title": "Warranty Start"
+          },
+          "watch": {
+            "description": "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling.",
+            "enum": [
+              "full",
+              "ping"
+            ],
+            "title": "Watch",
+            "type": "string"
           }
         },
         "required": [
@@ -18251,6 +18290,7 @@
           "lifecycle_state",
           "disposition",
           "expected_online",
+          "watch",
           "state_reason",
           "state_changed_at",
           "condition",
@@ -18898,6 +18938,15 @@
               }
             ],
             "title": "Warranty Start"
+          },
+          "watch": {
+            "description": "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling.",
+            "enum": [
+              "full",
+              "ping"
+            ],
+            "title": "Watch",
+            "type": "string"
           }
         },
         "required": [
@@ -30318,6 +30367,25 @@
             ],
             "title": "Item Hid"
           },
+          "own_admin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enabled",
+                  "maintenance",
+                  "ping",
+                  "disabled",
+                  "retired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and once it is `not_reported` or `removed`.",
+            "title": "Own Admin State"
+          },
           "row_version": {
             "title": "Row Version",
             "type": "integer"
@@ -30356,6 +30424,7 @@
           "external_id",
           "status",
           "confirmed_at",
+          "own_admin_state",
           "row_version",
           "created_at",
           "updated_at"
@@ -30444,6 +30513,25 @@
             "title": "Hid",
             "type": "string"
           },
+          "own_admin_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "enabled",
+                  "maintenance",
+                  "ping",
+                  "disabled",
+                  "retired"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and once it is `not_reported` or `removed`.",
+            "title": "Own Admin State"
+          },
           "status": {
             "enum": [
               "registered",
@@ -30468,7 +30556,8 @@
           "system",
           "external_id",
           "status",
-          "confirmed_at"
+          "confirmed_at",
+          "own_admin_state"
         ],
         "title": "RegistrationRef",
         "type": "object"

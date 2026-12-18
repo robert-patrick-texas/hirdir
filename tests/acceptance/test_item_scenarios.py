@@ -123,6 +123,8 @@ def test_s08_an_item_with_only_vendor_pid_serial_number_and_owner(inventory: Inv
     derived = {"hid", "catalog", "owner", "effective", "tags", "created_at", "updated_at"}
     defaults = {
         "quantity": 1,
+        # A tool watches it in the usual way, once it is expected online (P-389).
+        "watch": "full",
         "record_status": "active",
         "row_version": 1,
         # A major item, in nothing and with nothing in it, in no group and with no address.

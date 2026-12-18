@@ -1309,6 +1309,12 @@ class HealthOut(Model):
 
 
 ObservedStatus = Literal["online", "degraded", "unreachable", "present"]
+# How a tool is to watch a device (P-389).
+Watch = Literal["full", "ping"]
+WATCH = (
+    "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping "
+    "only, with no SNMP polling."
+)
 
 
 # What an item is called where another record names it, as `items.shown_name` gives it.
@@ -1331,6 +1337,13 @@ class ItemRef(Model):
 
 ContractStatus = Literal["active", "renewal_pending", "expired", "pending", "cancelled"]
 RegistrationStatus = Literal["registered", "pending", "removed", "not_reported"]
+# The state that people set in an external system for a record (P-389).
+OwnAdminState = Literal["enabled", "maintenance", "ping", "disabled", "retired"]
+OWN_ADMIN_STATE = (
+    "The state that people set in the system for it, as the system's last report gave it. Only "
+    "a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name "
+    "of the system. Null where none was given, and once it is `not_reported` or `removed`."
+)
 
 
 class ContractRef(Model):
@@ -1394,6 +1407,7 @@ class RegistrationRef(Model):
     external_id: str | None
     status: RegistrationStatus
     confirmed_at: datetime | None
+    own_admin_state: OwnAdminState | None = Field(description=OWN_ADMIN_STATE)
 
 
 class GroupRegistrationRef(RegistrationRef):
@@ -1706,6 +1720,7 @@ class ItemOut(Model):
     lifecycle_state: str | None
     disposition: str | None
     expected_online: bool | None
+    watch: Watch = Field(description=WATCH)
     state_reason: str | None
     state_changed_at: datetime | None
     condition: str | None = Field(description="The state of the hardware, as a person knows it.")
@@ -1894,6 +1909,7 @@ class ItemCreate(Model):
         default=None, max_length=12, description="Left out, the state's own on entry."
     )
     expected_online: bool | None = None
+    watch: Watch = Field(default="full", description=WATCH)
     state_reason: str | None = Field(default=None, max_length=40)
     condition: str | None = Field(
         default=None, max_length=40, description="A value of the item_condition list."
@@ -1983,6 +1999,7 @@ class ItemPatch(Model):
             "An item with no state has none, and null leaves it so."
         ),
     )
+    watch: Annotated[Watch | None, NOT_NULL] = Field(default=None, description=WATCH)
     condition: str | None = Field(default=None, max_length=40)
     observed_status: ObservedStatus | None = Field(
         default=None, description="Null clears it, and the moment with it."
@@ -3813,6 +3830,7 @@ class RegistrationOut(Model):
     external_id: str | None
     status: RegistrationStatus
     confirmed_at: datetime | None
+    own_admin_state: OwnAdminState | None = Field(description=OWN_ADMIN_STATE)
     row_version: int
     created_at: datetime
     updated_at: datetime

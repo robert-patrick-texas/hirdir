@@ -950,6 +950,7 @@ def _registration_ref(registration: Registration, system: ExternalSystem) -> sha
             "external_id": registration.external_id,
             "status": registration.status,
             "confirmed_at": registration.confirmed_at,
+            "own_admin_state": registration.own_admin_state,
         }
     )
 
@@ -979,6 +980,7 @@ def _group_registration_refs(
                     "external_id": registration.external_id,
                     "status": registration.status,
                     "confirmed_at": registration.confirmed_at,
+                    "own_admin_state": registration.own_admin_state,
                     "group": _group_ref(group),
                 }
             )

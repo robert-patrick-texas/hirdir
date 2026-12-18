@@ -80,7 +80,9 @@ class Field:
     Another such field may say more of the same one: the status of the registration whose
     system a field names. It names that field in `about`, and has the same `among`: a
     condition on each in one AND is met by one registration (P-350). `counts` is what one
-    of them must meet besides where nothing more is said of it.
+    of them must meet besides, unless a field with no `counts` says more of it: a removed
+    registration counts where a condition names its status, and not where one names the
+    state that people set in the system (P-389).
 
     A field with `ordered_by` and neither `expression` nor `test` is one to sort by
     and not to filter by: a count or a name that is worked out for the order alone.
@@ -485,7 +487,7 @@ def _one_meets(
     first = fields[conditions[0].field]
     assert first.among is not None  # noqa: S101 - only a field of several is asked so
     tests = [_test(fields[one.field], one.field, one.op, one.value, zone) for one in conditions]
-    if len(conditions) == 1 and first.counts is not None:
+    if first.counts is not None and all(fields[one.field].counts is not None for one in conditions):
         tests.append(first.counts)
     return first.among(and_(*tests))
 

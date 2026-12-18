@@ -68,7 +68,7 @@ def test_a_bundle_of_nothing_is_a_bundle(share: Sharing) -> None:
         "version": __version__,
         "time_zone": "America/New_York",
     }
-    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.0.0")
+    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.1.0")
     assert empty["mode"] == "full"
     assert {"audience", "since", "cursor"}.isdisjoint(empty)
     assert {name for name, value in empty.items() if value == []} == {
@@ -267,6 +267,10 @@ def test_what_is_not_known_of_a_device_is_null_or_left_out(share: Sharing, make:
         ({"expected_online": False, "state_reason": "Maintenance"}, "maintenance"),
         ({"expected_online": False, "state_reason": "failed"}, "disabled"),
         ({"expected_online": False, "state_reason": None}, "disabled"),
+        # By ping only counts where the device is expected online, and nowhere else (P-389).
+        ({"expected_online": True, "watch": "ping"}, "ping"),
+        ({"expected_online": False, "watch": "ping", "state_reason": "maintenance"}, "maintenance"),
+        ({"expected_online": False, "watch": "ping", "state_reason": "failed"}, "disabled"),
     ],
 )
 def test_whether_a_device_is_to_be_watched(
@@ -644,6 +648,9 @@ def test_what_was_in_a_group_that_is_deleted_or_of_another_type_is_told_of(
         ((("disabled"), ("enabled")), "enabled"),
         ((("disabled"), ("maintenance")), "maintenance"),
         ((("disabled"), None), "disabled"),
+        ((("disabled"), ("ping")), "ping"),
+        ((("ping"), ("maintenance")), "maintenance"),
+        ((("ping"), ("enabled")), "enabled"),
         ((None, None), None),
     ],
 )
@@ -653,6 +660,7 @@ def test_a_group_is_watched_as_the_most_watched_of_its_members(
     given = {
         "enabled": {"expected_online": True},
         "disabled": {"expected_online": False},
+        "ping": {"expected_online": True, "watch": "ping"},
         "maintenance": {"expected_online": False, "state_reason": "maintenance"},
         None: {"expected_online": None},
     }

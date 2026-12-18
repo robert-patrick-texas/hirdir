@@ -928,15 +928,22 @@ class Reported(Entity):
     def _registered(self, run: Run, record: Any, values: Mapping[str, Any]) -> None:
         """Say that the file's system reports the record now, under the row's identifier:
         its registration, made where it has none, is `registered` and confirmed at this
-        moment (P-248). One that is `removed` stays so, and the row says it (P-349). A row
-        with no identifier registers nothing."""
-        given = values.get("external_id")
-        if run.system_hid is not None and given:
+        moment (P-248), with the state that people set in the system where the row gives it
+        (P-389). One that is `removed` stays so, and the row says it (P-349). A row with no
+        identifier registers nothing, and so has no such state to give."""
+        if run.system_hid is None:
+            return
+        given, own = values.get("external_id"), _plain_fields(values, (OWN_STATE.name,))
+        if given:
             stays = systems.reported(
-                run.db, run.context, run.system_hid, self.holder, record.hid, given
+                run.db, run.context, run.system_hid, self.holder, record.hid, given, own
             )
             if stays is not None:
                 run.notes.append(stays)
+        elif own:
+            raise Invalid(
+                "the state is of a registration", {OWN_STATE.name: "give external_id with it"}
+            )
 
     @staticmethod
     def _newest(run: Run, record: Any, given: dict[str, Any]) -> dict[str, Any]:
@@ -958,6 +965,7 @@ class Reported(Entity):
             for record, row in zip(found, rows, strict=True):
                 registration = known.get(record.hid)
                 row["external_id"] = registration.external_id if registration else None
+                row[OWN_STATE.name] = registration.own_admin_state if registration else None
                 row["registration"] = registration.status if registration else None
         return rows
 
@@ -965,6 +973,8 @@ class Reported(Entity):
 # The identifier of a record in the system the file was read from (P-248): read only with
 # that system, and written by an export only where asked for by name.
 EXTERNAL_ID = Column("external_id", limit=200, listed=False)
+# The state that people set for it in that system (P-389), read and written as that is.
+OWN_STATE = Column("own_admin_state", limit=12, listed=False)
 
 
 class Countries(Entity):
@@ -2305,6 +2315,7 @@ class Items(Reported):
         Column("comments", limit=LONG),
         Column("quantity", "integer"),
         *_STANDING,
+        Column("watch", limit=10),
         Column("state_reason", limit=40),
         Column("condition", limit=40),
         *OBSERVATION,
@@ -2322,6 +2333,7 @@ class Items(Reported):
         STATUS,
         TAGS,
         EXTERNAL_ID,
+        OWN_STATE,
         Column("model_name", settable=False),
         Column("kind", settable=False),
         Column("type", settable=False),
@@ -2420,6 +2432,7 @@ class Items(Reported):
         "mac_address",
         "position",
         "quantity",
+        "watch",
         "condition",
         "observed_status",
         "observed_at",
@@ -3341,6 +3354,7 @@ class Items(Reported):
                 "tags": labels[item.hid],
                 # Known only to the system a file is read from: see `read_for`.
                 "external_id": None,
+                OWN_STATE.name: None,
                 "purchase_line": arrived_on.get(item.purchase_line_hid or ""),
                 **in_force_of.get(item.hid, {}),
             }
@@ -3774,6 +3788,8 @@ class Registrations(Entity):
         Column("external_id"),
         Column("status", limit=12),
         Column("confirmed_at", "timestamp"),
+        # Only the system's report sets it (P-389).
+        Column("own_admin_state", limit=12, settable=False),
         *BOOKKEEPING,
     )
     aliases: ClassVar[Mapping[str, str]] = {
@@ -3846,6 +3862,7 @@ class Registrations(Entity):
                 "external_id": one.external_id,
                 "status": one.status,
                 "confirmed_at": one.confirmed_at,
+                "own_admin_state": one.own_admin_state,
             }
             for one in found
         ]
@@ -4993,6 +5010,7 @@ class DeviceGroups(Reported):
         Column("observed_master", listed=False),
         Column("master_observed_at", "timestamp", listed=False),
         EXTERNAL_ID,
+        OWN_STATE,
         *MANAGEMENT,
         STATUS,
         TAGS,
@@ -5224,6 +5242,7 @@ class DeviceGroups(Reported):
                     "master_observed_at": group.master_observed_at,
                     # Known only to the system a file is read from: see `read_for`.
                     "external_id": None,
+                    OWN_STATE.name: None,
                     **primaries.get(group.hid, NO_MGMT),
                     "record_status": group.record_status,
                     "tags": labels[group.hid],
