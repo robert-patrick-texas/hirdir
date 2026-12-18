@@ -18,11 +18,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from hirdir.db.models import ObservedMember, Setting
+from hirdir.db.models import Base, ObservedMember, Setting
+from hirdir.domain import records
 from hirdir.io.entities import LOAD_ORDER
 from tests.api import test_cli
 from tests.api.inventory import API, Maker, errors, stored_before
 from tests.api.test_export_loads_back import (
+    assert_loads_back,
     config,  # noqa: F401 - the fixture of a database: the examples, or what a test names
     examples_db,  # noqa: F401 - the fixture that config is given
     export,
@@ -31,6 +33,7 @@ from tests.api.test_export_loads_back import (
 )
 from tests.api.test_files import Files
 from tests.api.test_pins_patch_null import TABLE, Patcher, _made, _patched
+from tests.conftest import sign_in
 
 run = test_cli.run
 
@@ -82,6 +85,30 @@ CHOICES = frozenset(
     }
 )
 LISTS = frozenset({"aliases", "pid_aliases", "sys_object_ids"})
+# The columns of the tables that hold a text of a person's own, or of a tool's.
+FREE_TEXTS = records.LONG_TEXTS | {
+    "a_note",
+    "asset_tag",
+    "carrier_circuit_id",
+    "email",
+    "enterprise_circuit_id",
+    "external_id",
+    "fqdn",
+    "hostname",
+    "interface",
+    "label",
+    "model_name",
+    "name",
+    "number",
+    "organization",
+    "part_number",
+    "pid",
+    "purchase_reference",
+    "reference",
+    "serial_number",
+    "support_level",
+    "z_note",
+}
 
 
 def _value(field: str) -> Any:
@@ -420,6 +447,53 @@ def test_a_setting_that_holds_a_text_refuses_it_and_keeps_one_stored_before(
     )
 
 
+# --- a contact, whose email and numbers take a format ----------------------------------
+
+
+@EMPTY
+def test_an_email_from_before_is_taken_back_also_where_a_format_writes_it_anew(
+    make: Maker, client: TestClient
+) -> None:
+    """`email_lower_case` is on unless an Admin turns it off, and an address held from
+    before it has its capitals: sent back as it is, it is written in lower case, as any is."""
+    contact = make.contact("Kim Lee", email="kim@example.com")
+    stored_before(client, contact["hid"], email="K\u200bim@Example.com")
+    path = f"/contacts/{contact['hid']}"
+    files = Files(client, make.headers)
+    (row,) = files.preview("contacts", files.export("contacts", format="csv"))["rows"]
+    assert row["outcome"] == "update", row["reasons"]
+    version = contact["row_version"]
+    other = make.patch(path, {"row_version": version, "email": "K\u200bim.Lee@Example.com"}, 422)
+    assert errors(other) == {"email": "as name@host"}
+    same = make.patch(path, {"row_version": version, "email": "K\u200bim@Example.com"})
+    assert same["email"] == "k\u200bim@example.com"
+
+
+@EMPTY
+def test_a_person_s_own_profile_refuses_it_and_takes_back_what_is_held(
+    make: Maker, client: TestClient, admin: dict[str, str]
+) -> None:
+    contact = make.contact("Kim Lee")
+    label = make.post("/operators", {"label": "KL", "contact_hid": contact["hid"]})
+    body = {"username": "kim", "role": "viewer", "access_code": "example-code-01"}
+    made = client.post(f"{API}/users", json={**body, "contact_hid": contact["hid"]}, headers=admin)
+    assert made.status_code == 201, made.text
+    own = sign_in(client, "kim", "example-code-01")
+    stored_before(client, contact["hid"], name=TEXT)
+    for path, read, field in (
+        ("contact", {"contact_hid": contact["hid"], "row_version": contact["row_version"]}, "name"),
+        (f"operators/{label['hid']}", {"row_version": label["row_version"]}, "label"),
+    ):
+        body = {**read, field: f"{TEXT} 2"}
+        answer = client.patch(f"{API}/auth/me/{path}", json=body, headers=own)
+        assert errors(answer.json()) == {field: UNSEEN}, answer.text
+    body = {"contact_hid": contact["hid"], "row_version": contact["row_version"]}
+    body |= {"name": TEXT, "organization": "Example Networks"}
+    answer = client.patch(f"{API}/auth/me/contact", json=body, headers=own)
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["contact"]["name"] == TEXT
+
+
 # --- what moves from one record to another ---------------------------------------------
 
 
@@ -614,6 +688,30 @@ def test_an_export_loads_back_where_it_is_stored_and_not_into_another_inventory(
         [{"field": "name", "message": UNSEEN}],
     )
     assert taken["outcome"] == "create"
+
+
+@pytest.mark.parametrize("config", ["richer_db"], indirect=True)
+def test_every_text_from_before_loads_back_from_its_own_file(
+    client: TestClient, admin: dict[str, str]
+) -> None:
+    """Every name and long text of every table holds one, with what each is compared by, so
+    that each row names the others by such texts too: each file changes nothing."""
+    held = 0
+    with cast(FastAPI, client.app).state.sessions() as db:
+        for mapper in Base.registry.mappers:
+            names = [column.key for column in mapper.column_attrs if column.key in FREE_TEXTS]
+            for record in db.scalars(select(mapper.class_)) if names else ():
+                for name in names:
+                    if (text := getattr(record, name)) is None:
+                        continue
+                    setattr(record, name, f"{text[:1]}\u200b{text[1:]}")
+                    if hasattr(record, f"{name}_key"):
+                        setattr(record, f"{name}_key", records.key(getattr(record, name)))
+                    held += 1
+        db.commit()
+    assert held > 300
+    for entity in LOAD_ORDER:
+        assert_loads_back(client, admin, entity, "csv")
 
 
 # --- the command line ------------------------------------------------------------------

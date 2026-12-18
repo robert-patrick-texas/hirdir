@@ -195,13 +195,14 @@ def _checked(db: Session, fields: dict[str, Any], contact: Contact | None) -> di
         if in_force is not None and name in values:
             values[name] = in_force.phone(values[name])
     if "email" in fields:
-        email = records.stripped(fields["email"])
+        email = given = records.stripped(fields["email"])
         if in_force is not None:
-            email = in_force.email(email)
+            email = in_force.email(given)
         if email is not None:
             local, at, domain = email.partition("@")
-            # What cannot be seen is no part of an address: one held from before stays (P-390).
-            unseen = records.unseen(email) and (contact is None or email != contact.email)
+            # What cannot be seen is no part of an address. One held from before is taken back
+            # as it was read, before a format writes it (P-390).
+            unseen = records.unseen(email) and (contact is None or given != contact.email)
             if not local or not at or not domain or " " in email or "@" in domain or unseen:
                 raise Invalid("the email address is not acceptable", {"email": "as name@host"})
             taken = db.scalar(select(Contact).where(Contact.email_key == records.key(email)))
