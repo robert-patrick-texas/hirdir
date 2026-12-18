@@ -1232,7 +1232,8 @@ is in none, and puts the item into it as its first member, at position 1 (P-243)
 ```
 
 - `name` is the stack's; left out or blank, the item's own name, and its host name where
-  it has no name. A name that another group has is refused, a `409` on `name` that names
+  it has no name. Either of these two is taken as the item has it, also one from before
+  0.9.27 with a character that cannot be seen (P-390). A name that another group has is refused, a `409` on `name` that names
   that group as `existing`, as `POST /device-groups` refuses it.
 - The stack takes from the item what a stack holds for its members: its `hostname` and
   `fqdn`; each of its addresses, moved to the stack as it is, with its HID, its network,

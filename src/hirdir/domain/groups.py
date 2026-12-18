@@ -481,6 +481,14 @@ def _checked_parent(db: Session, value: Any, group: DeviceGroup | None) -> str |
     return hid
 
 
+def _checked_name(value: Any, group: DeviceGroup | None, made_of: Item | None) -> str | None:
+    """Return the name that a change gives a group. A stack may take the name or the host
+    name of the item it is made of, and takes either as the item has it (P-390)."""
+    if made_of is not None and records.stripped(value) == made_of.hostname:
+        return made_of.hostname
+    return records.clean(value, "name", group or made_of)
+
+
 def _checked(
     db: Session,
     fields: dict[str, Any],
@@ -502,7 +510,7 @@ def _checked(
             )
         values["type"] = kind
     if "name" in fields:
-        name = records.clean(fields["name"], "name", group or made_of)
+        name = _checked_name(fields["name"], group, made_of)
         if name is None:
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         taken = find_group(db, name)
@@ -780,7 +788,7 @@ def make_stack(
     if item.hostname:
         # Refused before anything is changed: the stack takes the host name.
         refuse_known_by_hostname(item, "item_hid")
-    called = records.clean(name, "name", item) or item.name or item.hostname
+    called = _checked_name(name, None, item) or item.name or item.hostname
     if called is None:
         raise Invalid(
             "the stack has no name", {"name": "give the stack a name: the item has none of its own"}

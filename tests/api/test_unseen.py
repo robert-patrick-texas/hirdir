@@ -525,6 +525,24 @@ def test_what_a_record_holds_from_before_goes_on_with_what_it_is_made_into(make:
 
 
 @EMPTY
+@pytest.mark.parametrize("given", ["as it is", "left out", "another"])
+def test_a_stack_of_an_item_with_no_name_takes_its_host_name_from_before(
+    make: Maker, given: str
+) -> None:
+    """Make it a stack fills in the host name where the item has no name, and sends it as
+    it is. A name that is neither is refused as any."""
+    host, entry = "sw\u200b1", make.entry(make.vendor())
+    item = make.item(hostname="sw1", serial_number="JN0000X001", catalog_entry_hid=entry["hid"])
+    stored_before(make.client, item["hid"], hostname=host)
+    path, body = f"/items/{item['hid']}/make-stack", {"row_version": item["row_version"]}
+    if given == "another":
+        assert errors(make.post(path, {**body, "name": TEXT}, 422)) == {"name": UNSEEN}
+        return
+    made = make.post(path, body if given == "left out" else {**body, "name": host})
+    assert (made["name"], made["hostname"]) == (host, host)
+
+
+@EMPTY
 def test_what_arrives_on_a_request_from_before_is_named_without_the_character(
     make: Maker,
 ) -> None:
