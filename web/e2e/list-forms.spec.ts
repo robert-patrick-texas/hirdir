@@ -632,7 +632,7 @@ test("a reference's Edit keeps what was typed while it is put on another record,
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     expect((await refused).status()).toBe(409);
     await expect(refusal(edit)).toHaveText(
-      "Record changed. Someone changed this reference after the page read it, so your change was not made. Reload, then try again.",
+      "Record changed. Not saved: someone else changed it first. Reload, then try again.",
     );
     const again = answer(page, "GET", "/reference-files");
     await edit.getByRole("button", { name: "Reload", exact: true }).click();
