@@ -5713,14 +5713,17 @@ Pressed by the keyboard and refused, the button keeps the
 keyboard: it stays enabled while its change is out. Make primary, Return to its default, Up
 and Down were disabled then, and the keyboard was lost to the page.
 
-0.9.27: a table sends one change at a time where one action serves its rows (P-386). A
-button pressed in another row meanwhile sends nothing, and its row says so in orange: "Not
-sent: another change is under way. Try again." No Reload is offered. The words stay until the
-next press, as the change was not made. Before, such a press was lost without a word. The
-buttons that a row has of its own follow the same rule for that row. Pressed again while the
-row's own change is under way, the row says so until the change is answered, and then says
-what became of it. The boxes of the external systems may be pressed several at once, as
-before.
+0.9.27: a table sends one change at a time where one action serves its rows (P-386): Make
+primary of an address and of a person of an owner, Mark as intended master, Return to its
+default, Up and Down. A button pressed in another row meanwhile sends nothing, and its row
+says so in orange: "Not sent: another change is under way. Try again." No Reload is offered.
+The words stay until the next press, as the change was not made. Before, such a press was
+lost without a word. Make primary of a person and Mark as intended master sent both changes,
+and the first pressed could be stored last. The buttons of a coverage, a registration and a
+member to review change that record alone, and two rows may be changed at once. They follow
+the same rule within the row: pressed again while its change is under way, the row says so
+until the change is answered, and then says what became of it. The boxes of the external
+systems may be pressed several at once, as before.
 
 0.9.27: a row whose record someone else removed meanwhile is said above its table, in
 orange, when it is changed: "Not saved: someone else removed it." (P-386). The page reads

@@ -85,7 +85,15 @@ import {
   takesTheMark,
 } from "../lib/groups";
 import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } from "../lib/health";
-import { useAction, useHeld, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
+import {
+  type Action,
+  useAction,
+  useHeld,
+  useLoad,
+  useReloadOn,
+  useRemoved,
+  useTitle,
+} from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
 import { keepKeyboardAt } from "../lib/keyboard";
@@ -1393,7 +1401,6 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [past, setPast] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [turn, setTurn] = useState(0);
   const [editing, setEditing] = useState<{ hid: string; what: MemberForm } | null>(null);
   const [adding, setAdding] = useState(false);
   // 0.9.6: the memberships ended on this page, which stay in view, marked ended, until the
@@ -1404,7 +1411,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
   // The server sorts the members, over all of them: another order starts at its first page.
   const sort = useServerSort<Member>({ fields: MEMBERS_SORT, onChange: () => setOffset(0) });
   const members = sort.held(
-    useLoad(`members ${group.hid} ${past} ${offset} ${turn} ${sort.param ?? ""}`, (signal) =>
+    useLoad(`members ${group.hid} ${past} ${offset} ${sort.param ?? ""}`, (signal) =>
       api.request("get", "/api/v1/device-groups/{hid}/members", {
         path: { hid: group.hid },
         query: {
@@ -1422,6 +1429,13 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
   // members are read again, so that its row goes (P-386).
   const removed = useRemoved(members.reload);
   const read = members.data?.items ?? [];
+  // One action for the rows, as Mark as intended master of one takes the mark from another: it
+  // takes the version of the member pressed, and the refusal stands in the row (P-386 (2)).
+  const marking = useAction(
+    (hid) => read.find((one) => one.hid === hid)?.row_version,
+    undefined,
+    removed.heard,
+  );
   const current = read.filter((member) => member.left_on === null);
   const rows = [
     ...read,
@@ -1434,7 +1448,8 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
   function changed(text: string, link?: Said["link"], parts?: SaidPart[]) {
     setEditing(null);
     setAdding(false);
-    setTurn((count) => count + 1);
+    // 0.9.27: with the rows on show, so that whoever is on a button of one stays there (P-386).
+    members.reload();
     onChanged(text, link, parts);
   }
 
@@ -1612,9 +1627,9 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                             group={group}
                             member={member}
                             offered={!ended && group.type === "stack" && member.role !== MASTER}
+                            action={marking}
                             onChanged={changed}
                             onReload={members.reload}
-                            onRemoved={removed.heard}
                           >
                             <button
                               type="button"
@@ -1722,29 +1737,30 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
  * Mark as intended master, on a member's row, where it is offered, then the buttons after
  * it in the row. 0.9.27: sent with the membership's version, so that its stale refusal says
  * so in the row, with Reload, and goes once the members are read newer (P-386). The button
- * is not disabled meanwhile, which would take the keyboard off it: a press then is not sent,
- * and says so.
+ * is not disabled while a change of the table is under way, which would take the keyboard off
+ * it: a press then is not sent, and says so.
  */
 function MarkMaster(props: {
   group: DeviceGroup;
   member: Member;
   offered: boolean;
+  /** The action of the table, which sends one change at a time. */
+  action: Action;
   onChanged: (text: string) => void;
   onReload: () => void;
-  /** The member was removed meanwhile: its table says so. */
-  onRemoved: (error: ApiError) => void;
   children: ReactNode;
 }) {
-  const { group, member, offered, onChanged, onReload, children } = props;
-  const action = useAction(member.row_version, member.hid, props.onRemoved);
+  const { group, member, offered, action, onChanged, onReload, children } = props;
   const name = itemName(member.item);
 
   async function mark() {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/device-groups/{hid}/members/{member_hid}", {
-        path: { hid: group.hid, member_hid: member.hid },
-        body: { row_version: member.row_version, role: MASTER },
-      }),
+    const result = await action.run(
+      () =>
+        api.request("patch", "/api/v1/device-groups/{hid}/members/{member_hid}", {
+          path: { hid: group.hid, member_hid: member.hid },
+          body: { row_version: member.row_version, role: MASTER },
+        }),
+      { version: member.row_version, hid: member.hid },
     );
     if (result.ok) onChanged(`${name} is now the intended master of ${group.name}.`);
   }
@@ -1757,7 +1773,7 @@ function MarkMaster(props: {
         </button>
       )}
       {children}
-      <Problem error={action.error} onReload={onReload} />
+      <Problem error={action.refusal(member.hid)} onReload={onReload} />
     </>
   );
 }
