@@ -96,7 +96,9 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
   const following = record.next_term ? null : followingPeriod(record.ends_on);
   const [found, setFound] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState("");
-  const action = useAction();
+  // 0.9.27: a page keys the form by the record alone, so that what is typed in it stays
+  // while another form's save reads the record again (P-384).
+  const action = useAction(record.row_version, record.hid);
   // The server names the end of a term to come `next_ends_on` when it refuses it: a
   // period that would end before it starts. It is said under the end the form has.
   const names = [...RENEW_SPECS.map((spec) => spec.name), "next_ends_on"];
@@ -140,8 +142,17 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
       ? `The renewal is kept as the next term. ${nextTermText(after.next_term)}. Until then ${name} keeps its present number and period.`
       : renewed(after);
     const besides = afterword?.(after) ?? "";
+    setOpen(false);
     onRenewed?.(after);
     onChanged(besides ? `${said} ${besides}` : said);
+  }
+
+  /** The form begins with what the record has when it is opened. */
+  function begin() {
+    setValues(start());
+    setFound({});
+    setProblem("");
+    setOpen(true);
   }
 
   async function withdraw() {
@@ -202,7 +213,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
       {!open && <Problem error={action.error} onReload={onReload} />}
       {!open ? (
         <p className="actions">
-          <button type="button" className="primary" onClick={() => setOpen(true)}>
+          <button type="button" className="primary" onClick={begin}>
             Renew
           </button>
         </p>
@@ -265,9 +276,6 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
               disabled={action.busy}
               onClick={() => {
                 setOpen(false);
-                setValues(start());
-                setFound({});
-                setProblem("");
                 action.clear();
               }}
             >
