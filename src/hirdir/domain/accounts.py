@@ -603,9 +603,9 @@ def _told(db: Session, context: AuditContext, user: User, old: str | None, new: 
         audit.record(db, context, "update", "contact", new, [change("user_hid", None, user.hid)])
 
 
-def _checked_notes(value: Any) -> str | None:
+def _checked_notes(value: Any, user: User | None) -> str | None:
     """Return a user's notes, a blank as none, or refuse them (P-281)."""
-    notes = records.clean(value)
+    notes = records.clean(value, "notes", user)
     if notes is not None and len(notes) > MAX_NOTES:
         raise Invalid("the notes are too long", {"notes": f"at most {MAX_NOTES} characters"})
     return notes
@@ -733,7 +733,7 @@ def onboard(
     made = None
     if operator is not None:
         fields = {
-            "label": records.clean(operator.get("label")) or user.username,
+            "label": records.stripped(operator.get("label")) or user.username,
             "description": operator.get("description"),
             "colour": operator["colour"]
             if "colour" in operator
@@ -777,7 +777,7 @@ def create_user(
     """
     kind = checked_kind(kind)
     username = _checked_username(db, username, None)
-    notes = _checked_notes(notes)
+    notes = _checked_notes(notes, None)
     if contact_hid is not None and contact is not None:
         raise Invalid(
             "a user is given one contact",
@@ -897,7 +897,7 @@ def update_user(
     if fields.get("disabled") is not None and fields["disabled"] != user.disabled:
         changes.append(change("disabled", user.disabled, fields["disabled"]))
     if "notes" in fields:
-        notes = _checked_notes(fields["notes"])
+        notes = _checked_notes(fields["notes"], user)
         if notes != user.notes:
             changes.append(change("notes", user.notes, notes))
     if not changes:
@@ -1195,7 +1195,7 @@ def _checked_group_name(db: Session, name: str, group: UserGroup | None = None) 
     It holds no semicolon, which separates the groups of a user in a file (P-288). A
     group that holds one already, from before, keeps its name until it is renamed.
     """
-    name = name.strip()
+    name = records.clean(name, "name", group)
     if not name or len(name) > 100:
         raise Invalid("the group name is not acceptable", {"name": "1 to 100 characters"})
     if ";" in name and (group is None or name != group.name):
@@ -1222,7 +1222,7 @@ def create_group(
     group = UserGroup(
         name=name,
         name_key=_key(name),
-        description=description.strip(),
+        description=records.clean(description, "description") or "",
         created_by=context.actor_hid,
         updated_by=context.actor_hid,
     )
@@ -1245,7 +1245,7 @@ def update_group(
         if name != group.name:
             changes.append(change("name", group.name, name))
     if "description" in fields:
-        description = (fields["description"] or "").strip()
+        description = records.clean(fields["description"], "description", group) or ""
         if description != group.description:
             changes.append(change("description", group.description, description))
     if not changes:
@@ -1441,7 +1441,7 @@ def create_service_token(
         raise Conflict("tokens belong to service accounts and agents, not to people")
     if is_retired(user):
         raise _retired(user, None, "is given no token")
-    name = name.strip()
+    name = records.clean(name, "name")
     if not name or len(name) > 100:
         raise Invalid("the token name is not acceptable", {"name": "1 to 100 characters"})
     if expires_at is not None and expires_at <= clock.now():

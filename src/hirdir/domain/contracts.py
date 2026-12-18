@@ -316,9 +316,11 @@ def _shared(db: Session, fields: dict[str, Any], record: Any | None) -> dict[str
         values["status"] = records.checked_choice(status, STATUSES, "status")
     for name in (*TEXTS, "next_number", "next_purchase_reference"):
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, record)
     if "support_url" in fields:
-        values["support_url"] = records.checked_url("support_url", fields["support_url"])
+        values["support_url"] = records.checked_url(
+            "support_url", fields["support_url"], record=record
+        )
     for name in ("annual_cost", "next_annual_cost"):
         if name in fields:
             values[name] = records.checked_amount(name, fields[name])
@@ -471,7 +473,7 @@ def _checked_agreement(
 ) -> dict[str, Any]:
     values = _shared(db, fields, agreement)
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", agreement)
         if name is None or ";" in name:
             raise Invalid(
                 "the name is not acceptable", {"name": "not blank, and with no semicolon"}
@@ -486,7 +488,7 @@ def _checked_agreement(
         values["name"] = name
         values["name_key"] = records.key(name)
     if "number" in fields:
-        values["number"] = records.clean(fields["number"])
+        values["number"] = records.clean(fields["number"], "number", agreement)
     if "vendor_hid" in fields:
         hid = fields["vendor_hid"] or None
         if hid is None or db.get(Vendor, hid) is None:
@@ -685,7 +687,7 @@ def _checked_members(
         choice = records.checked_choice(
             member.get("renewal") or "same", MEMBER_CHOICES, f"{where}.renewal"
         )
-        number = records.clean(member.get("number"))
+        number = records.clean(member.get("number"), f"{where}.number")
         if choice == "new_number":
             if number is None or ";" in number:
                 raise Invalid(
@@ -714,7 +716,9 @@ def _checked_members(
             "annual_cost": records.checked_amount(
                 f"{where}.annual_cost", member.get("annual_cost")
             ),
-            "purchase_reference": records.clean(member.get("purchase_reference")),
+            "purchase_reference": records.clean(
+                member.get("purchase_reference"), f"{where}.purchase_reference"
+            ),
         }
     for contract in sharing:
         if contract.hid not in asked:
@@ -821,7 +825,7 @@ def renew_agreement(
     given = {name: value for name, value in fields.items() if name != "withdraw"}
     checked = _shared(db, {"status": ACTIVE, **given}, agreement)
     if "number" in given:
-        checked["number"] = records.clean(given["number"])
+        checked["number"] = records.clean(given["number"], "number", agreement)
     values = _renewal(db, agreement, fields, checked)
     after = _as_would_be(agreement, values)
     records.checked_span(after.starts_on, after.ends_on)
@@ -1011,7 +1015,7 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
             )
         values["vendor_hid"] = hid
     if "number" in fields:
-        number = records.clean(fields["number"])
+        number = records.clean(fields["number"], "number", contract)
         if number is None or ";" in number:
             raise Invalid(
                 "the number is not acceptable", {"number": "not blank, and with no semicolon"}
@@ -1168,7 +1172,7 @@ def renew_contract(
             db, {name: given[name] for name in TERM if name in given and name != "number"}, None
         )
         if "number" in given:
-            number = records.clean(given["number"])
+            number = records.clean(given["number"], "number", contract)
             if number is None or ";" in number:
                 raise Invalid(
                     "the number is not acceptable", {"number": "not blank, with no semicolon"}

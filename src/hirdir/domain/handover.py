@@ -58,10 +58,15 @@ def hand_on(db: Session, context: AuditContext, item: Item, to: Item | DeviceGro
         )
         if known is None:
             systems.create_registration(
-                db, context, {"system_hid": system.hid, field: to.hid, **given}
+                db,
+                context,
+                {"system_hid": system.hid, field: to.hid, **given},
+                handed_on=registration,
             )
         else:
-            systems.update_registration(db, context, known.hid, known.row_version, given)
+            systems.update_registration(
+                db, context, known.hid, known.row_version, given, handed_on=registration
+            )
 
 
 def _has_one(

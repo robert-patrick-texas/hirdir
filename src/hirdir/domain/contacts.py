@@ -178,14 +178,14 @@ def _checked(db: Session, fields: dict[str, Any], contact: Contact | None) -> di
     """
     values: dict[str, Any] = {}
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", contact)
         if name is None:
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         values["name"] = name
         values["name_key"] = records.key(name)
     for name in ("organization", "phone", "phone2", "notes"):
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, contact)
     in_force = (
         settings.formats_in_force(db)
         if any(name in fields for name in ("phone", "phone2", "email"))
@@ -195,12 +195,14 @@ def _checked(db: Session, fields: dict[str, Any], contact: Contact | None) -> di
         if in_force is not None and name in values:
             values[name] = in_force.phone(values[name])
     if "email" in fields:
-        email = records.clean(fields["email"])
+        email = records.stripped(fields["email"])
         if in_force is not None:
             email = in_force.email(email)
         if email is not None:
             local, at, domain = email.partition("@")
-            if not local or not at or not domain or " " in email or "@" in domain:
+            # What cannot be seen is no part of an address: one held from before stays (P-390).
+            unseen = records.unseen(email) and (contact is None or email != contact.email)
+            if not local or not at or not domain or " " in email or "@" in domain or unseen:
                 raise Invalid("the email address is not acceptable", {"email": "as name@host"})
             taken = db.scalar(select(Contact).where(Contact.email_key == records.key(email)))
             if taken is not None and (contact is None or taken.hid != contact.hid):
@@ -670,7 +672,7 @@ def _checked_assignment(
         return getattr(assignment, name) if assignment is not None else default
 
     if "role" in fields or assignment is None:
-        role = records.clean(fields.get("role"))
+        role = records.clean(fields.get("role"), "role")
         if role is None:
             raise Invalid("an assignment is in a role", {"role": "must not be blank"})
         values["role"] = choices.checked(db, geography.ROLE_LIST, role, "role")

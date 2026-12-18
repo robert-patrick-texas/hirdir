@@ -92,7 +92,7 @@ def check_email(value: Any) -> str:
     text = _plain(value)
     if text is None or len(text) > MOST_EMAIL:
         raise _refuse("help_email", expected)
-    if any(char.isspace() or char in NOT_IN_AN_EMAIL for char in text):
+    if records.unseen(text) or any(char.isspace() or char in NOT_IN_AN_EMAIL for char in text):
         raise _refuse("help_email", expected)
     local, at, domain = text.partition("@")
     if not at or not local or "@" in domain or "." not in domain or ".." in text:
@@ -112,7 +112,9 @@ def check_phone(value: Any) -> str:
     text = _plain(value)
     if text is None or len(text) > MOST_PHONE:
         raise _refuse("help_phone", expected)
-    if not all(_digit(char) or char.isalpha() or char in PHONE_MARKS for char in text):
+    if records.unseen(text) or not all(
+        _digit(char) or char.isalpha() or char in PHONE_MARKS for char in text
+    ):
         raise _refuse("help_phone", expected)
     if not any(_digit(char) for char in text):
         raise _refuse("help_phone", expected)

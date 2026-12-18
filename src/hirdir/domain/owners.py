@@ -36,7 +36,7 @@ def get_owner(db: Session, hid: str) -> Owner:
 def _checked(db: Session, fields: dict[str, Any], owner: Owner | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "label" in fields:
-        label = records.clean(fields["label"])
+        label = records.clean(fields["label"], "label", owner)
         if label is None:
             raise Invalid("the label is not acceptable", {"label": "must not be blank"})
         taken = db.scalar(select(Owner).where(Owner.label_key == records.key(label)))
@@ -50,7 +50,7 @@ def _checked(db: Session, fields: dict[str, Any], owner: Owner | None) -> dict[s
         values["label_key"] = records.key(label)
     for name in ("organization", "exception_reason"):
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, owner)
     if "is_external" in fields:
         values["is_external"] = records.checked_truth("is_external", fields["is_external"])
     if "record_status" in fields:

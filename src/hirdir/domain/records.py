@@ -7,6 +7,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from functools import cache
 from typing import Any
+from unicodedata import category
 
 from sqlalchemy import Select, inspect, select, update
 from sqlalchemy.orm import Session
@@ -144,16 +145,82 @@ def key(text: str) -> str:
     return text.strip().casefold()
 
 
-def clean(value: Any) -> Any:
-    """Return a text value without surrounding space, and a blank one as None.
+# --- characters that cannot be seen (P-390) ------------------------------------------
 
-    Text with a NUL character in it is refused: no database keeps it faithfully.
+UNSEEN = "holds a character that cannot be seen"
+# Unicode's categories of what shows nothing: controls, characters of format and of text
+# direction, lone surrogates, and the separators of lines and of paragraphs.
+_UNSEEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+# What Unicode says to ignore where it is not shown, whatever its category, and the blanks
+# U+2800 and U+1D159. Unicode keeps the list stable. vakr refuses the same in a name.
+_IGNORED = (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5),
+    (0x180B, 0x180F), (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0x2800, 0x2800),
+    (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3), (0x1D159, 0x1D159), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+)  # fmt: skip
+_SHOWS_NOTHING = frozenset(chr(code) for low, high in _IGNORED for code in range(low, high + 1))
+# The long texts, by their names, and the line breaks and tabs that they alone keep.
+LONG_TEXTS = frozenset(
+    {
+        "account_manager",
+        "comments",
+        "description",
+        "exception_reason",
+        "note",
+        "notes",
+        "ship_instructions",
+        "support_contact",
+    }
+)
+_OF_LINES = frozenset("\n\r\t")
+
+
+def unseen(text: str, *, lines: bool = False) -> bool:
+    """Say whether a text holds a character that cannot be seen (P-390). Two names that
+    look the same may be told apart by one, or be shown in another order than they are
+    kept in. With `lines`, its line breaks and tabs are none."""
+    if text.isascii() and text.isprintable():
+        return False
+    return any(
+        (char in _SHOWS_NOTHING or category(char) in _UNSEEN_CATEGORIES)
+        and not (lines and char in _OF_LINES)
+        for char in text
+    )
+
+
+def stripped(value: Any) -> Any:
+    """Return a text value without surrounding space, and a blank one as None: for a field
+    whose own rule refuses, in words of its own, whatever is no part of its form."""
+    return value.strip() or None if isinstance(value, str) else value
+
+
+def clean(value: Any, name: str, record: Any = None, *, lines: bool | None = None) -> Any:
+    """Return the text a change gives in the field `name`, without surrounding space, and
+    a blank one as None; or refuse, at that field, one with a character that cannot be
+    seen (P-390).
+
+    What `record` holds in the field already is taken as it is, so that a text stored
+    before the rule stays until it is changed. `lines` says whether the text keeps its
+    line breaks and tabs: the fields of `LONG_TEXTS` do, where it is left out.
     """
-    if isinstance(value, str):
-        if "\x00" in value:
-            raise Invalid("text must not hold a NUL character")
-        return value.strip() or None
-    return value
+    text = stripped(value)
+    if (
+        isinstance(text, str)
+        and unseen(text, lines=name in LONG_TEXTS if lines is None else lines)
+        and not _holds(record, name, text)
+    ):
+        raise Invalid(f"{name} is not acceptable", {name: UNSEEN})
+    return text
+
+
+def _holds(record: Any, name: str, text: str) -> bool:
+    """Say whether a record has a text in a field already, or as one of a list there."""
+    held = getattr(record, name, None)
+    return text in held if isinstance(held, list) else text == held
+
+
+# --- the end of the characters that cannot be seen -----------------------------------
 
 
 def decimal_text(name: str, value: Decimal) -> str:
@@ -448,16 +515,22 @@ def linked(
 MAX_URL = 2000
 
 
-def checked_url(name: str, value: Any, called: str = "") -> str | None:
+def _is_url(url: Any) -> bool:
+    """Say whether a value has the form of an address on the web."""
+    return (
+        isinstance(url, str)
+        and len(url) <= MAX_URL
+        and url.lower().startswith(("https://", "http://"))
+        and not any(character.isspace() for character in url)
+    )
+
+
+def checked_url(name: str, value: Any, called: str = "", record: Any = None) -> str | None:
     """Return an address on the web that a change gives, or refuse what is not one, by
-    what a person calls the field where its name would not say."""
-    url = clean(value)
-    if url is not None and (
-        not isinstance(url, str)
-        or len(url) > MAX_URL
-        or not url.lower().startswith(("https://", "http://"))
-        or any(character.isspace() for character in url)
-    ):
+    what a person calls the field where its name would not say. `record` is as `clean`
+    has it."""
+    url = clean(value, name, record)
+    if url is not None and not _is_url(url):
         raise Invalid(
             f"{called or name} is not acceptable",
             {name: "an address that begins with https:// or http://, with no space"},
@@ -475,13 +548,14 @@ LINKS = "links"
 LINK_MARKS = ("<", ">")
 
 
-def checked_links(value: Any, name: str = LINKS) -> list[dict[str, str]]:
+def checked_links(value: Any, name: str = LINKS, record: Any = None) -> list[dict[str, str]]:
     """Return the links a change gives a record, in their order, or refuse them.
 
     Each is an `url`, which begins with https:// or http://, holds no space, neither `<`
     nor `>`, and is at most 2,000 characters, and a `text` to show for it, of at most
     200 characters and without `<` or `>`, which may be blank. A record has 20 at most.
-    A refusal names the link. Nothing is a list of none.
+    A refusal names the link. Nothing is a list of none. A link that `record` has already
+    may hold a character that cannot be seen, and another may not (P-390).
     """
     if value is None:
         return []
@@ -493,11 +567,12 @@ def checked_links(value: Any, name: str = LINKS) -> list[dict[str, str]]:
     for number, link in enumerate(value, start=1):
         if not isinstance(link, Mapping):
             raise Invalid(f"link {number} is not acceptable", {name: f"link {number}: url, text"})
-        try:
-            url = checked_url(name, link.get("url"))
-        except Invalid:
-            url = None
-        if url is None or any(mark in url for mark in LINK_MARKS):
+        url, text = stripped(link.get("url")), stripped(link.get("text"))
+        if {"url": url, "text": text or ""} not in (getattr(record, name, None) or []) and any(
+            isinstance(part, str) and unseen(part) for part in (url, text)
+        ):
+            raise Invalid(f"link {number} is not acceptable", {name: f"link {number}: {UNSEEN}"})
+        if not _is_url(url) or any(mark in url for mark in LINK_MARKS):
             raise Invalid(
                 f"link {number} is not acceptable",
                 {
@@ -505,7 +580,6 @@ def checked_links(value: Any, name: str = LINKS) -> list[dict[str, str]]:
                     f"with no space, < or >, of at most {MAX_URL:,} characters"
                 },
             )
-        text = clean(link.get("text"))
         if text is not None and (
             not isinstance(text, str)
             or len(text) > MAX_LINK_TEXT

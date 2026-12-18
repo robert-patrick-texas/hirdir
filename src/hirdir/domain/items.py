@@ -450,7 +450,7 @@ def _checked(
     values = catalog.checked_inherited(fields)
     for name in TEXTS:
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, item)
     if "serial_number" in values:
         serial = values["serial_number"]
         values["serial_key"] = records.key(serial) if serial else None
@@ -458,7 +458,7 @@ def _checked(
         tag = values["asset_tag"]
         values["asset_tag_key"] = records.key(tag) if tag else None
     if "mac_address" in fields:
-        given = records.clean(fields["mac_address"])
+        given = records.stripped(fields["mac_address"])
         try:
             mac = mac_digits(given) if given else None
             if mac is not None and len(mac) != 12:
@@ -499,7 +499,7 @@ def _checked(
             # Out of its parent, an item has no place in it any more.
             values["position"] = None
     if "position" in fields:
-        position = records.clean(fields["position"])
+        position = records.clean(fields["position"], "position", item)
         parent = values.get("parent_item_hid", item.parent_item_hid if item is not None else None)
         if position is not None and parent is None:
             raise Invalid(
@@ -514,7 +514,7 @@ def _checked(
             _check_line(db, line)
         values["purchase_line_hid"] = line
     if "condition" in fields:
-        condition = records.clean(fields["condition"])
+        condition = records.clean(fields["condition"], "condition")
         values["condition"] = (
             choices.checked(db, health.CONDITION_LIST, condition, "condition")
             if condition
@@ -800,14 +800,14 @@ def _check_unique(
 
 
 def _checked_reason(db: Session, reason: Any, field: str) -> str | None:
-    reason = records.clean(reason)
+    reason = records.clean(reason, field)
     return choices.checked(db, "state_reason", reason, field) if reason else None
 
 
 def _standing_on_create(db: Session, fields: dict[str, Any]) -> dict[str, Any]:
     """Return the lifecycle fields of a new item. All of them may be blank."""
-    state = records.clean(fields.get("lifecycle_state"))
-    disposition = records.clean(fields.get("disposition"))
+    state = records.clean(fields.get("lifecycle_state"), "lifecycle_state")
+    disposition = records.clean(fields.get("disposition"), "disposition")
     online = fields.get("expected_online")
     reason = _checked_reason(db, fields.get("state_reason"), "state_reason")
     if state is None:
@@ -847,7 +847,7 @@ def _standing_on_update(db: Session, fields: dict[str, Any], item: Item) -> dict
     """Return a changed disposition and intent, checked against the item's state."""
     if "disposition" not in fields and "expected_online" not in fields:
         return {}
-    disposition = records.clean(fields.get("disposition", item.disposition))
+    disposition = records.clean(fields.get("disposition", item.disposition), "disposition")
     online = fields.get("expected_online", item.expected_online)
     if item.lifecycle_state is None:
         if disposition is None and online is None:

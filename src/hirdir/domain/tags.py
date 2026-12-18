@@ -31,17 +31,17 @@ def list_tags(db: Session) -> list[tuple[Tag, int]]:
     return [(tag, counts.get(tag.hid, 0)) for tag in tags]
 
 
-def _checked(db: Session, fields: dict[str, Any], except_hid: str | None = None) -> dict[str, Any]:
+def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "label" in fields:
-        label = records.clean(fields["label"])
+        label = records.clean(fields["label"], "label", tag)
         if label is None or ";" in label:
             raise Invalid(
                 "the label is not acceptable",
                 {"label": "must not be blank or hold a semicolon, which separates tags in a file"},
             )
         taken = db.scalar(select(Tag).where(Tag.label_key == records.key(label)))
-        if taken is not None and taken.hid != except_hid:
+        if taken is not None and (tag is None or taken.hid != tag.hid):
             raise Conflict(
                 f"there is already a tag {taken.label}",
                 {"label": "another tag has this label"},
@@ -50,20 +50,20 @@ def _checked(db: Session, fields: dict[str, Any], except_hid: str | None = None)
         values["label"] = label
         values["label_key"] = records.key(label)
     if "colour" in fields:
-        colour = records.clean(fields["colour"])
+        colour = records.stripped(fields["colour"])
         if colour is not None:
             colour = colour.lower()
             if not COLOUR.fullmatch(colour):
                 raise Invalid("the colour is not acceptable", {"colour": "in the form #1f6feb"})
         values["colour"] = colour
     if "description" in fields:
-        values["description"] = records.clean(fields["description"])
+        values["description"] = records.clean(fields["description"], "description", tag)
     return values
 
 
 def create_tag(db: Session, context: AuditContext, fields: dict[str, Any]) -> Tag:
     """Create a tag."""
-    tag = Tag(**_checked(db, {"label": None, **fields}))
+    tag = Tag(**_checked(db, {"label": None, **fields}, None))
     records.created(db, context, "tag", tag, FIELDS)
     return tag
 
@@ -74,7 +74,7 @@ def update_tag(
     """Change a tag. Renaming it renames it on every record that carries it."""
     tag = get_tag(db, hid)
     records.refuse_stale(tag, row_version)
-    records.apply(db, context, "tag", tag, row_version, _checked(db, fields, tag.hid))
+    records.apply(db, context, "tag", tag, row_version, _checked(db, fields, tag))
     return tag
 
 

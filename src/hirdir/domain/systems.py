@@ -197,7 +197,7 @@ def _checked(
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", system)
         if name is None or ";" in name:
             raise Invalid(
                 "the name is not acceptable", {"name": "not blank, and with no semicolon"}
@@ -220,11 +220,11 @@ def _checked(
             db, Vendor, "vendor_hid", fields["vendor_hid"], system, "vendor"
         )
     if "link_template" in fields:
-        values["link_template"] = _checked_template(fields["link_template"])
+        values["link_template"] = _checked_template(fields["link_template"], system)
     if "url" in fields:
-        values["url"] = records.checked_url("url", fields["url"])
+        values["url"] = records.checked_url("url", fields["url"], record=system)
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", system)
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
     _check_integration(db, fields, values, system)
@@ -320,7 +320,7 @@ def _checked_kinds(value: Any) -> list[str]:
 
 
 def _checked_short_name(db: Session, value: Any, system: ExternalSystem | None) -> str | None:
-    short = records.clean(value)
+    short = records.stripped(value)
     if short is None:
         return None
     if not isinstance(short, str) or not SHORT_NAME.fullmatch(short):
@@ -369,11 +369,11 @@ def host_of(site: str, name: str) -> str:
     return PLACEHOLDER.sub(lambda _: name, site).partition(":")[0]
 
 
-def _checked_template(value: Any) -> str | None:
+def _checked_template(value: Any, system: ExternalSystem | None) -> str | None:
     """Return the address of a system's links, held to the rules of a link (D-189), with
     the placeholders there are and no other. Its site is written out, or is that of the
     device whose record it is: nothing else that a record holds sends anybody to a site."""
-    template = records.checked_url("link_template", value, "the link")
+    template = records.checked_url("link_template", value, "the link", system)
     if template is None:
         return None
     if any(mark in template for mark in records.LINK_MARKS):
@@ -543,9 +543,11 @@ def find_registration(
 def _checked_registration(
     db: Session, fields: dict[str, Any], registration: Registration | None
 ) -> dict[str, Any]:
+    """Return the values to store for fields. `registration` is the one whose ID is taken
+    as it is: the one that is changed, or the one that is handed on (P-390)."""
     values: dict[str, Any] = {}
     if "external_id" in fields:
-        values["external_id"] = records.clean(fields["external_id"])
+        values["external_id"] = records.clean(fields["external_id"], "external_id", registration)
     if "status" in fields:
         status = records.required("status", fields["status"])
         values["status"] = records.checked_choice(status, STATUSES, "status")
@@ -637,13 +639,19 @@ def _refuse_taken(db: Session, system_hid: str, external_id: str | None, besides
 
 
 def create_registration(
-    db: Session, context: AuditContext, fields: dict[str, Any], *, by_hand: bool = False
+    db: Session,
+    context: AuditContext,
+    fields: dict[str, Any],
+    *,
+    by_hand: bool = False,
+    handed_on: Registration | None = None,
 ) -> Registration:
     """Register one item or one device group with an external system.
 
     `by_hand` says that a person asks for it on the record itself, which is refused where
     the system shows no box, and under an ID that another is registered under (P-349). A
     row of a file, what a tool reports and what a replacement hands on are not held to that.
+    `handed_on` is the registration whose ID this one takes over.
     """
     # Checked against the registrations there are: one to a system and a record.
     dialect.hold_other_writers(db)
@@ -671,7 +679,7 @@ def create_registration(
     # A retired item or group keeps its registrations (P-311).
     if records.refuses_retired(holder, what, kept=True):
         raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
-    values = _checked_registration(db, {"status": REGISTERED, **fields}, None)
+    values = _checked_registration(db, {"status": REGISTERED, **fields}, handed_on)
     # A file brings back one that ended before the system was lowered, as an export of an
     # inventory holds it: it registers nothing.
     if context.via != "import" or values["status"] != REMOVED:
@@ -704,13 +712,15 @@ def update_registration(
     fields: dict[str, Any],
     *,
     by_hand: bool = False,
+    handed_on: Registration | None = None,
 ) -> Registration:
     """Change a registration: its key in the other system, its status, when it was
     confirmed. One that ends is given the status `removed`.
 
     One that begins again is the same record, not confirmed yet, with its ID unless
-    another has taken that (P-349). `by_hand` is as `create_registration` has it. The box
-    holds the one that begins again: one that stands is changed, and ended, anywhere.
+    another has taken that (P-349). `by_hand` and `handed_on` are as `create_registration`
+    has them. The box holds the one that begins again: one that stands is changed, and
+    ended, anywhere.
     """
     # Whether another has its ID by now is asked of the registrations there are.
     dialect.hold_other_writers(db)
@@ -742,7 +752,7 @@ def update_registration(
             db, registration.system_hid, registration.external_id, registration.hid
         ):
             fields["external_id"] = None
-    values = _checked_registration(db, fields, registration)
+    values = _checked_registration(db, fields, handed_on or registration)
     given = values.get("external_id")
     if (
         by_hand

@@ -81,8 +81,8 @@ OWN, CATALOG = "own", "catalog"
 # --- the parts of a reference ---------------------------------------------------------
 
 
-def _title(value: Any) -> str:
-    title = records.clean(value)
+def _title(value: Any, reference: ReferenceFile | None = None) -> str:
+    title = records.clean(value, "title", reference)
     if (
         not isinstance(title, str)
         or len(title) > MAX_TITLE
@@ -95,8 +95,8 @@ def _title(value: Any) -> str:
     return title
 
 
-def _notes(value: Any) -> str | None:
-    notes = records.clean(value)
+def _notes(value: Any, reference: ReferenceFile | None = None) -> str | None:
+    notes = records.clean(value, "notes", reference)
     if notes is not None and (not isinstance(notes, str) or len(notes) > MAX_NOTES):
         raise Invalid(
             "the notes are not acceptable", {"notes": f"at most {MAX_NOTES:,} characters"}
@@ -104,8 +104,8 @@ def _notes(value: Any) -> str | None:
     return notes
 
 
-def _url(value: Any) -> str:
-    url = records.checked_url("url", value)
+def _url(value: Any, reference: ReferenceFile | None = None) -> str:
+    url = records.checked_url("url", value, record=reference)
     if url is None:
         raise Invalid("a link needs an address", {"url": "an address that begins with https://"})
     return url
@@ -119,7 +119,7 @@ def taken_types(db: Session) -> list[str]:
 def checked_file_name(db: Session, value: Any) -> tuple[str, str]:
     """Return a file's name, without any directory it was sent with, and its extension,
     or refuse a name whose extension is not taken (P-159)."""
-    name = records.clean(value)
+    name = records.clean(value, "file_name")
     if isinstance(name, str):
         name = name.replace("\\", "/").rsplit("/", 1)[-1].strip()
     if (
@@ -547,7 +547,7 @@ def update(
     records.refuse_stale(reference, row_version)
     values: dict[str, Any] = {}
     if "title" in fields:
-        values["title"] = _title(fields["title"])
+        values["title"] = _title(fields["title"], reference)
     if "kind" in fields:
         kind = fields["kind"] if isinstance(fields["kind"], str) else ""
         # A kind made inactive since stays on a reference that has it, as it does on a
@@ -555,13 +555,13 @@ def update(
         same = records.key(kind) == records.key(reference.kind)
         values["kind"] = reference.kind if same else choices.checked(db, KIND_LIST, kind, "kind")
     if "notes" in fields:
-        values["notes"] = _notes(fields["notes"])
+        values["notes"] = _notes(fields["notes"], reference)
     if "url" in fields:
         if reference.url is None:
             raise Invalid(
                 "a file has no address", {"url": "a file is changed by a new edition of it"}
             )
-        values["url"] = _url(fields["url"])
+        values["url"] = _url(fields["url"], reference)
     changes = records.differences(reference, values)
     if changes:
         records.touch(reference, context, row_version)

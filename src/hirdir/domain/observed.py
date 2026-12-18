@@ -92,7 +92,9 @@ def hardware(
     if not given and HARDWARE_AT not in fields:
         return {}
     held = {name: getattr(item, name) if item is not None else None for name in HARDWARE}
-    seen = {name: records.clean(fields.get(name)) for name in HARDWARE} if given else held
+    seen = (
+        {name: records.clean(fields.get(name), name, item) for name in HARDWARE} if given else held
+    )
     stays = item is not None and seen == held and not looked_again
     at = _moment(
         fields,
@@ -112,8 +114,10 @@ def hardware(
     }
 
 
-def _checked_members(value: Any) -> list[dict[str, Any]]:
-    """Return the members seen of a stack by their numbers, or refuse the list."""
+def _checked_members(value: Any, before: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Return the members seen of a stack by their numbers, or refuse the list. A text
+    that was seen `before` is taken as it is (P-390)."""
+    held = {text for one in before for text in one.values()}
 
     def refuse(said: str) -> Invalid:
         return Invalid("the members that were seen are not acceptable", {MEMBERS: said})
@@ -134,8 +138,10 @@ def _checked_members(value: Any) -> list[dict[str, Any]]:
             raise refuse(f"entry {number}: position is a whole number from 0 to {MAX_POSITION}")
         if position in found:
             raise refuse(f"member {position} is given twice")
-        texts = {name: records.clean(one.get(name)) for name in SEEN}
+        texts = {name: records.stripped(one.get(name)) for name in SEEN}
         for name, text in texts.items():
+            if isinstance(text, str) and records.unseen(text) and text not in held:
+                raise refuse(f"member {position}: {name} {records.UNSEEN}")
             if text is not None and (not isinstance(text, str) or len(text) > SEEN[name]):
                 raise refuse(f"member {position}: {name} is text of at most {SEEN[name]}")
         if texts["role"] is not None:
@@ -165,7 +171,7 @@ def members(
     if not given and MEMBERS_AT not in fields:
         return ({MEMBERS_AT: None}, []) if held is not None and kind != STACK else ({}, None)
     before = seen_members(db, [group])[group.hid] if group is not None else []
-    seen = _checked_members(fields[MEMBERS]) if given else before
+    seen = _checked_members(fields[MEMBERS], before) if given else before
     at = _moment(
         fields,
         MEMBERS_AT,
@@ -202,7 +208,8 @@ def seen_members(db: Session, found: Sequence[DeviceGroup]) -> dict[str, list[di
 
 def says_again(db: Session, group: DeviceGroup, value: Any) -> bool:
     """Say whether the members a change gives are those that were seen already."""
-    return _checked_members(value) == seen_members(db, [group])[group.hid]
+    before = seen_members(db, [group])[group.hid]
+    return _checked_members(value, before) == before
 
 
 def keep_members(

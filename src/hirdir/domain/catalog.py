@@ -83,7 +83,7 @@ def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) 
     values: dict[str, Any] = {}
     names: list[str] = []
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", vendor)
         if name is None:
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         values["name"] = name
@@ -96,7 +96,7 @@ def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) 
         given = fields.get("aliases", vendor.aliases if vendor else [])
         aliases: dict[str, str] = {}
         for alias in given or []:
-            alias = records.clean(alias)
+            alias = records.clean(alias, "aliases", vendor)
             if alias is not None and ";" in alias:
                 raise Invalid(
                     "an alias is not acceptable",
@@ -118,7 +118,7 @@ def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) 
     if "enterprise_number" in fields:
         values["enterprise_number"] = _enterprise_number(db, fields["enterprise_number"], vendor)
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", vendor)
     if "review_status" in fields:
         values["review_status"] = _review_status(fields["review_status"])
     return values
@@ -289,11 +289,11 @@ def _label(db: Session, entry: CatalogEntry) -> str:
     return model_label(get_vendor(db, entry.vendor_hid), entry)
 
 
-def _checked_aliases(given: Any, own_key: str) -> list[str]:
+def _checked_aliases(given: Any, own_key: str, entry: CatalogEntry | None) -> list[str]:
     """Return the aliases of a PID, each once, and without the PID itself."""
     aliases: dict[str, str] = {}
     for alias in given or []:
-        alias = records.clean(alias)
+        alias = records.clean(alias, "pid_aliases", entry)
         if alias is None or records.key(alias) == own_key:
             continue
         if ";" in alias:
@@ -344,7 +344,7 @@ def _checked_identifiers(given: Any) -> list[str]:
     a dot in front is the same without it."""
     found: dict[str, None] = {}
     for text in given or []:
-        identifier = (records.clean(text) or "").removeprefix(".")
+        identifier = (records.stripped(text) or "").removeprefix(".")
         if not identifier:
             continue
         if (
@@ -418,7 +418,7 @@ def _recognized(
             raise refused
     if moved or "pid" in values or "pid_aliases" in fields:
         given = fields.get("pid_aliases", getattr(entry, "pid_aliases", None))
-        aliases = _checked_aliases(given, final("pid_key"))
+        aliases = _checked_aliases(given, final("pid_key"), entry)
         refused = spelling_taken(db, "pid_aliases", aliases, vendor_hid, entry)
         if refused is not None:
             raise refused
@@ -476,7 +476,7 @@ def _checked_entry(
         except NotFound as error:
             raise Invalid(str(error), {"vendor_hid": "there is no such vendor"}) from None
     if "pid" in fields:
-        pid = records.clean(fields["pid"])
+        pid = records.clean(fields["pid"], "pid", entry)
         if pid is None:
             raise Invalid("a catalog entry needs a PID", {"pid": "must not be blank"})
         values["pid"] = pid
@@ -484,7 +484,7 @@ def _checked_entry(
     _recognized(db, fields, values, entry)
     for name in TEXTS:
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, entry)
     if "kind" in fields:
         kind = records.key(str(fields["kind"] or ""))
         if kind not in KINDS:
@@ -504,7 +504,7 @@ def _checked_entry(
         values["kind"] = kind
     for name, list_name in (("type", "catalog_type"), ("function", "catalog_function")):
         if name in fields:
-            given = records.clean(fields[name])
+            given = records.clean(fields[name], name)
             unchanged = entry is not None and given == getattr(entry, name)
             if given is not None and not unchanged:
                 # Looked up once while a file of models is worked, which changes no choice.
@@ -536,7 +536,7 @@ def _checked_entry(
         values["review_status"] = _review_status(fields["review_status"])
     if records.LINKS in fields:
         # The links of the model: every item of it answers them.
-        values[records.LINKS] = records.checked_links(fields[records.LINKS])
+        values[records.LINKS] = records.checked_links(fields[records.LINKS], record=entry)
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
     return values

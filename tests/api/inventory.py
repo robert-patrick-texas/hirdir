@@ -1,13 +1,15 @@
 """Helpers for the tests of the inventory: short ways to make its records."""
 
 import time
-from typing import Any
+from typing import Any, cast
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from hirdir.db.models import Contact
+from hirdir.db.models import Base, Contact
+from hirdir.domain import records
 
 API = "/api/v1"
 # An apply is worked by the server's worker in the background (D-185). A test waits for
@@ -266,6 +268,23 @@ def left_retired(db: Session, contact_hid: str) -> None:
     a contact is not retired so (P-297); what was left so before is still read."""
     db.execute(update(Contact).where(Contact.hid == contact_hid).values(record_status="retired"))
     db.commit()
+
+
+def stored_before(client: TestClient, hid: str, **values: Any) -> None:
+    """Give a record values in the database itself, with the key each is compared by: texts
+    that a release before 0.9.27 took, with a character that cannot be seen (P-390)."""
+    models = [
+        mapper.class_
+        for mapper in Base.registry.mappers
+        if [column.name for column in mapper.primary_key] == ["hid"]
+    ]
+    with cast(FastAPI, client.app).state.sessions() as db:
+        record = next(one for model in models if (one := db.get(model, hid)) is not None)
+        for name, value in values.items():
+            setattr(record, name, value)
+            if hasattr(record, f"{name}_key"):
+                setattr(record, f"{name}_key", records.key(value))
+        db.commit()
 
 
 def errors(problem: dict[str, Any]) -> dict[str, str]:

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from hirdir.io import imports
 from tests.api import test_cli
-from tests.api.inventory import API, Maker, errors, wait_for_job
+from tests.api.inventory import API, Maker, errors, stored_before, wait_for_job
 from tests.api.test_files import Files, changes, counts
 
 SYSTEM = "Example vCenter"
@@ -654,7 +654,9 @@ def _listing(said: str) -> list[str]:
 def test_the_command_printed_after_an_apply_lists_every_item_that_it_marked(
     run: Any, make: Maker, tmp_path: Path, name: str
 ) -> None:
-    system, other = _system(make, name), _system(make, "Another")
+    system, other = _system(make), _system(make, "Another")
+    # As before 0.9.27, which took a tab in a name (P-390).
+    stored_before(make.client, system["hid"], name=name)
     there, before = _vm(make, "there"), _vm(make, "marked before")
     chassis = _vm(make, "chassis")
     marked = [

@@ -97,7 +97,7 @@ def _checked(
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "reference" in fields:
-        reference = records.clean(fields["reference"])
+        reference = records.clean(fields["reference"], "reference", request)
         if reference is None or SEPARATOR in reference or ";" in reference:
             raise Invalid(
                 "the reference is not acceptable",
@@ -120,7 +120,7 @@ def _checked(
         status = records.required("status", fields["status"])
         values["status"] = records.checked_choice(status, STATUSES, "status")
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", request)
     return values
 
 
@@ -313,7 +313,7 @@ def _checked_line(
         )
     for name in ("part_number", "description"):
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, line)
     if len(values.get("part_number") or "") > PART_NUMBER:
         raise Invalid(
             "the part number is not acceptable",
@@ -346,7 +346,7 @@ def _checked_line(
     if "expected_on" in fields:
         values["expected_on"] = records.checked_day("expected_on", fields["expected_on"])
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", line)
     if fields.get("line") is not None:
         number = _whole("line", fields["line"], 1, MAX_QUANTITY)
         if line is None or number != line.line:

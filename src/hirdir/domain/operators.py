@@ -99,7 +99,7 @@ def scope(contact: Contact | None, users: Mapping[str, User]) -> Scope | None:
 def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "label" in fields:
-        label = records.clean(fields["label"])
+        label = records.clean(fields["label"], "label", operator)
         if label is None or ";" in label or len(label) > MAX_LABEL:
             raise Invalid(
                 "the label is not acceptable",
@@ -115,9 +115,9 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
         values["label"] = label
         values["label_key"] = records.key(label)
     if "description" in fields:
-        values["description"] = records.clean(fields["description"])
+        values["description"] = records.clean(fields["description"], "description", operator)
     if "colour" in fields:
-        colour = records.clean(fields["colour"])
+        colour = records.stripped(fields["colour"])
         if colour is not None:
             colour = colour.lower()
             if not tags.COLOUR.fullmatch(colour):

@@ -503,7 +503,7 @@ def _money(name: str, value: Any) -> Decimal:
 def _choice(db: Session, list_name: str, value: Any, field: str, held: str | None) -> str | None:
     """Return a value of an editable list, as the list spells it. One a record holds
     already is kept as it is, so that a value made inactive since stays where it is."""
-    given = records.clean(value)
+    given = records.clean(value, field)
     if given is None:
         return None
     if not isinstance(given, str):
@@ -618,17 +618,17 @@ def _checked(
     With `retiring`, the circuit is to be retired, as the retire route asks."""
     values: dict[str, Any] = {"record_status": records.RETIRED} if retiring else {}
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", circuit)
         if name is None:
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         values["name"], values["name_key"] = name, records.key(name)
     if "enterprise_circuit_id" in fields:
-        given = records.clean(fields["enterprise_circuit_id"])
+        given = records.clean(fields["enterprise_circuit_id"], "enterprise_circuit_id", circuit)
         values["enterprise_circuit_id"] = given
         values["enterprise_circuit_id_key"] = records.key(given) if given else None
     for name in TEXTS:
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, circuit)
     if "circuit_type" in fields:
         held = circuit.circuit_type if circuit is not None else None
         values["circuit_type"] = _choice(
@@ -654,7 +654,7 @@ def _checked(
             db, Vendor, "carrier_hid", fields["carrier_hid"], circuit, "vendor"
         )
     if "carrier_circuit_id" in fields:
-        given = records.clean(fields["carrier_circuit_id"])
+        given = records.clean(fields["carrier_circuit_id"], "carrier_circuit_id", circuit)
         values["carrier_circuit_id"] = given
         values["carrier_circuit_id_key"] = records.key(given) if given else None
     for name in DATES:
@@ -971,7 +971,7 @@ def find_carrier(
 
 def _segment_side(value: Any) -> str | None:
     """Return the side a segment is at, blank being neither."""
-    side = records.clean(value)
+    side = records.clean(value, "side")
     return None if side is None else records.checked_choice(side, SIDES, "side")
 
 
@@ -1024,7 +1024,7 @@ def add_carrier(
     role = _choice(db, ROLE_LIST, fields.get("role"), "role", None)
     if role is None:
         raise Invalid("a segment has a role", {"role": f"a value of the {ROLE_LIST} list"})
-    given = records.clean(fields.get("carrier_circuit_id"))
+    given = records.clean(fields.get("carrier_circuit_id"), "carrier_circuit_id")
     values = {
         "vendor_hid": vendor_hid,
         "role": role,
@@ -1043,7 +1043,7 @@ def add_carrier(
         circuit_hid=circuit.hid,
         **values,
         priority=priority,
-        notes=records.clean(fields.get("notes")),
+        notes=records.clean(fields.get("notes"), "notes"),
     )
     records.created(db, context, CARRIER_TYPE, link, CARRIER_FIELDS)
     return link
@@ -1090,13 +1090,13 @@ def update_carrier(
     if "side" in fields:
         values["side"] = _segment_side(fields["side"])
     if "carrier_circuit_id" in fields:
-        given = records.clean(fields["carrier_circuit_id"])
+        given = records.clean(fields["carrier_circuit_id"], "carrier_circuit_id", link)
         values["carrier_circuit_id"] = given
         values["carrier_circuit_id_key"] = records.key(given) if given else None
     if "priority" in fields:
         values["priority"] = _priority(fields["priority"])
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", link)
     told_by = ("vendor_hid", "role", "side", "carrier_circuit_id_key")
     final = {name: values.get(name, getattr(link, name)) for name in told_by}
     if any(final[name] != getattr(link, name) for name in told_by):
@@ -1148,7 +1148,8 @@ def _checked_cost(
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "description" in fields:
-        description = records.clean(fields["description"])
+        # A cost line's is its name, on one line.
+        description = records.clean(fields["description"], "description", line, lines=False)
         if description is None:
             raise Invalid("a cost line has a description", {"description": "must not be blank"})
         twin = find_cost(db, circuit.hid, description)
@@ -1180,7 +1181,7 @@ def _checked_cost(
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", line)
     starts = values.get("starts_on", line.starts_on if line is not None else None)
     ends = values.get("ends_on", line.ends_on if line is not None else None)
     records.checked_span(starts, ends)
@@ -1257,10 +1258,10 @@ def _holder(given: dict[str, Any]) -> tuple[str, Any, str]:
     return named[0], model, what
 
 
-def _interface(value: Any) -> dict[str, str | None]:
+def _interface(value: Any, link: CircuitDevice | None) -> dict[str, str | None]:
     """Return the name of an interface as it is typed, and the form it is compared in
     (P-331)."""
-    name = records.clean(value)
+    name = records.clean(value, "interface", link)
     return {"interface": name, "interface_key": interfaces.key(name) if name else None}
 
 
@@ -1303,8 +1304,8 @@ def add_devices(
             circuit_hid=circuit.hid,
             **{field: hid},
             side=records.checked_choice(given.get("side"), SIDES, "side"),
-            **_interface(given.get("interface")),
-            notes=records.clean(given.get("notes")),
+            **_interface(given.get("interface"), None),
+            notes=records.clean(given.get("notes"), "notes"),
         )
         records.created(db, context, DEVICE_TYPE, link, DEVICE_FIELDS)
         made.append(link)
@@ -1327,9 +1328,9 @@ def update_device(
     if "side" in fields:
         values["side"] = records.checked_choice(fields["side"], SIDES, "side")
     if "interface" in fields:
-        values.update(_interface(fields["interface"]))
+        values.update(_interface(fields["interface"], link))
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", link)
     records.apply(db, context, DEVICE_TYPE, link, row_version, values)
     return link
 

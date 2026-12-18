@@ -482,8 +482,14 @@ def _checked_parent(db: Session, value: Any, group: DeviceGroup | None) -> str |
 
 
 def _checked(
-    db: Session, fields: dict[str, Any], group: DeviceGroup | None, looked_again: bool = True
+    db: Session,
+    fields: dict[str, Any],
+    group: DeviceGroup | None,
+    looked_again: bool = True,
+    made_of: Item | None = None,
 ) -> dict[str, Any]:
+    """Return the values to store for fields. The texts that the item a stack is made of
+    has already are taken as they are, as the group's own are (P-390)."""
     values: dict[str, Any] = {}
     if "type" in fields:
         kind = records.key(str(fields["type"] or ""))
@@ -496,7 +502,7 @@ def _checked(
             )
         values["type"] = kind
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", group or made_of)
         if name is None:
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         taken = find_group(db, name)
@@ -510,7 +516,7 @@ def _checked(
         values["name_key"] = records.key(name)
     for name in TEXTS:
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, group or made_of)
     if "parent_group_hid" in fields:
         values["parent_group_hid"] = _checked_parent(db, fields["parent_group_hid"], group)
     if "owner_hid" in fields:
@@ -686,7 +692,7 @@ def create_group(
     members = fields.pop("members", None) or []
     # The master that is seen is one of the members, so it is set once they are in.
     seen = {name: fields.pop(name) for name in OBSERVED_MASTER if name in fields}
-    values = _checked(db, {"type": None, "name": None, **fields}, None)
+    values = _checked(db, {"type": None, "name": None, **fields}, None, made_of=made_of)
     seen_at, seen_members = observed.members(
         db, fields, None, values["type"], settings.time_zone(db)
     )
@@ -774,7 +780,7 @@ def make_stack(
     if item.hostname:
         # Refused before anything is changed: the stack takes the host name.
         refuse_known_by_hostname(item, "item_hid")
-    called = records.clean(name) or item.name or item.hostname
+    called = records.clean(name, "name", item) or item.name or item.hostname
     if called is None:
         raise Invalid(
             "the stack has no name", {"name": "give the stack a name: the item has none of its own"}

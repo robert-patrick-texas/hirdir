@@ -100,7 +100,7 @@ def _checked_network(
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "label" in fields:
-        label = records.clean(fields["label"])
+        label = records.clean(fields["label"], "label", network)
         if label is None:
             raise Invalid("the label is not acceptable", {"label": "must not be blank"})
         taken = db.scalar(select(Network).where(Network.label_key == records.key(label)))
