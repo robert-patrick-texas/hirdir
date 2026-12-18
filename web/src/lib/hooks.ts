@@ -561,9 +561,9 @@ export function useAction(
       }
       // A change that sends several records names the one refused (sendFor).
       const named = refusedFor.get(failure);
-      const of = named ? { at: named.version, whose: named.hid } : { at, whose };
-      if (failure.stale && of.at !== undefined) {
-        refused.current = { error: failure, at: of.at, whose: of.whose, pressed: whose };
+      const stale = named ? { at: named.version, whose: named.hid } : { at, whose };
+      if (failure.stale && stale.at !== undefined) {
+        refused.current = { error: failure, at: stale.at, whose: stale.whose, pressed: whose };
       }
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
