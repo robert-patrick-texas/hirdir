@@ -1171,6 +1171,8 @@ def _items() -> list[dict[str, Any]]:
         tags=["refresh-2030"],
         in_service_on=date(2021, 6, 14),
     )
+    # It answers SNMP badly, so a monitor only pings it (P-389).
+    older[0]["watch"] = "ping"
     older[2].update(
         lifecycle_state="Pending-Removal",
         disposition="Excess",
