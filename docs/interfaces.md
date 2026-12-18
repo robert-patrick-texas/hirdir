@@ -5544,6 +5544,20 @@ window before. A form of details counts a field as changed only where it would s
 another value: text with spaces around it, or a set in another order, is no change
 (P-374 (2)). No in a yes or no field is a value, and a new record sends it (P-373 (7)).
 
+0.9.27: the forms written by hand on the pages of the other records follow the same rule
+(P-384). They are, on a contract's page, its period and whom to ask, the agreement it is
+put into and its renewal; on an agreement's page, its renewal, with what it does with each
+member; the links of a place and of a model; the person to add to an owner; and the
+contact to name for a vendor. Each stays on the page while the record is read again, with
+what was chosen or typed in it. A form that has done its work begins again: a renewal
+closes, and the agreement or the person chosen is cleared. Reload under the links drops
+what was typed, and they take what the record now has. The members of an agreement to
+review and the people of an owner each send the version of their own row: a stale refusal
+of one offers Reload, which reads the record and its rows again. A page that read a circuit
+before somebody else retired it is told that the circuit has changed, in Details, Retire
+and Where it counts, and offers Reload: the page then shows the circuit retired, with
+Bring back.
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
