@@ -1,7 +1,14 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ApiError, ExistingRecord } from "../api/client";
-import { askAgain, canAskAgain, hearChanges, noteReload, staleAfterLost } from "../lib/hooks";
+import {
+  askAgain,
+  canAskAgain,
+  hearChanges,
+  noteReload,
+  offersReload,
+  staleAfterLost,
+} from "../lib/hooks";
 import { keyboardAfterReload } from "../lib/keyboard";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
@@ -140,7 +147,7 @@ export function Problem(props: ProblemProps) {
               ))}
             </ul>
           )}
-          {visible.stale && onReload && (
+          {offersReload(visible) && onReload && (
             <p>
               <button
                 type="button"

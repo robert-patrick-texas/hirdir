@@ -16,6 +16,7 @@ import {
   type Heard,
   hearChanges,
   noteReload,
+  offersReload,
   staleAfterLost,
   useAction,
   useHeld,
@@ -1240,6 +1241,9 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
       "Your change was not sent. Look at the record, then make your change again.",
       false,
     ]);
+    // The record read again may not come: Reload is offered, as under a stale refusal.
+    expect(part.now.error && offersReload(part.now.error)).toBe(true);
+    expect(offersReload(refused(409, "Conflict", "taken"))).toBe(false);
     // The newer record does not take the words away: the change was not sent.
     await part.version(4);
     expect(part.now.error?.title).toBe("The record was being read again");

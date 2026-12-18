@@ -8,7 +8,8 @@
 //   beneath a row that the page makes anew for the record read again takes it in its first
 //   field, and a dialog keeps it. A pointer gets no ring. A press made after Reload, before
 //   the newer record has come, sends nothing and says so, and whoever has put the keyboard
-//   elsewhere meanwhile keeps it there.
+//   elsewhere meanwhile keeps it there. Those words offer Reload, as the item read again may
+//   not come.
 //
 //   The members seen of a stack are sent with the stack's version, as every form of a
 //   record's page: their stale refusal goes once another form's Reload reads the stack.
@@ -155,10 +156,12 @@ test("a press after Reload, before the newer item has come, sends nothing and sa
   await moving.getByLabel("Move to").selectOption("Assigned");
   await press(moving.getByRole("button", { name: "Move", exact: true }));
   const said = moving.locator(".alert-error");
-  await expect(said).toHaveText(
+  await expect(said.locator("p").first()).toHaveText(
     "The record was being read again. Your change was not sent. Look at the record, then make your change again.",
   );
   expect(sent).toBe(0);
+  // Where the item read again does not come, Reload asks for it again.
+  await expect(said.getByRole("button", { name: "Reload", exact: true })).toBeVisible();
 
   // Whoever goes elsewhere before the item comes stays there, and the words stay.
   const find = page.getByRole("searchbox", { name: "Find an item" });

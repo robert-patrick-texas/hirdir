@@ -324,17 +324,30 @@ export function noteReload(error: ApiError): void {
   reloads.add(error);
 }
 
+// The answers of presses that were not sent, which offer Reload as a stale refusal does.
+const unsent = new WeakSet<ApiError>();
+
 /**
  * What a press made after Reload, before the newer record has come, is answered: the version
  * the page holds was refused as stale already, so nothing is sent. The words stay once the
  * newer record has come, as the change was not made.
  */
 function notSent(): ApiError {
-  return new ApiError({
+  const failure = new ApiError({
     status: 409,
     title: "The record was being read again",
     detail: "Your change was not sent. Look at the record, then make your change again.",
   });
+  unsent.add(failure);
+  return failure;
+}
+
+/**
+ * Whether a refusal offers Reload: a stale one, and a press not sent while the record was
+ * being read again, as that reading may not come.
+ */
+export function offersReload(error: ApiError): boolean {
+  return error.stale || unsent.has(error);
 }
 
 /**

@@ -5498,7 +5498,7 @@ press does, and a dialog keeps it. A pointer gets no ring. While the page reads 
 again, a press of the form sends nothing, as the version it holds was refused already. The
 form says so instead: "The record was being read again. Your change was not sent. Look at
 the record, then make your change again." The words stay once the record has come, until
-the next press.
+the next press. They offer Reload too, for a record read again that does not come.
 
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
