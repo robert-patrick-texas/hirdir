@@ -19,7 +19,8 @@
 // in the name of every record it makes, through the API as that Admin. It makes no account.
 // Rule 5: it adds a country of the codes ISO 3166-1 keeps for private use, with a state, as
 // list-forms.spec.ts does, and removes it at the end; and a value that is never offered, as it
-// is not active, to the list of choices `replacement_reason`, which a scenario removes.
+// is not active, to the list of choices `location_kind`, which no other file changes, and a
+// scenario removes it.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
@@ -251,7 +252,7 @@ test("a tag, a network, a state, a country and a value of choices that somebody 
   }
 
   // A value of a list of choices: Remove, and Up pressed by the keyboard.
-  const list = "replacement_reason";
+  const list = "location_kind";
   for (const what of ["remove", "up"] as const) {
     const value = `${what}_${id.replace(/-/g, "_")}`;
     const choice = await make(request, headers, "/choices", {
