@@ -15,7 +15,9 @@ words.
 The table, `tests/pins/stale.json`, says for each route what the stale page is answered,
 `stale`, and what the same body at the record's own version is answered, `own`: the
 status, the title, and what the refusal says of each field or else its detail. It pinned
-the answers of 0.9.27 before the version was checked first, and only `stale` moved.
+the answers of 0.9.27 before the version was checked first, and only `stale` moved; and
+then the `own` of a label that the person is not behind now, which is stale too (the
+owner, 2026-12-18).
 `NO_RULE` names each route that no rule refuses a body of, with its reason: there `own`
 is the change, made.
 """
@@ -417,7 +419,8 @@ CASES: dict[str, Case] = {
         record="/api/v1/contacts/{hid}",
         send=_own_contact,
     ),
-    # Kim's label is retired meanwhile, and is no longer one she is behind.
+    # Kim's label is retired meanwhile, and is no longer one she is behind: at its own
+    # version too, that is stale (P-386).
     "PATCH /api/v1/auth/me/operators/{hid}": Case(
         {"colour": "#1f6feb"},
         make=_kims,

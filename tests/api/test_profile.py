@@ -560,7 +560,7 @@ def test_a_label_read_before_an_admin_gave_the_account_another_contact_is_stale(
     desk = Maker(client, admin)
     (read,) = _me(client, kim)["operators"]
     other = desk.contact("Sam Roe") if given == "another" else None
-    _give_contact(client, admin, made["user"]["hid"], other and other["hid"])
+    _give_contact(client, admin, made["user"]["hid"], other["hid"] if other else None)
     events = len(_events(client, admin, record_type="operator", limit=500))
 
     stale = client.patch(
