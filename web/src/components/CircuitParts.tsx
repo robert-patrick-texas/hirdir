@@ -670,17 +670,16 @@ function ChangeSegment(props: ChangeSegmentProps) {
  * The cost of a circuit: the lines the carrier bills each month, each with its dates,
  * and the monthly cost, the sum of the lines billed today, beside the annual cost,
  * twelve times that. A new rate is a line that ends and one that begins; a line entered
- * by mistake is removed (P-150).
+ * by mistake is removed (P-150). 0.9.27: the form that changes or ends a line gives the
+ * keyboard back to the button that opened it as it closes, as a form beneath a row does
+ * (P-386 (5)).
  */
-export function CircuitCosts({
-  circuit,
-  mayEdit,
-  onChanged,
-  onReload,
-}: ChangeProps & { onReload: () => void }) {
+export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
+  const { circuit, mayEdit, onChanged, read } = props;
   const removing = useAction();
   const [editing, setEditing] = useState<string | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
+  const openers = useOpeners(read, removing.busy);
   const lines = circuit.costs ?? [];
   const primary = circuit.carrier?.name ?? null;
   const sorting = useSorting(lines, {
@@ -694,6 +693,12 @@ export function CircuitCosts({
   });
   const chosen = lines.find((line) => line.hid === editing) ?? null;
   const toEnd = lines.find((line) => line.hid === ending) ?? null;
+
+  function close(opener: string, reading = false) {
+    setEditing(null);
+    setEnding(null);
+    openers.closed(opener, reading);
+  }
 
   async function remove(line: CostLine) {
     const result = await removing.run(() =>
@@ -782,7 +787,9 @@ export function CircuitCosts({
                     <td className="row-actions">
                       <button
                         type="button"
+                        ref={openers.opener(line.hid)}
                         onClick={() => {
+                          openers.forget();
                           setEnding(null);
                           setEditing(line.hid);
                         }}
@@ -792,7 +799,9 @@ export function CircuitCosts({
                       </button>
                       <button
                         type="button"
+                        ref={openers.opener(enderOf(line))}
                         onClick={() => {
+                          openers.forget();
                           setEditing(null);
                           setEnding(line.hid);
                         }}
@@ -829,11 +838,11 @@ export function CircuitCosts({
           circuit={circuit}
           line={toEnd}
           onDone={(text) => {
-            setEnding(null);
+            close(enderOf(toEnd), true);
             onChanged(text);
           }}
-          onCancel={() => setEnding(null)}
-          onReload={onReload}
+          onCancel={() => close(enderOf(toEnd))}
+          onReload={read.reload}
         />
       )}
       {mayEdit && chosen && (
@@ -842,11 +851,11 @@ export function CircuitCosts({
           circuit={circuit}
           line={chosen}
           onDone={(text) => {
-            setEditing(null);
+            close(chosen.hid, true);
             onChanged(text);
           }}
-          onCancel={() => setEditing(null)}
-          onReload={onReload}
+          onCancel={() => close(chosen.hid)}
+          onReload={read.reload}
         />
       )}
       {mayEdit && !chosen && !toEnd && (
@@ -854,6 +863,11 @@ export function CircuitCosts({
       )}
     </section>
   );
+}
+
+/** What the button that ends a line is known by. */
+function enderOf(line: CostLine): string {
+  return `end ${line.hid}`;
 }
 
 interface CostFormProps {

@@ -5676,7 +5676,9 @@ system, on the page of a place, a circuit, a carrier network or a vendor. It hol
 Change of a registration, which said a change meanwhile in words of its own. It holds for
 Change of a device's connection on a circuit's page, and for Change of a membership on a
 group's page. There Reload reads the members again with the rows on show, where the rows
-went until the answer came, and the form with them. On an item's page the end of a
+went until the answer came, and the form with them. Change and End of a cost line give the
+keyboard back to the button that opened them as they close, as a form beneath a row does:
+saved by Enter, or cancelled, they left it to the page. On an item's page the end of a
 coverage stays while the item is saved: the coverage is read again with its rows on show,
 where they went and the form with them. Refused there, the end of a
 coverage gives the keyboard to Reload, and after Reload it stays open with the day chosen,
