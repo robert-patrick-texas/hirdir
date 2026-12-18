@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useEffectEvent, useRef, useState 
 import { Link } from "react-router";
 import type { ApiError, ExistingRecord } from "../api/client";
 import {
+  alreadyRemoved,
   askAgain,
   canAskAgain,
   hearChanges,
@@ -11,7 +12,7 @@ import {
   removedMeanwhile,
   staleAfterLost,
 } from "../lib/hooks";
-import { keyboardAfterReload } from "../lib/keyboard";
+import { headingOver, keyboardAfterReload, keyboardToHeading } from "../lib/keyboard";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
 
@@ -43,6 +44,9 @@ const STALE = `Not saved: ${CHANGED_FIRST}.`;
 
 /** 0.9.27: a row's change, where someone else removed its record meanwhile (P-386). */
 const REMOVED = "Not saved: someone else removed it.";
+
+/** 0.9.27: a row's removal, where someone else removed its record already (P-386). */
+const ALREADY_REMOVED = "Already removed.";
 
 interface ProblemProps {
   error: ApiError | null;
@@ -88,6 +92,14 @@ export function Problem(props: ProblemProps) {
   useEffect(() => {
     if (byKeyboard) keyboardAfterReload(region.current);
   }, [byKeyboard]);
+  // 0.9.27: a row that someone else removed goes once its table is read again. Where it had the
+  // keyboard, the heading of the table takes it, once (P-386).
+  const gone = removedMeanwhile(visible) || alreadyRemoved(visible) ? visible : null;
+  const given = useRef<ApiError | null>(null);
+  useEffect(() => {
+    if (!gone || given.current === gone) return;
+    if (keyboardToHeading(headingOver(region.current))) given.current = gone;
+  });
   const cause = useContext(StaleCause)();
   // A message about a field the form shows is shown beside its input, not here. 0.9.26: nor
   // is one in the very words of the refusal, said above already (P-380).
@@ -125,8 +137,8 @@ export function Problem(props: ProblemProps) {
               <strong>Record changed.</strong>{" "}
               {staleAfterLost(visible) ? UNANSWERED : cause || STALE} Reload, then try again.
             </p>
-          ) : removedMeanwhile(visible) ? (
-            <p>{REMOVED}</p>
+          ) : gone ? (
+            <p>{alreadyRemoved(gone) ? ALREADY_REMOVED : REMOVED}</p>
           ) : (
             <p>
               {heading && <strong>{sentence(heading)} </strong>}

@@ -10,7 +10,7 @@ import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { agreementPath } from "../lib/contracts";
-import { useAction } from "../lib/hooks";
+import { useAction, useRemoved } from "../lib/hooks";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
@@ -63,7 +63,10 @@ interface Row {
 /** The account managers and support contacts in force, own or from the agreement. */
 export function ContractContacts(props: ContractContactsProps) {
   const { of, record, name, agreement = null, mayEdit, onChanged, onReload } = props;
-  const removing = useAction();
+  // 0.9.27: a contact that someone else removed from it meanwhile is said above the table, and
+  // the record is read again, so that the row goes (P-386).
+  const removed = useRemoved(onReload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const lists: Record<Role, InForce> = {
     account_manager: record.effective.account_managers,
     support_contact: record.effective.support_contacts,
@@ -123,6 +126,7 @@ export function ContractContacts(props: ContractContactsProps) {
         ))}
       </ul>
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {rows.length > 0 && (
         <div className="scroll">
           <table data-testid="contacts-in-force">
@@ -222,6 +226,7 @@ export function ContractContacts(props: ContractContactsProps) {
                               save={(priority) => setPriority(naming, priority)}
                               onChanged={onChanged}
                               onReload={onReload}
+                              onRemoved={removed.heard}
                             />
                             <ConfirmButton
                               label="Remove"

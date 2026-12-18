@@ -1452,6 +1452,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           onSaved={() => changed(`The membership of ${itemName(member.item)} was saved.`)}
           // 0.9.27: with the rows on show, so that the form stays through Reload (P-386 (4)).
           onReload={members.reload}
+          onRemoved={removed.heard}
           onClose={() => setEditing(null)}
         />
       );
@@ -1489,6 +1490,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           );
         }}
         onReload={members.reload}
+        onRemoved={removed.heard}
         onClose={() => setEditing(null)}
       />
     );
@@ -2030,6 +2032,8 @@ interface OneMemberProps {
   group: DeviceGroup;
   member: Member;
   onReload: () => void;
+  /** The membership was removed meanwhile, with its item: its table says so. */
+  onRemoved: (error: ApiError) => void;
   onClose: () => void;
 }
 
@@ -2039,6 +2043,7 @@ function ChangeMember({
   member,
   onSaved,
   onReload,
+  onRemoved,
   onClose,
 }: OneMemberProps & { onSaved: () => void }) {
   const ended = member.left_on !== null;
@@ -2064,6 +2069,7 @@ function ChangeMember({
         }
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
         submitLabel="Save membership"
       />
       <p className="actions">
@@ -2084,13 +2090,14 @@ function EndMembership({
   member,
   onEnded,
   onReload,
+  onRemoved,
   onClose,
 }: OneMemberProps & { onEnded: (ended: Member, item: LeavingBody | null) => void }) {
   const [day, setDay] = useState(() => today());
   // What is sent as the item's, or null for nothing.
   const [item, setItem] = useState<LeavingBody | null>(null);
   // 0.9.27: the record of the change is the membership (P-384).
-  const action = useAction(member.row_version, member.hid);
+  const action = useAction(member.row_version, member.hid, onRemoved);
   const stack = group.type === "stack";
   const known = ["left_on", ...(stack ? LEAVING_FIELDS : [])];
   const refused = fieldErrors(action.error, known).shown;

@@ -376,10 +376,10 @@ interface PeopleProps {
  * an alternate, in the same change, and the primary is not removed while others remain.
  */
 function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
-  const action = useAction();
   // 0.9.27: a person that someone else removed meanwhile is said above the table, and the
   // owner is read again, so that the row goes (P-386).
   const removed = useRemoved(onReload);
+  const action = useAction(undefined, undefined, removed.heard);
   const members = membersInOrder(owner.members);
   // The people come whole with the owner. At first they are in that order, the primary first.
   const sorting = useSorting(members, {

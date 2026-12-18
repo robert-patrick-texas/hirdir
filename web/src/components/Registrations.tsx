@@ -106,8 +106,9 @@ export function Registrations(props: RegistrationsProps) {
     return { systems, registrations: registrations.items };
   });
   useRefreshAfterChanges(found.refresh);
-  // 0.9.27: a registration that someone else removed meanwhile is said above the boxes and the
-  // table, and they are read again, so that its row goes (P-386).
+  // 0.9.27: a registration, or an ID in a linked system, that someone else removed meanwhile is
+  // said above the boxes and the tables, and they are read again, so that it goes, and the form
+  // beneath it (P-386).
   const gone = useRemoved(found.reload);
   const systems = found.data?.systems ?? [];
   const rows = found.data?.registrations ?? [];
@@ -300,6 +301,7 @@ export function Registrations(props: RegistrationsProps) {
                             );
                           }}
                           onReload={found.reload}
+                          onGone={gone.heard}
                           onClose={() => {
                             setEditing(null);
                             openers.closed(row.hid);
@@ -365,6 +367,7 @@ export function Registrations(props: RegistrationsProps) {
         onChanged={changed}
         onGone={toHeading}
         onReload={found.reload}
+        onRemoved={gone.heard}
       />
     </section>
   );
@@ -561,6 +564,8 @@ interface ChangeRegistrationProps {
   onSaved: () => void;
   /** The registration was removed outright, as a mistake. */
   onRemoved: () => void;
+  /** 0.9.27: someone else removed it meanwhile: its table says so (P-386). */
+  onGone: (error: ApiError) => void;
   onReload: () => void;
   onClose: () => void;
 }
@@ -570,7 +575,7 @@ interface ChangeRegistrationProps {
  * Its system and its record stay.
  */
 export function ChangeRegistration(props: ChangeRegistrationProps) {
-  const { registration, onSaved, onRemoved, onReload, onClose } = props;
+  const { registration, onSaved, onRemoved, onGone, onReload, onClose } = props;
   // Read again while the form is open, as Confirmed now in its row or its box has changed
   // it: what was typed stays, and what was not takes what is so now. 0.9.27: by the one rule
   // of a value held, which says so where somebody else changed a value typed (P-386).
@@ -582,7 +587,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
     registration.status,
     optionLabel(REGISTRATION_STATUSES, registration.status),
   );
-  const action = useAction(registration.row_version, registration.hid);
+  const action = useAction(registration.row_version, registration.hid, onGone);
   const known = ["external_id", "status"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();

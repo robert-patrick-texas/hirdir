@@ -7,7 +7,7 @@ import { FormRow, useOpeners } from "../components/RowForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
-import { useTitle } from "../lib/hooks";
+import { type Removed, useRemoved, useTitle } from "../lib/hooks";
 import { DISPOSITIONS, type Rule, stateNames } from "../lib/lifecycle";
 import { useRules } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
@@ -37,6 +37,9 @@ export function LifecycleRules() {
   const { user } = useAuth();
   const mayEdit = allows(user.role, "admin");
   const rules = useRules();
+  // 0.9.27: a rule that is gone meanwhile, as after a restore of another backup, is said above the
+  // table, and the rules are read again (P-386).
+  const removed = useRemoved(rules.reload);
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
   const rows = rules.data ?? [];
@@ -70,6 +73,7 @@ export function LifecycleRules() {
         not list, with a reason.
       </p>
       <Problem error={rules.error} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {rules.loading && !rules.data && <UnderWay words="Loading…" />}
       {rules.data && (
@@ -149,6 +153,7 @@ export function LifecycleRules() {
                           rules.reload();
                         }}
                         onReload={rules.reload}
+                        onRemoved={removed.heard}
                       />
                     </FormRow>
                   )}
@@ -168,13 +173,14 @@ interface RuleFormProps {
   onClose: () => void;
   onSaved: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
 }
 
 /**
  * The rule of a state, beneath its row. 0.9.27: it stays, with what was typed, while the
  * rules are read again, and takes the rule read again; Reload drops what was typed (P-386).
  */
-function RuleForm({ rule, states, onClose, onSaved, onReload }: RuleFormProps) {
+function RuleForm({ rule, states, onClose, onSaved, onReload, onRemoved }: RuleFormProps) {
   const specs = useMemo<FieldSpec[]>(() => {
     const dispositions = DISPOSITIONS.map((name) => ({ value: name, label: name }));
     // Excess is always offline. That is decided, and not for a rule to change.
@@ -242,6 +248,7 @@ function RuleForm({ rule, states, onClose, onSaved, onReload }: RuleFormProps) {
         }
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
         submitLabel="Save rule"
       />
       <p className="actions">

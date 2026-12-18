@@ -5721,14 +5721,30 @@ row's own change is under way, the row says so until the change is answered, and
 what became of it. The boxes of the external systems may be pressed several at once, as
 before.
 
-0.9.27: a button of a row pressed on a record that someone else removed meanwhile says so
-above its table, in orange: "Not saved: someone else removed it." (P-386). The page reads
+0.9.27: a row whose record someone else removed meanwhile is said above its table, in
+orange, when it is changed: "Not saved: someone else removed it." (P-386). The page reads
 the rows again, so that the row goes. No Reload is offered, as the rows are read already.
 The words go when the next change is sent from the page. This holds for each button of a
 row named above, the buttons that one action serves for the rows of a table and those a row
-has of its own, for Save of a value's label on the list of choices, and for Remove of a
-value of choices or of an address. Before, the row stayed, with the server's words "Not
-found. There is no choice …" and nothing to do.
+has of its own. It holds for Save of a value's label on the list of choices. It holds too for
+the priority of a contact, and for every form beneath a row of a list: the form goes with the
+row. They are the forms of an address, a network, a tag, a lifecycle rule, a country, a
+state, a line of a purchase request, a reference file, a week of the capacity balance, a
+registration, an ID in another system, a membership, and the end of a coverage. On a circuit's
+page they are those of a cost line, its end, a segment and a device's connection. Before, the
+row stayed, with the server's words "Not found. There is no tag …" and nothing to do. The form
+on a record's own page, as Details, keeps those words: there the page itself is of what was
+removed.
+
+0.9.27: Remove of a row that someone else removed already says "Already removed." above the
+table, in green, as what was asked for is done (P-386). The row goes too. This holds for
+Remove in each list above, for Disconnect of a device, for a person of an owner, and for Take
+off and Erase of a reference file.
+
+0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
+heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put
+the keyboard elsewhere meanwhile keeps it there, and a pointer gets no ring. An ID in another
+system goes from its row, and the row of the system stays.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

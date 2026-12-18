@@ -17,7 +17,7 @@ import {
   primaryText,
   typedFamily,
 } from "../lib/addresses";
-import { useAction, useLoad, useRemoved } from "../lib/hooks";
+import { type Removed, useAction, useLoad, useRemoved } from "../lib/hooks";
 import { EVERY, useNetworkOptions } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -100,7 +100,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   const networks = useNetworkOptions();
   const rows = addresses.data?.items ?? [];
   // 0.9.27: an address that someone else removed meanwhile is said above the table, and the
-  // addresses are read again, so that its row goes (P-386).
+  // addresses are read again, so that its row goes, and its form (P-386).
   const removed = useRemoved(addresses.reload);
   // 0.9.27: one action for the rows, which takes the version of the address pressed: its
   // stale refusal stands in its row (P-386 (2)).
@@ -267,6 +267,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
             changed(`The address ${open.address} was saved.`);
           }}
           onReload={addresses.reload}
+          onRemoved={removed.heard}
           onClose={() => setEditing("")}
         />
       )}
@@ -313,6 +314,7 @@ interface EditAddressProps {
   networks: readonly Named[];
   onSaved: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
   onClose: () => void;
 }
 
@@ -320,7 +322,8 @@ interface EditAddressProps {
  * Change an address. 0.9.27: it stays, with what was typed, while the addresses are read
  * again, and takes the address read again. Reload drops what was typed (P-386).
  */
-function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddressProps) {
+function EditAddress(props: EditAddressProps) {
+  const { address, networks, onSaved, onReload, onRemoved, onClose } = props;
   const specs = useMemo<FieldSpec[]>(
     () => [
       {
@@ -360,6 +363,7 @@ function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddr
         }
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
         submitLabel="Save address"
       />
       <p className="actions">

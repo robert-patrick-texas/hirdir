@@ -34,7 +34,7 @@ import {
   unlistedSetLabel,
 } from "../lib/countries";
 import { plural } from "../lib/format";
-import { useAction, useLoad, useReloadOn } from "../lib/hooks";
+import { type Removed, useAction, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
 import { useCountries, useStates } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -107,7 +107,10 @@ export function CountriesList({ mayEdit }: ListProps) {
   const [done, setDone] = useState("");
   // Counts the changes made here, so that the addresses not in the lists are read again.
   const [turn, setTurn] = useState(0);
-  const action = useAction();
+  // 0.9.27: a country that someone else removed meanwhile is said above the table, and the lists
+  // are read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(readAgain);
+  const action = useAction(undefined, undefined, removed.heard);
   const rows = countries.data ?? [];
   // Null until the states are read: a country is then not said to have none.
   const counts = states.data ? stateCounts(states.data) : null;
@@ -124,11 +127,15 @@ export function CountriesList({ mayEdit }: ListProps) {
     openers.closed(hid, reading);
   }
 
-  function changed(text: string) {
-    setDone(text);
+  function readAgain() {
     setTurn((count) => count + 1);
     countries.reload();
     states.reload();
+  }
+
+  function changed(text: string) {
+    setDone(text);
+    readAgain();
   }
 
   async function remove(country: Country) {
@@ -181,6 +188,7 @@ export function CountriesList({ mayEdit }: ListProps) {
       <Problem error={countries.error} />
       <Problem error={states.error} />
       <Problem error={action.error} labels={ROW_LABELS} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {countries.loading && !countries.data && <UnderWay words="Loading…" />}
       {countries.data && sorting.state !== null && (
@@ -313,6 +321,7 @@ export function CountriesList({ mayEdit }: ListProps) {
                           }}
                           onClose={() => close(country.hid)}
                           onReload={countries.reload}
+                          onRemoved={removed.heard}
                         />
                       </FormRow>
                     )}
@@ -353,7 +362,9 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
   const [turn, setTurn] = useState(0);
-  const action = useAction();
+  // 0.9.27: as a country of the list of countries (P-386).
+  const removed = useRemoved(readAgain);
+  const action = useAction(undefined, undefined, removed.heard);
   const known = countries.data ?? [];
   // A country the list does not hold, as one removed meanwhile, is the United States.
   const code = known.some((one) => one.code === country) ? country : US;
@@ -371,10 +382,14 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
     openers.closed(hid, reading);
   }
 
-  function changed(text: string) {
-    setDone(text);
+  function readAgain() {
     setTurn((count) => count + 1);
     states.reload();
+  }
+
+  function changed(text: string) {
+    setDone(text);
+    readAgain();
   }
 
   async function remove(state: State) {
@@ -444,6 +459,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
       <Problem error={countries.error} />
       <Problem error={states.error} />
       <Problem error={action.error} labels={ROW_LABELS} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {states.loading && !states.data && <UnderWay words="Loading…" />}
       {states.data && (
@@ -524,6 +540,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
                         }}
                         onClose={() => close(state.hid)}
                         onReload={states.reload}
+                        onRemoved={removed.heard}
                       />
                     </FormRow>
                   )}
@@ -558,6 +575,7 @@ interface RowEditProps<R extends { hid: string; row_version: number }> {
   onSaved: () => void;
   onClose: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
 }
 
 /**
@@ -566,7 +584,7 @@ interface RowEditProps<R extends { hid: string; row_version: number }> {
  * again; Reload drops what was typed (P-386).
  */
 function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditProps<R>) {
-  const { title, testId, specs, record, save, onSaved, onClose, onReload } = props;
+  const { title, testId, specs, record, save, onSaved, onClose, onReload, onRemoved } = props;
   const heading = `edit-${testId}`;
   return (
     <section className="panel" aria-labelledby={heading} data-testid={testId}>
@@ -578,6 +596,7 @@ function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditP
         save={save}
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
       />
       <p className="actions">
         <button type="button" onClick={onClose}>

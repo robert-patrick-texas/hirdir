@@ -15,7 +15,7 @@ import { UnderWay } from "../components/UnderWay";
 import { effectiveLabel, effectiveText } from "../lib/effective";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { type Removed, useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import { EVERY } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -672,6 +672,9 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
   // 0.9.27: read again with the lines on show, so that the form of a line stays with what
   // was typed in it while the request is read again (P-386).
   useReloadOn(turn, lines.reload);
+  // 0.9.27: a line that is gone meanwhile, as after a restore of another backup, is said above the
+  // table, and the lines are read again (P-386).
+  const removed = useRemoved(lines.reload);
   const rows = lines.data?.items ?? [];
   const holdsAll = lines.data !== undefined && lines.data.total <= rows.length;
   const line = rows.find((row) => row.hid === open?.hid) ?? null;
@@ -686,6 +689,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
     <section aria-labelledby="lines">
       <h2 id="lines">Lines</h2>
       <Problem error={lines.error} />
+      <Problem error={removed.error} />
       {lines.loading && !lines.data && <UnderWay words="Loading…" />}
       {lines.data && rows.length === 0 && (
         <p className="muted">{request.reference} has no line yet.</p>
@@ -855,6 +859,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
           line={line}
           onReceived={(text) => changed(text, { hid: line.hid, what: "arrived" })}
           onReload={lines.reload}
+          onRemoved={removed.heard}
           onClose={() => setOpen(null)}
         />
       )}
@@ -864,6 +869,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
           line={line}
           onSaved={(text) => changed(text)}
           onReload={lines.reload}
+          onRemoved={removed.heard}
           onClose={() => setOpen(null)}
         />
       )}
@@ -1050,6 +1056,7 @@ function AddLine({ request, onCancel, onAdded, onAddedAnother }: AddLineProps) {
 interface LineFormProps {
   line: PurchaseLine;
   onReload: () => void;
+  onRemoved: Removed["heard"];
   onClose: () => void;
 }
 
@@ -1061,6 +1068,7 @@ function ChangeLine({
   line,
   onSaved,
   onReload,
+  onRemoved,
   onClose,
 }: LineFormProps & { onSaved: (text: string) => void }) {
   // What the change did, said once it is taken: the form knows only that it was.
@@ -1093,6 +1101,7 @@ function ChangeLine({
         }}
         onSaved={() => onSaved(said.current)}
         onReload={onReload}
+        onRemoved={onRemoved}
       />
       <p className="actions">
         <button type="button" onClick={onClose}>
@@ -1115,6 +1124,7 @@ function Receive({
   line,
   onReceived,
   onReload,
+  onRemoved,
   onClose,
 }: LineFormProps & { onReceived: (text: string) => void }) {
   const [by, setBy] = useState<ArrivedBy>("serial_number");
@@ -1133,7 +1143,7 @@ function Receive({
   const theOne = only.data ?? null;
   const chosen = location === "" && !touched && theOne ? theOne.value : location;
   const [found, setFound] = useState({ error: "", countError: "" });
-  const action = useAction(line.row_version, line.hid);
+  const action = useAction(line.row_version, line.hid, onRemoved);
   const known = ["delivered_on", "location_hid", "quantity"];
   // Opened by Receive, the form comes into the window with the keyboard in the box of
   // what arrived (P-209, as P-190 for a new form).

@@ -412,6 +412,16 @@ describe("problem documents", () => {
     expect(second.message).toBe("this would leave no Admin who can sign in");
   });
 
+  it("say that the request refused was a removal, for a DELETE and no other (P-386)", async () => {
+    const { client } = setup(() => problem(404, "Not found", "there is no tag TAG-000001"));
+    const path = { hid: "TAG-000001" };
+    const removal = await thrownBy(() => client.request("delete", "/api/v1/tags/{hid}", { path }));
+    const change = await thrownBy(() =>
+      client.request("patch", "/api/v1/tags/{hid}", { path, body: { row_version: 1 } }),
+    );
+    expect([removal.removal, change.removal]).toEqual([true, false]);
+  });
+
   it("carry whom to ask on the 403 of an account with no role, and nothing on others", async () => {
     const help = {
       organization: "Example Network Tools",

@@ -16,6 +16,7 @@ import { ApiError } from "../api/client";
 import { Problem } from "../components/Problem";
 import {
   type Action,
+  alreadyRemoved,
   type Heard,
   hearChanges,
   noteReload,
@@ -1549,6 +1550,22 @@ describe("a change of a row whose record someone else removed meanwhile", () => 
     const other = refused(422, "Not valid", "sort");
     await part.run(() => Promise.reject(other), { version: 2, hid: "ROW-000041" });
     expect([told.length, part.now.error]).toEqual([1, other]);
+    await part.leave();
+  });
+
+  it("is told as done where the change was the removal of it, in green", async () => {
+    const told: ApiError[] = [];
+    const part = await rowAction({ "ROW-000043": 2 }, (error) => told.push(error));
+    const gone = new ApiError({ status: 404, title: "Not found", detail: "gone", removal: true });
+    await part.run(() => Promise.reject(gone), { version: 2, hid: "ROW-000043" });
+    expect(told).toEqual([gone]);
+    expect(part.now.error).toBeNull();
+    expect([alreadyRemoved(gone), removedMeanwhile(gone)]).toEqual([true, false]);
+    expect(noticeClass(gone)).toBe("alert alert-ok");
+    const said = renderToStaticMarkup(
+      createElement(MemoryRouter, null, createElement(Problem, { error: gone })),
+    );
+    expect(said.replace(/<[^>]+>/g, "")).toBe("Already removed.");
     await part.leave();
   });
 

@@ -404,7 +404,7 @@ export async function sendFor<T>(record: Row, request: () => Promise<T>): Promis
   }
 }
 
-// 0.9.27: the refusals of a change of a row whose record someone else removed meanwhile.
+// 0.9.27: the refusals told to a table, of a row whose record someone else removed meanwhile.
 const removals = new WeakSet<ApiError>();
 
 /**
@@ -413,7 +413,15 @@ const removals = new WeakSet<ApiError>();
  * its table. The table says so above its rows, as a warning (P-386).
  */
 export function removedMeanwhile(error: ApiError | null): boolean {
-  return error !== null && removals.has(error);
+  return error !== null && removals.has(error) && !error.removal;
+}
+
+/**
+ * 0.9.27: whether it is of a removal, where the row was removed already: what was asked for is
+ * so, and the table says it as done, in green (P-386).
+ */
+export function alreadyRemoved(error: ApiError | null): boolean {
+  return error !== null && removals.has(error) && error.removal;
 }
 
 /** What a table says of a row that someone else removed meanwhile. */
@@ -425,10 +433,12 @@ export interface Removed {
 }
 
 /**
- * 0.9.27, the owner's answer of 2026-12-18: a button of a row pressed on a record that
- * someone else removed meanwhile says "Not saved: someone else removed it." above its table,
- * in orange, and the table reads its rows again, so that the row goes (P-386). The next
- * change sent from the page takes the words away, as it does the words of a change done.
+ * 0.9.27, the owner's answers of 2026-12-18: a change of a row whose record someone else
+ * removed meanwhile, by a button of the row, a form beneath it or a box in it, says "Not
+ * saved: someone else removed it." above its table, in orange, and a removal of one that is
+ * gone "Already removed.", in green. The table reads its rows again, so that the row goes,
+ * and a form beneath it (P-386). The next change sent from the page takes the words away, as
+ * it does the words of a change done.
  */
 export function useRemoved(reload: () => void): Removed {
   const [error, setError] = useState<ApiError | null>(null);
@@ -468,8 +478,12 @@ export function warns(error: ApiError): boolean {
   );
 }
 
-/** The classes of the notice of a failure: a warning or an error (P-387 (2)). */
+/**
+ * The classes of the notice of a failure: a warning or an error (P-387 (2)). A removal of what
+ * was removed already is no failure: it is done.
+ */
 export function noticeClass(error: ApiError): string {
+  if (alreadyRemoved(error)) return "alert alert-ok";
   return warns(error) ? "alert alert-warn" : "alert alert-error";
 }
 

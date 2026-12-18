@@ -7,7 +7,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { api, type Schemas } from "../api";
 import { measureText } from "../lib/capacity";
-import { useAction, useHeld, useLoad, useReloadOn } from "../lib/hooks";
+import { type Removed, useAction, useHeld, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { EVERY } from "../lib/lists";
 import { canonicalDecimal, withNote } from "../lib/patch";
@@ -145,7 +145,6 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
   const [offset, setOffset] = useState(0);
   // The HID of the record being corrected.
   const [correcting, setCorrecting] = useState<string | null>(null);
-  const removing = useAction();
   const sort = useServerSort<CapacityRecord>({
     fields: CAPACITY_RECORDS_SORT,
     onChange: () => setOffset(0),
@@ -161,6 +160,10 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
   // 0.9.27: read again with the records on show, so that a correction keeps what was typed
   // in it, and takes the record read again (P-386).
   useReloadOn(turn, records.reload);
+  // 0.9.27: a record that someone else removed meanwhile is said above the table, and the records
+  // are read again, so that its row goes, and its correction (P-386).
+  const removed = useRemoved(records.reload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const items = records.data?.items ?? [];
   const holdsAll = records.data ? records.data.total === items.length : false;
   // 0.9.27: the record as it was read last: the form goes with its row (P-386).
@@ -180,6 +183,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
     <section aria-labelledby="capacity-records">
       <h3 id="capacity-records">The records, week by week</h3>
       <Problem error={records.error ?? removing.error} />
+      <Problem error={removed.error} />
       {records.loading && !records.data && <UnderWay words="Loading…" />}
       {records.data && (
         <>
@@ -281,6 +285,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
           record={corrected}
           onCancel={() => setCorrecting(null)}
           onReload={records.reload}
+          onRemoved={removed.heard}
           onCorrected={(record) => {
             setCorrecting(null);
             onChanged(`The figures of the week of ${record.week_of} were corrected.`);
@@ -341,8 +346,10 @@ function Correct(props: {
   onCorrected: (record: CapacityRecord) => void;
   /** Read the records again, as when somebody else changed this one. */
   onReload: () => void;
+  /** Somebody else removed this one: its table says so. */
+  onRemoved: Removed["heard"];
 }) {
-  const { record, onCancel, onCorrected, onReload } = props;
+  const { record, onCancel, onCorrected, onReload, onRemoved } = props;
   // One for each of CORRECTED, in its order.
   const held = [
     useHeld(record.active.demand, units(record.active.demand)),
@@ -353,7 +360,7 @@ function Correct(props: {
   // A correction says why it is made, in a note of its own.
   const [note, setNote] = useState("");
   const [found, setFound] = useState<Record<string, string>>({});
-  const action = useAction(record.row_version, record.hid);
+  const action = useAction(record.row_version, record.hid, onRemoved);
   const names = [...CORRECTED.map(key), ...CORRECTED.map(([view]) => view), "note"];
   const refused = { ...fieldErrors(action.error, names).shown, ...found };
   const typed = (place: number) => held[place]?.[0] ?? "";

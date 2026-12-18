@@ -19,7 +19,7 @@ import { SortTh } from "../components/SortTh";
 import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
 import { plural } from "../lib/format";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { isWebAddress } from "../lib/links";
 import { useChoices } from "../lib/lists";
 import { choiceFilterOptions, choiceLabel } from "../lib/options";
@@ -88,6 +88,9 @@ export function Files() {
   );
   const items = list.data?.items ?? [];
   const holdsAll = list.data ? list.data.total === items.length : false;
+  // 0.9.27: a reference that someone else erased meanwhile is said above the table, and the list is
+  // read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(list.reload);
   // 0.9.3: a reference is changed in a form beneath its row, and the focus goes back to
   // its Change button when the form closes (P-171).
   const openers = useOpeners(list);
@@ -171,6 +174,7 @@ export function Files() {
       </form>
       <Problem error={list.error ?? choices.error ?? types.error} />
       <Problem error={fetching.error} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {list.loading && !list.data && <UnderWay words="Loading…" />}
       {list.data && (
@@ -289,6 +293,7 @@ export function Files() {
                             openers.closed(reference.hid);
                           }}
                           onReload={list.reload}
+                          onRemoved={removed.heard}
                         />
                       </FormRow>
                     )}

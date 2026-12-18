@@ -7,7 +7,7 @@ import { type FormEvent, type ReactNode, useMemo, useRef, useState } from "react
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { plural } from "../lib/format";
-import { offersReload, useAction } from "../lib/hooks";
+import { offersReload, type Removed, useAction } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { choiceOptions } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -109,6 +109,11 @@ interface ReferenceChangesProps {
   onChanged: (text: string, gone?: boolean) => void;
   onClose: () => void;
   onReload: () => void;
+  /**
+   * 0.9.27: someone else erased it, or took it off the record the page is of, meanwhile: the
+   * list it is in says so, for each of its changes (P-386).
+   */
+  onRemoved: Removed["heard"];
 }
 
 /**
@@ -151,7 +156,8 @@ type PartProps = ReferenceChangesProps;
  * form of details, with the one rule of a form: what is typed stays while the reference is
  * read again, a value kept over another's change says so, and Reload drops it (P-386).
  */
-function EditReference({ reference, choices, level, onChanged, onReload }: PartProps) {
+function EditReference(props: PartProps) {
+  const { reference, choices, level, onChanged, onReload, onRemoved } = props;
   const specs = useMemo<FieldSpec[]>(
     () => [
       { name: "title", label: "Title", kind: "text", required: true, maxLength: MAX_TITLE },
@@ -195,6 +201,7 @@ function EditReference({ reference, choices, level, onChanged, onReload }: PartP
         }}
         onSaved={() => onChanged(said.current)}
         onReload={onReload}
+        onRemoved={onRemoved}
       />
     </section>
   );
@@ -205,13 +212,13 @@ function EditReference({ reference, choices, level, onChanged, onReload }: PartP
  * names first, and keeps its title, kind and records. The content it had is erased.
  */
 function NewEdition(props: PartProps) {
-  const { reference, taken, refused, level, onChanged, onReload } = props;
+  const { reference, taken, refused, level, onChanged, onReload, onRemoved } = props;
   const [file, setFile] = useState<File | null>(null);
   const [refusal, setRefusal] = useState("");
   const [sent, setSent] = useState<{ sent: number; total: number } | null>(null);
   // 0.9.27: sent with the reference's version, which a newer one read takes a stale refusal
   // away from. The file chosen is what is chosen to be done: Reload keeps it (P-386).
-  const action = useAction(reference.row_version, reference.hid);
+  const action = useAction(reference.row_version, reference.hid, onRemoved);
   const input = useRef<HTMLInputElement>(null);
   const records = reference.attachment_count;
 
@@ -304,9 +311,9 @@ export function UploadBar({ sent, total, name }: { sent: number; total: number; 
 }
 
 /** Put the reference on more records, found by searching: one request for all of them. */
-function PutOn({ reference, level, onChanged }: PartProps) {
+function PutOn({ reference, level, onChanged, onRemoved }: PartProps) {
   const [picked, setPicked] = useState<Offer[]>([]);
-  const action = useAction();
+  const action = useAction(undefined, undefined, onRemoved);
   const keys = useRef(new Keys());
   const on = reference.attachments.map((one) => one.record_hid);
 
@@ -377,8 +384,9 @@ function PutOn({ reference, level, onChanged }: PartProps) {
  * Take it off the record the page is of. Off the last record it is on, it is erased with
  * its content, which is asked first.
  */
-function TakeOff({ reference, here, onChanged, onReload }: ReferenceChangesProps & { here: Here }) {
-  const action = useAction();
+function TakeOff(props: ReferenceChangesProps & { here: Here }) {
+  const { reference, here, onChanged, onReload, onRemoved } = props;
+  const action = useAction(undefined, undefined, onRemoved);
   const label = `Take off this ${here.what}`;
 
   async function takeOff() {
@@ -427,8 +435,8 @@ function TakeOff({ reference, here, onChanged, onReload }: ReferenceChangesProps
 }
 
 /** Erase it from every record it is on, after saying what that does. */
-function Erase({ reference, onChanged, onReload }: ReferenceChangesProps) {
-  const action = useAction();
+function Erase({ reference, onChanged, onReload, onRemoved }: ReferenceChangesProps) {
+  const action = useAction(undefined, undefined, onRemoved);
 
   async function erase() {
     const result = await action.run(() =>

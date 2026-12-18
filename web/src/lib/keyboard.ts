@@ -55,6 +55,27 @@ export function keyboardAfterReload(refusal: HTMLElement | null): void {
   next.scrollIntoView({ block: "nearest" });
 }
 
+/**
+ * 0.9.27: what had the keyboard has gone from the page, as a row that someone else removed:
+ * a heading takes it, so that it is not lost to the page (P-386). Whoever has put the keyboard
+ * elsewhere keeps it, and a pointer gets no ring. Answers whether the heading has it.
+ */
+export function keyboardToHeading(heading: HTMLElement | null): boolean {
+  if (!heading || !keyboardLost()) return false;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+  if (heading.matches(":focus-visible")) heading.scrollIntoView({ block: "nearest" });
+  return document.activeElement === heading;
+}
+
+/** The heading of what a notice stands above: that of its section, or else of the page. */
+export function headingOver(notice: HTMLElement | null): HTMLElement | null {
+  const part = notice?.closest("section[aria-labelledby]");
+  return part
+    ? document.getElementById(part.getAttribute("aria-labelledby") ?? "")
+    : document.querySelector("main h1");
+}
+
 /** Whether the middle of an element is in the window, with nothing over it. */
 function onShow(node: Element): boolean {
   const { left, top, width, height } = node.getBoundingClientRect();
