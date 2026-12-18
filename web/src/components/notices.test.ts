@@ -21,6 +21,7 @@ const REFUSED = new ApiError({
 });
 const UNREACHED = new ApiError({ status: 0, title: "Network error" });
 const FAULT = new ApiError({ status: 500, title: "Internal Server Error" });
+const TOO_MANY = new ApiError({ status: 429, title: "Too Many Requests", retryAfter: 2 });
 const BUSY = new ApiError({
   status: 503,
   title: "Service Unavailable",
@@ -64,9 +65,10 @@ describe("the words of a stale save (P-387 (1))", () => {
 });
 
 describe("the kind of a notice, by its class (P-387 (2))", () => {
-  it("is a warning for a stale save and a busy server", () => {
+  it("is a warning for a stale save, a busy server and too many requests", () => {
     expect(classOf(problem(STALE))).toBe("alert alert-warn");
     expect(classOf(problem(BUSY))).toBe("alert alert-warn");
+    expect(classOf(problem(TOO_MANY))).toBe("alert alert-warn");
   });
 
   it("is an error for a value refused, the server out of reach and a fault of the server", () => {
