@@ -297,9 +297,11 @@ test("S66: a site has its ID in a building system, entered on its page, and the 
   // By the keyboard alone: typed, sent with Enter, and back on the button of its row.
   await page.keyboard.type("B 1042");
   await page.keyboard.press("Enter");
-  await expect(section(page).getByRole("status")).toContainText(
-    `${desk} knows ${siteA} as B 1042.`,
-  );
+  await expect(
+    section(page)
+      .getByRole("status")
+      .filter({ hasText: `${desk} knows` }),
+  ).toContainText(`${desk} knows ${siteA} as B 1042.`);
   const link = row.getByRole("link", { name: `Open in ${desk} for ${siteA}` });
   // The value is encoded whole, and the page it opens is given nothing of hirdir's.
   await expect(link).toHaveAttribute("href", "https://building.example/detail/B%201042");
