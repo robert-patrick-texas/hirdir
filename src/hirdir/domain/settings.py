@@ -775,13 +775,15 @@ def set_setting(
     A setting that has never been given a value is at version 0.
     """
     spec = _spec(key)
+    row = db.scalar(select(Setting).where(Setting.key == key))
+    if row is not None:
+        records.refuse_stale(row, row_version)
     checked = None if new is None else spec.check(new)
     if checked is not None and spec.tidy is not None:
         # What a format writes is held to the setting's rule as what is typed is.
         checked = spec.check(spec.tidy(db, checked))
     if checked == spec.default:
         checked = None
-    row = db.scalar(select(Setting).where(Setting.key == key))
     if row is None:
         if row_version != 0:
             raise Invalid(

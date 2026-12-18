@@ -267,8 +267,9 @@ def test_what_is_at_a_place_has_the_operator_of_the_place(make: Maker) -> None:
     assert make.get(f"/sites/{site['hid']}")["operator"]["label"] == "RA"
     assert make.get("/sites", filter=f"operator_hid:eq:{marks['RA']['hid']}")["total"] == 1
     nobody = "01900000-0000-7000-8000-000000000000"
+    version = make.get(f"/sites/{site['hid']}")["row_version"]
     assert "operator_hid" in errors(
-        make.patch(f"/sites/{site['hid']}", {"row_version": 99, "operator_hid": nobody}, 422)
+        make.patch(f"/sites/{site['hid']}", {"row_version": version, "operator_hid": nobody}, 422)
     )
 
 

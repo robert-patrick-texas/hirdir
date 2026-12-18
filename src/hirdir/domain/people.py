@@ -431,24 +431,22 @@ def retire(
         raise NotAllowed("this needs the inventory role")
     dialect.hold_other_writers(db)
     person = OF[kind](db, hid)
-    if kind == USER and not _standing(person.user):
+    own = {USER: person.user, CONTACT: person.contact}.get(kind) or operators.get_operator(db, hid)
+    # Before anything is judged: a page that read the record before another's change is
+    # told so, and not refused by what that change brought about (P-386 (1)).
+    records.refuse_stale(own, row_version)
+    if kind == USER and not _standing(own):
         raise Conflict(f"the account {accounts.get_user(db, hid).username} is retired already")
-    if kind != USER:
-        own = person.contact if kind == CONTACT else operators.get_operator(db, hid)
-        if own is not None and own.record_status == RETIRED:
-            if any(_said(linked)):
-                raise Conflict(
-                    f"this {kind} is retired already: each record that is linked to it "
-                    "is retired by itself"
-                )
-            retire_one = contacts.retire_contact if kind == CONTACT else operators.retire_operator
-            retire_one(db, context, hid, row_version)
-            return
+    if kind != USER and own.record_status == RETIRED:
+        if any(_said(linked)):
+            raise Conflict(
+                f"this {kind} is retired already: each record that is linked to it "
+                "is retired by itself"
+            )
+        retire_one = contacts.retire_contact if kind == CONTACT else operators.retire_operator
+        retire_one(db, context, hid, row_version)
+        return
     plan = _judged(db, role, kind, hid, person, linked)
-    # Before anything is written: the whole is refused, and not at its last step.
-    records.refuse_stale(
-        {USER: plan.user, CONTACT: plan.contact}.get(kind) or plan.steps[0].operator, row_version
-    )
 
     def version(of: str, record: Any) -> int | None:
         return row_version if (of, record.hid) == (kind, hid) else None
@@ -517,6 +515,7 @@ def bring_back(
     dialect.hold_other_writers(db)
     person = of_user(db, hid)
     user, contact = accounts.get_user(db, hid), person.contact
+    records.refuse_stale(user, row_version)
     if user.record_status != RETIRED:
         raise Conflict(f"the account {user.username} is not retired")
     granted = accounts.checked_role(role, user.kind, user.username)
@@ -551,7 +550,6 @@ def bring_back(
         wrong.setdefault("linked.operators", problem)
     if wrong:
         raise Invalid("what is said of the linked records is not acceptable", wrong)
-    records.refuse_stale(user, row_version)
     if contact is not None and not _standing(contact) and not with_contact:
         raise Conflict(
             f"the contact of this account, {contact.name}, is retired: bring it back "

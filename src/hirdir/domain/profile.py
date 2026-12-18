@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.auth.throttle import Throttle
 from hirdir.db.models import Contact, Operator, User
-from hirdir.domain import accounts, contacts, operators
+from hirdir.domain import accounts, contacts, operators, records
 from hirdir.domain.accounts import Principal
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import Conflict, Invalid, NotAllowed, NotFound
@@ -76,6 +76,7 @@ def update_contact(
     contact = contact_of(db, _person(principal))
     if contact is None:
         raise Conflict(f"this account has no contact: {ASK_AN_ADMIN}")
+    records.refuse_stale(contact, row_version)
     if contact.record_status == "retired":
         raise Conflict(f"the contact of this account is retired: {ASK_AN_ADMIN}")
     return contacts.update_contact(
@@ -93,8 +94,14 @@ def update_operator(
 ) -> Operator:
     """Change the label or the colour of an operator the person is behind, by the rules
     of any change of an operator, audited as one, by the person. An operator of
-    another, one with nobody behind it and one that is retired are as none."""
-    if hid not in {one.hid for one in operators_of(db, _person(principal))}:
+    another, one with nobody behind it and one that is retired are as none. A page that
+    read one before somebody else retired it or gave it to another contact is told first
+    that it has changed, as for any change (P-386 (1))."""
+    person = _person(principal)
+    there = db.get(Operator, hid)
+    if there is not None:
+        records.refuse_stale(there, row_version)
+    if hid not in {one.hid for one in operators_of(db, person)}:
         raise NotFound(f"there is no operator {hid} that you are behind")
     return operators.update_operator(db, context, hid, row_version, _own(fields, OPERATOR_FIELDS))
 

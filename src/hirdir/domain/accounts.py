@@ -855,6 +855,7 @@ def update_user(
     record, by its HID. The kind is not changed: the one it has is no change.
     """
     user = get_user(db, hid)
+    records.refuse_stale(user, row_version)
     if fields.get("kind") is not None and fields["kind"] != user.kind:
         raise Invalid(
             f"the kind of an account is not changed: {user.username} is {KIND_WORDS[user.kind]}",
@@ -900,8 +901,6 @@ def update_user(
         if notes != user.notes:
             changes.append(change("notes", user.notes, notes))
     if not changes:
-        if user.row_version != row_version:
-            _touch(user, context, row_version)
         return user
     with _keeping_an_admin(db):
         _touch(user, context, row_version)
@@ -1239,6 +1238,7 @@ def update_group(
     """Change the name or description of a user group. A description given as null or
     blank clears it (P-373 (7))."""
     group = get_group(db, hid)
+    records.refuse_stale(group, row_version)
     changes = []
     if fields.get("name") is not None:
         name = _checked_group_name(db, fields["name"], group)
@@ -1248,12 +1248,13 @@ def update_group(
         description = (fields["description"] or "").strip()
         if description != group.description:
             changes.append(change("description", group.description, description))
+    if not changes:
+        return group
     _touch(group, context, row_version)
     for entry in changes:
         setattr(group, entry["field"], entry["new"])
     group.name_key = _key(group.name)
-    if changes:
-        audit.record(db, context, "update", "user_group", group.hid, changes)
+    audit.record(db, context, "update", "user_group", group.hid, changes)
     return group
 
 

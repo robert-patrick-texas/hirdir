@@ -187,6 +187,7 @@ def update_rule(
     rule = db.get(LifecycleRule, hid)
     if rule is None:
         raise NotFound(f"there is no lifecycle rule {hid}")
+    records.refuse_stale(rule, row_version)
     values: dict[str, Any] = {}
     for name in ("dispositions", "may_be_online", "must_be_online"):
         if name in fields:

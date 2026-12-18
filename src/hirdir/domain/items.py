@@ -902,6 +902,7 @@ def update_item(
     external system reports it, as `records.apply` takes it.
     """
     item = get_item(db, hid)
+    records.refuse_stale(item, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     for name in ("lifecycle_state", "state_reason"):
@@ -952,10 +953,9 @@ def retire_item(
     """
     dialect.hold_other_writers(db)
     item = get_item(db, hid)
+    records.refuse_stale(item, row_version)
     retiring = item.record_status != "retired"
     if retiring:
-        if item.row_version != row_version:
-            records.touch(item, context, row_version)
         _leave_groups(db, context, hid)
         # A retired item is under no contract any more: its coverage ends today.
         contracts.end_for_item(db, context, hid)
@@ -1016,6 +1016,7 @@ def transition(
     A move to no state returns a minor item to the standing of the item above it.
     """
     item = get_item(db, hid)
+    records.refuse_stale(item, row_version)
     if to is None:
         return _inherit_standing(db, context, item, row_version, reason)
     to = lifecycle.state_name(to, "to")

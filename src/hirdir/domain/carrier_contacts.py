@@ -403,6 +403,7 @@ def update_vendor_contact(
     is."""
     dialect.hold_other_writers(db)
     link = get_vendor_link(db, hid, link_hid)
+    records.refuse_stale(link, row_version)
     if "vendor_hid" in fields and fields["vendor_hid"] != link.vendor_hid:
         raise Invalid(
             "a contact stays with its vendor",
@@ -498,6 +499,7 @@ def update_circuit_contact(
     is retired is not newly named, and stays where it is."""
     dialect.hold_other_writers(db)
     link = get_circuit_link(db, hid, link_hid)
+    records.refuse_stale(link, row_version)
     if "circuit_hid" in fields and fields["circuit_hid"] != link.circuit_hid:
         raise Invalid(
             "a contact stays with its circuit",

@@ -1096,6 +1096,7 @@ def update_place(
     paths and what is inherited follow by themselves, because neither is stored.
     """
     record = get_place(db, level, hid).record
+    records.refuse_stale(record, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     check, _ = CHECKS[level]
@@ -1226,9 +1227,8 @@ def retire_place(db: Session, context: AuditContext, level: str, hid: str, row_v
     dialect.hold_other_writers(db)
     place = get_place(db, level, hid)
     record = place.record
+    records.refuse_stale(record, row_version)
     if record.record_status != "retired":
-        if record.row_version != row_version:
-            records.touch(record, context, row_version)
         inside = _within_it(db, place)
         if inside:
             raise Conflict(

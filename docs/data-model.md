@@ -1116,7 +1116,10 @@ contract, and stay until a person says otherwise.
 The `row_version` of a contract or an agreement moves with the term: from the day a
 next term begins, the record is read with the version it will have once the term is
 written down. So an edit that was read before that day and is sent after it is
-refused as stale, and is not made to a term it was not meant for.
+refused as stale, and is not made to a term it was not meant for. A renewal and a
+retirement are held to the version so read too: one sent at it meets the rules of the
+change, and one sent at the version before is refused as stale, before any rule
+(P-386 (1)).
 
 **A renewal that is late.** Procurement may take thirty to ninety days after a term
 has ended. In that time the vendor still gives support, by escalation: the account

@@ -29,6 +29,24 @@ def test_the_same_request_with_the_same_key_is_carried_out_once(
     assert make.get("/items")["total"] == 2
 
 
+def test_a_change_sent_again_with_its_key_is_answered_as_the_first_was_and_not_as_stale(
+    client: TestClient, make: Maker, inventory: dict[str, str]
+) -> None:
+    """A retirement whose answer was lost, sent again with its key, is answered as the
+    first was, though the item is no longer at the version it was sent at. Without the
+    key it is a change made against an old version (P-386 (1))."""
+    item = make.post("/items", {"name": "Fluke-1"})
+    body = {"row_version": item["row_version"]}
+    headers = {**inventory, KEY: "retire-fluke-1"}
+    first = client.post(f"{API}/items/{item['hid']}/retire", json=body, headers=headers)
+    again = client.post(f"{API}/items/{item['hid']}/retire", json=body, headers=headers)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert again.headers["idempotency-replayed"] == "true"
+    assert again.json() == first.json()
+    alone = client.post(f"{API}/items/{item['hid']}/retire", json=body, headers=inventory)
+    assert (alone.status_code, alone.json()["title"]) == (409, "Stale version")
+
+
 def test_the_same_key_on_a_different_request_is_refused(
     client: TestClient, make: Maker, inventory: dict[str, str]
 ) -> None:

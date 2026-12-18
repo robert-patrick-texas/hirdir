@@ -188,6 +188,7 @@ def update_vendor(
 ) -> Vendor:
     """Change a vendor."""
     vendor = get_vendor(db, hid)
+    records.refuse_stale(vendor, row_version)
     records.apply(db, context, "vendor", vendor, row_version, _checked_vendor(db, fields, vendor))
     return vendor
 
@@ -572,6 +573,7 @@ def update_entry(
     item is written to, so no item's version changes.
     """
     entry = get_entry(db, hid)
+    records.refuse_stale(entry, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked_entry(db, fields, entry)

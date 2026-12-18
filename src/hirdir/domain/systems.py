@@ -463,6 +463,7 @@ def update_system(
 ) -> ExternalSystem:
     """Change an external system. What it identifies is an Admin's to change (P-349)."""
     system = get_system(db, hid)
+    records.refuse_stale(system, row_version)
     values = _checked(db, fields, system, role)
     records.apply(db, context, RECORD_TYPE, system, row_version, values)
     return system
@@ -714,6 +715,7 @@ def update_registration(
     # Whether another has its ID by now is asked of the registrations there are.
     dialect.hold_other_writers(db)
     registration = get_registration(db, hid)
+    records.refuse_stale(registration, row_version)
     for name in ("system_hid", *HOLDERS):
         if name in fields and (fields[name] or None) != getattr(registration, name):
             raise Invalid(

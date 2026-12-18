@@ -162,6 +162,7 @@ def update_choice(
 ) -> Choice:
     """Change the label, the place in the order, or whether a choice is offered."""
     choice = get_choice(db, hid)
+    records.refuse_stale(choice, row_version)
     values: dict[str, Any] = {}
     if "label" in fields:
         label = records.clean(fields["label"])

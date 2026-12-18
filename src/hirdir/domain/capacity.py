@@ -370,6 +370,7 @@ def update_line(
 ) -> CapacityLine:
     """Change a capacity line. `applies_to` of a line that multiplies is changed whole."""
     line = get_line(db, hid)
+    records.refuse_stale(line, row_version)
     values, targets = _checked(db, fields, line)
     applied = _set_targets(db, line, targets) if targets is not None else []
     records.apply(db, context, RECORD_TYPE, line, row_version, values, applied)
@@ -532,6 +533,7 @@ def correct_record(
     """Correct the demand and the supply of a saved week, each of `active` and of
     `with_drafts`, with a note that says why. The record is then adjusted."""
     record = get_record(db, hid)
+    records.refuse_stale(record, row_version)
     note = _note(fields.get("note"))
     if note is None:
         raise Invalid("a correction says why", {"note": "say why the figures are corrected"})

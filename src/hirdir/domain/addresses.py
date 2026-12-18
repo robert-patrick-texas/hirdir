@@ -132,6 +132,7 @@ def update_network(
 ) -> Network:
     """Change a network label. Every address under it is under the new label at once."""
     network = get_network(db, hid)
+    records.refuse_stale(network, row_version)
     values = _checked_network(db, fields, network)
     records.apply(db, context, NETWORK_TYPE, network, row_version, values)
     return network
@@ -371,6 +372,7 @@ def update_address(
 ) -> Address:
     """Change an address. Whose it is does not change: it is removed and given anew."""
     address = get_address(db, hid)
+    records.refuse_stale(address, row_version)
     for name in HOLDERS:
         if name in fields and (fields[name] or None) != getattr(address, name):
             raise Invalid(

@@ -272,6 +272,17 @@ def _fold(db: Session, context: AuditContext, record: Any, record_type: str) -> 
     return True
 
 
+def _refuse_stale(
+    db: Session, context: AuditContext, record: Any, record_type: str, row_version: int
+) -> None:
+    """Refuse a change of an agreement or a contract made against a version that is no
+    longer its own, before any rule of the change (P-386 (1)). The version a caller reads
+    counts a next term that has begun (`version`), so that term is written down first:
+    the record's own version is then the one read."""
+    _fold(db, context, record, record_type)
+    records.refuse_stale(record, row_version)
+
+
 def _waiting_on(db: Session, agreement_hid: str) -> list[Contract]:
     """Return the contracts whose new number waits on an agreement's next term."""
     return list(
@@ -542,8 +553,7 @@ def update_agreement(
     dialect.hold_other_writers(db)
     agreement = get_agreement(db, hid)
     if not as_stored:
-        # The version the caller read counted it already: see `version`.
-        _fold(db, context, agreement, AGREEMENT_TYPE)
+        _refuse_stale(db, context, agreement, AGREEMENT_TYPE, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked_agreement(db, fields, agreement)
@@ -799,6 +809,7 @@ def renew_agreement(
     and the present one runs on until then."""
     dialect.hold_other_writers(db)
     agreement = get_agreement(db, hid)
+    _refuse_stale(db, context, agreement, AGREEMENT_TYPE, row_version)
     if agreement.record_status == "retired":
         raise Invalid("the agreement is retired", {"record_status": "bring it back first"})
     fields = _checked_renewal(fields, AGREEMENT_RENEWED)
@@ -806,7 +817,6 @@ def renew_agreement(
         raise Invalid(
             "a next term is withdrawn by itself", {"members": "send nothing else with it"}
         )
-    _fold(db, context, agreement, AGREEMENT_TYPE)
     day = today(db)
     given = {name: value for name, value in fields.items() if name != "withdraw"}
     checked = _shared(db, {"status": ACTIVE, **given}, agreement)
@@ -843,6 +853,7 @@ def retire_agreement(db: Session, context: AuditContext, hid: str, row_version: 
     """Retire an agreement, once no contract that is not retired is in it."""
     dialect.hold_other_writers(db)
     agreement = get_agreement(db, hid)
+    _refuse_stale(db, context, agreement, AGREEMENT_TYPE, row_version)
     held = contracts_in(db, [agreement.hid])[agreement.hid]
     if held and agreement.record_status != "retired":
         raise Conflict(
@@ -1116,7 +1127,7 @@ def update_contract(
     dialect.hold_other_writers(db)
     contract = get_contract(db, hid)
     if not as_stored:
-        _fold(db, context, contract, RECORD_TYPE)
+        _refuse_stale(db, context, contract, RECORD_TYPE, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked(db, fields, contract)
@@ -1141,10 +1152,10 @@ def renew_contract(
     """
     dialect.hold_other_writers(db)
     contract = get_contract(db, hid)
+    _refuse_stale(db, context, contract, RECORD_TYPE, row_version)
     if contract.record_status == "retired":
         raise Invalid("the contract is retired", {"record_status": "bring it back first"})
     fields = _checked_renewal(fields, RENEWED)
-    _fold(db, context, contract, RECORD_TYPE)
     given = {name: value for name, value in fields.items() if name != "withdraw"}
     starts_on = given.get("starts_on")
     ahead = isinstance(starts_on, date) and starts_on > today(db)
@@ -1455,6 +1466,7 @@ def in_scope(db: Session, contract_hids: Sequence[str]) -> dict[str, int]:
 def retire_contract(db: Session, context: AuditContext, hid: str, row_version: int) -> Contract:
     """Retire a contract. Its coverages stay on record, and cover nothing any more."""
     contract = get_contract(db, hid)
+    _refuse_stale(db, context, contract, RECORD_TYPE, row_version)
     records.apply(
         db,
         context,
@@ -2164,6 +2176,7 @@ def update_coverage(
     `left_service` says that the vendor has been told the item has left."""
     dialect.hold_other_writers(db)
     coverage = get_coverage(db, contract_hid, coverage_hid)
+    records.refuse_stale(coverage, row_version)
     contract = get_contract(db, contract_hid)
     for name in ("contract_hid", "item_hid"):
         if name in fields and fields[name] != getattr(coverage, name):

@@ -234,6 +234,7 @@ def update(
     record. A contact that is retired is not newly named, and stays where it is."""
     dialect.hold_other_writers(db)
     link = get_link(db, field, hid, link_hid)
+    records.refuse_stale(link, row_version)
     for name in HOLDERS:
         if name in fields and (fields[name] or None) != getattr(link, name):
             raise Invalid(

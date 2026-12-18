@@ -1,0 +1,278 @@
+{
+  "PATCH /api/v1/addresses/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: address: an IPv4 or IPv6 address, such as 192.0.2.10 or 2001:db8::10"
+  },
+  "PATCH /api/v1/agreements/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: ends_on: must not be before the day it starts"
+  },
+  "PATCH /api/v1/agreements/{hid}/contacts/{link_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: contact_hid: there is no contact <hid>"
+  },
+  "PATCH /api/v1/auth/me/contact": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: email: as name@host"
+  },
+  "PATCH /api/v1/auth/me/operators/{hid}": {
+    "stale": "409 Stale version",
+    "own": "404 Not found: there is no operator <hid> that you are behind"
+  },
+  "PATCH /api/v1/capacity-lines/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: ends_on: must not be before the day it starts"
+  },
+  "PATCH /api/v1/capacity-records/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: note: say why the figures are corrected"
+  },
+  "PATCH /api/v1/catalog-entries/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: pid: must not be blank"
+  },
+  "PATCH /api/v1/choices/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: label: must not be blank"
+  },
+  "PATCH /api/v1/circuit-groups/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: not blank, and with no semicolon, which separates groups in a file"
+  },
+  "PATCH /api/v1/circuits/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: a_disconnected_on: the circuit is retired: bring it back first"
+  },
+  "PATCH /api/v1/circuits/{hid}/carriers/{link_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: role: one of local_exchange, cross_connect, last_mile, transit, other"
+  },
+  "PATCH /api/v1/circuits/{hid}/contacts/{link_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: role: one of shipping, technical, federal, operational, escalation"
+  },
+  "PATCH /api/v1/circuits/{hid}/costs/{line_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: ends_on: must not be before the day it starts"
+  },
+  "PATCH /api/v1/circuits/{hid}/devices/{link_hid}": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "PATCH /api/v1/contact-assignments/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: role: one of shipping, technical, federal, operational, escalation"
+  },
+  "PATCH /api/v1/contacts/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not be blank"
+  },
+  "PATCH /api/v1/contracts/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: ends_on: must not be before the day it starts"
+  },
+  "PATCH /api/v1/contracts/{hid}/contacts/{link_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: contact_hid: there is no contact <hid>"
+  },
+  "PATCH /api/v1/contracts/{hid}/coverage/{coverage_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: ends_on: must not be before the day it starts"
+  },
+  "PATCH /api/v1/countries/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: 1 to 100 characters"
+  },
+  "PATCH /api/v1/device-groups/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not be blank"
+  },
+  "PATCH /api/v1/device-groups/{hid}/members/{member_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: left_on: must not be before the day it joined"
+  },
+  "PATCH /api/v1/external-ids/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: external_id: not blank; remove the ID where there is none"
+  },
+  "PATCH /api/v1/external-systems/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: not blank, and with no semicolon"
+  },
+  "PATCH /api/v1/items/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: warranty_end: must not be before the start of the warranty"
+  },
+  "PATCH /api/v1/lifecycle-rules/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: next_states: a state does not move to itself"
+  },
+  "PATCH /api/v1/locations/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not be blank or hold '>', which separates a path"
+  },
+  "PATCH /api/v1/networks/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: label: must not be blank"
+  },
+  "PATCH /api/v1/operators/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: colour: in the form #1f6feb"
+  },
+  "PATCH /api/v1/owners/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: label: must not be blank"
+  },
+  "PATCH /api/v1/owners/{hid}/members/{member_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: role: make another member the primary, and this one is an alternate"
+  },
+  "PATCH /api/v1/purchase-lines/{hid}": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: line: another line of this request has this number"
+  },
+  "PATCH /api/v1/purchase-requests/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: reference: not blank, with no /, which names a line of it"
+  },
+  "PATCH /api/v1/reference-files/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: title: a title of 1 to 200 characters, with neither < nor >"
+  },
+  "PATCH /api/v1/regions/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not be blank or hold '>', which separates a path"
+  },
+  "PATCH /api/v1/registrations/{hid}": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: external_id: another item has it in Config Vault, site2-rtr-wan-01"
+  },
+  "PATCH /api/v1/sites/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not be blank or hold '>', which separates a path"
+  },
+  "PATCH /api/v1/states/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: 1 to 100 characters"
+  },
+  "PATCH /api/v1/tags/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: label: must not be blank or hold a semicolon, which separates tags in a file"
+  },
+  "PATCH /api/v1/user-groups/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not hold a semicolon, which separates groups in a file"
+  },
+  "PATCH /api/v1/users/{hid}": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: disabled: this account is retired"
+  },
+  "PATCH /api/v1/vendors/{hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: name: must not be blank"
+  },
+  "PATCH /api/v1/vendors/{hid}/contacts/{link_hid}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: contact_hid: there is no contact <hid>"
+  },
+  "POST /api/v1/agreements/{hid}/renew": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: ends_on: must not be before the day it starts"
+  },
+  "POST /api/v1/agreements/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: record_status: take the contracts out of it, or retire them, first"
+  },
+  "POST /api/v1/capacity-lines/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "POST /api/v1/catalog-entries/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "POST /api/v1/circuit-groups/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: Example Telecom MPLS is the network the Z side of 1 circuit not retired reaches, EC-0104: give it another network, or retire it, first"
+  },
+  "POST /api/v1/circuits/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: record_status: the circuit is disconnected on 2099-12-31: retire it on that day or after"
+  },
+  "POST /api/v1/contacts/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: linked.operators: say what becomes of the operator PR: retire it, keep it, leave it open or hand it over"
+  },
+  "POST /api/v1/contracts/{hid}/renew": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: record_status: bring it back first"
+  },
+  "POST /api/v1/contracts/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "POST /api/v1/device-groups/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: 1 item runs on site2-fw-edge 2: give each another host, or retire it, first"
+  },
+  "POST /api/v1/external-systems/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "POST /api/v1/items/{hid}/make-stack": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: item_hid: a stack is made of a major item, and this one has a parent"
+  },
+  "POST /api/v1/items/{hid}/replace": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: reason: say why the item was replaced"
+  },
+  "POST /api/v1/items/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "POST /api/v1/items/{hid}/transition": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: to: one of Purchased, Delivered, Assigned, Test, Prod, Down, Pending-Removal, Released, Archived"
+  },
+  "POST /api/v1/locations/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: Room 102 still holds 1 location, 9 items, 3 device groups, 2 circuits not retired; move or retire what is in it first"
+  },
+  "POST /api/v1/operators/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: linked.contact: say what becomes of the contact Priya Raman: retire it or keep it"
+  },
+  "POST /api/v1/owners/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "200"
+  },
+  "POST /api/v1/purchase-lines/{hid}/receive": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: items: say which items arrived, or how many, as quantity"
+  },
+  "POST /api/v1/regions/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: Americas still holds 2 regions not retired; move or retire what is in it first"
+  },
+  "POST /api/v1/sites/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: Site-1 still holds 1 location not retired; move or retire what is in it first"
+  },
+  "POST /api/v1/users/{hid}/bring-back": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: the account kim is not retired"
+  },
+  "POST /api/v1/users/{hid}/retire": {
+    "stale": "409 Stale version",
+    "own": "409 Conflict: the account kim is retired already"
+  },
+  "PUT /api/v1/reference-files/{hid}/content": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: file_name: exe is a web page, a script or a program, which is never taken"
+  },
+  "PUT /api/v1/settings/{key}": {
+    "stale": "409 Stale version",
+    "own": "422 Invalid input: value: a whole number of days from 1 to 36,500"
+  }
+}

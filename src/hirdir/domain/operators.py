@@ -212,6 +212,7 @@ def update_operator(
     that is retired (P-298).
     """
     operator = get_operator(db, hid)
+    records.refuse_stale(operator, row_version)
     values = _checked(db, fields, operator)
     brought_back_by_an_admin(operator, values, role, RECORD_TYPE)
     not_onto_a_retired_contact(db, operator, values)
