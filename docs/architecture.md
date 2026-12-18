@@ -1738,6 +1738,14 @@ now takes its model; the files that 0.6.1 exports with the new columns are taken
 unchanged; and `hirdir agreements show` and `hirdir contracts show` print the earlier
 terms and an override as they now are.
 
+`release-0.9.27.sh` is for what 0.9.27 says differently of the names of items (P-383 (2)).
+The release before gave a blank name where a record names an item that has neither a name
+nor a host name, and a reference file named an item by its host name first. The file finds
+each such name in the answers of that release, and leaves it out of the comparison by its
+place. After the upgrade it asks every such answer again. No item may have a blank name in
+one, and each must be called by its name, else its host name, its serial number or its
+asset tag.
+
 `migration-0003.sh` is the smallest. The release before that migration kept a support
 weight to three places, so the file has the inventory give its first model one of
 three, and says what the migration is to make of it. It does not name the rows that

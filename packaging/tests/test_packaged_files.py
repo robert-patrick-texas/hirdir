@@ -1679,6 +1679,19 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
         assert "own_admin_state" not in shown[name]["properties"]
 
 
+def test_the_package_test_calls_an_item_by_the_one_rule_of_its_name() -> None:
+    """0.9.27 says the name of an item otherwise where another record names it (P-383 (2)),
+    so the file of that release leaves those names out of the comparison, and holds each to
+    the rule of `items.shown_name`."""
+    from hirdir.domain import items
+
+    hook = (PACKAGING / "package-test.d" / "release-0.9.27.sh").read_text(encoding="utf-8")
+    rule = ", ".join(f'"{name}"' for name in (*items.CALLED_BY, "hid"))
+    assert f"by = ({rule})" in hook
+    for function in ("before_0_9_27", "changed_0_9_27"):
+        assert f"\n{function}() {{\n" in hook
+
+
 def test_what_git_ignores_is_never_packed() -> None:
     """A status file and notes kept beside the tree go into no package (P-342)."""
     # The repository itself names the local files, so that every clone ignores them.
