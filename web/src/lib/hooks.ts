@@ -438,8 +438,8 @@ export function useAction(version?: number, hid?: string): Action {
  * then stays. `undo` takes the record's value again.
  *
  * 0.9.27: where the record read again has another value than the one kept, the fourth part
- * says so beneath the field, as a form of details does: "Changed meanwhile to …; saving
- * replaces it", while the value kept is not the record's. `shown` is what the record has
+ * says so beneath the field, as a form of details does: "Changed, now “…”. Save replaces
+ * it.", while the value kept is not the record's. `shown` is what the record has
  * now, as the page shows it: a label, never an HID (P-384).
  */
 export function useHeld<T>(stored: T, shown = ""): [T, (value: T) => void, () => void, string] {

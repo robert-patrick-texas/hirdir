@@ -61,7 +61,7 @@ export function observedLabel(value: string | null | undefined): string {
 }
 
 /**
- * The name of the colour a health is shown in: green, amber, red or grey, as a class of
+ * The name of the colour a health is shown in: green, orange, red or grey, as a class of
  * the stylesheet. A health this build does not know is grey.
  */
 export function healthTone(value: string | null | undefined): HealthValue {
