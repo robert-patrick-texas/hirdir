@@ -5,10 +5,11 @@ import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { CheckField, SelectField, TextField } from "../components/Field";
 import { Notice, Problem } from "../components/Problem";
+import { ChangedMeanwhile } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useTitle } from "../lib/hooks";
 import { CHOICE_LISTS, optionLabel } from "../lib/options";
 import type { Option } from "../lib/patch";
 import { reordered } from "../lib/reorder";
@@ -198,7 +199,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                   </th>
                   {mayEdit ? (
                     <ChoiceRow
-                      key={`${choice.hid} ${choice.row_version}`}
+                      key={choice.hid}
                       choice={choice}
                       onChanged={changed}
                       onReload={choices.reload}
@@ -274,11 +275,21 @@ interface ChoiceRowProps {
   onReload: () => void;
 }
 
-/** The cells of one value that can be changed: its label, and whether it is offered. */
+/**
+ * The cells of one value that can be changed: its label, and whether it is offered.
+ *
+ * 0.9.27: keyed by the value alone, the row keeps what was typed while the list is read
+ * again, and is sent with the value's version. What is typed or ticked follows the value
+ * read again until it is changed here, and says so where somebody else changed it
+ * meanwhile. Reload drops it (P-386).
+ */
 function ChoiceRow({ choice, onChanged, onReload }: ChoiceRowProps) {
-  const [label, setLabel] = useState(choice.label);
-  const [active, setActive] = useState(choice.active);
-  const action = useAction();
+  const [label, setLabel, undoLabel, labelMeanwhile] = useHeld(choice.label, choice.label);
+  const [active, setActive, undoActive, activeMeanwhile] = useHeld(
+    choice.active,
+    choice.active ? "Yes" : "No",
+  );
+  const action = useAction(choice.row_version, choice.hid);
   const dirty = label.trim() !== choice.label || active !== choice.active;
 
   async function save() {
@@ -289,13 +300,31 @@ function ChoiceRow({ choice, onChanged, onReload }: ChoiceRowProps) {
     const result = await action.run(() =>
       api.request("patch", "/api/v1/choices/{hid}", { path: { hid: choice.hid }, body }),
     );
-    if (result.ok) onChanged(`${choice.value} was saved.`);
+    if (!result.ok) return;
+    // The label is held as it was sent, which the value read again has: no change made
+    // meanwhile by somebody else.
+    setLabel(label.trim());
+    onChanged(`${choice.value} was saved.`);
   }
 
   return (
     <>
       <td>
-        <Problem error={action.error} shown={["label", "active"]} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={["label", "active"]}
+          onReload={() => {
+            undoLabel();
+            undoActive();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile
+          told={[
+            [`Label of ${choice.value}`, labelMeanwhile],
+            [`Offer ${choice.value}`, activeMeanwhile],
+          ]}
+        />
         <div className="cell-form">
           <TextField
             label={`Label of ${choice.value}`}
@@ -305,6 +334,7 @@ function ChoiceRow({ choice, onChanged, onReload }: ChoiceRowProps) {
             maxLength={100}
             autoComplete="off"
             error={action.error?.fields.label}
+            hint={labelMeanwhile}
           />
           <button type="button" onClick={save} disabled={action.busy || !dirty}>
             Save
@@ -318,6 +348,7 @@ function ChoiceRow({ choice, onChanged, onReload }: ChoiceRowProps) {
           checked={active}
           onChange={setActive}
           error={action.error?.fields.active}
+          hint={activeMeanwhile}
         />
       </td>
     </>

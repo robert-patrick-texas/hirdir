@@ -216,7 +216,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
         busy={fetching.busy}
         form={(opened) => (
           <ReferenceChanges
-            key={`${opened.hid} ${opened.row_version}`}
+            key={opened.hid}
             reference={opened}
             here={opened.source === "own" ? { attachmentHid: opened.attachment_hid, what } : null}
             choices={choices.data}
