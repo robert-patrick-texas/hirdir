@@ -10,9 +10,10 @@
 import { type FormEvent, Fragment, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, api, type Schemas } from "../api";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { EVERY, systemsOf, useChoices, useRefreshAfterChanges } from "../lib/lists";
 import { choiceLabel, optionLabel } from "../lib/options";
+import { withNote } from "../lib/patch";
 import { fieldErrors, sentence } from "../lib/problems";
 import { dateValue } from "../lib/sort";
 import {
@@ -40,7 +41,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { CheckGroupField, SelectField, TextField } from "./Field";
 import { LinkedSystems, SystemLinks } from "./InOtherSystems";
 import { Problem } from "./Problem";
-import { useShownRefusal } from "./RecordForm";
+import { ChangedMeanwhile, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
@@ -119,8 +120,6 @@ export function Registrations(props: RegistrationsProps) {
   // the button that opened it (P-171), or to the heading where its row is gone.
   const openers = useOpeners(found);
   const toHeading = () => openers.closed(HEADING, true);
-  // How many times the form was asked to begin again from what is so now, by Reload.
-  const [fresh, setFresh] = useState(0);
 
   // With no system that shows on the record, nothing is said of them.
   const boxes = mayEdit && boxed(systems).length > 0;
@@ -297,7 +296,7 @@ export function Registrations(props: RegistrationsProps) {
                       )}
                     </tr>
                     {mayEdit && editing === row.hid && (
-                      <FormRow key={`change ${fresh}`} of={row.system.name} columns={columns}>
+                      <FormRow of={row.system.name} columns={columns}>
                         <ChangeRegistration
                           registration={row}
                           onSaved={() => {
@@ -312,10 +311,7 @@ export function Registrations(props: RegistrationsProps) {
                               `The registration of ${whose} with ${row.system.name} was removed. The audit trail holds what it was.`,
                             );
                           }}
-                          onReload={() => {
-                            setFresh((count) => count + 1);
-                            found.reload();
-                          }}
+                          onReload={found.reload}
                           onClose={() => {
                             setEditing(null);
                             openers.closed(row.hid);
@@ -532,26 +528,24 @@ interface ChangeRegistrationProps {
  */
 export function ChangeRegistration(props: ChangeRegistrationProps) {
   const { registration, onSaved, onRemoved, onReload, onClose } = props;
-  const [externalId, setExternalId] = useState(registration.external_id ?? "");
-  const [status, setStatus] = useState<string>(registration.status);
   // Read again while the form is open, as Confirmed now in its row or its box has changed
-  // it: what was typed stays, and what was not takes what is so now.
-  const [read, setRead] = useState(registration);
-  const [opened] = useState(registration.external_id);
-  if (read.row_version !== registration.row_version) {
-    setRead(registration);
-    if (externalId === (read.external_id ?? "")) setExternalId(registration.external_id ?? "");
-    if (status === read.status) setStatus(registration.status);
-  }
-  const action = useAction();
+  // it: what was typed stays, and what was not takes what is so now. 0.9.27: by the one rule
+  // of a value held, which says so where somebody else changed a value typed (P-386).
+  const [externalId, setExternalId, undoId, idMeanwhile] = useHeld(
+    registration.external_id ?? "",
+    registration.external_id ?? "",
+  );
+  const [status, setStatus, undoStatus, statusMeanwhile] = useHeld<string>(
+    registration.status,
+    optionLabel(REGISTRATION_STATUSES, registration.status),
+  );
+  const action = useAction(registration.row_version, registration.hid);
   const known = ["external_id", "status"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();
   const id = externalId.trim();
   const sameId = id === (registration.external_id ?? "");
   const unchanged = sameId && status === registration.status;
-  // Somebody else gave it another ID meanwhile: said before what was typed replaces it.
-  const replaces = !sameId && registration.external_id !== opened;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -589,7 +583,17 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
           shown={known}
           // Begun again where the system takes no such record, or is not registered with.
           labels={{ system_hid: "", item_hid: "", group_hid: "" }}
-          onReload={onReload}
+          onReload={() => {
+            undoId();
+            undoStatus();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile
+          told={[
+            ["Its ID there", idMeanwhile],
+            ["Status", statusMeanwhile],
+          ]}
         />
         <div className="fields">
           <TextField
@@ -601,11 +605,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
             maxLength={200}
             autoComplete="off"
             error={refused.external_id}
-            {...(replaces
-              ? {
-                  hint: `It was changed meanwhile to ${registration.external_id ?? "none"}: saving replaces that.`,
-                }
-              : {})}
+            hint={idMeanwhile}
           />
           <SelectField
             label="Status"
@@ -614,7 +614,10 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
             onChange={setStatus}
             disabled={action.busy}
             error={refused.status}
-            hint="A registration that ends is given the status Removed, and stays on record."
+            hint={withNote(
+              statusMeanwhile,
+              "A registration that ends is given the status Removed, and stays on record.",
+            )}
           >
             {REGISTRATION_STATUSES.map((option) => (
               <option key={option.value} value={option.value}>

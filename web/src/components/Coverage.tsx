@@ -29,7 +29,7 @@ import {
 } from "../lib/contracts";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn } from "../lib/hooks";
 import { EVERY, useSettings } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
@@ -128,7 +128,9 @@ export function EndCoverage({
 }: EndCoverageProps) {
   const [day, setDay] = useState(() => today());
   const [ended, setEnded] = useState(0);
-  const action = useAction();
+  // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
+  const [only] = coverages.length === 1 ? coverages : [];
+  const action = useAction(only?.row_version, only?.hid);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
 
   async function submit(event: FormEvent) {
@@ -253,13 +255,16 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   const [ending, setEnding] = useState<string | null>(null);
   // Read again when the item itself changed: a move to Released or to Archived, or a
   // retirement, ends its coverage on that day, and the rows here are then other rows.
+  // 0.9.27: with the rows on show meanwhile, so that a form open beneath them stays, with
+  // what was typed in it (P-386).
   const standing = `${item.row_version} ${item.lifecycle_state ?? ""} ${item.record_status}`;
-  const found = useLoad(`item-coverage ${item.hid} ${turn} ${standing}`, (signal) =>
+  const found = useLoad(`item-coverage ${item.hid} ${turn}`, (signal) =>
     api.request("get", "/api/v1/contract-coverage", {
       query: { filter: `item_hid:eq:${item.hid}`, limit: EVERY, sort: ["-in_force"] },
       signal,
     }),
   );
+  useReloadOn(standing, found.refresh);
   const rows = found.data?.items ?? [];
   const sorting = useSorting(rows, {
     contract: (row) => row.contract.number,
@@ -539,7 +544,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
       )}
       {mayEdit && open && (
         <EndCoverage
-          key={`${open.hid} ${open.row_version}`}
+          key={open.hid}
           coverages={[open]}
           onEnded={changed}
           onClose={() => setEnding(null)}
@@ -909,7 +914,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
       <Notice text={done} />
       {open && settling && (
         <SettleCoverage
-          key={`${settling.what} ${settling.rows.map((one) => `${one.hid} ${one.row_version}`).join(" ")}`}
+          key={`${settling.what} ${settling.rows.map((one) => one.hid).join(" ")}`}
           what={settling.what}
           coverages={settling.rows}
           onDone={changed}
@@ -939,7 +944,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
       )}
       {open && ending && (
         <EndCoverage
-          key={ending.map((one) => `${one.hid} ${one.row_version}`).join(" ")}
+          key={ending.map((one) => one.hid).join(" ")}
           coverages={ending}
           contractEnds={
             typeof contract.effective.ends_on.value === "string"
@@ -1079,7 +1084,9 @@ interface SettleCoverageProps {
  */
 function SettleCoverage({ what, coverages, onDone, onClose, onReload }: SettleCoverageProps) {
   const [settled, setSettled] = useState(0);
-  const action = useAction();
+  // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
+  const [only] = coverages.length === 1 ? coverages : [];
+  const action = useAction(only?.row_version, only?.hid);
   const remove = what === "remove";
   const count = coverages.length;
 

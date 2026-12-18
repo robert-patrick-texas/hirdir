@@ -246,3 +246,128 @@ test("on a circuit's page, a cost line, its end and a segment keep what is typed
   await expect(segments.locator("td.mono", { hasText: "LM-9" })).toBeVisible();
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
 });
+
+test("an ID in another system, a registration and the end of a coverage keep what is typed while the page reads the record again, and a stale refusal offers Reload, which drops what was typed", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const headers = await session(request, account);
+  // A carrier with a portal of its own, which knows it by an ID; and a maker whose tool has
+  // its items registered, one of which is covered by a contract.
+  const carrier = await make(request, headers, "/vendors", { name: `Example Carrier ${id}` });
+  const portal = `Carrier Portal ${id}`;
+  const linked = await make(request, headers, "/external-systems", {
+    name: portal,
+    integration: "linked",
+    vendor_hid: carrier.hid,
+    shows_on: ["vendors"],
+    link_template: "https://portal.example.com/{external_id}",
+  });
+  const known = await make(request, headers, "/external-ids", {
+    system_hid: linked.hid,
+    record_type: "vendor",
+    record_hid: carrier.hid,
+    external_id: "P-1",
+  });
+  const maker = await make(request, headers, "/vendors", { name: `Example Networks ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: maker.hid,
+    pid: `EN-48P-${id}`,
+    type: "switch",
+  });
+  const poller = `Poller ${id}`;
+  const registered = await make(request, headers, "/external-systems", {
+    name: poller,
+    integration: "registered",
+    vendor_hid: maker.hid,
+    shows_on: ["items"],
+  });
+  const item = await make(request, headers, "/items", {
+    catalog_entry_hid: model.hid,
+    hostname: `${id}-switch`,
+  });
+  const registration = await make(request, headers, "/registrations", {
+    system_hid: registered.hid,
+    item_hid: item.hid,
+    status: "registered",
+    external_id: "R-1",
+  });
+  const number = `CON-${id}`;
+  const contract = await make(request, headers, "/contracts", {
+    number,
+    vendor_hid: maker.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  await make(request, headers, `/contracts/${contract.hid}/coverage`, {
+    items: [{ item_hid: item.hid }],
+  });
+  const { seen, settled } = await open(page, account);
+
+  // The vendor's ID in its portal.
+  const vendorPath = `/vendors/${carrier.hid}`;
+  const idPath = `/external-ids/${known.hid}`;
+  await page.goto(`.${vendorPath}`);
+  const portalRow = page.getByTestId("linked-systems").locator(`tr[data-system="${portal}"]`);
+  await expect(portalRow).toContainText("P-1");
+  await settled();
+  await portalRow.getByRole("button", { name: /^Change the ID of / }).click();
+  const idForm = page.getByTestId("external-id");
+  await idForm.getByLabel("Its ID there").fill("P-2");
+  await changePart(request, headers, idPath, idPath, { external_id: "P-3" });
+  await saveDetails(page, vendorPath, "Notes", `Changed here ${id}`);
+  await expect(idForm.getByLabel("Its ID there")).toHaveValue("P-2");
+  await expect(idForm).toContainText(meanwhile("P-3"));
+  await changePart(request, headers, idPath, idPath, { external_id: "P-4" });
+  const refused = answer(page, "PATCH", idPath);
+  await idForm.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(idForm)).toHaveText(STALE);
+  await idForm.getByRole("button", { name: "Reload" }).click();
+  await expect(refusal(idForm)).toHaveCount(0);
+  await expect(idForm.getByLabel("Its ID there")).toHaveValue("P-4");
+  await expect(idForm).not.toContainText("Changed meanwhile");
+  await idForm.getByLabel("Its ID there").fill("P-5");
+  const idSaved = answer(page, "PATCH", idPath);
+  await idForm.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await idSaved).status()).toBe(200);
+  await expect(portalRow).toContainText("P-5");
+
+  // The item's registration with the poller, and the end of its coverage.
+  const itemPath = `/items/${item.hid}`;
+  const registrationPath = `/registrations/${registration.hid}`;
+  await page.goto(`.${itemPath}`);
+  const pollerRow = page.getByTestId("registrations").locator(`tr[data-system="${poller}"]`);
+  await expect(pollerRow).toContainText("R-1");
+  const coverageRow = page.getByTestId("item-coverage").locator(`tr[data-contract="${number}"]`);
+  await expect(coverageRow).toBeVisible();
+  await settled();
+  await page.getByRole("button", { name: `Change the registration with ${poller}` }).click();
+  const change = page.getByTestId("change-registration");
+  await change.getByLabel("Its ID there").fill("R-2");
+  await coverageRow.getByRole("button", { name: `End the coverage under ${number}` }).click();
+  const ending = page.getByTestId("end-coverage");
+  await ending.getByLabel("Last day").fill("2030-06-30");
+  await changePart(request, headers, registrationPath, registrationPath, { external_id: "R-3" });
+  await saveDetails(page, itemPath, "Comments", `Changed here ${id}`);
+  await expect(change.getByLabel("Its ID there")).toHaveValue("R-2");
+  await expect(change).toContainText(meanwhile("R-3"));
+  await expect(ending.getByLabel("Last day")).toHaveValue("2030-06-30");
+  await changePart(request, headers, registrationPath, registrationPath, { external_id: "R-4" });
+  const late = answer(page, "PATCH", registrationPath);
+  await change.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await late).status()).toBe(409);
+  await expect(refusal(change)).toHaveText(STALE);
+  await change.getByRole("button", { name: "Reload" }).click();
+  await expect(refusal(change)).toHaveCount(0);
+  await expect(change.getByLabel("Its ID there")).toHaveValue("R-4");
+  await expect(change).not.toContainText("Changed meanwhile");
+  await change.getByLabel("Its ID there").fill("R-5");
+  const registrationSaved = answer(page, "PATCH", registrationPath);
+  await change.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await registrationSaved).status()).toBe(200);
+  await expect(pollerRow).toContainText("R-5");
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
+});
