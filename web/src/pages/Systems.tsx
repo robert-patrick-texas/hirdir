@@ -641,7 +641,24 @@ interface SystemRegistrationsProps {
  */
 function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrationsProps) {
   const [reloads, setReloads] = useState(0);
+  // The registration being changed, as the grid had it, or as it was read again since.
   const [editing, setEditing] = useState<Registration | null>(null);
+
+  /**
+   * 0.9.27: Reload reads the registration again, and the grid: the form stays, and takes
+   * the registration as it is now (P-386). One that cannot be read is left as it was, and
+   * a change sent from it is refused again, with Reload.
+   */
+  async function readAgain(hid: string) {
+    setReloads((count) => count + 1);
+    try {
+      const now = await api.request("get", "/api/v1/registrations/{hid}", { path: { hid } });
+      setEditing((was) => (was?.hid === now.hid ? now : was));
+    } catch {
+      // Left as it was.
+    }
+  }
+
   const within = useMemo(
     () => ({ filter: { field: "system_hid", op: "eq" as const, value: system.hid } }),
     [system.hid],
@@ -655,7 +672,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
       </p>
       {mayEdit && editing && (
         <ChangeRegistration
-          key={`${editing.hid} ${editing.row_version}`}
+          key={editing.hid}
           registration={editing}
           onSaved={() => {
             const name = registeredRecord(editing)?.name ?? "the record";
@@ -671,10 +688,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
               `The registration of ${name} with ${system.name} was removed. The audit trail holds what it was.`,
             );
           }}
-          onReload={() => {
-            setEditing(null);
-            setReloads((count) => count + 1);
-          }}
+          onReload={() => void readAgain(editing.hid)}
           onClose={() => setEditing(null)}
         />
       )}

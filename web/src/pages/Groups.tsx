@@ -11,7 +11,7 @@ import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
 import { kindWord, noRoleWords } from "../lib/accounts";
 import { plural } from "../lib/format";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import type { FieldSpec } from "../lib/patch";
 import { roleLabel } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
@@ -212,14 +212,18 @@ const GROUP_SPECS: FieldSpec[] = [
  * 0.9.17: the roles a group grants, each a grant revoked here by an Admin. Before it is,
  * the confirmation says which members it leaves with no role, from the roles each holds
  * and where they come from (P-314 (4)).
+ *
+ * 0.9.27: read again when the group is, with the roles read before on show, so that a
+ * question asked before a grant is revoked stays open meanwhile (P-386).
  */
 function GroupGrants({ group, reload }: { group: Group; reload: () => void }) {
   const auth = useAuth();
-  const grants = useLoad(`grants of group ${group.hid} ${group.row_version}`, async (signal) =>
+  const grants = useLoad(`grants of group ${group.hid}`, async (signal) =>
     (await api.request("get", "/api/v1/role-grants", { signal })).filter(
       (grant) => grant.group_hid === group.hid,
     ),
   );
+  useReloadOn(group.row_version, grants.reload);
   const [done, setDone] = useState("");
   const action = useAction();
 
