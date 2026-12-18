@@ -11,7 +11,16 @@ import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { type Action, type Heard, hearChanges, staleAfterLost, useAction, useHeld } from "./hooks";
+import {
+  type Action,
+  type Heard,
+  hearChanges,
+  noteReload,
+  offersReload,
+  staleAfterLost,
+  useAction,
+  useHeld,
+} from "./hooks";
 import {
   buildCreate,
   buildPatch,
@@ -1215,17 +1224,57 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
     expect(staleAfterLost(elsewhere.now.error)).toBe(false);
     await elsewhere.leave();
   });
+
+  // 0.9.27: a press made after Reload, before the newer record has come, would send the
+  // version the server refused already (P-384).
+  it("sends nothing after Reload under a stale refusal until a newer version comes, and says so until the next press", async () => {
+    const part = await action(3, "ITM-000103");
+    const first = stale();
+    await part.run(() => Promise.reject(first));
+    noteReload(first);
+    const send = vi.fn(() => Promise.resolve({ row_version: 4 }));
+    const answer = await part.run(send);
+    expect(send).not.toHaveBeenCalled();
+    expect(answer?.ok).toBe(false);
+    expect([part.now.error?.title, part.now.error?.message, part.now.error?.stale]).toEqual([
+      "The record was being read again",
+      "Your change was not sent. Look at the record, then make your change again.",
+      false,
+    ]);
+    // The record read again may not come: Reload is offered, as under a stale refusal.
+    expect(part.now.error && offersReload(part.now.error)).toBe(true);
+    expect(offersReload(refused(409, "Conflict", "taken"))).toBe(false);
+    // The newer record does not take the words away: the change was not sent.
+    await part.version(4);
+    expect(part.now.error?.title).toBe("The record was being read again");
+    expect(await part.run(send)).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+
+  it("sends again after a stale refusal that Reload was not pressed under", async () => {
+    const part = await action(3, "ITM-000104");
+    await part.run(() => Promise.reject(stale()));
+    const send = vi.fn(() => Promise.reject(stale()));
+    await part.run(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.error?.stale).toBe(true);
+    await part.leave();
+  });
 });
 
 /** A part that draws nothing and holds useHeld of what the record has. */
 function Held({
   stored,
+  shown,
   seen,
 }: {
   stored: string;
+  shown?: string;
   seen: { now: ReturnType<typeof useHeld<string>> };
 }) {
-  const held = useHeld(stored);
+  const held = useHeld(stored, shown);
   useEffect(() => {
     seen.now = held;
   });
@@ -1248,6 +1297,44 @@ describe("a value a form written by hand holds of its record (useHeld)", () => {
     expect(seen.now[0]).toBe("LOC-000009");
     await act(async () => seen.now[2]());
     expect(seen.now[0]).toBe("LOC-000003");
+    await act(async () => root.unmount());
+  });
+
+  // 0.9.27: a value kept over another's change says so, as a form of details does (P-384).
+  it("says what the record has now where it took another value than the one kept, until the value is the record's", async () => {
+    const seen = { now: undefined as unknown as ReturnType<typeof useHeld<string>> };
+    const root = createRoot(stage.container as unknown as Element);
+    const record = (stored: string, shown: string) =>
+      act(async () => root.render(createElement(Held, { stored, shown, seen })));
+    await record("LOC-000001", "Room 1");
+    // Followed, not kept: nothing to say.
+    await record("LOC-000002", "Room 2");
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000009"));
+    expect(seen.now[3]).toBe("");
+    await record("LOC-000003", "Room 3");
+    expect(seen.now[0]).toBe("LOC-000009");
+    expect(seen.now[3]).toBe("Changed meanwhile to “Room 3”; saving replaces it.");
+    await record("", "");
+    expect(seen.now[3]).toBe("Emptied meanwhile by someone else; saving replaces that.");
+    // The value chosen as the record has it: nothing is replaced, and the note goes.
+    await act(async () => seen.now[1](""));
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000009"));
+    expect(seen.now[3]).toBe("Emptied meanwhile by someone else; saving replaces that.");
+    // The record takes the value kept, as after its save: the note goes for good.
+    await record("LOC-000009", "Room 9");
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000004"));
+    expect(seen.now[3]).toBe("");
+    // Undo takes the record's value, and the note goes with it.
+    await record("LOC-000005", "Room 5");
+    expect(seen.now[3]).toBe("Changed meanwhile to “Room 5”; saving replaces it.");
+    await act(async () => seen.now[2]());
+    expect(seen.now[0]).toBe("LOC-000005");
+    expect(seen.now[3]).toBe("");
+    await act(async () => seen.now[1]("LOC-000004"));
+    expect(seen.now[3]).toBe("");
     await act(async () => root.unmount());
   });
 });

@@ -28,7 +28,7 @@ import {
   useTags,
 } from "../lib/lists";
 import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
-import type { Option } from "../lib/patch";
+import { type Option, withNote } from "../lib/patch";
 // 0.9.18: the fields of the forms of a place, moved to be tested as they are built.
 import { type PlaceLists, placeSpecs } from "../lib/placeForm";
 import {
@@ -74,7 +74,7 @@ import {
 import { MakeActive, PlannedHere, usePlanned } from "./PlacePlanned";
 import { PriorityForm } from "./PriorityForm";
 import { Notice, Problem } from "./Problem";
-import { CreateForm, EditForm } from "./RecordForm";
+import { ChangedMeanwhile, CreateForm, EditForm } from "./RecordForm";
 import { References } from "./References";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
@@ -966,8 +966,6 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
       : isRegion(place)
         ? (place.parent_region_hid ?? "")
         : "";
-  // 0.9.25: follows the place read again until it is changed here (P-374 (1)).
-  const [wanted, setWanted, undoWanted] = useHeld(now);
   const refused = fieldErrors(action.error, [field]).shown;
 
   let options: Option[] = [];
@@ -994,6 +992,12 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
     const parent = isSite(place) ? place.region : place.parent;
     if (parent) options = [{ value: parent.hid, label: parent.path }, ...options];
   }
+  // 0.9.25: follows the place read again until it is changed here (P-374 (1)). 0.9.27: kept
+  // over another's change, it says so, by the words the list shows it in (P-384).
+  const [wanted, setWanted, undoWanted, meanwhile] = useHeld(
+    now,
+    now === "" ? top : (options.find((option) => option.value === now)?.label ?? ""),
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1019,6 +1023,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
             onReload();
           }}
         />
+        <ChangedMeanwhile told={[[label, meanwhile]]} />
         <div className="fields">
           <SelectField
             label={label}
@@ -1027,7 +1032,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
             onChange={setWanted}
             disabled={action.busy}
             error={refused[field]}
-            hint={hint}
+            hint={withNote(meanwhile, hint)}
           >
             {top !== "" && <option value="">{top}</option>}
             {options.map((option) => (

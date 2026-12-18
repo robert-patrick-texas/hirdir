@@ -5,6 +5,7 @@ import {
   memberRows,
   memberSeenText,
   newItemFrom,
+  onRecordText,
   type StackSeen,
   seenAtMember,
   seenText,
@@ -295,5 +296,17 @@ describe("what was seen of a stack's members (P-336)", () => {
       "1: Example Networks SW-48, EXN0000X001 (master)",
     );
     expect(memberSeenText({ position: 3 })).toBe("3: nothing said of it");
+  });
+});
+
+// 0.9.27: a member is named by its name, host name, serial number or asset tag (P-383 (2)).
+describe("the member on record at a number, after its name", () => {
+  it.each([
+    ["a name, a model and a serial number", "Core A", "SW-48", "EXN0000X001", "SW-48, EXN0000X001"],
+    ["its serial number for a name, said once", "EXN0000X001", "SW-48", "EXN0000X001", "SW-48"],
+    ["its serial number for a name, and no model", "EXN0000X001", null, "EXN0000X001", "no model"],
+    ["a name and nothing else", "Core A", null, null, "no model and no serial number"],
+  ] as const)("%s", (_, name, pid, serial_number, said) => {
+    expect(onRecordText({ hid: "ITM-000001", name, pid, serial_number })).toBe(said);
   });
 });

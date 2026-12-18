@@ -19,9 +19,12 @@ import {
 } from "../lib/health";
 import { useHeld } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
+import { optionLabel } from "../lib/options";
+import { withNote } from "../lib/patch";
 import { countText } from "../lib/summary";
 import { SelectField } from "./Field";
 import { Problem } from "./Problem";
+import { ChangedMeanwhile } from "./RecordForm";
 import { Time } from "./Time";
 
 /**
@@ -121,8 +124,8 @@ interface ObservationProps {
   status: string | null;
   busy: boolean;
   error: ApiError | null;
-  /** Send the change. The page reads the record again when it was taken. */
-  onChange: (patch: ObservationPatch, done: string) => void;
+  /** Send the change. The page reads the record again when it was taken, and answers so. */
+  onChange: (patch: ObservationPatch, done: string) => Promise<boolean>;
   onReload: () => void;
 }
 
@@ -134,14 +137,23 @@ interface ObservationProps {
  * drops it (P-374 (1)). A button pressed by the keyboard leaves it at the buttons' foot.
  */
 export function Observation({ whose, status, busy, error, onChange, onReload }: ObservationProps) {
-  const [chosen, setChosen, undoChosen] = useHeld(status ?? "");
+  // 0.9.27: kept over another's change, it says so (P-384).
+  const [chosen, setChosen, undoChosen, meanwhile] = useHeld(
+    status ?? "",
+    optionLabel(OBSERVED_CHOICES, status),
+  );
   const set = observationPatch("set", chosen);
   const again = observationPatch("again", status);
   const foot = useRef<HTMLParagraphElement>(null);
 
-  function send(patch: ObservationPatch, done: string) {
+  /**
+   * Send a change. Once it is taken, the status held is the one sent, which the record now
+   * has: a status chosen and not recorded goes with Seen now and Clear, and the field does
+   * not show the old status while the page reads the record again (P-384).
+   */
+  async function send(patch: ObservationPatch, done: string) {
     keepKeyboardAt(foot.current);
-    onChange(patch, done);
+    if (await onChange(patch, done)) setChosen(patch.observed_status ?? "");
   }
 
   return (
@@ -161,6 +173,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
           onReload();
         }}
       />
+      <ChangedMeanwhile told={[["Observed status", meanwhile]]} />
       <div className="inline">
         <SelectField
           label="Observed status"
@@ -168,7 +181,10 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
           value={chosen}
           onChange={setChosen}
           disabled={busy}
-          hint="Online, Degraded and Unreachable are seen on the network. Present is what a person saw of something that is never on the network, such as a fibre tester, a power unit with no management connection or a spare on a shelf: it is where it should be and in order, and the moment says when it was last checked."
+          hint={withNote(
+            meanwhile,
+            "Online, Degraded and Unreachable are seen on the network. Present is what a person saw of something that is never on the network, such as a fibre tester, a power unit with no management connection or a spare on a shelf: it is where it should be and in order, and the moment says when it was last checked.",
+          )}
         >
           <option value="">Choose what is seen</option>
           {OBSERVED_CHOICES.map((option) => (

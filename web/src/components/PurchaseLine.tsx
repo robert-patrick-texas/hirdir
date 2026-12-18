@@ -13,6 +13,7 @@ import { fieldErrors } from "../lib/problems";
 import { arrivedPath, lineModel, lineSearch, requestPath } from "../lib/purchases";
 import { type Found, PickField, type PickFieldProps } from "./PickField";
 import { Problem } from "./Problem";
+import { ChangedMeanwhile } from "./RecordForm";
 
 type Item = Schemas["ItemOut"];
 
@@ -118,13 +119,17 @@ interface ItemPurchaseLineProps {
 /** The purchase line an item arrived on, and the form that names another, or none. */
 export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPurchaseLineProps) {
   const [editing, setEditing] = useState(false);
-  // 0.9.25: follows the item read again until it is changed here (P-374 (1)).
-  const [chosen, setChosen, undoChosen] = useHeld(item.purchase_line_hid ?? "");
+  const line = item.purchase_line;
+  // 0.9.25: follows the item read again until it is changed here (P-374 (1)). 0.9.27: kept
+  // over another's change, it says so (P-384).
+  const [chosen, setChosen, undoChosen, meanwhile] = useHeld(
+    item.purchase_line_hid ?? "",
+    line?.name ?? "",
+  );
   const action = useAction(item.row_version, item.hid);
   // The server refuses a line of another model on the model of the item.
   const known = ["purchase_line_hid", "catalog_entry_hid"];
   const refused = fieldErrors(action.error, known).shown;
-  const line = item.purchase_line;
   const name = itemName(item);
 
   async function save() {
@@ -190,6 +195,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
               onReload();
             }}
           />
+          <ChangedMeanwhile told={[["Purchase line", meanwhile]]} />
           <div className="fields">
             <PurchaseLineField
               label="Purchase line"
@@ -198,6 +204,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
               onChange={setChosen}
               known={line ? [{ value: line.hid, label: line.name }] : []}
               blank="None"
+              hint={meanwhile}
               disabled={action.busy}
               error={refused.purchase_line_hid}
             />

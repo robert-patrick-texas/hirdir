@@ -12,6 +12,7 @@ import { groupTypeLabel, membershipText } from "../lib/groups";
 import { useAction, useHeld, useLoad } from "../lib/hooks";
 import { takeKeyboard } from "../lib/keyboard";
 import { choiceLabel } from "../lib/options";
+import { withNote } from "../lib/patch";
 import { pickLabel } from "../lib/pick";
 import { nameOf } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
@@ -25,7 +26,7 @@ import { ItemPicker } from "./ItemPicker";
 import { NewItem } from "./NewItem";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
-import { useOpenedIntoView } from "./RecordForm";
+import { ChangedMeanwhile, useOpenedIntoView } from "./RecordForm";
 import { ReplaceItem } from "./ReplaceItem";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
@@ -60,8 +61,12 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
   const { parent } = item;
   const [moving, setMoving] = useState(false);
   const [chosen, setChosen] = useState<Item | null>(null);
-  // 0.9.25: follows the item read again until it is changed here (P-374 (1)).
-  const [position, setPosition, undoPosition] = useHeld(item.position ?? "");
+  // 0.9.25: follows the item read again until it is changed here (P-374 (1)). 0.9.27: kept
+  // over another's change, it says so (P-384).
+  const [position, setPosition, undoPosition, meanwhile] = useHeld(
+    item.position ?? "",
+    item.position ?? "",
+  );
   const action = useAction(item.row_version, item.hid);
   const known = ["parent_item_hid", "position"];
   const refused = fieldErrors(action.error, known).shown;
@@ -79,8 +84,10 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
     );
     if (!result.ok) return;
     // 0.9.25: the part stays as the item is read again, with the form put away (P-374 (1)).
+    // 0.9.27: the position follows the item again, as saved: one typed with spaces around
+    // it is no change that someone else made meanwhile (P-384).
     setMoving(false);
-    setChosen(null);
+    drop();
     onChanged(
       chosen ? `${name} is now in ${itemName(chosen)}.` : `The position of ${name} was saved.`,
     );
@@ -99,7 +106,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
         body: { row_version: item.row_version, parent_item_hid: null, position: null },
       }),
     );
-    if (result.ok) onChanged(`${name} was taken out of ${parent ? itemName(parent) : "its item"}.`);
+    if (result.ok) onChanged(`${name} was taken out of ${parent ? parent.name : "its item"}.`);
   }
 
   return (
@@ -141,7 +148,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
           </button>
           {parent && (
             <button type="button" onClick={takeOut} disabled={action.busy}>
-              Take out of {itemName(parent)}
+              Take out of {parent.name}
             </button>
           )}
         </p>
@@ -171,6 +178,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
               />
             )}
             {refused.parent_item_hid && <p className="field-error">{refused.parent_item_hid}</p>}
+            <ChangedMeanwhile told={[["Position", meanwhile]]} />
             <div className="fields">
               <TextField
                 label="Position"
@@ -181,7 +189,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
                 autoComplete="off"
                 disabled={action.busy || (!parent && !chosen)}
                 error={refused.position}
-                hint="Where in the item it is: PS-A, Slot 3, Bay 7"
+                hint={withNote(meanwhile, "Where in the item it is: PS-A, Slot 3, Bay 7")}
               />
             </div>
             <p className="actions">
@@ -499,7 +507,7 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
   const refused = fieldErrors(action.error, ["reason"]).shown;
   const other = pickLabel(entry.item);
   const name = itemName(item);
-  const otherName = itemName(entry.item);
+  const otherName = entry.item.name;
   const what =
     entry.part === "left"
       ? `the replacement of ${name} by ${otherName} on ${entry.replaced_on}`

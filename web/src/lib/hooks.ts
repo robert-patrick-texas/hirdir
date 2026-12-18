@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { ApiError } from "../api/client";
+import { meanwhileSaid } from "./patch";
 import { titleOf, useSite } from "./product";
 
 /** Whatever was thrown, as an ApiError. */
@@ -315,6 +316,40 @@ function unanswered(error: ApiError): boolean {
   return error.status === 0 && !error.aborted;
 }
 
+// 0.9.27: the stale refusals that Reload was pressed under (P-384).
+const reloads = new WeakSet<ApiError>();
+
+/** Note that Reload was pressed under a stale refusal: the page reads the record again. */
+export function noteReload(error: ApiError): void {
+  reloads.add(error);
+}
+
+// The answers of presses that were not sent, which offer Reload as a stale refusal does.
+const unsent = new WeakSet<ApiError>();
+
+/**
+ * What a press made after Reload, before the newer record has come, is answered: the version
+ * the page holds was refused as stale already, so nothing is sent. The words stay once the
+ * newer record has come, as the change was not made.
+ */
+function notSent(): ApiError {
+  const failure = new ApiError({
+    status: 409,
+    title: "The record was being read again",
+    detail: "Your change was not sent. Look at the record, then make your change again.",
+  });
+  unsent.add(failure);
+  return failure;
+}
+
+/**
+ * Whether a refusal offers Reload: a stale one, and a press not sent while the record was
+ * being read again, as that reading may not come.
+ */
+export function offersReload(error: ApiError): boolean {
+  return error.stale || unsent.has(error);
+}
+
 /**
  * Track one change being sent to the server: whether it is under way, and how it failed.
  *
@@ -324,6 +359,9 @@ function unanswered(error: ApiError): boolean {
  * which may still be stale. 0.9.25: it takes away "could not be reached" too, and `hid`
  * names the record, so that a stale refusal after a save of it whose answer was lost says
  * so in every form of it (P-374 (1), P-377 (5)).
+ *
+ * 0.9.27: once Reload is pressed under a stale refusal, a change is not sent at the version
+ * that was refused until a newer one comes: the page says so instead (P-384).
  */
 export function useAction(version?: number, hid?: string): Action {
   const [busy, setBusy] = useState(false);
@@ -338,8 +376,19 @@ export function useAction(version?: number, hid?: string): Action {
   useEffect(() => {
     record.current = { version, hid };
   }, [version, hid]);
+  // The last stale refusal, and the version it refused.
+  const refused = useRef<{ error: ApiError; at: number } | null>(null);
   const run = useCallback<Action["run"]>(async (change) => {
     const { version: at, hid: whose } = record.current;
+    const was = refused.current;
+    if (was && was.at === at && reloads.has(was.error)) {
+      const failure = notSent();
+      setError(failure);
+      // As for a change refused: the page does not say done and refused at once (P-182).
+      tell("sent");
+      tell("refused");
+      return { ok: false, error: failure };
+    }
     setBusy(true);
     setError(null);
     tell("sent");
@@ -350,6 +399,7 @@ export function useAction(version?: number, hid?: string): Action {
       return { ok: true, value };
     } catch (thrown) {
       const failure = toApiError(thrown);
+      if (failure.stale && at !== undefined) refused.current = { error: failure, at };
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
         if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));
@@ -371,17 +421,28 @@ export function useAction(version?: number, hid?: string): Action {
  * holds each of its fields (P-374 (1)). It starts as the record has it, and follows the
  * record each time the page reads it again, until the person changes it: what they chose
  * then stays. `undo` takes the record's value again.
+ *
+ * 0.9.27: where the record read again has another value than the one kept, the fourth part
+ * says so beneath the field, as a form of details does: "Changed meanwhile to …; saving
+ * replaces it", while the value kept is not the record's. `shown` is what the record has
+ * now, as the page shows it: a label, never an HID (P-384).
  */
-export function useHeld<T>(stored: T): [T, (value: T) => void, () => void] {
-  const [held, setHeld] = useState({ taken: stored, value: stored });
+export function useHeld<T>(stored: T, shown = ""): [T, (value: T) => void, () => void, string] {
+  const [held, setHeld] = useState({ taken: stored, value: stored, meanwhile: false });
   let now = held;
   if (!Object.is(held.taken, stored)) {
-    now = { taken: stored, value: Object.is(held.value, held.taken) ? stored : held.value };
+    const kept = !Object.is(held.value, held.taken);
+    const value = kept ? held.value : stored;
+    now = { taken: stored, value, meanwhile: kept && !Object.is(value, stored) };
     setHeld(now);
   }
   const hold = useCallback((value: T) => setHeld((was) => ({ ...was, value })), []);
-  const undo = useCallback(() => setHeld((was) => ({ ...was, value: was.taken })), []);
-  return [now.value, hold, undo];
+  const undo = useCallback(
+    () => setHeld((was) => ({ ...was, value: was.taken, meanwhile: false })),
+    [],
+  );
+  const replaces = now.meanwhile && !Object.is(now.value, now.taken);
+  return [now.value, hold, undo, replaces ? meanwhileSaid(shown) : ""];
 }
 
 /** Name the page in the browser's title bar, with the name the site gives the product. */

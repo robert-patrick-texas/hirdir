@@ -5193,7 +5193,9 @@ P-350):
   `The same`, and a member with no number stands last. The page says what is done about
   each kind of difference there is: two members that changed numbers are put right by
   clearing the position of one, then setting both. The members are put right on their own
-  rows. What was seen is entered by a file or the API, and cleared here.
+  rows. What was seen is entered by a file or the API, and cleared here. 0.9.27: the member
+  on record is named by what it is known by, then its model and serial number; one known by
+  its serial number alone says it once, as `EXN0000X001 · SW-48` (P-383 (2)).
 - **The reasons.** The words for `hardware_differs` and `members_differ` are `Other
   hardware seen` and `Other members seen` in the column To be looked at, and the first
   page has a link for each.
@@ -5483,7 +5485,20 @@ refused it is on the button that was pressed, or in the field that was refused. 
 has put it elsewhere meanwhile keeps it there, and a pointer gets no ring where none
 was. 0.9.25: Record what is seen and Seen now, of an item or of a stack or a cluster, are
 disabled while their change is under way. Pressed by the keyboard, each leaves it at the
-foot of their buttons, as Save does.
+foot of their buttons, as Save does. 0.9.27: so do Record under Record the hardware seen,
+and Make the stack under Make it a stack. Make <item> its host and Make it its host, among
+the first facts of an item, leave it on Runs on, which then names the host (P-384).
+
+0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
+the keyboard, it leaves the keyboard in the form: on the first field or button after where
+the refusal stood, or else on the first of the form, where the next key makes the change
+again. A button that sorts a table is passed over. A form beneath a row that the page makes
+anew for the record read again takes the keyboard in its first field, as a form opened by a
+press does, and a dialog keeps it. A pointer gets no ring. While the page reads the record
+again, a press of the form sends nothing, as the version it holds was refused already. The
+form says so instead: "The record was being read again. Your change was not sent. Look at
+the record, then make your change again." The words stay once the record has come, until
+the next press. They offer Reload too, for a record read again that does not come.
 
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
@@ -5543,6 +5558,27 @@ narrower than a field's usual width. It held the item's page 103 pixels wider th
 window before. A form of details counts a field as changed only where it would send
 another value: text with spaces around it, or a set in another order, is no change
 (P-374 (2)). No in a yes or no field is a value, and a new record sends it (P-373 (7)).
+
+0.9.27: a form written by hand follows the rule of a form of details (P-384). An item's
+disposition and Expected online within its state are now a form of details, with Undo
+changes. It still offers only what the rule of the state allows, beside what the item has
+now. A disposition that allows one intent alone sets it, and only what differs is sent. A
+value that another form written by hand holds of its record, kept over a value that
+someone else saved meanwhile, says so beneath its field: "Changed meanwhile to …; saving
+replaces it". It names the value as the field shows it, never by its HID. A screen reader
+hears the words in the field's description, and once as they come, after the field's
+label. They go once the field holds what the record has. This holds for an item's position
+in the item it is in, its purchase line, the status of what is seen of it and the hardware
+seen typed under Record the hardware seen; a place's move; and the master that is seen of a
+stack and what is seen of a stack or a cluster. The hardware typed by hand was kept as typed
+before: each of its fields now follows the item read again until it is typed in, and its
+own Reload drops what was typed, as every value held.
+A change of the form's own is no change made meanwhile. Once one is taken, what is seen
+and the master that is seen hold the value sent, Seen now and Clear too, and show it while
+the page reads the record again; it then follows the record. A position saved is opened
+again as the item has it. Clear the members seen, on a
+stack's page, is sent with the stack's version, as every form of a record's page is: its
+stale refusal goes once the page reads a newer stack, also by the Reload of another form.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

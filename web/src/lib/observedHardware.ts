@@ -170,6 +170,18 @@ export function memberRows({ observed_members, members_differ }: StackSeen): Mem
   return [...differing, ...same].sort((one, other) => place(one) - place(other));
 }
 
+/**
+ * The member on record at a number, after its name: its model and its serial number. 0.9.27:
+ * a member known by its serial number alone is named by it already, and it is not said twice
+ * (P-383 (2)).
+ */
+export function onRecordText(member: Schemas["MemberOnRecord"]): string {
+  const named = member.serial_number === member.name;
+  const said = seenText({ pid: member.pid, serial_number: named ? null : member.serial_number });
+  if (said !== "") return said;
+  return member.serial_number ? "no model" : "no model and no serial number";
+}
+
 /** The number at which a member that its own number did not show was seen, if it was. */
 function seenAt(row: MemberRow, rows: readonly MemberRow[]): number | null {
   const hid = row.difference?.member?.hid;
@@ -210,11 +222,10 @@ export function memberAdvice(rows: readonly MemberRow[]): string[] {
   }
   // An item is in one stack at a time: added here, or put in a member's place, it is refused.
   for (const { difference } of differing) {
-    const stack = difference?.item?.stack;
-    if (!stack) continue;
-    const name = difference?.item?.name || "The item seen";
+    const item = difference?.item;
+    if (!item?.stack) continue;
     advice.push(
-      `${name} is a member of the stack ${stack.name}. Press End on its row there first.`,
+      `${item.name} is a member of the stack ${item.stack.name}. Press End on its row there first.`,
     );
   }
   if (are((row) => !isMember(row) && reason(row) === "other")) {

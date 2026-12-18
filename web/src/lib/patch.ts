@@ -142,7 +142,9 @@ export interface FieldSpec {
   /**
    * The options, given what the form holds now, in place of `options`: the states of the
    * country chosen in the same form. A field of text is a list of them where it gives
-   * some, with `blank` for none chosen, and a box of text where it gives none.
+   * some, with `blank` for none chosen, and a box of text where it gives none. 0.9.27: a
+   * field of yes or no offers those of `true` and `false` it gives, with `blank` where it
+   * has one: the intents that the disposition chosen allows (P-384).
    */
   optionsFrom?: (values: FormValues) => readonly Option[] | undefined;
   /**
@@ -612,12 +614,25 @@ function shown(spec: FieldSpec, value: FormValue | undefined): string {
   return label(value);
 }
 
-/** What is said under a kept field whose value someone else changed meanwhile. */
-export function meanwhileNote(spec: FieldSpec, value: FormValue | undefined): string {
-  const now = shown(spec, value);
+/**
+ * What is said under a kept value that someone else changed meanwhile, given what the
+ * record has now in the words the page shows it in. 0.9.27: a form written by hand says it
+ * too, of the value it holds (P-384).
+ */
+export function meanwhileSaid(now: string): string {
   return now === ""
     ? "Emptied meanwhile by someone else; saving replaces that."
     : `Changed meanwhile to “${now}”; saving replaces it.`;
+}
+
+/** What is said under a kept field whose value someone else changed meanwhile. */
+export function meanwhileNote(spec: FieldSpec, value: FormValue | undefined): string {
+  return meanwhileSaid(shown(spec, value));
+}
+
+/** What is said beneath a field: that note first, where there is one, then its hint. */
+export function withNote(note: string, hint: string | undefined): string {
+  return [note, hint].filter(Boolean).join(" ");
 }
 
 /**

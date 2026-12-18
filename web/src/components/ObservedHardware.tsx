@@ -8,25 +8,28 @@ import { type FormEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import type { DeviceGroup } from "../lib/groups";
-import { type Loaded, useAction } from "../lib/hooks";
+import { type Loaded, useAction, useHeld } from "../lib/hooks";
+import { keepKeyboardAt } from "../lib/keyboard";
 import {
   differenceText,
   type MemberRow,
   memberAdvice,
   memberRows,
   modelUnknown,
+  onRecordText,
   seenText,
   takeLabel,
   takenIn,
   takenText,
   tookItsPlace,
 } from "../lib/observedHardware";
+import { withNote } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { TextField } from "./Field";
 import { ReviewMark } from "./HostFacts";
 import { Problem } from "./Problem";
-import { useOpenedIntoView } from "./RecordForm";
+import { ChangedMeanwhile, useOpenedIntoView } from "./RecordForm";
 import { useOpeners } from "./RowForm";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
@@ -124,7 +127,7 @@ export function ObservedHardware({
       {came && (
         <p data-testid="took-its-place">
           What was seen is the item that took its place,{" "}
-          <Link to={itemPath(came.hid)}>{came.name || came.serial_number}</Link>.
+          <Link to={itemPath(came.hid)}>{came.name}</Link>.
         </p>
       )}
       {differs && modelUnknown(item) && (
@@ -317,19 +320,31 @@ interface RecordSeenProps {
   onReload: () => void;
 }
 
-/** Say by hand what was seen of the hardware: its vendor, its PID and its serial number. */
+/**
+ * Say by hand what was seen of the hardware: its vendor, its PID and its serial number.
+ * 0.9.27: each follows the item read again until it is changed here, says so where it is
+ * kept over another's change, and Reload drops it, as in a form of details (P-384).
+ */
 function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProps) {
-  const [vendor, setVendor] = useState(item.observed_vendor ?? "");
-  const [pid, setPid] = useState(item.observed_pid ?? "");
-  const [serial, setSerial] = useState(item.observed_serial_number ?? "");
+  const seen = seenOf(item);
+  const [vendor, setVendor, undoVendor, vendorNote] = useHeld(seen.vendor ?? "", seen.vendor ?? "");
+  const [pid, setPid, undoPid, pidNote] = useHeld(seen.pid ?? "", seen.pid ?? "");
+  const [serial, setSerial, undoSerial, serialNote] = useHeld(
+    seen.serial_number ?? "",
+    seen.serial_number ?? "",
+  );
   const refused = fieldErrors(action.error, SENT).shown;
   const section = useRef<HTMLElement>(null);
+  const foot = useRef<HTMLParagraphElement>(null);
   useOpenedIntoView(section);
   const blank = [vendor, pid, serial].every((text) => text.trim() === "");
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (blank) return;
+    // 0.9.27: Record is disabled while it is under way: the keyboard that pressed it stays at
+    // the foot of the form, as with Record what is seen (P-384).
+    keepKeyboardAt(foot.current);
     onSend({
       observed_vendor: vendor.trim() || null,
       observed_pid: pid.trim() || null,
@@ -341,7 +356,23 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
     <section className="panel" aria-labelledby="record-hardware" ref={section}>
       <h3 id="record-hardware">Record the hardware seen</h3>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={SENT} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={SENT}
+          onReload={() => {
+            undoVendor();
+            undoPid();
+            undoSerial();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile
+          told={[
+            ["Vendor seen", vendorNote],
+            ["PID seen", pidNote],
+            ["Serial number seen", serialNote],
+          ]}
+        />
         <div className="fields">
           <TextField
             label="Vendor seen"
@@ -351,7 +382,10 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
             disabled={action.busy}
             maxLength={200}
             error={refused.observed_vendor}
-            hint="Its name, another name it is known by, or its enterprise number"
+            hint={withNote(
+              vendorNote,
+              "Its name, another name it is known by, or its enterprise number",
+            )}
           />
           <TextField
             label="PID seen"
@@ -361,7 +395,7 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
             disabled={action.busy}
             maxLength={100}
             error={refused.observed_pid}
-            hint="As the device gives it"
+            hint={withNote(pidNote, "As the device gives it")}
           />
           <TextField
             label="Serial number seen"
@@ -371,12 +405,13 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
             disabled={action.busy}
             maxLength={100}
             error={refused.observed_serial_number ?? refused.hardware_observed_at}
+            hint={serialNote}
           />
         </div>
         <p className="hint">
           They are recorded together, as seen now. Leave blank what was not seen.
         </p>
-        <p className="actions">
+        <p className="actions" ref={foot} tabIndex={-1}>
           <button type="submit" className="primary" disabled={action.busy || blank}>
             Record
           </button>
@@ -404,7 +439,8 @@ interface MembersSeenProps {
  * members are put right on their own rows; what was seen is cleared here.
  */
 export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: MembersSeenProps) {
-  const action = useAction();
+  // 0.9.27: with the stack's version and HID, as every form of a record's page (P-384).
+  const action = useAction(group.row_version, group.hid);
   const rows = memberRows(group);
   const sorting = useSorting(rows, {
     position: (row) => row.position,
@@ -519,8 +555,8 @@ function OnRecord({ row }: { row: MemberRow }) {
   if (!member) return <Dash />;
   return (
     <>
-      <Link to={itemPath(member.hid)}>{member.name || member.serial_number || "The member"}</Link>
-      <span className="muted"> · {seenText(member) || "no model and no serial number"}</span>
+      <Link to={itemPath(member.hid)}>{member.name}</Link>
+      <span className="muted"> · {onRecordText(member)}</span>
     </>
   );
 }
@@ -533,7 +569,7 @@ function SeenAsItem({ row }: { row: MemberRow }) {
   return (
     <span className="muted">
       {" "}
-      · on record as <Link to={itemPath(item.hid)}>{item.name || "an item with no name"}</Link>
+      · on record as <Link to={itemPath(item.hid)}>{item.name}</Link>
       {item.stack && (
         <>
           {" "}
