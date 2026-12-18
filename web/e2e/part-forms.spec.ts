@@ -568,7 +568,7 @@ test("Update selected on an agreement's page says of a contract that somebody el
   await page.getByRole("button", { name: "Update selected (1)" }).click();
   expect((await refused).status()).toBe(409);
   await expect(page.locator(".alert-ok")).toContainText(
-    `Refused: ${number}, someone changed it after you opened the page, and it is shown as it is now.`,
+    `Refused: ${number}, someone else changed it first.`,
   );
   await expectClean(page, seen, ["409 PATCH"]);
 });

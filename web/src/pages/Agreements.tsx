@@ -1429,7 +1429,7 @@ const UPDATES: ReadonlyArray<{ value: string; label: string; update: Update }> =
  * 0.9.27: what Update selected says of a contract refused as stale, in place of the server's
  * words; the page reads the agreement and its contracts again once it is done (P-386).
  */
-const CHANGED = "someone changed it after you opened the page, and it is shown as it is now";
+const CHANGED = "someone else changed it first";
 
 interface UpdateSelectedProps {
   agreement: Agreement;

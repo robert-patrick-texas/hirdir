@@ -5653,8 +5653,8 @@ also by another form's save, where one refusal for the whole table stayed until 
 Pressed by the keyboard, the button keeps it while its change is sent and when it is
 refused, and Reload reads the rows again with them on show, so that the keyboard stays in
 the row. Update selected on an agreement's page says of a contract that somebody else
-changed meanwhile that it was changed after the page was opened, where it gave the
-server's words; the page then reads the contracts again.
+changed meanwhile "someone else changed it first", where it gave the server's words; the
+page then reads the contracts again.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
