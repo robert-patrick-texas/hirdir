@@ -1601,7 +1601,8 @@ The pages show it beside what was seen, with the name of the system and in vakr'
 - A change of it is a change of the registration, with an event of its own: it is a state
   that people set, and not a reading that moves by itself. A row without it, or with a
   blank, leaves it as it is, and `!clear` clears it.
-- It is cleared where the registration becomes `not_reported` or `removed`, in the same
+- Only a registration that is `registered` has one. It is cleared where the registration
+  becomes `not_reported` or `removed`, or a person sets it back to `pending`, in the same
   event, which says what it was. A registration that a replacement hands on begins with
   none, until the system reports the new one.
 

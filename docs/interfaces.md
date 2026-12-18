@@ -2610,11 +2610,11 @@ page says the rules, and this says how a file carries them.
   keeps what is there, and `!clear` clears it. A row that changes it is an `update`, its
   `changes` say so, and the registration has an `update` of its own, so the row is not
   counted in `confirmed`. A row whose registration stays `removed` sets none. It is
-  cleared, in the same event, where the registration becomes `not_reported` or `removed`. A
-  file that gives it in a row and names no `system` is refused before the preview, a `422`
-  on `own_admin_state`, and a bulk edit does not take it. An export writes the column only
-  where it is asked for by name, and then blank. The file of `registrations` shows it, and
-  an import of that file passes it over.
+  cleared, in the same event, where the registration becomes `not_reported`, `removed` or
+  `pending`. A file that gives it in a row and names no `system` is refused before the
+  preview, a `422` on `own_admin_state`, and a bulk edit does not take it. An export writes
+  the column only where it is asked for by name, and then blank. The file of
+  `registrations` shows it, and an import of that file passes it over.
 - **`complete`**, true, says the file is everything the system reports. It is refused
   without `system`, a `422` on `complete`. Once the apply has worked the last batch, with
   no row rejected, left out or stale, each item that is registered with the system with

@@ -1018,6 +1018,39 @@ def test_the_state_goes_where_the_registration_is_reported_no_more_or_removed(la
     assert {"field": "own_admin_state", "old": "ping", "new": None} in event["changes"]
 
 
+@pytest.mark.parametrize("by", ["the API", "a file"])
+def test_the_state_goes_where_a_person_sets_the_registration_back_to_pending(
+    lab: Lab, by: str
+) -> None:
+    """Pending says that the system has not taken the device yet, so it can hold no state
+    for it, and a complete report marks a registered one alone."""
+    asked, other = lab.switches(2)
+    for number, holder in enumerate((asked, other), start=1):
+        lab.register(holder, f"node-{number}")
+    rows = [{"external_id": f"node-{number}", "own_admin_state": "ping"} for number in (1, 2)]
+    lab.report("items", *rows)
+    registration = lab.registration(asked)
+    assert registration is not None
+
+    if by == "the API":
+        lab.box(asked, ticked=True)
+    else:
+        lab.files.load("registrations", f"hid,status\n{registration['hid']},pending\n")
+
+    assert (lab.held(asked), own_state(lab, asked)) == (("pending", "node-1"), None)
+    [event] = lab.make.audit(record_hid=registration["hid"], limit=1)
+    changed = {one["field"]: (one["old"], one["new"]) for one in event["changes"]}
+    assert changed["status"] == ("registered", "pending")
+    assert changed["own_admin_state"] == ("ping", None)
+    # A complete report without the device leaves it pending, and the next that names it
+    # registers it, with the state that the system has then.
+    lab.report("items", rows[1], complete="true")
+    assert (lab.held(asked), own_state(lab, asked)) == (("pending", "node-1"), None)
+    lab.report("items", {"external_id": "node-1", "own_admin_state": "disabled"}, rows[1])
+    assert (lab.held(asked), own_state(lab, asked)) == (("registered", "node-1"), "disabled")
+    assert own_state(lab, other) == "ping"
+
+
 def test_the_lists_find_and_sort_by_the_state_of_a_system(lab: Lab) -> None:
     other = lab.system("Config Vault", kind="config_backup")
     switches = lab.switches(4)

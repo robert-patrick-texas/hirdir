@@ -1342,7 +1342,7 @@ OwnAdminState = Literal["enabled", "maintenance", "ping", "disabled", "retired"]
 OWN_ADMIN_STATE = (
     "The state that people set in the system for it, as the system's last report gave it. Only "
     "a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name "
-    "of the system. Null where none was given, and once it is `not_reported` or `removed`."
+    "of the system. Null where none was given, and where it is not `registered`."
 )
 
 

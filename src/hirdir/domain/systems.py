@@ -555,8 +555,9 @@ def _checked_registration(
     if "status" in fields:
         status = records.required("status", fields["status"])
         values["status"] = records.checked_choice(status, STATUSES, "status")
-    if values.get("status") in (REMOVED, NOT_REPORTED):
-        # Nothing is known any more of the state that people set in the system (P-389).
+    if values.get("status", REGISTERED) != REGISTERED:
+        # Nothing is known, or not any more, of the state that people set in the system: it
+        # reports the record no more, or has not taken it yet (P-389).
         values["own_admin_state"] = None
     elif "own_admin_state" in fields:
         state = fields["own_admin_state"]

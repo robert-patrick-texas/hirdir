@@ -12496,7 +12496,7 @@ export interface components {
       group: components["schemas"]["DeviceGroupRef"];
       /** The registration. */
       hid: string;
-      /** The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and once it is `not_reported` or `removed`. */
+      /** The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and where it is not `registered`. */
       own_admin_state: "enabled" | "maintenance" | "ping" | "disabled" | "retired" | null;
       status: "registered" | "pending" | "removed" | "not_reported";
       system: components["schemas"]["SystemRef"];
@@ -15094,7 +15094,7 @@ export interface components {
       hid: string;
       item: components["schemas"]["ItemRef"] | null;
       item_hid: string | null;
-      /** The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and once it is `not_reported` or `removed`. */
+      /** The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and where it is not `registered`. */
       own_admin_state: "enabled" | "maintenance" | "ping" | "disabled" | "retired" | null;
       row_version: number;
       status: "registered" | "pending" | "removed" | "not_reported";
@@ -15115,7 +15115,7 @@ export interface components {
       external_id: string | null;
       /** The registration. */
       hid: string;
-      /** The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and once it is `not_reported` or `removed`. */
+      /** The state that people set in the system for it, as the system's last report gave it. Only a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name of the system. Null where none was given, and where it is not `registered`. */
       own_admin_state: "enabled" | "maintenance" | "ping" | "disabled" | "retired" | null;
       status: "registered" | "pending" | "removed" | "not_reported";
       system: components["schemas"]["SystemRef"];

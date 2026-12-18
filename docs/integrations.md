@@ -346,9 +346,9 @@ does not read it.
 | `retired` | vakr: Retired |
 
 A row without it leaves the state as it was. It is cleared when the registration is no
-longer reported, or is removed. vakr sends it from 0.12.0, and only to a hirdir whose
-bundle says `contract_version` `1.1.0` or later, since an earlier hirdir refuses a file with
-a column that it does not know.
+longer reported, is removed, or is set back to pending. vakr sends it from 0.12.0, and
+only to a hirdir whose bundle says `contract_version` `1.1.0` or later, since an earlier
+hirdir refuses a file with a column that it does not know.
 
 From hirdir's intent to what vakr polls and what sunstone counts:
 
