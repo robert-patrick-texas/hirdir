@@ -5351,7 +5351,11 @@ One grid component is used on every list page.
   its own shows it from the top. A browser that refuses the storage shows the list from
   its top (P-203). Only Back and Forward put the window back where it was too: a list
   opened from the menu bar or by a link shows its page from the top, with the menu bar
-  in view, its rows scrolled to where they were inside the grid (P-301).
+  in view, its rows scrolled to where they were inside the grid (P-301). 0.9.27: the rows
+  are scrolled there once they are laid out, however late, or to the last row where the
+  list is shorter now. Where the person scrolls or presses in the grid first, it stays
+  where they are. A row opened just after a scroll no longer makes the list begin at its
+  top.
 
 - Every value of a list that names another record is a link to that record's page
   (P-232): in the item list the stack, the groups, the location, the planned location,

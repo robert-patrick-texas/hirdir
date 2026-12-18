@@ -114,3 +114,44 @@ export class GridPlaces {
 export function placeFor(kept: GridPlace | null, view: string): GridPlace | null {
   return kept !== null && kept.view === view ? kept : null;
 }
+
+/**
+ * 0.9.27: scroll the rows of a grid to `top`, or to the last row there is where the list is
+ * shorter now, as soon as they are laid out that far, however late that is. `height` is that of
+ * every row of the list. `ended` is told true once the rows are there, and false where the
+ * person scrolled or pressed in the grid first: they stay where they are. Returns what stops it,
+ * of which nothing is told (P-203).
+ */
+export function scrollBack(
+  rows: HTMLElement,
+  top: number,
+  height: () => number,
+  ended: (there: boolean) => void,
+): () => void {
+  const acts = new AbortController();
+  const stop = () => {
+    acts.abort();
+    laid.disconnect();
+  };
+  // Told at first of each part that has a size, and then each time one takes another.
+  const laid = new ResizeObserver(() => {
+    if (rows.clientHeight === 0) return;
+    rows.scrollTop = top;
+    if (rows.scrollTop < top - 1 && rows.scrollHeight < height()) return;
+    stop();
+    ended(true);
+  });
+  for (const part of [rows, ...rows.children]) laid.observe(part);
+  for (const act of ["wheel", "touchmove", "pointerdown", "keydown"]) {
+    // The scrollbars that the grid draws itself stand beside the rows.
+    (rows.parentElement ?? rows).addEventListener(
+      act,
+      () => {
+        stop();
+        ended(false);
+      },
+      { signal: acts.signal, passive: true },
+    );
+  }
+  return stop;
+}

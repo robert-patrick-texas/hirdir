@@ -65,7 +65,14 @@ import { ClipboardRefused, copyText } from "../../lib/clipboard";
 import { saveDownload } from "../../lib/download";
 import { all, type FilterNode, fieldsText, parseFilter, type QuickFields } from "../../lib/filter";
 import { plural } from "../../lib/format";
-import { type GridPlace, GridPlaces, placeFor, tabStorage, viewText } from "../../lib/gridPlace";
+import {
+  type GridPlace,
+  GridPlaces,
+  placeFor,
+  scrollBack,
+  tabStorage,
+  viewText,
+} from "../../lib/gridPlace";
 import { gridFilter, gridSort, type ListRequest, sortModelOf } from "../../lib/gridQuery";
 import { type GridLayout, GridStore, mergeLayout, withoutFilters } from "../../lib/gridStore";
 import { askAgain, hearAskAgain, toApiError } from "../../lib/hooks";
@@ -318,6 +325,8 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   // The place being gone back to until the rows it is at have been read, the row that
   // was opened and is marked, and what the grid showed when the place was taken.
   const restoring = useRef<GridPlace | null>(null);
+  // What stops the rows being scrolled back there, while they are laid out (0.9.27).
+  const stopBack = useRef(() => {});
   const opened = useRef<{ id: string; index: number } | null>(null);
   // The row opened, until the grid has it and it is drawn marked.
   const marking = useRef<string | null>(null);
@@ -421,23 +430,35 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       within: withinText,
     }),
   );
-  /** Keep where the list is now, and the row opened from it, for the tab. */
+  /**
+   * Keep where the list is now, and the row opened from it, for the tab. 0.9.27: a grid that is
+   * off the page is nowhere, and keeps what it kept as it was left. The grid says that a scroll
+   * has ended a moment after it, which may be once the page has gone and before the grid is
+   * taken apart: the top was then kept in place of where the list was left (P-203).
+   */
   const keepPlace = useEffectEvent((api: GridApi<T>) => {
     if (api.isDestroyed() || restoring.current !== null) return;
+    const rows = scrolledRows(host.current);
+    if (!rows || rows.clientHeight === 0) return;
     places.save(id, {
       view: viewNow(api),
-      top: Math.max(0, Math.round(scrolledRows(host.current)?.scrollTop ?? 0)),
+      top: Math.max(0, Math.round(rows.scrollTop)),
       windowY: Math.max(0, Math.round(window.scrollY)),
       opened: opened.current,
     });
   });
+  /** The grid is no longer being taken back to where the list was left. */
+  const stay = () => {
+    restoring.current = null;
+    stopBack.current();
+  };
   /** A row is being left for: it is the row opened, kept with the place. */
   const leaving = useEffectEvent((api: GridApi<T>, row: T) => {
     if (api.isDestroyed()) return;
     const rowId = idOf(row);
     const index = api.getRowNode(rowId)?.rowIndex;
     opened.current = typeof index === "number" ? { id: rowId, index } : null;
-    restoring.current = null;
+    stay();
     keepPlace(api);
   });
   /**
@@ -449,7 +470,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
     const now = viewNow(api);
     if (shownView.current === now) return false;
     shownView.current = now;
-    restoring.current = null;
+    stay();
     places.clear(id);
     if (opened.current !== null) {
       opened.current = null;
@@ -649,6 +670,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       element.removeEventListener("click", onPress, true);
       element.removeEventListener("keydown", onKey, true);
       setGrid(null);
+      stopBack.current();
       api.destroy();
     };
   }, [columns, defaults, store, id, fromLink, ofRecord]);
@@ -762,22 +784,27 @@ export function DataGrid<T>(props: DataGridProps<T>) {
 
   /**
    * The first rows of what is asked for have come: the grid goes back to where the list was
-   * left, or to its top for a new filter, once the grid has drawn them.
+   * left, or to its top for a new filter, once the grid has drawn them. 0.9.27: however late
+   * they are laid out, and not once the person has scrolled or pressed in the grid (P-203).
    */
   const arrived = useEffectEvent((api: GridApi<T>, fromTop: boolean) => {
     const place = restoring.current;
-    if (!place && !fromTop) return;
-    requestAnimationFrame(() => {
-      if (api.isDestroyed()) return;
-      const rows = scrolledRows(host.current);
-      if (!place) {
-        if (rows) rows.scrollTop = 0;
-        return;
-      }
-      if (restoring.current !== place) return;
-      if (rows) rows.scrollTop = place.top;
-      if (byBackOrForward) window.scrollTo(0, place.windowY);
+    const rows = scrolledRows(host.current);
+    if (!rows || (!place && !fromTop)) return;
+    if (!place) {
+      requestAnimationFrame(() => {
+        if (!api.isDestroyed()) rows.scrollTop = 0;
+      });
+      return;
+    }
+    // How high the rows are once every one of them is laid out.
+    const height = () =>
+      api.getDisplayedRowCount() * (api.getDisplayedRowAtIndex(0)?.rowHeight ?? 0);
+    stopBack.current();
+    stopBack.current = scrollBack(rows, place.top, height, (there) => {
       restoring.current = null;
+      if (!there) return;
+      if (byBackOrForward) window.scrollTo(0, place.windowY);
       if (place.opened) {
         setNote("Back where the list was left.");
         marking.current = place.opened.id;
