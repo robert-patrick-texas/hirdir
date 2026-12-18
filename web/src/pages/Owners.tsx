@@ -482,7 +482,8 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
 /**
  * Make primary, on the row of a member that is not, then what comes after it in the row.
  * 0.9.27: sent with the member's version, so that its stale refusal says so in the row,
- * with Reload, and goes once the owner is read with a newer member (P-386).
+ * with Reload, and goes once the owner is read with a newer member (P-386). The button is not
+ * disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
  */
 function MakePrimary(props: {
   owner: Owner;
@@ -495,6 +496,7 @@ function MakePrimary(props: {
   const action = useAction(member.row_version, member.hid);
 
   async function make() {
+    if (action.busy) return;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/owners/{hid}/members/{member_hid}", {
         path: { hid: owner.hid, member_hid: member.hid },
@@ -507,12 +509,7 @@ function MakePrimary(props: {
   return (
     <>
       {member.role !== "primary" && (
-        <button
-          type="button"
-          onClick={make}
-          disabled={action.busy}
-          aria-label={`Make primary: ${member.contact.name}`}
-        >
+        <button type="button" onClick={make} aria-label={`Make primary: ${member.contact.name}`}>
           Make primary
         </button>
       )}

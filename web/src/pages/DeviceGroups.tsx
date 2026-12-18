@@ -1606,7 +1606,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                             member={member}
                             offered={!ended && group.type === "stack" && member.role !== MASTER}
                             onChanged={changed}
-                            onReload={() => setTurn((count) => count + 1)}
+                            onReload={members.reload}
                           >
                             <button
                               type="button"
@@ -1713,7 +1713,8 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
 /**
  * Mark as intended master, on a member's row, where it is offered, then the buttons after
  * it in the row. 0.9.27: sent with the membership's version, so that its stale refusal says
- * so in the row, with Reload, and goes once the members are read newer (P-386).
+ * so in the row, with Reload, and goes once the members are read newer (P-386). The button
+ * is not disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
  */
 function MarkMaster(props: {
   group: DeviceGroup;
@@ -1728,6 +1729,7 @@ function MarkMaster(props: {
   const name = itemName(member.item);
 
   async function mark() {
+    if (action.busy) return;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/device-groups/{hid}/members/{member_hid}", {
         path: { hid: group.hid, member_hid: member.hid },
@@ -1740,12 +1742,7 @@ function MarkMaster(props: {
   return (
     <>
       {offered && (
-        <button
-          type="button"
-          disabled={action.busy}
-          onClick={mark}
-          aria-label={`Mark ${name} as the intended master`}
-        >
+        <button type="button" onClick={mark} aria-label={`Mark ${name} as the intended master`}>
           Mark as intended master
         </button>
       )}

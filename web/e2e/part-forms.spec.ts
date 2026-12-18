@@ -570,3 +570,155 @@ test("Update selected on an agreement's page says of a contract that somebody el
   );
   await expectClean(page, seen, ["409 PATCH"]);
 });
+
+/**
+ * A button of a row pressed by the keyboard after somebody else changed the row: refused, the
+ * keyboard stays on it, and after Reload, pressed by the keyboard too, it is on it again.
+ */
+async function keyboardKept(
+  page: Page,
+  settled: () => Promise<void>,
+  part: Locator,
+  button: Locator,
+  sent: string,
+  reread: string,
+): Promise<void> {
+  const refused = answer(page, "PATCH", sent);
+  await press(button);
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expectKeyboardOn(page, settled, button);
+  const read = answer(page, "GET", reread);
+  await press(part.getByRole("button", { name: "Reload" }));
+  expect((await read).status()).toBe(200);
+  await expect(refusal(part)).toHaveCount(0);
+  await expectKeyboardOn(page, settled, button);
+}
+
+test("pressed by the keyboard and refused over another's change, a button of a row and the end of a coverage keep the keyboard, and Reload by the keyboard leaves it in the row or the form", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(240_000);
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+
+  // An item covered by a contract, whose coverage is marked as left service: Vendor told.
+  const maker = await make(request, headers, "/vendors", { name: `Example Makers ${id}` });
+  const item = await make(request, headers, "/items", { hostname: `${id}-covered` });
+  const number = `CON-${id}`;
+  const contract = await make(request, headers, "/contracts", {
+    number,
+    vendor_hid: maker.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const coveragePath = `/contracts/${contract.hid}/coverage`;
+  await make(request, headers, coveragePath, { items: [{ item_hid: item.hid }] });
+  const read = await request.get(`./api/v1${coveragePath}`, { headers });
+  const [coverage] = ((await read.json()) as { items: Array<{ hid: string }> }).items;
+  const onePath = `${coveragePath}/${coverage?.hid}`;
+  await changePart(request, headers, coveragePath, onePath, { left_service: true });
+  await page.goto(`./items/${item.hid}`);
+  const row = page.getByTestId("item-coverage").locator(`tr[data-contract="${number}"]`);
+  const told = row.getByRole("button", { name: `The vendor has been told, for ${number}` });
+  await expect(told).toBeVisible();
+  await settled();
+  await changePart(request, headers, coveragePath, onePath, { ends_on: "2031-01-31" });
+  await keyboardKept(page, settled, row, told, onePath, "/contract-coverage");
+
+  // The end of the coverage: the refusal takes the keyboard to Reload, and Reload leaves the
+  // form open, with the day chosen, and the keyboard in it.
+  await row.getByRole("button", { name: `End the coverage under ${number}` }).click();
+  const ending = page.getByTestId("end-coverage");
+  const last = ending.getByLabel("Last day");
+  await last.fill("2030-06-30");
+  await changePart(request, headers, coveragePath, onePath, { ends_on: "2031-02-28" });
+  const late = answer(page, "PATCH", onePath);
+  await last.press("Enter");
+  expect((await late).status()).toBe(409);
+  await expect(refusal(ending)).toHaveText(STALE);
+  await expectKeyboardOn(page, settled, ending.getByRole("button", { name: "Reload" }));
+  const again = answer(page, "GET", "/contract-coverage");
+  await page.keyboard.press("Enter");
+  expect((await again).status()).toBe(200);
+  await expect(refusal(ending)).toHaveCount(0);
+  await expect(last).toHaveValue("2030-06-30");
+  await expectKeyboardOn(page, settled, last);
+  const ended = answer(page, "PATCH", onePath);
+  await page.keyboard.press("Enter");
+  expect((await ended).status()).toBe(200);
+  await expect(ending).toHaveCount(0);
+
+  // Mark as intended master, on a stack's member.
+  const made: Array<{ hid: string }> = [];
+  for (const hostname of [`${id}-k1`, `${id}-k2`]) {
+    made.push(await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" }));
+  }
+  const stack = await make(request, headers, "/device-groups", {
+    name: `${id}-keys`,
+    type: "stack",
+    members: made.map((member) => ({ item_hid: member.hid })),
+  });
+  const groupPath = `/device-groups/${stack.hid}`;
+  const listed = await request.get(`./api/v1${groupPath}/members`, { headers });
+  const second = (
+    (await listed.json()) as { items: Array<{ hid: string; item_hid: string }> }
+  ).items.find((one) => one.item_hid === made[1]?.hid);
+  const memberPath = `${groupPath}/members/${second?.hid}`;
+  await page.goto(`./groups/${stack.hid}`);
+  const members = region(page, "Members");
+  const mark = members.getByRole("button", { name: `Mark ${id}-k2 as the intended master` });
+  await expect(mark).toBeVisible();
+  await settled();
+  await changePart(request, headers, `${groupPath}/members`, memberPath, { position: 7 });
+  await keyboardKept(page, settled, members, mark, memberPath, `${groupPath}/members`);
+
+  // Make primary, on an owner's person.
+  const owner = await make(request, headers, "/owners", { label: `Owner ${id}` });
+  const ownerPath = `/owners/${owner.hid}`;
+  for (const name of ["Ada", "Sam"]) {
+    const person = await make(request, headers, "/contacts", { name: `${name} Example ${id}` });
+    await make(request, headers, `${ownerPath}/members`, { contact_hid: person.hid });
+  }
+  const { members: people } = (await (
+    await request.get(`./api/v1${ownerPath}`, { headers })
+  ).json()) as { members: Array<{ hid: string; role: string; row_version: number }> };
+  const sam = people.find((one) => one.role !== "primary");
+  const samPath = `${ownerPath}/members/${sam?.hid}`;
+  await page.goto(`.${ownerPath}`);
+  const part = region(page, "People");
+  const primary = part.getByRole("button", { name: `Make primary: Sam Example ${id}` });
+  await expect(primary).toBeVisible();
+  await settled();
+  const samChanged = await request.patch(`./api/v1${samPath}`, {
+    headers,
+    data: { row_version: sam?.row_version, priority: 3 },
+  });
+  expect(samChanged.status(), await samChanged.text()).toBe(200);
+  await keyboardKept(page, settled, part, primary, samPath, ownerPath);
+
+  // Make active, on an agreement's member to review.
+  const agreement = await make(request, headers, "/agreements", {
+    name: `Agreement ${id}`,
+    vendor_hid: maker.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const pending = await make(request, headers, "/contracts", {
+    number: `CON-R-${id}`,
+    vendor_hid: maker.hid,
+    agreement_hid: agreement.hid,
+    status: "renewal_pending",
+  });
+  const pendingPath = `/contracts/${pending.hid}`;
+  await page.goto(`./agreements/${agreement.hid}`);
+  const review = page.getByTestId("members-to-review");
+  const active = review.getByRole("button", { name: /^Make active/ });
+  await expect(active).toBeVisible();
+  await settled();
+  await changePart(request, headers, pendingPath, pendingPath, { notes: `Changed ${id}` });
+  await keyboardKept(page, settled, review, active, pendingPath, `/agreements/${agreement.hid}`);
+  await expectClean(page, seen, Array(5).fill("409 PATCH"));
+});

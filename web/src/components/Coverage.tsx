@@ -44,6 +44,7 @@ import type { GridColumn } from "./grid/columns";
 import { DataGrid } from "./grid/DataGrid";
 import { ItemPicker } from "./ItemPicker";
 import { Notice, Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
 import { ValueLink } from "./ValueLink";
@@ -105,7 +106,11 @@ interface EndCoverageProps {
   coverages: readonly Coverage[];
   onEnded: (text: string) => void;
   onClose: () => void;
-  /** Read the coverages again, as when one of them has changed since. */
+  /**
+   * Read the coverages again, as when one of them has changed since. 0.9.27: the form
+   * stays, with the day chosen, for the coverage read again; a page that gives it copies
+   * closes it too (P-386).
+   */
   onReload: () => void;
   /**
    * 0.9.6 (P-213): the contract's own last day, where the page has it: an end given on
@@ -132,6 +137,7 @@ export function EndCoverage({
   const [only] = coverages.length === 1 ? coverages : [];
   const action = useAction(only?.row_version, only?.hid);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
+  const [form, refusedNow] = useShownRefusal();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -155,6 +161,7 @@ export function EndCoverage({
       }
     });
     if (result.ok) onEnded(endedText(day, answers));
+    else refusedNow();
   }
 
   // 0.9.6 (P-213): an end on the contract's own last day is kept as blank by the
@@ -173,15 +180,8 @@ export function EndCoverage({
         The last day the cover holds. The coverage stays on record with that day, and is in force
         until the day has passed. A coverage is never removed.
       </p>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem
-          error={action.error}
-          shown={["ends_on"]}
-          onReload={() => {
-            onReload();
-            onClose();
-          }}
-        />
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
+        <Problem error={action.error} shown={["ends_on"]} onReload={onReload} />
         {action.error && ended > 0 && (
           <p className="warning">
             {plural(ended, "coverage was", "coverages were")} ended before this one was refused.
@@ -455,7 +455,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
                           backInService={backInService}
                           disabled={removing.busy}
                           onChanged={changed}
-                          onReload={() => setTurn((count) => count + 1)}
+                          onReload={found.reload}
                         >
                           {endable(row, day) && row.contract.record_status !== "retired" && (
                             <button
@@ -504,7 +504,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
           coverages={[open]}
           onEnded={changed}
           onClose={() => setEnding(null)}
-          onReload={() => setTurn((count) => count + 1)}
+          onReload={found.reload}
         />
       )}
       {mayEdit && !adding && (
@@ -537,7 +537,9 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
  * The buttons of a coverage that ended because its item left: Vendor told clears the mark,
  * and Open again, for an item brought back, clears its end too; then the buttons after them
  * in the row. 0.9.27: each is sent with the coverage's version, so that its stale refusal
- * says so in the row, with Reload, and goes once the coverage is read newer (P-386).
+ * says so in the row, with Reload, and goes once the coverage is read newer (P-386). The
+ * button pressed is not disabled meanwhile, which would take the keyboard off it: a press
+ * then sends nothing.
  */
 function LeftService(props: {
   item: Item;
@@ -550,9 +552,9 @@ function LeftService(props: {
 }) {
   const { item, row, backInService, disabled, onChanged, onReload, children } = props;
   const action = useAction(row.row_version, row.hid);
-  const busy = disabled || action.busy;
 
   async function send(body: Omit<Schemas["CoveragePatch"], "row_version">, done: string) {
+    if (action.busy) return;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
         path: { hid: row.contract_hid, coverage_hid: row.hid },
@@ -567,7 +569,7 @@ function LeftService(props: {
       {row.left_service && (
         <button
           type="button"
-          disabled={busy}
+          disabled={disabled}
           aria-label={`The vendor has been told, for ${row.contract.number}`}
           onClick={() =>
             send(
@@ -582,7 +584,7 @@ function LeftService(props: {
       {row.left_service && backInService && row.contract.record_status !== "retired" && (
         <button
           type="button"
-          disabled={busy}
+          disabled={disabled}
           aria-label={`Open the coverage under ${row.contract.number} again`}
           onClick={() =>
             send(
@@ -976,7 +978,11 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
           }
           onEnded={changed}
           onClose={() => setEnding(null)}
-          onReload={() => setReloads((count) => count + 1)}
+          // The coverages chosen are copies of the grid's read: the form goes with them.
+          onReload={() => {
+            setReloads((count) => count + 1);
+            setEnding(null);
+          }}
         />
       )}
       <DataGrid<Coverage>

@@ -1290,7 +1290,8 @@ function MembersToReview(props: MembersToReviewProps) {
 /**
  * What may be done with a member to review: made active, taken out of the agreement, or
  * retired. 0.9.27: each is sent with the member's version, so that its stale refusal says
- * so in its row, with Reload, and goes once the member is read newer (P-386).
+ * so in its row, with Reload, and goes once the member is read newer (P-386). A button pressed
+ * is not disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
  */
 function ReviewMember(props: {
   agreement: Agreement;
@@ -1311,6 +1312,7 @@ function ReviewMember(props: {
   }
 
   async function change(body: { status?: "active"; agreement_hid?: null }, done: string) {
+    if (action.busy) return;
     const result = await action.run(async () =>
       api.request("patch", "/api/v1/contracts/{hid}", {
         path: { hid: member.hid },
@@ -1334,7 +1336,6 @@ function ReviewMember(props: {
     <>
       <button
         type="button"
-        disabled={action.busy}
         onClick={() =>
           change({ status: "active" }, `${member.number} is Active again, under ${agreement.name}.`)
         }
@@ -1343,7 +1344,6 @@ function ReviewMember(props: {
       </button>
       <button
         type="button"
-        disabled={action.busy}
         onClick={() =>
           change(
             { agreement_hid: null },
