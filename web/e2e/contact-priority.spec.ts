@@ -253,8 +253,12 @@ test("a priority refused over another's change offers Reload, and a priority typ
     await saveDetails(page, box, `Changed here ${id}`);
     await expect(field).toHaveValue("5");
     await expect(form).toContainText("Changed, now “4”. Save replaces it.");
+    // The page reads the record again after the save, and has read it before somebody else
+    // changes it next: it would read that change, and no version would be stale.
+    const after = answer(page, "GET", box.reread);
     await set.click();
     await expect(page.locator(".alert-ok")).toContainText("is now 5.");
+    expect((await after).status()).toBe(200);
     await expect(form).not.toContainText("Changed, now");
     version += 2;
 
