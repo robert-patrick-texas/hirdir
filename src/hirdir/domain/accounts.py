@@ -1248,12 +1248,13 @@ def update_group(
         description = (fields["description"] or "").strip()
         if description != group.description:
             changes.append(change("description", group.description, description))
+    if not changes:
+        return group
     _touch(group, context, row_version)
     for entry in changes:
         setattr(group, entry["field"], entry["new"])
     group.name_key = _key(group.name)
-    if changes:
-        audit.record(db, context, "update", "user_group", group.hid, changes)
+    audit.record(db, context, "update", "user_group", group.hid, changes)
     return group
 
 

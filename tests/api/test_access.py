@@ -183,6 +183,23 @@ def test_stale_edit_is_refused(client: TestClient, admin: dict) -> None:
     assert second.json()["title"] == "Stale version"
 
 
+def test_a_change_of_a_user_group_that_changes_nothing_leaves_its_version_alone(
+    client: TestClient, admin: dict
+) -> None:
+    """As for any record, a change that changes nothing leaves the version alone, and one
+    sent at an old version is refused (P-386 (1))."""
+    group = client.post(f"{API}/user-groups", headers=admin, json={"name": "Readers"}).json()
+    same = {"row_version": group["row_version"], "name": "Readers", "description": None}
+    again = client.patch(f"{API}/user-groups/{group['hid']}", headers=admin, json=same)
+    assert (again.status_code, again.json()["row_version"]) == (200, group["row_version"])
+    changed = client.patch(
+        f"{API}/user-groups/{group['hid']}", headers=admin, json={**same, "name": "Auditors"}
+    )
+    assert changed.json()["row_version"] == group["row_version"] + 1
+    stale = client.patch(f"{API}/user-groups/{group['hid']}", headers=admin, json=same)
+    assert (stale.status_code, stale.json()["title"]) == (409, "Stale version")
+
+
 def test_the_last_admin_cannot_be_removed(client: TestClient, admin: dict) -> None:
     me = client.get(f"{API}/auth/me", headers=admin).json()
     grant = next(
