@@ -37,8 +37,8 @@ export function reordered(rows: readonly Ordered[], hid: string, by: -1 | 1): So
     const sort = (place + 1) * STEP;
     if (row.sort !== sort) changes.push({ hid: row.hid, row_version: row.row_version, sort });
   });
-  // 0.9.27: the row moved goes first. Where another row is refused as stale after it, the
-  // row moved is newer once the list is read again, so the next press of the row is sent
-  // (P-386 (2)).
+  // 0.9.27: the row moved goes first, where its number changes. A row that keeps its number
+  // is not sent, and then a stale refusal is of another row (P-386 (2), review of round 3,
+  // pages-1).
   return [...changes.filter((one) => one.hid === hid), ...changes.filter((one) => one.hid !== hid)];
 }

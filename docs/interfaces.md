@@ -5686,8 +5686,10 @@ until Reload. It says so where the press before got no answer. A press after Rel
 the row read again has come, is not sent. Up and Down read the list again once the value
 has moved. Refused, they leave the refusal to be read, where the list read again at once
 took a stale refusal away. A move sends the value moved first, then each other value whose
-place number changes. So where another value is refused as stale, the value moved is newer
-after Reload, and its next press is sent. Pressed by the keyboard and refused, the button keeps the
+place number changes. A value moved to a place whose number it has already is not sent. A
+stale refusal is kept for the value the server refused. After Reload, Up or Down of the same
+value is not sent until the list read again has the value refused newer. Then it is sent.
+Pressed by the keyboard and refused, the button keeps the
 keyboard: it stays enabled while its change is out, and a press meanwhile does nothing.
 Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
 lost to the page.

@@ -254,6 +254,73 @@ test("Down, refused because somebody else changed the value below, moves the val
   }
 });
 
+// Review of round 3, pages-1: a value moved up to the first place, numbered 10 already, keeps
+// its number. The move sends only the values whose number changes, so the stale refusal is of
+// the value above, and Reload leaves the value pressed at the version it had.
+test("Up of a value that keeps its place number, refused because somebody else changed the value above, moves the value after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const list = "replacement_reason";
+  const listed = `/choices?list=${list}`;
+  // The value above is first of all, and the value pressed second, numbered 10: before every
+  // value of the list numbered 10 too, as its value comes first.
+  const [above, pressed] = [`b_${id.replace(/-/g, "_")}`, `a_${id.replace(/-/g, "_")}`];
+  const made: string[] = [];
+  for (const [value, sort] of [
+    [above, -10],
+    [pressed, 10],
+  ] as const) {
+    const choice = await make(request, headers, "/choices", {
+      list,
+      value,
+      label: `Label ${value}`,
+      sort,
+      active: false,
+    });
+    made.push(choice.hid);
+  }
+  try {
+    const first = await read<Array<{ value: string }>>(request, headers, listed);
+    expect(first.slice(0, 2).map((choice) => choice.value)).toEqual([above, pressed]);
+    const { seen, settled } = await open(page, account);
+    await page.goto(`./admin/choices?list=${list}`);
+    const rowOf = (value: string) =>
+      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
+    const row = rowOf(pressed);
+    const up = row.getByRole("button", { name: `Move ${pressed} up` });
+    await expect(up).toBeEnabled();
+    await settled();
+    const upper = `/choices/${made[0]}`;
+    await changeIt(request, headers, upper, listed, { label: `Theirs ${id}` });
+    const refused = answer(page, "PATCH", upper);
+    await up.click();
+    expect((await refused).status()).toBe(409);
+    await expect(row.locator(".alert > p").first()).toContainText("Record changed.");
+    const reread = answer(page, "GET", "/choices");
+    await row.getByRole("button", { name: "Reload", exact: true }).click();
+    expect((await reread).status()).toBe(200);
+    await expect(rowOf(above).getByLabel(`Label of ${above}`)).toHaveValue(`Theirs ${id}`);
+
+    // The list as it is now: the move is sent, and the value goes above the other.
+    const moved = answer(page, "PATCH", upper);
+    await up.click();
+    expect((await moved).status()).toBe(200);
+    await expect(page.getByText(`${pressed} was moved.`)).toBeVisible();
+    await expect(row.locator(".alert")).toHaveCount(0);
+    const order = await read<Array<{ value: string }>>(request, headers, listed);
+    expect(order.slice(0, 2).map((choice) => choice.value)).toEqual([pressed, above]);
+    await expectClean(page, seen, ["409 PATCH"]);
+  } finally {
+    for (const hid of made) {
+      const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
+      expect(gone.status(), await gone.text()).toBe(204);
+    }
+  }
+});
+
 test("a box of the external systems says its stale refusal above the boxes, which goes once the registration is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
   page,
   account,

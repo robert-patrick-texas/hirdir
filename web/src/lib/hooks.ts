@@ -368,6 +368,24 @@ export function offersReload(error: ApiError): boolean {
 // What an action of a table has seen after a change sent for no row.
 const NO_ROW = { row: null, version: undefined };
 
+// 0.9.27: the record a change that sends several was refused for (review of round 3, pages-1).
+const refusedFor = new WeakMap<ApiError, Row>();
+
+/**
+ * Send one request of a change that sends several records, as Up and Down send each value
+ * whose place number changes, and name the record it sends. A stale refusal is then kept for
+ * that record, not for the row pressed, which may not be among them.
+ */
+export async function sendFor<T>(record: Row, request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (thrown) {
+    const failure = toApiError(thrown);
+    refusedFor.set(failure, record);
+    throw failure;
+  }
+}
+
 /**
  * 0.9.27: whether a failure is said as a warning, in orange, and not as an error, in red
  * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
@@ -399,6 +417,10 @@ export function noticeClass(error: ApiError): string {
  * 0.9.27: one action that the rows of a table share is given `versions` in place of one
  * version, and each change the row it is sent with, `run(change, { version, hid })`. Every
  * rule above then holds for the row of the last change, which `row` names (P-386 (2)).
+ *
+ * 0.9.27: a change that sends several records names each with `sendFor`. Its stale refusal
+ * is kept for the record refused, so that a press of the same row after Reload is not sent
+ * until the page holds that record newer, and then is (review of round 3, pages-1).
  */
 export function useAction(version?: number | Versions, hid?: string): Action {
   const [busy, setBusy] = useState(false);
@@ -421,16 +443,34 @@ export function useAction(version?: number | Versions, hid?: string): Action {
     version: own,
     hid,
   });
+  // The versions the page has of the rows of a table, as it has them now.
+  const rows = useRef(typeof version === "function" ? version : undefined);
   useEffect(() => {
     record.current = { version: own, hid };
-  }, [own, hid]);
-  // The last stale refusal, the version it refused and the record of that version.
-  const refused = useRef<{ error: ApiError; at: number; whose: string | undefined } | null>(null);
+    rows.current = typeof version === "function" ? version : undefined;
+  });
+  // The last stale refusal, the version it refused, the record of that version, and the
+  // record whose press sent it.
+  const refused = useRef<{
+    error: ApiError;
+    at: number;
+    whose: string | undefined;
+    pressed: string | undefined;
+  } | null>(null);
   const run = useCallback<Action["run"]>(async (change, of) => {
     const { version: at, hid: whose } = of ?? record.current;
     setSeen((was) => (of ? { row: of.hid, version: of.version } : was.row === null ? was : NO_ROW));
     const was = refused.current;
-    if (was && was.at === at && was.whose === whose && reloads.has(was.error)) {
+    // The version the page holds of the record refused, where this press sends it again: the
+    // record pressed, or another that a press of the same row sent and was refused for.
+    const holds = !was
+      ? undefined
+      : was.whose === whose
+        ? at
+        : was.pressed === whose && was.whose !== undefined
+          ? rows.current?.(was.whose)
+          : undefined;
+    if (was && holds === was.at && reloads.has(was.error)) {
       const failure = notSent();
       setError(failure);
       // As for a change refused: the page does not say done and refused at once (P-182).
@@ -448,7 +488,12 @@ export function useAction(version?: number | Versions, hid?: string): Action {
       return { ok: true, value };
     } catch (thrown) {
       const failure = toApiError(thrown);
-      if (failure.stale && at !== undefined) refused.current = { error: failure, at, whose };
+      // A change that sends several records names the one refused (sendFor).
+      const named = refusedFor.get(failure);
+      const of = named ? { at: named.version, whose: named.hid } : { at, whose };
+      if (failure.stale && of.at !== undefined) {
+        refused.current = { error: failure, at: of.at, whose: of.whose, pressed: whose };
+      }
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
         if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));

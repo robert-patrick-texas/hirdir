@@ -9,7 +9,7 @@ import { ChangedMeanwhile } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
-import { useAction, useHeld, useLoad, useTitle } from "../lib/hooks";
+import { sendFor, useAction, useHeld, useLoad, useTitle } from "../lib/hooks";
 import { CHOICE_LISTS, optionLabel } from "../lib/options";
 import type { Option } from "../lib/patch";
 import { reordered } from "../lib/reorder";
@@ -131,11 +131,15 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     setDone("");
     const result = await action.run(
       async () => {
+        // Each value is named as it is sent: a stale refusal is of that value, which may not
+        // be the value moved, as that keeps its place number where it has the new one already.
         for (const change of reordered(rows, choice.hid, by)) {
-          await api.request("patch", "/api/v1/choices/{hid}", {
-            path: { hid: change.hid },
-            body: { row_version: change.row_version, sort: change.sort },
-          });
+          await sendFor({ version: change.row_version, hid: change.hid }, () =>
+            api.request("patch", "/api/v1/choices/{hid}", {
+              path: { hid: change.hid },
+              body: { row_version: change.row_version, sort: change.sort },
+            }),
+          );
         }
       },
       { version: choice.row_version, hid: choice.hid },
