@@ -5611,21 +5611,26 @@ says so: "Changed meanwhile to “4”; saving replaces it".
 
 The other forms of the parts of a record are keyed by their row alone, and send its
 version. So what is typed stays while the page reads the record again, a value that
-somebody else changed meanwhile is said beneath its field, and Reload drops what was typed.
-This holds on a circuit's page for Change and End of a cost line, which offered no Reload
-before, and for Change of a segment. It holds for the ID of a record in another system, on
-the page of a place, a circuit, a carrier network or a vendor. It holds for Change of a
-registration, which said a change meanwhile in words of its own. On an item's page the end
-of a coverage stays while the item is saved: the coverage is read again with its rows on
-show, where they went and the form with them. A button of a row that changes the row is
-sent with that row's version: To the other side of a device, Make primary of a person,
-Mark as intended master of a member, Confirmed now and Set back to Registered of a
-registration, Vendor told and Open again of a coverage, and Make active, Take out and
-Retire of an agreement's member to review. Its stale refusal is said in its row, with
-Reload. It goes once the page reads the row newer, also by another form's save, where one
-refusal for the whole table stayed until Reload. Update selected on an agreement's page
-says of a contract that somebody else changed meanwhile that it was changed after the page
-was opened, where it gave the server's words; the page then reads the contracts again.
+somebody else changed meanwhile is said beneath its field, and Reload drops what was
+typed. This holds on a circuit's page for Change and End of a cost line, which offered no
+Reload before, and for Change of a segment. It holds for the ID of a record in another
+system, on the page of a place, a circuit, a carrier network or a vendor. It holds for
+Change of a registration, which said a change meanwhile in words of its own. On an item's
+page the end of a coverage stays while the item is saved: the coverage is read again with
+its rows on show, where they went and the form with them. Refused there, the end of a
+coverage gives the keyboard to Reload, and after Reload it stays open with the day chosen,
+for the coverage as it now is. From a contract's list of items, Reload closes it, as
+before. A button of a row that changes the row is sent with that row's version: To the
+other side of a device, Make primary of a person, Mark as intended master of a member,
+Confirmed now and Set back to Registered of a registration, Vendor told and Open again of
+a coverage, and Make active, Take out and Retire of an agreement's member to review. Its
+stale refusal is said in its row, with Reload. It goes once the page reads the row newer,
+also by another form's save, where one refusal for the whole table stayed until Reload.
+Pressed by the keyboard, the button keeps it while its change is sent and when it is
+refused, and Reload reads the rows again with them on show, so that the keyboard stays in
+the row. Update selected on an agreement's page says of a contract that somebody else
+changed meanwhile that it was changed after the page was opened, where it gave the
+server's words; the page then reads the contracts again.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
