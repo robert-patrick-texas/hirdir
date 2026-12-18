@@ -182,8 +182,8 @@ def _day(record: Row, name: str, days: int) -> str:
     return (date.fromisoformat(record[name]) + timedelta(days=days)).isoformat()
 
 
-# The other person's change of a record of each pattern of path: a `PATCH` of this body,
-# a function of the record.
+# The other person's change of a record of each pattern of path: the body of a `PATCH`,
+# worked out from the record as the page read it.
 OTHER: dict[str, Callable[[Row], Row]] = {
     "/api/v1/addresses/{hid}": lambda _: {"address": "192.0.2.250"},
     "/api/v1/agreements/{hid}": _notes,
@@ -254,7 +254,7 @@ def _put(value: Any) -> Other:
 
 
 def _kims(page: Page) -> None:
-    """Make Kim Lee: a person with an account, a contact and an operator, PR's label."""
+    """Make Kim Lee: a person with an account, a contact and an operator, the label KL."""
     made = page.send(
         "post",
         f"{API}/users",
@@ -356,8 +356,7 @@ def _own(path: str) -> Send:
     """Return how Kim sends a change of a record of her own, through the route of path."""
 
     def send(page: Page, at: str, body: Row) -> Response:
-        own = path if "{" not in path else path.replace("{hid}", at.rsplit("/", 1)[1])
-        return _kim(page).send("patch", own, body)
+        return _kim(page).send("patch", path.replace("{hid}", at.rsplit("/", 1)[1]), body)
 
     return send
 
@@ -384,7 +383,7 @@ class Case:
     sent, where it is not in the route's path, and `send` how the page sends it, where it
     is not as the route has it."""
 
-    body: Any = None
+    body: Any
     find: Callable[[Row], bool] = lambda _: True
     other: Other | Row | None = None
     make: Callable[[Page], None] | None = None
