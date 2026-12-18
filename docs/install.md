@@ -3118,6 +3118,25 @@ Look at the scripts and the files that meet these:
   to, such as the contract and the item of a coverage. Before, it was passed over there. A
   preview made by 0.9.26 that holds such a row has that row refused when it is applied. A
   blank cell still leaves the field as it is.
+- **A circuit's rates have no side** (P-388). `down_mbps` is what the interface at each end
+  receives, and `up_mbps` what it sends. Until now, down was the rate toward the A side. No
+  number changes. Check each circuit that has two different rates and a device on its Z side
+  alone: its device received at the upload rate until now, and receives at the download
+  rate. vakr has read the rates so since 0.10.0.
+- **A text with a character that cannot be seen is refused** (P-390), such as a zero-width
+  space pasted from a web page, in a name, a note or any other text. It is refused at its
+  field, `holds a character that cannot be seen`, also in a file. A record that holds one
+  stays as it is until that field is changed. One in a name of a device or a place stops
+  every pull of vakr, so find those first, in the bundle:
+
+  ```bash
+  hirdir export --format netops --output bundle.json
+  LC_ALL=C.UTF-8 grep -nP '[\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]' bundle.json
+  ```
+
+  No line printed is none found. To look in every table, run `hirdir export --all --output
+  all.zip`, unpack it, and give the same `grep` its CSV files. Each line printed begins with
+  the file, the line and the HID of the record.
 
 On the pages, a save that meets another person's change says "Record changed." with Reload,
 in every form. Reload drops what was typed. A warning is orange and an error is red.

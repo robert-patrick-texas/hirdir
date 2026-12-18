@@ -7,10 +7,14 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.25](docs/releases/v0.9.25.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.27](docs/releases/v0.9.27.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.27, edit clashes and vakr.** When someone else changes a record first, every form
+  says "Record changed." with Reload, and a field says what it is now. Warnings are orange
+  and errors are red. A device can be watched by ping only, and hirdir shows the state that
+  people set in vakr. An item has one name everywhere.
 - **0.9.26, corrections.** Retire waits for the day a circuit's cost side is
   disconnected. A file can no longer empty a field that must hold a value, and
   `hirdir admin` reads an access code on its input, never on its command line. Dialogs
@@ -33,14 +37,14 @@ when it must be replaced.
 - **0.9.21, corrections.** An export loads back whole where a stack member was to leave on
   a later day, and such a day is refused where a person enters it. A tool whose clock
   runs fast no longer hides its next reports.
-- **0.9.20, working with other tools.** One box on a device asks a monitoring tool to take
-  it, and what the tool sees comes back beside the record. A record links to its page in
-  each other system. One file holds what hirdir shares, for vakr and sunstone to read. A
-  circuit's path is kept as segments, each with its carrier, and the port it lands on.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.20, working with other tools.** One box on a device asks a monitoring tool to take
+  it, and what the tool sees comes back beside the record. A record links to its page in
+  each other system. One file holds what hirdir shares, for vakr and sunstone to read. A
+  circuit's path is kept as segments, each with its carrier, and the port it lands on.
 - **0.9.19, speed.** A 10,000-row import previews in 27 s and applies in 36 s, where each
   took about three minutes. A large preview runs in the background and the page shows
   how far it has got. Every filtered, sorted page of the item list answers within
@@ -155,7 +159,7 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.25 is the latest release. How it fits with vakr and sunstone is in
+0.9.27 is the latest release. How it fits with vakr and sunstone is in
 [Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
 and operator documentation, backup and restore checked, and the timing run again on the
 release. The order of work is in the
