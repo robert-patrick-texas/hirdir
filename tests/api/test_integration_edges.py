@@ -908,6 +908,32 @@ def test_another_word_is_refused_at_its_row_alone(lab: Lab, entity: str) -> None
     assert [own_state(lab, holder) for holder in holders] == ["ping", None, None]
 
 
+def test_a_row_that_registers_a_record_gives_it_the_state_in_the_same_event(lab: Lab) -> None:
+    known, asked, new = lab.switches(3)
+    lab.register(asked, None, status="pending")
+    rows = [
+        {"hostname": one["hostname"], "external_id": f"node-{number}", "own_admin_state": "ping"}
+        for number, one in enumerate((known, asked), start=1)
+    ]
+    made = {"hostname": "site2-sw-09", "external_id": "node-9", "own_admin_state": "disabled"}
+
+    done = lab.report("items", *rows, made, mode="upsert")
+
+    assert [row["outcome"] for row in done["rows"]] == ["update", "update", "create"]
+    [came] = lab.make.get("/items", filter="hostname:eq:site2-sw-09")["items"]
+    actions = []
+    for holder, state in ((known, "ping"), (asked, "ping"), (came, "disabled")):
+        registration = lab.registration(holder)
+        assert registration is not None
+        assert (registration["status"], registration["own_admin_state"]) == ("registered", state)
+        event = lab.make.audit(record_hid=registration["hid"], limit=1)[0]
+        told = {one["field"]: one["new"] for one in event["changes"]}
+        assert told["own_admin_state"] == state
+        actions.append(event["action"])
+    assert actions == ["create", "update", "create"]
+    assert lab.registration(new) is None
+
+
 @pytest.mark.parametrize("entity", ["items", "device_groups"])
 def test_only_a_report_of_a_system_sets_the_state(lab: Lab, entity: str) -> None:
     [switch] = lab.switches(1)
