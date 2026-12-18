@@ -49,6 +49,8 @@ export function Tags() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
+  // 0.9.27: counts the presses of Reload in the form of a tag, which makes it anew (P-386).
+  const [anew, setAnew] = useState(0);
   const action = useAction();
   const rows = tags.data ?? [];
   const sorting = useSorting(rows, {
@@ -181,7 +183,7 @@ export function Tags() {
                     )}
                   </tr>
                   {mayEdit && editing === tag.hid && (
-                    <FormRow of={tag.hid} columns={5}>
+                    <FormRow key={anew} of={tag.hid} columns={5}>
                       <TagForm
                         tag={tag}
                         onSaved={() => {
@@ -189,7 +191,10 @@ export function Tags() {
                           changed(`The tag ${tag.label} was saved.`);
                         }}
                         onClose={() => close(tag.hid)}
-                        onReload={tags.reload}
+                        onReload={() => {
+                          setAnew((count) => count + 1);
+                          tags.reload();
+                        }}
                       />
                     </FormRow>
                   )}
@@ -217,14 +222,17 @@ interface TagFormProps {
   onReload: () => void;
 }
 
-/** Change a tag: its label, colour and description. */
+/**
+ * Change a tag: its label, colour and description. 0.9.27: it stays, with what was typed,
+ * while the tags are read again, and takes the tag read again; Reload makes it anew, with
+ * what the tag has now (P-386).
+ */
 function TagForm({ tag, onSaved, onClose, onReload }: TagFormProps) {
   return (
     <section className="panel" aria-labelledby="edit-tag" data-testid="tag-form">
       <h2 id="edit-tag">The tag {tag.label}</h2>
       <EditForm<Tag, Schemas["TagPatch"]>
         closes
-        key={`${tag.hid} ${tag.row_version}`}
         specs={SPECS}
         record={tag}
         save={(body) =>

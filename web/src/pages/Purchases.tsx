@@ -15,7 +15,8 @@ import { UnderWay } from "../components/UnderWay";
 import { effectiveLabel, effectiveText } from "../lib/effective";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { takeKeyboard } from "../lib/keyboard";
 import { EVERY } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -659,10 +660,11 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
   const [adding, setAdding] = useState(false);
-  const [mine, setMine] = useState(0);
+  // 0.9.27: counts the presses of Reload under Change, which makes that form anew (P-386).
+  const [anew, setAnew] = useState(0);
   const sort = useServerSort<PurchaseLine>({ fields: LINES_SORT, onChange: () => setOffset(0) });
   const lines = sort.held(
-    useLoad(`lines ${request.hid} ${offset} ${turn} ${mine} ${sort.param ?? ""}`, (signal) =>
+    useLoad(`lines ${request.hid} ${offset} ${sort.param ?? ""}`, (signal) =>
       api.request("get", "/api/v1/purchase-requests/{hid}/lines", {
         path: { hid: request.hid },
         query: { limit: LINES_PAGE, offset, ...sort.query },
@@ -670,6 +672,9 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
       }),
     ),
   );
+  // 0.9.27: read again with the lines on show, so that the form of a line stays with what
+  // was typed in it while the request is read again (P-386).
+  useReloadOn(turn, lines.reload);
   const rows = lines.data?.items ?? [];
   const holdsAll = lines.data !== undefined && lines.data.total <= rows.length;
   const line = rows.find((row) => row.hid === open?.hid) ?? null;
@@ -849,19 +854,22 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
       )}
       {mayEdit && line && open?.what === "receive" && (
         <Receive
-          key={`receive ${line.hid} ${line.row_version} ${line.received_quantity}`}
+          key={`receive ${line.hid}`}
           line={line}
           onReceived={(text) => changed(text, { hid: line.hid, what: "arrived" })}
-          onReload={() => setMine((count) => count + 1)}
+          onReload={lines.reload}
           onClose={() => setOpen(null)}
         />
       )}
       {mayEdit && line && open?.what === "change" && (
         <ChangeLine
-          key={`change ${line.hid} ${line.row_version}`}
+          key={`change ${line.hid} ${anew}`}
           line={line}
           onSaved={(text) => changed(text)}
-          onReload={() => setMine((count) => count + 1)}
+          onReload={() => {
+            setAnew((count) => count + 1);
+            lines.reload();
+          }}
           onClose={() => setOpen(null)}
         />
       )}
@@ -1051,6 +1059,11 @@ interface LineFormProps {
   onClose: () => void;
 }
 
+/**
+ * Change a line. 0.9.27: it stays, with what was typed, while the lines are read again, and
+ * takes the line read again. Reload makes it anew, with what the line has now, and it takes
+ * the keyboard that Reload had (P-386).
+ */
 function ChangeLine({
   line,
   onSaved,
@@ -1071,7 +1084,9 @@ function ChangeLine({
   );
   return (
     <section className="panel" aria-labelledby="change-line" data-testid="change-line">
-      <h3 id="change-line">Change {line.name}</h3>
+      <h3 id="change-line" tabIndex={-1} ref={takeKeyboard}>
+        Change {line.name}
+      </h3>
       <Problem error={sites.error} />
       <EditForm<PurchaseLine, Schemas["PurchaseLinePatch"]>
         closes
@@ -1101,6 +1116,9 @@ function ChangeLine({
  * Receive a line: say which items arrived, by the serial number, the asset tag or the
  * name of each, with the day and the location they were put in. The server makes them,
  * in Delivered, of the line's model, each naming the line: all of them, or none.
+ *
+ * 0.9.27: sent with the line's version. It stays while the lines are read again and takes
+ * the line read again. What arrived is what is chosen to be done: Reload keeps it (P-386).
  */
 function Receive({
   line,
@@ -1124,7 +1142,7 @@ function Receive({
   const theOne = only.data ?? null;
   const chosen = location === "" && !touched && theOne ? theOne.value : location;
   const [found, setFound] = useState({ error: "", countError: "" });
-  const action = useAction();
+  const action = useAction(line.row_version, line.hid);
   const known = ["delivered_on", "location_hid", "quantity"];
   // Opened by Receive, the form comes into the window with the keyboard in the box of
   // what arrived (P-209, as P-190 for a new form).
