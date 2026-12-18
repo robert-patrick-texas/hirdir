@@ -19,15 +19,16 @@ from hirdir.db.models import Contact, Operator, User
 from hirdir.domain import accounts, contacts, operators, records
 from hirdir.domain.accounts import Principal
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Invalid, NotAllowed, NotFound, StaleVersion
+from hirdir.domain.errors import Conflict, Invalid, NotAllowed, StaleVersion
 
 # What a person changes of the contact they are, and of an operator they are behind.
 CONTACT_FIELDS = ("name", "email", "phone", "phone2", "organization")
 OPERATOR_FIELDS = ("label", "colour")
 ASK_AN_ADMIN = "an Admin gives an account its contact"
-# A change of a contact that the account does not have now, in the cut of P-387: with no
-# HID, and true also of a contact that the account never had.
+# A change of a contact, or of a label, that is not the account's now, in the cut of P-387:
+# with no HID, and true also of one that the account never had.
 NOT_YOUR_CONTACT = "Not saved: that contact is not yours now. Check your profile, then try again."
+NOT_YOUR_LABEL = "Not saved: that label is not yours now. Check your profile, then try again."
 
 
 def contact_of(db: Session, user: User) -> Contact | None:
@@ -103,16 +104,19 @@ def update_operator(
     fields: dict[str, Any],
 ) -> Operator:
     """Change the label or the colour of an operator the person is behind, by the rules
-    of any change of an operator, audited as one, by the person. An operator of
-    another, one with nobody behind it and one that is retired are as none. A page that
-    read one before somebody else retired it or gave it to another contact is told first
-    that it has changed, as for any change (P-386 (1))."""
+    of any change of an operator, audited as one, by the person. A page that read one
+    before somebody else retired it or gave it to another contact is told first that it
+    has changed, as for any change (P-386 (1)).
+
+    0.9.27: an operator that is there and that the person is not behind now is refused as
+    stale too, at its own version: an Admin gave the account another contact meanwhile, or
+    took its contact away, and the page that shows the label offers Reload (P-386). An
+    operator of another, one with nobody behind it and one that is retired are so too."""
     person = _person(principal)
-    there = db.get(Operator, hid)
-    if there is not None:
-        records.refuse_stale(there, row_version)
-    if hid not in {one.hid for one in operators_of(db, person)}:
-        raise NotFound(f"there is no operator {hid} that you are behind")
+    there = operators.get_operator(db, hid)
+    records.refuse_stale(there, row_version)
+    if there not in operators_of(db, person):
+        raise StaleVersion(NOT_YOUR_LABEL)
     return operators.update_operator(db, context, hid, row_version, _own(fields, OPERATOR_FIELDS))
 
 

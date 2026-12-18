@@ -418,10 +418,16 @@ two versions were the same. A change made after the Admin took the contact away 
 `409` with no way to read the profile again.
 
 `PATCH /auth/me/operators/{hid}` takes `row_version` and either of `label` and
-`colour`, of an operator that is not retired and whose contact is the person's; any
-other operator is a `404`, and a field it does not know a `422`. A version that is no
-longer the operator's is a `409` `Stale version` first, as where somebody else retired
-it or gave it to another contact meanwhile (P-386 (1)). It is held to the rules of
+`colour`, of an operator that is not retired and whose contact is the person's; an
+operator that is not there is a `404`, and a field it does not know a `422`. A version
+that is no longer the operator's is a `409` `Stale version` first, as where somebody else
+retired it or gave it to another contact meanwhile (P-386 (1)). 0.9.27: any other
+operator is a `409` `Stale version` too, at its own version, because the label is not the
+person's now (P-386). So it is where an Admin gave the account another contact, or took
+its contact away. The detail is
+`Not saved: that label is not yours now. Check your profile, then try again.` The page
+offers Reload, which shows the labels the person is behind now. Before, it was a `404`,
+`there is no operator … that you are behind`. It is held to the rules of
 `PATCH /operators/{hid}`, a label that another operator has being a `409` that names
 it, and is audited as an `update` of the operator. The answer is that of
 `GET /auth/me`.
@@ -4549,7 +4555,10 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     being typed shown beside the chip as the lists will show it. Its button, Save and the
     label, sends what was changed to `PATCH /auth/me/operators/{hid}`; a label that another operator has is
     refused at the field, with that operator as a link, and the colour chosen with it
-    is kept. Saved, the page says "The operator KL was saved." Somebody behind no
+    is kept. Saved, the page says "The operator KL was saved." 0.9.27: where an Admin
+    has given the account another contact meanwhile, or taken it away, the save is
+    refused as stale and offers Reload (P-386). Reload shows the labels the person is
+    behind now, and that label is gone. Somebody behind no
     operator has no such part, and the line "You are behind no operator."
   - **Access code**: Access code you have, New access code, and New access code again.
     All three are masked, and each is named for a password manager, the first

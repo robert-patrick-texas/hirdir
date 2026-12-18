@@ -887,3 +887,88 @@ test("P-386: Details is refused as stale where an Admin gave the account another
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
   await disable(request, headers, [person]);
 });
+
+// 0.9.27, the owner's answer of 2026-12-18: a label the page shows as the person's, which an
+// Admin's change of the account's contact has made another's, is "Record changed" with
+// Reload, where it was "there is no operator … that you are behind" (P-386).
+test("P-386: a label read before an Admin gave the account another contact is refused as stale, nothing is written, and Reload shows the labels the person is behind now", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const kay = await createAccount(request, `e2e-${suffix}-kay`, "viewer", {
+    name: `Kay Example ${suffix}`,
+  });
+  const own = await contactOf(request, headers, kay);
+  const old = `K1-${suffix}`;
+  const label = await make(request, headers, "/operators", {
+    label: old,
+    contact_hid: own,
+    colour: "#1f6feb",
+    record_status: "active",
+  });
+  // Another contact with a label of its own, which no account stands on.
+  const rex = await make(request, headers, "/contacts", {
+    name: `Rex Example ${suffix}`,
+    record_status: "active",
+  });
+  const next = `R1-${suffix}`;
+  await make(request, headers, "/operators", {
+    label: next,
+    contact_hid: rex.hid,
+    record_status: "active",
+  });
+  // What the person's save would change of the label: its version, its label and its colour.
+  // Whose account it is on follows the contact, and changes with the Admin's change.
+  const labelNow = async () => {
+    const now = await read<{ colour: string | null; label: string; row_version: number }>(
+      request,
+      headers,
+      `/operators/${label.hid}`,
+    );
+    return { colour: now.colour, label: now.label, row_version: now.row_version };
+  };
+  const before = await labelNow();
+
+  const seen = await watch(page.context());
+  await signIn(page, kay);
+  await openProfile(page);
+  const part = region(page, old);
+  const colour = part
+    .getByRole("group", { name: "Colour", exact: true })
+    .getByRole("textbox", { name: "Colour", exact: true });
+  await expect(colour).toHaveValue("#1f6feb");
+
+  // The file's Admin, in a session of its own, gives the account Rex Example's contact.
+  const path = `/users/${encodeURIComponent(kay.hid)}`;
+  const user = await read<{ row_version: number }>(request, headers, path);
+  const given = await request.patch(`./api/v1${path}`, {
+    headers,
+    data: { row_version: user.row_version, contact_hid: rex.hid },
+  });
+  expect(given.status(), await given.text()).toBe(200);
+
+  // The save of the label read before is refused as stale, and the label is as it was.
+  await colour.fill("#8250DF");
+  const refused = answer(page, "PATCH", `/auth/me/operators/${label.hid}`);
+  await part.getByRole("button", { name: `Save ${old}`, exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(part.locator(".alert > p").first()).toHaveText(STALE);
+  expect(await labelNow()).toEqual(before);
+
+  // Reload shows the contact and the labels the account has now: the label read is gone.
+  const reread = answer(page, "GET", "/auth/me");
+  await part.getByRole("button", { name: "Reload", exact: true }).click();
+  expect((await reread).status()).toBe(200);
+  await expect(region(page, "Details").getByLabel("Name (required)", { exact: true })).toHaveValue(
+    `Rex Example ${suffix}`,
+  );
+  await expect(page.getByTestId("profile-operator")).toHaveCount(1);
+  await expect(region(page, next)).toBeVisible();
+  await expect(region(page, old)).toHaveCount(0);
+  expect(await labelNow()).toEqual(before);
+  await expectClean(page, seen, ["409 PATCH"]);
+  await disable(request, headers, [kay]);
+});

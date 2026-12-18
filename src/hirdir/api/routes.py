@@ -128,8 +128,8 @@ def update_own_operator(
 ) -> schemas.MeOut:
     """Change the label or the colour of an operator the signed-in person is behind, by
     the rules of `PATCH /operators/{hid}`. For a session of any role; a service token
-    is refused. An operator that is another's, or retired, is a `404`
-    (P-294)."""
+    is refused. An operator that is not there is a `404` (P-294). One that the person is
+    not behind now, as another's or a retired one, is a `409` `Stale version` (P-386)."""
     fields = body.model_dump(exclude={"row_version"}, exclude_unset=True)
     profile.update_operator(db, principal, context, hid, body.row_version, fields)
     return views.me_out(db, principal.user)

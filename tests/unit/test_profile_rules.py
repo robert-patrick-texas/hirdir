@@ -175,9 +175,13 @@ def test_a_person_changes_the_operators_they_are_behind_and_no_other(db: Session
     operators.retire_operator(db, audit.SYSTEM, old.hid, old.row_version)
     assert [one.label for one in profile.operators_of(db, kim)] == ["klee"]
 
+    # 0.9.27: one that is there and not the person's now is stale, at its own version too;
+    # one that is not there is not found (P-386).
     for other in (theirs, open_label, old):
-        with pytest.raises(NotFound, match="that you are behind"):
+        with pytest.raises(StaleVersion, match="that label is not yours now"):
             profile.update_operator(db, *_as(kim), other.hid, other.row_version, {"label": "taken"})
+    with pytest.raises(NotFound, match="there is no operator"):
+        profile.update_operator(db, *_as(kim), "no-such-hid", 1, {"label": "taken"})
     changed = profile.update_operator(db, *_as(kim), mine.hid, mine.row_version, {"label": "KL"})
     assert (changed.label, changed.contact_hid) == ("KL", kim.contact_hid)
     assert operators.get_operator(db, theirs.hid).label == "sokafor"
