@@ -1063,6 +1063,13 @@ main:has(.grid-page) {
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
 }
 
+/* 0.9.27: with no filter box before it, the button is at the left edge of the page: the menu
+   opens to the right of there, where it ran out of the window. */
+.grid-switches:first-child > .grid-columns:first-child .grid-columns-menu {
+  right: auto;
+  left: 0;
+}
+
 .grid-columns fieldset {
   max-width: none;
   max-height: 22rem;
