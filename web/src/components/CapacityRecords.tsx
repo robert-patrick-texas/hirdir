@@ -143,8 +143,8 @@ const NEWEST_FIRST = ["-week_of"];
 /** The records, a page at a time, the newest week first until a header is clicked. */
 function Records({ mayEdit, turn, onChanged }: RecordsProps) {
   const [offset, setOffset] = useState(0);
-  // The record being corrected, as it was when Correct was pressed.
-  const [correcting, setCorrecting] = useState<CapacityRecord | null>(null);
+  // The HID of the record being corrected.
+  const [correcting, setCorrecting] = useState<string | null>(null);
   const removing = useAction();
   const sort = useServerSort<CapacityRecord>({
     fields: CAPACITY_RECORDS_SORT,
@@ -163,14 +163,15 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
   useReloadOn(turn, records.reload);
   const items = records.data?.items ?? [];
   const holdsAll = records.data ? records.data.total === items.length : false;
-  const corrected = correcting && (items.find((one) => one.hid === correcting.hid) ?? correcting);
+  // 0.9.27: the record as it was read last: the form goes with its row (P-386).
+  const corrected = items.find((one) => one.hid === correcting) ?? null;
 
   async function remove(record: CapacityRecord) {
     const result = await removing.run(() =>
       api.request("delete", "/api/v1/capacity-records/{hid}", { path: { hid: record.hid } }),
     );
     if (result.ok) {
-      if (correcting?.hid === record.hid) setCorrecting(null);
+      if (correcting === record.hid) setCorrecting(null);
       onChanged(`The record of the week of ${record.week_of} was removed.`);
     }
   }
@@ -213,7 +214,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                     key={record.hid}
                     data-week={record.week_of}
                     data-adjusted={record.adjusted ? "true" : "false"}
-                    aria-current={correcting?.hid === record.hid ? "true" : undefined}
+                    aria-current={correcting === record.hid ? "true" : undefined}
                   >
                     <th scope="row" className="nowrap">
                       {record.week_of}
@@ -233,7 +234,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                       <td className="nowrap">
                         <button
                           type="button"
-                          onClick={() => setCorrecting(record)}
+                          onClick={() => setCorrecting(record.hid)}
                           disabled={removing.busy}
                         >
                           Correct
