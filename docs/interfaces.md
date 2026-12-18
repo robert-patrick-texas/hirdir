@@ -5619,10 +5619,10 @@ save before got no answer. Reload reads the list again and drops what was typed 
 record. A form that closes once it has saved stays too, as every other form does. A save
 pressed before the list read again has come is not sent, and the form says so. Pressed by
 the keyboard, Reload leaves the keyboard in the form. What is chosen to be done stays
-through Reload: what arrived on a line, a file chosen as a new edition, and why a week is
-corrected. The roles a group grants stay on show while the group is read again. A form
-that sends no version is never stale, and is left as it was: one that makes a record,
-grants a role or makes a token.
+through Reload: what arrived on a line, and a file chosen as a new edition. Why a week is
+corrected goes with the figures typed. The roles a group grants stay on show while the
+group is read again. A form that sends no version is never stale, and is left as it was:
+one that makes a record, grants a role or makes a token.
 
 0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
 contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
