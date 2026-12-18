@@ -830,7 +830,7 @@ own_and_retired() {
         '201 201 201 200 200 200 ["viewer", "Example Own Person", null, 1, [["PKO", 1]]]'
 
     token=$here
-    api PATCH /auth/me/contact '{"row_version": 1, "name": "Example Own Person-Lee", "email": "own.person-lee@example.net", "phone": "+1 555 0182", "phone2": "+1 555 0183", "organization": "Example Networks"}'
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$own_contact\", \"row_version\": 1, \"name\": \"Example Own Person-Lee\", \"email\": \"own.person-lee@example.net\", \"phone\": \"+1 555 0182\", \"phone2\": \"+1 555 0183\", \"organization\": \"Example Networks\"}"
     made=$status
     api PATCH "/auth/me/operators/$own_label" '{"row_version": 1, "label": "PKO2", "colour": "#1f6feb"}'
     made="$made $status $(json '[[o["label"], o["colour"]] for o in d["operators"]]')"
@@ -901,10 +901,10 @@ own_and_retired() {
     api POST "/users/$other/access-code" '{}'
     made="$made $status"
     api GET /auth/me
-    api PATCH /auth/me/contact "{\"row_version\": $(json 'd["contact"]["row_version"]'), \"email\": \"other.person@example.net\"}"
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$own_contact\", \"row_version\": $(json 'd["contact"]["row_version"]'), \"email\": \"other.person@example.net\"}"
     made="$made $status $(json '[[e["field"] for e in d["errors"]], d["existing"]["label"]]')"
     token=$secret
-    api PATCH /auth/me/contact '{"row_version": 1, "name": "Taken"}'
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$own_contact\", \"row_version\": 1, \"name\": \"Taken\"}"
     made="$made $status"
     api POST /auth/me/access-code "{\"current_access_code\": \"$secret\", \"access_code\": \"$own_cli\"}"
     made="$made $status"
@@ -912,9 +912,9 @@ own_and_retired() {
     api GET "/contacts/$other_contact"
     made="$made $(json '[d["name"], d["email"], d["row_version"]]')"
     api GET "/operators/$other_label"
-    expect "S56 and the user changes nothing of another person: the operator of another is not found by the routes of their own, the contact, the operator and the access code of another are not theirs by the routes of the inventory, and an email that another contact has is refused with that contact named; a service token is refused by the routes of a person's own; the other person is as it was" \
+    expect "S56 and the user changes nothing of another person: the operator of another is refused as not theirs by the routes of their own, the contact, the operator and the access code of another are not theirs by the routes of the inventory, and an email that another contact has is refused with that contact named; a service token is refused by the routes of a person's own; the other person is as it was" \
         "$made $(json_field label)" \
-        '404 403 403 403 409 [["email"], "Example Other Person"] 403 403 ["Example Other Person", "other.person@example.net", 1] PKT'
+        '409 403 403 403 409 [["email"], "Example Other Person"] 403 403 ["Example Other Person", "other.person@example.net", 1] PKT'
 
     # The same by the client commands, as that person.
     token=$mine

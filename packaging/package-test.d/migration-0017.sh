@@ -387,7 +387,7 @@ profile_0017() {
         '200 200 200 ["viewer", "Example Label Person", "Example Operations", true, [["UP17", true], ["UQ17", true]]]'
 
     token=$here
-    api PATCH /auth/me/contact "{\"row_version\": $(json 'd["contact"]["row_version"]'), \"name\": \"Example Label Person-Smith\", \"email\": \"label.person-smith@example.net\", \"phone\": \"+1 555 0175\", \"phone2\": \"+1 555 0176\", \"organization\": \"Example Field Operations\"}"
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$(json 'd["contact"]["hid"]')\", \"row_version\": $(json 'd["contact"]["row_version"]'), \"name\": \"Example Label Person-Smith\", \"email\": \"label.person-smith@example.net\", \"phone\": \"+1 555 0175\", \"phone2\": \"+1 555 0176\", \"organization\": \"Example Field Operations\"}"
     made=$status
     api PATCH "/auth/me/operators/${operators_0017[0]}" "{\"row_version\": $(json '[o["row_version"] for o in d["operators"] if o["label"] == "UP17"][0]'), \"label\": \"UP18\", \"colour\": \"#1f6feb\"}"
     made="$made $status $(json '[[o["label"], o["colour"]] for o in d["operators"]]')"
@@ -463,15 +463,16 @@ profile_0017() {
     api POST "/users/${users_0017[grouped]}/access-code" '{}'
     made="$made $status"
     api GET /auth/me
-    api PATCH /auth/me/contact "{\"row_version\": $(json 'd["contact"]["row_version"]'), \"email\": \"grouped.engineer@example.net\"}"
+    hid=$(json 'd["contact"]["hid"]')
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$hid\", \"row_version\": $(json 'd["contact"]["row_version"]'), \"email\": \"grouped.engineer@example.net\"}"
     made="$made $status $(json '[[e["field"] for e in d["errors"]], d["existing"]["label"]]')"
     token=$secret_0017
-    api PATCH /auth/me/contact '{"row_version": 1, "name": "Taken"}'
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$hid\", \"row_version\": 1, \"name\": \"Taken\"}"
     made="$made $status"
     token=$admin
     api GET "/operators/$other"
-    expect "S56 and it changes nothing of another: an operator of another is not found by the routes of its own, and is not its to change by the routes of the inventory, nor are the contact and the access code of another; an email that another contact has is refused with that contact named; and the service token from before is refused by the routes of a person's own" \
-        "$made $(json_field label)" '404 403 403 403 409 [["email"], "Example Grouped Engineer"] 403 UW7'
+    expect "S56 and it changes nothing of another: an operator of another is refused as not its own by the routes of its own, and is not its to change by the routes of the inventory, nor are the contact and the access code of another; an email that another contact has is refused with that contact named; and the service token from before is refused by the routes of a person's own" \
+        "$made $(json_field label)" '409 403 403 403 409 [["email"], "Example Grouped Engineer"] 403 UW7'
 }
 
 # retired_0017: S57 on what was carried over. The account from before that is in two
@@ -627,7 +628,7 @@ left_0017() {
     made=$status
     api GET /auth/me
     made="$made $(json '[d["contact"]["record_status"], d["operators"]]')"
-    api PATCH /auth/me/contact "{\"row_version\": $(json 'd["contact"]["row_version"]'), \"phone\": \"+1 555 0177\"}"
+    api PATCH /auth/me/contact "{\"contact_hid\": \"$(json 'd["contact"]["hid"]')\", \"row_version\": $(json 'd["contact"]["row_version"]'), \"phone\": \"+1 555 0177\"}"
     made="$made $status"
     token=$admin
     api GET "/users/$hid"
