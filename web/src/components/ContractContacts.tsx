@@ -49,6 +49,8 @@ interface ContractContactsProps {
   agreement?: { hid: string; name: string } | null;
   mayEdit: boolean;
   onChanged: (text: string) => void;
+  /** Read the record again, as when someone else has changed one of its namings. */
+  onReload: () => void;
 }
 
 /** One contact in force, with its role and where it came from. */
@@ -60,7 +62,7 @@ interface Row {
 
 /** The account managers and support contacts in force, own or from the agreement. */
 export function ContractContacts(props: ContractContactsProps) {
-  const { of, record, name, agreement = null, mayEdit, onChanged } = props;
+  const { of, record, name, agreement = null, mayEdit, onChanged, onReload } = props;
   const removing = useAction();
   const lists: Record<Role, InForce> = {
     account_manager: record.effective.account_managers,
@@ -215,11 +217,11 @@ export function ContractContacts(props: ContractContactsProps) {
                         ) : (
                           <>
                             <PriorityForm
-                              key={`${naming.hid} ${naming.row_version}`}
                               what={`${contact.name} as ${roleOne(role)}`}
-                              priority={naming.priority}
+                              naming={naming}
                               save={(priority) => setPriority(naming, priority)}
                               onChanged={onChanged}
+                              onReload={onReload}
                             />
                             <ConfirmButton
                               label="Remove"

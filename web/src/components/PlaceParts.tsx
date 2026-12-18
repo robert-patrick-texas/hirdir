@@ -768,9 +768,8 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                     {mayEdit && (
                       <td className="row-actions">
                         <PriorityForm
-                          key={`${assignment.hid} ${assignment.row_version}`}
                           what={`${name} as ${role.label}`}
-                          priority={assignment.priority}
+                          naming={assignment}
                           save={(priority) =>
                             api.request("patch", "/api/v1/contact-assignments/{hid}", {
                               path: { hid: assignment.hid },
@@ -778,6 +777,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                             })
                           }
                           onChanged={onChanged}
+                          onReload={assignments.reload}
                         />
                         <ConfirmButton
                           label="Remove"

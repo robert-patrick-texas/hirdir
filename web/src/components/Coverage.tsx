@@ -4,7 +4,7 @@
 // selected are put under a contract in one request. A coverage is ended with a date and
 // is never removed.
 
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import {
@@ -29,7 +29,7 @@ import {
 } from "../lib/contracts";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn } from "../lib/hooks";
 import { EVERY, useSettings } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
@@ -44,6 +44,7 @@ import type { GridColumn } from "./grid/columns";
 import { DataGrid } from "./grid/DataGrid";
 import { ItemPicker } from "./ItemPicker";
 import { Notice, Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
 import { ValueLink } from "./ValueLink";
@@ -105,7 +106,11 @@ interface EndCoverageProps {
   coverages: readonly Coverage[];
   onEnded: (text: string) => void;
   onClose: () => void;
-  /** Read the coverages again, as when one of them has changed since. */
+  /**
+   * Read the coverages again, as when one of them has changed since. 0.9.27: the form
+   * stays, with the day chosen, for the coverage read again; a page that gives it copies
+   * closes it too (P-386).
+   */
   onReload: () => void;
   /**
    * 0.9.6 (P-213): the contract's own last day, where the page has it: an end given on
@@ -128,8 +133,11 @@ export function EndCoverage({
 }: EndCoverageProps) {
   const [day, setDay] = useState(() => today());
   const [ended, setEnded] = useState(0);
-  const action = useAction();
+  // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
+  const [only] = coverages.length === 1 ? coverages : [];
+  const action = useAction(only?.row_version, only?.hid);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
+  const [form, refusedNow] = useShownRefusal();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -153,6 +161,7 @@ export function EndCoverage({
       }
     });
     if (result.ok) onEnded(endedText(day, answers));
+    else refusedNow();
   }
 
   // 0.9.6 (P-213): an end on the contract's own last day is kept as blank by the
@@ -171,15 +180,8 @@ export function EndCoverage({
         The last day the cover holds. The coverage stays on record with that day, and is in force
         until the day has passed. A coverage is never removed.
       </p>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem
-          error={action.error}
-          shown={["ends_on"]}
-          onReload={() => {
-            onReload();
-            onClose();
-          }}
-        />
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
+        <Problem error={action.error} shown={["ends_on"]} onReload={onReload} />
         {action.error && ended > 0 && (
           <p className="warning">
             {plural(ended, "coverage was", "coverages were")} ended before this one was refused.
@@ -253,13 +255,16 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   const [ending, setEnding] = useState<string | null>(null);
   // Read again when the item itself changed: a move to Released or to Archived, or a
   // retirement, ends its coverage on that day, and the rows here are then other rows.
+  // 0.9.27: with the rows on show meanwhile, so that a form open beneath them stays, with
+  // what was typed in it (P-386).
   const standing = `${item.row_version} ${item.lifecycle_state ?? ""} ${item.record_status}`;
-  const found = useLoad(`item-coverage ${item.hid} ${turn} ${standing}`, (signal) =>
+  const found = useLoad(`item-coverage ${item.hid} ${turn}`, (signal) =>
     api.request("get", "/api/v1/contract-coverage", {
       query: { filter: `item_hid:eq:${item.hid}`, limit: EVERY, sort: ["-in_force"] },
       signal,
     }),
   );
+  useReloadOn(standing, found.refresh);
   const rows = found.data?.items ?? [];
   const sorting = useSorting(rows, {
     contract: (row) => row.contract.number,
@@ -271,7 +276,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   });
   const day = today();
   const open = rows.find((row) => row.hid === ending) ?? null;
-  const action = useAction();
+  const removing = useAction();
   const pending = renewalPending(item.coverage);
   // Out of service, the contracts that still count it, each once: the list to send the vendor.
   const counting = item.out_of_service_contracts.filter(
@@ -290,40 +295,9 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
     onChanged(text);
   }
 
-  /** Say that the vendor has been told the item left: the mark is cleared. */
-  async function vendorTold(row: Coverage) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
-        path: { hid: row.contract_hid, coverage_hid: row.hid },
-        body: { row_version: row.row_version, left_service: false },
-      }),
-    );
-    if (result.ok) {
-      changed(`${row.contract.vendor} has been told that ${itemName(item)} left service.`);
-    }
-  }
-
-  /**
-   * Open again a coverage that was ended because the item left, for an item that was
-   * brought back: its end and its mark are cleared, and it runs with its contract.
-   */
-  async function openAgain(row: Coverage) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
-        path: { hid: row.contract_hid, coverage_hid: row.hid },
-        body: { row_version: row.row_version, ends_on: null, left_service: false },
-      }),
-    );
-    if (result.ok) {
-      changed(
-        `The coverage of ${itemName(item)} under ${row.contract.number} is open again, with the period of the contract.`,
-      );
-    }
-  }
-
   /** Remove a coverage that was a mistake. What it was is in the audit trail. */
   async function remove(row: Coverage) {
-    const result = await action.run(() =>
+    const result = await removing.run(() =>
       api.request("delete", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
         path: { hid: row.contract_hid, coverage_hid: row.hid },
       }),
@@ -389,7 +363,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
         )}
       </dl>
       <Problem error={found.error} />
-      <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
+      <Problem error={removing.error} />
       {found.loading && !found.data && <UnderWay words="Loading…" />}
       {found.data && rows.length === 0 && (
         <p className="muted">It has never been under a contract.</p>
@@ -475,50 +449,37 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
                     </td>
                     {mayEdit && (
                       <td className="row-actions">
-                        {row.left_service && (
-                          <button
-                            type="button"
-                            disabled={action.busy}
-                            aria-label={`The vendor has been told, for ${row.contract.number}`}
-                            onClick={() => vendorTold(row)}
-                          >
-                            Vendor told
-                          </button>
-                        )}
-                        {row.left_service &&
-                          backInService &&
-                          row.contract.record_status !== "retired" && (
+                        <LeftService
+                          item={item}
+                          row={row}
+                          backInService={backInService}
+                          disabled={removing.busy}
+                          onChanged={changed}
+                          onReload={found.reload}
+                        >
+                          {endable(row, day) && row.contract.record_status !== "retired" && (
                             <button
                               type="button"
-                              disabled={action.busy}
-                              aria-label={`Open the coverage under ${row.contract.number} again`}
-                              onClick={() => openAgain(row)}
+                              disabled={removing.busy}
+                              aria-label={`End the coverage under ${row.contract.number}`}
+                              onClick={() => {
+                                setAdding(false);
+                                setEnding(row.hid);
+                              }}
                             >
-                              Open again
+                              End
                             </button>
                           )}
-                        {endable(row, day) && row.contract.record_status !== "retired" && (
-                          <button
-                            type="button"
-                            disabled={action.busy}
-                            aria-label={`End the coverage under ${row.contract.number}`}
-                            onClick={() => {
-                              setAdding(false);
-                              setEnding(row.hid);
-                            }}
+                          <ConfirmButton
+                            label="Remove"
+                            title={`Remove the coverage under ${row.contract.number}?`}
+                            confirmLabel="Remove the coverage"
+                            onConfirm={() => remove(row)}
+                            disabled={removing.busy}
                           >
-                            End
-                          </button>
-                        )}
-                        <ConfirmButton
-                          label="Remove"
-                          title={`Remove the coverage under ${row.contract.number}?`}
-                          confirmLabel="Remove the coverage"
-                          onConfirm={() => remove(row)}
-                          disabled={action.busy}
-                        >
-                          <p>{REMOVE_NOTE}</p>
-                        </ConfirmButton>
+                            <p>{REMOVE_NOTE}</p>
+                          </ConfirmButton>
+                        </LeftService>
                       </td>
                     )}
                   </tr>
@@ -539,11 +500,11 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
       )}
       {mayEdit && open && (
         <EndCoverage
-          key={`${open.hid} ${open.row_version}`}
+          key={open.hid}
           coverages={[open]}
           onEnded={changed}
           onClose={() => setEnding(null)}
-          onReload={() => setTurn((count) => count + 1)}
+          onReload={found.reload}
         />
       )}
       {mayEdit && !adding && (
@@ -569,6 +530,75 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
         />
       )}
     </section>
+  );
+}
+
+/**
+ * The buttons of a coverage that ended because its item left: Vendor told clears the mark,
+ * and Open again, for an item brought back, clears its end too; then the buttons after them
+ * in the row. 0.9.27: each is sent with the coverage's version, so that its stale refusal
+ * says so in the row, with Reload, and goes once the coverage is read newer (P-386). The
+ * button pressed is not disabled meanwhile, which would take the keyboard off it: a press
+ * then sends nothing.
+ */
+function LeftService(props: {
+  item: Item;
+  row: Coverage;
+  backInService: boolean;
+  disabled: boolean;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+  children: ReactNode;
+}) {
+  const { item, row, backInService, disabled, onChanged, onReload, children } = props;
+  const action = useAction(row.row_version, row.hid);
+
+  async function send(body: Omit<Schemas["CoveragePatch"], "row_version">, done: string) {
+    if (action.busy) return;
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
+        path: { hid: row.contract_hid, coverage_hid: row.hid },
+        body: { row_version: row.row_version, ...body },
+      }),
+    );
+    if (result.ok) onChanged(done);
+  }
+
+  return (
+    <>
+      {row.left_service && (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={`The vendor has been told, for ${row.contract.number}`}
+          onClick={() =>
+            send(
+              { left_service: false },
+              `${row.contract.vendor} has been told that ${itemName(item)} left service.`,
+            )
+          }
+        >
+          Vendor told
+        </button>
+      )}
+      {row.left_service && backInService && row.contract.record_status !== "retired" && (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={`Open the coverage under ${row.contract.number} again`}
+          onClick={() =>
+            send(
+              { ends_on: null, left_service: false },
+              `The coverage of ${itemName(item)} under ${row.contract.number} is open again, with the period of the contract.`,
+            )
+          }
+        >
+          Open again
+        </button>
+      )}
+      {children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
   );
 }
 
@@ -909,7 +939,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
       <Notice text={done} />
       {open && settling && (
         <SettleCoverage
-          key={`${settling.what} ${settling.rows.map((one) => `${one.hid} ${one.row_version}`).join(" ")}`}
+          key={`${settling.what} ${settling.rows.map((one) => one.hid).join(" ")}`}
           what={settling.what}
           coverages={settling.rows}
           onDone={changed}
@@ -939,7 +969,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
       )}
       {open && ending && (
         <EndCoverage
-          key={ending.map((one) => `${one.hid} ${one.row_version}`).join(" ")}
+          key={ending.map((one) => one.hid).join(" ")}
           coverages={ending}
           contractEnds={
             typeof contract.effective.ends_on.value === "string"
@@ -948,7 +978,11 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
           }
           onEnded={changed}
           onClose={() => setEnding(null)}
-          onReload={() => setReloads((count) => count + 1)}
+          // The coverages chosen are copies of the grid's read: the form goes with them.
+          onReload={() => {
+            setReloads((count) => count + 1);
+            setEnding(null);
+          }}
         />
       )}
       <DataGrid<Coverage>
@@ -1079,7 +1113,9 @@ interface SettleCoverageProps {
  */
 function SettleCoverage({ what, coverages, onDone, onClose, onReload }: SettleCoverageProps) {
   const [settled, setSettled] = useState(0);
-  const action = useAction();
+  // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
+  const [only] = coverages.length === 1 ? coverages : [];
+  const action = useAction(only?.row_version, only?.hid);
   const remove = what === "remove";
   const count = coverages.length;
 

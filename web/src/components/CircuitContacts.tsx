@@ -87,6 +87,8 @@ interface CircuitContactsProps {
   choices: readonly Choice[] | undefined;
   mayEdit: boolean;
   onChanged: (text: string) => void;
+  /** Read the circuit again, as when someone else has changed one of its namings. */
+  onReload: () => void;
 }
 
 /**
@@ -94,7 +96,8 @@ interface CircuitContactsProps {
  * with where it came from; the site contacts of each side by role, each with the level it
  * came from; and the contacts it names of its own, to name and to remove.
  */
-export function CircuitContacts({ circuit, choices, mayEdit, onChanged }: CircuitContactsProps) {
+export function CircuitContacts(props: CircuitContactsProps) {
+  const { circuit, choices } = props;
   return (
     <section aria-labelledby="circuit-contacts" data-testid="circuit-contacts">
       <h2 id="circuit-contacts">Contacts</h2>
@@ -102,7 +105,7 @@ export function CircuitContacts({ circuit, choices, mayEdit, onChanged }: Circui
       {SIDES.map(({ value }) => (
         <SiteContacts key={value} circuit={circuit} side={value} choices={choices} />
       ))}
-      <OwnNamings circuit={circuit} choices={choices} mayEdit={mayEdit} onChanged={onChanged} />
+      <OwnNamings {...props} />
     </section>
   );
 }
@@ -351,7 +354,7 @@ function namingWhere(side: Side | null): string {
 
 /** The contacts the circuit names of its own: those of the carrier's, and of each side. */
 function OwnNamings(props: CircuitContactsProps) {
-  const { circuit, choices, mayEdit, onChanged } = props;
+  const { circuit, choices, mayEdit, onChanged, onReload } = props;
   const removing = useAction();
   const namings = circuit.contacts ?? [];
   const sorting = useSorting(namings, {
@@ -432,9 +435,8 @@ function OwnNamings(props: CircuitContactsProps) {
                   {mayEdit && (
                     <td className="row-actions">
                       <PriorityForm
-                        key={`${naming.hid} ${naming.row_version}`}
                         what={`${naming.contact.name} as ${namingRole(naming, choices).toLowerCase()}`}
-                        priority={naming.priority}
+                        naming={naming}
                         save={(priority) =>
                           api.request("patch", "/api/v1/circuits/{hid}/contacts/{link_hid}", {
                             path: { hid: circuit.hid, link_hid: naming.hid },
@@ -442,6 +444,7 @@ function OwnNamings(props: CircuitContactsProps) {
                           })
                         }
                         onChanged={onChanged}
+                        onReload={onReload}
                       />
                       <ConfirmButton
                         label="Remove"
@@ -596,13 +599,15 @@ interface VendorContactsProps {
   vendor: { hid: string; name: string; contacts: readonly VendorNaming[] };
   mayEdit: boolean;
   onChanged: (text: string) => void;
+  /** Read the vendor again, as when someone else has changed one of its namings. */
+  onReload: () => void;
 }
 
 /**
  * The account team and the support desk of a vendor, named once, on the vendor: each
  * circuit of the carrier that names nobody of its own in a role has these (P-149).
  */
-export function VendorContacts({ vendor, mayEdit, onChanged }: VendorContactsProps) {
+export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorContactsProps) {
   const removing = useAction();
   const sorting = useSorting(vendor.contacts, {
     role: (naming) => carrierRoleOne(naming.role),
@@ -673,9 +678,8 @@ export function VendorContacts({ vendor, mayEdit, onChanged }: VendorContactsPro
                   {mayEdit && (
                     <td className="row-actions">
                       <PriorityForm
-                        key={`${naming.hid} ${naming.row_version}`}
                         what={`${naming.contact.name} as ${carrierRoleOne(naming.role)}`}
-                        priority={naming.priority}
+                        naming={naming}
                         save={(priority) =>
                           api.request("patch", "/api/v1/vendors/{hid}/contacts/{link_hid}", {
                             path: { hid: vendor.hid, link_hid: naming.hid },
@@ -683,6 +687,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged }: VendorContactsPro
                           })
                         }
                         onChanged={onChanged}
+                        onReload={onReload}
                       />
                       <ConfirmButton
                         label="Remove"

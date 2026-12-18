@@ -8,15 +8,16 @@
 import { type FormEvent, Fragment, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
-import { useAction } from "../lib/hooks";
+import { useAction, useHeld } from "../lib/hooks";
 import { isWebAddress } from "../lib/links";
 import { useSystemsOf } from "../lib/lists";
+import { withNote } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { linked, RECORD_TYPE, type RecordSystem, type SystemsOf, systemPath } from "../lib/systems";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
-import { useShownRefusal } from "./RecordForm";
+import { ChangedMeanwhile, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 
 interface SystemLinksProps {
@@ -214,7 +215,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                     )}
                   </tr>
                   {changes && editing === system.hid && (
-                    <FormRow key={`${held?.hid} ${held?.row_version}`} of={system.name} columns={4}>
+                    <FormRow of={system.name} columns={4}>
                       <ExternalIdForm
                         kind={kind}
                         hid={hid}
@@ -249,12 +250,19 @@ interface ExternalIdFormProps {
   onReload: () => void;
 }
 
-/** The ID of a record in one system, entered or changed. */
+/**
+ * The ID of a record in one system, entered or changed. 0.9.27: it stays while the record's
+ * systems are read again, with what was typed; an ID typed over another's change says so,
+ * and Reload drops what was typed, as every form does (P-386).
+ */
 function ExternalIdForm(props: ExternalIdFormProps) {
   const { kind, hid, whose, row, onSaved, onCancel, onReload } = props;
   const { system, external_id: held } = row;
-  const [typed, setTyped] = useState(held?.external_id ?? "");
-  const action = useAction();
+  const [typed, setTyped, undo, meanwhile] = useHeld(
+    held?.external_id ?? "",
+    held?.external_id ?? "",
+  );
+  const action = useAction(held?.row_version, held?.hid);
   const known = ["external_id"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();
@@ -291,13 +299,17 @@ function ExternalIdForm(props: ExternalIdFormProps) {
           error={action.error}
           shown={known}
           labels={{ system_hid: "", record_type: "", record_hid: "" }}
-          onReload={onReload}
+          onReload={() => {
+            undo();
+            onReload();
+          }}
           // Entered by someone else meanwhile: it is the ID, and not another record, that is
           // in the way.
           {...(action.error?.existing?.record_type === "external_id"
             ? { existingLead: "Its ID there:" }
             : {})}
         />
+        <ChangedMeanwhile told={[["Its ID there", meanwhile]]} />
         <div className="fields">
           <TextField
             label="Its ID there"
@@ -309,7 +321,7 @@ function ExternalIdForm(props: ExternalIdFormProps) {
             maxLength={200}
             autoComplete="off"
             error={refused.external_id}
-            hint={`What ${system.name} calls it.`}
+            hint={withNote(meanwhile, `What ${system.name} calls it.`)}
           />
         </div>
         <p className="actions">

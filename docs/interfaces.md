@@ -5494,7 +5494,9 @@ was. 0.9.25: Record what is seen and Seen now, of an item or of a stack or a clu
 disabled while their change is under way. Pressed by the keyboard, each leaves it at the
 foot of their buttons, as Save does. 0.9.27: so do Record under Record the hardware seen,
 and Make the stack under Make it a stack. Make <item> its host and Make it its host, among
-the first facts of an item, leave it on Runs on, which then names the host (P-384).
+the first facts of an item, leave it on Runs on, which then names the host (P-384). So do
+Record the master that is seen, Seen now and Clear on a stack's page (P-386). Their form
+stays while the members are read again, where it went for a moment and the keyboard with it.
 
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
 the keyboard, it leaves the keyboard in the form: on the first field or button after where
@@ -5620,6 +5622,39 @@ row. What is chosen to be done stays through Reload: what arrived on a line, a f
 as a new edition, and why a week is corrected. The roles a group grants stay on show while
 the group is read again. A form that sends no version is never stale, and is left as it
 was: one that makes a record, grants a role or makes a token.
+
+0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
+contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
+a circuit, is sent with the version of its naming. Refused because somebody else changed
+the naming, it says so in the words of every form, "This record has changed", with Reload,
+where it gave the server's own words. The refusal stands in the row's cell and wraps there.
+Reload reads the naming again, drops the priority typed for what the naming now has, and
+leaves the keyboard in the box. A priority typed stays while the page reads the record
+again for another form's save, and where somebody else has changed it meanwhile the box
+says so: "Changed meanwhile to “4”; saving replaces it".
+
+The other forms of the parts of a record are keyed by their row alone, and send its
+version. So what is typed stays while the page reads the record again, a value that
+somebody else changed meanwhile is said beneath its field, and Reload drops what was
+typed. This holds on a circuit's page for Change and End of a cost line, which offered no
+Reload before, and for Change of a segment. It holds for the ID of a record in another
+system, on the page of a place, a circuit, a carrier network or a vendor. It holds for
+Change of a registration, which said a change meanwhile in words of its own. On an item's
+page the end of a coverage stays while the item is saved: the coverage is read again with
+its rows on show, where they went and the form with them. Refused there, the end of a
+coverage gives the keyboard to Reload, and after Reload it stays open with the day chosen,
+for the coverage as it now is. From a contract's list of items, Reload closes it, as
+before. A button of a row that changes the row is sent with that row's version: To the
+other side of a device, Make primary of a person, Mark as intended master of a member,
+Confirmed now and Set back to Registered of a registration, Vendor told and Open again of
+a coverage, and Make active, Take out and Retire of an agreement's member to review. Its
+stale refusal is said in its row, with Reload. It goes once the page reads the row newer,
+also by another form's save, where one refusal for the whole table stayed until Reload.
+Pressed by the keyboard, the button keeps it while its change is sent and when it is
+refused, and Reload reads the rows again with them on show, so that the keyboard stays in
+the row. Update selected on an agreement's page says of a contract that somebody else
+changed meanwhile that it was changed after the page was opened, where it gave the
+server's words; the page then reads the contracts again.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

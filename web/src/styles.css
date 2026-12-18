@@ -875,6 +875,16 @@ table.narrow {
 }
 
 /*
+ * 0.9.27: the refusal of a form in a row's cell, as that of the priority of a contact,
+ * wraps within a width of its own, beside the row it stands in, where the buttons of the
+ * row do not wrap (P-386).
+ */
+.row-actions .alert {
+  min-width: 16rem;
+  white-space: normal;
+}
+
+/*
  * 0.9.18: the lists of countries and states on a window 480 pixels wide or less: the
  * buttons of a row stand one above the other and the cells are closer, so that every
  * row's Remove is in view at 360 pixels without the table being scrolled (finding 15).

@@ -43,11 +43,11 @@ import {
 } from "../lib/circuits";
 import { effectiveText } from "../lib/effective";
 import { itemName, today } from "../lib/format";
-import { type Loaded, useAction } from "../lib/hooks";
+import { type Loaded, useAction, useHeld } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
 import { useVendorOptions, withCurrent } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
-import { canonicalDecimal, type FieldSpec } from "../lib/patch";
+import { canonicalDecimal, type FieldSpec, withNote } from "../lib/patch";
 import { placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
 import { dateValue, decimalValue } from "../lib/sort";
@@ -56,7 +56,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { Problem } from "./Problem";
-import { CreateForm, EditForm } from "./RecordForm";
+import { ChangedMeanwhile, CreateForm, EditForm, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 import { findGroups, SearchPicker } from "./SearchPicker";
 import { SortTh } from "./SortTh";
@@ -639,9 +639,10 @@ function ChangeSegment(props: ChangeSegmentProps) {
     <section className="panel" aria-labelledby="change-segment">
       <h3 id="change-segment">Change the segment {segmentName(segment, choices)}</h3>
       <Problem error={vendors.error} />
+      {/* 0.9.27: keyed by its row alone, so that what is typed stays while the circuit is
+          read again (P-386). */}
       <EditForm<Segment, Schemas["CircuitCarrierPatch"]>
         closes
-        key={`${segment.hid} ${segment.row_version}`}
         specs={segmentSpecs(circuit, { vendors: offered, choices }, segment)}
         record={segment}
         save={(body) =>
@@ -670,7 +671,12 @@ function ChangeSegment(props: ChangeSegmentProps) {
  * twelve times that. A new rate is a line that ends and one that begins; a line entered
  * by mistake is removed (P-150).
  */
-export function CircuitCosts({ circuit, mayEdit, onChanged }: ChangeProps) {
+export function CircuitCosts({
+  circuit,
+  mayEdit,
+  onChanged,
+  onReload,
+}: ChangeProps & { onReload: () => void }) {
   const removing = useAction();
   const [editing, setEditing] = useState<string | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
@@ -814,9 +820,11 @@ export function CircuitCosts({ circuit, mayEdit, onChanged }: ChangeProps) {
           </table>
         </div>
       )}
+      {/* 0.9.27: each form is keyed by its line alone, and stays while the circuit is read
+          again (P-386). */}
       {mayEdit && toEnd && (
         <EndLine
-          key={`end ${toEnd.hid} ${toEnd.row_version}`}
+          key={`end ${toEnd.hid}`}
           circuit={circuit}
           line={toEnd}
           onDone={(text) => {
@@ -824,11 +832,12 @@ export function CircuitCosts({ circuit, mayEdit, onChanged }: ChangeProps) {
             onChanged(text);
           }}
           onCancel={() => setEnding(null)}
+          onReload={onReload}
         />
       )}
       {mayEdit && chosen && (
         <CostForm
-          key={`${chosen.hid} ${chosen.row_version}`}
+          key={chosen.hid}
           circuit={circuit}
           line={chosen}
           onDone={(text) => {
@@ -836,6 +845,7 @@ export function CircuitCosts({ circuit, mayEdit, onChanged }: ChangeProps) {
             onChanged(text);
           }}
           onCancel={() => setEditing(null)}
+          onReload={onReload}
         />
       )}
       {mayEdit && !chosen && !toEnd && (
@@ -851,19 +861,46 @@ interface CostFormProps {
   line: CostLine | null;
   onDone: (text: string) => void;
   onCancel?: () => void;
+  /** Read the circuit again, as when someone else has changed the line. */
+  onReload?: () => void;
 }
 
-/** Add a cost line, or change one: what it is, what it costs a month, who bills it, its dates. */
-function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
-  const [description, setDescription] = useState(line?.description ?? "");
-  const [cost, setCost] = useState(line?.monthly_cost ?? "");
-  const [vendor, setVendor] = useState(line?.vendor_hid ?? "");
-  const [starts, setStarts] = useState(line?.starts_on ?? "");
-  const [ends, setEnds] = useState(line?.ends_on ?? "");
-  const [notes, setNotes] = useState(line?.notes ?? "");
-  const action = useAction();
+/**
+ * Add a cost line, or change one: what it is, what it costs a month, who bills it, its dates.
+ *
+ * 0.9.27: each value of a line follows the line read again until it is typed in; one typed
+ * over another's change says so. Reload drops what was typed, as every form does (P-386).
+ */
+function CostForm({ circuit, line, onDone, onCancel, onReload }: CostFormProps) {
+  const carriers = lineCarriers(circuit);
+  const [description, setDescription, undoDescription, descriptionMeanwhile] = useHeld(
+    line?.description ?? "",
+    line?.description ?? "",
+  );
+  const [cost, setCost, undoCost, costMeanwhile] = useHeld(
+    line?.monthly_cost ?? "",
+    line?.monthly_cost ?? "",
+  );
+  const [vendor, setVendor, undoVendor, vendorMeanwhile] = useHeld(
+    line?.vendor_hid ?? "",
+    optionLabel(carriers, line?.vendor_hid ?? ""),
+  );
+  const [starts, setStarts, undoStarts, startsMeanwhile] = useHeld(
+    line?.starts_on ?? "",
+    line?.starts_on ?? "",
+  );
+  const [ends, setEnds, undoEnds, endsMeanwhile] = useHeld(
+    line?.ends_on ?? "",
+    line?.ends_on ?? "",
+  );
+  const [notes, setNotes, undoNotes, notesMeanwhile] = useHeld(
+    line?.notes ?? "",
+    line?.notes ?? "",
+  );
+  const action = useAction(line?.row_version, line?.hid);
   const known = ["description", "monthly_cost", "vendor_hid", "starts_on", "ends_on", "notes"];
   const refused = fieldErrors(action.error, known).shown;
+  const [form, refusedNow] = useShownRefusal();
   const amount = readMoney(cost);
   const badAmount = "error" in amount ? amount.error : undefined;
   const ready = description.trim() !== "" && "value" in amount && amount.value !== null;
@@ -885,7 +922,10 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
       const result = await action.run(() =>
         api.request("post", "/api/v1/circuits/{hid}/costs", { path: { hid: circuit.hid }, body }),
       );
-      if (!result.ok) return;
+      if (!result.ok) {
+        refusedNow();
+        return;
+      }
       onDone(`The line ${result.value.description} was added to ${circuit.name}.`);
       setDescription("");
       setCost("");
@@ -910,13 +950,40 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
       }),
     );
     if (result.ok) onDone(`The line ${result.value.description} was saved.`);
+    else refusedNow();
   }
 
   return (
     <section aria-labelledby={id} className="panel">
       <h3 id={id}>{line ? `Change the line ${line.description}` : "Add a cost line"}</h3>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={known} />
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
+        <Problem
+          error={action.error}
+          shown={known}
+          {...(onReload
+            ? {
+                onReload: () => {
+                  undoDescription();
+                  undoCost();
+                  undoVendor();
+                  undoStarts();
+                  undoEnds();
+                  undoNotes();
+                  onReload();
+                },
+              }
+            : {})}
+        />
+        <ChangedMeanwhile
+          told={[
+            ["Line", descriptionMeanwhile],
+            ["Monthly cost", costMeanwhile],
+            ["Billed by", vendorMeanwhile],
+            ["Billed from", startsMeanwhile],
+            ["Billed until", endsMeanwhile],
+            ["Notes", notesMeanwhile],
+          ]}
+        />
         <div className="fields">
           <TextField
             label="Line"
@@ -928,7 +995,10 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             autoComplete="off"
             disabled={action.busy}
             error={refused.description}
-            hint="As the carrier bills it: Port, Local loop, Access, Promotional credit. No two lines of a circuit have the same."
+            hint={withNote(
+              descriptionMeanwhile,
+              "As the carrier bills it: Port, Local loop, Access, Promotional credit. No two lines of a circuit have the same.",
+            )}
           />
           <TextField
             label="Monthly cost"
@@ -941,7 +1011,7 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             autoComplete="off"
             disabled={action.busy}
             error={refused.monthly_cost ?? badAmount}
-            hint="Below zero for a credit."
+            hint={withNote(costMeanwhile, "Below zero for a credit.")}
           />
           <SelectField
             label="Billed by"
@@ -950,9 +1020,12 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             onChange={setVendor}
             disabled={action.busy}
             error={refused.vendor_hid}
-            hint="The primary carrier, or the carrier of a segment above."
+            hint={withNote(
+              vendorMeanwhile,
+              "The primary carrier, or the carrier of a segment above.",
+            )}
           >
-            {lineCarriers(circuit).map((option) => (
+            {carriers.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -966,7 +1039,7 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             onChange={setStarts}
             disabled={action.busy}
             error={refused.starts_on}
-            hint="Blank: from the start."
+            hint={withNote(startsMeanwhile, "Blank: from the start.")}
           />
           <TextField
             label="Billed until"
@@ -976,7 +1049,7 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             onChange={setEnds}
             disabled={action.busy}
             error={refused.ends_on}
-            hint="Blank: with no end."
+            hint={withNote(endsMeanwhile, "Blank: with no end.")}
           />
           <TextAreaField
             label="Notes"
@@ -986,6 +1059,7 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
             maxLength={10000}
             disabled={action.busy}
             error={refused.notes}
+            hint={notesMeanwhile}
           />
         </div>
         <p className="actions">
@@ -1003,17 +1077,23 @@ function CostForm({ circuit, line, onDone, onCancel }: CostFormProps) {
   );
 }
 
-/** Give a cost line an end: the last day it is billed. A new rate is a line that begins after it. */
+/**
+ * Give a cost line an end: the last day it is billed. A new rate is a line that begins after it.
+ * 0.9.27: an end typed over another's change says so, and Reload drops it (P-386).
+ */
 function EndLine(props: {
   circuit: Circuit;
   line: CostLine;
   onDone: (text: string) => void;
   onCancel: () => void;
+  /** Read the circuit again, as when someone else has changed the line. */
+  onReload: () => void;
 }) {
-  const { circuit, line, onDone, onCancel } = props;
-  const [day, setDay] = useState(line.ends_on ?? today());
-  const action = useAction();
+  const { circuit, line, onDone, onCancel, onReload } = props;
+  const [day, setDay, undoDay, meanwhile] = useHeld(line.ends_on ?? today(), line.ends_on ?? "");
+  const action = useAction(line.row_version, line.hid);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
+  const [form, refusedNow] = useShownRefusal();
   const id = `end-line-${line.hid}`;
 
   async function submit(event: FormEvent) {
@@ -1026,13 +1106,22 @@ function EndLine(props: {
       }),
     );
     if (result.ok) onDone(`The line ${line.description} is billed until ${day.trim()}.`);
+    else refusedNow();
   }
 
   return (
     <section aria-labelledby={id} className="panel">
       <h3 id={id}>End the line {line.description}</h3>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={["ends_on"]} />
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
+        <Problem
+          error={action.error}
+          shown={["ends_on"]}
+          onReload={() => {
+            undoDay();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile told={[["Last day billed", meanwhile]]} />
         <div className="fields">
           <TextField
             label="Last day billed"
@@ -1043,6 +1132,7 @@ function EndLine(props: {
             required
             disabled={action.busy}
             error={refused.ends_on}
+            hint={meanwhile}
           />
         </div>
         <p className="actions">
@@ -1070,9 +1160,8 @@ function EndLine(props: {
 export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
   const { circuit, mayEdit, onChanged, read } = props;
   const removing = useAction();
-  const moving = useAction();
   const [open, setOpen] = useState<string | null>(null);
-  const busy = moving.busy || removing.busy;
+  const busy = removing.busy;
   const openers = useOpeners(read, busy);
   const devices = circuit.devices ?? [];
   const sorting = useSorting(devices, {
@@ -1095,18 +1184,6 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
     onChanged(`${device.name} is no longer connected to ${circuit.name}.`);
   }
 
-  async function move(device: Device) {
-    const side = otherSide(device.side);
-    const result = await moving.run(() =>
-      api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
-        path: { hid: circuit.hid, link_hid: device.hid },
-        body: { row_version: device.row_version, side },
-      }),
-    );
-    openers.closed(moverOf(device), result.ok);
-    if (result.ok) onChanged(`${device.name} is now on the ${sideLabel(side)} of ${circuit.name}.`);
-  }
-
   function close(device: Device, reading = false) {
     setOpen(null);
     openers.closed(device.hid, reading);
@@ -1117,7 +1194,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
       <h2 id="devices" ref={openers.opener(HEADING)} tabIndex={-1}>
         Devices
       </h2>
-      <Problem error={removing.error ?? moving.error} />
+      <Problem error={removing.error} />
       {devices.length === 0 ? (
         <p className="muted">No device is connected.</p>
       ) : (
@@ -1188,26 +1265,29 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                         >
                           Change
                         </button>
-                        <button
-                          type="button"
-                          ref={openers.opener(moverOf(device))}
-                          onClick={() => move(device)}
+                        <MoveDevice
+                          circuit={circuit}
+                          device={device}
                           disabled={busy}
+                          opener={openers.opener(moverOf(device))}
+                          onMoved={(ok) => openers.closed(moverOf(device), ok)}
+                          onChanged={onChanged}
+                          onReload={read.reload}
                         >
-                          To the {sideLabel(otherSide(device.side))}
-                        </button>
-                        <ConfirmButton
-                          label="Disconnect"
-                          title={`Disconnect ${device.name} from ${circuit.name}?`}
-                          confirmLabel="Disconnect"
-                          onConfirm={() => remove(device)}
-                          disabled={removing.busy}
-                        >
-                          <p>
-                            For a device connected by mistake, or one that was taken out. The device
-                            itself stays, and the removal is in the audit trail with what it was.
-                          </p>
-                        </ConfirmButton>
+                          <ConfirmButton
+                            label="Disconnect"
+                            title={`Disconnect ${device.name} from ${circuit.name}?`}
+                            confirmLabel="Disconnect"
+                            onConfirm={() => remove(device)}
+                            disabled={removing.busy}
+                          >
+                            <p>
+                              For a device connected by mistake, or one that was taken out. The
+                              device itself stays, and the removal is in the audit trail with what
+                              it was.
+                            </p>
+                          </ConfirmButton>
+                        </MoveDevice>
                       </td>
                     )}
                   </tr>
@@ -1247,6 +1327,48 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
 /** What the button that moves a device to the other side is known by. */
 function moverOf(device: Device): string {
   return `move ${device.hid}`;
+}
+
+/**
+ * The button that moves a device to the other side, and the buttons after it in its row.
+ * 0.9.27: sent with the version of the device's connection, so that its stale refusal says
+ * so in the row, with Reload, and goes once the circuit is read with a newer one (P-386).
+ */
+function MoveDevice(props: {
+  circuit: Circuit;
+  device: Device;
+  disabled: boolean;
+  opener: (button: HTMLElement | null) => (() => void) | undefined;
+  /** The move was answered: whether it was taken. */
+  onMoved: (ok: boolean) => void;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+  children: ReactNode;
+}) {
+  const { circuit, device, disabled, opener, onMoved, onChanged, onReload, children } = props;
+  const action = useAction(device.row_version, device.hid);
+  const side = otherSide(device.side);
+
+  async function move() {
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
+        path: { hid: circuit.hid, link_hid: device.hid },
+        body: { row_version: device.row_version, side },
+      }),
+    );
+    onMoved(result.ok);
+    if (result.ok) onChanged(`${device.name} is now on the ${sideLabel(side)} of ${circuit.name}.`);
+  }
+
+  return (
+    <>
+      <button type="button" ref={opener} onClick={move} disabled={disabled || action.busy}>
+        To the {sideLabel(side)}
+      </button>
+      {children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
+  );
 }
 
 const INTERFACE_HINT =

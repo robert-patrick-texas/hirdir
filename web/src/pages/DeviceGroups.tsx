@@ -1,4 +1,12 @@
-import { type FormEvent, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type FormEvent,
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -80,6 +88,7 @@ import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } fro
 import { useAction, useHeld, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
+import { keepKeyboardAt } from "../lib/keyboard";
 import {
   useChoices,
   useGroupOptions,
@@ -1392,7 +1401,6 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
   const [endedHere, setEndedHere] = useState<readonly Member[]>([]);
   // What a condition given with an end is called (P-245).
   const choices = useChoices();
-  const action = useAction();
   // The server sorts the members, over all of them: another order starts at its first page.
   const sort = useServerSort<Member>({ fields: MEMBERS_SORT, onChange: () => setOffset(0) });
   const members = sort.held(
@@ -1435,7 +1443,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
     if (editing.what === "change") {
       return (
         <ChangeMember
-          key={`${member.hid} ${member.row_version}`}
+          key={member.hid}
           group={group}
           member={member}
           onSaved={() => changed(`The membership of ${itemName(member.item)} was saved.`)}
@@ -1458,7 +1466,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
     }
     return (
       <EndMembership
-        key={`${member.hid} ${member.row_version}`}
+        key={member.hid}
         group={group}
         member={member}
         onEnded={(ended, item) => {
@@ -1480,18 +1488,6 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
         onClose={() => setEditing(null)}
       />
     );
-  }
-
-  async function markMaster(member: Member) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/device-groups/{hid}/members/{member_hid}", {
-        path: { hid: group.hid, member_hid: member.hid },
-        body: { row_version: member.row_version, role: MASTER },
-      }),
-    );
-    if (result.ok) {
-      changed(`${itemName(member.item)} is now the intended master of ${group.name}.`);
-    }
   }
 
   return (
@@ -1521,7 +1517,6 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
         />
       </div>
       <Problem error={members.error} />
-      <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
       {members.loading && !members.data && <UnderWay words="Loading…" />}
       {members.data && rows.length === 0 && (
         <p className="muted">
@@ -1606,57 +1601,52 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                       <td className="nowrap">{member.left_on ?? <Dash />}</td>
                       {mayEdit && (
                         <td className="row-actions">
-                          {!ended && group.type === "stack" && member.role !== MASTER && (
-                            <button
-                              type="button"
-                              disabled={action.busy}
-                              onClick={() => markMaster(member)}
-                              aria-label={`Mark ${name} as the intended master`}
-                            >
-                              Mark as intended master
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={action.busy}
-                            onClick={() => {
-                              setAdding(false);
-                              setEditing({ hid: member.hid, what: "change" });
-                            }}
-                            aria-label={
-                              ended
-                                ? `Correct the dates of ${name}`
-                                : `Change the membership of ${name}`
-                            }
+                          <MarkMaster
+                            group={group}
+                            member={member}
+                            offered={!ended && group.type === "stack" && member.role !== MASTER}
+                            onChanged={changed}
+                            onReload={members.reload}
                           >
-                            {ended ? "Correct dates" : "Change"}
-                          </button>
-                          {!ended && (
                             <button
                               type="button"
-                              disabled={action.busy}
                               onClick={() => {
                                 setAdding(false);
-                                setEditing({ hid: member.hid, what: "end" });
+                                setEditing({ hid: member.hid, what: "change" });
                               }}
-                              aria-label={`End the membership of ${name}`}
+                              aria-label={
+                                ended
+                                  ? `Correct the dates of ${name}`
+                                  : `Change the membership of ${name}`
+                              }
                             >
-                              End
+                              {ended ? "Correct dates" : "Change"}
                             </button>
-                          )}
-                          {!ended && (
-                            <button
-                              type="button"
-                              disabled={action.busy}
-                              onClick={() => {
-                                setAdding(false);
-                                setEditing({ hid: member.hid, what: "replace" });
-                              }}
-                              aria-label={`Replace ${name}`}
-                            >
-                              Replace
-                            </button>
-                          )}
+                            {!ended && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdding(false);
+                                  setEditing({ hid: member.hid, what: "end" });
+                                }}
+                                aria-label={`End the membership of ${name}`}
+                              >
+                                End
+                              </button>
+                            )}
+                            {!ended && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAdding(false);
+                                  setEditing({ hid: member.hid, what: "replace" });
+                                }}
+                                aria-label={`Replace ${name}`}
+                              >
+                                Replace
+                              </button>
+                            )}
+                          </MarkMaster>
                         </td>
                       )}
                     </tr>
@@ -1694,15 +1684,19 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           </button>
         </p>
       )}
-      {mayEdit && group.type === "stack" && (current.length > 0 || group.observed_master_hid) && (
-        <ObservedMaster
-          key={`seen ${group.hid}`}
-          group={group}
-          current={current}
-          onChanged={changed}
-          onReload={onReload}
-        />
-      )}
+      {/* 0.9.27: by the group's own count, so that the form stays, with the keyboard in it,
+          while the members are read again after a change (P-386). */}
+      {mayEdit &&
+        group.type === "stack" &&
+        (group.member_count > 0 || group.observed_master_hid) && (
+          <ObservedMaster
+            key={`seen ${group.hid}`}
+            group={group}
+            current={current}
+            onChanged={changed}
+            onReload={onReload}
+          />
+        )}
       {mayEdit && adding && (
         <AddMembers
           group={group}
@@ -1713,6 +1707,48 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
         />
       )}
     </section>
+  );
+}
+
+/**
+ * Mark as intended master, on a member's row, where it is offered, then the buttons after
+ * it in the row. 0.9.27: sent with the membership's version, so that its stale refusal says
+ * so in the row, with Reload, and goes once the members are read newer (P-386). The button
+ * is not disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
+ */
+function MarkMaster(props: {
+  group: DeviceGroup;
+  member: Member;
+  offered: boolean;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+  children: ReactNode;
+}) {
+  const { group, member, offered, onChanged, onReload, children } = props;
+  const action = useAction(member.row_version, member.hid);
+  const name = itemName(member.item);
+
+  async function mark() {
+    if (action.busy) return;
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/device-groups/{hid}/members/{member_hid}", {
+        path: { hid: group.hid, member_hid: member.hid },
+        body: { row_version: member.row_version, role: MASTER },
+      }),
+    );
+    if (result.ok) onChanged(`${name} is now the intended master of ${group.name}.`);
+  }
+
+  return (
+    <>
+      {offered && (
+        <button type="button" onClick={mark} aria-label={`Mark ${name} as the intended master`}>
+          Mark as intended master
+        </button>
+      )}
+      {children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
   );
 }
 
@@ -1751,12 +1787,15 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
   const known = ["observed_master_hid", "master_observed_at"];
   const refused = fieldErrors(action.error, known).shown;
   const picked = current.find((member) => member.item_hid === chosen);
+  const foot = useRef<HTMLParagraphElement>(null);
 
   /**
    * Send a change. Once it is taken, the member held is the one sent, which the group now
-   * has, as with what is seen (P-384).
+   * has, as with what is seen (P-384). 0.9.27: pressed by the keyboard, it stays at the foot
+   * of the buttons, which are disabled meanwhile, as with what is seen (P-386).
    */
   async function send(body: Omit<Schemas["DeviceGroupPatch"], "row_version">, done: string) {
+    keepKeyboardAt(foot.current);
     const result = await action.run(() =>
       api.request("patch", "/api/v1/device-groups/{hid}", {
         path: { hid: group.hid },
@@ -1814,7 +1853,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
             ))}
           </SelectField>
         </div>
-        <p className="actions">
+        <p className="actions" ref={foot} tabIndex={-1}>
           <button
             type="submit"
             className="primary"

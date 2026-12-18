@@ -222,6 +222,7 @@ export function VendorDetail() {
               setDone(text);
               vendor.reload();
             }}
+            onReload={vendor.reload}
           />
           <section aria-labelledby="vendor-circuits">
             <h2 id="vendor-circuits">Circuits</h2>

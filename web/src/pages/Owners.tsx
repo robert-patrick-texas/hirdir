@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
@@ -385,16 +385,6 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
     reached: (member) => contactLine({ ...member.contact, name: "" }),
   });
 
-  async function makePrimary(member: OwnerMember) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/owners/{hid}/members/{member_hid}", {
-        path: { hid: owner.hid, member_hid: member.hid },
-        body: { row_version: member.row_version, role: "primary" },
-      }),
-    );
-    if (result.ok) onChanged(`${member.contact.name} is now the primary of ${owner.label}.`);
-  }
-
   async function remove(member: OwnerMember) {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/owners/{hid}/members/{member_hid}", {
@@ -409,7 +399,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
   return (
     <section aria-labelledby="people">
       <h2 id="people">People</h2>
-      <Problem error={action.error} onReload={onReload} />
+      <Problem error={action.error} />
       {members.length === 0 ? (
         <p className="muted">This owner has no people yet. The first one added is its primary.</p>
       ) : (
@@ -453,31 +443,29 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
                   </td>
                   {mayEdit && (
                     <td className="row-actions">
-                      {member.role !== "primary" && (
-                        <button
-                          type="button"
-                          onClick={() => makePrimary(member)}
-                          disabled={action.busy}
-                          aria-label={`Make primary: ${member.contact.name}`}
-                        >
-                          Make primary
-                        </button>
-                      )}
-                      {mayRemove(member, members) ? (
-                        <ConfirmButton
-                          label="Remove"
-                          title={`Remove ${member.contact.name} from ${owner.label}?`}
-                          confirmLabel="Remove"
-                          onConfirm={() => remove(member)}
-                          disabled={action.busy}
-                        >
-                          <p>The contact itself stays, and can be added again.</p>
-                        </ConfirmButton>
-                      ) : (
-                        <span className="muted">
-                          The primary stays while there are others: make another the primary first.
-                        </span>
-                      )}
+                      <MakePrimary
+                        owner={owner}
+                        member={member}
+                        onChanged={onChanged}
+                        onReload={onReload}
+                      >
+                        {mayRemove(member, members) ? (
+                          <ConfirmButton
+                            label="Remove"
+                            title={`Remove ${member.contact.name} from ${owner.label}?`}
+                            confirmLabel="Remove"
+                            onConfirm={() => remove(member)}
+                            disabled={action.busy}
+                          >
+                            <p>The contact itself stays, and can be added again.</p>
+                          </ConfirmButton>
+                        ) : (
+                          <span className="muted">
+                            The primary stays while there are others: make another the primary
+                            first.
+                          </span>
+                        )}
+                      </MakePrimary>
                     </td>
                   )}
                 </tr>
@@ -488,6 +476,46 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
       )}
       {mayEdit && <AddPerson key={`add ${owner.hid}`} owner={owner} onChanged={onChanged} />}
     </section>
+  );
+}
+
+/**
+ * Make primary, on the row of a member that is not, then what comes after it in the row.
+ * 0.9.27: sent with the member's version, so that its stale refusal says so in the row,
+ * with Reload, and goes once the owner is read with a newer member (P-386). The button is not
+ * disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
+ */
+function MakePrimary(props: {
+  owner: Owner;
+  member: OwnerMember;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+  children: ReactNode;
+}) {
+  const { owner, member, onChanged, onReload, children } = props;
+  const action = useAction(member.row_version, member.hid);
+
+  async function make() {
+    if (action.busy) return;
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/owners/{hid}/members/{member_hid}", {
+        path: { hid: owner.hid, member_hid: member.hid },
+        body: { row_version: member.row_version, role: "primary" },
+      }),
+    );
+    if (result.ok) onChanged(`${member.contact.name} is now the primary of ${owner.label}.`);
+  }
+
+  return (
+    <>
+      {member.role !== "primary" && (
+        <button type="button" onClick={make} aria-label={`Make primary: ${member.contact.name}`}>
+          Make primary
+        </button>
+      )}
+      {children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
   );
 }
 

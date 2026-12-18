@@ -536,13 +536,19 @@ export function CircuitDetail() {
             onChanged={changed}
             read={circuit}
           />
-          <CircuitCosts circuit={record} mayEdit={open} onChanged={changed} />
+          <CircuitCosts
+            circuit={record}
+            mayEdit={open}
+            onChanged={changed}
+            onReload={circuit.reload}
+          />
           <CircuitDevices circuit={record} mayEdit={open} onChanged={changed} read={circuit} />
           <CircuitContacts
             circuit={record}
             choices={choices.data}
             mayEdit={open}
             onChanged={changed}
+            onReload={circuit.reload}
           />
           <CircuitGroupsOf circuit={record} />
           {/* 0.9.0: its own references, as a letter of authorization (P-158). */}
