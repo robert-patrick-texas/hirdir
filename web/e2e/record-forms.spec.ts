@@ -9,7 +9,8 @@
 //
 //   A form gives the action the version and the HID of the record it sends a change with:
 //   after a save of the contract whose answer was lost, a stale refusal of its period, and
-//   whom to ask, says that the lost save may have been stored.
+//   whom to ask, says that the lost save may have been stored. So does End of a membership,
+//   whose record is the membership, after its own save whose answer was lost.
 //
 //   A form offers Reload under a stale refusal: the members of an agreement to review, and
 //   the people of an owner, where each row is sent with its own version.
@@ -23,7 +24,7 @@ import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change } from "./retiredSteps";
-import { region } from "./structure";
+import { memberRow, region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
 let id: string;
@@ -378,4 +379,47 @@ test("on a vendor's page, the role and the priority of a contact to name stay wh
   await expect(naming.getByLabel("Role")).toHaveValue(role);
   await expect(naming.getByLabel("Priority")).toHaveValue("3");
   await expectClean(page, seen);
+});
+
+test("on a group's page, a stale refusal of End after its own save whose answer was lost says so", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const hostname = `${id}-member`;
+  const item = await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" });
+  const name = `${id}-cluster`;
+  const group = await make(request, headers, "/device-groups", {
+    name,
+    type: "cluster",
+    members: [{ item_hid: item.hid }],
+  });
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./groups/${group.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await memberRow(page, hostname)
+    .getByRole("button", { name: `End the membership of ${hostname}` })
+    .click();
+  const ending = region(page, `End the membership of ${hostname}`);
+  await settled();
+  // The end is stored, and its answer lost.
+  const members = `**/api/v1/device-groups/${group.hid}/members/*`;
+  let lost = false;
+  await page.route(members, async (route) => {
+    if (lost || route.request().method() !== "PATCH") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await ending.getByRole("button", { name: "End membership" }).click();
+  await expect(refusal(ending)).toContainText("The server could not be reached.");
+
+  const refused = answer(page, "PATCH", /\/members\/[^/]+$/);
+  await ending.getByRole("button", { name: "End membership" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(ending)).toHaveText(UNANSWERED);
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PATCH"]);
 });

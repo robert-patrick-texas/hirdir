@@ -2022,7 +2022,8 @@ function EndMembership({
   const [day, setDay] = useState(() => today());
   // What is sent as the item's, or null for nothing.
   const [item, setItem] = useState<LeavingBody | null>(null);
-  const action = useAction();
+  // 0.9.27: the record of the change is the membership (P-384).
+  const action = useAction(member.row_version, member.hid);
   const stack = group.type === "stack";
   const known = ["left_on", ...(stack ? LEAVING_FIELDS : [])];
   const refused = fieldErrors(action.error, known).shown;

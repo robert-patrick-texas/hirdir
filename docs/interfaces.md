@@ -5553,7 +5553,8 @@ what was chosen or typed in it. A form that has done its work begins again: a re
 closes, and the agreement or the person chosen is cleared. Reload under the links drops
 what was typed, and they take what the record now has. The members of an agreement to
 review and the people of an owner each send the version of their own row: a stale refusal
-of one offers Reload, which reads the record and its rows again. A page that read a circuit
+of one offers Reload, which reads the record and its rows again. End of a membership is
+sent with the membership's version, and says so where its own save before got no answer. A page that read a circuit
 before somebody else retired it is told that the circuit has changed, in Details, Retire
 and Where it counts, and offers Reload: the page then shows the circuit retired, with
 Bring back.
