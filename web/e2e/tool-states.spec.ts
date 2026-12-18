@@ -103,7 +103,17 @@ test("the state that people set in a monitor stands beside what it saw of an ite
     `${alone},node-1,online,maintenance`,
     `${silent},node-2,online,`,
   ]);
-  await report(request, headers, "device_groups", [`${stack},node-3,online,enabled`]);
+  // A controller domain has no health: its state stands among its facts.
+  const domain = (
+    await make(request, headers, "/device-groups", {
+      type: "controller_domain",
+      name: host("domain"),
+    })
+  ).hid;
+  await report(request, headers, "device_groups", [
+    `${stack},node-3,online,enabled`,
+    `${domain},node-4,,ping`,
+  ]);
 
   const { seen } = await open(page, account);
   const doing = region(page, "Condition and health");
@@ -136,6 +146,8 @@ test("the state that people set in a monitor stands beside what it saw of an ite
     `${monitor}: Active`,
   );
   await expect(own.getByTestId("own-state")).toHaveText("Active");
+  await page.goto(`./groups/${domain}`);
+  await expect(states).toHaveText(`${monitor}: Ping`);
   await page.goto(`./items/${member}`);
   await expect(states).toHaveText(`${monitor}: Active · through ${host("stack")}`);
   await expect(states.getByRole("link", { name: host("stack") })).toHaveAttribute(
@@ -153,7 +165,7 @@ test("the state that people set in a monitor stands beside what it saw of an ite
       `hostname:prefix:${id}-`,
       { [host("sw-1")]: "Maintenance", [host("sw-3")]: "Active" },
     ],
-    ["groups", `name:prefix:${id}-`, { [host("stack")]: "Active" }],
+    ["groups", `name:prefix:${id}-`, { [host("stack")]: "Active", [host("domain")]: "Ping" }],
   ] as const) {
     await page.goto(`./${list}?filter=${encodeURIComponent(filter)}`);
     const grid = page.getByTestId(/^grid-(items|groups|device-groups)$/);
