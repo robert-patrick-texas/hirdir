@@ -1,7 +1,8 @@
 // 0.9.27: the steps of a button that one action of its table serves, for every row (P-386
 // (2)): Make primary of an address, Return to its default of a setting, Up and Down of a
 // value of a list of choices, and the boxes of the external systems a record is registered
-// with. table-action.spec.ts and settings.spec.ts share them.
+// with. table-action.spec.ts and settings.spec.ts share them; reload-drops.spec.ts takes
+// its words and finders.
 //
 // The action takes the version and the HID of the row pressed, at the press. So a stale
 // refusal stands in that row, next to the button, and goes once the page reads that row

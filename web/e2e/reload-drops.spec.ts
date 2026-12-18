@@ -18,29 +18,16 @@ import { read } from "./retiredSteps";
 import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
+import { NOT_SENT, ofPath, refusal } from "./tableActionSteps";
 
 let id: string;
 test.beforeEach(() => {
   id = mark("reload-drops");
 });
 
-/** What a form says of a save pressed after Reload, before the record read again has come. */
-const NOT_SENT =
-  "The record was being read again. Your change was not sent. Look at the record, then make your change again.";
-
-/** The refusal a form shows: the first paragraph of its notice. */
-function refusal(form: Locator): Locator {
-  return form.locator(".alert > p").first();
-}
-
 /** A field by its label, which says "(required)" after it where it must be filled. */
 function field(form: Locator, label: string): Locator {
   return form.getByLabel(new RegExp(`^${label}( \\(required\\))?$`));
-}
-
-/** The requests of the page to one path under /api/v1, of every method or of one. */
-function ofPath(path: string): RegExp {
-  return new RegExp(`/api/v1${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\?.*)?$`);
 }
 
 /** Somebody else changes a record, at the version that the list it is in has now. */
