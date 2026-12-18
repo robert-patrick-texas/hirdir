@@ -13,6 +13,7 @@
 // changed that another file reads.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { answer } from "./answers";
 import { openAgreement, openContract } from "./contractSteps";
 import { importFile, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
@@ -136,7 +137,11 @@ test("S43: the contacts in force, own or from the agreement, with their source",
   // Retired, it stays where it is named, marked so.
   await openContact(page, manager);
   await page.getByRole("button", { name: "Retire contact" }).click();
+  // 0.9.27: the retirement is answered before the page goes on, which would cut it off
+  // (review of round 3, pages-6).
+  const retired = answer(page, "POST", /\/contacts\/[^/]+\/retire$/);
   await page.getByRole("dialog").getByRole("button", { name: "Retire contact" }).click();
+  expect((await retired).status()).toBe(200);
   await openContract(page, inherits);
   await expect(inForceRow(page, manager).locator('[data-mark="contact-status"]')).toHaveText(
     "Retired",
