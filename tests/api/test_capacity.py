@@ -274,6 +274,31 @@ def test_null_leaves_a_line_that_adds_with_no_share_and_is_refused_for_one_that_
     assert make.patch(f"/capacity-lines/{tooling['hid']}", body)["share"] == "1"
 
 
+def test_null_in_the_units_of_a_line_that_adds_or_the_factor_of_one_that_multiplies_is_blank(
+    make: Maker, staff: dict, files: Files
+) -> None:
+    """0.9.27: each always has a value on its kind of line, so null there is refused as in
+    any field that always has a value, `must not be blank`, by the API and in a file, where
+    it said what form the value takes (P-383 (1)). Nothing is changed."""
+    adds = staff["engineer"]
+    body = {"row_version": adds["row_version"], "units_each": None}
+    problem = make.patch(f"/capacity-lines/{adds['hid']}", body, 422)
+    assert errors(problem) == {"units_each": "must not be blank"}
+    cleared = files.preview(
+        "capacity_lines", "side,name,units_each\nsupply,Network engineer,!clear\n", mode="update"
+    )
+    assert cleared["rows"][0]["reasons"] == [
+        {"field": "units_each", "message": "must not be blank"}
+    ]
+    made = multiplier(make, "AI assistant", "1.25", [adds])
+    body = {"row_version": made["row_version"], "factor": None}
+    problem = make.patch(f"/capacity-lines/{made['hid']}", body, 422)
+    assert errors(problem) == {"factor": "must not be blank"}
+    line = make.get(f"/capacity-lines/{made['hid']}")
+    assert (line["factor"], line["row_version"]) == ("1.25", made["row_version"])
+    assert make.get(f"/capacity-lines/{adds['hid']}")["units_each"] == adds["units_each"]
+
+
 def test_null_leaves_a_line_that_multiplies_with_no_quantity_and_is_refused_for_one_that_adds(
     make: Maker, staff: dict, files: Files
 ) -> None:
