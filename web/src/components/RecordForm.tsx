@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import type { ApiError } from "../api/client";
 import { useAction } from "../lib/hooks";
 import { keepKeyboardAt, keyboardLost, useHeldInView } from "../lib/keyboard";
 import {
@@ -84,6 +85,11 @@ interface EditFormProps<R, B> {
   onSaved: () => void;
   /** Read the record again, as when someone else has changed it. */
   onReload: () => void;
+  /**
+   * 0.9.27: of a form beneath a row of a table, the means to tell the table that someone else
+   * removed the record meanwhile: it says so, and the row goes with the form (P-386).
+   */
+  onRemoved?: (error: ApiError) => void;
   submitLabel?: string;
   /** What the page calls a field the server may refuse and the form has no input for. */
   labels?: Readonly<Record<string, string>>;
@@ -144,7 +150,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // soon as there is a newer version to save against (P-366). `given` below sees it only
   // once no save is under way, as the answer of that save says which values in the record
   // are the person's own (P-360).
-  const action = useAction(record.row_version, hid ?? undefined);
+  const action = useAction(record.row_version, hid ?? undefined, props.onRemoved);
   // 0.9.23: while a save is under way, the record as it will be: Save and Undo changes are
   // for what is typed since (P-360).
   const [saving, setSaving] = useState<R | null>(null);

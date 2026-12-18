@@ -127,8 +127,7 @@ export function Settings() {
 
   async function toDefault(setting: Setting) {
     // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
-    // it keeps it when refused; a press meanwhile does nothing (P-386 (5)).
-    if (reset.busy) return;
+    // it keeps it when refused; a press meanwhile is not sent, and says so (P-386 (5)).
     setDone("");
     const result = await reset.run(
       () =>
@@ -178,10 +177,7 @@ export function Settings() {
               }}
               onDefault={toDefault}
               refusal={(setting) => (
-                <Problem
-                  error={reset.row === setting.key ? reset.error : null}
-                  onReload={settings.reload}
-                />
+                <Problem error={reset.refusal(setting.key)} onReload={settings.reload} />
               )}
               form={(setting) => (
                 <SettingForm

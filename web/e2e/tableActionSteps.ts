@@ -104,7 +104,14 @@ export async function sharedActionSteps(page: Page, c: RowButton): Promise<void>
     await route.fetch();
     await route.abort("connectionreset");
   });
-  await press();
+  // The page holds the row read again a moment after its answer: a press before that is still
+  // not sent, and is made again.
+  await expect
+    .poll(async () => {
+      if (!lost) await press();
+      return lost;
+    })
+    .toBe(true);
   await expect(refusal(c.said)).toContainText("The server could not be reached.");
   const late = answer(page, c.method, c.path);
   await press();

@@ -10,7 +10,7 @@ import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
 import { plural } from "../lib/format";
-import { useAction, useTitle } from "../lib/hooks";
+import { type Removed, useAction, useRemoved, useTitle } from "../lib/hooks";
 import { useTags } from "../lib/lists";
 import { safeColour } from "../lib/operators";
 import type { FieldSpec } from "../lib/patch";
@@ -49,7 +49,10 @@ export function Tags() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
-  const action = useAction();
+  // 0.9.27: a tag that someone else removed meanwhile is said above the table, and the tags are
+  // read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(tags.reload);
+  const action = useAction(undefined, undefined, removed.heard);
   const rows = tags.data ?? [];
   const sorting = useSorting(rows, {
     label: (tag) => tag.label,
@@ -116,6 +119,7 @@ export function Tags() {
       )}
       <Problem error={tags.error} />
       <Problem error={action.error} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {tags.loading && !tags.data && <UnderWay words="Loading…" />}
       {tags.data && (
@@ -190,6 +194,7 @@ export function Tags() {
                         }}
                         onClose={() => close(tag.hid)}
                         onReload={tags.reload}
+                        onRemoved={removed.heard}
                       />
                     </FormRow>
                   )}
@@ -215,6 +220,7 @@ interface TagFormProps {
   onSaved: () => void;
   onClose: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
 }
 
 /**
@@ -222,7 +228,7 @@ interface TagFormProps {
  * while the tags are read again, and takes the tag read again; Reload drops what was typed
  * (P-386).
  */
-function TagForm({ tag, onSaved, onClose, onReload }: TagFormProps) {
+function TagForm({ tag, onSaved, onClose, onReload, onRemoved }: TagFormProps) {
   return (
     <section className="panel" aria-labelledby="edit-tag" data-testid="tag-form">
       <h2 id="edit-tag">The tag {tag.label}</h2>
@@ -235,6 +241,7 @@ function TagForm({ tag, onSaved, onClose, onReload }: TagFormProps) {
         }
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
       />
       <p className="actions">
         <button type="button" onClick={onClose}>

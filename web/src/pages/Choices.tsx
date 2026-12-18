@@ -134,8 +134,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
   /** Move one value a place up or down, by giving the list an order with room in it. */
   async function move(choice: Choice, by: -1 | 1) {
     // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
-    // it keeps it when refused; a press meanwhile does nothing (P-386 (5)).
-    if (action.busy) return;
+    // it keeps it when refused; a press meanwhile is not sent, and says so (P-386 (5)).
     setDone("");
     const result = await action.run(
       async () => {
@@ -181,7 +180,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
 
       <Problem error={choices.error} />
       {/* A removal's refusal: it sends no version. */}
-      <Problem error={action.row === null ? action.error : null} />
+      <Problem error={action.refusal(null)} />
       <Problem error={removed.error} />
       <Notice text={done} />
       {choices.loading && !choices.data && <UnderWay words="Loading…" />}
@@ -266,10 +265,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                           the value can be made inactive instead.
                         </p>
                       </ConfirmButton>
-                      <Problem
-                        error={action.row === choice.hid ? action.error : null}
-                        onReload={choices.reload}
-                      />
+                      <Problem error={action.refusal(choice.hid)} onReload={choices.reload} />
                     </td>
                   )}
                 </tr>

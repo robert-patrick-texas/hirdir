@@ -89,6 +89,9 @@ test("a priority that is no number is said under its box, wherever a contact has
     await expect(page.locator(".alert-ok")).toContainText("is now 2.");
     await expect(box).toHaveValue("2");
     await expect(box).toBeFocused();
+    // Once the page has read the naming again, the 2 is what is stored: the next priority is
+    // then sent at the version that has it.
+    await expect(set).toBeDisabled();
     await box.fill("3");
     await box.press("Tab");
     await expect(set).toBeFocused();

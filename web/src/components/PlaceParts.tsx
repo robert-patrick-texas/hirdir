@@ -17,7 +17,7 @@ import {
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { plural } from "../lib/format";
-import { useAction, useHeld, useLoad, useReloadOn } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
 import {
   EVERY,
   useChoices,
@@ -669,7 +669,10 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
     }),
   );
   useReloadOn(turn, assignments.reload);
-  const removing = useAction();
+  // 0.9.27: a contact that someone else removed from it meanwhile is said above the table, and
+  // the contacts are read again, so that the row goes (P-386).
+  const removed = useRemoved(assignments.reload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const roles = ownRoles(assignments.data?.items ?? [], choices);
   const any = roles.some((role) => role.assigned.length > 0 || role.stop !== null);
   // By role and priority at first, as they come, until a header is pressed.
@@ -692,6 +695,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
       </p>
       <Problem error={assignments.error} />
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {assignments.loading && !assignments.data && <UnderWay words="Loading…" />}
       {assignments.data && !any && <p className="muted">No contact is assigned here.</p>}
       {any && (
@@ -778,6 +782,7 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                           }
                           onChanged={onChanged}
                           onReload={assignments.reload}
+                          onRemoved={removed.heard}
                         />
                         <ConfirmButton
                           label="Remove"

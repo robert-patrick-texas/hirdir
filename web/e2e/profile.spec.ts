@@ -38,6 +38,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { press } from "./keyboardSteps";
 import { type Headers, make, session, signsIn } from "./referenceSteps";
 import { noSidewaysScroll, region } from "./structure";
 import {
@@ -915,7 +916,7 @@ test("P-386: a label read before an Admin gave the account another contact is re
     record_status: "active",
   });
   const next = `R1-${suffix}`;
-  await make(request, headers, "/operators", {
+  const other = await make(request, headers, "/operators", {
     label: next,
     contact_hid: rex.hid,
     record_status: "active",
@@ -958,9 +959,10 @@ test("P-386: a label read before an Admin gave the account another contact is re
   await expect(part.locator(".alert > p").first()).toHaveText(STALE);
   expect(await labelNow()).toEqual(before);
 
-  // Reload shows the contact and the labels the account has now: the label read is gone.
+  // Reload, pressed by the keyboard, shows the contact and the labels the account has now: the
+  // label read is gone, and the keyboard goes to the heading of the labels.
   const reread = answer(page, "GET", "/auth/me");
-  await part.getByRole("button", { name: "Reload", exact: true }).click();
+  await press(part.getByRole("button", { name: "Reload", exact: true }));
   expect((await reread).status()).toBe(200);
   await expect(region(page, "Details").getByLabel("Name (required)", { exact: true })).toHaveValue(
     `Rex Example ${suffix}`,
@@ -968,7 +970,26 @@ test("P-386: a label read before an Admin gave the account another contact is re
   await expect(page.getByTestId("profile-operator")).toHaveCount(1);
   await expect(region(page, next)).toBeVisible();
   await expect(region(page, old)).toHaveCount(0);
+  await expect(page.locator("h2#profile-operators")).toBeFocused();
   expect(await labelNow()).toEqual(before);
-  await expectClean(page, seen, ["409 PATCH"]);
+
+  // The other label is given to somebody else: the person is behind none, and with no heading
+  // of the labels left, the keyboard goes to that of the page.
+  const handed = `/operators/${other.hid}`;
+  const { row_version } = await read<{ row_version: number }>(request, headers, handed);
+  const taken = await request.patch(`./api/v1${handed}`, {
+    headers,
+    data: { row_version, contact_hid: own },
+  });
+  expect(taken.status(), await taken.text()).toBe(200);
+  const left = region(page, next);
+  await left.getByLabel(/^Label/).fill(`Mine ${suffix}`);
+  const stale = answer(page, "PATCH", `/auth/me${handed}`);
+  await left.getByRole("button", { name: `Save ${next}`, exact: true }).click();
+  expect((await stale).status()).toBe(409);
+  await press(left.getByRole("button", { name: "Reload", exact: true }));
+  await expect(page.getByTestId("profile-no-operator")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeFocused();
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
   await disable(request, headers, [kay]);
 });

@@ -16,6 +16,7 @@ import { ApiError } from "../api/client";
 import { Problem } from "../components/Problem";
 import {
   type Action,
+  alreadyRemoved,
   type Heard,
   hearChanges,
   noteReload,
@@ -1278,13 +1279,15 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
 function Rows({
   versions,
   removed,
+  several = false,
   seen,
 }: {
   versions: Record<string, number>;
   removed?: (error: ApiError) => void;
+  several?: boolean;
   seen: { now: Action };
 }) {
-  const given = useAction((hid) => versions[hid], undefined, removed);
+  const given = useAction((hid) => versions[hid], undefined, removed, several);
   useEffect(() => {
     seen.now = given;
   });
@@ -1293,18 +1296,24 @@ function Rows({
 
 /**
  * One useAction for the rows of a table, at the versions the page has of them, told of a row
- * removed meanwhile where `removed` is given.
+ * removed meanwhile where `removed` is given, and of boxes pressed `several` at once.
  */
-async function rowAction(versions: Record<string, number>, removed?: (error: ApiError) => void) {
+async function rowAction(
+  versions: Record<string, number>,
+  removed?: (error: ApiError) => void,
+  several = false,
+) {
   const seen: { now: Action } = { now: undefined as unknown as Action };
   const root = createRoot(stage.container as unknown as Element);
-  await act(async () => root.render(createElement(Rows, { versions, removed, seen })));
+  await act(async () => root.render(createElement(Rows, { versions, removed, several, seen })));
   return {
     get now() {
       return seen.now;
     },
     async read(next: Record<string, number>) {
-      await act(async () => root.render(createElement(Rows, { versions: next, removed, seen })));
+      await act(async () =>
+        root.render(createElement(Rows, { versions: next, removed, several, seen })),
+      );
     },
     async run<T>(change: () => Promise<T>, row: { version: number; hid: string }) {
       let answer: { ok: boolean; value?: T; error?: ApiError } | undefined;
@@ -1327,9 +1336,10 @@ describe("one useAction for the rows of a table: the row pressed, at its version
 
   it("names the row of its refusal, and takes a stale refusal away once that row is read newer, not another", async () => {
     const part = await rowAction({ "ROW-000001": 3, "ROW-000002": 5 });
-    expect(part.now.row).toBeNull();
+    expect(part.now.refusal("ROW-000001")).toBeNull();
     await part.run(() => Promise.reject(stale()), { version: 3, hid: "ROW-000001" });
-    expect([part.now.row, part.now.error?.stale]).toEqual(["ROW-000001", true]);
+    expect(part.now.refusal("ROW-000001")?.stale).toBe(true);
+    expect([part.now.refusal("ROW-000002"), part.now.refusal(null)]).toEqual([null, null]);
     await part.read({ "ROW-000001": 3, "ROW-000002": 6 });
     expect(part.now.error?.stale).toBe(true);
     await part.read({ "ROW-000001": 4, "ROW-000002": 6 });
@@ -1340,14 +1350,14 @@ describe("one useAction for the rows of a table: the row pressed, at its version
       hid: "ROW-000002",
     });
     await part.read({ "ROW-000001": 4, "ROW-000002": 7 });
-    expect([part.now.row, part.now.error?.status]).toEqual(["ROW-000002", 422]);
+    expect(part.now.refusal("ROW-000002")?.status).toBe(422);
     await part.leave();
   });
 
   it("says so where a stale refusal of a row came after a save of that row whose answer was lost, and of no other row", async () => {
     const part = await rowAction({ "ROW-000011": 3, "ROW-000012": 3 });
     await part.run(() => Promise.reject(noAnswer()), { version: 3, hid: "ROW-000011" });
-    expect([part.now.row, part.now.error?.status]).toEqual(["ROW-000011", 0]);
+    expect(part.now.refusal("ROW-000011")?.status).toBe(0);
     await part.run(() => Promise.reject(stale()), { version: 3, hid: "ROW-000011" });
     expect(staleAfterLost(part.now.error)).toBe(true);
     await part.run(() => Promise.reject(stale()), { version: 3, hid: "ROW-000012" });
@@ -1364,10 +1374,7 @@ describe("one useAction for the rows of a table: the row pressed, at its version
     const send = vi.fn(() => Promise.resolve({}));
     expect(await part.run(send, { version: 3, hid: "ROW-000021" })).toMatchObject({ ok: false });
     expect(send).not.toHaveBeenCalled();
-    expect([part.now.row, part.now.error?.title]).toEqual([
-      "ROW-000021",
-      "Not sent: record still loading",
-    ]);
+    expect(part.now.refusal("ROW-000021")?.title).toBe("Not sent: record still loading");
     expect(await part.run(send, { version: 3, hid: "ROW-000022" })).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(1);
     expect(await part.run(send, { version: 3, hid: "ROW-000021" })).toMatchObject({ ok: false });
@@ -1387,7 +1394,7 @@ describe("one useAction for the rows of a table: the row pressed, at its version
     const other = { version: 1, hid: "ROW-000032" };
     const pressed = { version: 1, hid: "ROW-000031" };
     await part.run(() => sendFor(other, () => Promise.reject(first)), pressed);
-    expect([part.now.row, part.now.error?.stale]).toEqual(["ROW-000031", true]);
+    expect(part.now.refusal("ROW-000031")?.stale).toBe(true);
     noteReload(first);
     const send = vi.fn(() => Promise.resolve({}));
     // Before the rows read again have come, the press would send the version refused.
@@ -1399,6 +1406,116 @@ describe("one useAction for the rows of a table: the row pressed, at its version
     const newer = { version: 2, hid: "ROW-000032" };
     expect(await part.run(() => sendFor(newer, send), pressed)).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(1);
+    await part.leave();
+  });
+});
+
+// 0.9.27, the owner's answer of 2026-12-18: a press made while another change of the table is
+// under way is not sent, and the row pressed says so (P-386).
+describe("a press made while another change of the action is under way", () => {
+  const first = { version: 1, hid: "ROW-000061" };
+  const second = { version: 1, hid: "ROW-000062" };
+  const versions = { "ROW-000061": 1, "ROW-000062": 1 };
+
+  /** A change that is under way until `end` is called with what becomes of it. */
+  function underWay() {
+    let end: (change: Promise<unknown>) => void = () => {};
+    const change = () => new Promise<unknown>((done) => (end = done));
+    return { change, end: (answer: Promise<unknown>) => end(answer) };
+  }
+
+  it("is not sent, and the row pressed says so in orange, with no Reload, until the next press", async () => {
+    const part = await rowAction(versions);
+    const heard: Heard[] = [];
+    const stop = hearChanges((one) => heard.push(one));
+    const one = underWay();
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      answer = part.now.run(one.change, first);
+    });
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send, second)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    const told = part.now.refusal("ROW-000062");
+    expect([told?.title, told?.message]).toEqual([
+      "Not sent: another change is under way",
+      "Try again.",
+    ]);
+    expect(told && noticeClass(told)).toBe("alert alert-warn");
+    expect(told && offersReload(told)).toBe(false);
+    expect([part.now.refusal("ROW-000061"), part.now.refusal(null)]).toEqual([null, null]);
+    expect(part.now.busy).toBe(true);
+    // The change under way is done, and the press is still to be made again.
+    await act(async () => {
+      one.end(Promise.resolve({}));
+      await answer;
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    expect(part.now.busy).toBe(false);
+    expect(part.now.refusal("ROW-000062")).toBe(told);
+    // The page is told of the one change that was sent.
+    expect(heard).toEqual(["sent", "done"]);
+    expect(await part.run(send, second)).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.refusal("ROW-000062")).toBeNull();
+    stop();
+    await part.leave();
+  });
+
+  it("leaves the refusal of the change under way to its own row", async () => {
+    const part = await rowAction(versions);
+    const one = underWay();
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      answer = part.now.run(one.change, first);
+    });
+    await part.run(() => Promise.resolve({}), second);
+    const taken = refused(422, "Not valid", "taken");
+    await act(async () => {
+      one.end(Promise.reject(taken));
+      await answer;
+    });
+    expect(part.now.refusal("ROW-000061")).toBe(taken);
+    expect(part.now.refusal("ROW-000062")?.title).toBe("Not sent: another change is under way");
+    await act(async () => part.now.clear());
+    expect([part.now.refusal("ROW-000061"), part.now.refusal("ROW-000062")]).toEqual([null, null]);
+    await part.leave();
+  });
+
+  it("says so of the record whose change is under way until that is answered, then what became of it", async () => {
+    const part = await action(3, "ITM-000105");
+    const one = underWay();
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      answer = part.now.run(one.change);
+    });
+    const send = vi.fn(() => Promise.resolve({}));
+    await part.run(send);
+    expect(send).not.toHaveBeenCalled();
+    expect(part.now.error?.title).toBe("Not sent: another change is under way");
+    const taken = refused(422, "Not valid", "taken");
+    await act(async () => {
+      one.end(Promise.reject(taken));
+      await answer;
+    });
+    expect(part.now.error).toBe(taken);
+    await part.leave();
+  });
+
+  it("is sent by an action whose boxes are pressed several at once", async () => {
+    const part = await rowAction(versions, undefined, true);
+    const one = underWay();
+    let answer: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      answer = part.now.run(one.change, first);
+    });
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send, second)).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      one.end(Promise.resolve({}));
+      await answer;
+    });
     await part.leave();
   });
 });
@@ -1433,6 +1550,22 @@ describe("a change of a row whose record someone else removed meanwhile", () => 
     const other = refused(422, "Not valid", "sort");
     await part.run(() => Promise.reject(other), { version: 2, hid: "ROW-000041" });
     expect([told.length, part.now.error]).toEqual([1, other]);
+    await part.leave();
+  });
+
+  it("is told as done where the change was the removal of it, in green", async () => {
+    const told: ApiError[] = [];
+    const part = await rowAction({ "ROW-000043": 2 }, (error) => told.push(error));
+    const gone = new ApiError({ status: 404, title: "Not found", detail: "gone", removal: true });
+    await part.run(() => Promise.reject(gone), { version: 2, hid: "ROW-000043" });
+    expect(told).toEqual([gone]);
+    expect(part.now.error).toBeNull();
+    expect([alreadyRemoved(gone), removedMeanwhile(gone)]).toEqual([true, false]);
+    expect(noticeClass(gone)).toBe("alert alert-ok");
+    const said = renderToStaticMarkup(
+      createElement(MemoryRouter, null, createElement(Problem, { error: gone })),
+    );
+    expect(said.replace(/<[^>]+>/g, "")).toBe("Already removed.");
     await part.leave();
   });
 

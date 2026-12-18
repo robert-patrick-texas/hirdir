@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { type ApiError, api, type Schemas } from "../api";
+import { api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { SelectField } from "../components/Field";
@@ -14,7 +14,7 @@ import { UnderWay } from "../components/UnderWay";
 import { itemsPath } from "../lib/filter";
 import { formatTime } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
+import { type Action, useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { useContactOptions, useTags } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
 import { mayRemove, memberRoleLabel, membersInOrder, type OwnerMember } from "../lib/owners";
@@ -376,10 +376,16 @@ interface PeopleProps {
  * an alternate, in the same change, and the primary is not removed while others remain.
  */
 function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
-  const action = useAction();
   // 0.9.27: a person that someone else removed meanwhile is said above the table, and the
   // owner is read again, so that the row goes (P-386).
   const removed = useRemoved(onReload);
+  // One action for the rows, as Make primary of one takes it from another: it takes the version
+  // of the person pressed, and the refusal stands in the row (P-386 (2)).
+  const action = useAction(
+    (hid) => owner.members.find((one) => one.hid === hid)?.row_version,
+    undefined,
+    removed.heard,
+  );
   const members = membersInOrder(owner.members);
   // The people come whole with the owner. At first they are in that order, the primary first.
   const sorting = useSorting(members, {
@@ -402,7 +408,8 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
   return (
     <section aria-labelledby="people">
       <h2 id="people">People</h2>
-      <Problem error={action.error} />
+      {/* A removal's refusal: it sends no version. */}
+      <Problem error={action.refusal(null)} />
       <Problem error={removed.error} />
       {members.length === 0 ? (
         <p className="muted">This owner has no people yet. The first one added is its primary.</p>
@@ -450,9 +457,9 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
                       <MakePrimary
                         owner={owner}
                         member={member}
+                        action={action}
                         onChanged={onChanged}
                         onReload={onReload}
-                        onRemoved={removed.heard}
                       >
                         {mayRemove(member, members) ? (
                           <ConfirmButton
@@ -488,27 +495,28 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
  * Make primary, on the row of a member that is not, then what comes after it in the row.
  * 0.9.27: sent with the member's version, so that its stale refusal says so in the row,
  * with Reload, and goes once the owner is read with a newer member (P-386). The button is not
- * disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
+ * disabled while a change of the table is under way, which would take the keyboard off it: a
+ * press then is not sent, and says so.
  */
 function MakePrimary(props: {
   owner: Owner;
   member: OwnerMember;
+  /** The action of the table, which sends one change at a time. */
+  action: Action;
   onChanged: (text: string) => void;
   onReload: () => void;
-  /** The person was removed meanwhile: its table says so. */
-  onRemoved: (error: ApiError) => void;
   children: ReactNode;
 }) {
-  const { owner, member, onChanged, onReload, children } = props;
-  const action = useAction(member.row_version, member.hid, props.onRemoved);
+  const { owner, member, action, onChanged, onReload, children } = props;
 
   async function make() {
-    if (action.busy) return;
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/owners/{hid}/members/{member_hid}", {
-        path: { hid: owner.hid, member_hid: member.hid },
-        body: { row_version: member.row_version, role: "primary" },
-      }),
+    const result = await action.run(
+      () =>
+        api.request("patch", "/api/v1/owners/{hid}/members/{member_hid}", {
+          path: { hid: owner.hid, member_hid: member.hid },
+          body: { row_version: member.row_version, role: "primary" },
+        }),
+      { version: member.row_version, hid: member.hid },
     );
     if (result.ok) onChanged(`${member.contact.name} is now the primary of ${owner.label}.`);
   }
@@ -521,7 +529,7 @@ function MakePrimary(props: {
         </button>
       )}
       {children}
-      <Problem error={action.error} onReload={onReload} />
+      <Problem error={action.refusal(member.hid)} onReload={onReload} />
     </>
   );
 }

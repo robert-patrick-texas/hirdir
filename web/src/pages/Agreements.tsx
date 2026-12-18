@@ -17,7 +17,7 @@ import {
 import { SelectField, TextField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
-import { Notice, Problem, StaleCause } from "../components/Problem";
+import { CHANGED_FIRST, Notice, Problem, StaleCause } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Renew } from "../components/Renew";
 import { Retire } from "../components/Retire";
@@ -1296,7 +1296,8 @@ function MembersToReview(props: MembersToReviewProps) {
  * What may be done with a member to review: made active, taken out of the agreement, or
  * retired. 0.9.27: each is sent with the member's version, so that its stale refusal says
  * so in its row, with Reload, and goes once the member is read newer (P-386). A button pressed
- * is not disabled meanwhile, which would take the keyboard off it: a press then sends nothing.
+ * is not disabled meanwhile, which would take the keyboard off it: a press then is not sent,
+ * and says so.
  */
 function ReviewMember(props: {
   agreement: Agreement;
@@ -1319,7 +1320,6 @@ function ReviewMember(props: {
   }
 
   async function change(body: { status?: "active"; agreement_hid?: null }, done: string) {
-    if (action.busy) return;
     const result = await action.run(async () =>
       api.request("patch", "/api/v1/contracts/{hid}", {
         path: { hid: member.hid },
@@ -1432,12 +1432,6 @@ const UPDATES: ReadonlyArray<{ value: string; label: string; update: Update }> =
   { value: "retire", label: "Retire", update: { kind: "retire" } },
 ];
 
-/**
- * 0.9.27: what Update selected says of a contract refused as stale, in place of the server's
- * words; the page reads the agreement and its contracts again once it is done (P-386).
- */
-const CHANGED = "someone else changed it first";
-
 interface UpdateSelectedProps {
   agreement: Agreement;
   selected: ReadonlySet<string>;
@@ -1490,7 +1484,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
         outcome.done.push(number);
       } catch (thrown) {
         const refusal = toApiError(thrown);
-        outcome.refused.push({ number, message: refusal.stale ? CHANGED : refusal.message });
+        outcome.refused.push({ number, message: refusal.stale ? CHANGED_FIRST : refusal.message });
       }
     }
     setBusy(false);

@@ -27,6 +27,7 @@ import { SameName } from "../components/SameName";
 import { SecretBox } from "../components/SecretBox";
 import { HelpList } from "../components/WhomToAsk";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { keyboardToHeading } from "../lib/keyboard";
 import { operatorPath, safeColour } from "../lib/operators";
 import { helpOf } from "../lib/product";
 import {
@@ -59,6 +60,19 @@ export function Profile() {
 
   const contact = user.contact;
   const own = contact !== null && contact.record_status !== "retired" ? contact : null;
+
+  // 0.9.27: Reload shows what the person has now. Where what had the keyboard has gone, as the
+  // form of a label that is no longer theirs, the heading of the labels takes it, or the page's
+  // where they have none (P-386 (5)).
+  const parts = [own?.hid, ...user.operators.map((one) => one.hid)].join(" ");
+  const shown = useRef(parts);
+  useEffect(() => {
+    if (shown.current === parts) return;
+    shown.current = parts;
+    keyboardToHeading(
+      document.getElementById("profile-operators") ?? document.querySelector("main h1"),
+    );
+  }, [parts]);
   return (
     <>
       <h1>Profile</h1>

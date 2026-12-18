@@ -21,7 +21,7 @@ import {
 } from "../lib/addresses";
 import { formatTime, itemName, plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { EVERY } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -198,7 +198,10 @@ export function Networks() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
-  const action = useAction();
+  // 0.9.27: a network that someone else removed meanwhile is said above the table, and the
+  // networks are read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(networks.reload);
+  const action = useAction(undefined, undefined, removed.heard);
   const rows = networks.data?.items ?? [];
   const open = rows.find((network) => network.hid === editing) ?? null;
   // The list is read whole, and is sorted here only when it is.
@@ -264,6 +267,7 @@ export function Networks() {
       )}
       <Problem error={networks.error} />
       <Problem error={action.error} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {networks.loading && !networks.data && <UnderWay words="Loading…" />}
       {networks.data && (
@@ -356,6 +360,7 @@ export function Networks() {
               changed(`The network ${open.label} was saved.`);
             }}
             onReload={networks.reload}
+            onRemoved={removed.heard}
           />
           <p className="actions">
             <button type="button" onClick={() => setEditing("")}>

@@ -28,7 +28,7 @@ import {
   siteSourceText,
   vendorPath,
 } from "../lib/circuits";
-import { useAction } from "../lib/hooks";
+import { useAction, useRemoved } from "../lib/hooks";
 import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
@@ -355,7 +355,10 @@ function namingWhere(side: Side | null): string {
 /** The contacts the circuit names of its own: those of the carrier's, and of each side. */
 function OwnNamings(props: CircuitContactsProps) {
   const { circuit, choices, mayEdit, onChanged, onReload } = props;
-  const removing = useAction();
+  // 0.9.27: a contact that someone else removed from it meanwhile is said above the table, and
+  // the circuit is read again, so that the row goes (P-386).
+  const removed = useRemoved(onReload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const namings = circuit.contacts ?? [];
   const sorting = useSorting(namings, {
     where: (naming) => namingWhere(naming.side),
@@ -386,6 +389,7 @@ function OwnNamings(props: CircuitContactsProps) {
         side in that role.
       </p>
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {namings.length === 0 ? (
         <p className="muted">It names nobody of its own.</p>
       ) : (
@@ -445,6 +449,7 @@ function OwnNamings(props: CircuitContactsProps) {
                         }
                         onChanged={onChanged}
                         onReload={onReload}
+                        onRemoved={removed.heard}
                       />
                       <ConfirmButton
                         label="Remove"
@@ -608,7 +613,10 @@ interface VendorContactsProps {
  * circuit of the carrier that names nobody of its own in a role has these (P-149).
  */
 export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorContactsProps) {
-  const removing = useAction();
+  // 0.9.27: a contact that someone else removed from it meanwhile is said above the table, and
+  // the vendor is read again, so that the row goes (P-386).
+  const removed = useRemoved(onReload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const sorting = useSorting(vendor.contacts, {
     role: (naming) => carrierRoleOne(naming.role),
     contact: (naming) => naming.contact.name,
@@ -640,6 +648,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
         circuit at once.
       </p>
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {vendor.contacts.length === 0 ? (
         <p className="muted">Nobody is named.</p>
       ) : (
@@ -688,6 +697,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
                         }
                         onChanged={onChanged}
                         onReload={onReload}
+                        onRemoved={removed.heard}
                       />
                       <ConfirmButton
                         label="Remove"

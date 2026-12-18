@@ -12,7 +12,7 @@ import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
 import { formatTime, plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { useLoad, useTitle } from "../lib/hooks";
+import { useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { useChoices, useVendorOptions, withCurrent } from "../lib/lists";
 import {
   choiceFilterOptions,
@@ -659,6 +659,13 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
     }
   }
 
+  // 0.9.27: a registration that someone else removed meanwhile is said above the grid, and the
+  // grid is read again. The form holds a copy of it, and closes (P-386).
+  const removed = useRemoved(() => {
+    setEditing(null);
+    setReloads((count) => count + 1);
+  });
+
   const within = useMemo(
     () => ({ filter: { field: "system_hid", op: "eq" as const, value: system.hid } }),
     [system.hid],
@@ -670,6 +677,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
         The items and the device groups registered with {system.name}, those removed among them. A
         person registers a record on its own page, by the box of the system under External systems.
       </p>
+      <Problem error={removed.error} />
       {mayEdit && editing && (
         <ChangeRegistration
           key={editing.hid}
@@ -688,6 +696,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
               `The registration of ${name} with ${system.name} was removed. The audit trail holds what it was.`,
             );
           }}
+          onGone={removed.heard}
           onReload={() => void readAgain(editing.hid)}
           onClose={() => setEditing(null)}
         />

@@ -4560,7 +4560,8 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     is kept. Saved, the page says "The operator KL was saved." 0.9.27: where an Admin
     has given the account another contact meanwhile, or taken it away, the save is
     refused as stale and offers Reload (P-386). Reload shows the labels the person is
-    behind now, and that label is gone. Somebody behind no
+    behind now, and that label is gone. Where it had the keyboard, the heading of the labels
+    takes it, or the page's where none is left. Somebody behind no
     operator has no such part, and the line "You are behind no operator."
   - **Access code**: Access code you have, New access code, and New access code again.
     All three are masked, and each is named for a password manager, the first
@@ -5676,7 +5677,9 @@ system, on the page of a place, a circuit, a carrier network or a vendor. It hol
 Change of a registration, which said a change meanwhile in words of its own. It holds for
 Change of a device's connection on a circuit's page, and for Change of a membership on a
 group's page. There Reload reads the members again with the rows on show, where the rows
-went until the answer came, and the form with them. On an item's page the end of a
+went until the answer came, and the form with them. Change and End of a cost line give the
+keyboard back to the button that opened them as they close, as a form beneath a row does:
+saved by Enter, or cancelled, they left it to the page. On an item's page the end of a
 coverage stays while the item is saved: the coverage is read again with its rows on show,
 where they went and the form with them. Refused there, the end of a
 coverage gives the keyboard to Reload, and after Reload it stays open with the day chosen,
@@ -5707,18 +5710,45 @@ place number changes. A value moved to a place whose number it has already is no
 stale refusal is kept for the value the server refused. After Reload, Up or Down of the same
 value is not sent until the list read again has the value refused newer. Then it is sent.
 Pressed by the keyboard and refused, the button keeps the
-keyboard: it stays enabled while its change is out, and a press meanwhile does nothing.
-Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
-lost to the page.
+keyboard: it stays enabled while its change is out. Make primary, Return to its default, Up
+and Down were disabled then, and the keyboard was lost to the page.
 
-0.9.27: a button of a row pressed on a record that someone else removed meanwhile says so
-above its table, in orange: "Not saved: someone else removed it." (P-386). The page reads
+0.9.27: a table sends one change at a time where one action serves its rows (P-386): Make
+primary of an address and of a person of an owner, Mark as intended master, Return to its
+default, Up and Down. A button pressed in another row meanwhile sends nothing, and its row
+says so in orange: "Not sent: another change is under way. Try again." No Reload is offered.
+The words stay until the next press, as the change was not made. Before, such a press was
+lost without a word. Make primary of a person and Mark as intended master sent both changes,
+and the first pressed could be stored last. The buttons of a coverage, a registration and a
+member to review change that record alone, and two rows may be changed at once. They follow
+the same rule within the row: pressed again while its change is under way, the row says so
+until the change is answered, and then says what became of it. The boxes of the external
+systems may be pressed several at once, as before.
+
+0.9.27: a row whose record someone else removed meanwhile is said above its table, in
+orange, when it is changed: "Not saved: someone else removed it." (P-386). The page reads
 the rows again, so that the row goes. No Reload is offered, as the rows are read already.
 The words go when the next change is sent from the page. This holds for each button of a
 row named above, the buttons that one action serves for the rows of a table and those a row
-has of its own, for Save of a value's label on the list of choices, and for Remove of a
-value of choices or of an address. Before, the row stayed, with the server's words "Not
-found. There is no choice …" and nothing to do.
+has of its own. It holds for Save of a value's label on the list of choices. It holds too for
+the priority of a contact, and for every form beneath a row of a list: the form goes with the
+row. They are the forms of an address, a network, a tag, a lifecycle rule, a country, a
+state, a line of a purchase request, a reference file, a week of the capacity balance, a
+registration, an ID in another system, a membership, and the end of a coverage. On a circuit's
+page they are those of a cost line, its end, a segment and a device's connection. Before, the
+row stayed, with the server's words "Not found. There is no tag …" and nothing to do. The form
+on a record's own page, as Details, keeps those words: there the page itself is of what was
+removed.
+
+0.9.27: Remove of a row that someone else removed already says "Already removed." above the
+table, in green, as what was asked for is done (P-386). The row goes too. This holds for
+Remove in each list above, for Disconnect of a device, for a person of an owner, and for Take
+off and Erase of a reference file.
+
+0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
+heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put
+the keyboard elsewhere meanwhile keeps it there, and a pointer gets no ring. An ID in another
+system goes from its row, and the row of the system stays.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
@@ -5742,10 +5772,11 @@ it." A press too soon after Reload says "Not sent: record still loading. Check i
 try again."
 
 0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
-act on where nothing typed is wrong: Record changed, "Not sent: record still loading", the
-note "Changed, now …" beneath a field, a busy server, a change refused because another was
-being stored, too many attempts, background work that does not run, the notes of a
-renewal, and a row that someone else removed meanwhile. An error is a
+act on where nothing typed is wrong: Record changed, "Not sent: record still loading", "Not
+sent: another change is under way", the note "Changed, now …" beneath a field, a busy
+server, a change refused because another was being stored, too many attempts, background
+work that does not run, the notes of a renewal, and a row that someone else removed
+meanwhile. An error is a
 value refused, the server out of reach, or a fault of the server. A notice of either kind
 has its edge and its words in its colour, on a ground tinted with that colour. A note that
 warns, such as a note of a renewal, has its edge and its ground in orange, and its words in

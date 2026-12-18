@@ -7,7 +7,6 @@
 import { type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import type { ApiError } from "../api/client";
 import {
   CARRIER_ROLE_LIST,
   CIRCUIT_TYPE_LIST,
@@ -44,7 +43,7 @@ import {
 } from "../lib/circuits";
 import { effectiveText } from "../lib/effective";
 import { itemName, today } from "../lib/format";
-import { type Loaded, useAction, useHeld, useRemoved } from "../lib/hooks";
+import { type Loaded, type Removed, useAction, useHeld, useRemoved } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
 import { useVendorOptions, withCurrent } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
@@ -425,7 +424,10 @@ const HEADING = "heading";
  * The primary carrier is the circuit's own, among its facts.
  */
 export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: SegmentsProps) {
-  const removing = useAction();
+  // 0.9.27: a segment that someone else removed meanwhile is said above the table, and the
+  // circuit is read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(read.reload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const [open, setOpen] = useState<string | null>(null);
   const openers = useOpeners(read, removing.busy);
   const segments = circuit.carriers ?? [];
@@ -471,6 +473,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
       </p>
       {/* The sentence says why it is not removed: the field it names is none of this page. */}
       <Problem error={removing.error} shown={["vendor_hid"]} />
+      <Problem error={removed.error} />
       {segments.length === 0 ? (
         <p className="muted" data-testid="no-segment">
           No segment is recorded
@@ -559,6 +562,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
                           }}
                           onClose={() => close(segment.hid)}
                           onReload={read.reload}
+                          onRemoved={removed.heard}
                         />
                       </FormRow>
                     )}
@@ -629,11 +633,12 @@ interface ChangeSegmentProps extends SegmentProps {
   onSaved: () => void;
   onClose: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
 }
 
 /** Change a segment: its carrier, role, side, ID, priority or notes. */
 function ChangeSegment(props: ChangeSegmentProps) {
-  const { circuit, choices, segment, onSaved, onClose, onReload } = props;
+  const { circuit, choices, segment, onSaved, onClose, onReload, onRemoved } = props;
   const vendors = useVendorOptions();
   const offered = withCurrent(vendors.data, { value: segment.vendor_hid, label: segment.vendor });
   return (
@@ -654,6 +659,7 @@ function ChangeSegment(props: ChangeSegmentProps) {
         }
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
       />
       <p className="actions">
         <button type="button" onClick={onClose}>
@@ -670,17 +676,19 @@ function ChangeSegment(props: ChangeSegmentProps) {
  * The cost of a circuit: the lines the carrier bills each month, each with its dates,
  * and the monthly cost, the sum of the lines billed today, beside the annual cost,
  * twelve times that. A new rate is a line that ends and one that begins; a line entered
- * by mistake is removed (P-150).
+ * by mistake is removed (P-150). 0.9.27: the form that changes or ends a line gives the
+ * keyboard back to the button that opened it as it closes, as a form beneath a row does
+ * (P-386 (5)).
  */
-export function CircuitCosts({
-  circuit,
-  mayEdit,
-  onChanged,
-  onReload,
-}: ChangeProps & { onReload: () => void }) {
-  const removing = useAction();
+export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
+  const { circuit, mayEdit, onChanged, read } = props;
+  // 0.9.27: a line that someone else removed meanwhile is said above the table, and the circuit
+  // is read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(read.reload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const [editing, setEditing] = useState<string | null>(null);
   const [ending, setEnding] = useState<string | null>(null);
+  const openers = useOpeners(read, removing.busy);
   const lines = circuit.costs ?? [];
   const primary = circuit.carrier?.name ?? null;
   const sorting = useSorting(lines, {
@@ -694,6 +702,12 @@ export function CircuitCosts({
   });
   const chosen = lines.find((line) => line.hid === editing) ?? null;
   const toEnd = lines.find((line) => line.hid === ending) ?? null;
+
+  function close(opener: string, reading = false) {
+    setEditing(null);
+    setEnding(null);
+    openers.closed(opener, reading);
+  }
 
   async function remove(line: CostLine) {
     const result = await removing.run(() =>
@@ -728,6 +742,7 @@ export function CircuitCosts({
         </p>
       )}
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {lines.length === 0 ? (
         <p className="muted">No cost line is entered.</p>
       ) : (
@@ -782,7 +797,9 @@ export function CircuitCosts({
                     <td className="row-actions">
                       <button
                         type="button"
+                        ref={openers.opener(line.hid)}
                         onClick={() => {
+                          openers.forget();
                           setEnding(null);
                           setEditing(line.hid);
                         }}
@@ -792,7 +809,9 @@ export function CircuitCosts({
                       </button>
                       <button
                         type="button"
+                        ref={openers.opener(enderOf(line))}
                         onClick={() => {
+                          openers.forget();
                           setEditing(null);
                           setEnding(line.hid);
                         }}
@@ -829,11 +848,12 @@ export function CircuitCosts({
           circuit={circuit}
           line={toEnd}
           onDone={(text) => {
-            setEnding(null);
+            close(enderOf(toEnd), true);
             onChanged(text);
           }}
-          onCancel={() => setEnding(null)}
-          onReload={onReload}
+          onCancel={() => close(enderOf(toEnd))}
+          onReload={read.reload}
+          onRemoved={removed.heard}
         />
       )}
       {mayEdit && chosen && (
@@ -842,11 +862,12 @@ export function CircuitCosts({
           circuit={circuit}
           line={chosen}
           onDone={(text) => {
-            setEditing(null);
+            close(chosen.hid, true);
             onChanged(text);
           }}
-          onCancel={() => setEditing(null)}
-          onReload={onReload}
+          onCancel={() => close(chosen.hid)}
+          onReload={read.reload}
+          onRemoved={removed.heard}
         />
       )}
       {mayEdit && !chosen && !toEnd && (
@@ -854,6 +875,11 @@ export function CircuitCosts({
       )}
     </section>
   );
+}
+
+/** What the button that ends a line is known by. */
+function enderOf(line: CostLine): string {
+  return `end ${line.hid}`;
 }
 
 interface CostFormProps {
@@ -864,6 +890,8 @@ interface CostFormProps {
   onCancel?: () => void;
   /** Read the circuit again, as when someone else has changed the line. */
   onReload?: () => void;
+  /** The line was removed meanwhile: its table says so. */
+  onRemoved?: Removed["heard"];
 }
 
 /**
@@ -872,7 +900,7 @@ interface CostFormProps {
  * 0.9.27: each value of a line follows the line read again until it is typed in; one typed
  * over another's change says so. Reload drops what was typed, as every form does (P-386).
  */
-function CostForm({ circuit, line, onDone, onCancel, onReload }: CostFormProps) {
+function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: CostFormProps) {
   const carriers = lineCarriers(circuit);
   const [description, setDescription, undoDescription, descriptionMeanwhile] = useHeld(
     line?.description ?? "",
@@ -898,7 +926,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload }: CostFormProps) 
     line?.notes ?? "",
     line?.notes ?? "",
   );
-  const action = useAction(line?.row_version, line?.hid);
+  const action = useAction(line?.row_version, line?.hid, onRemoved);
   const known = ["description", "monthly_cost", "vendor_hid", "starts_on", "ends_on", "notes"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();
@@ -1089,10 +1117,12 @@ function EndLine(props: {
   onCancel: () => void;
   /** Read the circuit again, as when someone else has changed the line. */
   onReload: () => void;
+  /** The line was removed meanwhile: its table says so. */
+  onRemoved: Removed["heard"];
 }) {
-  const { circuit, line, onDone, onCancel, onReload } = props;
+  const { circuit, line, onDone, onCancel, onReload, onRemoved } = props;
   const [day, setDay, undoDay, meanwhile] = useHeld(line.ends_on ?? today(), line.ends_on ?? "");
-  const action = useAction(line.row_version, line.hid);
+  const action = useAction(line.row_version, line.hid, onRemoved);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
   const [form, refusedNow] = useShownRefusal();
   const id = `end-line-${line.hid}`;
@@ -1160,10 +1190,10 @@ function EndLine(props: {
  */
 export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
   const { circuit, mayEdit, onChanged, read } = props;
-  const removing = useAction();
   // 0.9.27: a connection that someone else removed meanwhile is said above the table, and the
-  // circuit is read again, so that its row goes (P-386).
+  // circuit is read again, so that its row goes, and its form (P-386).
   const removed = useRemoved(read.reload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const [open, setOpen] = useState<string | null>(null);
   const busy = removing.busy;
   const openers = useOpeners(read, busy);
@@ -1308,6 +1338,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                         }}
                         onClose={() => close(device)}
                         onReload={read.reload}
+                        onRemoved={removed.heard}
                       />
                     </FormRow>
                   )}
@@ -1350,7 +1381,7 @@ function MoveDevice(props: {
   onChanged: (text: string) => void;
   onReload: () => void;
   /** The connection was removed meanwhile: its table says so. */
-  onRemoved: (error: ApiError) => void;
+  onRemoved: Removed["heard"];
   children: ReactNode;
 }) {
   const { circuit, device, disabled, opener, onMoved, onChanged, onReload, children } = props;
@@ -1393,10 +1424,12 @@ interface ChangeDeviceProps {
   onSaved: () => void;
   onClose: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
 }
 
 /** Change the interface a circuit lands on at a device, or the notes of the connection. */
-function ChangeDevice({ circuit, device, onSaved, onClose, onReload }: ChangeDeviceProps) {
+function ChangeDevice(props: ChangeDeviceProps) {
+  const { circuit, device, onSaved, onClose, onReload, onRemoved } = props;
   return (
     <section className="panel" aria-labelledby="change-device">
       <h3 id="change-device">The connection of {device.name}</h3>
@@ -1412,6 +1445,7 @@ function ChangeDevice({ circuit, device, onSaved, onClose, onReload }: ChangeDev
         }
         onSaved={onSaved}
         onReload={onReload}
+        onRemoved={onRemoved}
       />
       <p className="actions">
         <button type="button" onClick={onClose}>

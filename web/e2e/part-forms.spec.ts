@@ -249,6 +249,42 @@ test("on a circuit's page, a cost line, its end and a segment keep what is typed
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
 });
 
+// A form beneath a row gives the keyboard back to the button that opened it as it closes. The
+// forms of a cost line stand beneath the table, and left it to the page (P-386 (5)).
+test("a cost line changed, or ended, by Enter leaves the keyboard on the button that opened its form, and so does Cancel", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const { path, line } = await circuitOf(request, headers);
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  const row = region(page, "Cost").locator('tr[data-line="Port"]');
+  await expect(row).toBeVisible();
+  await settled();
+  for (const [name, form, label, typed] of [
+    ["Change", '[aria-labelledby^="cost-form-"]', /^Monthly cost/, "150.00"],
+    ["End", '[aria-labelledby^="end-line-"]', /^Last day billed/, "2031-01-31"],
+  ] as const) {
+    const button = row.getByRole("button", { name, exact: true });
+    await press(button);
+    const box = page.locator(form).getByLabel(label);
+    await box.fill(typed);
+    const saved = answer(page, "PATCH", `${path}/costs/${line.hid}`);
+    await box.press("Enter");
+    expect((await saved).status()).toBe(200);
+    await expect(page.locator(form)).toHaveCount(0);
+    await expectKeyboardOn(page, settled, button);
+    await press(button);
+    await press(page.locator(form).getByRole("button", { name: "Cancel" }));
+    await expect(page.locator(form)).toHaveCount(0);
+    await expectKeyboardOn(page, settled, button);
+  }
+  await expectClean(page, seen);
+});
+
 test("an ID in another system, a registration and the end of a coverage keep what is typed while the page reads the record again, and a stale refusal offers Reload, which drops what was typed", async ({
   page,
   account,

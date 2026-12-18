@@ -18,7 +18,7 @@ import {
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { plural } from "../lib/format";
-import { toApiError, useAction, useLoad } from "../lib/hooks";
+import { toApiError, useAction, useLoad, useRemoved } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { isWebAddress } from "../lib/links";
 import { useChoices } from "../lib/lists";
@@ -137,6 +137,9 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
   const [limit, setLimit] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const fetching = useAction();
+  // 0.9.27: a reference that someone else erased or took off meanwhile is said above the lists,
+  // and they are read again, so that its row goes, and its form (P-386).
+  const removed = useRemoved(listed.reload);
   // 0.9.3: a reference is changed in a form beneath its row, and the focus goes back to
   // its Change button when the form closes (P-171).
   const openers = useOpeners(listed);
@@ -229,6 +232,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
               openers.closed(opened.hid);
             }}
             onReload={listed.reload}
+            onRemoved={removed.heard}
           />
         )}
       />
@@ -251,6 +255,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
       {children}
       <Problem error={listed.error ?? choices.error ?? types.error} />
       <Problem error={fetching.error} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {listed.loading && !listed.data && <UnderWay words="Loading…" />}
       {listed.data && (

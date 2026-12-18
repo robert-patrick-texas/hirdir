@@ -8,7 +8,8 @@
 //   the boxes say so above the boxes. The refusal goes once the page reads that row newer
 //   by another form's save. A press after Reload, before the row read again has come, is not
 //   sent. A stale refusal after a press whose answer was lost says so. Down, refused because
-//   somebody else changed the value below, moves the value once Reload has read the list.
+//   somebody else changed the value below, moves the value once Reload has read the list. A
+//   press in another row while a change is under way is not sent, and that row says so.
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
 // in the name of every record it makes, through the API as that Admin. It makes no account.
@@ -16,14 +17,15 @@
 // `replacement_reason`, which no other file changes, never offered, as they are not active,
 // moves one of them and removes both at the end.
 
-import { type APIRequestContext, expect } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
-import { sharedActionSteps } from "./tableActionSteps";
+import { ofPath, sharedActionSteps } from "./tableActionSteps";
 
 let id: string;
 test.beforeEach(() => {
@@ -388,6 +390,154 @@ test("a box of the external systems says its stale refusal above the boxes, whic
   await expect(box).not.toBeChecked();
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+});
+
+/** A row of a table, and the record its button changes, under /api/v1. */
+interface Pressed {
+  row: Locator;
+  path: string;
+}
+
+/**
+ * A button of a row pressed by the keyboard while the same button of another row has its change
+ * under way: it is not sent, and the row says so until it is pressed again, which takes from
+ * the first row what it was given.
+ */
+async function notSentMeanwhile(
+  page: Page,
+  settled: () => Promise<void>,
+  c: { name: RegExp; first: Pressed; second: Pressed; reread: string },
+): Promise<void> {
+  const buttonOf = ({ row }: Pressed) => row.getByRole("button", { name: c.name });
+  const [first, second] = [buttonOf(c.first), buttonOf(c.second)];
+  await expect(second).toBeVisible();
+  await settled();
+  let sent = 0;
+  page.on("request", (one) => {
+    if (one.method() === "PATCH" && ofPath(c.second.path).test(one.url())) sent += 1;
+  });
+  const changing = await hold(page, "PATCH", ofPath(c.first.path));
+  await first.click();
+  await expect.poll(changing.asked).toBe(1);
+
+  // Pressed by the keyboard, the other row says so in orange, and its button keeps the keyboard.
+  const told = c.second.row.locator(".alert-warn");
+  await second.focus();
+  await page.keyboard.press("Enter");
+  await expect(told).toHaveText("Not sent: another change is under way. Try again.");
+  await expect(second).toBeFocused();
+  await expect(c.first.row.locator(".alert")).toHaveCount(0);
+  expect(sent).toBe(0);
+
+  // The change under way is made, and the words stay, as the press was not.
+  const reread = answer(page, "GET", c.reread);
+  changing();
+  expect((await reread).status()).toBe(200);
+  await expect(first).toHaveCount(0);
+  await expect(told).toHaveCount(1);
+  const saved = answer(page, "PATCH", c.second.path);
+  await page.keyboard.press("Enter");
+  expect((await saved).status()).toBe(200);
+  await expect(second).toHaveCount(0);
+  await expect(page.locator("table .alert")).toHaveCount(0);
+  expect(sent).toBe(1);
+  await page.unrouteAll({ behavior: "wait" });
+}
+
+// 0.9.27, the owner's answer of 2026-12-18: one change of a table at a time. The button of
+// another row stays enabled, as it holds the keyboard, and a press of it meanwhile was lost
+// without a word (P-386).
+test("Make primary on an address's row while another row's change is under way is not sent, and the row says so until it is pressed again", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", {
+    hostname: `${id}-pressed`,
+    lifecycle_state: "Delivered",
+  });
+  const [first, second] = ["192.0.2.61", "2001:db8:6::61"];
+  const made: Record<string, string> = {};
+  for (const address of [first, second]) {
+    const data = { item_hid: item.hid, address, role: "management" };
+    made[address] = (await make(request, headers, "/addresses", data)).hid;
+  }
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./items/${item.hid}`);
+  const part = region(page, "Addresses");
+  const rowOf = (address: string) => ({
+    row: part.locator(`tr[data-address="${address}"]`),
+    path: `/addresses/${made[address]}`,
+  });
+  await notSentMeanwhile(page, settled, {
+    name: /^Make .* primary/,
+    first: rowOf(first),
+    second: rowOf(second),
+    reread: "/addresses",
+  });
+  await expectClean(page, seen);
+});
+
+test("Make primary of a person of an owner, and Mark as intended master of a member of a stack, while another row has it under way, are not sent, and the row says so until it is pressed again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const owner = await make(request, headers, "/owners", { label: `Owner ${id}` });
+  // The first one added is the primary.
+  for (const name of ["Kim", "Ada", "Sam"]) {
+    const person = await make(request, headers, "/contacts", { name: `${name} Example ${id}` });
+    await make(request, headers, `/owners/${owner.hid}/members`, { contact_hid: person.hid });
+  }
+  const { members } = await read<{
+    members: Array<{ hid: string; contact: { name: string } }>;
+  }>(request, headers, `/owners/${owner.hid}`);
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./owners/${owner.hid}`);
+  const personOf = (name: string) => {
+    const hid = members.find((one) => one.contact.name === `${name} Example ${id}`)?.hid;
+    return {
+      row: region(page, "People").locator(`tr[data-member="${hid}"]`),
+      path: `/owners/${owner.hid}/members/${hid}`,
+    };
+  };
+  await notSentMeanwhile(page, settled, {
+    name: /^Make primary: /,
+    first: personOf("Ada"),
+    second: personOf("Sam"),
+    reread: `/owners/${owner.hid}`,
+  });
+
+  const items: string[] = [];
+  for (const name of ["one", "two"]) {
+    items.push((await make(request, headers, "/items", { hostname: `${id}-${name}` })).hid);
+  }
+  const stack = await make(request, headers, "/device-groups", {
+    name: `${id}-stack`,
+    type: "stack",
+    members: items.map((item_hid) => ({ item_hid })),
+  });
+  const list = `/device-groups/${stack.hid}/members`;
+  const given = await read<{ items: Array<{ hid: string; item_hid: string }> }>(
+    request,
+    headers,
+    list,
+  );
+  await page.goto(`./groups/${stack.hid}`);
+  const memberOf = (hid = "") => ({
+    row: page.getByTestId("members").locator(`tr[data-item="${hid}"]`),
+    path: `${list}/${given.items.find((one) => one.item_hid === hid)?.hid}`,
+  });
+  await notSentMeanwhile(page, settled, {
+    name: /^Mark .* as the intended master$/,
+    first: memberOf(items[0]),
+    second: memberOf(items[1]),
+    reread: list,
+  });
+  await expectClean(page, seen);
 });
 
 /** Somebody else removes a record through the API. */

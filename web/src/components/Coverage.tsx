@@ -112,6 +112,8 @@ interface EndCoverageProps {
    * closes it too (P-386).
    */
   onReload: () => void;
+  /** 0.9.27: the one coverage to end was removed meanwhile: its table says so (P-386). */
+  onRemoved: (error: ApiError) => void;
   /**
    * 0.9.6 (P-213): the contract's own last day, where the page has it: an end given on
    * that day changes nothing (D-156).
@@ -129,13 +131,14 @@ export function EndCoverage({
   onEnded,
   onClose,
   onReload,
+  onRemoved,
   contractEnds,
 }: EndCoverageProps) {
   const [day, setDay] = useState(() => today());
   const [ended, setEnded] = useState(0);
   // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
   const [only] = coverages.length === 1 ? coverages : [];
-  const action = useAction(only?.row_version, only?.hid);
+  const action = useAction(only?.row_version, only?.hid, only && onRemoved);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
   const [form, refusedNow] = useShownRefusal();
 
@@ -276,10 +279,10 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   });
   const day = today();
   const open = rows.find((row) => row.hid === ending) ?? null;
-  const removing = useAction();
   // 0.9.27: a coverage that someone else removed meanwhile is said above the table, and the
-  // coverage is read again, so that its row goes (P-386).
+  // coverage is read again, so that its row goes, and the form that ends it (P-386).
   const removed = useRemoved(found.reload);
+  const removing = useAction(undefined, undefined, removed.heard);
   const pending = renewalPending(item.coverage);
   // Out of service, the contracts that still count it, each once: the list to send the vendor.
   const counting = item.out_of_service_contracts.filter(
@@ -510,6 +513,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
           onEnded={changed}
           onClose={() => setEnding(null)}
           onReload={found.reload}
+          onRemoved={removed.heard}
         />
       )}
       {mayEdit && !adding && (
@@ -544,7 +548,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
  * in the row. 0.9.27: each is sent with the coverage's version, so that its stale refusal
  * says so in the row, with Reload, and goes once the coverage is read newer (P-386). The
  * button pressed is not disabled meanwhile, which would take the keyboard off it: a press
- * then sends nothing.
+ * then is not sent, and says so.
  */
 function LeftService(props: {
   item: Item;
@@ -561,7 +565,6 @@ function LeftService(props: {
   const action = useAction(row.row_version, row.hid, props.onRemoved);
 
   async function send(body: Omit<Schemas["CoveragePatch"], "row_version">, done: string) {
-    if (action.busy) return;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
         path: { hid: row.contract_hid, coverage_hid: row.hid },
@@ -922,6 +925,13 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
   );
   const day = today();
   const open = mayEdit && contract.record_status !== "retired";
+  // 0.9.27: the one coverage chosen, where someone else removed it meanwhile, is said above the
+  // grid, and the grid is read again. The form holds a copy of it, and closes (P-386).
+  const removed = useRemoved(() => {
+    setEnding(null);
+    setSettling(null);
+    setReloads((count) => count + 1);
+  });
 
   function changed(text: string) {
     setAdding(false);
@@ -943,6 +953,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
         the day its item is retired, released or archived, and is marked Left service until the
         vendor has been told.
       </p>
+      <Problem error={removed.error} />
       <Notice text={done} />
       {open && settling && (
         <SettleCoverage
@@ -952,6 +963,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
           onDone={changed}
           onClose={() => setSettling(null)}
           onReload={() => setReloads((count) => count + 1)}
+          onRemoved={removed.heard}
         />
       )}
       {open && renewing && (
@@ -990,6 +1002,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
             setReloads((count) => count + 1);
             setEnding(null);
           }}
+          onRemoved={removed.heard}
         />
       )}
       <DataGrid<Coverage>
@@ -1111,6 +1124,8 @@ interface SettleCoverageProps {
   onDone: (text: string) => void;
   onClose: () => void;
   onReload: () => void;
+  /** 0.9.27: the one coverage chosen was removed meanwhile: the section says so (P-386). */
+  onRemoved: (error: ApiError) => void;
 }
 
 /**
@@ -1118,11 +1133,12 @@ interface SettleCoverageProps {
  * service, which clears the mark; or remove the coverage selected, which was a mistake.
  * Each coverage is one change of its own: the first that is refused stops the rest.
  */
-function SettleCoverage({ what, coverages, onDone, onClose, onReload }: SettleCoverageProps) {
+function SettleCoverage(props: SettleCoverageProps) {
+  const { what, coverages, onDone, onClose, onReload, onRemoved } = props;
   const [settled, setSettled] = useState(0);
   // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
   const [only] = coverages.length === 1 ? coverages : [];
-  const action = useAction(only?.row_version, only?.hid);
+  const action = useAction(only?.row_version, only?.hid, only && onRemoved);
   const remove = what === "remove";
   const count = coverages.length;
 

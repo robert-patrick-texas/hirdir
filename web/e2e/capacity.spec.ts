@@ -36,6 +36,7 @@
 
 import { expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { expectKeyboardOn, open, press } from "./keyboardSteps";
 import { session } from "./referenceSteps";
 import { read } from "./retiredSteps";
 import { importFile, main, noSidewaysScroll, region } from "./structure";
@@ -639,6 +640,58 @@ test("a correction refused as stale stays, with what was typed, and Reload drops
   expect(hundredths((await ofWeek()).active.supply)).toBe(hundredths(mine));
   expect(hundredths((await ofWeek()).active.demand)).toBe(hundredths(theirs));
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+// 0.9.27, the owner's answers of 2026-12-18: a week whose record somebody else removed is said
+// above the table and goes, and the correction with it (P-386).
+test("a correction of a week, and its Remove, where somebody else removed the record: both are said above the table, and the week goes", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const part = page.getByRole("region", { name: "The records, week by week", exact: true });
+  const heading = page.locator("h3#capacity-records");
+  for (const what of ["Correct", "Remove"] as const) {
+    const week = await recordNow(page, `To be removed ${suffix}`);
+    const newest = await read<{ items: Array<{ hid: string; week_of: string }> }>(
+      request,
+      headers,
+      "/capacity-records?sort=-week_of&limit=1",
+    );
+    const [found] = newest.items as [{ hid: string; week_of: string }];
+    expect(found.week_of).toBe(week);
+    const path = `/capacity-records/${found.hid}`;
+    await press(recordRow(page, week).getByRole("button", { name: what }));
+    const form = page.getByTestId("correct-record");
+    const button =
+      what === "Correct"
+        ? form.getByRole("button", { name: "Correct the figures" })
+        : page.getByRole("dialog").getByRole("button", { name: "Remove the record" });
+    await expect(button).toBeVisible();
+    if (what === "Correct") {
+      await form.getByLabel("Supply", { exact: true }).fill("1.00");
+      await form.getByLabel(/^Why the figures are corrected/).fill(`Counted again ${suffix}`);
+    }
+    await settled();
+    const gone = await request.delete(`./api/v1${path}`, { headers });
+    expect(gone.status(), await gone.text()).toBe(204);
+    const refused = answer(page, what === "Correct" ? "PATCH" : "DELETE", path);
+    const reread = answer(page, "GET", "/capacity-records");
+    await press(button);
+    expect((await refused).status()).toBe(404);
+    expect((await reread).status()).toBe(200);
+    await expect(part.locator(what === "Correct" ? ".alert-warn" : ".alert-ok")).toHaveText(
+      what === "Correct" ? "Not saved: someone else removed it." : "Already removed.",
+    );
+    await expect(recordRow(page, week)).toHaveCount(0);
+    await expect(form).toHaveCount(0);
+    await expectKeyboardOn(page, settled, heading);
+  }
+  // The week has a record again, as the server made it.
+  await recordNow(page, `Recorded afresh ${suffix}`);
+  await expectClean(page, seen, ["404 PATCH", "404 DELETE"]);
 });
 
 // 0.9.26: the table of the Try's staff lines held the page wider than a window of 360

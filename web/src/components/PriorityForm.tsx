@@ -3,7 +3,7 @@
 // box once the button or Enter is pressed, as every form says it, and takes the focus.
 
 import { type FormEvent, useState } from "react";
-import { useAction, useHeld } from "../lib/hooks";
+import { type Removed, useAction, useHeld } from "../lib/hooks";
 import { keyboardLost } from "../lib/keyboard";
 import { read } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -34,12 +34,14 @@ export function PriorityForm(props: {
   onChanged: (text: string) => void;
   /** Read the naming again, as when someone else has changed it. */
   onReload: () => void;
+  /** 0.9.27: the naming was removed meanwhile: its table says so (P-386). */
+  onRemoved: Removed["heard"];
 }) {
-  const { what, naming, save, onChanged, onReload } = props;
+  const { what, naming, save, onChanged, onReload, onRemoved } = props;
   const stored = String(naming.priority);
   const [typed, setTyped, undo, meanwhile] = useHeld(stored, stored);
   const [found, setFound] = useState("");
-  const action = useAction(naming.row_version, naming.hid);
+  const action = useAction(naming.row_version, naming.hid, onRemoved);
   const [form, refusedNow] = useShownRefusal();
   const refused = fieldErrors(action.error, ["priority"]).shown;
   const label = `Priority of ${what}`;

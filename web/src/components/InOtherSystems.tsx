@@ -8,7 +8,7 @@
 import { type FormEvent, Fragment, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
-import { useAction, useHeld } from "../lib/hooks";
+import { type Removed, useAction, useHeld, useRemoved } from "../lib/hooks";
 import { isWebAddress } from "../lib/links";
 import { useSystemsOf } from "../lib/lists";
 import { withNote } from "../lib/patch";
@@ -71,8 +71,11 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
   const found = useSystemsOf(kind, hid);
   const openers = useOpeners(found);
   const [done, setDone] = useState("");
+  // 0.9.27: an ID that someone else removed meanwhile is said above the table, and the systems are
+  // read again (P-386).
+  const removed = useRemoved(found.reload);
   const rows = linked(found.data ?? [], mayEdit);
-  if (rows.length === 0 && !found.error) return null;
+  if (rows.length === 0 && !found.error && !removed.error) return null;
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <section aria-labelledby="external-systems" data-testid="in-other-systems">
@@ -80,6 +83,7 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
         External systems
       </Heading>
       <Problem error={found.error} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       <LinkedSystems
         kind={kind}
@@ -94,6 +98,7 @@ export function InOtherSystems({ kind, hid, whose, mayEdit, level = 2 }: InOther
         }}
         onGone={() => openers.closed("heading", true)}
         onReload={found.reload}
+        onRemoved={removed.heard}
       />
     </section>
   );
@@ -112,13 +117,20 @@ interface LinkedSystemsProps {
   /** An ID was removed whose row asks for none: the keyboard is to go elsewhere. */
   onGone: () => void;
   onReload: () => void;
+  /** 0.9.27: someone else removed an ID meanwhile: what stands above the table says so (P-386). */
+  onRemoved: Removed["heard"];
 }
 
 /** The systems a record shows a link into, each with the record's ID there. */
 export function LinkedSystems(props: LinkedSystemsProps) {
   const { kind, hid, whose, rows, found, mayEdit, onChanged, onGone, onReload } = props;
   const [editing, setEditing] = useState<string | null>(null);
-  const action = useAction();
+  // The row of its system stays where it asks for an ID, and the form beneath it would too.
+  const removed: Removed["heard"] = (error) => {
+    setEditing(null);
+    props.onRemoved(error);
+  };
+  const action = useAction(undefined, undefined, removed);
   const openers = useOpeners(found);
   if (rows.length === 0) return null;
   // An ID is asked for where it is of use, and one that is held can be taken away.
@@ -227,6 +239,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                           openers.closed(system.hid);
                         }}
                         onReload={onReload}
+                        onRemoved={removed}
                       />
                     </FormRow>
                   )}
@@ -248,6 +261,7 @@ interface ExternalIdFormProps {
   onSaved: (text: string) => void;
   onCancel: () => void;
   onReload: () => void;
+  onRemoved: Removed["heard"];
 }
 
 /**
@@ -256,13 +270,13 @@ interface ExternalIdFormProps {
  * and Reload drops what was typed, as every form does (P-386).
  */
 function ExternalIdForm(props: ExternalIdFormProps) {
-  const { kind, hid, whose, row, onSaved, onCancel, onReload } = props;
+  const { kind, hid, whose, row, onSaved, onCancel, onReload, onRemoved } = props;
   const { system, external_id: held } = row;
   const [typed, setTyped, undo, meanwhile] = useHeld(
     held?.external_id ?? "",
     held?.external_id ?? "",
   );
-  const action = useAction(held?.row_version, held?.hid);
+  const action = useAction(held?.row_version, held?.hid, held ? onRemoved : undefined);
   const known = ["external_id"];
   const refused = fieldErrors(action.error, known).shown;
   const [form, refusedNow] = useShownRefusal();

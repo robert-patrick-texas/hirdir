@@ -194,6 +194,8 @@ export class ApiError extends Error {
    * whom to ask, each that is set (P-299). Null on every other, and where none is set.
    */
   readonly help: Help | null;
+  /** 0.9.27: whether the request refused was to remove a record, a `DELETE` (P-386). */
+  readonly removal: boolean;
 
   constructor(init: {
     status: number;
@@ -206,6 +208,7 @@ export class ApiError extends Error {
     dependsOn?: readonly ExistingRecord[];
     busy?: BusyServer | null;
     help?: Help | null;
+    removal?: boolean;
   }) {
     const detail = init.detail ?? "";
     let text = detail || init.title;
@@ -229,6 +232,7 @@ export class ApiError extends Error {
     this.dependsOn = init.dependsOn ?? [];
     this.busy = busy;
     this.help = init.help ?? null;
+    this.removal = init.removal ?? false;
   }
 
   /** The record changed since it was read: read it again before changing it. */
@@ -256,8 +260,8 @@ function retryAfterOf(response: Response): number | null {
   return Number.parseInt(header, 10);
 }
 
-/** Read the problem document of a failed response. */
-export async function problemOf(response: Response): Promise<ApiError> {
+/** Read the problem document of a failed response, to a request that was a removal or not. */
+export async function problemOf(response: Response, removal = false): Promise<ApiError> {
   let body: unknown = null;
   try {
     body = await response.json();
@@ -294,6 +298,7 @@ export async function problemOf(response: Response): Promise<ApiError> {
       : [],
     busy: response.status === 503 ? busyOf(problem.busy) : null,
     help: helpOf(problem.help),
+    removal,
   });
 }
 
@@ -540,11 +545,15 @@ export function createClient(deps: ClientDeps): Client {
     } finally {
       clearTimeout(timer);
     }
-    return checked(response, session);
+    return checked(response, session, init.method === "DELETE");
   }
 
   /** The answer, or what the server refused the request with. */
-  async function checked(response: Response, session: Session | null): Promise<Response> {
+  async function checked(
+    response: Response,
+    session: Session | null,
+    removal = false,
+  ): Promise<Response> {
     // Every answer passes here, of an upload as of any other request: see `onAnswer`.
     try {
       deps.onAnswer?.({ status: response.status, headers: response.headers });
@@ -560,7 +569,7 @@ export function createClient(deps: ClientDeps): Client {
       if (session && deps.sessions.get()?.token === session.token) deps.sessions.clear("ended");
       throw problem;
     }
-    if (!response.ok) throw await problemOf(response);
+    if (!response.ok) throw await problemOf(response, removal);
     return response;
   }
 
