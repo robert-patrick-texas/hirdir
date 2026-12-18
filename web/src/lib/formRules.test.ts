@@ -1335,7 +1335,8 @@ describe("one useAction for the rows of a table: the row pressed, at its version
   });
 
   it("sends nothing for a row after Reload under its stale refusal until that row is read newer, and sends for another row", async () => {
-    const part = await rowAction({ "ROW-000021": 3, "ROW-000022": 5 });
+    // The other row at the same version: the HID tells them apart.
+    const part = await rowAction({ "ROW-000021": 3, "ROW-000022": 3 });
     const first = stale();
     await part.run(() => Promise.reject(first), { version: 3, hid: "ROW-000021" });
     noteReload(first);
@@ -1346,11 +1347,11 @@ describe("one useAction for the rows of a table: the row pressed, at its version
       "ROW-000021",
       "The record was being read again",
     ]);
-    expect(await part.run(send, { version: 5, hid: "ROW-000022" })).toMatchObject({ ok: true });
+    expect(await part.run(send, { version: 3, hid: "ROW-000022" })).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(1);
     expect(await part.run(send, { version: 3, hid: "ROW-000021" })).toMatchObject({ ok: false });
     expect(send).toHaveBeenCalledTimes(1);
-    await part.read({ "ROW-000021": 4, "ROW-000022": 5 });
+    await part.read({ "ROW-000021": 4, "ROW-000022": 3 });
     expect(await part.run(send, { version: 4, hid: "ROW-000021" })).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(2);
     await part.leave();
