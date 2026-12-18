@@ -4,6 +4,7 @@ import { CheckGroupField, RadioGroupField, SelectField, TextField } from "../com
 // 0.8.0: the kept reports and their check (P-157).
 import { KeptAnswers } from "../components/KeptAnswers";
 import { Notice, Problem } from "../components/Problem";
+import { ChangedMeanwhile } from "../components/RecordForm";
 import { FormRow, type Openers, useOpeners } from "../components/RowForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
@@ -18,10 +19,10 @@ import {
   setFormats,
   tidier,
 } from "../lib/formats";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useTitle } from "../lib/hooks";
 import { END_OF_LIFE_DATES } from "../lib/lifecycleReports";
 import { CATALOG_KINDS } from "../lib/options";
-import type { Option } from "../lib/patch";
+import { type Option, withNote } from "../lib/patch";
 import { site, siteOfSettings } from "../lib/product";
 import {
   FLAG_OPTIONS,
@@ -172,7 +173,7 @@ export function Settings() {
               onDefault={toDefault}
               form={(setting) => (
                 <SettingForm
-                  key={`${setting.key} ${setting.row_version}`}
+                  key={setting.key}
                   setting={setting}
                   onChanged={(text) => changed(setting.key, text)}
                   onDefault={() => toDefault(setting)}
@@ -434,50 +435,62 @@ interface SettingFormProps {
   onReload: () => void;
 }
 
+/** The values of a setting that is a list, as text. */
+function listOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
 /**
  * Give a setting another value: ticked from its options where it is a list, chosen from
  * them where it is one of a list, and typed otherwise. The server says what it takes,
  * and refuses anything else, saying so.
+ *
+ * 0.9.27: keyed by the setting alone, it stays while the settings are read again, and is
+ * sent with the setting's version. What is typed or ticked follows the setting read again
+ * until it is changed here, and says so where somebody else changed it meanwhile. Reload
+ * drops it (P-386).
  */
 function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: SettingFormProps) {
   const input = settingInput(setting);
   const options = optionsOf(setting);
-  const [text, setText] = useState(() => settingStart(setting));
-  const [chosen, setChosen] = useState<string[]>(() =>
-    Array.isArray(setting.value) ? setting.value.map(String) : [],
+  const now = shownValue(setting, setting.value);
+  const [text, setText, undoText, textMeanwhile] = useHeld(settingStart(setting), now);
+  // The values ticked, the extensions of files (P-159) or the patterns of a telephone
+  // number in the order tried (P-322): a list, held as its JSON, which is the same text for
+  // the same list.
+  const [listed, setListed, undoList, listMeanwhile] = useHeld(
+    JSON.stringify(listOf(setting.value)),
+    now,
   );
+  const list = JSON.parse(listed) as string[];
+  const setList = (next: readonly string[]) => setListed(JSON.stringify(next));
+  const isList = input === "extensions" || input === "patterns" || input === "set";
+  const meanwhile = isList ? listMeanwhile : textMeanwhile;
   const [found, setFound] = useState("");
-  // 0.9.0: a list of the extensions of files, to which another is added (P-159).
-  const [extensions, setExtensions] = useState<string[]>(() =>
-    Array.isArray(setting.value) ? setting.value.map(String) : [],
-  );
-  // 0.9.18: the patterns a telephone number is written in, in the order tried (P-322).
-  const [patterns, setPatterns] = useState<string[]>(() =>
-    Array.isArray(setting.value) ? setting.value.map(String) : [],
-  );
-  const action = useAction();
+  const action = useAction(setting.row_version, setting.key);
   const sectionId = formId(setting.key);
   const headingId = `${sectionId}-heading`;
-  const hint = [
-    setting.accepts ? `It takes ${setting.accepts}.` : "",
-    `The default is ${shownValue(setting, setting.default)}.`,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const hint = withNote(
+    meanwhile,
+    [
+      setting.accepts ? `It takes ${setting.accepts}.` : "",
+      `The default is ${shownValue(setting, setting.default)}.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const wanted: SettingRead =
-      input === "extensions"
-        ? { ok: true, value: extensions }
-        : input === "patterns"
-          ? { ok: true, value: patterns }
-          : input === "set"
-            ? listValue(
-                chosen,
-                options.map((option) => option.value),
-              )
-            : settingValue(setting, text);
+      input === "extensions" || input === "patterns"
+        ? { ok: true, value: list }
+        : input === "set"
+          ? listValue(
+              list,
+              options.map((option) => option.value),
+            )
+          : settingValue(setting, text);
     if (!wanted.ok) {
       setFound(wanted.error);
       action.clear();
@@ -508,12 +521,21 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
       </h3>
       <p>{setting.meaning}</p>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={["value"]} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={["value"]}
+          onReload={() => {
+            undoText();
+            undoList();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile told={[["New value", meanwhile]]} />
         {input === "extensions" && (
           <ExtensionList
             name={setting.key}
-            list={extensions}
-            onChange={setExtensions}
+            list={list}
+            onChange={setList}
             disabled={action.busy}
             hint={hint}
             error={found || action.error?.fields.value}
@@ -526,8 +548,8 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
             offered={
               setting.options && setting.options.length > 0 ? setting.options : OFFERED_PATTERNS
             }
-            list={patterns}
-            onChange={setPatterns}
+            list={list}
+            onChange={setList}
             disabled={action.busy}
             hint={hint}
             error={found || action.error?.fields.value}
@@ -538,8 +560,8 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
             label="New value"
             name={setting.key}
             options={options}
-            value={chosen}
-            onChange={setChosen}
+            value={list}
+            onChange={setList}
             disabled={action.busy}
             hint={hint}
             error={found || action.error?.fields.value}

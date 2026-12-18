@@ -22,6 +22,7 @@ import {
 import { formatTime, itemName, plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { takeKeyboard } from "../lib/keyboard";
 import { EVERY } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -190,12 +191,15 @@ export function Networks() {
   useTitle("Networks");
   const { user } = useAuth();
   const mayEdit = allows(user.role, "inventory");
-  const [turn, setTurn] = useState(0);
-  const networks = useLoad(`networks ${turn}`, (signal) =>
+  // 0.9.27: read again with what was read on show, so that the form of a network stays
+  // with what was typed in it (P-386).
+  const networks = useLoad("networks", (signal) =>
     api.request("get", "/api/v1/networks", { query: { limit: EVERY }, signal }),
   );
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
+  // Counts the presses of Reload in the form of a network, which makes it anew.
+  const [anew, setAnew] = useState(0);
   const [done, setDone] = useState("");
   const action = useAction();
   const rows = networks.data?.items ?? [];
@@ -213,7 +217,7 @@ export function Networks() {
 
   function changed(text: string) {
     setDone(text);
-    setTurn((count) => count + 1);
+    networks.reload();
   }
 
   async function remove(network: Network) {
@@ -341,11 +345,13 @@ export function Networks() {
         </div>
       )}
       {mayEdit && open && (
-        <section className="panel" aria-labelledby="edit-network">
-          <h2 id="edit-network">The network {open.label}</h2>
+        <section key={`${open.hid} ${anew}`} className="panel" aria-labelledby="edit-network">
+          {/* Made anew by Reload, it takes the keyboard that Reload had. */}
+          <h2 id="edit-network" tabIndex={-1} ref={takeKeyboard}>
+            The network {open.label}
+          </h2>
           <EditForm<Network, Schemas["NetworkPatch"]>
             closes
-            key={`${open.hid} ${open.row_version}`}
             specs={SPECS}
             record={open}
             save={(body) =>
@@ -355,7 +361,10 @@ export function Networks() {
               setEditing("");
               changed(`The network ${open.label} was saved.`);
             }}
-            onReload={() => setTurn((count) => count + 1)}
+            onReload={() => {
+              setAnew((count) => count + 1);
+              networks.reload();
+            }}
           />
           <p className="actions">
             <button type="button" onClick={() => setEditing("")}>

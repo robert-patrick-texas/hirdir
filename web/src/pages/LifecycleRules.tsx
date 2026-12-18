@@ -39,6 +39,8 @@ export function LifecycleRules() {
   const rules = useRules();
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
+  // 0.9.27: counts the presses of Reload in the form of a rule, which makes it anew (P-386).
+  const [anew, setAnew] = useState(0);
   const rows = rules.data ?? [];
   // With no header chosen the rules are in the order of the states, as the server sends them.
   const sorting = useSorting(rows, {
@@ -138,9 +140,8 @@ export function LifecycleRules() {
                     )}
                   </tr>
                   {mayEdit && editing === rule.hid && (
-                    <FormRow of={rule.state} columns={columns}>
+                    <FormRow key={anew} of={rule.state} columns={columns}>
                       <RuleForm
-                        key={`${rule.hid} ${rule.row_version}`}
                         rule={rule}
                         states={stateNames(rows)}
                         onClose={() => close(rule.hid)}
@@ -149,7 +150,10 @@ export function LifecycleRules() {
                           close(rule.hid, true);
                           rules.reload();
                         }}
-                        onReload={rules.reload}
+                        onReload={() => {
+                          setAnew((count) => count + 1);
+                          rules.reload();
+                        }}
                       />
                     </FormRow>
                   )}
@@ -171,6 +175,10 @@ interface RuleFormProps {
   onReload: () => void;
 }
 
+/**
+ * The rule of a state, beneath its row. 0.9.27: it stays, with what was typed, while the
+ * rules are read again, and takes the rule read again; Reload makes it anew (P-386).
+ */
 function RuleForm({ rule, states, onClose, onSaved, onReload }: RuleFormProps) {
   const specs = useMemo<FieldSpec[]>(() => {
     const dispositions = DISPOSITIONS.map((name) => ({ value: name, label: name }));

@@ -107,6 +107,8 @@ export function CountriesList({ mayEdit }: ListProps) {
   const [done, setDone] = useState("");
   // Counts the changes made here, so that the addresses not in the lists are read again.
   const [turn, setTurn] = useState(0);
+  // 0.9.27: counts the presses of Reload in the form of a country, which makes it anew (P-386).
+  const [anew, setAnew] = useState(0);
   const action = useAction();
   const rows = countries.data ?? [];
   // Null until the states are read: a country is then not said to have none.
@@ -295,7 +297,7 @@ export function CountriesList({ mayEdit }: ListProps) {
                       )}
                     </tr>
                     {mayEdit && editing === country.hid && (
-                      <FormRow of={country.code} columns={columns}>
+                      <FormRow key={anew} of={country.code} columns={columns}>
                         <RowEdit
                           title={`The country ${country.name}`}
                           testId="country-form"
@@ -312,7 +314,10 @@ export function CountriesList({ mayEdit }: ListProps) {
                             changed(`${country.name} was saved.`);
                           }}
                           onClose={() => close(country.hid)}
-                          onReload={countries.reload}
+                          onReload={() => {
+                            setAnew((count) => count + 1);
+                            countries.reload();
+                          }}
                         />
                       </FormRow>
                     )}
@@ -353,6 +358,8 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
   const [turn, setTurn] = useState(0);
+  // 0.9.27: counts the presses of Reload in the form of a state, which makes it anew (P-386).
+  const [anew, setAnew] = useState(0);
   const action = useAction();
   const known = countries.data ?? [];
   // A country the list does not hold, as one removed meanwhile, is the United States.
@@ -506,7 +513,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
                     )}
                   </tr>
                   {mayEdit && editing === state.hid && (
-                    <FormRow of={state.code} columns={columns}>
+                    <FormRow key={anew} of={state.code} columns={columns}>
                       <RowEdit
                         title={`The state ${state.name} of ${name}`}
                         testId="state-form"
@@ -523,7 +530,10 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
                           changed(`${state.name} was saved.`);
                         }}
                         onClose={() => close(state.hid)}
-                        onReload={states.reload}
+                        onReload={() => {
+                          setAnew((count) => count + 1);
+                          states.reload();
+                        }}
                       />
                     </FormRow>
                   )}
@@ -560,7 +570,11 @@ interface RowEditProps<R extends { hid: string; row_version: number }> {
   onReload: () => void;
 }
 
-/** The form of one country or one state, beneath its row: its code and its name. */
+/**
+ * The form of one country or one state, beneath its row: its code and its name. 0.9.27: it
+ * stays, with what was typed, while the list is read again, and takes the record read
+ * again; Reload makes it anew (P-386).
+ */
 function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditProps<R>) {
   const { title, testId, specs, record, save, onSaved, onClose, onReload } = props;
   const heading = `edit-${testId}`;
@@ -569,7 +583,6 @@ function RowEdit<R extends { hid: string; row_version: number }>(props: RowEditP
       <h2 id={heading}>{title}</h2>
       <EditForm<R, { row_version: number; code?: string; name?: string }>
         closes
-        key={`${record.hid} ${record.row_version}`}
         specs={specs}
         record={record}
         save={save}

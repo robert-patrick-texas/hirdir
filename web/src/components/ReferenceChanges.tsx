@@ -3,13 +3,14 @@
 // on every record it is on; more records to put it on; taking it off the record the page
 // is of; and erasing it from every record at once. The server checks the role of each.
 
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import { plural } from "../lib/format";
-import { useAction } from "../lib/hooks";
+import { offersReload, useAction } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { choiceOptions } from "../lib/options";
+import type { FieldSpec } from "../lib/patch";
 import {
   erasureText,
   KIND_LIST,
@@ -21,8 +22,9 @@ import {
   sizeText,
 } from "../lib/references";
 import { ConfirmButton } from "./ConfirmButton";
-import { SelectField, TextAreaField, TextField } from "./Field";
+import { SelectField } from "./Field";
 import { Problem, StaleCause } from "./Problem";
+import { EditForm } from "./RecordForm";
 import { findRecords } from "./referenceFiles";
 import { type Offer, SearchPicker } from "./SearchPicker";
 
@@ -112,7 +114,11 @@ interface ReferenceChangesProps {
   onReload: () => void;
 }
 
-/** Every change of one reference, in a panel of its own beneath the list it is in. */
+/**
+ * Every change of one reference, in a panel of its own beneath the list it is in. 0.9.27: a
+ * page keys it by the reference alone, so that it stays, with what was typed or chosen in
+ * it, while the list is read again after a change of one of its parts (P-386).
+ */
 export function ReferenceChanges(props: ReferenceChangesProps) {
   const { reference, here = null, level, onClose } = props;
   const sub = beneath(level);
@@ -145,88 +151,56 @@ export function ReferenceChanges(props: ReferenceChangesProps) {
 
 type PartProps = ReferenceChangesProps;
 
-/** Its title, kind and notes, and a link's address. Only what was changed is sent. */
+/**
+ * Its title, kind and notes, and a link's address. Only what was changed is sent. 0.9.27: a
+ * form of details, with the one rule of a form: what is typed stays while the reference is
+ * read again, a value kept over another's change says so, and Reload drops it (P-386).
+ */
 function EditReference({ reference, choices, level, onChanged, onReload }: PartProps) {
-  const [title, setTitle] = useState(reference.title);
-  const [kind, setKind] = useState(reference.kind);
-  const [notes, setNotes] = useState(reference.notes ?? "");
-  const [url, setUrl] = useState(reference.url ?? "");
-  const action = useAction();
-  const body: Schemas["ReferencePatch"] = { row_version: reference.row_version };
-  if (title.trim() !== reference.title) body.title = title.trim();
-  if (kind !== reference.kind) body.kind = kind;
-  if (notes.trim() !== (reference.notes ?? ""))
-    body.notes = notes.trim() === "" ? null : notes.trim();
-  if (reference.form === "link" && url.trim() !== (reference.url ?? "")) body.url = url.trim();
-  const unchanged = Object.keys(body).length === 1;
-  const shown = ["title", "kind", "notes", "url"];
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/reference-files/{hid}", {
-        path: { hid: reference.hid },
-        body,
-      }),
-    );
-    if (result.ok) onChanged(`${result.value.title} was saved.`);
-  }
-
+  const specs = useMemo<FieldSpec[]>(
+    () => [
+      { name: "title", label: "Title", kind: "text", required: true, maxLength: MAX_TITLE },
+      {
+        name: "kind",
+        label: "Kind",
+        kind: "choice",
+        required: true,
+        options: choiceOptions(choices, KIND_LIST, reference.kind),
+      },
+      ...(reference.form === "link"
+        ? [
+            {
+              name: "url",
+              label: "Address",
+              kind: "text",
+              required: true,
+              maxLength: 2000,
+            } satisfies FieldSpec,
+          ]
+        : []),
+      { name: "notes", label: "Notes", kind: "longtext", maxLength: 10_000 },
+    ],
+    [choices, reference.kind, reference.form],
+  );
+  // What the save answered, said once it is taken: the form knows only that it was.
+  const said = useRef("");
   return (
     <section aria-label="Edit">
       <Heading level={level}>Edit</Heading>
-      <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={shown} onReload={onReload} />
-        <div className="fields">
-          <TextField
-            label="Title"
-            name="reference-title"
-            value={title}
-            onChange={setTitle}
-            required
-            maxLength={MAX_TITLE}
-            autoComplete="off"
-            disabled={action.busy}
-            error={action.error?.fields.title}
-          />
-          <KindField
-            choices={choices}
-            name="reference-kind"
-            value={kind}
-            onChange={setKind}
-            disabled={action.busy}
-            error={action.error?.fields.kind}
-          />
-          {reference.form === "link" && (
-            <TextField
-              label="Address"
-              name="reference-url"
-              value={url}
-              onChange={setUrl}
-              required
-              maxLength={2000}
-              autoComplete="off"
-              placeholder="https://"
-              disabled={action.busy}
-              error={action.error?.fields.url}
-            />
-          )}
-          <TextAreaField
-            label="Notes"
-            name="reference-notes"
-            value={notes}
-            onChange={setNotes}
-            maxLength={10_000}
-            disabled={action.busy}
-            error={action.error?.fields.notes}
-          />
-        </div>
-        <p className="actions">
-          <button type="submit" className="primary" disabled={action.busy || unchanged}>
-            Save
-          </button>
-        </p>
-      </form>
+      <EditForm<Reference, Schemas["ReferencePatch"]>
+        specs={specs}
+        record={reference}
+        save={async (body) => {
+          const saved = await api.request("patch", "/api/v1/reference-files/{hid}", {
+            path: { hid: reference.hid },
+            body,
+          });
+          said.current = `${saved.title} was saved.`;
+          return saved;
+        }}
+        onSaved={() => onChanged(said.current)}
+        onReload={onReload}
+      />
     </section>
   );
 }
@@ -240,7 +214,9 @@ function NewEdition(props: PartProps) {
   const [file, setFile] = useState<File | null>(null);
   const [refusal, setRefusal] = useState("");
   const [sent, setSent] = useState<{ sent: number; total: number } | null>(null);
-  const action = useAction();
+  // 0.9.27: sent with the reference's version, which a newer one read takes a stale refusal
+  // away from. The file chosen is what is chosen to be done: Reload keeps it (P-386).
+  const action = useAction(reference.row_version, reference.hid);
   const input = useRef<HTMLInputElement>(null);
   const records = reference.attachment_count;
 
@@ -272,7 +248,8 @@ function NewEdition(props: PartProps) {
     );
   }
 
-  const failed = action.error && !action.error.stale ? refusedText(action.error) : "";
+  const reloads = action.error !== null && offersReload(action.error);
+  const failed = action.error && !reloads ? refusedText(action.error) : "";
   const now = `${reference.file_name ?? "the file"} (${sizeText(reference.size_bytes)})`;
   const where = records === 1 ? "the record it is on" : `all ${records} records it is on`;
   return (
@@ -284,7 +261,7 @@ function NewEdition(props: PartProps) {
       </p>
       <RecordsOf reference={reference} />
       <form onSubmit={submit} className="stack" noValidate>
-        {action.error?.stale && <Problem error={action.error} onReload={onReload} />}
+        {reloads && <Problem error={action.error} onReload={onReload} />}
         <div className="field">
           <label htmlFor={`edition-${reference.hid}`}>The new edition</label>
           <input

@@ -18,6 +18,7 @@ import {
   typedFamily,
 } from "../lib/addresses";
 import { useAction, useLoad } from "../lib/hooks";
+import { takeKeyboard } from "../lib/keyboard";
 import { EVERY, useNetworkOptions } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -85,13 +86,16 @@ const COLUMNS: SortColumns<Address> = {
  * outright; the audit trail keeps what it was.
  */
 export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps) {
-  const [turn, setTurn] = useState(0);
   const [done, setDone] = useState("");
   const [editing, setEditing] = useState("");
+  // 0.9.27: counts the presses of Reload in the form of an address, which makes it anew.
+  const [anew, setAnew] = useState(0);
   const [adding, setAdding] = useState(false);
   const action = useAction();
   const filter = holderFilter(holder);
-  const addresses = useLoad(`addresses ${filter} ${turn}`, (signal) =>
+  // 0.9.27: read again with what was read on show, so that the form of an address stays
+  // with what was typed in it while another address is changed (P-386).
+  const addresses = useLoad(`addresses ${filter}`, (signal) =>
     api.request("get", "/api/v1/addresses", {
       query: { filter, sort: ["-is_primary", "address"], limit: EVERY },
       signal,
@@ -104,10 +108,11 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   const sorting = useSorting(rows, COLUMNS);
   const open = rows.find((address) => address.hid === editing) ?? null;
 
+  // 0.9.27: an address changed or removed from its row leaves the form of another open,
+  // with what was typed in it (P-386).
   function changed(text: string) {
     setDone(text);
-    setEditing("");
-    setTurn((count) => count + 1);
+    addresses.reload();
     onChanged?.();
   }
 
@@ -138,7 +143,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
     <section aria-labelledby="addresses">
       <h2 id="addresses">Addresses</h2>
       <Problem error={addresses.error} />
-      <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
+      <Problem error={action.error} onReload={addresses.reload} />
       <Notice text={done} />
       {addresses.loading && !addresses.data && <UnderWay words="Loading…" />}
       {addresses.data && rows.length === 0 && (
@@ -242,11 +247,17 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       )}
       {mayEdit && open && (
         <EditAddress
-          key={`${open.hid} ${open.row_version}`}
+          key={`${open.hid} ${anew}`}
           address={open}
           networks={networks.data ?? []}
-          onSaved={() => changed(`The address ${open.address} was saved.`)}
-          onReload={() => setTurn((count) => count + 1)}
+          onSaved={() => {
+            setEditing("");
+            changed(`The address ${open.address} was saved.`);
+          }}
+          onReload={() => {
+            setAnew((count) => count + 1);
+            addresses.reload();
+          }}
           onClose={() => setEditing("")}
         />
       )}
@@ -296,6 +307,11 @@ interface EditAddressProps {
   onClose: () => void;
 }
 
+/**
+ * Change an address. 0.9.27: it stays, with what was typed, while the addresses are read
+ * again, and takes the address read again. Reload makes it anew, with what the address has
+ * now, and it takes the keyboard that Reload had (P-386).
+ */
 function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddressProps) {
   const specs = useMemo<FieldSpec[]>(
     () => [
@@ -326,7 +342,9 @@ function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddr
   );
   return (
     <section className="panel" aria-labelledby="edit-address">
-      <h3 id="edit-address">The address {address.address}</h3>
+      <h3 id="edit-address" tabIndex={-1} ref={takeKeyboard}>
+        The address {address.address}
+      </h3>
       <EditForm<Address, Schemas["AddressPatch"]>
         closes
         specs={specs}

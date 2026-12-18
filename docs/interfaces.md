@@ -5604,6 +5604,23 @@ read a circuit before somebody else retired it is told that the circuit has chan
 Details, Retire and Where it counts, and offers Reload: the page then shows the circuit
 retired, with Bring back.
 
+0.9.27: the forms that open under a row on the pages of lists follow the same rule (P-386).
+They change an address, a network, a tag, a lifecycle rule, a country or a state. They also
+change a value of a list of choices, a setting, a line of a purchase request, a reference
+file and a registration with an external system. Receive on a line and the correction of a
+week of the capacity balance follow the rule too. Each form stays on the page, with what was
+typed or chosen in it, while the list is read again for another reason, such as the save of
+another row or of Details. A value kept over another person's change says "Changed
+meanwhile to …; saving replaces it". Each form sends the version of its record. A stale
+refusal says "This record has changed", with Reload. It says so too where the form's own
+save before got no answer. Reload reads the list again and drops what was typed of the
+record. A form that closes once it has saved is made anew, with what the record has now.
+The keyboard goes to its first field, or to its heading where the form is not beneath its
+row. What is chosen to be done stays through Reload: what arrived on a line, a file chosen
+as a new edition, and why a week is corrected. The roles a group grants stay on show while
+the group is read again. A form that sends no version is never stale, and is left as it
+was: one that makes a record, grants a role or makes a token.
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a

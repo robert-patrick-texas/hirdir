@@ -7,10 +7,10 @@
 import { type FormEvent, useRef, useState } from "react";
 import { api, type Schemas } from "../api";
 import { measureText } from "../lib/capacity";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn } from "../lib/hooks";
 import { Keys, withKey } from "../lib/idempotency";
 import { EVERY } from "../lib/lists";
-import { canonicalDecimal } from "../lib/patch";
+import { canonicalDecimal, withNote } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { CAPACITY_RECORDS_SORT } from "../lib/tableSorts";
 import type { CapacityRecord } from "../lib/trend";
@@ -20,6 +20,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { TextAreaField, TextField } from "./Field";
 import { Pager } from "./Pager";
 import { Notice, Problem } from "./Problem";
+import { ChangedMeanwhile } from "./RecordForm";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
 import { UnderWay } from "./UnderWay";
@@ -36,12 +37,14 @@ export function CapacityTrend({ mayEdit }: CapacityTrendProps) {
   const [turn, setTurn] = useState(0);
   const [done, setDone] = useState("");
   // The graph has every week, the latest of them if there are ever more than a page.
-  const trend = useLoad(`capacity-trend ${turn}`, (signal) =>
+  const trend = useLoad("capacity-trend", (signal) =>
     api.request("get", "/api/v1/capacity-records", {
       query: { sort: ["-week_of"], limit: EVERY },
       signal,
     }),
   );
+  // 0.9.27: read again with what was read on show, after every change made here (P-386).
+  useReloadOn(turn, trend.reload);
 
   function changed(text: string) {
     setDone(text);
@@ -140,29 +143,35 @@ const NEWEST_FIRST = ["-week_of"];
 /** The records, a page at a time, the newest week first until a header is clicked. */
 function Records({ mayEdit, turn, onChanged }: RecordsProps) {
   const [offset, setOffset] = useState(0);
-  const [correcting, setCorrecting] = useState<CapacityRecord | null>(null);
+  // The HID of the record being corrected.
+  const [correcting, setCorrecting] = useState<string | null>(null);
   const removing = useAction();
   const sort = useServerSort<CapacityRecord>({
     fields: CAPACITY_RECORDS_SORT,
     onChange: () => setOffset(0),
   });
   const records = sort.held(
-    useLoad(`capacity-records ${offset} ${turn} ${sort.param ?? ""}`, (signal) =>
+    useLoad(`capacity-records ${offset} ${sort.param ?? ""}`, (signal) =>
       api.request("get", "/api/v1/capacity-records", {
         query: { sort: sort.query.sort ?? NEWEST_FIRST, limit: RECORDS_PAGE, offset },
         signal,
       }),
     ),
   );
+  // 0.9.27: read again with the records on show, so that a correction keeps what was typed
+  // in it, and takes the record read again (P-386).
+  useReloadOn(turn, records.reload);
   const items = records.data?.items ?? [];
   const holdsAll = records.data ? records.data.total === items.length : false;
+  // 0.9.27: the record as it was read last: the form goes with its row (P-386).
+  const corrected = items.find((one) => one.hid === correcting) ?? null;
 
   async function remove(record: CapacityRecord) {
     const result = await removing.run(() =>
       api.request("delete", "/api/v1/capacity-records/{hid}", { path: { hid: record.hid } }),
     );
     if (result.ok) {
-      if (correcting?.hid === record.hid) setCorrecting(null);
+      if (correcting === record.hid) setCorrecting(null);
       onChanged(`The record of the week of ${record.week_of} was removed.`);
     }
   }
@@ -205,7 +214,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                     key={record.hid}
                     data-week={record.week_of}
                     data-adjusted={record.adjusted ? "true" : "false"}
-                    aria-current={correcting?.hid === record.hid ? "true" : undefined}
+                    aria-current={correcting === record.hid ? "true" : undefined}
                   >
                     <th scope="row" className="nowrap">
                       {record.week_of}
@@ -225,7 +234,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                       <td className="nowrap">
                         <button
                           type="button"
-                          onClick={() => setCorrecting(record)}
+                          onClick={() => setCorrecting(record.hid)}
                           disabled={removing.busy}
                         >
                           Correct
@@ -266,15 +275,12 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
           />
         </>
       )}
-      {mayEdit && correcting && (
+      {mayEdit && corrected && (
         <Correct
-          key={`${correcting.hid} ${correcting.row_version}`}
-          record={correcting}
+          key={corrected.hid}
+          record={corrected}
           onCancel={() => setCorrecting(null)}
-          onReload={() => {
-            setCorrecting(null);
-            records.reload();
-          }}
+          onReload={records.reload}
           onCorrected={(record) => {
             setCorrecting(null);
             onChanged(`The figures of the week of ${record.week_of} were corrected.`);
@@ -316,7 +322,19 @@ function key([view, name]: Figure): string {
   return `${view}.${name}`;
 }
 
-/** A correction of a week's demand and supply, in each view, with the note that says why. */
+/** A figure of a record, as the page shows it. */
+function units(figure: string): string {
+  return measureText(figure, "units");
+}
+
+/**
+ * A correction of a week's demand and supply, in each view, with the note that says why.
+ *
+ * 0.9.27: it stays while the records are read again, and is sent with the record's version.
+ * Each figure follows the record read again until it is typed in, and says so where
+ * somebody else changed it meanwhile. Reload drops the figures typed, and keeps why the
+ * week is corrected: that is what the person chose to say (P-386).
+ */
 function Correct(props: {
   record: CapacityRecord;
   onCancel: () => void;
@@ -325,15 +343,20 @@ function Correct(props: {
   onReload: () => void;
 }) {
   const { record, onCancel, onCorrected, onReload } = props;
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(CORRECTED.map((figure) => [key(figure), record[figure[0]][figure[1]]])),
-  );
+  // One for each of CORRECTED, in its order.
+  const held = [
+    useHeld(record.active.demand, units(record.active.demand)),
+    useHeld(record.active.supply, units(record.active.supply)),
+    useHeld(record.with_drafts.demand, units(record.with_drafts.demand)),
+    useHeld(record.with_drafts.supply, units(record.with_drafts.supply)),
+  ] as const;
   // A correction says why it is made, in a note of its own.
   const [note, setNote] = useState("");
   const [found, setFound] = useState<Record<string, string>>({});
-  const action = useAction();
+  const action = useAction(record.row_version, record.hid);
   const names = [...CORRECTED.map(key), ...CORRECTED.map(([view]) => view), "note"];
   const refused = { ...fieldErrors(action.error, names).shown, ...found };
+  const typed = (place: number) => held[place]?.[0] ?? "";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -342,16 +365,16 @@ function Correct(props: {
       row_version: record.row_version,
       note: note.trim(),
     };
-    for (const figure of CORRECTED) {
+    for (const [place, figure] of CORRECTED.entries()) {
       const [view, name] = figure;
-      const typed = (values[key(figure)] ?? "").trim();
-      if (!/^\d+(\.\d{1,2})?$/.test(typed)) {
+      const value = typed(place).trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(value)) {
         wrong[key(figure)] =
           "A number that is not negative, with at most 2 digits after the point.";
         continue;
       }
-      if (canonicalDecimal(typed) === canonicalDecimal(record[view][name])) continue;
-      body[view] = { ...body[view], [name]: typed };
+      if (canonicalDecimal(value) === canonicalDecimal(record[view][name])) continue;
+      body[view] = { ...body[view], [name]: value };
     }
     setFound(wrong);
     if (Object.keys(wrong).length > 0) return;
@@ -374,16 +397,26 @@ function Correct(props: {
         Recorded again, the week is worked out anew and is no longer corrected.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={names} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={names}
+          onReload={() => {
+            for (const [, , undo] of held) undo();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile
+          told={CORRECTED.map((figure, place) => [figure[2], held[place]?.[3] ?? ""] as const)}
+        />
         <div className="fields">
-          {CORRECTED.map((figure) => (
+          {CORRECTED.map((figure, place) => (
             <TextField
               key={key(figure)}
               label={figure[2]}
               name={key(figure)}
-              value={values[key(figure)] ?? ""}
+              value={typed(place)}
               onChange={(next) => {
-                setValues((was) => ({ ...was, [key(figure)]: next }));
+                held[place]?.[1](next);
                 setFound((was) => {
                   const { [key(figure)]: _, ...rest } = was;
                   return rest;
@@ -392,7 +425,10 @@ function Correct(props: {
               inputMode="decimal"
               autoComplete="off"
               error={refused[key(figure)] ?? refused[figure[0]]}
-              hint={`As recorded: ${measureText(record[figure[0]][figure[1]], "units")}`}
+              hint={withNote(
+                held[place]?.[3] ?? "",
+                `As recorded: ${units(record[figure[0]][figure[1]])}`,
+              )}
             />
           ))}
           <TextAreaField

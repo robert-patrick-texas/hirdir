@@ -277,7 +277,7 @@ export function Files() {
                     {mayEdit && open === reference.hid && (
                       <FormRow of={reference.hid} columns={8}>
                         <ReferenceChanges
-                          key={`${reference.hid} ${reference.row_version}`}
+                          key={reference.hid}
                           reference={reference}
                           choices={choices.data}
                           taken={types.data?.taken ?? null}

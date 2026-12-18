@@ -35,6 +35,9 @@
 // Every line this file makes carries its mark in its name: a name is unique on its side.
 
 import { expect, type Page } from "@playwright/test";
+import { answer } from "./answers";
+import { session } from "./referenceSteps";
+import { read } from "./retiredSteps";
 import { importFile, main, noSidewaysScroll, region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -555,6 +558,80 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   );
 
   await expectClean(page, seen, ["422 PATCH"]);
+});
+
+// 0.9.27: the correction of a week is sent with the record's version, and its stale refusal
+// offers Reload, which reads the records again and keeps the form (P-386).
+test("a correction refused as stale stays, with why the week is corrected, and Reload drops the figures typed", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  const week = await recordNow(page, `Before a correction ${suffix}`);
+  type Week = {
+    hid: string;
+    week_of: string;
+    row_version: number;
+    active: { demand: string; supply: string };
+  };
+  // The newest week is the one recorded here: no other file records one.
+  const ofWeek = async () => {
+    const newest = await read<{ items: Week[] }>(
+      request,
+      headers,
+      "/capacity-records?sort=-week_of&limit=1",
+    );
+    const [found] = newest.items as [Week];
+    expect(found.week_of).toBe(week);
+    return found;
+  };
+  await recordRow(page, week).getByRole("button", { name: "Correct" }).click();
+  const correction = page.getByTestId("correct-record");
+  const supply = correction.getByLabel("Supply", { exact: true });
+  const why = correction.getByLabel("Why the figures are corrected (required)");
+  const recorded = await ofWeek();
+  const mine = ((hundredths(recorded.active.supply) + 300) / 100).toFixed(2);
+  await supply.fill(mine);
+  await why.fill(`Three contractors started ${suffix}`);
+
+  // Somebody else corrects the week's demand meanwhile: the correction is refused as stale.
+  const theirs = ((hundredths(recorded.active.demand) + 200) / 100).toFixed(2);
+  const changed = await request.patch(`./api/v1/capacity-records/${recorded.hid}`, {
+    headers,
+    data: {
+      row_version: recorded.row_version,
+      note: `Corrected by another admin ${suffix}`,
+      active: { demand: theirs },
+    },
+  });
+  expect(changed.status(), await changed.text()).toBe(200);
+  const refused = answer(page, "PATCH", `/capacity-records/${recorded.hid}`);
+  await correction.getByRole("button", { name: "Correct the figures" }).click();
+  expect((await refused).status()).toBe(409);
+  await expect(correction.locator(".alert-error > p").first()).toHaveText(
+    "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.",
+  );
+
+  // Reload keeps the form: the figures are the record's now, and why is kept.
+  const reread = answer(page, "GET", "/capacity-records");
+  await correction.getByRole("button", { name: "Reload", exact: true }).click();
+  expect((await reread).status()).toBe(200);
+  await expect(correction.locator(".alert-error")).toHaveCount(0);
+  const now = await ofWeek();
+  await expect(correction.getByLabel("Demand", { exact: true })).toHaveValue(now.active.demand);
+  await expect(supply).toHaveValue(now.active.supply);
+  await expect(why).toHaveValue(`Three contractors started ${suffix}`);
+  await supply.fill(mine);
+  const saved = answer(page, "PATCH", `/capacity-records/${recorded.hid}`);
+  await correction.getByRole("button", { name: "Correct the figures" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByText(`The figures of the week of ${week} were corrected.`)).toBeVisible();
+  expect(hundredths((await ofWeek()).active.supply)).toBe(hundredths(mine));
+  expect(hundredths((await ofWeek()).active.demand)).toBe(hundredths(theirs));
+  await expectClean(page, seen, ["409 PATCH"]);
 });
 
 // 0.9.26: the table of the Try's staff lines held the page wider than a window of 360
