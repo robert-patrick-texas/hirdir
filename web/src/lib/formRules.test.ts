@@ -16,6 +16,7 @@ import {
   type Heard,
   hearChanges,
   noteReload,
+  noticeClass,
   offersReload,
   staleAfterLost,
   useAction,
@@ -1026,8 +1027,8 @@ describe("a form of details that takes the record read again (carryTyped, change
 
 // Pins today's answer for 0.9.25 (P-370).
 describe("what is said under a field someone else changed meanwhile (meanwhileNote)", () => {
-  const changed = (now: string) => `Changed meanwhile to “${now}”; saving replaces it.`;
-  const emptied = "Emptied meanwhile by someone else; saving replaces that.";
+  const changed = (now: string) => `Changed, now “${now}”. Save replaces it.`;
+  const emptied = "Changed, now blank. Save replaces it.";
   it.each([
     ["text", { kind: "text" }, "Rack 9", changed("Rack 9")],
     ["text emptied", { kind: "text" }, "", emptied],
@@ -1237,16 +1238,18 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
     expect(send).not.toHaveBeenCalled();
     expect(answer?.ok).toBe(false);
     expect([part.now.error?.title, part.now.error?.message, part.now.error?.stale]).toEqual([
-      "The record was being read again",
-      "Your change was not sent. Look at the record, then make your change again.",
+      "Not sent: record still loading",
+      "Check it, then try again.",
       false,
     ]);
     // The record read again may not come: Reload is offered, as under a stale refusal.
     expect(part.now.error && offersReload(part.now.error)).toBe(true);
+    // 0.9.27: said as a warning, in orange (P-387 (2)).
+    expect(part.now.error && noticeClass(part.now.error)).toBe("alert alert-warn");
     expect(offersReload(refused(409, "Conflict", "taken"))).toBe(false);
     // The newer record does not take the words away: the change was not sent.
     await part.version(4);
-    expect(part.now.error?.title).toBe("The record was being read again");
+    expect(part.now.error?.title).toBe("Not sent: record still loading");
     expect(await part.run(send)).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(1);
     expect(part.now.error).toBeNull();
@@ -1314,14 +1317,14 @@ describe("a value a form written by hand holds of its record (useHeld)", () => {
     expect(seen.now[3]).toBe("");
     await record("LOC-000003", "Room 3");
     expect(seen.now[0]).toBe("LOC-000009");
-    expect(seen.now[3]).toBe("Changed meanwhile to “Room 3”; saving replaces it.");
+    expect(seen.now[3]).toBe("Changed, now “Room 3”. Save replaces it.");
     await record("", "");
-    expect(seen.now[3]).toBe("Emptied meanwhile by someone else; saving replaces that.");
+    expect(seen.now[3]).toBe("Changed, now blank. Save replaces it.");
     // The value chosen as the record has it: nothing is replaced, and the note goes.
     await act(async () => seen.now[1](""));
     expect(seen.now[3]).toBe("");
     await act(async () => seen.now[1]("LOC-000009"));
-    expect(seen.now[3]).toBe("Emptied meanwhile by someone else; saving replaces that.");
+    expect(seen.now[3]).toBe("Changed, now blank. Save replaces it.");
     // The record takes the value kept, as after its save: the note goes for good.
     await record("LOC-000009", "Room 9");
     expect(seen.now[3]).toBe("");
@@ -1329,7 +1332,7 @@ describe("a value a form written by hand holds of its record (useHeld)", () => {
     expect(seen.now[3]).toBe("");
     // Undo takes the record's value, and the note goes with it.
     await record("LOC-000005", "Room 5");
-    expect(seen.now[3]).toBe("Changed meanwhile to “Room 5”; saving replaces it.");
+    expect(seen.now[3]).toBe("Changed, now “Room 5”. Save replaces it.");
     await act(async () => seen.now[2]());
     expect(seen.now[0]).toBe("LOC-000005");
     expect(seen.now[3]).toBe("");

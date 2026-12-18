@@ -59,10 +59,12 @@ export function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => voi
       input.focus();
       return;
     }
-    refused.querySelector(".field-error, .alert-error")?.scrollIntoView({ block: "nearest" });
+    refused
+      .querySelector(".field-error, .alert-error, .alert-warn")
+      ?.scrollIntoView({ block: "nearest" });
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const button =
-      refused.querySelector<HTMLElement>(".alert-error button") ??
+      refused.querySelector<HTMLElement>(".alert-error button, .alert-warn button") ??
       refused.querySelector<HTMLElement>('button[type="submit"]');
     button?.focus();
   }, [refusals]);

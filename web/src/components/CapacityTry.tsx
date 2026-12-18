@@ -341,8 +341,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
 
 function refusalText(error: ApiError): string {
   const fields = Object.values(error.fields);
-  if (error.stale)
-    return "Someone changed it after this Try, so it was not saved. Try again from what it is now.";
+  if (error.stale) return "Not saved: settings changed after this Try. Try again.";
   return sentence([error.message, ...fields].filter(Boolean).join(": "));
 }
 

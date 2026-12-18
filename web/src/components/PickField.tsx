@@ -3,6 +3,7 @@ import { plural } from "../lib/format";
 import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import type { Option } from "../lib/patch";
 import { clearName } from "../lib/pick";
+import { HintText } from "./Field";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -157,7 +158,11 @@ export function PickField(props: SearchProps) {
         onKeyDown={keyDown}
       />
       <p className="hint" id={`${id}-hint`}>
-        {hint ? `${hint} ` : ""}
+        {hint && (
+          <>
+            <HintText hint={hint} />{" "}
+          </>
+        )}
         {how}
       </p>
       {error && (

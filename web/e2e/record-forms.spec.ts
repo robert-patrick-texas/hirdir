@@ -38,16 +38,18 @@ test.beforeEach(() => {
 });
 
 /** What a form says of a save refused as stale. */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
 /** What it says where a save of the same record before it got no answer. */
 const UNANSWERED =
-  "This record has changed. Your save before this one got no answer, but the server may have stored it, so this one was not saved. Reload it, then make your change again.";
+  "Record changed. Not saved: your last save got no answer but may be stored. Reload, then try again.";
 
-/** The refusal a form shows: the first paragraph of its error. */
-function refusal(part: Locator): Locator {
-  return part.locator(".alert-error > p").first();
+/**
+ * The refusal a form shows: the first paragraph of its notice. A stale save is a warning,
+ * in orange; the server out of reach is an error, in red (P-387 (2)).
+ */
+function refusal(part: Locator, kind: "warn" | "error" = "warn"): Locator {
+  return part.locator(`.alert-${kind} > p`).first();
 }
 
 /** Save one field of Details, which reads the record again, as another form's save does. */
@@ -157,7 +159,7 @@ test("on a contract's page, a stale refusal of its period, and whom to ask, afte
   const details = region(page, "Details").locator("form");
   await details.getByLabel("Notes", { exact: true }).fill(`Changed here ${id}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(refusal(details)).toContainText("The server could not be reached.");
+  await expect(refusal(details, "error")).toContainText("The server could not be reached.");
 
   const refused = answer(page, "PATCH", path);
   await again.click();
@@ -418,7 +420,7 @@ test("on a group's page, a stale refusal of End after its own save whose answer 
     await route.abort("connectionreset");
   });
   await ending.getByRole("button", { name: "End membership" }).click();
-  await expect(refusal(ending)).toContainText("The server could not be reached.");
+  await expect(refusal(ending, "error")).toContainText("The server could not be reached.");
 
   const refused = answer(page, "PATCH", /\/members\/[^/]+$/);
   await ending.getByRole("button", { name: "End membership" }).click();

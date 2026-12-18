@@ -88,11 +88,11 @@ test("after a stale save, Reload under another form reads the item again, and De
   const tag = details.locator('[name="asset_tag"]');
   await tag.fill(`AT-${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.getByText("This record has changed.")).toBeVisible();
+  await expect(details.getByText("Record changed.")).toBeVisible();
   const condition = region(page, "Record the condition");
   await condition.getByLabel("Condition").selectOption({ index: 1 });
   await condition.getByRole("button", { name: "Save condition" }).click();
-  await expect(condition.getByText("This record has changed.")).toBeVisible();
+  await expect(condition.getByText("Record changed.")).toBeVisible();
 
   // Reload under the condition reads the item again, for every form of the page.
   const readAgain = answer(page, "GET", `/items/${item.hid}`);
@@ -100,7 +100,7 @@ test("after a stale save, Reload under another form reads the item again, and De
   await readAgain;
   await settled();
   await expect(details.locator('[name="comments"]')).toHaveValue("Moved to the west room");
-  await expect(details.getByText("This record has changed.")).toHaveCount(0);
+  await expect(details.getByText("Record changed.")).toHaveCount(0);
   await expect(tag).toHaveValue(`AT-${suffix}`);
 
   // What was typed in Details goes with the version read again.
@@ -176,7 +176,7 @@ test("Reload reads again what a place has in force: the note above its shipping 
   });
   await details.locator('[name="notes"]').fill(`Dock at the back ${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(details.getByText("This record has changed.")).toBeVisible();
+  await expect(details.getByText("Record changed.")).toBeVisible();
   const readAgain = answer(page, "GET", `/sites/${site.hid}`);
   await details.getByRole("button", { name: "Reload" }).click();
   await readAgain;
@@ -297,7 +297,9 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   await settled();
   const details = region(page, "Details").locator("form");
   const tag = details.locator('[name="asset_tag"]');
+  // 0.9.27: the server out of reach is an error, a stale save a warning (P-387 (2)).
   const refusal = details.locator(".alert-error");
+  const warning = details.locator(".alert-warn");
   await tag.fill(`LOST-${suffix}`);
   // The server stores the save, and its answer is lost on the way.
   await loseNextSave(page, `/items/${item.hid}`);
@@ -311,13 +313,12 @@ test("a save that was stored but whose answer was lost is not blamed on someone 
   const again = answer(page, "PATCH", `/items/${item.hid}`);
   await tag.press("Enter");
   expect((await again).status()).toBe(409);
-  await expect(refusal).toContainText(
-    "Your save before this one got no answer, but the server may have stored it, so this one was not saved.",
-  );
-  await expect(refusal).not.toContainText("Someone changed it");
-  await refusal.getByRole("button", { name: "Reload" }).click();
-  await settled();
+  await expect(warning).toContainText("Not saved: your last save got no answer but may be stored.");
+  await expect(warning).not.toContainText("someone else changed it");
   await expect(refusal).toHaveCount(0);
+  await warning.getByRole("button", { name: "Reload" }).click();
+  await settled();
+  await expect(warning).toHaveCount(0);
   await expect(tag).toHaveValue(`LOST-${suffix}`);
   await expect(details.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.unrouteAll({ behavior: "wait" });
@@ -498,13 +499,13 @@ async function staleUntilReload({
   const refused = answer(page, "PATCH", path);
   await press();
   expect((await refused).status()).toBe(409);
-  await expect(form.getByText("This record has changed.")).toBeVisible();
+  await expect(form.getByText("Record changed.")).toBeVisible();
   const readAgain = answer(page, "GET", path);
   await form.getByRole("button", { name: "Reload" }).click();
   await readAgain;
   await settled();
   await expect(page.getByTestId("user-notes")).toHaveText(notes);
-  await expect(form.getByText("This record has changed.")).toHaveCount(0);
+  await expect(form.getByText("Record changed.")).toHaveCount(0);
 }
 
 test("on a user's page, a stale refusal under Another contact, or none goes once Reload reads the user again", async ({
@@ -641,10 +642,10 @@ test("once the item is read again after a save whose answer was lost, a later st
   const condition = region(page, "Record the condition");
   await condition.getByLabel("Condition").selectOption({ index: 1 });
   await condition.getByRole("button", { name: "Save condition" }).click();
-  await expect(condition.getByText("This record has changed.")).toBeVisible();
+  await expect(condition.getByText("Record changed.")).toBeVisible();
   // 0.9.25: in the words of the form whose answer was lost (P-377 (5)).
-  await expect(condition.locator(".alert-error")).toContainText(
-    "Your save before this one got no answer, but the server may have stored it",
+  await expect(condition.locator(".alert-warn")).toContainText(
+    "Not saved: your last save got no answer but may be stored",
   );
   const readAgain = answer(page, "GET", path);
   await condition.getByRole("button", { name: "Reload" }).click();
@@ -658,8 +659,9 @@ test("once the item is read again after a save whose answer was lost, a later st
   const stale = answer(page, "PATCH", path);
   await tag.press("Enter");
   expect((await stale).status()).toBe(409);
-  await expect(refusal).toContainText("Someone changed it after you opened it");
-  await expect(refusal).not.toContainText("got no answer");
+  const warning = details.locator(".alert-warn");
+  await expect(warning).toContainText("someone else changed it first");
+  await expect(warning).not.toContainText("got no answer");
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
@@ -696,11 +698,9 @@ test("after a save whose answer was lost, a stale refusal under Record the hardw
   const refused = answer(page, "PATCH", path);
   await form.getByRole("button", { name: "Record", exact: true }).click();
   expect((await refused).status()).toBe(409);
-  const refusal = form.locator(".alert-error");
-  await expect(refusal).toContainText(
-    "Your save before this one got no answer, but the server may have stored it, so this one was not saved.",
-  );
-  await expect(refusal).not.toContainText("Someone changed it");
+  const refusal = form.locator(".alert-warn");
+  await expect(refusal).toContainText("Not saved: your last save got no answer but may be stored.");
+  await expect(refusal).not.toContainText("someone else changed it");
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH"]);
@@ -733,11 +733,9 @@ test("after a save whose answer was lost, a stale refusal of a system's retireme
   const refused = answer(page, "POST", `${path}/retire`);
   await page.getByRole("dialog").getByRole("button", { name: "Retire", exact: true }).click();
   expect((await refused).status()).toBe(409);
-  const refusal = part.locator(".alert-error");
-  await expect(refusal).toContainText(
-    "Your save before this one got no answer, but the server may have stored it, so this one was not saved.",
-  );
-  await expect(refusal).not.toContainText("Someone changed it");
+  const refusal = part.locator(".alert-warn");
+  await expect(refusal).toContainText("Not saved: your last save got no answer but may be stored.");
+  await expect(refusal).not.toContainText("someone else changed it");
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 POST"]);

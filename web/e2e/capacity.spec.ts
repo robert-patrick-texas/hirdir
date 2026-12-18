@@ -611,15 +611,15 @@ test("a correction refused as stale stays, with why the week is corrected, and R
   const refused = answer(page, "PATCH", `/capacity-records/${recorded.hid}`);
   await correction.getByRole("button", { name: "Correct the figures" }).click();
   expect((await refused).status()).toBe(409);
-  await expect(correction.locator(".alert-error > p").first()).toHaveText(
-    "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.",
+  await expect(correction.locator(".alert-warn > p").first()).toHaveText(
+    "Record changed. Not saved: someone else changed it first. Reload, then try again.",
   );
 
   // Reload keeps the form: the figures are the record's now, and why is kept.
   const reread = answer(page, "GET", "/capacity-records");
   await correction.getByRole("button", { name: "Reload", exact: true }).click();
   expect((await reread).status()).toBe(200);
-  await expect(correction.locator(".alert-error")).toHaveCount(0);
+  await expect(correction.locator(".alert-warn")).toHaveCount(0);
   const now = await ofWeek();
   await expect(correction.getByLabel("Demand", { exact: true })).toHaveValue(now.active.demand);
   await expect(supply).toHaveValue(now.active.supply);

@@ -23,6 +23,7 @@ import {
 } from "../lib/colour";
 import { type Loaded, useLoad } from "../lib/hooks";
 import { safeColour } from "../lib/operators";
+import { HintText } from "./Field";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -248,7 +249,7 @@ export function ColourPicker(props: ColourPickerProps) {
       )}
       {hint && (
         <p className="hint" id={ids.hint}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
     </fieldset>

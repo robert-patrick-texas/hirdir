@@ -305,10 +305,10 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   // The first page saves against the version it read: refused, plainly, and not sent again.
   await details.getByLabel("Comments").fill("Moved to the spares shelf");
   await details.getByRole("button", { name: "Save" }).click();
-  const refusal = details.getByText("This record has changed.");
+  const refusal = details.getByText("Record changed.");
   await expect(refusal).toBeVisible();
-  await expect(details).toContainText("Someone changed it after you opened it");
-  await expect(details).toContainText("your change was not saved");
+  await expect(details).toContainText("someone else changed it first");
+  await expect(details).toContainText("Reload, then try again.");
   await details.getByRole("button", { name: "Reload" }).click();
   // Reloaded: the other page's change is there, this page's was not saved.
   await expect(details.getByLabel("Asset tag")).toHaveValue(`AT-${suffix}`);

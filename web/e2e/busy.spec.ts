@@ -139,23 +139,27 @@ function listAgain(page: Page) {
 
 /** Try again within the refusal of any other read of a page. */
 function readAgain(page: Page) {
-  return page.locator("main .alert-error").getByRole("button", { name: "Try again", exact: true });
+  return page.locator("main .alert-warn").getByRole("button", { name: "Try again", exact: true });
 }
 
 /**
  * Every refusal the page shows is the words of a busy server, there is one at least, and
- * each has its Try again: within it, or beneath it for the rows of a list.
+ * each has its Try again: within it, or beneath it for the rows of a list. 0.9.27: each is
+ * a warning, in orange (P-387 (2)).
  */
 async function saysBusy(page: Page, where: string): Promise<void> {
-  const refusals = page.locator("main .alert-error");
-  const words = page.locator("main .alert-error > p:first-child");
+  const refusals = page.locator("main .alert-warn");
+  const words = page.locator("main .alert-warn > p:first-child");
   await expect(words.first(), where).toHaveText(BUSY, { timeout: 15_000 });
   await expect(async () => {
     for (const text of await words.allTextContents()) expect(text, where).toBe(BUSY);
     const buttons = (await readAgain(page).count()) + (await listAgain(page).count());
     expect(buttons, `${where}: a Try again for each refusal`).toBe(await refusals.count());
   }).toPass({ timeout: 10_000 });
-  await expect(page.locator("main .alert-error:not([data-busy])"), where).toHaveCount(0);
+  await expect(
+    page.locator("main :is(.alert-error, .alert-warn):not([data-busy])"),
+    where,
+  ).toHaveCount(0);
   // A busy answer is never a page that could not be drawn.
   await expect(page.getByTestId("fault"), where).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Main" }), where).toBeVisible();
@@ -298,7 +302,7 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
   // A list still loads: slow is not busy, and nothing says that it is.
   await page.goto(list);
   await expect(page.getByTestId("grid-total")).toHaveText("1 item", { timeout: 20_000 });
-  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(page.locator("main :is(.alert-error, .alert-warn)")).toHaveCount(0);
   await expect(healthMark).toHaveAttribute("data-refusing", "nothing");
 
   // ---- load: the reads are refused -------------------------------------------------------
@@ -315,7 +319,7 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
     await saysBusy(page, "the list of items");
     const again = listAgain(page);
     await expect(again).toBeVisible();
-    await expect(page.locator("main .alert-error").first()).toHaveAttribute("data-status", "503");
+    await expect(page.locator("main .alert-warn").first()).toHaveAttribute("data-status", "503");
     // And the mark says busy, with what is not answered.
     await expect(healthMark).toHaveAttribute("data-health", "busy");
     await expect(healthMark).toHaveAttribute("data-refusing", "reads");
@@ -384,7 +388,9 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
     await expect(page.getByTestId("value-busy_over_seconds")).toHaveText(String(LOAD_SECONDS + 1));
     // Nothing was refused but what a busy server does not answer: the kept reports,
     // which the page lists beneath the settings.
-    await expect(page.locator("main .alert-error:not([data-busy])")).toHaveCount(0);
+    await expect(page.locator("main :is(.alert-error, .alert-warn):not([data-busy])")).toHaveCount(
+      0,
+    );
     await expect(page.getByTestId("fault")).toHaveCount(0);
 
     // Still past the ceiling, the list still says busy.
@@ -400,11 +406,11 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
       .poll(() => refusing(request, headers), { timeout: 60_000, intervals: [500] })
       .not.toBe("reads");
     const anyAgain = page.locator("main").getByRole("button", { name: "Try again", exact: true });
-    await expect(page.locator("main .alert-error > p:first-child").first()).toHaveText(BUSY);
+    await expect(page.locator("main .alert-warn > p:first-child").first()).toHaveText(BUSY);
     // One press asks again for the rows and for whatever else of the page was refused.
     await listAgain(page).click();
     await expect(page.getByTestId("grid-total")).toHaveText("1 item", { timeout: 20_000 });
-    await expect(page.locator("main .alert-error")).toHaveCount(0);
+    await expect(page.locator("main :is(.alert-error, .alert-warn)")).toHaveCount(0);
     await expect(anyAgain).toHaveCount(0);
     await expect(healthMark).not.toHaveAttribute("data-refusing", "reads");
 
@@ -423,7 +429,9 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
       .poll(() => refusing(request, headers), { timeout: 150_000, intervals: [1000] })
       .toBe("nothing");
     await readAgain(page).first().click();
-    await expect(page.locator("main .alert-error")).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.locator("main :is(.alert-error, .alert-warn)")).toHaveCount(0, {
+      timeout: 20_000,
+    });
     await expect(anyAgain).toHaveCount(0);
     await expect(page.getByTestId("fault")).toHaveCount(0);
   } finally {

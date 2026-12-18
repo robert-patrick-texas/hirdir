@@ -590,7 +590,7 @@ export function ContractDetail() {
       {record && (
         // A change of the contract that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
-        <StaleCause value={staleCause(record, "contract")}>
+        <StaleCause value={staleCause(record)}>
           <section aria-labelledby="contract-facts">
             <h2 id="contract-facts">The contract</h2>
             <dl className="facts" data-testid="contract-facts">

@@ -513,7 +513,7 @@ test("a setting that someone else changes after the Try is refused as stale at S
   await panel.getByRole("button", { name: "Save these settings" }).click();
   const refused = panel.getByTestId("try-refused");
   await expect(refused.locator('li[data-setting="default_site_weight"]')).toHaveText(
-    "default_site_weight: Someone changed it after this Try, so it was not saved. Try again from what it is now.",
+    "default_site_weight: Not saved: settings changed after this Try. Try again.",
   );
   await expect(panel.getByText(`Saved: default_site_weight at ${tried}.`)).toHaveCount(0);
   expect(String((await setting(request, headers, "default_site_weight")).value)).toBe(theirs);

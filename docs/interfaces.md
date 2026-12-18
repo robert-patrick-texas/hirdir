@@ -4156,7 +4156,7 @@ What 0.9.6 changes:
   find, within the page, and keeps what was typed (P-201). What is typed into a form
   after its Save, while the page reads the record again, stays; where the record read
   again has a new value in a field kept so, from someone else, the field says so beneath
-  it, "Changed meanwhile to …; saving replaces it", and a field not typed in takes the
+  it, "Changed, now “…”. Save replaces it.", and a field not typed in takes the
   new value without a word (P-202). A page that has
   made a record says so, with a link to it (P-204).
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
@@ -5505,9 +5505,9 @@ again. A button that sorts a table is passed over. A form beneath a row that the
 anew for the record read again takes the keyboard in its first field, as a form opened by a
 press does, and a dialog keeps it. A pointer gets no ring. While the page reads the record
 again, a press of the form sends nothing, as the version it holds was refused already. The
-form says so instead: "The record was being read again. Your change was not sent. Look at
-the record, then make your change again." The words stay once the record has come, until
-the next press. They offer Reload too, for a record read again that does not come.
+form says so instead: "Not sent: record still loading. Check it, then try again." The
+words stay once the record has come, until the next press. They offer Reload too, for a
+record read again that does not come.
 
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
@@ -5573,11 +5573,11 @@ disposition and Expected online within its state are now a form of details, with
 changes. It still offers only what the rule of the state allows, beside what the item has
 now. A disposition that allows one intent alone sets it, and only what differs is sent. A
 value that another form written by hand holds of its record, kept over a value that
-someone else saved meanwhile, says so beneath its field: "Changed meanwhile to …; saving
-replaces it". It names the value as the field shows it, never by its HID. A screen reader
-hears the words in the field's description, and once as they come, after the field's
-label. They go once the field holds what the record has. This holds for an item's position
-in the item it is in, its purchase line, the status of what is seen of it and the hardware
+someone else saved meanwhile, says so beneath its field: "Changed, now “…”. Save replaces
+it." It names the value as the field shows it, never by its HID. A screen reader hears the
+words in the field's description, and once as they come, after the field's label. They go
+once the field holds what the record has. This holds for an item's position in the item
+it is in, its purchase line, the status of what is seen of it and the hardware
 seen typed under Record the hardware seen; a place's move; and the master that is seen of a
 stack and what is seen of a stack or a cluster. The hardware typed by hand was kept as typed
 before: each of its fields now follows the item read again until it is typed in, and its
@@ -5612,26 +5612,26 @@ change a value of a list of choices, a setting, a line of a purchase request, a 
 file and a registration with an external system. Receive on a line and the correction of a
 week of the capacity balance follow the rule too. Each form stays on the page, with what was
 typed or chosen in it, while the list is read again for another reason, such as the save of
-another row or of Details. A value kept over another person's change says "Changed
-meanwhile to …; saving replaces it". Each form sends the version of its record. A stale
-refusal says "This record has changed", with Reload. It says so too where the form's own
-save before got no answer. Reload reads the list again and drops what was typed of the
-record. A form that closes once it has saved is made anew, with what the record has now.
-The keyboard goes to its first field, or to its heading where the form is not beneath its
-row. What is chosen to be done stays through Reload: what arrived on a line, a file chosen
-as a new edition, and why a week is corrected. The roles a group grants stay on show while
-the group is read again. A form that sends no version is never stale, and is left as it
-was: one that makes a record, grants a role or makes a token.
+another row or of Details. A value kept over another person's change says "Changed, now
+“…”. Save replaces it." Each form sends the version of its record. A stale refusal says
+"Record changed.", with Reload. It says so too where the form's own save before got no
+answer. Reload reads the list again and drops what was typed of the record. A form that
+closes once it has saved is made anew, with what the record has now. The keyboard goes
+to its first field, or to its heading where the form is not beneath its row. What is
+chosen to be done stays through Reload: what arrived on a line, a file chosen as a new
+edition, and why a week is corrected. The roles a group grants stay on show while the
+group is read again. A form that sends no version is never stale, and is left as it was:
+one that makes a record, grants a role or makes a token.
 
 0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
 contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
 a circuit, is sent with the version of its naming. Refused because somebody else changed
-the naming, it says so in the words of every form, "This record has changed", with Reload,
+the naming, it says so in the words of every form, "Record changed.", with Reload,
 where it gave the server's own words. The refusal stands in the row's cell and wraps there.
 Reload reads the naming again, drops the priority typed for what the naming now has, and
 leaves the keyboard in the box. A priority typed stays while the page reads the record
 again for another form's save, and where somebody else has changed it meanwhile the box
-says so: "Changed meanwhile to “4”; saving replaces it".
+says so: "Changed, now “4”. Save replaces it."
 
 The other forms of the parts of a record are keyed by their row alone, and send its
 version. So what is typed stays while the page reads the record again, a value that
@@ -5660,9 +5660,31 @@ A form that changes a record keeps its buttons, Save and Undo, at the foot of th
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
 field that searches finds is brought into the window as it comes, above those buttons. A field
-that must be filled says `(required)` beside its label, in the page's amber on its
-ground, and has a mark down its left edge while it is still empty, which goes when it
-is filled (P-260).
+that must be filled says `(required)` beside its label, in orange on its ground, and
+has a mark down its left edge while it is still empty, which goes when it is filled
+(P-260).
+
+0.9.27: the notices of an edit clash are in plain words (P-387 (1)). A stale save says
+"Record changed.", then "Not saved: someone else changed it first. Reload, then try
+again." After a save that got no answer it says "Not saved: your last save got no answer
+but may be stored. Reload, then try again." A contract or an agreement whose next term
+has begun says "Not saved: someone else changed it, or its next term began 2027-01-01.
+Reload, then try again." A save of the Capacity Try says "Not saved: settings changed
+after this Try. Try again." A value kept over another person's change says beneath its
+field "Changed, now “Room 5”. Save replaces it.", or "Changed, now blank. Save replaces
+it." A press too soon after Reload says "Not sent: record still loading. Check it, then
+try again."
+
+0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
+act on where nothing typed is wrong: Record changed, "Not sent: record still loading", the
+note "Changed, now …" beneath a field, a busy server, background work that does not
+run, the notes of a renewal and the mark of a field that must be filled. An error is a
+value refused, the server out of reach, or a fault of the server. A notice of either kind
+has its edge and its words in its colour, on a pale ground of that colour. A note that
+warns, such as a note of a renewal, has its edge and its ground in orange. The words of
+each have a contrast of at least 4.5 to 1 with their ground, and its edge at least 3 to
+1 with the page, in the light and the dark scheme. A colour never says it alone: the
+words say it too.
 
 A count written in a sentence has the separator of thousands, as "34,778 items" (P-195).
 

@@ -11,10 +11,13 @@ import {
   type FormValues,
   formOf,
   hintOf,
+  hintParts,
   holdsChange,
   meanwhileNote,
+  meanwhileSaid,
   savedRecord,
   touched,
+  withNote,
 } from "./patch";
 
 const SPECS: FieldSpec[] = [
@@ -748,17 +751,41 @@ describe("meanwhileNote", () => {
       options: [{ value: "in_service", label: "In service" }],
     };
     expect(meanwhileNote(KEPT_SPECS[0] as FieldSpec, "edge-b.example.net")).toBe(
-      "Changed meanwhile to “edge-b.example.net”; saving replaces it.",
+      "Changed, now “edge-b.example.net”. Save replaces it.",
     );
     expect(meanwhileNote(choice, "in_service")).toBe(
-      "Changed meanwhile to “In service”; saving replaces it.",
+      "Changed, now “In service”. Save replaces it.",
     );
     expect(meanwhileNote(KEPT_SPECS[3] as FieldSpec, true)).toBe(
-      "Changed meanwhile to “Yes”; saving replaces it.",
+      "Changed, now “Yes”. Save replaces it.",
     );
     expect(meanwhileNote(KEPT_SPECS[0] as FieldSpec, "")).toBe(
-      "Emptied meanwhile by someone else; saving replaces that.",
+      "Changed, now blank. Save replaces it.",
     );
+  });
+});
+
+// 0.9.27: the page shows the note as a warning, apart from the hint after it (P-387 (2)).
+describe("hintParts", () => {
+  it("parts the note that withNote puts first from the rest of the hint", () => {
+    expect(hintParts(withNote(meanwhileSaid("Room 5"), "Where it stands."))).toEqual([
+      "Changed, now “Room 5”. Save replaces it.",
+      "Where it stands.",
+    ]);
+    expect(hintParts(withNote(meanwhileSaid(""), undefined))).toEqual([
+      "Changed, now blank. Save replaces it.",
+      "",
+    ]);
+    // A value whose own words end as the note does is named whole.
+    expect(hintParts(meanwhileSaid("A. Save replaces it. B"))).toEqual([
+      "Changed, now “A. Save replaces it. B”. Save replaces it.",
+      "",
+    ]);
+  });
+
+  it("finds no note in a hint that has none", () => {
+    expect(hintParts("Changed, now and then.")).toEqual(["", "Changed, now and then."]);
+    expect(hintParts("Below zero for a credit.")).toEqual(["", "Below zero for a credit."]);
   });
 });
 

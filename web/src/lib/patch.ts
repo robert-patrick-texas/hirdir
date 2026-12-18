@@ -617,12 +617,22 @@ function shown(spec: FieldSpec, value: FormValue | undefined): string {
 /**
  * What is said under a kept value that someone else changed meanwhile, given what the
  * record has now in the words the page shows it in. 0.9.27: a form written by hand says it
- * too, of the value it holds (P-384).
+ * too, of the value it holds (P-384), in the owner's words (P-387 (1)).
  */
 export function meanwhileSaid(now: string): string {
-  return now === ""
-    ? "Emptied meanwhile by someone else; saving replaces that."
-    : `Changed meanwhile to “${now}”; saving replaces it.`;
+  return `Changed, now ${now === "" ? "blank" : `“${now}”`}. Save replaces it.`;
+}
+
+// The words of meanwhileSaid, where withNote puts them: first in a field's hint.
+const NOTE = /^(Changed, now (?:blank|“.*?”)\. Save replaces it\.)(?: |$)/s;
+
+/**
+ * A field's hint, parted into the note of a value someone else changed meanwhile, blank
+ * where it has none, and the rest. 0.9.27: the page shows the note as a warning (P-387 (2)).
+ */
+export function hintParts(hint: string): [note: string, rest: string] {
+  const found = NOTE.exec(hint);
+  return found?.[1] ? [found[1], hint.slice(found[0].length)] : ["", hint];
 }
 
 /** What is said under a kept field whose value someone else changed meanwhile. */

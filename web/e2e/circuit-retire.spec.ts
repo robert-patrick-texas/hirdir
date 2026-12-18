@@ -191,8 +191,7 @@ test("a retired circuit's cost moved to a side disconnected later, after the pag
 });
 
 /** What a form says of a save refused as stale (P-374 (1)). */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
 for (const form of ["Details", "Retire", "Where it counts"] as const) {
   test(`${form}, sent from a page that read the circuit before somebody else retired it, offers Reload, and the page then shows it retired (P-384)`, async ({
@@ -223,14 +222,14 @@ for (const form of ["Details", "Retire", "Where it counts"] as const) {
       await part.getByRole("button", { name: "Count it at the Z side" }).click();
     }
     expect((await sent).status()).toBe(409);
-    await expect(part.locator(".alert-error > p").first()).toHaveText(STALE);
+    await expect(part.locator(".alert-warn > p").first()).toHaveText(STALE);
 
     const reread = answer(page, "GET", circuit.path);
     await part.getByRole("button", { name: "Reload" }).click();
     expect((await reread).status()).toBe(200);
     await expect(page.getByTestId("circuit-status")).toHaveText("Retired");
     await expect(region(page, "Retired").getByRole("button", { name: "Bring back" })).toBeVisible();
-    await expect(page.locator(".alert-error")).toHaveCount(0);
+    await expect(page.locator(".alert-warn")).toHaveCount(0);
     await expectClean(page, seen, [`409 ${method}`]);
   });
 }

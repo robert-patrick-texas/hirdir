@@ -271,16 +271,17 @@ test("a setting set again after a Set whose answer was lost is refused, saying s
     await route.abort("connectionreset");
   });
   await form.getByRole("button", { name: "Set", exact: true }).click();
-  const said = form.locator(".alert-error > p").first();
-  await expect(said).toContainText("The server could not be reached.");
+  await expect(form.locator(".alert-error > p").first()).toContainText(
+    "The server could not be reached.",
+  );
   await form.getByRole("button", { name: "Set", exact: true }).click();
-  await expect(said).toHaveText(
-    "This record has changed. Your save before this one got no answer, but the server may have stored it, so this one was not saved. Reload it, then make your change again.",
+  await expect(form.locator(".alert-warn > p").first()).toHaveText(
+    "Record changed. Not saved: your last save got no answer but may be stored. Reload, then try again.",
   );
   await value.fill("1600");
   // Pressed by the keyboard, Reload leaves it in the form.
   await press(form.getByRole("button", { name: "Reload", exact: true }));
-  await expect(form.locator(".alert-error")).toHaveCount(0);
+  await expect(form.locator(".alert-warn")).toHaveCount(0);
   await expect(page.getByTestId(`value-${key}`)).toHaveText("1500");
   await expect(value).toHaveValue("1500");
   await expect(value).toBeFocused();

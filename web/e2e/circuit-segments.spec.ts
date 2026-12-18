@@ -272,7 +272,7 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   });
   expect(theirs.status()).toBe(200);
   await form.getByRole("button", { name: "Save" }).click();
-  const stale = form.getByText("This record has changed.");
+  const stale = form.getByText("Record changed.");
   await expect(stale).toBeVisible();
   await form.getByRole("button", { name: "Reload" }).click();
   await expect(form.getByLabel("Notes")).toHaveValue("Patched again");

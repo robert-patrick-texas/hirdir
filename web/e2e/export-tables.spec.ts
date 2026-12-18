@@ -449,13 +449,13 @@ test("an export a busy server refuses says so beside its button, and is pressed 
   const row = tableRow(page, "sites");
   const button = row.getByRole("button", { name: "Export Sites as CSV" });
   await button.click();
-  await expect(row.locator(".alert-error")).toHaveText(
+  await expect(row.locator(".alert-warn")).toHaveText(
     "The server is busy and did not answer this. Try again in 5 seconds.",
   );
   await expect(button).toBeEnabled();
   const again = await exported(page, button, testInfo);
   expect(again.name).toMatch(serverName("sites", "csv"));
-  await expect(row.locator(".alert-error")).toHaveCount(0);
+  await expect(row.locator(".alert-warn")).toHaveCount(0);
   await expectClean(page, seen, ["503 POST"]);
 });
 

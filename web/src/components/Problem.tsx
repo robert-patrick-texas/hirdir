@@ -6,6 +6,7 @@ import {
   canAskAgain,
   hearChanges,
   noteReload,
+  noticeClass,
   offersReload,
   staleAfterLost,
 } from "../lib/hooks";
@@ -22,10 +23,13 @@ export const StaleCause = createContext("");
 
 /**
  * Why a save is refused as stale after a save of the same record whose answer was lost, in
- * any form of the page (P-366, P-377 (5)).
+ * any form of the page (P-366, P-377 (5)). 0.9.27: in the owner's words, as every stale
+ * refusal (P-387 (1)).
  */
-const UNANSWERED =
-  "Your save before this one got no answer, but the server may have stored it, so this one was not saved.";
+const UNANSWERED = "Not saved: your last save got no answer but may be stored.";
+
+/** Why a save is refused as stale, where the page names no other cause (P-387 (1)). */
+const STALE = "Not saved: someone else changed it first.";
 
 interface ProblemProps {
   error: ApiError | null;
@@ -99,18 +103,14 @@ export function Problem(props: ProblemProps) {
     <div className="live" aria-live="assertive" aria-atomic="true" ref={region}>
       {visible && (
         <div
-          className="alert alert-error"
+          className={noticeClass(visible)}
           data-status={visible.status}
           data-busy={visible.busy ? visible.busy.refusing : undefined}
         >
           {visible.stale ? (
             <p>
-              <strong>This record has changed.</strong>{" "}
-              {staleAfterLost(visible)
-                ? UNANSWERED
-                : cause ||
-                  "Someone changed it after you opened it, so your change was not saved."}{" "}
-              Reload it, then make your change again.
+              <strong>Record changed.</strong>{" "}
+              {staleAfterLost(visible) ? UNANSWERED : cause || STALE} Reload, then try again.
             </p>
           ) : (
             <p>

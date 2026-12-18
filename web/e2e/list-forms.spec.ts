@@ -4,9 +4,9 @@
 //   A form is keyed by its record alone. It stays on the page, with what was typed in it,
 //   while the list is read again for another reason, such as the removal of another row or
 //   a save of Details. A value typed in that somebody else changed meanwhile says so:
-//   "Changed meanwhile to …; saving replaces it".
+//   "Changed, now “…”. Save replaces it.".
 //
-//   It sends the version of its record. A stale refusal says "This record has changed",
+//   It sends the version of its record. A stale refusal says "Record changed.",
 //   with Reload. Reload reads the list again and drops what was typed of the record: a form
 //   that closes once it has saved is made anew, with what the record has now. What is chosen
 //   to be done stays: what arrived on a line under Receive. After Reload the form saves.
@@ -35,17 +35,19 @@ import { expectClean, mark, test } from "./support";
 const id = mark("list-forms");
 
 /** What a form says of a save refused as stale. */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
-/** The refusal a form shows: the first paragraph of its error. */
-function refusal(part: Locator): Locator {
-  return part.locator(".alert-error > p").first();
+/**
+ * The refusal a form shows: the first paragraph of its notice. A stale save is a warning,
+ * in orange; the server out of reach is an error, in red (P-387 (2)).
+ */
+function refusal(part: Locator, kind: "warn" | "error" = "warn"): Locator {
+  return part.locator(`.alert-${kind} > p`).first();
 }
 
 /** What a form says beneath a value kept over another's change. */
 function meanwhile(now: string): string {
-  return `Changed meanwhile to “${now}”; saving replaces it.`;
+  return `Changed, now “${now}”. Save replaces it.`;
 }
 
 /** The version a record has now, read from the list it is in or from its own path. */
@@ -146,7 +148,7 @@ async function keepsThenReloads(
   expect((await reread).status()).toBe(200);
   await expect(refusal(c.form)).toHaveCount(0);
   await expect(box).toHaveValue(c.values.again);
-  await expect(c.form).not.toContainText("Changed meanwhile");
+  await expect(c.form).not.toContainText("Changed, now");
   // The keyboard stays in the form.
   await expect(c.form.locator(":focus")).toHaveCount(1);
 
@@ -565,14 +567,14 @@ test("a value of a list of choices keeps what was typed while another is removed
     expect((await again).status()).toBe(200);
     await expect(refusal(row)).toHaveCount(0);
     await expect(box).toHaveValue(`Again ${id}`);
-    await expect(row).not.toContainText("Changed meanwhile");
+    await expect(row).not.toContainText("Changed, now");
     await box.fill(`Last ${id}`);
     const saved = answer(page, "PATCH", path);
     await row.getByRole("button", { name: "Save", exact: true }).click();
     expect((await saved).status()).toBe(200);
     await expect(page.getByText(`${id}-a was saved.`)).toBeVisible();
     await expect(box).toHaveValue(`Last ${id}`);
-    await expect(row).not.toContainText("Changed meanwhile");
+    await expect(row).not.toContainText("Changed, now");
     await expectClean(page, seen, ["409 PATCH"]);
   } finally {
     const gone = await request.delete(`./api/v1/choices/${first.hid}`, { headers });
@@ -630,7 +632,7 @@ test("a reference's Edit keeps what was typed while it is put on another record,
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     expect((await refused).status()).toBe(409);
     await expect(refusal(edit)).toHaveText(
-      "This record has changed. Someone changed this reference after the page read it, so your change was not made. Reload it, then make your change again.",
+      "Record changed. Someone changed this reference after the page read it, so your change was not made. Reload, then try again.",
     );
     const again = answer(page, "GET", "/reference-files");
     await edit.getByRole("button", { name: "Reload", exact: true }).click();

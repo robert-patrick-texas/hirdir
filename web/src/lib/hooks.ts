@@ -335,8 +335,8 @@ const unsent = new WeakSet<ApiError>();
 function notSent(): ApiError {
   const failure = new ApiError({
     status: 409,
-    title: "The record was being read again",
-    detail: "Your change was not sent. Look at the record, then make your change again.",
+    title: "Not sent: record still loading",
+    detail: "Check it, then try again.",
   });
   unsent.add(failure);
   return failure;
@@ -348,6 +348,21 @@ function notSent(): ApiError {
  */
 export function offersReload(error: ApiError): boolean {
   return error.stale || unsent.has(error);
+}
+
+/**
+ * 0.9.27: whether a failure is said as a warning, in orange, and not as an error, in red
+ * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
+ * refusal, a press not sent, and a busy server, which asks to wait. A value refused, the
+ * server out of reach and a fault of the server are errors.
+ */
+export function warns(error: ApiError): boolean {
+  return offersReload(error) || error.busy !== null;
+}
+
+/** The classes of the notice of a failure: a warning or an error (P-387 (2)). */
+export function noticeClass(error: ApiError): string {
+  return warns(error) ? "alert alert-warn" : "alert alert-error";
 }
 
 /**

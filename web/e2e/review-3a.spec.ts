@@ -225,22 +225,22 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
   await answered;
 
   // What was typed stays, and the person is told what saving it replaces.
-  const note = `Changed meanwhile to “THEIRS-${id}”; saving replaces it.`;
+  const note = `Changed, now “THEIRS-${id}”. Save replaces it.`;
   await expect(form.getByLabel("FQDN")).toHaveValue(`${host("mill-sw-02")}.example.net`);
   await expect(tag).toHaveValue(`MINE-${id}`);
   await expect(form.getByText(note, { exact: true })).toBeVisible();
-  await expect(tag).toHaveAccessibleDescription(new RegExp(`THEIRS-${id}.*saving replaces it`));
+  await expect(tag).toHaveAccessibleDescription(new RegExp(`THEIRS-${id}.*Save replaces it`));
   await expect(form.getByRole("status").filter({ hasText: `Asset tag: ${note}` })).toHaveCount(1);
   // P-375: its region was on the page, empty, before the words came, so they are heard.
   await expectHeard(page, `Asset tag: ${note}`);
   // The field the person did not touch takes the new value, and nothing is said of it.
-  await expect(form.getByLabel("FQDN")).not.toHaveAccessibleDescription(/meanwhile/);
+  await expect(form.getByLabel("FQDN")).not.toHaveAccessibleDescription(/Changed, now/);
 
   // Saving replaces it, as the person was told, and the note goes.
   await saveItem(page, save, item);
   await expect(saved).toBeVisible();
   expect((await read(request, headers, `/items/${item}`)).asset_tag).toBe(`MINE-${id}`);
-  await expect(form.getByText("Changed meanwhile", { exact: false })).toHaveCount(0);
+  await expect(form.getByText("Changed, now", { exact: false })).toHaveCount(0);
 
   await expectClean(page, seen);
 });

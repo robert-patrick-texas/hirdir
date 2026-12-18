@@ -396,7 +396,7 @@ export function AgreementDetail() {
       {record && (
         // A change of the agreement that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
-        <StaleCause value={staleCause(record, "agreement")}>
+        <StaleCause value={staleCause(record)}>
           <section aria-labelledby="agreement-facts">
             <h2 id="agreement-facts">The agreement</h2>
             <dl className="facts" data-testid="agreement-facts">
