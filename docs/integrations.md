@@ -355,7 +355,7 @@ From hirdir's intent to what vakr polls and what sunstone counts:
 | hirdir says | In the bundle | hirdir's state in vakr | sunstone |
 |---|---|---|---|
 | expected online | `admin_state` `enabled` | `enabled` | counted as usual |
-| expected online, and watched by ping only (P-389) | `admin_state` `ping` | `ping`: vakr goes on with ICMP and stops SNMP polling | `priority: ignored`, as for every state but `enabled` |
+| expected online, and watched by ping only (P-389) | `admin_state` `ping` | `ping`: vakr goes on with ICMP and stops SNMP polling | counted as usual, as it is expected online (P-389); sunstone reads `priority: ignored` until its next release |
 | not expected online, with the reason `maintenance` | `admin_state` `maintenance` | `maintenance` | `priority: ignored` |
 | not expected online, for any other reason | `admin_state` `disabled` | `disabled` | `priority: ignored` |
 | nothing, where an item has no lifecycle state | no `admin_state`: hirdir does not know | vakr's own to say | sunstone's own to say |
