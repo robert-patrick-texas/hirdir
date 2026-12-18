@@ -4533,7 +4533,8 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     contact was read at and its HID, to `PATCH /auth/me/contact`; Undo changes puts back
     what the contact has. 0.9.27: where an Admin has given the account another contact
     meanwhile, or taken it away, the save is refused as stale and offers Reload, which
-    shows the contact the account has now, or none (P-386). A refusal is shown at its field, with nothing typed lost, and the
+    shows the contact the account has now, or none (P-386). Given another contact, the form
+    stays and takes it: Reload pressed by the keyboard leaves the keyboard at Name. A refusal is shown at its field, with nothing typed lost, and the
     keyboard is put in that field: a name left blank, and an email that another
     contact has, with that contact as a link above the form, "The contact that has
     it:". Saved, the page says "Your details were saved.", and the

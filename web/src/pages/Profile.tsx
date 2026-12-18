@@ -80,7 +80,9 @@ export function Profile() {
       <p className="hint profile-fixed">An Admin changes your username, role and groups.</p>
       {own ? (
         <>
-          <Details key={own.hid} contact={own} reload={read.reload} />
+          {/* 0.9.27: not keyed by the contact: given another contact, the form takes it, with
+              the keyboard where Reload left it (P-386 (5)). */}
+          <Details contact={own} reload={read.reload} />
           <Operators operators={user.operators} reload={read.reload} />
         </>
       ) : (

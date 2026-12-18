@@ -857,11 +857,14 @@ test("P-386: Details is refused as stale where an Admin gave the account another
   expect(await phoneOf(other.hid)).toBeNull();
   expect(await phoneOf(own)).toBeNull();
 
-  // Reload shows the contact the account has now, which the next save changes.
+  // Reload, pressed by the keyboard, shows the contact the account has now in the form, which
+  // keeps the keyboard, and the next save changes that contact.
   const reread = answer(page, "GET", "/auth/me");
-  await details.getByRole("button", { name: "Reload", exact: true }).click();
+  await details.getByRole("button", { name: "Reload", exact: true }).focus();
+  await page.keyboard.press("Enter");
   expect((await reread).status()).toBe(200);
   await expect(name).toHaveValue(sam.name);
+  await expect(name).toBeFocused();
   await expect(phone).toHaveValue("");
   await phone.fill("+1 555 0123");
   const saved = answer(page, "PATCH", "/auth/me/contact");
