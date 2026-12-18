@@ -30,6 +30,7 @@ import { change, goAhead, makePerson, putAway, read } from "./retiredSteps";
 import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
+import { ofPath } from "./tableActionSteps";
 
 const suffix = mark("hand-forms");
 const madeAccounts: string[] = [];
@@ -670,24 +671,23 @@ test("Reload takes away a stale refusal that came after the page had read the ne
   const headers = await session(request, account);
   const { seen, settled } = await open(page, account);
   const item = await openNewItem(page, request, headers, "late-stale");
-  const condition = region(page, "Record the condition");
   const part = region(page, "Record what is seen");
   await settled();
-  // What is seen is sent at the item's first version, and held back until the condition is
-  // saved and the page has read the item that save made.
-  const letGo = await hold(page, "PATCH", `**/api/v1${item.path}`, (sent) =>
-    (sent.postData() ?? "").includes("observed_status"),
-  );
+  // What is seen is sent at the item's first version, and held back until somebody else has
+  // changed the item and the page has read it, as it does once an address is added.
+  const letGo = await hold(page, "PATCH", ofPath(item.path));
   await part.getByLabel("Observed status").selectOption("online");
   await part.getByRole("button", { name: "Record what is seen" }).click();
   await expect.poll(letGo.asked).toBe(1);
-  const saved = answer(page, "PATCH", item.path);
+  await change(request, headers, "patch", item.path, { condition: "good" });
+  const addresses = region(page, "Addresses");
+  await addresses.getByRole("button", { name: "Add an address" }).click();
+  const form = region(page, "New address");
+  await form.getByLabel("Address (required)").fill("2001:db8:a2::10");
   const reread = answer(page, "GET", item.path);
-  await condition.getByLabel("Condition").selectOption({ index: 1 });
-  await condition.getByRole("button", { name: "Save condition" }).click();
-  expect((await saved).status()).toBe(200);
+  await form.getByRole("button", { name: "Add address" }).click();
   expect((await reread).status()).toBe(200);
-  await expect(page.getByTestId("condition")).not.toHaveAttribute("data-condition", "");
+  await expect(page.getByTestId("condition")).toHaveAttribute("data-condition", "good");
   const refused = answer(page, "PATCH", item.path);
   letGo();
   expect((await refused).status()).toBe(409);
