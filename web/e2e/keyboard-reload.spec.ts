@@ -5,8 +5,8 @@
 //   keyboard stays in the form, at the next field or button after where the refusal stood:
 //   a form of details, a move to another state and a retirement on an item's page, and
 //   Clear the members seen on a stack's page, past the buttons that sort its table. A form
-//   beneath a row that the page makes anew for the record read again takes it in its first
-//   field, and a dialog keeps it. A pointer gets no ring. A press made after Reload, before
+//   beneath a row stays through Reload and takes it in its first field, and a dialog keeps
+//   it. A pointer gets no ring. A press made after Reload, before
 //   the newer record has come, sends nothing and says so, and whoever has put the keyboard
 //   elsewhere meanwhile keeps it there. Those words offer Reload, as the item read again may
 //   not come.
@@ -181,7 +181,7 @@ test("a press after Reload, before the newer item has come, sends nothing and sa
   await expectClean(page, seen, ["409 POST"]);
 });
 
-test("a form beneath a row that Reload makes anew takes the keyboard in its first field, and a dialog keeps it", async ({
+test("a form beneath a row takes the keyboard in its first field after Reload, and a dialog keeps it", async ({
   page,
   account,
   request,

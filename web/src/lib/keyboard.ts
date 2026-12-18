@@ -40,9 +40,8 @@ function controls(within: Element): HTMLElement[] {
  * 0.9.27: Reload pressed by the keyboard goes with the refusal it stood in, and the keyboard
  * would be lost to the page (P-384). It goes to the first field or button that comes after
  * the refusal in the part it stands in, or else to the first of that part: the next key there
- * makes the change again. Whoever has put the keyboard elsewhere keeps it. A form beneath a
- * row that the page makes anew for the record read again takes it in its first field, as a
- * form opened by a press does (P-190).
+ * makes the change again. Whoever has put the keyboard elsewhere keeps it. 0.9.27: a form
+ * beneath a row stays through Reload too, and takes it the same way (P-386 (4)).
  */
 export function keyboardAfterReload(refusal: HTMLElement | null): void {
   const part = refusal?.parentElement;

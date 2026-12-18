@@ -18,7 +18,6 @@ import {
   typedFamily,
 } from "../lib/addresses";
 import { useAction, useLoad } from "../lib/hooks";
-import { takeKeyboard } from "../lib/keyboard";
 import { EVERY, useNetworkOptions } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -88,8 +87,6 @@ const COLUMNS: SortColumns<Address> = {
 export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps) {
   const [done, setDone] = useState("");
   const [editing, setEditing] = useState("");
-  // 0.9.27: counts the presses of Reload in the form of an address, which makes it anew.
-  const [anew, setAnew] = useState(0);
   const [adding, setAdding] = useState(false);
   const action = useAction();
   const filter = holderFilter(holder);
@@ -247,17 +244,14 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       )}
       {mayEdit && open && (
         <EditAddress
-          key={`${open.hid} ${anew}`}
+          key={open.hid}
           address={open}
           networks={networks.data ?? []}
           onSaved={() => {
             setEditing("");
             changed(`The address ${open.address} was saved.`);
           }}
-          onReload={() => {
-            setAnew((count) => count + 1);
-            addresses.reload();
-          }}
+          onReload={addresses.reload}
           onClose={() => setEditing("")}
         />
       )}
@@ -309,8 +303,7 @@ interface EditAddressProps {
 
 /**
  * Change an address. 0.9.27: it stays, with what was typed, while the addresses are read
- * again, and takes the address read again. Reload makes it anew, with what the address has
- * now, and it takes the keyboard that Reload had (P-386).
+ * again, and takes the address read again. Reload drops what was typed (P-386).
  */
 function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddressProps) {
   const specs = useMemo<FieldSpec[]>(
@@ -342,9 +335,7 @@ function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddr
   );
   return (
     <section className="panel" aria-labelledby="edit-address">
-      <h3 id="edit-address" tabIndex={-1} ref={takeKeyboard}>
-        The address {address.address}
-      </h3>
+      <h3 id="edit-address">The address {address.address}</h3>
       <EditForm<Address, Schemas["AddressPatch"]>
         closes
         specs={specs}

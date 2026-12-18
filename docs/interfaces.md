@@ -5501,13 +5501,13 @@ stays while the members are read again, where it went for a moment and the keybo
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
 the keyboard, it leaves the keyboard in the form: on the first field or button after where
 the refusal stood, or else on the first of the form, where the next key makes the change
-again. A button that sorts a table is passed over. A form beneath a row that the page makes
-anew for the record read again takes the keyboard in its first field, as a form opened by a
-press does, and a dialog keeps it. A pointer gets no ring. While the page reads the record
-again, a press of the form sends nothing, as the version it holds was refused already. The
-form says so instead: "The record was being read again. Your change was not sent. Look at
-the record, then make your change again." The words stay once the record has come, until
-the next press. They offer Reload too, for a record read again that does not come.
+again. A button that sorts a table is passed over. A form beneath a row stays through
+Reload, and takes the keyboard the same way. A dialog keeps it. A pointer gets no ring.
+While the page reads the record again, a press of the form sends nothing, as the version it
+holds was refused already. The form says so instead: "The record was being read again. Your
+change was not sent. Look at the record, then make your change again." The words stay once
+the record has come, until the next press. They offer Reload too, for a record read again
+that does not come.
 
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
@@ -5616,12 +5616,13 @@ another row or of Details. A value kept over another person's change says "Chang
 meanwhile to …; saving replaces it". Each form sends the version of its record. A stale
 refusal says "This record has changed", with Reload. It says so too where the form's own
 save before got no answer. Reload reads the list again and drops what was typed of the
-record. A form that closes once it has saved is made anew, with what the record has now.
-The keyboard goes to its first field, or to its heading where the form is not beneath its
-row. What is chosen to be done stays through Reload: what arrived on a line, a file chosen
-as a new edition, and why a week is corrected. The roles a group grants stay on show while
-the group is read again. A form that sends no version is never stale, and is left as it
-was: one that makes a record, grants a role or makes a token.
+record. A form that closes once it has saved stays too, as every other form does. A save
+pressed before the list read again has come is not sent, and the form says so. Pressed by
+the keyboard, Reload leaves the keyboard in the form. What is chosen to be done stays
+through Reload: what arrived on a line, a file chosen as a new edition, and why a week is
+corrected. The roles a group grants stay on show while the group is read again. A form
+that sends no version is never stale, and is left as it was: one that makes a record,
+grants a role or makes a token.
 
 0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
 contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
@@ -5639,9 +5640,12 @@ somebody else changed meanwhile is said beneath its field, and Reload drops what
 typed. This holds on a circuit's page for Change and End of a cost line, which offered no
 Reload before, and for Change of a segment. It holds for the ID of a record in another
 system, on the page of a place, a circuit, a carrier network or a vendor. It holds for
-Change of a registration, which said a change meanwhile in words of its own. On an item's
-page the end of a coverage stays while the item is saved: the coverage is read again with
-its rows on show, where they went and the form with them. Refused there, the end of a
+Change of a registration, which said a change meanwhile in words of its own. It holds for
+Change of a device's connection on a circuit's page, and for Change of a membership on a
+group's page. There Reload reads the members again with the rows on show, where the rows
+went until the answer came, and the form with them. On an item's page the end of a
+coverage stays while the item is saved: the coverage is read again with its rows on show,
+where they went and the form with them. Refused there, the end of a
 coverage gives the keyboard to Reload, and after Reload it stays open with the day chosen,
 for the coverage as it now is. From a contract's list of items, Reload closes it, as
 before. A button of a row that changes the row is sent with that row's version: To the

@@ -9,8 +9,8 @@
 //   each on its side, one with its interface and one without, which is then given in the
 //   form beneath its row; the page of each router shows the circuit with its side and its
 //   interface. The interface given again in another spelling, in a file, changes nothing.
-//   What is typed into a device's form stays when the device is moved to the other side, and
-//   when somebody else changed it meanwhile and it is read again. A priority that is no whole
+//   What is typed into a device's form stays when the device is moved to the other side.
+//   Refused when somebody else changed it meanwhile, Reload drops it. A priority that is no whole
 //   number is said so as Save is pressed, and a blank one is refused. The filter box of the
 //   list of circuits finds a circuit by the ID of a segment.
 //   After each change the focus is where the next one begins: a form closed gives it back
@@ -259,8 +259,8 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   await mover.click();
   await expect(page.getByText(`${west} is now on the A side of ${link}.`)).toBeVisible();
   await expect(form.getByLabel("Interface")).toHaveValue("Te1/1/2");
-  // So it does when somebody else changed the notes meanwhile: refused as stale, it is read
-  // again, and the word to reload it goes.
+  // Somebody else changed the notes meanwhile: refused as stale, it is read again, the word
+  // to reload it goes, and Reload drops what was typed, which is typed again.
   const at = `./api/v1/circuits/${made.circuit.split("/").at(-1)}`;
   const circuit = (await (await request.get(at, { headers })).json()) as {
     devices: Array<{ hid: string; name: string; row_version: number }>;
@@ -277,7 +277,8 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   await form.getByRole("button", { name: "Reload" }).click();
   await expect(form.getByLabel("Notes")).toHaveValue("Patched again");
   await expect(stale).toHaveCount(0);
-  await expect(form.getByLabel("Interface")).toHaveValue("Te1/1/2");
+  await expect(form.getByLabel("Interface")).toHaveValue("TenGigabitEthernet1/1/1");
+  await form.getByLabel("Interface").fill("Te1/1/2");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(`The connection of ${west} was saved.`)).toBeVisible();
   await expect(interfaceOf(west)).toHaveText("Te1/1/2");

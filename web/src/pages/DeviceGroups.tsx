@@ -1447,7 +1447,8 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           group={group}
           member={member}
           onSaved={() => changed(`The membership of ${itemName(member.item)} was saved.`)}
-          onReload={() => setTurn((count) => count + 1)}
+          // 0.9.27: with the rows on show, so that the form stays through Reload (P-386 (4)).
+          onReload={members.reload}
           onClose={() => setEditing(null)}
         />
       );
@@ -1484,7 +1485,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
             { to: itemPath(ended.item_hid), text: name },
           );
         }}
-        onReload={() => setTurn((count) => count + 1)}
+        onReload={members.reload}
         onClose={() => setEditing(null)}
       />
     );

@@ -49,8 +49,6 @@ export function Tags() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
   const [done, setDone] = useState("");
-  // 0.9.27: counts the presses of Reload in the form of a tag, which makes it anew (P-386).
-  const [anew, setAnew] = useState(0);
   const action = useAction();
   const rows = tags.data ?? [];
   const sorting = useSorting(rows, {
@@ -183,7 +181,7 @@ export function Tags() {
                     )}
                   </tr>
                   {mayEdit && editing === tag.hid && (
-                    <FormRow key={anew} of={tag.hid} columns={5}>
+                    <FormRow of={tag.hid} columns={5}>
                       <TagForm
                         tag={tag}
                         onSaved={() => {
@@ -191,10 +189,7 @@ export function Tags() {
                           changed(`The tag ${tag.label} was saved.`);
                         }}
                         onClose={() => close(tag.hid)}
-                        onReload={() => {
-                          setAnew((count) => count + 1);
-                          tags.reload();
-                        }}
+                        onReload={tags.reload}
                       />
                     </FormRow>
                   )}
@@ -224,8 +219,8 @@ interface TagFormProps {
 
 /**
  * Change a tag: its label, colour and description. 0.9.27: it stays, with what was typed,
- * while the tags are read again, and takes the tag read again; Reload makes it anew, with
- * what the tag has now (P-386).
+ * while the tags are read again, and takes the tag read again; Reload drops what was typed
+ * (P-386).
  */
 function TagForm({ tag, onSaved, onClose, onReload }: TagFormProps) {
   return (

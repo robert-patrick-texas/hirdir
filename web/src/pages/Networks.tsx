@@ -22,7 +22,6 @@ import {
 import { formatTime, itemName, plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
-import { takeKeyboard } from "../lib/keyboard";
 import { EVERY } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -198,8 +197,6 @@ export function Networks() {
   );
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState("");
-  // Counts the presses of Reload in the form of a network, which makes it anew.
-  const [anew, setAnew] = useState(0);
   const [done, setDone] = useState("");
   const action = useAction();
   const rows = networks.data?.items ?? [];
@@ -345,11 +342,8 @@ export function Networks() {
         </div>
       )}
       {mayEdit && open && (
-        <section key={`${open.hid} ${anew}`} className="panel" aria-labelledby="edit-network">
-          {/* Made anew by Reload, it takes the keyboard that Reload had. */}
-          <h2 id="edit-network" tabIndex={-1} ref={takeKeyboard}>
-            The network {open.label}
-          </h2>
+        <section key={open.hid} className="panel" aria-labelledby="edit-network">
+          <h2 id="edit-network">The network {open.label}</h2>
           <EditForm<Network, Schemas["NetworkPatch"]>
             closes
             specs={SPECS}
@@ -361,10 +355,7 @@ export function Networks() {
               setEditing("");
               changed(`The network ${open.label} was saved.`);
             }}
-            onReload={() => {
-              setAnew((count) => count + 1);
-              networks.reload();
-            }}
+            onReload={networks.reload}
           />
           <p className="actions">
             <button type="button" onClick={() => setEditing("")}>
