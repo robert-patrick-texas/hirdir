@@ -3,8 +3,9 @@ their access code (P-289, P-294, P-295).
 
 The rules of a contact, of an operator and of an access code stay where they are, in
 `contacts`, `operators` and `accounts`: this module says whose record a person changes,
-and which fields of it. Nothing here takes the HID of a user or of a contact, so that
-nothing here can be turned on the record of another.
+and which fields of it. Nothing here takes the HID of a user. The HID of a contact that a
+change of the contact names is the contact that was read, and only says whether it is the
+person's own still: nothing here can be turned on the record of another.
 """
 
 from datetime import datetime
@@ -18,7 +19,7 @@ from hirdir.db.models import Contact, Operator, User
 from hirdir.domain import accounts, contacts, operators, records
 from hirdir.domain.accounts import Principal
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Invalid, NotAllowed, NotFound
+from hirdir.domain.errors import Conflict, Invalid, NotAllowed, NotFound, StaleVersion
 
 # What a person changes of the contact they are, and of an operator they are behind.
 CONTACT_FIELDS = ("name", "email", "phone", "phone2", "organization")
@@ -68,12 +69,20 @@ def update_contact(
     db: Session,
     principal: Principal,
     context: AuditContext,
+    read: str | None,
     row_version: int,
     fields: dict[str, Any],
 ) -> Contact:
     """Change the name, the email, the numbers or the organization of the contact the
-    person is, by the rules of any change of a contact, audited as one, by the person."""
+    person is, by the rules of any change of a contact, audited as one, by the person.
+
+    0.9.27: `read` is the contact that was read. Where it is not the person's contact now, or
+    the person has none, the change is refused as stale before any other rule: an Admin gave
+    the account another contact meanwhile, or took it away. A change of the contact read is
+    never made to another (P-386)."""
     contact = contact_of(db, _person(principal))
+    if read is not None and (contact is None or contact.hid != read):
+        raise StaleVersion(f"{read} is no longer the contact of this account: {ASK_AN_ADMIN}")
     if contact is None:
         raise Conflict(f"this account has no contact: {ASK_AN_ADMIN}")
     records.refuse_stale(contact, row_version)

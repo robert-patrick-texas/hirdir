@@ -253,7 +253,6 @@ def test_a_field_left_out_stays_and_a_null_or_a_blank_clears(
         {"notes": "mine"},
         {"tags": ["mine"]},
         {"record_status": "draft"},
-        {"contact_hid": "x"},
         {"hid": "x"},
     ],
 )
@@ -330,6 +329,81 @@ def test_the_rules_of_a_contact_hold_an_email_of_another_and_a_stale_version(
     assert stale.status_code == 409
     assert stale.json()["title"] == "Stale version"
     assert _me(client, kim)["contact"]["name"] == "Kim Lee"
+
+
+def _give_contact(client: TestClient, admin: dict, user_hid: str, contact_hid: str | None):
+    """An Admin gives the account another contact, or with None takes its contact away."""
+    desk = Maker(client, admin)
+    user = desk.get(f"/users/{user_hid}")
+    desk.patch(
+        f"/users/{user_hid}", {"row_version": user["row_version"], "contact_hid": contact_hid}
+    )
+
+
+def test_a_change_names_the_contact_read_and_lands_on_no_other_that_an_admin_gave_meanwhile(
+    client: TestClient, admin: dict
+) -> None:
+    """0.9.27: the contact an Admin gives the account while its profile is open is often at
+    the same version as the one the page read; the change is refused as stale, where it
+    landed on the other contact (P-386)."""
+    kim, made = _person(client, admin)
+    desk = Maker(client, admin)
+    read = _me(client, kim)["contact"]
+    other = desk.contact("Sam Roe")
+    assert other["row_version"] == read["row_version"]
+    _give_contact(client, admin, made["user"]["hid"], other["hid"])
+
+    stale = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": read["hid"], "row_version": read["row_version"], "name": "K. Lee"},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["title"] == "Stale version"
+    assert desk.get(f"/contacts/{other['hid']}")["name"] == "Sam Roe"
+    assert desk.get(f"/contacts/{read['hid']}")["name"] == "Kim Lee"
+    # Read again, the profile names the contact the account has now, which it then changes.
+    now = _me(client, kim)["contact"]
+    done = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": now["hid"], "row_version": now["row_version"], "phone": "+1 555 0199"},
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["contact"]["hid"] == other["hid"]
+    assert desk.get(f"/contacts/{other['hid']}")["phone"] == "+1 555 0199"
+
+
+def test_a_change_of_a_contact_taken_away_meanwhile_is_stale_and_names_no_other(
+    client: TestClient, admin: dict
+) -> None:
+    """The contact an Admin takes away while the profile is open: the change is refused as
+    stale, which the page offers to read again, where it was a 409 that it had no contact.
+    A contact that was never the account's is refused the same way, and nothing is
+    written."""
+    kim, made = _person(client, admin)
+    desk = Maker(client, admin)
+    read = _me(client, kim)["contact"]
+    another = desk.contact("Rex Example")
+    for hid in (another["hid"], "CON-NONE"):
+        refused = client.patch(
+            f"{API}/auth/me/contact",
+            headers=kim,
+            json={"contact_hid": hid, "row_version": read["row_version"], "name": "K. Lee"},
+        )
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["title"] == "Stale version"
+    assert desk.get(f"/contacts/{another['hid']}")["name"] == "Rex Example"
+
+    _give_contact(client, admin, made["user"]["hid"], None)
+    gone = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": read["hid"], "row_version": read["row_version"], "name": "K. Lee"},
+    )
+    assert gone.status_code == 409, gone.text
+    assert gone.json()["title"] == "Stale version"
+    assert desk.get(f"/contacts/{read['hid']}")["name"] == "Kim Lee"
 
 
 # --- the operators --------------------------------------------------------------------

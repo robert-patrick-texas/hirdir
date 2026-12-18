@@ -390,9 +390,11 @@ whoever reads `/auth/me` is signed in, and a retired account signs in nowhere, s
 would say `active` always. The answer of signing in carries the same as its `user`.
 The three routes below are for a session of any role, View-only too, as `GET /auth/me`
 and `POST /auth/sign-out-everywhere` are. An account that holds no role has no session
-(P-299), so none of them is for it: in 0.9.14 they were, and are no longer. They carry
-no HID of a user or of a contact: they change the records of whoever is signed in and
-no other. A service token is refused by each with a `403`.
+(P-299), so none of them is for it: in 0.9.14 they were, and are no longer. They change
+the records of whoever is signed in and no other. They carry no HID of a user. The HID of
+a contact that `PATCH /auth/me/contact` carries says which contact the page read, and a
+contact that is not the person's own is refused. A service token is refused by each with a
+`403`.
 
 `PATCH /auth/me/contact` takes `row_version` and any of `name`, `email`, `phone`,
 `phone2` and `organization`; a field it does not know is a `422`, so that the notes,
@@ -402,6 +404,15 @@ that contact, and is audited as an `update` of the contact, by the person. A fie
 given as null or blank is cleared, and a name is never blank; a field left out stays.
 An account with no contact, or one whose contact is retired, answers a `409`: an Admin
 gives an account its contact. The answer is that of `GET /auth/me`.
+
+0.9.27: `PATCH /auth/me/contact` takes `contact_hid` too, the HID of the contact that the
+page or the command read, and the Profile page and `hirdir profile set` send it (P-386).
+Where it is not the contact the account has now, or the account has none, the answer is
+the `409` `Stale version` that a page gets that read a record before somebody else changed
+it, and nothing is written. That comes before every other check of the change. Before, a
+change made after an Admin gave the account another contact landed on that other contact
+where the two versions were alike, and one made after the Admin took the contact away was
+a `409` with no way to read the profile again.
 
 `PATCH /auth/me/operators/{hid}` takes `row_version` and either of `label` and
 `colour`, of an operator that is not retired and whose contact is the person's; any
@@ -4517,8 +4528,10 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
   code, so that no two on the page have one name:
   - **Details**: Name, Email, Phone, Second phone and Organization, which are those of
     the contact the person is. Save details sends what was changed, with the version the
-    contact was read at, to `PATCH /auth/me/contact`; Undo changes puts back what the
-    contact has. A refusal is shown at its field, with nothing typed lost, and the
+    contact was read at and its HID, to `PATCH /auth/me/contact`; Undo changes puts back
+    what the contact has. 0.9.27: where an Admin has given the account another contact
+    meanwhile, or taken it away, the save is refused as stale and offers Reload, which
+    shows the contact the account has now, or none (P-386). A refusal is shown at its field, with nothing typed lost, and the
     keyboard is put in that field: a name left blank, and an email that another
     contact has, with that contact as a link above the form, "The contact that has
     it:". Saved, the page says "Your details were saved.", and the

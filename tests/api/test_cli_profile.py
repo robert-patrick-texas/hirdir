@@ -154,6 +154,26 @@ def test_profile_set_changes_the_contact_and_the_operator(
     assert {event["via"] for event in events} == {"cli"}
 
 
+def test_profile_set_names_the_contact_it_read(
+    client: TestClient, admin: dict, hirdir, monkeypatch
+) -> None:
+    """0.9.27: the change names the contact the command read, so that one made after an
+    Admin gave the account another contact is refused as stale and never made to that other
+    (P-386)."""
+    kim, made = _person(client, admin)
+    sent: list[Any] = []
+    send = client.request
+
+    def recorded(method: str, url: str, **more: Any):
+        if method == "PATCH" and url.endswith("/auth/me/contact"):
+            sent.append(more.get("json"))
+        return send(method, url, **more)
+
+    monkeypatch.setattr(client, "request", recorded)
+    hirdir(kim, "profile", "set", "--phone2", "+1 555 0111")
+    assert [body["contact_hid"] for body in sent] == [made["user"]["contact_hid"]]
+
+
 def test_profile_set_asks_which_operator_where_the_person_is_behind_several(
     client: TestClient, admin: dict, hirdir
 ) -> None:
