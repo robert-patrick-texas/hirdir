@@ -1337,6 +1337,13 @@ class ItemRef(Model):
 
 ContractStatus = Literal["active", "renewal_pending", "expired", "pending", "cancelled"]
 RegistrationStatus = Literal["registered", "pending", "removed", "not_reported"]
+# The state that people set in an external system for a record (P-389).
+OwnAdminState = Literal["enabled", "maintenance", "ping", "disabled", "retired"]
+OWN_ADMIN_STATE = (
+    "The state that people set in the system for it, as the system's last report gave it. Only "
+    "a report sets it. Shown as Active, Maintenance, Ping, Disabled or Retired, with the name "
+    "of the system. Null where none was given, and once it is `not_reported` or `removed`."
+)
 
 
 class ContractRef(Model):
@@ -1400,6 +1407,7 @@ class RegistrationRef(Model):
     external_id: str | None
     status: RegistrationStatus
     confirmed_at: datetime | None
+    own_admin_state: OwnAdminState | None = Field(description=OWN_ADMIN_STATE)
 
 
 class GroupRegistrationRef(RegistrationRef):
@@ -3822,6 +3830,7 @@ class RegistrationOut(Model):
     external_id: str | None
     status: RegistrationStatus
     confirmed_at: datetime | None
+    own_admin_state: OwnAdminState | None = Field(description=OWN_ADMIN_STATE)
     row_version: int
     created_at: datetime
     updated_at: datetime

@@ -70,7 +70,7 @@ SHOWN = {
     "contracts": "number,vendor,agreement,starts_on,ends_on,status,covered_items,record_status",
     "purchase_requests": "reference,requested_on,status,notes",
     "external_systems": "name,kind,integration,short_name,vendor,url,record_status",
-    "registrations": "system,item,group,external_id,status,confirmed_at",
+    "registrations": "system,item,group,external_id,status,confirmed_at,own_admin_state",
     "external_ids": "system,record_type,record,external_id",
     "capacity_lines": "side,category,name,effect,quantity,units_each,units,vendor,record_status",
     # Circuits and circuit groups (P-154).
@@ -355,6 +355,25 @@ def _observed(target: Target, record: dict[str, Any], zone: str) -> str | None:
     return f"{record['observed_status']}, seen {seen}"
 
 
+# The state that people set in a monitoring tool, in the words of vakr (P-389).
+OWN_STATES = {
+    "enabled": "Active",
+    "maintenance": "Maintenance",
+    "ping": "Ping",
+    "disabled": "Disabled",
+    "retired": "Retired",
+}
+
+
+def _own_state_lines(record: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Return a line for each system whose report gave the state that people set there."""
+    return [
+        ("own_admin_state", f"{one['system']['name']}: {OWN_STATES[one['own_admin_state']]}")
+        for one in record["registrations"]
+        if one["own_admin_state"]
+    ]
+
+
 def _setting(target: Target, key: str, otherwise: Any) -> Any:
     """Return the value of a setting as the server has it, or otherwise where it has none."""
     for setting in client.call(target, "GET", "/settings"):
@@ -420,6 +439,7 @@ def show(
         ("state_reason", found["state_reason"]),
         ("condition", found["condition"]),
         ("observed_status", _observed(target, found, zone)),
+        *_own_state_lines(found),
         *_hardware_lines(found, zone),
         ("health", _health(found["health"])),
         ("owner", _in_force(found, "owner_hid")),
@@ -723,6 +743,7 @@ def show_group(
         ("managed_as", found["managed_as"]),
         ("expected_members", found["expected_members"]),
         ("observed_status", _observed(target, found, zone)),
+        *_own_state_lines(found),
         *_members_seen_lines(found, zone),
         ("health", _health(found["health"])),
         ("in", found["parent"]["name"] if found["parent"] else None),

@@ -19,7 +19,7 @@ from hirdir.domain.errors import Invalid
 from hirdir.io import columns as cells
 from hirdir.io import exports, files, filters, imports
 from hirdir.io.columns import BLANK, Unreadable
-from hirdir.io.entities import ENTITIES
+from hirdir.io.entities import ENTITIES, OWN_STATE
 from hirdir.io.fields import ITEMS, default_view
 from hirdir.io.files import Row
 
@@ -44,6 +44,8 @@ def _change(set_: dict[str, Any], one_item: bool) -> dict[str, Any]:
             wrong[f"set.{name}"] = (
                 "use add_tags and remove_tags" if name == "tags" else "not a field that can be set"
             )
+        elif column is OWN_STATE:
+            wrong[f"set.{name}"] = "only the report of an external system sets it"
         elif column.name in ITEM.not_in_bulk and not one_item:
             wrong[f"set.{name}"] = "tells one item from another, and is set on one item at a time"
         else:

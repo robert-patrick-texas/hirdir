@@ -1388,6 +1388,7 @@ taken back by lowering its quantity to what was received.
 | `registrations.external_id` | text | the other system's key for it |
 | `registrations.status` | choice | `registered`, `pending`, `removed`, `not_reported`. Left out, `registered`. `not_reported` is given by an import that is everything its system reports, to what it does not name (P-248) |
 | `registrations.confirmed_at` | timestamp | when the other system last agreed. Blank until somebody says. A file of the system that only confirms a registration moves it alone, with no event and no new version: see "What a tool reports" |
+| `registrations.own_admin_state` | choice | the state that people set in the other system for it: `enabled`, `maintenance`, `ping`, `disabled` or `retired`. Blank where the system gave none. Only the system's report sets it: see "The state that people set in the tool" |
 
 **How far `hirdir` works with a system** (P-341). Each level has all that the one before
 it has.
@@ -1553,7 +1554,8 @@ that the row only confirms, `registered` already under the same identifier, has 
 `confirmed_at` moved and nothing else, no event of its own and no new `row_version`,
 and the event of the import's apply names the system and says how many it confirmed
 so. A registration has an event of its own where something else of it changes: it is
-made, its status changes, or its identifier, and that event holds `confirmed_at` too.
+made, its status changes, or its identifier, or the state that people set in the tool,
+and that event holds `confirmed_at` too.
 
 What the report says was seen is taken with its moment (P-350). Where nothing but the
 moment has moved, `observed_at`, `host_observed_at`, `hardware_observed_at`,
@@ -1581,6 +1583,25 @@ kind alone: a file of items marks no device group, and a file of device groups n
 Which things a tool sends is the tool's to decide: short-lived containers are left out by what
 pushes, and `hirdir` tracks what it is sent.
 
+**The state that people set in the tool** (P-389). A row may say it in `own_admin_state`,
+one of `enabled`, `maintenance`, `ping`, `disabled` and `retired`. `hirdir` keeps it on the
+registration that the row confirms, so it is always the state of the system that is named.
+The pages show it beside what was seen, with the name of the system and in vakr's words:
+"vakr: Maintenance", and Active for `enabled`.
+
+- It is the tool's word, shown and no more. It never becomes what `hirdir` means: it
+  changes neither `expected_online` nor `watch`, and the health of the item does not read
+  it. An item that is expected online and seen `unreachable` is `failed`, also while vakr
+  has it in maintenance.
+- Only a system's report sets it. A person, a bulk edit and a file that names no system
+  do not.
+- A change of it is a change of the registration, with an event of its own: it is a state
+  that people set, and not a reading that moves by itself. A row without it, or with a
+  blank, leaves it as it is, and `!clear` clears it.
+- It is cleared where the registration becomes `not_reported` or `removed`, in the same
+  event, which says what it was. A registration that a replacement hands on begins with
+  none, until the system reports the new one.
+
 A registration is on the record it was made for. A stack that a monitoring system
 knows as one device is registered as the stack: the registration is listed on the
 stack, and is not one of the registrations of its members. So that nobody takes a
@@ -1592,7 +1613,8 @@ its own or of such a group, and on the list of device groups a group by its own;
 registration that is `removed` does not count, unless the filter names a status too.
 `registration.status` finds them by the status, and with `registration.system` by that
 of one registration (P-350): "pending with NetWatch" is no item that is pending with
-another system. How many records are registered with
+another system. `registration.own_admin_state` finds them by the state that people set
+in a system, in the same way. How many records are registered with
 a system, `registrations`, leaves out drafts and retired records, as every count
 does.
 

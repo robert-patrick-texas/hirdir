@@ -10,7 +10,7 @@ that is registered as one device is registered as the stack, and not as its memb
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -51,6 +51,9 @@ OTHER = "other"
 # does not name (P-248); a person sets it back to either of the others as any status.
 STATUSES = ("registered", "pending", "removed", "not_reported")
 REGISTERED, PENDING, REMOVED, NOT_REPORTED = STATUSES
+# The state that people set in a system for a record, in the words of the shared format,
+# which only the system's report gives (P-389). It is shown, and read by no rule.
+OWN_STATES = ("enabled", "maintenance", "ping", "disabled", "retired")
 FIELDS = (
     "name",
     "short_name",
@@ -128,6 +131,7 @@ REGISTRATION_FIELDS = (
     "external_id",
     "status",
     "confirmed_at",
+    "own_admin_state",
 )
 HOLDERS = {"item_hid": (Item, "item"), "group_hid": (DeviceGroup, "device group")}
 # The types of group that are one device on the network.
@@ -549,6 +553,14 @@ def _checked_registration(
     if "status" in fields:
         status = records.required("status", fields["status"])
         values["status"] = records.checked_choice(status, STATUSES, "status")
+    if values.get("status") in (REMOVED, NOT_REPORTED):
+        # Nothing is known any more of the state that people set in the system (P-389).
+        values["own_admin_state"] = None
+    elif "own_admin_state" in fields:
+        state = records.clean(fields["own_admin_state"])
+        values["own_admin_state"] = (
+            None if state is None else records.checked_choice(state, OWN_STATES, "own_admin_state")
+        )
     if "confirmed_at" in fields:
         at = fields["confirmed_at"]
         values["confirmed_at"] = (
@@ -1095,10 +1107,12 @@ def reported(
     field: str,
     holder_hid: str,
     external_id: str,
+    own: Mapping[str, Any],
 ) -> str | None:
     """Record that a system reports an item or a group now, under an identifier (P-248):
     its registration is made where it has none, and is `registered`, with the identifier
-    and confirmed at this moment.
+    and confirmed at this moment, and with the state that people set in the system where
+    the report gives one, as `own_admin_state` in `own` (P-389).
 
     However the record was found, by its HID, by the identifier or by any other rule, an
     identifier that another record is registered under, of either kind, and a record the
@@ -1127,34 +1141,25 @@ def reported(
         )
     known = find_registration(db, system_hid, field, holder_hid)
     refuse_known_otherwise(known, field, given)
+    said = _checked_registration(
+        db, {"external_id": external_id, "status": REGISTERED, **own}, known
+    )
     if known is None:
         create_registration(
-            db,
-            context,
-            {
-                "system_hid": system_hid,
-                field: holder_hid,
-                "external_id": external_id,
-                "status": REGISTERED,
-                "confirmed_at": now,
-            },
+            db, context, {"system_hid": system_hid, field: holder_hid, **said, "confirmed_at": now}
         )
     elif known.status == REMOVED:
         return (
             f"its registration with {get_system(db, system_hid).name} is removed, and stays so "
             "until a person registers it again"
         )
-    elif known.status == REGISTERED and known.external_id == given:
-        # Only confirmed: nothing a person edits has changed, so the registration keeps
+    elif not records.differences(known, said):
+        # Only confirmed: nothing that people set has changed, so the registration keeps
         # its version, and has no event of its own; the import's event counts it.
         confirm(db, known, now)
     else:
         update_registration(
-            db,
-            context,
-            known.hid,
-            known.row_version,
-            {"external_id": external_id, "status": REGISTERED, "confirmed_at": now},
+            db, context, known.hid, known.row_version, {**said, "confirmed_at": now}
         )
     return None
 
@@ -1232,11 +1237,13 @@ def mark_not_reported(
 ) -> int:
     """Give each item, or each group, registered with a system that a file of everything
     it reports did not name the status `not_reported`, each by a change of its own
-    (P-248, and `not_named` for `named` and `given`). Nothing else of the record changes.
-    Return how many were marked."""
+    (P-248, and `not_named` for `named` and `given`), which clears the state that the
+    system held for it (P-389). Nothing else of the record changes. Return how many were
+    marked."""
     left = not_named(db, system_hid, field, named, given)
     for registration, _ in left:
-        records.apply(db, context, REGISTRATION_TYPE, registration, None, {"status": NOT_REPORTED})
+        marked = _checked_registration(db, {"status": NOT_REPORTED}, registration)
+        records.apply(db, context, REGISTRATION_TYPE, registration, None, marked)
     return len(left)
 
 

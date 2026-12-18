@@ -795,6 +795,263 @@ def test_a_master_that_is_no_member_is_left_out_and_the_rest_of_the_row_stands(l
     assert lab.make.get("/catalog-entries", limit=1)["total"] == 1
 
 
+# --- the state that people set in the tool (P-389) ------------------------------------
+
+STATES = ("enabled", "maintenance", "ping", "disabled", "retired")
+
+
+def own_state(lab: Lab, holder: dict[str, Any], system: dict[str, Any] | None = None) -> str | None:
+    """The state that a system's report gave a record, the same wherever it is read."""
+    wanted = (system or lab.monitor)["hid"]
+    found = lab.registration(holder, system)
+    [shown] = [one for one in lab.now(holder)["registrations"] if one["system_hid"] == wanted]
+    beside = lab.shown(holder, shown["system"]["name"])["registration"]
+    assert found is not None
+    assert shown["own_admin_state"] == beside["own_admin_state"] == found["own_admin_state"]
+    return found["own_admin_state"]
+
+
+def version_of(lab: Lab, holder: dict[str, Any]) -> int:
+    """The version of a record's registration with the monitor."""
+    found = lab.registration(holder)
+    assert found is not None
+    return found["row_version"]
+
+
+@pytest.mark.parametrize("entity", ["items", "device_groups"])
+def test_the_state_of_the_tool_is_kept_on_the_registration_and_changes_nothing_else(
+    lab: Lab, entity: str
+) -> None:
+    switch = lab.switches(1, "core")[0]
+    holder = switch if entity == "items" else lab.make.stack("core", [switch])
+    other = lab.system("Config Vault", kind="config_backup")
+    lab.register(holder, "node-1")
+    lab.register(holder, "vault-1", other)
+    row = {"external_id": "node-1", "observed_status": "unreachable", "observed_at": at(2)}
+    lab.report(entity, row)
+    was = lab.now(holder)
+    version = version_of(lab, holder)
+
+    for number, state in enumerate(STATES, start=1):
+        since = lab.events()
+        done = lab.report(entity, {"external_id": "node-1", "own_admin_state": state})
+        before = STATES[number - 2] if number > 1 else None
+        [told] = done["rows"]
+        assert (told["outcome"], told["changes"]) == (
+            "update",
+            [{"field": "own_admin_state", "old": before, "new": state, "as_in_file": None}],
+        )
+        assert own_state(lab, holder) == state
+        # One event, of the registration: a state that people set, and no quiet reading.
+        [event] = lab.written_since(since)
+        assert (event["record_type"], event["action"], event["via"]) == (
+            "registration",
+            "update",
+            "import",
+        )
+        changed = {one["field"]: (one["old"], one["new"]) for one in event["changes"]}
+        assert changed.keys() == {"own_admin_state", "confirmed_at"}
+        assert changed["own_admin_state"] == (before, state)
+        assert version_of(lab, holder) == version + number
+        [applied] = lab.make.audit(record_type="import_job", action="apply", limit=1)
+        assert {"field": "confirmed", "old": None, "new": 0} in applied["changes"]
+
+    # The other system says nothing of it, and the record is as it was: what is meant, how
+    # it is watched, what was seen and its health.
+    assert own_state(lab, holder, other) is None
+    now = lab.now(holder)
+    assert {name for name in was if was[name] != now[name]} == {"registrations"}
+
+    # Given again, left out or blank it is as it is, and the registration is confirmed alone.
+    since = lab.events()
+    for row in (
+        {"external_id": "node-1", "own_admin_state": "Retired"},
+        {"external_id": "node-1"},
+        {"external_id": "node-1", "own_admin_state": ""},
+    ):
+        assert lab.report(entity, row)["rows"][0]["outcome"] == "unchanged"
+    assert own_state(lab, holder) == "retired"
+    assert lab.written_since(since) == []
+    # And a clear clears it.
+    lab.report(entity, {"external_id": "node-1", "own_admin_state": None})
+    assert own_state(lab, holder) is None
+
+
+@pytest.mark.parametrize("entity", ["items", "device_groups"])
+def test_another_word_is_refused_at_its_row_alone(lab: Lab, entity: str) -> None:
+    switches = lab.switches(3, "core")
+    holders = (
+        switches
+        if entity == "items"
+        else [lab.make.stack(one["hostname"], [one]) for one in switches]
+    )
+    for number, holder in enumerate(holders, start=1):
+        lab.register(holder, f"node-{number}")
+    rows = [
+        {"external_id": "node-1", "own_admin_state": "ping"},
+        {"external_id": "node-2", "own_admin_state": "paused"},
+        # A state with no identifier is of no registration.
+        {"hid": holders[2]["hid"], "own_admin_state": "ping"},
+    ]
+    preview = lab.preview(entity, *rows)
+    assert [row["reasons"] for row in preview["rows"]] == [
+        [],
+        [
+            {
+                "field": "own_admin_state",
+                "message": "one of enabled, maintenance, ping, disabled, retired",
+            }
+        ],
+        [{"field": "own_admin_state", "message": "give external_id with it"}],
+    ]
+    lab.files.apply(preview, skip_rejected="true")
+    assert [own_state(lab, holder) for holder in holders] == ["ping", None, None]
+
+
+@pytest.mark.parametrize("entity", ["items", "device_groups"])
+def test_only_a_report_of_a_system_sets_the_state(lab: Lab, entity: str) -> None:
+    [switch] = lab.switches(1)
+    stack = lab.make.stack("core", [])
+    holder = switch if entity == "items" else stack
+    registration = lab.register(holder, "node-1")
+    text = f"hid,own_admin_state\n{holder['hid']},{{}}\n"
+    for cell in ("ping", "!clear"):
+        refused = lab.files.preview(entity, text.format(cell), 422)
+        assert errors(refused) == {
+            "own_admin_state": "give system, the external system whose people set it, or leave "
+            "the column blank"
+        }
+    assert lab.files.preview(entity, text.format(""))["job"]["unchanged"] == 1
+    # No other door has it.
+    body = {"row_version": registration["row_version"], "own_admin_state": "ping"}
+    refused = lab.make.patch(f"/registrations/{registration['hid']}", body, 422)
+    assert list(errors(refused)) == ["own_admin_state"]
+    edit = {"hids": [switch["hid"]], "set": {"own_admin_state": "ping"}}
+    assert errors(lab.make.post("/items/bulk-update", edit, 422)) == {
+        "set.own_admin_state": "only the report of an external system sets it"
+    }
+    # The file of registrations shows it, and an import of that file passes it over.
+    lab.report(entity, {"external_id": "node-1", "own_admin_state": "ping"})
+    columns = ["external_id", "own_admin_state"]
+    text = lab.files.export("registrations", columns=columns)
+    assert text.splitlines()[1].split(",")[1:] == ["node-1", "ping"]
+    changed = lab.files.preview("registrations", text.replace("ping", "retired"))
+    assert (changed["job"]["unchanged"], own_state(lab, holder)) == (1, "ping")
+
+
+def test_the_state_goes_where_the_registration_is_reported_no_more_or_removed(lab: Lab) -> None:
+    switches = lab.switches(5)
+    stack = lab.make.stack("core", [switches[4]])
+    for number, holder in enumerate([*switches[:4], stack], start=1):
+        lab.register(holder, f"node-{number}")
+    rows = [{"external_id": f"node-{number}", "own_admin_state": "ping"} for number in range(1, 5)]
+    lab.report("items", *rows)
+    lab.report("device_groups", {"external_id": "node-5", "own_admin_state": "disabled"})
+
+    def last(holder: dict[str, Any]) -> dict[str, tuple[Any, Any]]:
+        """What the last event of a record's registration changed, without its cause."""
+        registration = lab.registration(holder)
+        assert registration is not None
+        [event] = lab.make.audit(record_hid=registration["hid"], limit=1)
+        changed = [one for one in event["changes"] if one["field"] != "import"]
+        return {one["field"]: (one["old"], one["new"]) for one in changed}
+
+    # The report does not name the first any more.
+    lab.report("items", *rows[1:], complete="true")
+    gone = {"status": ("registered", "not_reported"), "own_admin_state": ("ping", None)}
+    assert (lab.held(switches[0]), own_state(lab, switches[0])) == (
+        ("not_reported", "node-1"),
+        None,
+    )
+    assert last(switches[0]) == gone
+    # Reported again, it has none until the report gives one.
+    lab.report("items", {"external_id": "node-1"})
+    assert (lab.held(switches[0]), own_state(lab, switches[0])) == (("registered", "node-1"), None)
+
+    # A person clears the box of the second, and of the stack.
+    for holder, state in ((switches[1], "ping"), (stack, "disabled")):
+        lab.box(holder, ticked=False)
+        assert own_state(lab, holder) is None
+        removed = {"status": ("registered", "removed"), "own_admin_state": (state, None)}
+        assert last(holder) == removed
+    # What the tool goes on to report of it sets none while it is removed.
+    done = lab.report("items", rows[1])
+    assert (own_state(lab, switches[1]), done["rows"][0]["outcome"]) == (None, "unchanged")
+    assert "stays so until a person registers it again" in done["rows"][0]["notes"][0]
+
+    # A replacement hands the third's registration on, with no state of what came.
+    [spare] = lab.switches(1, "spare")
+    lab.replace(switches[2], spare)
+    assert (own_state(lab, switches[2]), own_state(lab, spare)) == (None, None)
+
+    # And a registration removed as a mistake says in its event what it was.
+    registration = lab.registration(switches[3])
+    assert registration is not None
+    lab.make.delete(f"/registrations/{registration['hid']}")
+    [event] = lab.make.audit(record_hid=registration["hid"], action="delete")
+    assert {"field": "own_admin_state", "old": "ping", "new": None} in event["changes"]
+
+
+def test_the_lists_find_and_sort_by_the_state_of_a_system(lab: Lab) -> None:
+    other = lab.system("Config Vault", kind="config_backup")
+    switches = lab.switches(4)
+    stack = lab.make.stack("core", [switches[3]])
+    for number, switch in enumerate(switches[:3], start=1):
+        lab.register(switch, f"node-{number}")
+        lab.register(switch, f"vault-{number}", other)
+    lab.register(stack, "node-4")
+    for number, state in ((1, "ping"), (2, "disabled")):
+        lab.report("items", {"external_id": f"node-{number}", "own_admin_state": state})
+    lab.report("items", {"external_id": "vault-3", "own_admin_state": "ping"}, system=other["name"])
+    lab.report("device_groups", {"external_id": "node-4", "own_admin_state": "ping"})
+
+    def found(*conditions: str, path: str = "/items", **params: Any) -> list[str]:
+        shown = lab.make.get(path, filter=" ".join(conditions), **params)["items"]
+        return [one["hostname"] or one["name"] for one in shown]
+
+    by_name = {"sort": "hostname"}
+    ping, monitored = "registration.own_admin_state:eq:ping", f"registration.system:eq:{MONITOR}"
+    # A member is found by the state of its stack, as by the system that knows it.
+    assert found(ping, **by_name) == ["site2-sw-01", "site2-sw-03", "site2-sw-04"]
+    # With the system, of one registration.
+    assert found(monitored, ping, **by_name) == ["site2-sw-01", "site2-sw-04"]
+    live = "registration.status:eq:registered"
+    assert found(monitored, live, ping, **by_name) == ["site2-sw-01", "site2-sw-04"]
+    assert found(monitored, "registration.own_admin_state:in:ping,disabled", **by_name) == [
+        "site2-sw-01",
+        "site2-sw-02",
+        "site2-sw-04",
+    ]
+    assert found("registration.own_admin_state:empty:true", **by_name) == []
+    assert found(ping, path="/device-groups") == ["core"]
+    sort = "registration.own_admin_state,hostname"
+    assert found(sort=sort)[0] == "site2-sw-02"
+    in_monitor = lab.make.get(
+        "/registrations", filter="own_admin_state:eq:ping", sort="-own_admin_state,external_id"
+    )["items"]
+    assert [one["external_id"] for one in in_monitor] == ["node-1", "node-4", "vault-3"]
+
+
+def test_the_command_line_says_the_state_of_a_system_beside_what_was_seen(run, lab: Lab) -> None:
+    switch, member = lab.switches(2)
+    stack = lab.make.stack("core", [member])
+    lab.register(switch, "node-1")
+    lab.register(stack, "node-2")
+    assert "own_admin_state" not in run("items", "show", "site2-sw-01").stdout
+    seen = {"observed_status": "online", "observed_at": at(1)}
+    lab.report("items", {"external_id": "node-1", "own_admin_state": "maintenance", **seen})
+    lab.report("device_groups", {"external_id": "node-2", "own_admin_state": "enabled", **seen})
+    for shown, said in (
+        (run("items", "show", "site2-sw-01").stdout, "Maintenance"),
+        (run("groups", "show", "core").stdout, "Active"),
+    ):
+        lines = shown.splitlines()
+        [place] = [at for at, line in enumerate(lines) if line.startswith("observed_status:")]
+        assert lines[place + 1] == f"{'own_admin_state:':<21}{MONITOR}: {said}"
+    listed = run("registrations", "list", "--sort", "external_id").stdout.splitlines()
+    assert [line.split()[-1] for line in listed] == ["OWN_ADMIN_STATE", "maintenance", "enabled"]
+
+
 # --- the mode that changes only what is there ----------------------------------------
 
 

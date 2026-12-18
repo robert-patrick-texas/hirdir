@@ -333,6 +333,24 @@ From vakr's report to hirdir's `observed_status`:
 | unreachable from every position, with readings that are fresh | `unreachable` |
 | readings that are stale, a device never polled, or one in maintenance | a row that names the device and gives no status. It confirms the registration, so that `complete` does not mark the device as no longer reported. hirdir's value stays as it is, and its `observed_at` shows its age |
 
+**The state that people set in vakr** comes in the same report (P-389). A row may carry
+`own_admin_state`. hirdir keeps it on the record's registration with vakr, and shows it
+beside what was seen. It never becomes hirdir's own intent, and the health of the device
+does not read it.
+
+| `own_admin_state` | hirdir shows |
+|---|---|
+| `enabled` | vakr: Active |
+| `maintenance` | vakr: Maintenance |
+| `ping` | vakr: Ping |
+| `disabled` | vakr: Disabled |
+| `retired` | vakr: Retired |
+
+A row without it leaves the state as it was. It is cleared when the registration is no
+longer reported, or is removed. vakr sends it from 0.12.0, and only to a hirdir whose
+bundle says `contract_version` `1.1.0` or later, since an earlier hirdir refuses a file with
+a column that it does not know.
+
 From hirdir's intent to what vakr polls and what sunstone counts:
 
 | hirdir says | In the bundle | hirdir's state in vakr | sunstone |
@@ -374,7 +392,7 @@ retire their copy.
 | From → to | What | How | Account |
 |---|---|---|---|
 | hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, and circuits on interfaces | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
-| vakr → hirdir | observed status, observed hardware, registrations | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
+| vakr → hirdir | observed status, observed hardware, registrations, and the state that people set in vakr | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
 | hirdir → sunstone | regions, sites, locations, devices, groups, stacks with their members, circuits, carrier networks, operators | sunstone's import reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09) | for an HTTPS address, a hirdir service account, View-only |
 | vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
 | sunstone → hirdir | fixes to what hirdir owns, such as a circuit's ends | a file that a person previews and applies in hirdir. sunstone has no sign-in, so it never writes with an account of its own | the person's |

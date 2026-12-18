@@ -60,7 +60,7 @@ from hirdir.domain.errors import (
 )
 from hirdir.io import columns as cells
 from hirdir.io import files
-from hirdir.io.entities import LISTS, Entity, Reported, Run, entity, says_retired
+from hirdir.io.entities import LISTS, OWN_STATE, Entity, Reported, Run, entity, says_retired
 from hirdir.io.files import Row, reason
 
 # A row of a file that changes only what is there, and that found no record (P-334): it is
@@ -963,7 +963,7 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
     """Return the external system a file was read from, refusing what cannot be one: a
     system that is not there or is retired, a file of another entity than items and device
     groups (P-333), a file that is everything a system reports and names none, and a file
-    that gives a system's identifiers and names no system (P-248)."""
+    that gives a system's identifiers (P-248), or its states (P-389), and names no system."""
     may_be = isinstance(parsed.entity, Reported)
     if system is None:
         if complete:
@@ -977,6 +977,14 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
                 {
                     "external_id": "give system, the external system whose identifiers "
                     "these are, or leave the column blank"
+                },
+            )
+        if may_be and any(OWN_STATE.name in row.values for row in parsed.rows):
+            raise Invalid(
+                "a file of a system's states names the system",
+                {
+                    OWN_STATE.name: "give system, the external system whose people set it, "
+                    "or leave the column blank"
                 },
             )
         return None
@@ -1762,10 +1770,10 @@ def _mark_not_reported(
 def _confirmed(db: Session, job: ImportJob) -> int:
     """Return how many rows of an applied file read from a system confirmed what is there
     (P-248): its rows applied with an identifier whose changes do not make or bring back a
-    registration, nor give it another identifier, and whose registration is not one that
-    stays removed (P-349); and its rows with no identifier that changed nothing but when
-    the record was seen (P-350). Neither has an event of its own; the job's event of its
-    apply counts them."""
+    registration, nor give it another identifier, nor another state of the system (P-389),
+    and whose registration is not one that stays removed (P-349); and its rows with no
+    identifier that changed nothing but when the record was seen (P-350). Neither has an
+    event of its own; the job's event of its apply counts them."""
     if job.system_hid is None:
         return 0
     live = systems.registered_with(db, job.system_hid, _holder(job.entity))
@@ -1782,7 +1790,8 @@ def _confirmed(db: Session, job: ImportJob) -> int:
     for record_hid, outcome, values, changes, notes in found:
         if values.get("external_id"):
             told = {entry["field"] for entry in changes}
-            confirmed += record_hid in live and not told & {"registration", "external_id"}
+            of_registration = {"registration", "external_id", OWN_STATE.name}
+            confirmed += record_hid in live and not told & of_registration
         elif any(values.get(name) for name in records.READINGS):
             confirmed += outcome == "unchanged" and not notes
     return confirmed
