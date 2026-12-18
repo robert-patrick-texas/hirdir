@@ -14,6 +14,8 @@ import {
   notReportedBy,
   notReportedPath,
   notTaken,
+  OWN_STATES,
+  ownStatesText,
   passText,
   REGISTRATION_STATUSES,
   type RecordSystem,
@@ -74,6 +76,38 @@ describe("what a record is registered with", () => {
   it("is listed by the record: an item by item_hid, a group by group_hid", () => {
     expect(holderFilter({ item_hid: "i-1" })).toBe("item_hid:eq:i-1");
     expect(holderFilter({ group_hid: "g-1" })).toBe("group_hid:eq:g-1");
+  });
+});
+
+// 0.9.27: what people set in the tool, in vakr's words, named with its system (P-389).
+describe("the state that people set in a system", () => {
+  const set = (name: string, own_admin_state: string | null) =>
+    ({ ...ref(name, "registered"), own_admin_state }) as RegistrationRef;
+
+  it("is named with its system, each once, in the order the list sorts by, and nothing where none is given", () => {
+    expect(ownStatesText([set("Example Monitor", "maintenance")])).toBe(
+      "Example Monitor: Maintenance",
+    );
+    // An item and its stack may both be there: the same state of one system is said once.
+    expect(
+      ownStatesText([
+        set("Poller", "ping"),
+        set("Example Monitor", "enabled"),
+        set("ConfigVault", null),
+        set("Poller", "ping"),
+      ]),
+    ).toBe("Example Monitor: Active; Poller: Ping");
+    expect(ownStatesText([set("ConfigVault", null)])).toBe("");
+  });
+
+  it("is in the words of the tool", () => {
+    expect(OWN_STATES.map(({ label }) => label)).toEqual([
+      "Active",
+      "Maintenance",
+      "Ping",
+      "Disabled",
+      "Retired",
+    ]);
   });
 });
 

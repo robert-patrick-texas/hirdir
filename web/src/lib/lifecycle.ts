@@ -3,6 +3,8 @@
 // checks every move and every combination again, and its refusal is what counts.
 
 import type { Schemas } from "../api/client";
+import { optionLabel } from "./options";
+import type { Option } from "./patch";
 
 export type Rule = Schemas["LifecycleRuleOut"];
 
@@ -106,6 +108,20 @@ export function onlineText(expected: boolean | null | undefined): string {
   if (expected === true) return "Expected online";
   if (expected === false) return "Expected offline";
   return "";
+}
+
+/** 0.9.27: how a monitoring tool is to watch an item that is expected online (P-389). */
+export const WATCHES: readonly Option[] = [
+  { value: "full", label: "Full" },
+  { value: "ping", label: "Ping only" },
+];
+
+/** What a form says beneath that choice. */
+export const WATCH_HINT = "Ping only: the monitor pings it and reads nothing else.";
+
+/** How an item is watched, for people. */
+export function watchLabel(watch: Schemas["ItemOut"]["watch"]): string {
+  return optionLabel(WATCHES, watch);
 }
 
 /** The standing of an item: its state, disposition and intent in force, and whose they are. */

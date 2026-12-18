@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { contextSerial, HOST_FIELD, hostSpecs, sentHost } from "../lib/hosting";
+import { WATCH_HINT, WATCHES } from "../lib/lifecycle";
 import { useOwnerOptions, useTags } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { entrySeen } from "../lib/pick";
@@ -23,8 +24,8 @@ interface NewItemProps {
 
 /**
  * What a new item shares with the one made before it by Create and add another like it:
- * its model, who owns it and looks after it, where it is and is going, its state and its
- * tags. Its serial number, asset tag, name, host name and MAC address are its own.
+ * its model, who owns it and looks after it, where it is and is going, its state, how it is
+ * watched and its tags. Its serial number, asset tag, name, host name and MAC address are its own.
  */
 export const SHARED_WITH_THE_NEXT = [
   "catalog_entry_hid",
@@ -35,6 +36,7 @@ export const SHARED_WITH_THE_NEXT = [
   "location_hid",
   "planned_location_hid",
   "lifecycle_state",
+  "watch",
   "tags",
 ] as const;
 
@@ -135,6 +137,19 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         options: states.map((state) => ({ value: state, label: state })),
         hint: "The disposition and intent are set as the state has them on entry",
       },
+      // 0.9.27: how a monitor watches it while it is expected online (P-389). A part is given
+      // it on its own page, once it has a state of its own.
+      ...(minor
+        ? []
+        : [
+            {
+              name: "watch",
+              label: "Watch",
+              kind: "choice",
+              options: WATCHES,
+              hint: WATCH_HINT,
+            } satisfies FieldSpec,
+          ]),
       {
         name: "tags",
         label: "Tags",
@@ -150,6 +165,7 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
       <CreateForm<Schemas["ItemCreate"], Item>
         title={minor ? "New minor item" : "New item"}
         specs={specs}
+        start={{ watch: "full" }}
         create={(body) =>
           api.request("post", "/api/v1/items", {
             body: within ? { ...body, parent_item_hid: within.hid } : sentHost(body, true),

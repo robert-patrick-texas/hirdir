@@ -31,6 +31,8 @@ import {
   INTEGRATIONS,
   leftOutHint,
   linkHint,
+  OWN_STATE,
+  OWN_STATES,
   passText,
   REGISTERED,
   REGISTRATION_STATUSES,
@@ -405,6 +407,16 @@ const REGISTRATION_COLUMNS: GridColumn<Registration>[] = [
     hint: (registration) => registrationStatus(registration.status, registration.system.name),
     choices: REGISTRATION_STATUSES,
     width: 130,
+  },
+  {
+    // 0.9.27: what people set in the system for it, where the system gives it (P-389).
+    id: "own_admin_state",
+    header: OWN_STATE,
+    kind: "choice",
+    value: (registration) => optionLabel(OWN_STATES, registration.own_admin_state),
+    choices: OWN_STATES,
+    hide: true,
+    width: 160,
   },
   {
     id: "confirmed_at",

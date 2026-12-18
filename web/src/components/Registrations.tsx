@@ -26,6 +26,9 @@ import {
   NOT_REPORTED,
   notReportedBy,
   notTaken,
+  OWN_STATE,
+  OWN_STATES,
+  ownStateText,
   REGISTRATION_STATUSES,
   REMOVED,
   type RecordSystem,
@@ -34,6 +37,7 @@ import {
   SYSTEM_KIND_LIST,
   systemPath,
   tickedOf,
+  withOwnState,
 } from "../lib/systems";
 import { useSorting } from "../lib/useSorting";
 import { AskFirst } from "./AskFirst";
@@ -73,6 +77,46 @@ interface RegistrationsProps {
 // What the heading of the section is known by among what takes the focus back: where the
 // row or the box that had it is gone.
 const HEADING = "heading";
+
+/**
+ * 0.9.27: the state that people set for a record in each system that gives one, beside what is
+ * seen of it, as "Example Monitor: Maintenance"; for a member, also that of its stack or
+ * cluster, with which one. It is a fact of the tool, in the colour of any other, and nothing is
+ * shown where no system gives one (P-389).
+ */
+export function StatesInTools({
+  registrations,
+  throughGroups = [],
+}: {
+  registrations: readonly Schemas["RegistrationRef"][];
+  throughGroups?: readonly GroupRegistration[];
+}) {
+  const own = withOwnState(registrations);
+  const through = withOwnState(throughGroups);
+  if (own.length === 0 && through.length === 0) return null;
+  return (
+    <>
+      <dt>{OWN_STATE}</dt>
+      <dd data-testid="states-in-tools">
+        <ul className="plain-list">
+          {own.map((one) => (
+            <li key={one.hid}>{ownStateText(one)}</li>
+          ))}
+          {through.map((one) => (
+            <li key={one.hid}>
+              {ownStateText(one)}
+              <span className="muted">
+                {" "}
+                · through{" "}
+                <Link to={`/groups/${encodeURIComponent(one.group.hid)}`}>{one.group.name}</Link>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </dd>
+    </>
+  );
+}
 
 /** The external systems of one item or one device group, and what changes its registrations. */
 export function Registrations(props: RegistrationsProps) {
@@ -117,6 +161,7 @@ export function Registrations(props: RegistrationsProps) {
     kind: (row) => kindOf(row.system.kind),
     external_id: (row) => row.external_id,
     status: (row) => optionLabel(REGISTRATION_STATUSES, row.status),
+    own_state: (row) => optionLabel(OWN_STATES, row.own_admin_state),
     confirmed: (row) => dateValue(row.confirmed_at),
   });
   // A registration is changed in a form beneath its row, and the keyboard goes back to
@@ -135,7 +180,9 @@ export function Registrations(props: RegistrationsProps) {
     const shown = shownAs.get(row.system_hid);
     return shown !== undefined && (shown.links.length > 0 || shown.no_link !== null);
   });
-  const columns = 5 + (anyLink ? 1 : 0) + (mayEdit ? 1 : 0);
+  // 0.9.27: a column of the states that people set in the systems, where any gives one (P-389).
+  const anyState = withOwnState(rows).length > 0;
+  const columns = 5 + (anyLink ? 1 : 0) + (anyState ? 1 : 0) + (mayEdit ? 1 : 0);
 
   function changed(text: string) {
     found.reload();
@@ -197,6 +244,11 @@ export function Registrations(props: RegistrationsProps) {
                 <SortTh sort={sorting} column="status">
                   Status
                 </SortTh>
+                {anyState && (
+                  <SortTh sort={sorting} column="own_state">
+                    {OWN_STATE}
+                  </SortTh>
+                )}
                 <SortTh sort={sorting} column="confirmed">
                   Confirmed
                 </SortTh>
@@ -248,6 +300,7 @@ export function Registrations(props: RegistrationsProps) {
                           </>
                         )}
                       </td>
+                      {anyState && <OwnState of={row} />}
                       <td className="nowrap">
                         <Time at={row.confirmed_at} />
                       </td>
@@ -370,6 +423,15 @@ export function Registrations(props: RegistrationsProps) {
         onRemoved={gone.heard}
       />
     </section>
+  );
+}
+
+/** The cell of the state that people set in the system of a row: the row names the system. */
+function OwnState({ of }: { of: Pick<Registration, "own_admin_state"> }) {
+  return (
+    <td data-testid="own-state">
+      {optionLabel(OWN_STATES, of.own_admin_state) || <span className="muted">—</span>}
+    </td>
   );
 }
 
@@ -720,9 +782,11 @@ export function ThroughGroups({ registrations, whose, kindOf }: ThroughGroupsPro
     kind: (row) => kindOf(row.system.kind),
     external_id: (row) => row.external_id,
     status: (row) => optionLabel(REGISTRATION_STATUSES, row.status),
+    own_state: (row) => optionLabel(OWN_STATES, row.own_admin_state),
     confirmed: (row) => dateValue(row.confirmed_at),
   });
   if (registrations.length === 0) return null;
+  const anyState = withOwnState(registrations).length > 0;
   return (
     <section aria-labelledby="group-registrations">
       <h3 id="group-registrations">Through its stack or cluster</h3>
@@ -752,6 +816,11 @@ export function ThroughGroups({ registrations, whose, kindOf }: ThroughGroupsPro
               <SortTh sort={sorting} column="status">
                 Status
               </SortTh>
+              {anyState && (
+                <SortTh sort={sorting} column="own_state">
+                  {OWN_STATE}
+                </SortTh>
+              )}
               <SortTh sort={sorting} column="confirmed">
                 Confirmed
               </SortTh>
@@ -777,6 +846,7 @@ export function ThroughGroups({ registrations, whose, kindOf }: ThroughGroupsPro
                 <td>{kindOf(row.system.kind)}</td>
                 <td className="mono">{row.external_id || <span className="muted">—</span>}</td>
                 <td>{registrationStatus(row.status, row.system.name)}</td>
+                {anyState && <OwnState of={row} />}
                 <td className="nowrap">
                   <Time at={row.confirmed_at} />
                 </td>

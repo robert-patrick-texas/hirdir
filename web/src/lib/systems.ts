@@ -5,6 +5,7 @@
 import type { Schemas } from "../api/client";
 import { all, filterText } from "./filter";
 import { countText, itemName, listed } from "./format";
+import { optionLabel } from "./options";
 import type { Option } from "./patch";
 
 export type ExternalSystem = Schemas["ExternalSystemOut"];
@@ -125,6 +126,43 @@ export function registeredWith(
     if (one.status !== REMOVED && !names.includes(one.system.name)) names.push(one.system.name);
   }
   return names.join(", ");
+}
+
+/**
+ * 0.9.27: the state that people set in a system for what is registered with it, in the words
+ * of that tool (P-389). It is a fact of the tool: nothing here is worked out from it.
+ */
+export const OWN_STATES: readonly Option[] = [
+  { value: "enabled", label: "Active" },
+  { value: "maintenance", label: "Maintenance" },
+  { value: "ping", label: "Ping" },
+  { value: "disabled", label: "Disabled" },
+  { value: "retired", label: "Retired" },
+];
+
+/** What that state is called wherever it is shown. */
+export const OWN_STATE = "State in the tool";
+
+/** Registrations whose system gave a state, in the order a list sorts by the state. */
+export function withOwnState<R extends Pick<RegistrationRef, "own_admin_state" | "system">>(
+  registrations: readonly R[],
+): R[] {
+  const key = (one: R) => `${one.own_admin_state} ${one.system.name}`;
+  return registrations
+    .filter((one) => one.own_admin_state)
+    .sort((one, other) => (key(one) < key(other) ? -1 : 1));
+}
+
+/** The state of one registration, named with its system: "Example Monitor: Maintenance". */
+export function ownStateText(one: Pick<RegistrationRef, "own_admin_state" | "system">): string {
+  return `${one.system.name}: ${optionLabel(OWN_STATES, one.own_admin_state)}`;
+}
+
+/** The states of a record in every system that gave one, each once, as a cell shows them. */
+export function ownStatesText(
+  registrations: readonly Pick<RegistrationRef, "own_admin_state" | "system">[],
+): string {
+  return [...new Set(withOwnState(registrations).map(ownStateText))].join("; ");
 }
 
 /** The items, or the device groups, registered with a system, in their grid. */

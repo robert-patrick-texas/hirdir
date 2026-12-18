@@ -180,7 +180,7 @@ test("an item's standing in its state: refused as stale over another's change, a
   const path = `/items/${made.hid}`;
   await page.goto(`.${path}`);
   await expect(page.getByTestId("disposition")).toHaveText("Production");
-  const form = region(page, "Change the disposition or the intent");
+  const form = region(page, "Change the disposition, the intent or the watch");
   await settled();
   await changeItem(request, headers, path);
   const standing = async () => {
