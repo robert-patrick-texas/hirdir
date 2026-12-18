@@ -249,6 +249,13 @@ button {
   cursor: pointer;
 }
 
+/* 0.9.27: a button in a warning or an error is in the colour of the text, not in the colour
+   of its words (P-387 (2)). It stands before the rules of a button's own colour, and is no
+   more specific, so that a main button, a danger button and a disabled one keep theirs. */
+:where(.alert-error, .alert-warn) button {
+  color: var(--text);
+}
+
 /* A form opened beneath a row, across the table, is a form as any other: see .row-form. */
 td:where(:not(.row-form > td)) button {
   padding: 0.1rem 0.6rem;
@@ -3889,13 +3896,6 @@ dialog.person-dialog {
 
 button:hover:not(:disabled) {
   border-color: var(--text);
-}
-
-/* 0.9.27: the words of a warning or an error are in its colour, and its buttons in the
-   colour of the text (P-387 (2)). A button that is disabled keeps its own. */
-.alert-error button:not(:disabled),
-.alert-warn button:not(:disabled) {
-  color: var(--text);
 }
 
 .field input:required:invalid,
