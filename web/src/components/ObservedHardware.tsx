@@ -8,7 +8,7 @@ import { type FormEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import type { DeviceGroup } from "../lib/groups";
-import { type Loaded, useAction } from "../lib/hooks";
+import { type Loaded, useAction, useHeld } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
 import {
   differenceText,
@@ -22,12 +22,13 @@ import {
   takenText,
   tookItsPlace,
 } from "../lib/observedHardware";
+import { withNote } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
 import { TextField } from "./Field";
 import { ReviewMark } from "./HostFacts";
 import { Problem } from "./Problem";
-import { useOpenedIntoView } from "./RecordForm";
+import { ChangedMeanwhile, useOpenedIntoView } from "./RecordForm";
 import { useOpeners } from "./RowForm";
 import { SortTh } from "./SortTh";
 import { Time } from "./Time";
@@ -318,11 +319,19 @@ interface RecordSeenProps {
   onReload: () => void;
 }
 
-/** Say by hand what was seen of the hardware: its vendor, its PID and its serial number. */
+/**
+ * Say by hand what was seen of the hardware: its vendor, its PID and its serial number.
+ * 0.9.27: each follows the item read again until it is changed here, says so where it is
+ * kept over another's change, and Reload drops it, as in a form of details (P-384).
+ */
 function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProps) {
-  const [vendor, setVendor] = useState(item.observed_vendor ?? "");
-  const [pid, setPid] = useState(item.observed_pid ?? "");
-  const [serial, setSerial] = useState(item.observed_serial_number ?? "");
+  const seen = seenOf(item);
+  const [vendor, setVendor, undoVendor, vendorNote] = useHeld(seen.vendor ?? "", seen.vendor ?? "");
+  const [pid, setPid, undoPid, pidNote] = useHeld(seen.pid ?? "", seen.pid ?? "");
+  const [serial, setSerial, undoSerial, serialNote] = useHeld(
+    seen.serial_number ?? "",
+    seen.serial_number ?? "",
+  );
   const refused = fieldErrors(action.error, SENT).shown;
   const section = useRef<HTMLElement>(null);
   const foot = useRef<HTMLParagraphElement>(null);
@@ -346,7 +355,23 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
     <section className="panel" aria-labelledby="record-hardware" ref={section}>
       <h3 id="record-hardware">Record the hardware seen</h3>
       <form onSubmit={submit} className="stack" noValidate>
-        <Problem error={action.error} shown={SENT} onReload={onReload} />
+        <Problem
+          error={action.error}
+          shown={SENT}
+          onReload={() => {
+            undoVendor();
+            undoPid();
+            undoSerial();
+            onReload();
+          }}
+        />
+        <ChangedMeanwhile
+          told={[
+            ["Vendor seen", vendorNote],
+            ["PID seen", pidNote],
+            ["Serial number seen", serialNote],
+          ]}
+        />
         <div className="fields">
           <TextField
             label="Vendor seen"
@@ -356,7 +381,10 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
             disabled={action.busy}
             maxLength={200}
             error={refused.observed_vendor}
-            hint="Its name, another name it is known by, or its enterprise number"
+            hint={withNote(
+              vendorNote,
+              "Its name, another name it is known by, or its enterprise number",
+            )}
           />
           <TextField
             label="PID seen"
@@ -366,7 +394,7 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
             disabled={action.busy}
             maxLength={100}
             error={refused.observed_pid}
-            hint="As the device gives it"
+            hint={withNote(pidNote, "As the device gives it")}
           />
           <TextField
             label="Serial number seen"
@@ -376,6 +404,7 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
             disabled={action.busy}
             maxLength={100}
             error={refused.observed_serial_number ?? refused.hardware_observed_at}
+            hint={serialNote}
           />
         </div>
         <p className="hint">

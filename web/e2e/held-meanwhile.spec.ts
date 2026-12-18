@@ -5,9 +5,11 @@
 // meanwhile to …; saving replaces it", naming the value as the field shows it. A screen
 // reader hears it in the field's description, and once as it comes.
 //
-//   The forms: on an item's page the position in the item it is in, the purchase line and
-//   the status of what is seen; a place's move; and on a stack's page the master that is
-//   seen and what is seen of the stack, and what is seen of a cluster.
+//   The forms: on an item's page the position in the item it is in, the purchase line, the
+//   status of what is seen, the disposition within its state and the hardware seen typed by
+//   hand; a place's move; and on a stack's page the master that is seen and what is seen of
+//   the stack, and what is seen of a cluster. The hardware typed by hand follows the item
+//   read again where it is not typed in, and its own Reload drops what was typed.
 //
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
 // is in the name of every record it makes.
@@ -183,6 +185,50 @@ test("an item's disposition within its state, kept over another's change, says w
   expect((await saved).status()).toBe(200);
   await expect(page.getByTestId("disposition")).toHaveText("Spare");
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("the hardware seen typed by hand follows the item read again, says what is kept over another's change, and Reload drops it", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const hostname = `${suffix}-hardware`;
+  const item = await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" });
+  const path = `/items/${item.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: hostname })).toBeVisible();
+  await settled();
+  await region(page, "Hardware seen")
+    .getByRole("button", { name: "Record the hardware seen" })
+    .click();
+  const form = region(page, "Record the hardware seen");
+  await form.getByLabel("Vendor seen").fill(`Mine ${suffix}`);
+
+  const theirs = { vendor: `Theirs ${suffix}`, pid: `PID-T-${suffix}` };
+  await change(request, headers, "patch", path, {
+    observed_vendor: theirs.vendor,
+    observed_pid: theirs.pid,
+    observed_serial_number: null,
+  });
+  const details = region(page, "Details").locator("form");
+  await readAgainByDetails(page, details, details.locator('[name="asset_tag"]'), path);
+  await expect(form.getByLabel("PID seen")).toHaveValue(theirs.pid);
+  await expect(form.getByLabel("Vendor seen")).toHaveValue(`Mine ${suffix}`);
+  await expectNote(form, "Vendor seen", theirs.vendor);
+
+  // Its own Reload, under a stale refusal, drops what was typed.
+  await change(request, headers, "patch", path, { comments: `Changed by another ${suffix}` });
+  const refused = answer(page, "PATCH", path);
+  await form.getByRole("button", { name: "Record", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  const reread = answer(page, "GET", path);
+  await form.getByRole("button", { name: "Reload", exact: true }).click();
+  expect((await reread).status()).toBe(200);
+  await expect(form.getByLabel("Vendor seen")).toHaveValue(theirs.vendor);
+  await expect(form.getByTestId("changed-meanwhile")).toHaveText("");
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
 });
 
 test("a place's move, kept over another's change, says where the place is now", async ({

@@ -5566,8 +5566,11 @@ someone else saved meanwhile, says so beneath its field: "Changed meanwhile to â
 replaces it". It names the value as the field shows it, never by its HID. A screen reader
 hears the words in the field's description, and once as they come, after the field's
 label. They go once the field holds what the record has. This holds for an item's position
-in the item it is in, its purchase line and the status of what is seen of it; a place's
-move; and the master that is seen of a stack and what is seen of a stack or a cluster.
+in the item it is in, its purchase line, the status of what is seen of it and the hardware
+seen typed under Record the hardware seen; a place's move; and the master that is seen of a
+stack and what is seen of a stack or a cluster. The hardware typed by hand was kept as typed
+before: each of its fields now follows the item read again until it is typed in, and its
+own Reload drops what was typed, as every value held.
 What is seen and the master that is seen begin again after each change of their own, Seen
 now and Clear too: the value chosen then follows the record. Clear the members seen, on a
 stack's page, is sent with the stack's version, as every form of a record's page is: its
