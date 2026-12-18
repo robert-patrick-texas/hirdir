@@ -125,6 +125,9 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
 
   /** Move one value a place up or down, by giving the list an order with room in it. */
   async function move(choice: Choice, by: -1 | 1) {
+    // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
+    // it keeps it when refused; a press meanwhile does nothing (P-386 (5)).
+    if (action.busy) return;
     setDone("");
     const result = await action.run(
       async () => {
@@ -223,7 +226,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                     <td className="row-actions">
                       <button
                         type="button"
-                        disabled={action.busy || sorted || places.get(choice.hid) === 0}
+                        disabled={sorted || places.get(choice.hid) === 0}
                         onClick={() => move(choice, -1)}
                         aria-label={`Move ${choice.value} up`}
                       >
@@ -231,9 +234,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                       </button>
                       <button
                         type="button"
-                        disabled={
-                          action.busy || sorted || places.get(choice.hid) === rows.length - 1
-                        }
+                        disabled={sorted || places.get(choice.hid) === rows.length - 1}
                         onClick={() => move(choice, 1)}
                         aria-label={`Move ${choice.value} down`}
                       >

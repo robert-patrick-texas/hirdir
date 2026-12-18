@@ -6,7 +6,8 @@
 // The action takes the version and the HID of the row pressed, at the press. So a stale
 // refusal stands in that row, next to the button, and goes once the page reads that row
 // newer by another way. A press after Reload, before the row read again has come, is not
-// sent. A stale refusal after a press whose answer was lost says so.
+// sent. A stale refusal after a press whose answer was lost says so. Pressed by the keyboard
+// and refused, the button keeps the keyboard, as every button of a row does.
 
 import { expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
@@ -36,8 +37,9 @@ export function ofPath(path: string): RegExp {
 
 /** A button of a row that one action of its table serves, and how a scenario works it. */
 export interface RowButton {
-  /** Press it, and answer any question it asks first. */
-  press: () => Promise<void>;
+  /** The button, or the box, and the key that presses it. */
+  button: Locator;
+  key: "Enter" | "Space";
   /** Where its refusal stands: the cell of its row, or the part of the boxes. */
   said: Locator;
   /** The change it sends: its method, and its path under /api/v1. */
@@ -60,19 +62,22 @@ export interface RowButton {
  */
 export async function sharedActionSteps(page: Page, c: RowButton): Promise<void> {
   const reload = c.said.getByRole("button", { name: "Reload", exact: true });
+  const press = () => c.button.click();
   await c.change();
   const refused = answer(page, c.method, c.path);
-  await c.press();
+  await c.button.focus();
+  await page.keyboard.press(c.key);
   expect((await refused).status()).toBe(409);
   await expect(refusal(c.said)).toHaveText(STALE);
   await expect(reload).toBeVisible();
+  await expect(c.button).toBeFocused();
   await c.nudge();
   await expect(c.said.locator(".alert")).toHaveCount(0);
 
   // Refused again; the row read again by Reload comes late, and a press meanwhile is not sent.
   await c.change();
   const again = answer(page, c.method, c.path);
-  await c.press();
+  await press();
   expect((await again).status()).toBe(409);
   let sent = 0;
   const count = (one: { method: () => string; url: () => string }) => {
@@ -82,7 +87,7 @@ export async function sharedActionSteps(page: Page, c: RowButton): Promise<void>
   const reading = await hold(page, "GET", ofPath(c.reread));
   await reload.click();
   await expect.poll(reading.asked).toBeGreaterThan(0);
-  await c.press();
+  await press();
   await expect(refusal(c.said)).toHaveText(NOT_SENT);
   expect(sent).toBe(0);
   const reread = answer(page, "GET", c.reread);
@@ -99,10 +104,10 @@ export async function sharedActionSteps(page: Page, c: RowButton): Promise<void>
     await route.fetch();
     await route.abort("connectionreset");
   });
-  await c.press();
+  await press();
   await expect(refusal(c.said)).toContainText("The server could not be reached.");
   const late = answer(page, c.method, c.path);
-  await c.press();
+  await press();
   expect((await late).status()).toBe(409);
   await expect(refusal(c.said)).toHaveText(UNANSWERED);
   await page.unrouteAll({ behavior: "wait" });

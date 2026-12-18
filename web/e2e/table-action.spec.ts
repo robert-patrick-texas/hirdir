@@ -86,7 +86,8 @@ test("Make primary on an address's row says its stale refusal in the row, which 
   const path = `/addresses/${address.hid}`;
   let turn = 0;
   await sharedActionSteps(page, {
-    press: () => button.click(),
+    button,
+    key: "Enter",
     said: row.locator("td.row-actions"),
     method: "PATCH",
     path,
@@ -155,7 +156,8 @@ test("Up on a value of a list of choices says its stale refusal in the row, whic
     const path = `/choices/${made[1]}`;
     let turn = 0;
     await sharedActionSteps(page, {
-      press: () => up.click(),
+      button: up,
+      key: "Enter",
       said: row.locator("td.row-actions"),
       method: "PATCH",
       path,
@@ -227,7 +229,8 @@ test("a box of the external systems says its stale refusal above the boxes, whic
   let turn = 0;
   await sharedActionSteps(page, {
     // The box is ticked as the registration is pending: a press clears it.
-    press: () => box.click(),
+    button: box,
+    key: "Space",
     said: part.locator(".system-boxes"),
     method: "PATCH",
     path,

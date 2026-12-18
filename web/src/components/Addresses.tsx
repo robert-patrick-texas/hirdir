@@ -116,6 +116,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   }
 
   async function makePrimary(address: Address) {
+    // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
+    // it keeps it when refused; a press meanwhile does nothing (P-386 (5)).
+    if (action.busy) return;
     setDone("");
     const result = await action.run(
       () =>
@@ -207,7 +210,6 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
                         {mayBePrimary(address.role) && !address.is_primary && (
                           <button
                             type="button"
-                            disabled={action.busy}
                             onClick={() => makePrimary(address)}
                             aria-label={`Make ${named} the primary ${familyLabel(address.family)} management address`}
                           >

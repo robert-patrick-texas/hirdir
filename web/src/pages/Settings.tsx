@@ -126,6 +126,9 @@ export function Settings() {
   }
 
   async function toDefault(setting: Setting) {
+    // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
+    // it keeps it when refused; a press meanwhile does nothing (P-386 (5)).
+    if (reset.busy) return;
     setDone("");
     const result = await reset.run(
       () =>
@@ -327,7 +330,7 @@ function SettingsTable(props: SettingsTableProps) {
                   <button
                     type="button"
                     aria-label={`Return ${setting.key} to its default`}
-                    disabled={busy || setting.is_default}
+                    disabled={setting.is_default}
                     onClick={() => onDefault(setting)}
                   >
                     Return to its default

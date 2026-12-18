@@ -334,7 +334,8 @@ test("Return to its default says its stale refusal in the setting's row, which g
     await expect(row).toHaveAttribute("data-default", "false");
     let turn = 0;
     await sharedActionSteps(page, {
-      press: () => row.getByRole("button", { name: `Return ${key} to its default` }).click(),
+      button: row.getByRole("button", { name: `Return ${key} to its default` }),
+      key: "Enter",
       said: row.locator("td.row-actions"),
       method: "PUT",
       path: `/settings/${key}`,

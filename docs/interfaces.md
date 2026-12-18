@@ -5684,7 +5684,10 @@ reads that row newer, also by another form's save, where it stayed at the top of
 until Reload. It says so where the press before got no answer. A press after Reload, before
 the row read again has come, is not sent. Up and Down read the list again once the value
 has moved. Refused, they leave the refusal to be read, where the list read again at once
-took a stale refusal away.
+took a stale refusal away. Pressed by the keyboard and refused, the button keeps the
+keyboard: it stays enabled while its change is out, and a press meanwhile does nothing.
+Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
+lost to the page.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
