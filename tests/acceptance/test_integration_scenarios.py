@@ -1,11 +1,11 @@
-"""Scenarios S66 to S75 of docs/build-plan.md, against a real server process: what hirdir
+"""Scenarios S66 to S75, and S78, of docs/build-plan.md, against a real server process: what hirdir
 and the tools beside it tell each other. The three levels of an external system and the
 box on a record, what a tool reports and what a registration follows through a replacement
 and into a stack, the hardware that is seen, how a model is recognized, the segments of a
 circuit and the port it lands on, the bundle that another tool reads, held to the shared
 format by that format's own checker, the upgrade of an inventory of 0.9.19, whose the
-identifier of a record that was deleted is now, and the list of what a system does not
-report."""
+identifier of a record that was deleted is now, the list of what a system does not
+report, and how a device is watched beside the state that people set in the monitor."""
 
 import csv
 import io
@@ -1401,3 +1401,152 @@ def test_s75_what_an_import_marked_is_found_by_the_list_of_what_its_system_does_
         assert (stack["name"] in table_of_it) == (external_id != "stack-1"), external_id
     rows = csv.DictReader(io.StringIO(as_printed(f"{command} --format csv").stdout))
     assert {one["hid"] for one in rows} == unreported
+
+
+# --- S78: how a device is watched, and the state that people set in the monitor ----------
+
+
+def test_s78_a_device_is_watched_by_ping_only_and_shows_the_state_that_people_set_in_the_monitor(
+    server: Server, admin: Desk, desk: Desk, tmp_path: Path
+) -> None:
+    admin.monitor()
+    token = desk.client.headers["authorization"].removeprefix("Bearer ")
+    first, second, member, other, lone = (
+        desk.switch(
+            f"FCW0000X00{number}", None, hostname=f"site2-sw-0{number}", lifecycle_state="Prod"
+        )
+        for number in range(1, 6)
+    )
+    core = desk.stack("Site-2 core", "site2-sw-core", [member, other])
+    edge = desk.stack("Site-2 edge", "site2-sw-edge", [lone])
+
+    # The first is set to be watched by ping only by the command line, the member of the
+    # stack by a file, and the second, which is in maintenance, by the API.
+    said = _cli(server, token, "items", "set", "site2-sw-01", "watch=ping")
+    assert "watch: full → ping" in said.stdout, said.stderr
+    preview = desk.preview("items", table(("hid", "watch"), (member["hid"], "ping")))
+    assert counts(desk.apply(preview)) == (0, 1, 0, 0, 0)
+    path = f"/items/{second['hid']}"
+    down = {"row_version": 1, "to": "Down", "reason": "maintenance"}
+    moved = desk.post(f"{path}/transition", down, 200)
+    kept = desk.patch(path, {"row_version": moved["row_version"], "watch": "ping"})
+    assert (kept["watch"], kept["expected_online"]) == ("ping", False)
+    trail = desk.get("/audit-events", record_hid=first["hid"], action="update")["items"]
+    assert [event["changes"] for event in trail] == [
+        [{"field": "watch", "old": "full", "new": "ping"}]
+    ]
+
+    # The monitor takes its bundle.
+    system = desk.get("/external-systems")["items"][0]
+    known = {"node-1": first, "node-2": second}
+    stacks = {"node-3": core, "node-4": edge}
+    for external_id, item in known.items():
+        desk.registered(system, item_hid=item["hid"], external_id=external_id)
+    for external_id, stack in stacks.items():
+        desk.registered(system, group_hid=stack["hid"], external_id=external_id)
+
+    def states() -> dict[str, str]:
+        """How the monitor is to watch each device, by the bundle it reads."""
+        bundle = desk.bundle(audience="netwatch")
+        held_to_the_contract(bundle, tmp_path / "bundle.json")
+        assert bundle["contract_version"] == "1.1.0"
+        return {one["hostname"]: one["admin_state"] for one in bundle["devices"]}
+
+    assert states() == {
+        "site2-sw-01": "ping",
+        "site2-sw-02": "maintenance",
+        # The other member is watched in full, and a stack as its most watched member.
+        "site2-sw-core": "enabled",
+        "site2-sw-edge": "enabled",
+    }
+    desk.post(f"/items/{other['hid']}/transition", {"row_version": 1, "to": "Down"}, 200)
+    assert states()["site2-sw-core"] == "ping"
+
+    # It reports what it sees, and then the same with the state that its people set.
+    moment = at(1)
+    seen = {
+        "node-1": "unreachable",
+        "node-2": "unreachable",
+        "node-3": "online",
+        "node-4": "online",
+    }
+    own = {"node-1": "maintenance", "node-2": "ping", "node-3": "enabled", "node-4": "paused"}
+
+    def report(with_state: bool, *external_ids: str) -> str:
+        rows = ((one, seen[one], moment, own[one] if with_state else "") for one in external_ids)
+        return table(("external_id", "observed_status", "observed_at", "own_admin_state"), *rows)
+
+    for entity, names in (("items", known), ("device_groups", stacks)):
+        desk.apply(desk.reports(entity, report(False, *names)))
+
+    def records() -> dict[str, dict[str, Any]]:
+        """Each record as it is read, without its registrations."""
+        found = {one: desk.get(f"/items/{item['hid']}") for one, item in known.items()}
+        for one, stack in stacks.items():
+            found[one] = desk.get(f"/device-groups/{stack['hid']}")
+        return {
+            one: {name: value for name, value in record.items() if name != "registrations"}
+            for one, record in found.items()
+        }
+
+    before, intent = records(), states()
+    assert before["node-1"]["health"]["value"] == "failed"
+    preview = desk.reports("items", report(True, *known))
+    assert (preview["job"]["updated"], preview["job"]["rejected"]) == (2, 0)
+    desk.apply(preview)
+    preview = desk.reports("device_groups", report(True, *stacks))
+    assert [row["reasons"] for row in preview["rows"]] == [
+        [],
+        [
+            {
+                "field": "own_admin_state",
+                "message": "one of enabled, maintenance, ping, disabled, retired",
+            }
+        ],
+    ]
+    files = Files(desk.client)
+    begun = files.post(f"/imports/{preview['job']['hid']}/apply", expect=202, skip_rejected="true")
+    assert files.wait(begun["hid"])["applied"] == 1
+    # What is meant of each, what was seen of it and its health are as they were.
+    assert (records(), states()) == (before, intent)
+
+    # The state is shown beside what was seen, with the name of the monitor: by the API, in
+    # the list, and by the command line.
+    def shown(kind: str, record: dict[str, Any]) -> list[tuple[str, str | None]]:
+        found = desk.get(f"/{kind}/{record['hid']}")["registrations"]
+        return [(one["system"]["name"], one["own_admin_state"]) for one in found]
+
+    assert shown("items", first) == [(MONITOR, "maintenance")]
+    assert shown("items", second) == [(MONITOR, "ping")]
+    assert shown("device-groups", core) == [(MONITOR, "enabled")]
+    assert shown("device-groups", edge) == [(MONITOR, None)]
+    asked = f"registration.system:eq:{MONITOR} registration.own_admin_state:eq:maintenance"
+    listed = desk.get("/items", filter=asked)["items"]
+    assert [(one["hostname"], one["registrations"][0]["own_admin_state"]) for one in listed] == [
+        ("site2-sw-01", "maintenance")
+    ]
+    for arguments, words in (
+        (("items", "show", "site2-sw-01"), "Maintenance"),
+        (("groups", "show", "Site-2 core"), "Active"),
+    ):
+        said = _cli(server, token, *arguments)
+        lines = [line.split(None, 1) for line in said.stdout.splitlines()]
+        assert ["own_admin_state:", f"{MONITOR}: {words}"] in lines, said.stderr
+
+    # The same file without the first switch: the monitor reports it no more, so nothing is
+    # known of its state there, and the trail says what it was.
+    done = desk.apply(desk.reports("items", report(True, "node-2")))
+    assert done["not_reported"] == 1
+    assert (shown("items", first), shown("items", second)) == (
+        [(MONITOR, None)],
+        [(MONITOR, "ping")],
+    )
+    registration = desk.registration("items", first)
+    trail = desk.get("/audit-events", record_hid=registration["hid"])["items"]
+    changes = {one["field"]: (one["old"], one["new"]) for one in trail[0]["changes"]}
+    assert changes["status"] == ("registered", "not_reported")
+    assert changes["own_admin_state"] == ("maintenance", None)
+    assert records()["node-1"] == {
+        **before["node-1"],
+        "review": records()["node-1"]["review"],
+    }
