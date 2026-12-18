@@ -7,9 +7,9 @@
 //   "Changed meanwhile to …; saving replaces it".
 //
 //   It sends the version of its record. A stale refusal says "This record has changed",
-//   with Reload. Reload reads the list again and drops what was typed of the record: a form
-//   that closes once it has saved is made anew, with what the record has now. What is chosen
-//   to be done stays: what arrived on a line under Receive. After Reload the form saves.
+//   with Reload. Reload reads the list again and drops what was typed of the record, and the
+//   form stays, with the keyboard where Reload was pressed by it. What is chosen to be done
+//   stays: what arrived on a line under Receive. After Reload the form saves.
 //
 //   The forms: a tag, a network, an address, a state, a country and the line of a purchase
 //   request, each a form of details beneath its row; a lifecycle rule, whose refusal is made
@@ -25,7 +25,7 @@
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
-import { open } from "./keyboardSteps";
+import { open, press } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
 import { hold } from "./slow";
@@ -114,8 +114,8 @@ interface RowForm {
 
 /**
  * What was typed stays while the list is read again, and says that somebody else changed it
- * meanwhile; a stale save says so, with Reload; Reload drops what was typed, the form takes
- * what the record has now, and saves.
+ * meanwhile; a stale save says so, with Reload; Reload, pressed by the keyboard, drops what
+ * was typed, the form takes what the record has now with the keyboard in it, and saves.
  */
 async function keepsThenReloads(
   page: Page,
@@ -142,7 +142,7 @@ async function keepsThenReloads(
   await expect(refusal(c.form)).toHaveText(STALE);
 
   const reread = answer(page, "GET", c.list);
-  await c.form.getByRole("button", { name: "Reload", exact: true }).click();
+  await press(c.form.getByRole("button", { name: "Reload", exact: true }));
   expect((await reread).status()).toBe(200);
   await expect(refusal(c.form)).toHaveCount(0);
   await expect(box).toHaveValue(c.values.again);
@@ -167,7 +167,7 @@ function valuesOf(stem: string) {
   };
 }
 
-test("a tag's form keeps what was typed while another tag is removed, and Reload makes it anew", async ({
+test("a tag's form keeps what was typed while another tag is removed, and Reload drops it", async ({
   page,
   account,
   request,
@@ -200,7 +200,7 @@ test("a tag's form keeps what was typed while another tag is removed, and Reload
   await expectClean(page, seen, ["409 PATCH"]);
 });
 
-test("a network's form keeps what was typed while another network is removed, and Reload makes it anew", async ({
+test("a network's form keeps what was typed while another network is removed, and Reload drops it", async ({
   page,
   account,
   request,
@@ -237,7 +237,7 @@ test("a network's form keeps what was typed while another network is removed, an
   await expectClean(page, seen, ["409 PATCH"]);
 });
 
-test("an address's form keeps what was typed while another address is removed, and Reload makes it anew", async ({
+test("an address's form keeps what was typed while another address is removed, and Reload drops it", async ({
   page,
   account,
   request,
@@ -310,7 +310,7 @@ async function ownCountry(request: APIRequestContext, headers: Headers) {
   return { code, hid: made.hid };
 }
 
-test("a state's form keeps what was typed while another state is removed, and Reload makes the forms of a state and of a country anew", async ({
+test("a state's form keeps what was typed while another state is removed, and Reload drops what was typed in the forms of a state and of a country", async ({
   page,
   account,
   request,
@@ -351,7 +351,7 @@ test("a state's form keeps what was typed while another state is removed, and Re
         ),
     });
 
-    // The country's form, with no other change of the page: refused, and made anew.
+    // The country's form, with no other change of the page: refused, and Reload drops it.
     await page.goto("./admin/choices?list=countries");
     await page
       .getByTestId("countries")
@@ -403,7 +403,7 @@ async function saveRequestNotes(page: Page, hid: string, notes: string) {
   expect((await lines).status()).toBe(200);
 }
 
-test("a line's form keeps what was typed while Details of the request is saved, and Reload makes it anew", async ({
+test("a line's form keeps what was typed while Details of the request is saved, and Reload drops it", async ({
   page,
   account,
   request,
@@ -466,7 +466,7 @@ test("Receive on a line keeps what arrived while Details is saved, and through R
   await expectClean(page, seen, ["409 POST"]);
 });
 
-test("a lifecycle rule's form, refused as stale, is made anew by Reload with what the rule has", async ({
+test("a lifecycle rule's form, refused as stale, takes what the rule has by Reload, with the keyboard in it", async ({
   page,
   account,
 }) => {
@@ -494,7 +494,7 @@ test("a lifecycle rule's form, refused as stale, is made anew by Reload with wha
   expect((await refused).status()).toBe(409);
   await expect(refusal(form)).toHaveText(STALE);
   const reread = answer(page, "GET", "/lifecycle-rules");
-  await form.getByRole("button", { name: "Reload", exact: true }).click();
+  await press(form.getByRole("button", { name: "Reload", exact: true }));
   expect((await reread).status()).toBe(200);
   await expect(refusal(form)).toHaveCount(0);
   await expect(keeps).toBeChecked({ checked: was });

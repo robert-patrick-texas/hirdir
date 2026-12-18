@@ -18,7 +18,6 @@ import {
   typedFamily,
 } from "../lib/addresses";
 import { useAction, useLoad } from "../lib/hooks";
-import { takeKeyboard } from "../lib/keyboard";
 import { EVERY, useNetworkOptions } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -88,10 +87,7 @@ const COLUMNS: SortColumns<Address> = {
 export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps) {
   const [done, setDone] = useState("");
   const [editing, setEditing] = useState("");
-  // 0.9.27: counts the presses of Reload in the form of an address, which makes it anew.
-  const [anew, setAnew] = useState(0);
   const [adding, setAdding] = useState(false);
-  const action = useAction();
   const filter = holderFilter(holder);
   // 0.9.27: read again with what was read on show, so that the form of an address stays
   // with what was typed in it while another address is changed (P-386).
@@ -103,6 +99,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   );
   const networks = useNetworkOptions();
   const rows = addresses.data?.items ?? [];
+  // 0.9.27: one action for the rows, which takes the version of the address pressed: its
+  // stale refusal stands in its row (P-386 (2)).
+  const action = useAction((hid) => rows.find((one) => one.hid === hid)?.row_version);
   // The primary management addresses first, as the server lists them, until a header is
   // pressed.
   const sorting = useSorting(rows, COLUMNS);
@@ -117,12 +116,17 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   }
 
   async function makePrimary(address: Address) {
+    // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
+    // it keeps it when refused; a press meanwhile does nothing (P-386 (5)).
+    if (action.busy) return;
     setDone("");
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/addresses/{hid}", {
-        path: { hid: address.hid },
-        body: { row_version: address.row_version, is_primary: true },
-      }),
+    const result = await action.run(
+      () =>
+        api.request("patch", "/api/v1/addresses/{hid}", {
+          path: { hid: address.hid },
+          body: { row_version: address.row_version, is_primary: true },
+        }),
+      { version: address.row_version, hid: address.hid },
     );
     if (result.ok) {
       changed(
@@ -143,7 +147,8 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
     <section aria-labelledby="addresses">
       <h2 id="addresses">Addresses</h2>
       <Problem error={addresses.error} />
-      <Problem error={action.error} onReload={addresses.reload} />
+      {/* A removal's refusal: it sends no version. */}
+      <Problem error={action.row === null ? action.error : null} />
       <Notice text={done} />
       {addresses.loading && !addresses.data && <UnderWay words="Loading…" />}
       {addresses.data && rows.length === 0 && (
@@ -205,7 +210,6 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
                         {mayBePrimary(address.role) && !address.is_primary && (
                           <button
                             type="button"
-                            disabled={action.busy}
                             onClick={() => makePrimary(address)}
                             aria-label={`Make ${named} the primary ${familyLabel(address.family)} management address`}
                           >
@@ -236,6 +240,10 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
                             was.
                           </p>
                         </ConfirmButton>
+                        <Problem
+                          error={action.row === address.hid ? action.error : null}
+                          onReload={addresses.reload}
+                        />
                       </td>
                     )}
                   </tr>
@@ -247,17 +255,14 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       )}
       {mayEdit && open && (
         <EditAddress
-          key={`${open.hid} ${anew}`}
+          key={open.hid}
           address={open}
           networks={networks.data ?? []}
           onSaved={() => {
             setEditing("");
             changed(`The address ${open.address} was saved.`);
           }}
-          onReload={() => {
-            setAnew((count) => count + 1);
-            addresses.reload();
-          }}
+          onReload={addresses.reload}
           onClose={() => setEditing("")}
         />
       )}
@@ -309,8 +314,7 @@ interface EditAddressProps {
 
 /**
  * Change an address. 0.9.27: it stays, with what was typed, while the addresses are read
- * again, and takes the address read again. Reload makes it anew, with what the address has
- * now, and it takes the keyboard that Reload had (P-386).
+ * again, and takes the address read again. Reload drops what was typed (P-386).
  */
 function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddressProps) {
   const specs = useMemo<FieldSpec[]>(
@@ -342,9 +346,7 @@ function EditAddress({ address, networks, onSaved, onReload, onClose }: EditAddr
   );
   return (
     <section className="panel" aria-labelledby="edit-address">
-      <h3 id="edit-address" tabIndex={-1} ref={takeKeyboard}>
-        The address {address.address}
-      </h3>
+      <h3 id="edit-address">The address {address.address}</h3>
       <EditForm<Address, Schemas["AddressPatch"]>
         closes
         specs={specs}

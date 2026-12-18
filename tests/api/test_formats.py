@@ -128,6 +128,7 @@ def test_a_contact_is_saved_in_the_formats_by_the_api_the_profile_and_new_user(
     own = client.patch(
         f"{API}/auth/me/contact",
         json={
+            "contact_hid": contact["hid"],
             "row_version": contact["row_version"],
             "email": "KIM.A.LEE@Example.NET",
             "phone2": "(555) 010-0126",

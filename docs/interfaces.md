@@ -390,9 +390,11 @@ whoever reads `/auth/me` is signed in, and a retired account signs in nowhere, s
 would say `active` always. The answer of signing in carries the same as its `user`.
 The three routes below are for a session of any role, View-only too, as `GET /auth/me`
 and `POST /auth/sign-out-everywhere` are. An account that holds no role has no session
-(P-299), so none of them is for it: in 0.9.14 they were, and are no longer. They carry
-no HID of a user or of a contact: they change the records of whoever is signed in and
-no other. A service token is refused by each with a `403`.
+(P-299), so none of them is for it: in 0.9.14 they were, and are no longer. They change
+the records of whoever is signed in and no other. They carry no HID of a user. The HID of
+a contact that `PATCH /auth/me/contact` carries says which contact the page read, and a
+contact that is not the person's own is refused. A service token is refused by each with a
+`403`.
 
 `PATCH /auth/me/contact` takes `row_version` and any of `name`, `email`, `phone`,
 `phone2` and `organization`; a field it does not know is a `422`, so that the notes,
@@ -400,8 +402,19 @@ the tags and the state of the contact are not changed here. It is held to the ru
 `PATCH /contacts/{hid}`, an email that another contact has being a `409` that names
 that contact, and is audited as an `update` of the contact, by the person. A field
 given as null or blank is cleared, and a name is never blank; a field left out stays.
-An account with no contact, or one whose contact is retired, answers a `409`: an Admin
-gives an account its contact. The answer is that of `GET /auth/me`.
+An account whose contact is retired answers a `409`: an Admin gives an account its
+contact. The answer is that of `GET /auth/me`.
+
+0.9.27: `PATCH /auth/me/contact` takes `contact_hid` too, the HID of the contact that the
+page or the command read, and the Profile page and `hirdir profile set` send it (P-386).
+It is required: a change that names no contact is a `422` at `contact_hid`. Where it is
+not the contact the account has now, or the account has none, the answer is the `409`
+`Stale version` that a page gets that read a record before somebody else changed it, and
+nothing is written. An account with no contact answers so too, where it answered a `409`
+that it had no contact. That comes before every other check of the change. Before, a
+change made after an Admin gave the account another contact landed on that other contact
+where the two versions were alike, and one made after the Admin took the contact away was
+a `409` with no way to read the profile again.
 
 `PATCH /auth/me/operators/{hid}` takes `row_version` and either of `label` and
 `colour`, of an operator that is not retired and whose contact is the person's; any
@@ -4517,8 +4530,12 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
   code, so that no two on the page have one name:
   - **Details**: Name, Email, Phone, Second phone and Organization, which are those of
     the contact the person is. Save details sends what was changed, with the version the
-    contact was read at, to `PATCH /auth/me/contact`; Undo changes puts back what the
-    contact has. A refusal is shown at its field, with nothing typed lost, and the
+    contact was read at and its HID, to `PATCH /auth/me/contact`; Undo changes puts back
+    what the contact has. 0.9.27: where an Admin has given the account another contact
+    meanwhile, or taken it away, the save is refused as stale and offers Reload, which
+    shows the contact the account has now, or none (P-386). Given another contact, the form
+    stays and takes it: Reload pressed by the keyboard leaves the keyboard at Name. A
+    refusal is shown at its field, with nothing typed lost, and the
     keyboard is put in that field: a name left blank, and an email that another
     contact has, with that contact as a link above the form, "The contact that has
     it:". Saved, the page says "Your details were saved.", and the
@@ -5501,13 +5518,13 @@ stays while the members are read again, where it went for a moment and the keybo
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
 the keyboard, it leaves the keyboard in the form: on the first field or button after where
 the refusal stood, or else on the first of the form, where the next key makes the change
-again. A button that sorts a table is passed over. A form beneath a row that the page makes
-anew for the record read again takes the keyboard in its first field, as a form opened by a
-press does, and a dialog keeps it. A pointer gets no ring. While the page reads the record
-again, a press of the form sends nothing, as the version it holds was refused already. The
-form says so instead: "The record was being read again. Your change was not sent. Look at
-the record, then make your change again." The words stay once the record has come, until
-the next press. They offer Reload too, for a record read again that does not come.
+again. A button that sorts a table is passed over. A form beneath a row stays through
+Reload, and takes the keyboard the same way. A dialog keeps it. A pointer gets no ring.
+While the page reads the record again, a press of the form sends nothing, as the version it
+holds was refused already. The form says so instead: "The record was being read again. Your
+change was not sent. Look at the record, then make your change again." The words stay once
+the record has come, until the next press. They offer Reload too, for a record read again
+that does not come.
 
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
@@ -5616,12 +5633,13 @@ another row or of Details. A value kept over another person's change says "Chang
 meanwhile to …; saving replaces it". Each form sends the version of its record. A stale
 refusal says "This record has changed", with Reload. It says so too where the form's own
 save before got no answer. Reload reads the list again and drops what was typed of the
-record. A form that closes once it has saved is made anew, with what the record has now.
-The keyboard goes to its first field, or to its heading where the form is not beneath its
-row. What is chosen to be done stays through Reload: what arrived on a line, a file chosen
-as a new edition, and why a week is corrected. The roles a group grants stay on show while
-the group is read again. A form that sends no version is never stale, and is left as it
-was: one that makes a record, grants a role or makes a token.
+record. A form that closes once it has saved stays too, as every other form does. A save
+pressed before the list read again has come is not sent, and the form says so. Pressed by
+the keyboard, Reload leaves the keyboard in the form. What is chosen to be done stays
+through Reload: what arrived on a line, and a file chosen as a new edition. Why a week is
+corrected goes with the figures typed. The roles a group grants stay on show while the
+group is read again. A form that sends no version is never stale, and is left as it was:
+one that makes a record, grants a role or makes a token.
 
 0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
 contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
@@ -5639,9 +5657,12 @@ somebody else changed meanwhile is said beneath its field, and Reload drops what
 typed. This holds on a circuit's page for Change and End of a cost line, which offered no
 Reload before, and for Change of a segment. It holds for the ID of a record in another
 system, on the page of a place, a circuit, a carrier network or a vendor. It holds for
-Change of a registration, which said a change meanwhile in words of its own. On an item's
-page the end of a coverage stays while the item is saved: the coverage is read again with
-its rows on show, where they went and the form with them. Refused there, the end of a
+Change of a registration, which said a change meanwhile in words of its own. It holds for
+Change of a device's connection on a circuit's page, and for Change of a membership on a
+group's page. There Reload reads the members again with the rows on show, where the rows
+went until the answer came, and the form with them. On an item's page the end of a
+coverage stays while the item is saved: the coverage is read again with its rows on show,
+where they went and the form with them. Refused there, the end of a
 coverage gives the keyboard to Reload, and after Reload it stays open with the day chosen,
 for the coverage as it now is. From a contract's list of items, Reload closes it, as
 before. A button of a row that changes the row is sent with that row's version: To the
@@ -5655,6 +5676,22 @@ refused, and Reload reads the rows again with them on show, so that the keyboard
 the row. Update selected on an agreement's page says of a contract that somebody else
 changed meanwhile that it was changed after the page was opened, where it gave the
 server's words; the page then reads the contracts again.
+
+0.9.27: the buttons that one action serves for every row of a table take the version of
+the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default
+of a setting, Up and Down of a value of a list of choices, and the boxes of the external
+systems a record is registered with. A stale refusal of such a button stands in its row,
+next to the button, with Reload. The boxes say it above the boxes. It goes once the page
+reads that row newer, also by another form's save, where it stayed at the top of the table
+until Reload. It says so where the press before got no answer. A press after Reload, before
+the row read again has come, is not sent. Up and Down read the list again once the value
+has moved. Refused, they leave the refusal to be read, where the list read again at once
+took a stale refusal away. A move sends the value moved first, then each other value whose
+place number changes. So where another value is refused as stale, the value moved is newer
+after Reload, and its next press is sent. Pressed by the keyboard and refused, the button keeps the
+keyboard: it stays enabled while its change is out, and a press meanwhile does nothing.
+Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
+lost to the page.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

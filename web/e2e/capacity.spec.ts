@@ -311,6 +311,15 @@ function point(page: Page, week: string) {
   return page.locator(`[data-testid="trend-point"][data-week="${week}"]`);
 }
 
+/**
+ * The supply of one week's point, in hundredths. The point may be on show from before, as
+ * the server records the week as it starts: its figures come once the trend is read again,
+ * a moment after the page says the balance was recorded.
+ */
+async function supplyOf(page: Page, week: string): Promise<number> {
+  return Math.round(Number(await point(page, week).getAttribute("data-supply")) * 100);
+}
+
 /** The row of one week in the table of the records. */
 function recordRow(page: Page, week: string) {
   return page.getByTestId("capacity-records").locator(`tr[data-week="${week}"]`);
@@ -399,9 +408,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   // S44. The balance is recorded: this week's point has the supply the report has.
   const week = await recordNow(page, `Before the assistant ${suffix}`);
   await expect(point(page, week)).toHaveCount(1);
-  expect(hundredths(await point(page, week).getAttribute("data-supply"))).toBe(
-    before.supply.active,
-  );
+  await expect.poll(() => supplyOf(page, week)).toBe(before.supply.active);
   await expect(point(page, week)).toHaveAttribute("data-adjusted", "false");
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `Before the assistant ${suffix}`,
@@ -500,9 +507,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   // the supply with the gain.
   expect(await recordNow(page, `With the assistant ${suffix}`)).toBe(week);
   await expect(point(page, week)).toHaveCount(1);
-  expect(hundredths(await point(page, week).getAttribute("data-supply"))).toBe(
-    multiplied.supply.active,
-  );
+  await expect.poll(() => supplyOf(page, week)).toBe(multiplied.supply.active);
   await expect(recordRow(page, week)).toHaveCount(1);
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `With the assistant ${suffix}`,
@@ -561,8 +566,9 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
 });
 
 // 0.9.27: the correction of a week is sent with the record's version, and its stale refusal
-// offers Reload, which reads the records again and keeps the form (P-386).
-test("a correction refused as stale stays, with why the week is corrected, and Reload drops the figures typed", async ({
+// offers Reload, which reads the records again and keeps the form. Reload drops the figures
+// typed, and why the week is corrected too (P-386, the owner's answer of 2026-12-17).
+test("a correction refused as stale stays, with what was typed, and Reload drops the figures typed and why the week is corrected", async ({
   page,
   account,
   request,
@@ -615,7 +621,7 @@ test("a correction refused as stale stays, with why the week is corrected, and R
     "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.",
   );
 
-  // Reload keeps the form: the figures are the record's now, and why is kept.
+  // Reload keeps the form: the figures are the record's now, and why is blank again.
   const reread = answer(page, "GET", "/capacity-records");
   await correction.getByRole("button", { name: "Reload", exact: true }).click();
   expect((await reread).status()).toBe(200);
@@ -623,8 +629,9 @@ test("a correction refused as stale stays, with why the week is corrected, and R
   const now = await ofWeek();
   await expect(correction.getByLabel("Demand", { exact: true })).toHaveValue(now.active.demand);
   await expect(supply).toHaveValue(now.active.supply);
-  await expect(why).toHaveValue(`Three contractors started ${suffix}`);
+  await expect(why).toHaveValue("");
   await supply.fill(mine);
+  await why.fill(`Three contractors started ${suffix}`);
   const saved = answer(page, "PATCH", `/capacity-records/${recorded.hid}`);
   await correction.getByRole("button", { name: "Correct the figures" }).click();
   expect((await saved).status()).toBe(200);

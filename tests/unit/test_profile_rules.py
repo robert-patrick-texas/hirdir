@@ -15,7 +15,14 @@ from hirdir.db.models import AuditEvent, User
 from hirdir.domain import accounts, audit, contacts, operators, profile, settings
 from hirdir.domain.accounts import Principal
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Invalid, NotAllowed, NotFound, SignInDelayed
+from hirdir.domain.errors import (
+    Conflict,
+    Invalid,
+    NotAllowed,
+    NotFound,
+    SignInDelayed,
+    StaleVersion,
+)
 
 CODE = "kim-lee-code-01"
 NEW_CODE = "kim-lee-code-02"
@@ -82,7 +89,7 @@ def test_a_service_account_has_no_profile_whatever_its_token_or_its_role(db: Ses
     for user, kind in ((kim, "service"), (robot, "service"), (robot, "session")):
         principal, context = _as(user, kind)
         with pytest.raises(NotAllowed, match="a service account has no profile"):
-            profile.update_contact(db, principal, context, 1, {"name": "Kim A. Lee"})
+            profile.update_contact(db, principal, context, "any", 1, {"name": "Kim A. Lee"})
         with pytest.raises(NotAllowed):
             profile.update_operator(db, principal, context, "any", 1, {"label": "KL"})
         with pytest.raises(NotAllowed):
@@ -97,7 +104,7 @@ def test_a_profile_changes_five_fields_of_a_contact_and_no_other(db: Session, fi
     assert contact is not None
     with pytest.raises(Invalid) as refused:
         profile.update_contact(
-            db, *_as(kim), contact.row_version, {"name": "Kim A. Lee", field: "draft"}
+            db, *_as(kim), contact.hid, contact.row_version, {"name": "Kim A. Lee", field: "draft"}
         )
     assert refused.value.fields == {field: "not changed on a profile"}
     db.rollback()
@@ -122,19 +129,39 @@ def test_a_person_changes_their_own_contact_and_none_where_they_have_none(db: Se
     contact = profile.contact_of(db, kim)
     assert contact is not None
     changed = profile.update_contact(
-        db, *_as(kim), contact.row_version, {"organization": "Example Networks"}
+        db, *_as(kim), contact.hid, contact.row_version, {"organization": "Example Networks"}
     )
     assert (changed.hid, changed.organization) == (contact.hid, "Example Networks")
 
+    # 0.9.27: an account with no contact has none to name: a change is stale (P-386).
     assert profile.contact_of(db, bare) is None
-    with pytest.raises(Conflict, match="no contact: an Admin gives an account its contact"):
-        profile.update_contact(db, *_as(bare), 1, {"name": "Sam Okafor"})
+    with pytest.raises(StaleVersion, match="no longer the contact of this account"):
+        profile.update_contact(db, *_as(bare), contact.hid, 1, {"name": "Sam Okafor"})
 
     contacts.retire_contact(db, audit.SYSTEM, contact.hid, changed.row_version)
     with pytest.raises(Conflict, match="is retired"):
-        profile.update_contact(db, *_as(kim), contact.row_version, {"name": "Kim A. Lee"})
+        profile.update_contact(
+            db, *_as(kim), contact.hid, contact.row_version, {"name": "Kim A. Lee"}
+        )
     # Nobody is behind the labels of a retired contact: the person has none to change.
     assert profile.operators_of(db, kim) == []
+
+
+def test_a_change_of_the_contact_read_is_made_to_no_other(db: Session) -> None:
+    """0.9.27: a change names the contact that was read. Where the account has another now,
+    as one an Admin gave it, the change is refused as stale before any other rule, even at
+    the version the other contact has, and nothing is changed (P-386)."""
+    kim, sam = _person(db), _person(db, "sokafor", "Sam Okafor")
+    read = profile.contact_of(db, kim)
+    other = profile.contact_of(db, sam)
+    assert read is not None
+    assert other is not None
+    assert read.row_version == other.row_version
+    for named in (other.hid, "CON-NONE"):
+        with pytest.raises(StaleVersion, match="no longer the contact of this account"):
+            profile.update_contact(db, *_as(kim), named, read.row_version, {"name": " "})
+    db.rollback()
+    assert (read.name, other.name) == ("Kim Lee", "Sam Okafor")
 
 
 def test_a_person_changes_the_operators_they_are_behind_and_no_other(db: Session) -> None:

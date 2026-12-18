@@ -114,6 +114,10 @@ interface EditFormProps<R, B> {
  * said here. A save whose answer was lost may have been stored: a stale refusal after it
  * says so, until a newer record is read (P-366). 0.9.25: in any form of the same record,
  * as `useAction` notes it for the record (P-377 (5)).
+ *
+ * 0.9.27: Reload drops what was typed in every form, also one that closes once it has saved,
+ * and the form stays: a save pressed before the record read again has come is not sent
+ * (P-386 (4)).
  */
 export function EditForm<R extends { row_version: number }, B extends { row_version: number }>(
   props: EditFormProps<R, B>,
@@ -247,10 +251,10 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       <Problem
         error={action.error}
         shown={sent}
-        // 0.9.23: what was typed goes, as the page says. A form beneath a row is left to its
-        // page, which makes it anew for the record read again, or keeps it as it is.
+        // 0.9.23: what was typed goes, as the page says. 0.9.27: in a form that closes once
+        // saved too: no page makes a form anew to drop it (P-386 (4)).
         onReload={() => {
-          if (!closes) undo();
+          undo();
           onReload();
         }}
         {...(labels ? { labels } : {})}

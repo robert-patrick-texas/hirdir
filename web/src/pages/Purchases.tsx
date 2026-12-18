@@ -16,7 +16,6 @@ import { effectiveLabel, effectiveText } from "../lib/effective";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
 import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
-import { takeKeyboard } from "../lib/keyboard";
 import { EVERY } from "../lib/lists";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -660,8 +659,6 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
   const [adding, setAdding] = useState(false);
-  // 0.9.27: counts the presses of Reload under Change, which makes that form anew (P-386).
-  const [anew, setAnew] = useState(0);
   const sort = useServerSort<PurchaseLine>({ fields: LINES_SORT, onChange: () => setOffset(0) });
   const lines = sort.held(
     useLoad(`lines ${request.hid} ${offset} ${sort.param ?? ""}`, (signal) =>
@@ -863,13 +860,10 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
       )}
       {mayEdit && line && open?.what === "change" && (
         <ChangeLine
-          key={`change ${line.hid} ${anew}`}
+          key={`change ${line.hid}`}
           line={line}
           onSaved={(text) => changed(text)}
-          onReload={() => {
-            setAnew((count) => count + 1);
-            lines.reload();
-          }}
+          onReload={lines.reload}
           onClose={() => setOpen(null)}
         />
       )}
@@ -1061,8 +1055,7 @@ interface LineFormProps {
 
 /**
  * Change a line. 0.9.27: it stays, with what was typed, while the lines are read again, and
- * takes the line read again. Reload makes it anew, with what the line has now, and it takes
- * the keyboard that Reload had (P-386).
+ * takes the line read again. Reload drops what was typed (P-386).
  */
 function ChangeLine({
   line,
@@ -1084,9 +1077,7 @@ function ChangeLine({
   );
   return (
     <section className="panel" aria-labelledby="change-line" data-testid="change-line">
-      <h3 id="change-line" tabIndex={-1} ref={takeKeyboard}>
-        Change {line.name}
-      </h3>
+      <h3 id="change-line">Change {line.name}</h3>
       <Problem error={sites.error} />
       <EditForm<PurchaseLine, Schemas["PurchaseLinePatch"]>
         closes

@@ -332,8 +332,8 @@ function units(figure: string): string {
  *
  * 0.9.27: it stays while the records are read again, and is sent with the record's version.
  * Each figure follows the record read again until it is typed in, and says so where
- * somebody else changed it meanwhile. Reload drops the figures typed, and keeps why the
- * week is corrected: that is what the person chose to say (P-386).
+ * somebody else changed it meanwhile. Reload drops the figures typed, and why the week is
+ * corrected too: that goes with the figures (P-386, the owner's answer of 2026-12-17).
  */
 function Correct(props: {
   record: CapacityRecord;
@@ -402,6 +402,8 @@ function Correct(props: {
           shown={names}
           onReload={() => {
             for (const [, , undo] of held) undo();
+            setNote("");
+            setFound({});
             onReload();
           }}
         />

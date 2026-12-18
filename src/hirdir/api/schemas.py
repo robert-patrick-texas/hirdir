@@ -676,9 +676,16 @@ class MeOut(Model):
 
 
 class OwnContactPatch(Model):
-    """What a person changes of the contact they are, and the version it was read at.
-    Nothing else of a contact is taken: not its notes, its tags or its state."""
+    """What a person changes of the contact they are, the contact that was read and the
+    version it was read at. Nothing else of a contact is taken: not its notes, its tags or
+    its state."""
 
+    contact_hid: str = Field(
+        max_length=36,
+        description="The contact that was read. Where it is not the account's contact now, "
+        "or the account has none, the change is a `409` `Stale version`, and nothing is "
+        "written (P-386).",
+    )
     row_version: int
     name: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=200)
     email: str | None = Field(default=None, max_length=254, description="Null or blank is none.")

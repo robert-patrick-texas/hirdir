@@ -11,6 +11,9 @@
 // New access code fills both new boxes with a code the server made, shown in clear, and
 // once the code is changed it is shown once more, with Copy, as an Admin's forms show
 // one (P-300).
+//
+// 0.9.27: Details names the contact it read, which the server refuses as stale where it is
+// no longer the person's own, so that a change is never made to another contact (P-386).
 
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -77,7 +80,9 @@ export function Profile() {
       <p className="hint profile-fixed">An Admin changes your username, role and groups.</p>
       {own ? (
         <>
-          <Details key={own.hid} contact={own} reload={read.reload} />
+          {/* 0.9.27: not keyed by the contact: given another contact, the form takes it, with
+              the keyboard where Reload left it (P-386 (5)). */}
+          <Details contact={own} reload={read.reload} />
           <Operators operators={user.operators} reload={read.reload} />
         </>
       ) : (
@@ -115,7 +120,9 @@ function Details({ contact, reload }: { contact: Contact; reload: () => void }) 
         specs={DETAIL_SPECS}
         record={contact}
         save={async (body) => {
-          const me = await api.request("patch", "/api/v1/auth/me/contact", { body });
+          const me = await api.request("patch", "/api/v1/auth/me/contact", {
+            body: { ...body, contact_hid: contact.hid },
+          });
           sent.current =
             "name" in body && me.contact
               ? { name: me.contact.name, others: me.contact.same_name }

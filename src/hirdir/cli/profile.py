@@ -167,7 +167,9 @@ def set_(
     stored = False
     if contact:
         version = me["contact"]["row_version"]
-        me = client.call(target, "PATCH", "/auth/me/contact", {"row_version": version, **contact})
+        # 0.9.27: the contact read, so that a change is never made to another (P-386).
+        body = {"contact_hid": me["contact"]["hid"], "row_version": version, **contact}
+        me = client.call(target, "PATCH", "/auth/me/contact", body)
         stored = me["contact"]["row_version"] != version
         if "name" in contact:
             _same_name(target, me["contact"])

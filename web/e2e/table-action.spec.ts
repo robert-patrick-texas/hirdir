@@ -1,0 +1,324 @@
+// The browser scenarios of 0.9.27 for a button that one action of its table serves, for
+// every row (P-386 (2)): Make primary of an address on an item's page, Up of a value of a
+// list of choices, and the boxes of the external systems an item is registered with. The
+// steps are in tableActionSteps.ts, which settings.spec.ts shares for Return to its default.
+//
+//   The action takes the version and the HID of the row pressed, at the press. Refused over
+//   another's change, a row's button says so in its row, next to the button, with Reload;
+//   the boxes say so above the boxes. The refusal goes once the page reads that row newer
+//   by another form's save. A press after Reload, before the row read again has come, is not
+//   sent. A stale refusal after a press whose answer was lost says so. Down, refused because
+//   somebody else changed the value below, moves the value once Reload has read the list.
+//
+// The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
+// in the name of every record it makes, through the API as that Admin. It makes no account.
+// Rule 5: each scenario of a list of choices adds two values to the list
+// `replacement_reason`, which no other file changes, never offered, as they are not active,
+// moves one of them and removes both at the end.
+
+import { type APIRequestContext, expect } from "@playwright/test";
+import { answer } from "./answers";
+import { open } from "./keyboardSteps";
+import { type Headers, make, session } from "./referenceSteps";
+import { read } from "./retiredSteps";
+import { region } from "./structure";
+import { expectClean, mark, test } from "./support";
+import { sharedActionSteps } from "./tableActionSteps";
+
+let id: string;
+test.beforeEach(() => {
+  id = mark("table-action");
+});
+
+/** Somebody else changes a record, at the version that `readFrom` gives of it now. */
+async function changeIt(
+  request: APIRequestContext,
+  headers: Headers,
+  path: string,
+  readFrom: string,
+  data: Record<string, unknown>,
+): Promise<void> {
+  const got = await read<unknown>(request, headers, readFrom);
+  const hid = path.split("/").at(-1);
+  const rows = (Array.isArray(got) ? got : [got]) as Array<{ hid: string; row_version: number }>;
+  const row = rows.find((one) => one.hid === hid);
+  expect(row, `${hid} in ${readFrom}`).toBeDefined();
+  const changed = await request.patch(`./api/v1${path}`, {
+    headers,
+    data: { row_version: row?.row_version, ...data },
+  });
+  expect(changed.status(), `patch ${path}: ${await changed.text()}`).toBe(200);
+}
+
+test("Make primary on an address's row says its stale refusal in the row, which goes once the row is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", {
+    hostname: `${id}-switch`,
+    lifecycle_state: "Delivered",
+  });
+  const networks = [
+    await make(request, headers, "/networks", { label: `Net A ${id}`, kind: "vrf" }),
+    await make(request, headers, "/networks", { label: `Net B ${id}`, kind: "vrf" }),
+  ];
+  const [first, second] = ["2001:db8:6::1", "2001:db8:6::2"];
+  const primary = await make(request, headers, "/addresses", {
+    item_hid: item.hid,
+    address: first,
+    role: "management",
+    is_primary: true,
+  });
+  const address = await make(request, headers, "/addresses", {
+    item_hid: item.hid,
+    address: second,
+    role: "management",
+  });
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./items/${item.hid}`);
+  const part = region(page, "Addresses");
+  const row = part.locator(`tr[data-address="${second}"]`);
+  const button = row.getByRole("button", { name: /^Make .* primary/ });
+  await expect(button).toBeVisible();
+  await settled();
+  const path = `/addresses/${address.hid}`;
+  let turn = 0;
+  await sharedActionSteps(page, {
+    button,
+    key: "Enter",
+    said: row.locator("td.row-actions"),
+    method: "PATCH",
+    path,
+    // Somebody else puts it in another network, which leaves it a management address.
+    change: () => {
+      turn += 1;
+      return changeIt(request, headers, path, path, { network_hid: networks[turn % 2]?.hid });
+    },
+    // The other address is changed in its form: the addresses are read again.
+    nudge: async () => {
+      await part
+        .locator(`tr[data-address="${first}"]`)
+        .getByRole("button", { name: /^Change the address / })
+        .click();
+      const form = page.locator('section[aria-labelledby="edit-address"]');
+      await form.getByLabel("Network").selectOption({ label: `Net A ${id}` });
+      const saved = answer(page, "PATCH", `/addresses/${primary.hid}`);
+      const reread = answer(page, "GET", "/addresses");
+      await form.getByRole("button", { name: "Save address" }).click();
+      expect((await saved).status()).toBe(200);
+      expect((await reread).status()).toBe(200);
+    },
+    reread: "/addresses",
+  });
+  // The press whose answer was lost was stored: the address is the primary.
+  await expect(button).toHaveCount(0);
+  await expect(row.locator("td[data-primary]")).toHaveCount(1);
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+});
+
+test("Up on a value of a list of choices says its stale refusal in the row, which goes once the row is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const list = "replacement_reason";
+  const listed = `/choices?list=${list}`;
+  const after = (await read<Array<{ sort: number }>>(request, headers, listed)).reduce(
+    (highest, choice) => Math.max(highest, choice.sort),
+    0,
+  );
+  const values = [`first_${id.replace(/-/g, "_")}`, `second_${id.replace(/-/g, "_")}`];
+  const made: string[] = [];
+  for (const [place, value] of values.entries()) {
+    const choice = await make(request, headers, "/choices", {
+      list,
+      value,
+      label: `Label ${place + 1} ${id}`,
+      sort: after + 10 * (place + 1),
+      active: false,
+    });
+    made.push(choice.hid);
+  }
+  try {
+    const { seen, settled } = await open(page, account);
+    await page.goto(`./admin/choices?list=${list}`);
+    const rowOf = (value: string) =>
+      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
+    const row = rowOf(values[1] ?? "");
+    const up = row.getByRole("button", { name: `Move ${values[1]} up` });
+    await expect(up).toBeEnabled();
+    await settled();
+    const path = `/choices/${made[1]}`;
+    let turn = 0;
+    await sharedActionSteps(page, {
+      button: up,
+      key: "Enter",
+      said: row.locator("td.row-actions"),
+      method: "PATCH",
+      path,
+      change: () => {
+        turn += 1;
+        return changeIt(request, headers, path, listed, { label: `Theirs ${turn} ${id}` });
+      },
+      // The label of the other value is saved in its row: the list is read again.
+      nudge: async () => {
+        const other = rowOf(values[0] ?? "");
+        await other.getByLabel(`Label of ${values[0]}`).fill(`Mine ${id}`);
+        const saved = answer(page, "PATCH", `/choices/${made[0]}`);
+        const reread = answer(page, "GET", "/choices");
+        await other.getByRole("button", { name: "Save", exact: true }).click();
+        expect((await saved).status()).toBe(200);
+        expect((await reread).status()).toBe(200);
+      },
+      reread: "/choices",
+    });
+    seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+    await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+  } finally {
+    for (const hid of made) {
+      const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
+      expect(gone.status(), await gone.text()).toBe(204);
+    }
+  }
+});
+
+// A move gives the list a new order, and sends a change of each value whose place number then
+// differs. The value below is sent first when one moves down.
+test("Down, refused because somebody else changed the value below, moves the value after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const list = "replacement_reason";
+  const listed = `/choices?list=${list}`;
+  const after = (await read<Array<{ sort: number }>>(request, headers, listed)).reduce(
+    (highest, choice) => Math.max(highest, choice.sort),
+    0,
+  );
+  // Two values of one place number stay in the order of their values: the upper one first.
+  const values = [`move_a_${id.replace(/-/g, "_")}`, `move_b_${id.replace(/-/g, "_")}`];
+  const made: string[] = [];
+  for (const [place, value] of values.entries()) {
+    const choice = await make(request, headers, "/choices", {
+      list,
+      value,
+      label: `Label ${place + 1} ${id}`,
+      sort: after + 10 * (place + 1),
+      active: false,
+    });
+    made.push(choice.hid);
+  }
+  try {
+    const { seen, settled } = await open(page, account);
+    await page.goto(`./admin/choices?list=${list}`);
+    const rowOf = (value: string) =>
+      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
+    const [upper, lower] = [values[0] ?? "", values[1] ?? ""];
+    const row = rowOf(upper);
+    const down = row.getByRole("button", { name: `Move ${upper} down` });
+    await expect(down).toBeEnabled();
+    await settled();
+    const below = `/choices/${made[1]}`;
+    await changeIt(request, headers, below, listed, { label: `Theirs ${id}` });
+    const refused = answer(page, "PATCH", below);
+    await down.click();
+    expect((await refused).status()).toBe(409);
+    await expect(row.locator(".alert > p").first()).toContainText("This record has changed.");
+    const reread = answer(page, "GET", "/choices");
+    await row.getByRole("button", { name: "Reload", exact: true }).click();
+    expect((await reread).status()).toBe(200);
+    await expect(rowOf(lower).getByLabel(`Label of ${lower}`)).toHaveValue(`Theirs ${id}`);
+
+    // The list as it is now: the move is sent, and the value goes below the other.
+    const moved = answer(page, "PATCH", below);
+    await down.click();
+    expect((await moved).status()).toBe(200);
+    await expect(page.getByText(`${upper} was moved.`)).toBeVisible();
+    await expect(row.locator(".alert")).toHaveCount(0);
+    const order = await read<Array<{ value: string }>>(request, headers, listed);
+    const places = order.map((choice) => choice.value);
+    expect(places.indexOf(upper)).toBeGreaterThan(places.indexOf(lower));
+    await expectClean(page, seen, ["409 PATCH"]);
+  } finally {
+    for (const hid of made) {
+      const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
+      expect(gone.status(), await gone.text()).toBe(204);
+    }
+  }
+});
+
+test("a box of the external systems says its stale refusal above the boxes, which goes once the registration is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const maker = await make(request, headers, "/vendors", { name: `Example Networks ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: maker.hid,
+    pid: `EN-48P-${id}`,
+    type: "switch",
+  });
+  const poller = `Poller ${id}`;
+  const system = await make(request, headers, "/external-systems", {
+    name: poller,
+    integration: "registered",
+    vendor_hid: maker.hid,
+    shows_on: ["items"],
+  });
+  const item = await make(request, headers, "/items", {
+    catalog_entry_hid: model.hid,
+    hostname: `${id}-switch`,
+  });
+  const registration = await make(request, headers, "/registrations", {
+    system_hid: system.hid,
+    item_hid: item.hid,
+    status: "pending",
+  });
+  const { seen, settled } = await open(page, account);
+  const itemPath = `/items/${item.hid}`;
+  await page.goto(`.${itemPath}`);
+  const part = region(page, "External systems");
+  const box = part
+    .getByRole("group", { name: "Registered with" })
+    .getByRole("checkbox", { name: poller, exact: true });
+  await expect(box).toBeVisible();
+  await settled();
+  const path = `/registrations/${registration.hid}`;
+  let turn = 0;
+  await sharedActionSteps(page, {
+    // The box is ticked as the registration is pending: a press clears it.
+    button: box,
+    key: "Space",
+    said: part.locator(".system-boxes"),
+    method: "PATCH",
+    path,
+    change: () => {
+      turn += 1;
+      return changeIt(request, headers, path, path, { external_id: `R-${turn}` });
+    },
+    // The item's Details are saved: the page reads the registrations again.
+    nudge: async () => {
+      const details = region(page, "Details").locator("form");
+      const saved = answer(page, "PATCH", itemPath);
+      const reread = answer(page, "GET", "/registrations");
+      await details.getByLabel("Comments", { exact: true }).fill(`Changed here ${id}`);
+      await details.getByRole("button", { name: "Save", exact: true }).click();
+      expect((await saved).status()).toBe(200);
+      expect((await reread).status()).toBe(200);
+    },
+    reread: "/registrations",
+  });
+  // The press whose answer was lost was stored: the item is no longer registered with it.
+  await expect(box).not.toBeChecked();
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+});

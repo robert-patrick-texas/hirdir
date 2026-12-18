@@ -21,6 +21,9 @@
 //   P-300  Generate fills both new boxes with a code the server made, in clear; it is
 //          changed to with the code in hand and shown once; the same code again is
 //          refused by the server at New access code.
+//   P-386  Details names the contact it read: where the file's Admin, in a session of
+//          its own, gives the account another contact or takes it away meanwhile, the
+//          save is refused as stale, nothing is written, and Reload shows what is so.
 //
 // They keep to the rules of support.ts: every account the scenarios sign in as is made
 // for this file, with its mark in its name, as are the contacts, the labels and the
@@ -34,6 +37,7 @@
 // with no role answers its sign-in with one.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { answer } from "./answers";
 import { type Headers, make, session, signsIn } from "./referenceSteps";
 import { noSidewaysScroll, region } from "./structure";
 import {
@@ -791,5 +795,96 @@ test("P-300: Generate on the profile fills both new boxes with a code made by th
   await expect(who(page)).toHaveText(person.username);
 
   await expectClean(page, seen, ["422 POST"]);
+  await disable(request, headers, [person]);
+});
+
+/** What a form says of a save refused because somebody else changed the record. */
+const STALE =
+  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+
+// 0.9.27: Details names the contact it read, so that a change meant for one contact never
+// lands on another that an Admin gave the account meanwhile (P-386).
+test("P-386: Details is refused as stale where an Admin gave the account another contact or took it away meanwhile, nothing is written, and Reload shows what is so", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const kim = { name: `Kim Lee ${suffix}`, email: `kim.lee.${suffix}@example.org` };
+  const person = await createAccount(request, `e2e-${suffix}-kl`, "viewer", kim);
+  const own = await contactOf(request, headers, person);
+  // Another contact, at the version the person's has, which no account stands on.
+  const sam = { name: `Sam Roe ${suffix}`, email: `sam.roe.${suffix}@example.org` };
+  const other = await make(request, headers, "/contacts", { ...sam, record_status: "active" });
+  const versions = await Promise.all(
+    [own, other.hid].map(
+      async (hid) =>
+        (await read<{ row_version: number }>(request, headers, `/contacts/${hid}`)).row_version,
+    ),
+  );
+  expect(versions[1]).toBe(versions[0]);
+  /** The file's Admin, in a session of its own, gives the account a contact, or none. */
+  const give = async (hid: string | null) => {
+    const path = `/users/${encodeURIComponent(person.hid)}`;
+    const user = await read<{ row_version: number }>(request, headers, path);
+    const changed = await request.patch(`./api/v1${path}`, {
+      headers,
+      data: { row_version: user.row_version, contact_hid: hid },
+    });
+    expect(changed.status(), await changed.text()).toBe(200);
+  };
+  const phoneOf = async (hid: string) =>
+    (await read<{ phone: string | null }>(request, headers, `/contacts/${hid}`)).phone;
+
+  const seen = await watch(page.context());
+  await signIn(page, person);
+  await openProfile(page);
+  const details = region(page, "Details");
+  const name = details.getByLabel("Name (required)", { exact: true });
+  const phone = details.getByLabel("Phone", { exact: true });
+  const save = details.getByRole("button", { name: "Save details", exact: true });
+  const said = details.locator(".alert > p").first();
+  await expect(name).toHaveValue(kim.name);
+
+  // Given Sam Roe's contact meanwhile: refused, and neither contact is changed.
+  await give(other.hid);
+  await phone.fill("+1 555 0123");
+  const refused = answer(page, "PATCH", "/auth/me/contact");
+  await save.click();
+  expect((await refused).status()).toBe(409);
+  await expect(said).toHaveText(STALE);
+  expect(await phoneOf(other.hid)).toBeNull();
+  expect(await phoneOf(own)).toBeNull();
+
+  // Reload, pressed by the keyboard, shows the contact the account has now in the form, which
+  // keeps the keyboard, and the next save changes that contact.
+  const reread = answer(page, "GET", "/auth/me");
+  await details.getByRole("button", { name: "Reload", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  expect((await reread).status()).toBe(200);
+  await expect(name).toHaveValue(sam.name);
+  await expect(name).toBeFocused();
+  await expect(phone).toHaveValue("");
+  await phone.fill("+1 555 0123");
+  const saved = answer(page, "PATCH", "/auth/me/contact");
+  await save.click();
+  expect((await saved).status()).toBe(200);
+  await expect(details.getByText("Your details were saved.")).toBeVisible();
+  expect(await phoneOf(other.hid)).toBe("+1 555 0123");
+
+  // Its contact taken away meanwhile: refused as stale, and Reload says it has none.
+  await give(null);
+  await phone.fill("+1 555 0124");
+  const gone = answer(page, "PATCH", "/auth/me/contact");
+  await save.click();
+  expect((await gone).status()).toBe(409);
+  await expect(said).toHaveText(STALE);
+  const none = answer(page, "GET", "/auth/me");
+  await details.getByRole("button", { name: "Reload", exact: true }).click();
+  expect((await none).status()).toBe(200);
+  await expect(page.getByTestId("profile-no-contact")).toContainText("You have no contact.");
+  expect(await phoneOf(other.hid)).toBe("+1 555 0123");
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
   await disable(request, headers, [person]);
 });

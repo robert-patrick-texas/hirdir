@@ -185,7 +185,11 @@ def test_each_role_changes_its_own_contact_and_is_named_in_the_audit_trail(
     response = client.patch(
         f"{API}/auth/me/contact",
         headers=own,
-        json={"row_version": before["contact"]["row_version"], **KIM},
+        json={
+            "contact_hid": contact["hid"],
+            "row_version": before["contact"]["row_version"],
+            **KIM,
+        },
     )
     assert response.status_code == 200, response.text
     me = response.json()
@@ -219,12 +223,13 @@ def test_each_role_changes_its_own_contact_and_is_named_in_the_audit_trail(
 def test_a_field_left_out_stays_and_a_null_or_a_blank_clears(
     client: TestClient, admin: dict
 ) -> None:
-    kim, _ = _person(client, admin)
+    kim, made = _person(client, admin)
+    hid = made["user"]["contact_hid"]
     version = _me(client, kim)["contact"]["row_version"]
     response = client.patch(
         f"{API}/auth/me/contact",
         headers=kim,
-        json={"row_version": version, "phone2": None, "organization": "  "},
+        json={"contact_hid": hid, "row_version": version, "phone2": None, "organization": "  "},
     )
     assert response.status_code == 200, response.text
     contact = response.json()["contact"]
@@ -240,7 +245,12 @@ def test_a_field_left_out_stays_and_a_null_or_a_blank_clears(
     blank = client.patch(
         f"{API}/auth/me/contact",
         headers=kim,
-        json={"row_version": contact["row_version"], "name": " ", "phone": "+1 555 0199"},
+        json={
+            "contact_hid": hid,
+            "row_version": contact["row_version"],
+            "name": " ",
+            "phone": "+1 555 0199",
+        },
     )
     assert blank.status_code == 422
     assert "name" in errors(blank.json())
@@ -253,7 +263,6 @@ def test_a_field_left_out_stays_and_a_null_or_a_blank_clears(
         {"notes": "mine"},
         {"tags": ["mine"]},
         {"record_status": "draft"},
-        {"contact_hid": "x"},
         {"hid": "x"},
     ],
 )
@@ -262,10 +271,16 @@ def test_nothing_else_of_a_contact_is_changed_on_a_profile(
 ) -> None:
     kim, _ = _person(client, admin)
     before = _me(client, kim)
+    read = before["contact"]
     response = client.patch(
         f"{API}/auth/me/contact",
         headers=kim,
-        json={"row_version": before["contact"]["row_version"], "name": "Kim A. Lee", **more},
+        json={
+            "contact_hid": read["hid"],
+            "row_version": read["row_version"],
+            "name": "Kim A. Lee",
+            **more,
+        },
     )
     assert response.status_code == 422, response.text
     assert list(errors(response.json())) == list(more)
@@ -275,11 +290,16 @@ def test_nothing_else_of_a_contact_is_changed_on_a_profile(
 def test_an_account_with_no_contact_or_a_retired_one_is_told_so(
     client: TestClient, admin: dict, viewer: dict, db: Session
 ) -> None:
+    """0.9.27: an account with no contact has no contact to name: whatever it names was read
+    before it lost it, and the change is refused as stale (P-386)."""
     none = client.patch(
-        f"{API}/auth/me/contact", headers=viewer, json={"row_version": 1, "name": "Vic Example"}
+        f"{API}/auth/me/contact",
+        headers=viewer,
+        json={"contact_hid": "CON-NONE", "row_version": 1, "name": "Vic Example"},
     )
     assert none.status_code == 409
-    assert "no contact" in none.json()["detail"]
+    assert none.json()["title"] == "Stale version"
+    assert "no longer the contact of this account" in none.json()["detail"]
 
     kim, made = _person(client, admin)
     desk = Maker(client, admin)
@@ -291,7 +311,11 @@ def test_an_account_with_no_contact_or_a_retired_one_is_told_so(
     refused = client.patch(
         f"{API}/auth/me/contact",
         headers=kim,
-        json={"row_version": retired["row_version"], "name": "Kim A. Lee"},
+        json={
+            "contact_hid": retired["hid"],
+            "row_version": retired["row_version"],
+            "name": "Kim A. Lee",
+        },
     )
     assert refused.status_code == 409
     assert "retired" in refused.json()["detail"]
@@ -301,14 +325,15 @@ def test_an_account_with_no_contact_or_a_retired_one_is_told_so(
 def test_the_rules_of_a_contact_hold_an_email_of_another_and_a_stale_version(
     client: TestClient, admin: dict
 ) -> None:
-    kim, _ = _person(client, admin)
+    kim, made = _person(client, admin)
+    hid = made["user"]["contact_hid"]
     other = Maker(client, admin).contact("Sam Okafor", email="sam.okafor@example.com")
     version = _me(client, kim)["contact"]["row_version"]
 
     taken = client.patch(
         f"{API}/auth/me/contact",
         headers=kim,
-        json={"row_version": version, "email": "SAM.OKAFOR@example.com"},
+        json={"contact_hid": hid, "row_version": version, "email": "SAM.OKAFOR@example.com"},
     )
     assert taken.status_code == 409
     assert taken.json()["existing"] == {
@@ -319,17 +344,104 @@ def test_the_rules_of_a_contact_hold_an_email_of_another_and_a_stale_version(
     assert "email" in errors(taken.json())
 
     wrong = client.patch(
-        f"{API}/auth/me/contact", headers=kim, json={"row_version": version, "email": "kim"}
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": hid, "row_version": version, "email": "kim"},
     )
     assert wrong.status_code == 422
     assert "email" in errors(wrong.json())
 
     stale = client.patch(
-        f"{API}/auth/me/contact", headers=kim, json={"row_version": version + 5, "name": "K. Lee"}
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": hid, "row_version": version + 5, "name": "K. Lee"},
     )
     assert stale.status_code == 409
     assert stale.json()["title"] == "Stale version"
     assert _me(client, kim)["contact"]["name"] == "Kim Lee"
+
+
+def _give_contact(client: TestClient, admin: dict, user_hid: str, contact_hid: str | None):
+    """An Admin gives the account another contact, or with None takes its contact away."""
+    desk = Maker(client, admin)
+    user = desk.get(f"/users/{user_hid}")
+    desk.patch(
+        f"/users/{user_hid}", {"row_version": user["row_version"], "contact_hid": contact_hid}
+    )
+
+
+def test_a_change_names_the_contact_read_and_lands_on_no_other_that_an_admin_gave_meanwhile(
+    client: TestClient, admin: dict
+) -> None:
+    """0.9.27: the contact an Admin gives the account while its profile is open is often at
+    the same version as the one the page read; the change is refused as stale, where it
+    landed on the other contact (P-386)."""
+    kim, made = _person(client, admin)
+    desk = Maker(client, admin)
+    read = _me(client, kim)["contact"]
+    other = desk.contact("Sam Roe")
+    assert other["row_version"] == read["row_version"]
+    _give_contact(client, admin, made["user"]["hid"], other["hid"])
+
+    stale = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": read["hid"], "row_version": read["row_version"], "name": "K. Lee"},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["title"] == "Stale version"
+    # A change that names no contact is refused at the field: it could land on any.
+    unnamed = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"row_version": read["row_version"], "name": "K. Lee"},
+    )
+    assert unnamed.status_code == 422, unnamed.text
+    assert list(errors(unnamed.json())) == ["contact_hid"]
+    assert desk.get(f"/contacts/{other['hid']}")["name"] == "Sam Roe"
+    assert desk.get(f"/contacts/{read['hid']}")["name"] == "Kim Lee"
+    # Read again, the profile names the contact the account has now, which it then changes.
+    now = _me(client, kim)["contact"]
+    done = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": now["hid"], "row_version": now["row_version"], "phone": "+1 555 0199"},
+    )
+    assert done.status_code == 200, done.text
+    assert done.json()["contact"]["hid"] == other["hid"]
+    assert desk.get(f"/contacts/{other['hid']}")["phone"] == "+1 555 0199"
+
+
+def test_a_change_of_a_contact_taken_away_meanwhile_is_stale_and_names_no_other(
+    client: TestClient, admin: dict
+) -> None:
+    """The contact an Admin takes away while the profile is open: the change is refused as
+    stale, which the page offers to read again, where it was a 409 that it had no contact.
+    A contact that was never the account's is refused the same way, and nothing is
+    written."""
+    kim, made = _person(client, admin)
+    desk = Maker(client, admin)
+    read = _me(client, kim)["contact"]
+    another = desk.contact("Rex Example")
+    for hid in (another["hid"], "CON-NONE"):
+        refused = client.patch(
+            f"{API}/auth/me/contact",
+            headers=kim,
+            json={"contact_hid": hid, "row_version": read["row_version"], "name": "K. Lee"},
+        )
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["title"] == "Stale version"
+    assert desk.get(f"/contacts/{another['hid']}")["name"] == "Rex Example"
+
+    _give_contact(client, admin, made["user"]["hid"], None)
+    gone = client.patch(
+        f"{API}/auth/me/contact",
+        headers=kim,
+        json={"contact_hid": read["hid"], "row_version": read["row_version"], "name": "K. Lee"},
+    )
+    assert gone.status_code == 409, gone.text
+    assert gone.json()["title"] == "Stale version"
+    assert desk.get(f"/contacts/{read['hid']}")["name"] == "Kim Lee"
 
 
 # --- the operators --------------------------------------------------------------------
@@ -481,12 +593,13 @@ def test_a_name_and_a_label_of_ones_own_are_never_blank(client: TestClient, admi
     kim, _ = _person(client, admin)
     before = _me(client, kim)
     operator = before["operators"][0]
-    for url, version, field in (
-        ("/auth/me/contact", before["contact"]["row_version"], "name"),
-        (f"/auth/me/operators/{operator['hid']}", operator["row_version"], "label"),
+    contact = {"contact_hid": before["contact"]["hid"]}
+    for url, version, field, more in (
+        ("/auth/me/contact", before["contact"]["row_version"], "name", contact),
+        (f"/auth/me/operators/{operator['hid']}", operator["row_version"], "label", {}),
     ):
         refused = client.patch(
-            f"{API}{url}", headers=kim, json={"row_version": version, field: None}
+            f"{API}{url}", headers=kim, json={"row_version": version, field: None, **more}
         )
         assert refused.status_code == 422, refused.text
         assert errors(refused.json()) == {field: "must not be blank"}
@@ -498,7 +611,7 @@ def test_a_name_and_a_label_of_ones_own_are_never_blank(client: TestClient, admi
 
 def _writes(operator_hid: str = "no-such-hid") -> list[tuple[str, str, dict[str, Any]]]:
     return [
-        ("patch", "/auth/me/contact", {"row_version": 1, "name": "Kim Lee"}),
+        ("patch", "/auth/me/contact", {"contact_hid": "x", "row_version": 1, "name": "Kim Lee"}),
         ("patch", f"/auth/me/operators/{operator_hid}", {"row_version": 1, "label": "KL"}),
         ("post", "/auth/me/access-code", {"current_access_code": CODE, "access_code": NEW_CODE}),
     ]
