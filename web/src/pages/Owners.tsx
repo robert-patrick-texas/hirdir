@@ -269,6 +269,7 @@ export function OwnerDetail() {
             owner={record}
             mayEdit={mayEdit && record.record_status !== "retired"}
             onChanged={changed}
+            onReload={owner.reload}
           />
           {mayEdit && record.record_status !== "retired" && !tags.loading && (
             <section aria-labelledby="details">
@@ -365,6 +366,8 @@ interface PeopleProps {
   owner: Owner;
   mayEdit: boolean;
   onChanged: (text: string) => void;
+  /** Read the owner again, as when someone else has changed one of its people. */
+  onReload: () => void;
 }
 
 /**
@@ -372,7 +375,7 @@ interface PeopleProps {
  * has exactly one primary. Making another member the primary makes the one that had it
  * an alternate, in the same change, and the primary is not removed while others remain.
  */
-function People({ owner, mayEdit, onChanged }: PeopleProps) {
+function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
   const action = useAction();
   const members = membersInOrder(owner.members);
   // The people come whole with the owner. At first they are in that order, the primary first.
@@ -406,7 +409,7 @@ function People({ owner, mayEdit, onChanged }: PeopleProps) {
   return (
     <section aria-labelledby="people">
       <h2 id="people">People</h2>
-      <Problem error={action.error} />
+      <Problem error={action.error} onReload={onReload} />
       {members.length === 0 ? (
         <p className="muted">This owner has no people yet. The first one added is its primary.</p>
       ) : (
@@ -483,13 +486,7 @@ function People({ owner, mayEdit, onChanged }: PeopleProps) {
           </table>
         </div>
       )}
-      {mayEdit && (
-        <AddPerson
-          key={`add ${owner.hid} ${owner.members.length}`}
-          owner={owner}
-          onChanged={onChanged}
-        />
-      )}
+      {mayEdit && <AddPerson key={`add ${owner.hid}`} owner={owner} onChanged={onChanged} />}
     </section>
   );
 }
@@ -516,13 +513,16 @@ function AddPerson({ owner, onChanged }: { owner: Owner; onChanged: (text: strin
     const result = await action.run(() =>
       api.request("post", "/api/v1/owners/{hid}/members", { path: { hid: owner.hid }, body }),
     );
-    if (result.ok) {
-      onChanged(
-        `${result.value.contact.name} is now ${
-          result.value.role === "primary" ? "the primary" : "an alternate"
-        } of ${owner.label}.`,
-      );
-    }
+    if (!result.ok) return;
+    // 0.9.27: the form stays while the owner is read again; once it has done its work it
+    // begins again (P-384).
+    setContact("");
+    setRole("");
+    onChanged(
+      `${result.value.contact.name} is now ${
+        result.value.role === "primary" ? "the primary" : "an alternate"
+      } of ${owner.label}.`,
+    );
   }
 
   return (
