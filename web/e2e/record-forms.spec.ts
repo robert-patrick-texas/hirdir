@@ -15,6 +15,9 @@
 //   A form offers Reload under a stale refusal: the members of an agreement to review, and
 //   the people of an owner, where each row is sent with its own version.
 //
+//   A form that stays while the record is read again closes once the record may no longer
+//   be changed: the links of a model that is retired while they are open.
+//
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark
 // is in the name of every record it makes, through the API as that Admin. It makes no
 // account.
@@ -422,4 +425,40 @@ test("on a group's page, a stale refusal of End after its own save whose answer 
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("the links of a model, open while the model is retired on its page, close, as nobody changes the links of a retired model", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: `Example Networks ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: vendor.hid,
+    pid: `PID-${id}`,
+  });
+  const path = `/catalog-entries/${model.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./catalog/${model.hid}`);
+  const links = region(page, "Links");
+  await links.getByRole("button", { name: "Add links" }).click();
+  const address = links.getByRole("group", { name: "Link 1", exact: true }).getByLabel("Address");
+  await settled();
+  await address.fill(`https://wiki.example.net/${id}/plan`);
+
+  const retired = answer(page, "POST", `${path}/retire`);
+  const reread = answer(page, "GET", path);
+  await region(page, "Retire").getByRole("button", { name: "Retire catalog entry" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Retire catalog entry", exact: true })
+    .click();
+  expect((await retired).status()).toBe(200);
+  expect((await reread).status()).toBe(200);
+  await expect(region(page, "Retired")).toBeVisible();
+  await expect(links.getByRole("button", { name: "Save the links" })).toHaveCount(0);
+  await expect(links.getByRole("button", { name: "Add links" })).toHaveCount(0);
+  await expect(links).toContainText("This catalog entry has no links.");
+  await expectClean(page, seen);
 });

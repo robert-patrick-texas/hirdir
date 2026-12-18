@@ -85,6 +85,9 @@ interface LinksProps {
 export function Links(props: LinksProps) {
   const { links, record, what, mayEdit, save, onSaved, onReload, level = 3 } = props;
   const [editing, setEditing] = useState(false);
+  // 0.9.27: the editor stays while the record is read again, and closes once the record may
+  // no longer be changed, as when it is read retired (P-384).
+  if (editing && !mayEdit) setEditing(false);
   const Heading = level === 2 ? "h2" : level === 3 ? "h3" : "h4";
   return (
     <section aria-labelledby="record-links" data-testid="record-links">
