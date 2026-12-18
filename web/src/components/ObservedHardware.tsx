@@ -16,6 +16,7 @@ import {
   memberAdvice,
   memberRows,
   modelUnknown,
+  onRecordText,
   seenText,
   takeLabel,
   takenIn,
@@ -126,7 +127,7 @@ export function ObservedHardware({
       {came && (
         <p data-testid="took-its-place">
           What was seen is the item that took its place,{" "}
-          <Link to={itemPath(came.hid)}>{came.name || came.serial_number}</Link>.
+          <Link to={itemPath(came.hid)}>{came.name}</Link>.
         </p>
       )}
       {differs && modelUnknown(item) && (
@@ -554,8 +555,8 @@ function OnRecord({ row }: { row: MemberRow }) {
   if (!member) return <Dash />;
   return (
     <>
-      <Link to={itemPath(member.hid)}>{member.name || member.serial_number || "The member"}</Link>
-      <span className="muted"> · {seenText(member) || "no model and no serial number"}</span>
+      <Link to={itemPath(member.hid)}>{member.name}</Link>
+      <span className="muted"> · {onRecordText(member)}</span>
     </>
   );
 }
@@ -568,7 +569,7 @@ function SeenAsItem({ row }: { row: MemberRow }) {
   return (
     <span className="muted">
       {" "}
-      · on record as <Link to={itemPath(item.hid)}>{item.name || "an item with no name"}</Link>
+      · on record as <Link to={itemPath(item.hid)}>{item.name}</Link>
       {item.stack && (
         <>
           {" "}

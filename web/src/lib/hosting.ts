@@ -286,7 +286,7 @@ export function hostMadeText(
     serial_number?: string | null;
     asset_tag?: string | null;
     host: HostRef | null;
-    observed_host: { hid: string; name: string | null } | null;
+    observed_host: { hid: string; name: string } | null;
   },
   sent: string,
 ): string {
@@ -296,7 +296,7 @@ export function hostMadeText(
   const said = `${host.name} is now the host of ${whose}`;
   const seen = answer.observed_host;
   if (host.item_hid !== sent && seen?.hid === sent) {
-    return `${said}, ${hostWhat(host)}; it was seen on ${seen.name ?? "the item named"}, a member of it.`;
+    return `${said}, ${hostWhat(host)}; it was seen on ${seen.name}, a member of it.`;
   }
   return `${said}.`;
 }

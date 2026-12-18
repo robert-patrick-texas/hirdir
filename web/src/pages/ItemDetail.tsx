@@ -985,7 +985,7 @@ function Lifecycle(props: LifecycleProps) {
               of{" "}
               <Link to={`/items/${encodeURIComponent(standing.sourceHid)}`}>
                 {standing.sourceHid === item.parent?.hid
-                  ? itemName(item.parent)
+                  ? item.parent.name
                   : "the nearest item above it that has a state"}
               </Link>
               , taken together, and follow it. Moving it to a state gives it a standing of its own.
@@ -1096,7 +1096,7 @@ function InheritAgain({
   onReload,
 }: Pick<LifecycleProps, "item" | "onChanged" | "onReload">) {
   const action = useAction(item.row_version, item.hid);
-  const above = item.parent ? itemName(item.parent) : "the item it is in";
+  const above = item.parent ? item.parent.name : "the item it is in";
 
   async function inherit() {
     const result = await action.run(() =>

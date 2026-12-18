@@ -5193,7 +5193,9 @@ P-350):
   `The same`, and a member with no number stands last. The page says what is done about
   each kind of difference there is: two members that changed numbers are put right by
   clearing the position of one, then setting both. The members are put right on their own
-  rows. What was seen is entered by a file or the API, and cleared here.
+  rows. What was seen is entered by a file or the API, and cleared here. 0.9.27: the member
+  on record is named by what it is known by, then its model and serial number; one known by
+  its serial number alone says it once, as `EXN0000X001 · SW-48` (P-383 (2)).
 - **The reasons.** The words for `hardware_differs` and `members_differ` are `Other
   hardware seen` and `Other members seen` in the column To be looked at, and the first
   page has a link for each.

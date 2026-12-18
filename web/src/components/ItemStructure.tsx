@@ -104,7 +104,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
         body: { row_version: item.row_version, parent_item_hid: null, position: null },
       }),
     );
-    if (result.ok) onChanged(`${name} was taken out of ${parent ? itemName(parent) : "its item"}.`);
+    if (result.ok) onChanged(`${name} was taken out of ${parent ? parent.name : "its item"}.`);
   }
 
   return (
@@ -146,7 +146,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
           </button>
           {parent && (
             <button type="button" onClick={takeOut} disabled={action.busy}>
-              Take out of {itemName(parent)}
+              Take out of {parent.name}
             </button>
           )}
         </p>
@@ -505,7 +505,7 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
   const refused = fieldErrors(action.error, ["reason"]).shown;
   const other = pickLabel(entry.item);
   const name = itemName(item);
-  const otherName = itemName(entry.item);
+  const otherName = entry.item.name;
   const what =
     entry.part === "left"
       ? `the replacement of ${name} by ${otherName} on ${entry.replaced_on}`

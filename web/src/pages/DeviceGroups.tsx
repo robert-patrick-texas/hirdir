@@ -1737,7 +1737,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
       : []),
     ...current.map((member) => ({
       value: member.item_hid,
-      label: `${member.position === null ? "" : `${member.position}: `}${itemName(member.item)}`,
+      label: `${member.position === null ? "" : `${member.position}: `}${member.item.name}`,
     })),
   ];
   const stored = group.observed_master_hid ?? "";
@@ -1770,7 +1770,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
     if (!picked) return;
     send(
       { observed_master_hid: picked.item_hid },
-      `${itemName(picked.item)} is recorded as the master that is seen of ${group.name}.`,
+      `${picked.item.name} is recorded as the master that is seen of ${group.name}.`,
     );
   }
 
@@ -1826,7 +1826,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
               onClick={() =>
                 send(
                   { observed_master_hid: seen.hid, master_observed_at: new Date().toISOString() },
-                  `${itemName(seen)} was seen as the master again, now.`,
+                  `${seen.name} was seen as the master again, now.`,
                 )
               }
             >

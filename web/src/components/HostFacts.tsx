@@ -9,7 +9,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
-import { itemName } from "../lib/format";
 import { useAction } from "../lib/hooks";
 import { hostMadeText, hostPath, hostWhat, parentAsHostBody, runsOnHost } from "../lib/hosting";
 import { keepKeyboardAt } from "../lib/keyboard";
@@ -54,7 +53,7 @@ function InstalledIn({ item, mayChange, onChanged, onReload }: MakeHostProps) {
   const action = useAction(item.row_version, item.hid);
   const parent = item.parent;
   if (!parent) return null;
-  const name = itemName(parent);
+  const name = parent.name;
   async function make(button: HTMLElement) {
     keepKeyboardAt(button.closest<HTMLElement>(HOST_FOOT));
     const result = await action.run(() =>
@@ -211,7 +210,7 @@ export function HostFacts(props: HostFactsProps) {
           <dt>Seen on</dt>
           <dd data-testid="seen-on">
             <Link to={`/items/${encodeURIComponent(item.observed_host.hid)}`}>
-              {itemName(item.observed_host)}
+              {item.observed_host.name}
             </Link>
             <span className="muted">
               {" "}
