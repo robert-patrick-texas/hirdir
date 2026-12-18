@@ -66,6 +66,8 @@ export function LinkList({ links, testId = "links", empty }: LinkListProps) {
 interface LinksProps {
   /** The links the record has. */
   links: readonly Link[];
+  /** The record, as the page has it: a stale refusal goes once the page reads a newer one. */
+  record: { hid: string; row_version: number };
   /** What the record is, for the words of the section: "site", "catalog entry". */
   what: string;
   /** Whether the reader may change them. */
@@ -81,8 +83,11 @@ interface LinksProps {
 
 /** A record's own links, and the editor of them for whoever may change the record. */
 export function Links(props: LinksProps) {
-  const { links, what, mayEdit, save, onSaved, onReload, level = 3 } = props;
+  const { links, record, what, mayEdit, save, onSaved, onReload, level = 3 } = props;
   const [editing, setEditing] = useState(false);
+  // 0.9.27: the editor stays while the record is read again, and closes once the record may
+  // no longer be changed, as when it is read retired (P-384).
+  if (editing && !mayEdit) setEditing(false);
   const Heading = level === 2 ? "h2" : level === 3 ? "h3" : "h4";
   return (
     <section aria-labelledby="record-links" data-testid="record-links">
@@ -102,6 +107,7 @@ export function Links(props: LinksProps) {
       {editing && (
         <LinksEditor
           links={links}
+          record={record}
           save={save}
           onSaved={() => {
             setEditing(false);
@@ -117,19 +123,36 @@ export function Links(props: LinksProps) {
 
 interface LinksEditorProps {
   links: readonly Link[];
+  record: { hid: string; row_version: number };
   save: (links: LinkIn[]) => Promise<unknown>;
   onSaved: () => void;
   onCancel: () => void;
   onReload: () => void;
 }
 
-/** The links as a list to change: add one, remove one, move one, then save them all. */
-function LinksEditor({ links, save, onSaved, onCancel, onReload }: LinksEditorProps) {
-  const [drafts, setDrafts] = useState<LinkDraft[]>(() =>
-    links.length === 0 ? [{ key: draftKey(), url: "", text: "" }] : draftsOf(links),
-  );
-  const action = useAction();
+/** The links as the editor shows them first: one empty link where there are none. */
+function startOf(links: readonly Link[]): LinkDraft[] {
+  return links.length === 0 ? [{ key: draftKey(), url: "", text: "" }] : draftsOf(links);
+}
+
+/**
+ * The links as a list to change: add one, remove one, move one, then save them all.
+ *
+ * 0.9.27: a page keys it by the record alone, so that it stays open while another form's
+ * save reads the record again, with what was typed in it. Links not changed here take what
+ * the record read again has, and Reload drops what was typed, as a form of details does
+ * (P-384).
+ */
+function LinksEditor({ links, record, save, onSaved, onCancel, onReload }: LinksEditorProps) {
+  // The links the editor took from the record, and what it holds of them.
+  const [taken, setTaken] = useState(links);
+  const [drafts, setDrafts] = useState<LinkDraft[]>(() => startOf(links));
+  const action = useAction(record.row_version, record.hid);
   const body = linksBody(drafts);
+  if (taken !== links) {
+    setTaken(links);
+    if (sameLinks(taken, body) && !sameLinks(links, body)) setDrafts(startOf(links));
+  }
   const unchanged = sameLinks(links, body);
   const refused = fieldErrors(action.error, ["links"]).shown.links;
   // The server names the link it refuses by its number among those sent.
@@ -149,7 +172,14 @@ function LinksEditor({ links, save, onSaved, onCancel, onReload }: LinksEditorPr
 
   return (
     <form onSubmit={submit} className="stack panel" noValidate aria-label="The links">
-      <Problem error={action.error} shown={["links"]} onReload={onReload} />
+      <Problem
+        error={action.error}
+        shown={["links"]}
+        onReload={() => {
+          setDrafts(startOf(taken));
+          onReload();
+        }}
+      />
       <p className="hint">
         Each link is an address that begins with https:// or http://, and the text to show for it;
         with no text, the address itself is shown. They are listed in this order, {MAX_LINKS} at

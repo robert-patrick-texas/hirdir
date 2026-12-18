@@ -215,7 +215,7 @@ export function VendorDetail() {
           <VendorPortfolio key={record.hid} vendor={record} />
           {/* 0.8.0: a carrier's account team and support desk, and its circuits (P-149). */}
           <VendorContacts
-            key={`contacts ${record.hid} ${record.row_version}`}
+            key={`contacts ${record.hid}`}
             vendor={record}
             mayEdit={allows(user.role, "inventory")}
             onChanged={(text) => {

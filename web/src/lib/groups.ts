@@ -9,7 +9,7 @@
 // be another member. No rule depends on either, and neither stops a member leaving.
 
 import type { Schemas } from "../api/client";
-import type { Option } from "./patch";
+import type { FieldSpec, Option } from "./patch";
 import { type Joining, knownByHostAlone } from "./stacks";
 
 /** 0.9.8: a member known by its host name alone, beside its row, before it is sent (P-243). */
@@ -82,6 +82,49 @@ export function roleLabel(role: string): string {
 
 export function roleOptions(type: string): Option[] {
   return rolesOf(type).map((role) => ({ value: role, label: roleLabel(role) }));
+}
+
+/**
+ * The fields of a membership that is changed: its role, its position and the day it joined,
+ * or, once it has ended, the days it joined and left alone, to be corrected. 0.9.27: the
+ * day it joined must not be blank, as the server refuses it so.
+ */
+export function memberSpecs(type: string, ended: boolean): FieldSpec[] {
+  return [
+    ...(ended
+      ? []
+      : ([
+          {
+            name: "role",
+            label: "Role",
+            kind: "choice",
+            options: roleOptions(type),
+            ...(type === "stack"
+              ? {
+                  hint: "The intended master is the member given the priority. It is optional, and marking a member takes the mark from the one that had it.",
+                }
+              : {}),
+          },
+          {
+            name: "position",
+            label: "Position",
+            kind: "integer",
+            hint: "The member number in a stack",
+          },
+        ] satisfies FieldSpec[])),
+    {
+      name: "joined_on",
+      label: "Joined on",
+      kind: "date",
+      required: true,
+      hint: "Today or before",
+    },
+    ...(ended
+      ? ([
+          { name: "left_on", label: "Left on", kind: "date", hint: "Today or before" },
+        ] satisfies FieldSpec[])
+      : []),
+  ];
 }
 
 /** A membership in a few words, as an item's page lists it: "Intended master, position 1". */

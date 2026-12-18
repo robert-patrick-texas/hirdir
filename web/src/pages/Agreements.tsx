@@ -367,10 +367,15 @@ export function AgreementDetail() {
       }),
   );
 
-  function changed(text: string) {
-    setDone(text);
+  /** Read the agreement again, and its contracts. */
+  function reload() {
     setTurn((count) => count + 1);
     agreement.reload();
+  }
+
+  function changed(text: string) {
+    setDone(text);
+    reload();
   }
 
   const open = mayEdit && record?.record_status !== "retired";
@@ -537,10 +542,11 @@ export function AgreementDetail() {
               setSelected(new Set());
               changed(text);
             }}
+            onReload={reload}
           />
           {open && (
             <AgreementRenew
-              key={`renew ${record.hid} ${record.row_version}`}
+              key={`renew ${record.hid}`}
               agreement={record}
               contracts={contracts.data?.items}
               unread={contracts.error !== null && !contracts.data}
@@ -1138,7 +1144,14 @@ function AgreementRenew(props: AgreementRenewProps) {
           .filter(Boolean)
           .join(" ")
       }
-      onRenewed={(after) => onReview(after.to_review)}
+      onRenewed={(after) => {
+        // 0.9.27: the form stays while the agreement is read again; a renewal done, the
+        // members are asked about anew for the next one (P-384).
+        setEdited(null);
+        setSelected(new Set());
+        setForSelected({ choice: "", status: "" });
+        onReview(after.to_review);
+      }}
       onChanged={onChanged}
       onReload={onReload}
     />
@@ -1183,6 +1196,8 @@ interface MembersToReviewProps {
   onChanged: (text: string) => void;
   /** Said once Update selected has gone through those selected. */
   onDone: (text: string) => void;
+  /** Read the agreement and its contracts again, as when someone else changed a member. */
+  onReload: () => void;
 }
 
 /**
@@ -1192,7 +1207,7 @@ interface MembersToReviewProps {
  * of its rows, so it is sorted by its headers in the browser.
  */
 function MembersToReview(props: MembersToReviewProps) {
-  const { agreement, contracts, mayEdit, selection, onChanged, onDone } = props;
+  const { agreement, contracts, mayEdit, selection, onChanged, onDone, onReload } = props;
   const members = agreement.members_to_review;
   const action = useAction();
   const sorting = useSorting(members, {
@@ -1248,7 +1263,7 @@ function MembersToReview(props: MembersToReviewProps) {
       <p className="warning" data-count={members.length}>
         {membersToReviewText(members.length)}
       </p>
-      <Problem error={action.error} />
+      <Problem error={action.error} onReload={onReload} />
       <div className="scroll">
         <table className="narrow">
           <caption className="visually-hidden">

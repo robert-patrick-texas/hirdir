@@ -177,10 +177,11 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
     await expect(priority).not.toHaveAttribute("aria-invalid", "true");
     await expect(save).toBeDisabled();
   }
-  // A blank one is refused at the field, and the segment keeps its place.
+  // A blank one is refused at the field, and the segment keeps its place. 0.9.27: in the
+  // page, before anything is sent, as a field marked required is (P-383 (1)).
   await priority.fill("");
   await save.click();
-  await expect(order.getByText("a whole number from 1", { exact: false })).toBeVisible();
+  await expect(order.getByText("Must not be blank.")).toBeVisible();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
   await order.getByRole("button", { name: "Close" }).click();
 
@@ -193,7 +194,7 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   await expect(page.getByTestId("grid-total")).toHaveText("1 circuit");
   await expect(page.getByTestId("grid-circuits").getByRole("link", { name: link })).toBeVisible();
 
-  await expectClean(page, seen, ["409 POST", "422 PATCH"]);
+  await expectClean(page, seen, ["409 POST"]);
 });
 
 test("S71: each device has the interface the circuit lands on, whichever way it is spelled", async ({

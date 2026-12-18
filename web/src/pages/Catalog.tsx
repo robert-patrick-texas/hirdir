@@ -473,8 +473,9 @@ export function CatalogEntryDetail() {
           <References holder={{ kind: "catalog_entry", hid: record.hid }} mayEdit={mayEdit}>
             {/* The links of the model, which every item of it shows (D-189). */}
             <Links
-              key={`links ${record.hid} ${record.row_version}`}
+              key={`links ${record.hid}`}
               links={record.links}
+              record={record}
               what="catalog entry"
               level={3}
               mayEdit={mayEdit && record.record_status !== "retired"}

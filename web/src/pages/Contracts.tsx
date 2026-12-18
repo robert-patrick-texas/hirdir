@@ -748,7 +748,7 @@ export function ContractDetail() {
             </dl>
           </section>
           <InForce
-            key={`in-force ${record.hid} ${record.row_version}`}
+            key={`in-force ${record.hid}`}
             contract={record}
             mayEdit={open}
             onChanged={changed}
@@ -764,7 +764,7 @@ export function ContractDetail() {
           />
           {open && (
             <InAgreement
-              key={`agreement ${record.hid} ${record.row_version}`}
+              key={`agreement ${record.hid}`}
               contract={record}
               onChanged={changed}
               onReload={contract.reload}
@@ -772,7 +772,7 @@ export function ContractDetail() {
           )}
           {open && (
             <Renew<Contract, ContractRenewed>
-              key={`renew ${record.hid} ${record.row_version}`}
+              key={`renew ${record.hid}`}
               record={record}
               name={record.number}
               what="contract"
@@ -888,7 +888,7 @@ interface InForceProps extends ChangeProps {
  * speaks again.
  */
 function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
-  const action = useAction();
+  const action = useAction(contract.row_version, contract.hid);
   const from = contract.agreement;
 
   async function giveUp(field: Inherited, label: string) {
@@ -965,13 +965,16 @@ function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
  */
 function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
   const agreements = useAgreementOptions();
-  const [chosen, setChosen] = useState("");
-  const action = useAction();
+  const [choice, setChosen] = useState("");
+  const action = useAction(contract.row_version, contract.hid);
   const refused = fieldErrors(action.error, ["agreement_hid"]).shown;
   // A contract is grouped into an agreement with its own vendor.
   const offered = (agreements.data ?? []).filter(
     (option) => option.vendorHid === contract.vendor_hid && option.value !== contract.agreement_hid,
   );
+  // 0.9.27: an agreement chosen that the contract is meanwhile in is chosen no more, as it is
+  // no longer offered (P-384).
+  const chosen = choice === contract.agreement_hid ? "" : choice;
 
   async function send(agreementHid: string | null, done: string) {
     const result = await action.run(() =>
@@ -980,7 +983,11 @@ function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
         body: { row_version: contract.row_version, agreement_hid: agreementHid },
       }),
     );
-    if (result.ok) onChanged(done.replace("{name}", result.value.agreement?.name ?? ""));
+    if (!result.ok) return;
+    // 0.9.27: the form stays while the contract is read again; once it has done its work it
+    // begins again (P-384).
+    setChosen("");
+    onChanged(done.replace("{name}", result.value.agreement?.name ?? ""));
   }
 
   return (

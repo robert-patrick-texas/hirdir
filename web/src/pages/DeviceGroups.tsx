@@ -67,10 +67,10 @@ import {
   type Member,
   type MemberAdd,
   managedAsText,
+  memberSpecs,
   ownerDisputed,
   type PendingMember,
   roleLabel,
-  roleOptions,
   rolesOf,
   serialSourceText,
   stackProblem,
@@ -1995,38 +1995,7 @@ function ChangeMember({
   onClose,
 }: OneMemberProps & { onSaved: () => void }) {
   const ended = member.left_on !== null;
-  const specs = useMemo<FieldSpec[]>(
-    () => [
-      ...(ended
-        ? []
-        : ([
-            {
-              name: "role",
-              label: "Role",
-              kind: "choice",
-              options: roleOptions(group.type),
-              ...(group.type === "stack"
-                ? {
-                    hint: "The intended master is the member given the priority. It is optional, and marking a member takes the mark from the one that had it.",
-                  }
-                : {}),
-            },
-            {
-              name: "position",
-              label: "Position",
-              kind: "integer",
-              hint: "The member number in a stack",
-            },
-          ] satisfies FieldSpec[])),
-      { name: "joined_on", label: "Joined on", kind: "date", hint: "Today or before" },
-      ...(ended
-        ? ([
-            { name: "left_on", label: "Left on", kind: "date", hint: "Today or before" },
-          ] satisfies FieldSpec[])
-        : []),
-    ],
-    [group.type, ended],
-  );
+  const specs = useMemo(() => memberSpecs(group.type, ended), [group.type, ended]);
   return (
     <section className="panel" aria-labelledby="change-member">
       <h3 id="change-member">The membership of {itemName(member.item)}</h3>
@@ -2073,7 +2042,8 @@ function EndMembership({
   const [day, setDay] = useState(() => today());
   // What is sent as the item's, or null for nothing.
   const [item, setItem] = useState<LeavingBody | null>(null);
-  const action = useAction();
+  // 0.9.27: the record of the change is the membership (P-384).
+  const action = useAction(member.row_version, member.hid);
   const stack = group.type === "stack";
   const known = ["left_on", ...(stack ? LEAVING_FIELDS : [])];
   const refused = fieldErrors(action.error, known).shown;

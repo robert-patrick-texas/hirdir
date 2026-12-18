@@ -21,9 +21,10 @@ interface ConfirmButtonProps {
 
 /**
  * 0.9.26: the question, with each word that holds a hyphen, as a contract's number, kept
- * whole on one line where it fits (P-381 (5)).
+ * whole on one line where it fits (P-381 (5)). 0.9.27: every dialog that asks first draws
+ * its question by it (P-385 (2)).
  */
-function keptWhole(title: string): ReactNode[] {
+export function keptWhole(title: string): ReactNode[] {
   let at = 0;
   return title.split(/(\S*-\S*)/).map((part) => {
     const key = at;

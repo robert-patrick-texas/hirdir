@@ -366,7 +366,9 @@ test("review 7: Reload in a confirmation that is stale keeps it open, with what 
   await goAhead(ask).click();
   await expect(ask).toContainText("This record has changed");
   await ask.getByRole("button", { name: "Reload" }).click();
-  // Read again where it stands: still open, nothing chosen lost.
+  // Read again where it stands: still open, nothing chosen lost. The note comes once the
+  // contact is read again: pressed before, the old version goes, and is refused again.
+  await expect(ask.getByTestId("confirm-reread")).toBeVisible();
   await expect(ask).not.toContainText("This record has changed");
   await expect(ask).toBeVisible();
   await expect(handed.getByRole("radio", { name: "Hand over to", exact: true })).toBeChecked();
