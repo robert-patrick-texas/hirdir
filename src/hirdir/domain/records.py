@@ -346,8 +346,7 @@ def apply(
         move_quietly(db, record, {one["field"]: values[one["field"]] for one in changes})
         changes = []
     if not changes:
-        if row_version is not None and record.row_version != row_version:
-            touch(record, context, row_version)
+        refuse_stale(record, row_version)
         return False
     touch(record, context, row_version)
     for name, new in values.items():

@@ -953,10 +953,9 @@ def retire_item(
     """
     dialect.hold_other_writers(db)
     item = get_item(db, hid)
+    records.refuse_stale(item, row_version)
     retiring = item.record_status != "retired"
     if retiring:
-        if item.row_version != row_version:
-            records.touch(item, context, row_version)
         _leave_groups(db, context, hid)
         # A retired item is under no contract any more: its coverage ends today.
         contracts.end_for_item(db, context, hid)
