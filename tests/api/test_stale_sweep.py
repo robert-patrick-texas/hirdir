@@ -1,5 +1,5 @@
-"""What a change sent from a page that read the record before another person changed it
-is answered, on every route that takes a version (P-386 (1)).
+"""A change sent from a page that read the record before another person changed it, on
+every route that takes a version (P-386 (1)).
 
 The routes are read from the contract: each `POST`, `PATCH` and `PUT` that takes
 `row_version`, in its body or in its query. Each is tried on a record of the examples, as
@@ -7,14 +7,16 @@ The routes are read from the contract: each `POST`, `PATCH` and `PUT` that takes
 record. Another request changes it. Then the page sends its change at the version it
 read, with a body that a rule of the route refuses at the record's own version where one
 can: a retired record, a day out of order, a blank, a value that no list holds, a record
-that something still stands on. The record is as the other change left it. The same body
-is then sent at the record's own version.
+that something still stands on. The answer is the `409` of a stale page, in the words of
+`StaleVersion`, and the record is as the other change left it. The same body sent at the
+record's own version is answered by the route's rules, with their words.
 
 The table, `tests/pins/stale.json`, says for each route what the stale page is answered,
 `stale`, and what the same body at the record's own version is answered, `own`: the
-status, the title, and what the refusal says of each field or else its detail. It pins
-the answers of 0.9.27 before the version is checked first. `NO_RULE` names each route
-that no rule refuses a body of, with its reason: there `own` is the change, made.
+status, the title, and what the refusal says of each field or else its detail. It pinned
+the answers of 0.9.27 before the version was checked first, and only `stale` moved.
+`NO_RULE` names each route that no rule refuses a body of, with its reason: there `own`
+is the change, made.
 """
 
 import json
@@ -593,9 +595,13 @@ def test_every_route_that_takes_a_version_is_tried(admin_client: TestClient) -> 
     assert set(NO_RULE) <= set(CASES)
 
 
-# Pins today's answers for 0.9.27 (P-386 (1)).
 @pytest.mark.parametrize("route", list(CASES))
-def test_a_stale_page_is_answered_as_pinned(admin_client: TestClient, route: str) -> None:  # noqa: F811
-    answers = tried(admin_client, route).said()
+def test_a_stale_page_is_told_so_before_any_rule(admin_client: TestClient, route: str) -> None:  # noqa: F811
+    found = tried(admin_client, route)
+    answers = found.said()
     assert answers == TABLE[route], answers
+    assert answers["stale"] == "409 Stale version"
+    versions = STALE.fullmatch(found.stale.json()["detail"])
+    assert versions is not None, found.stale.text
+    assert tuple(map(int, versions.groups())) == found.versions
     assert (answers["own"] == "200") == (route in NO_RULE), answers["own"]

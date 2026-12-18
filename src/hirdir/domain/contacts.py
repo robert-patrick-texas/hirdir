@@ -245,6 +245,7 @@ def update_contact(
     `record_status` changed from `retired`, by an Admin alone (P-298).
     """
     contact = get_contact(db, hid)
+    records.refuse_stale(contact, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked(db, fields, contact)
@@ -741,6 +742,7 @@ def update_assignment(
 ) -> ContactAssignment:
     """Change an assignment: its role, its priority or its contact. It stays with its place."""
     assignment = get_assignment(db, hid)
+    records.refuse_stale(assignment, row_version)
     values = _checked_assignment(db, fields, assignment)
     records.apply(db, context, ASSIGNMENT_TYPE, assignment, row_version, values)
     return assignment

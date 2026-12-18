@@ -315,6 +315,7 @@ def update_country(
     nobody's to refuse."""
     _writing(db)
     country = get_country(db, hid)
+    records.refuse_stale(country, row_version)
     values = _checked_country(db, fields, country)
     if records.differences(country, values):
         _admins(role)
@@ -464,6 +465,7 @@ def update_state(
     refuse."""
     _writing(db)
     state = get_state(db, hid)
+    records.refuse_stale(state, row_version)
     values = _checked_state(db, fields, state)
     if records.differences(state, values):
         _admins(role)

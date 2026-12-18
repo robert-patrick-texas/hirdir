@@ -87,6 +87,7 @@ def update_owner(
 ) -> Owner:
     """Change an owner."""
     owner = get_owner(db, hid)
+    records.refuse_stale(owner, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked(db, fields, owner)
@@ -224,6 +225,7 @@ def update_member(
     """Change the role or the priority of a member of an owner."""
     dialect.hold_other_writers(db)
     member = get_member(db, owner_hid, member_hid)
+    records.refuse_stale(member, row_version)
     values: dict[str, Any] = {}
     for name in ("owner_hid", "contact_hid"):
         if name in fields and fields[name] != getattr(member, name):
@@ -242,8 +244,6 @@ def update_member(
     if "priority" in fields:
         values["priority"] = _checked_priority(fields["priority"])
     if values.get("role") == PRIMARY and member.role != PRIMARY:
-        if member.row_version != row_version:
-            records.touch(member, context, row_version)
         _demote_primary(db, context, owner_hid, member.hid)
     records.apply(db, context, MEMBER_TYPE, member, row_version, values)
     return member

@@ -405,9 +405,11 @@ gives an account its contact. The answer is that of `GET /auth/me`.
 
 `PATCH /auth/me/operators/{hid}` takes `row_version` and either of `label` and
 `colour`, of an operator that is not retired and whose contact is the person's; any
-other operator is a `404`, and a field it does not know a `422`. It is held to the
-rules of `PATCH /operators/{hid}`, a label that another operator has being a `409`
-that names it, and is audited as an `update` of the operator. The answer is that of
+other operator is a `404`, and a field it does not know a `422`. A version that is no
+longer the operator's is a `409` `Stale version` first, as where somebody else retired
+it or gave it to another contact meanwhile (P-386 (1)). It is held to the rules of
+`PATCH /operators/{hid}`, a label that another operator has being a `409` that names
+it, and is audited as an `update` of the operator. The answer is that of
 `GET /auth/me`.
 
 `POST /auth/me/access-code` takes `current_access_code` and `access_code`. A current

@@ -902,6 +902,7 @@ def update_item(
     external system reports it, as `records.apply` takes it.
     """
     item = get_item(db, hid)
+    records.refuse_stale(item, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     for name in ("lifecycle_state", "state_reason"):
@@ -1016,6 +1017,7 @@ def transition(
     A move to no state returns a minor item to the standing of the item above it.
     """
     item = get_item(db, hid)
+    records.refuse_stale(item, row_version)
     if to is None:
         return _inherit_standing(db, context, item, row_version, reason)
     to = lifecycle.state_name(to, "to")

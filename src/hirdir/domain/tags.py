@@ -73,6 +73,7 @@ def update_tag(
 ) -> Tag:
     """Change a tag. Renaming it renames it on every record that carries it."""
     tag = get_tag(db, hid)
+    records.refuse_stale(tag, row_version)
     records.apply(db, context, "tag", tag, row_version, _checked(db, fields, tag.hid))
     return tag
 

@@ -454,6 +454,46 @@ def test_a_renewal_entered_early_leaves_the_old_term_running(desk: Desk, db: Ses
     assert (entered["action"], earlier["renewed_at"]) == ("renew", entered["at"])
 
 
+def _begun(desk: Desk, db: Session, model: Any, path: str) -> dict[str, Any]:
+    """Give an agreement or a contract a next term that began two days ago, not written
+    down, and return it as a page reads it then."""
+    renewed = desk.post(
+        f"{path}/renew",
+        {"row_version": desk.get(path)["row_version"], "starts_on": day(48), "ends_on": day(412)},
+        200,
+    )
+    held = db.get_one(model, renewed["hid"])
+    held.starts_on, held.ends_on = TODAY - timedelta(days=400), TODAY - timedelta(days=3)
+    held.next_starts_on, held.next_ends_on = TODAY - timedelta(days=2), TODAY + timedelta(days=362)
+    db.commit()
+    now = desk.get(path)
+    assert now["row_version"] == renewed["row_version"] + 1
+    return now
+
+
+def test_a_term_that_has_begun_counts_in_the_version_that_every_change_checks(
+    desk: Desk, db: Session
+) -> None:
+    """The version a page reads counts a next term that has begun before it is written
+    down (D-166). A retirement and a renewal at that version are taken, and one at the
+    version before is told that the record has changed, before any rule (P-386 (1))."""
+    desk.catalog()
+    for model, path in (
+        (Contract, f"/contracts/{desk.contract('CON-1', starts_on=LAST_YEAR)['hid']}"),
+        (Agreement, f"/agreements/{desk.agreement(starts_on=LAST_YEAR)['hid']}"),
+    ):
+        read = _begun(desk, db, model, path)
+        retired = desk.post(f"{path}/retire", {"row_version": read["row_version"]}, 200)
+        assert (retired["record_status"], retired["starts_on"]) == ("retired", day(-2))
+        # A page that read it before is told that it has changed, and not that it is retired.
+        late = {"row_version": read["row_version"], "starts_on": day(500), "ends_on": day(800)}
+        assert desk.post(f"{path}/renew", late, 409)["title"] == "Stale version"
+        own = {**late, "row_version": retired["row_version"]}
+        assert errors(desk.post(f"{path}/renew", own, 422)) == {
+            "record_status": "bring it back first"
+        }
+
+
 def test_a_late_renewal_is_pending_and_a_silent_one_has_lapsed(desk: Desk) -> None:
     entry = desk.catalog()
     switch = desk.switch(entry, "FCW-1")

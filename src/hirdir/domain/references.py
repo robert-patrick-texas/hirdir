@@ -544,6 +544,7 @@ def update(
 ) -> ReferenceFile:
     """Change the title, the kind or the notes of a reference, and the address of a link."""
     reference = get(db, hid)
+    records.refuse_stale(reference, row_version)
     values: dict[str, Any] = {}
     if "title" in fields:
         values["title"] = _title(fields["title"])
@@ -567,8 +568,6 @@ def update(
         for name, value in values.items():
             setattr(reference, name, value)
         audit.record(db, context, "update", RECORD, reference.hid, changes)
-    elif reference.row_version != row_version:
-        records.touch(reference, context, row_version)
     return reference
 
 
@@ -589,6 +588,7 @@ def replace_content(
     dialect.hold_other_writers(db)
     reference = get(db, hid)
     db.refresh(reference)
+    records.refuse_stale(reference, row_version)
     if reference.sha256 is None:
         raise Invalid("a link has no content", {"file": "a link is changed by its url"})
     name, extension = checked_file_name(db, file_name)
@@ -605,10 +605,8 @@ def replace_content(
     }
     changes = records.differences(reference, values)
     if not changes:
-        # The same edition again: nothing changes, but a stale version is still refused.
+        # The same edition again: nothing changes.
         content.discard()
-        if reference.row_version != row_version:
-            records.touch(reference, context, row_version)
         return reference
     records.touch(reference, context, row_version)
     for field, value in values.items():

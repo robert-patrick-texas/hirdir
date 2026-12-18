@@ -1069,6 +1069,7 @@ def update_carrier(
     in the list or its notes. It stays with its circuit."""
     dialect.hold_other_writers(db)
     link = get_carrier(db, circuit_hid, link_hid)
+    records.refuse_stale(link, row_version)
     _stays(link, fields, ("circuit_hid",), "segment")
     values: dict[str, Any] = {}
     if "vendor_hid" in fields and fields["vendor_hid"] != link.vendor_hid:
@@ -1210,6 +1211,7 @@ def update_cost(
     """Change a cost line. One that was billed for a time is given an end."""
     dialect.hold_other_writers(db)
     line = get_cost(db, circuit_hid, line_hid)
+    records.refuse_stale(line, row_version)
     _stays(line, fields, ("circuit_hid",), "cost line")
     circuit = get_circuit(db, circuit_hid)
     records.apply(

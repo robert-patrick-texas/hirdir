@@ -136,6 +136,7 @@ def update_request(
 ) -> PurchaseRequest:
     """Change a purchase request. Its status is what a person says of it."""
     request = get_request(db, hid)
+    records.refuse_stale(request, row_version)
     records.apply(db, context, RECORD_TYPE, request, row_version, _checked(db, fields, request))
     return request
 
@@ -419,6 +420,7 @@ def update_line(
     """
     dialect.hold_other_writers(db)
     line = get_line(db, hid)
+    records.refuse_stale(line, row_version)
     if "request_hid" in fields and fields["request_hid"] != line.request_hid:
         raise Invalid(
             "a line stays with its request", {"request_hid": "add a line to the other request"}
@@ -494,6 +496,7 @@ def receive(
     """
     dialect.hold_other_writers(db)
     line = get_line(db, line_hid)
+    records.refuse_stale(line, row_version)
     request = get_request(db, line.request_hid)
     if request.status in NOT_RECEIVING:
         raise Invalid(
@@ -523,8 +526,6 @@ def receive(
             "more than the line has still to come",
             {"items": f"{left} of {line.quantity} are still to come; raise the quantity first"},
         )
-    if line.row_version != row_version:
-        records.touch(line, context, row_version)
     day = delivered_on or clock.today(settings.time_zone(db))
     known: list[dict[str, Any]] = []
     for place, one in enumerate(arrived):

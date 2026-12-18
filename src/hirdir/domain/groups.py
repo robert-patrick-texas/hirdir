@@ -848,6 +848,7 @@ def update_group(
     `records.apply` takes it."""
     dialect.hold_other_writers(db)
     group = get_group(db, hid)
+    records.refuse_stale(group, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     looked_again = context.via != "import"
@@ -895,6 +896,7 @@ def retire_group(db: Session, context: AuditContext, hid: str, row_version: int)
     """
     dialect.hold_other_writers(db)
     group = get_group(db, hid)
+    records.refuse_stale(group, row_version)
     _refuse_if_hosting(db, group)
     values = {"record_status": "retired", "observed_master_hid": None, "master_observed_at": None}
     # What goes out of service with it is said in its event (P-310).
@@ -1326,6 +1328,7 @@ def update_member(
     dialect.hold_other_writers(db)
     group = get_group(db, group_hid)
     member = get_member(db, group_hid, member_hid)
+    records.refuse_stale(member, row_version)
     ended = member.left_on is not None
     back = fields.get("item")
     if back is not None and ended:

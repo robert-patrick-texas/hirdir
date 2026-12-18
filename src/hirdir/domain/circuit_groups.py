@@ -294,6 +294,7 @@ def update_group(
 ) -> CircuitGroup:
     """Change a circuit group. A network that a Z side names stays a network."""
     group = get_group(db, hid)
+    records.refuse_stale(group, row_version)
     has_tags = "tags" in fields
     labels = fields.pop("tags", None) or []
     values = _checked(db, fields, group)
@@ -330,6 +331,7 @@ def retire_group(db: Session, context: AuditContext, hid: str, row_version: int)
     """
     dialect.hold_other_writers(db)
     group = get_group(db, hid)
+    records.refuse_stale(group, row_version)
     _refuse_if_reached(db, group)
     records.apply(
         db, context, RECORD_TYPE, group, row_version, {"record_status": "retired"}, action="retire"

@@ -222,6 +222,7 @@ def update(
 ) -> ExternalId:
     """Change the ID of a record. It stays with its system and its record."""
     one = get(db, hid)
+    records.refuse_stale(one, row_version)
     for name in ("system_hid", "record_type", "record_hid"):
         if name in fields and fields[name] != getattr(one, name):
             raise Invalid(
