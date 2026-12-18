@@ -5749,6 +5749,17 @@ the same rule within the row: pressed again while its change is under way, the r
 until the change is answered, and then says what became of it. The boxes of the external
 systems may be pressed several at once, as before.
 
+0.9.27: a person's own second change is never called someone else's (P-386). A change taken
+answers the new version of its record, and a page reads the record again a moment later. A
+second change pressed before that is sent at the version answered where the form holds it: a
+form of details and the priority box of a contact do. What is typed in the priority box while
+a change is out stays. Anywhere else the second change is not sent: "Not sent: record still
+loading. Check it, then try again." The words stand where the refusal of that form or row
+stands, in orange, with Reload, until the next press. So Down pressed twice moves a value of a
+list of choices once, until the list is read again. The same holds where another form of the
+page made the first change of the record. Before, the second change was sent at the version
+before the first, and refused as "Record changed. Not saved: someone else changed it first."
+
 0.9.27: a row whose record someone else removed meanwhile is said above its table, in
 orange, when it is changed: "Not saved: someone else removed it." (P-386). The page reads
 the rows again, so that the row goes. No Reload is offered, as the rows are read already.

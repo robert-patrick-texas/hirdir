@@ -13,6 +13,12 @@ import { ChangedMeanwhile, useShownRefusal } from "./RecordForm";
 
 const SPEC = { name: "priority", label: "Priority", kind: "integer", required: true } as const;
 
+interface Naming {
+  hid: string;
+  row_version: number;
+  priority: number;
+}
+
 /**
  * Change the priority of one naming: 1 is listed, and asked, first.
  *
@@ -24,22 +30,30 @@ const SPEC = { name: "priority", label: "Priority", kind: "integer", required: t
  * keeps the keyboard in it, and a press meanwhile does nothing. Set priority pressed by the
  * keyboard is disabled meanwhile: the box takes the keyboard back once the change is made
  * (review of round 3, pages-2, P-386 (5)).
+ *
+ * 0.9.27: a priority set at once after another, before the page has read the naming again, is
+ * sent at the version the first was answered with, and what is typed while a change is out
+ * stays (P-386).
  */
 export function PriorityForm(props: {
   /** Who it is, and as what, for the label and for what is said after. */
   what: string;
   /** The naming as it was read: its priority, and the version and HID its change goes with. */
-  naming: { hid: string; row_version: number; priority: number };
-  save: (priority: number) => Promise<unknown>;
+  naming: Naming;
+  /** Send the priority at the version given. Answers the naming as it then is. */
+  save: (priority: number, version: number) => Promise<Naming>;
   onChanged: (text: string) => void;
   /** Read the naming again, as when someone else has changed it. */
   onReload: () => void;
   /** 0.9.27: the naming was removed meanwhile: its table says so (P-386). */
   onRemoved: Removed["heard"];
 }) {
-  const { what, naming, save, onChanged, onReload, onRemoved } = props;
+  const { what, save, onChanged, onReload, onRemoved } = props;
+  // The naming as the last change made here left it, until the page has read that.
+  const [own, setOwn] = useState(props.naming);
+  const naming = own.row_version > props.naming.row_version ? own : props.naming;
   const stored = String(naming.priority);
-  const [typed, setTyped, undo, meanwhile] = useHeld(stored, stored);
+  const [typed, setTyped, undo, meanwhile, took] = useHeld(stored, stored);
   const [found, setFound] = useState("");
   const action = useAction(naming.row_version, naming.hid, onRemoved);
   const [form, refusedNow] = useShownRefusal();
@@ -58,7 +72,7 @@ export function PriorityForm(props: {
       return;
     }
     const at = document.activeElement;
-    const result = await action.run(() => save(Number(given.value)));
+    const result = await action.run(() => save(Number(given.value), naming.row_version));
     if (!result.ok) {
       // The refusal takes the keyboard from the box, as from a button that was disabled: to
       // Reload, or back to the box where it refused the value.
@@ -66,8 +80,8 @@ export function PriorityForm(props: {
       refusedNow();
       return;
     }
-    // What was sent is what the naming now has: the box holds it as the page reads it again.
-    setTyped(String(given.value));
+    setOwn(result.value);
+    took(typed, String(result.value.priority));
     onChanged(`The priority of ${what} is now ${given.value}.`);
     // Set priority is disabled, or is about to be once the naming is read again.
     const box = form.current?.querySelector<HTMLElement>('input[name="priority"]');

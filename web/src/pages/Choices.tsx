@@ -136,20 +136,25 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     // 0.9.27: the button stays enabled while its change is out, so that pressed by the keyboard
     // it keeps it when refused; a press meanwhile is not sent, and says so (P-386 (5)).
     setDone("");
+    const changes = reordered(rows, choice.hid, by).map(({ hid, row_version, sort }) => ({
+      row: { version: row_version, hid },
+      sort,
+    }));
     const result = await action.run(
       async () => {
         // Each value is named as it is sent: a stale refusal is of that value, which may not
         // be the value moved, as that keeps its place number where it has the new one already.
-        for (const change of reordered(rows, choice.hid, by)) {
-          await sendFor({ version: change.row_version, hid: change.hid }, () =>
+        for (const { row, sort } of changes) {
+          await sendFor(row, () =>
             api.request("patch", "/api/v1/choices/{hid}", {
-              path: { hid: change.hid },
-              body: { row_version: change.row_version, sort: change.sort },
+              path: { hid: row.hid },
+              body: { row_version: row.version, sort },
             }),
           );
         }
       },
       { version: choice.row_version, hid: choice.hid },
+      changes.map((change) => change.row),
     );
     if (!result.ok) return;
     // 0.9.27: read again once the value has moved. A refusal stays to be read, as of any

@@ -774,10 +774,10 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
                         <PriorityForm
                           what={`${name} as ${role.label}`}
                           naming={assignment}
-                          save={(priority) =>
+                          save={(priority, version) =>
                             api.request("patch", "/api/v1/contact-assignments/{hid}", {
                               path: { hid: assignment.hid },
-                              body: { row_version: assignment.row_version, priority },
+                              body: { row_version: version, priority },
                             })
                           }
                           onChanged={onChanged}

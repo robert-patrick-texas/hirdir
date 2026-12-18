@@ -310,10 +310,12 @@ export interface Action {
   /**
    * Run a change. Answers its value, or the refusal, which `error` holds too. `row` is the
    * record of a row of a table that the change is sent with, as the page had it at the press.
+   * `others` are the other records that the change sends, each with `sendFor`.
    */
   run: <T>(
     change: () => Promise<T>,
     row?: Row,
+    others?: readonly Row[],
   ) => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>;
   clear: () => void;
 }
@@ -335,6 +337,25 @@ function unanswered(error: ApiError): boolean {
   return error.status === 0 && !error.aborted;
 }
 
+// 0.9.27: the version that the last change of each record sent from this page gave it, by its
+// HID. The page holds an older one until it has read the record again (P-386).
+const answered = new Map<string, number>();
+
+/**
+ * Note the version of the record that a change taken was answered with. An answer that names
+ * no record, as a setting's, is of the record the change was sent for.
+ */
+function noteAnswer(answer: unknown, sentFor: string | undefined): void {
+  if (typeof answer !== "object" || answer === null) return;
+  const { hid = sentFor, row_version: version } = answer as Record<string, unknown>;
+  if (typeof hid === "string" && typeof version === "number") answered.set(hid, version);
+}
+
+/** Whether a change of a record sent from this page was taken since the version given. */
+function changedSince({ version, hid }: Partial<Row>): boolean {
+  return version !== undefined && hid !== undefined && version < (answered.get(hid) ?? version);
+}
+
 // 0.9.27: the stale refusals that Reload was pressed under (P-384).
 const reloads = new WeakSet<ApiError>();
 
@@ -348,8 +369,9 @@ const unsent = new WeakSet<ApiError>();
 
 /**
  * What a press made after Reload, before the newer record has come, is answered: the version
- * the page holds was refused as stale already, so nothing is sent. The words stay once the
- * newer record has come, as the change was not made.
+ * the page holds was refused as stale already, so nothing is sent. So is a press made before
+ * the page has read the person's own last change of the record: it would be refused as someone
+ * else's (P-386). The words stay once the newer record has come, as the change was not made.
  */
 function notSent(): ApiError {
   const failure = new ApiError({
@@ -396,7 +418,9 @@ const refusedFor = new WeakMap<ApiError, Row>();
  */
 export async function sendFor<T>(record: Row, request: () => Promise<T>): Promise<T> {
   try {
-    return await request();
+    const value = await request();
+    noteAnswer(value, record.hid);
+    return value;
   } catch (thrown) {
     const failure = toApiError(thrown);
     refusedFor.set(failure, record);
@@ -509,6 +533,12 @@ export function noticeClass(error: ApiError): string {
  * is kept for the record refused, so that a press of the same row after Reload is not sent
  * until the page holds that record newer, and then is (review of round 3, pages-1).
  *
+ * 0.9.27: a change taken gives the version of the record it answers. Until the page has read
+ * that version, or a newer one, the next change of that record from any form of the page is
+ * sent only at the version answered, by a form that holds it, as a form of details and the
+ * priority box do. Any other is not sent, and the page says so: the server would refuse it as
+ * someone else's change, which it is not (P-386).
+ *
  * 0.9.27: an action of the rows of a table is given `removed`, from `useRemoved` of its
  * table. A change it sends that the server answers not found is told there, and kept in no
  * row: someone else removed the record meanwhile (P-386).
@@ -562,7 +592,7 @@ export function useAction(
     whose: string | undefined;
     pressed: string | undefined;
   } | null>(null);
-  const send = useCallback<Action["run"]>(async (change, of) => {
+  const send = useCallback<Action["run"]>(async (change, of, others = []) => {
     const { version: at, hid: whose } = of ?? record.current;
     setSeen((was) => (of ? { row: of.hid, version: of.version } : was.row === null ? was : NO_ROW));
     const was = refused.current;
@@ -575,7 +605,8 @@ export function useAction(
         : was.pressed === whose && was.whose !== undefined
           ? rows.current?.(was.whose)
           : undefined;
-    if (was && holds === was.at && reloads.has(was.error)) {
+    const reloading = was && holds === was.at && reloads.has(was.error);
+    if (reloading || [{ version: at, hid: whose }, ...others].some(changedSince)) {
       const failure = notSent();
       setError(failure);
       // As for a change refused: the page does not say done and refused at once (P-182).
@@ -588,6 +619,7 @@ export function useAction(
     tell("sent");
     try {
       const value = await change();
+      noteAnswer(value, whose);
       // After the sender has gone on from its answer, and set what the page says of it.
       window.setTimeout(() => tell("done"), 0);
       return { ok: true, value };
@@ -623,7 +655,7 @@ export function useAction(
   const out = useRef(false);
   const [early, setEarly] = useState<{ of: string | null; error: ApiError } | null>(null);
   const sendAlone = useCallback<Action["run"]>(
-    async (change, of) => {
+    async (change, of, others) => {
       const whose = (of ?? record.current).hid ?? null;
       if (out.current) {
         const failure = waitsForAnother();
@@ -633,7 +665,7 @@ export function useAction(
       out.current = true;
       setEarly(null);
       try {
-        return await send(change, of);
+        return await send(change, of, others);
       } finally {
         out.current = false;
         setEarly((was) => (was?.of === whose ? null : was));
@@ -661,8 +693,15 @@ export function useAction(
  * says so beneath the field, as a form of details does: "Changed, now “…”. Save replaces
  * it.", while the value kept is not the record's. `shown` is what the record has
  * now, as the page shows it: a label, never an HID (P-384).
+ *
+ * 0.9.27: `took`, the fifth part, is for a form that gives the record as its own change was
+ * answered, before the page has read it: the value sent is now the record's, and what was
+ * typed since it was sent stays (P-386).
  */
-export function useHeld<T>(stored: T, shown = ""): [T, (value: T) => void, () => void, string] {
+export function useHeld<T>(
+  stored: T,
+  shown = "",
+): [T, (value: T) => void, () => void, string, (sent: T, taken: T) => void] {
   const [held, setHeld] = useState({ taken: stored, value: stored, meanwhile: false });
   let now = held;
   if (!Object.is(held.taken, stored)) {
@@ -676,8 +715,17 @@ export function useHeld<T>(stored: T, shown = ""): [T, (value: T) => void, () =>
     () => setHeld((was) => ({ ...was, value: was.taken, meanwhile: false })),
     [],
   );
+  const took = useCallback(
+    (sent: T, taken: T) =>
+      setHeld(({ value }) => ({
+        taken,
+        value: Object.is(value, sent) ? taken : value,
+        meanwhile: false,
+      })),
+    [],
+  );
   const replaces = now.meanwhile && !Object.is(now.value, now.taken);
-  return [now.value, hold, undo, replaces ? meanwhileSaid(shown) : ""];
+  return [now.value, hold, undo, replaces ? meanwhileSaid(shown) : "", took];
 }
 
 /** Name the page in the browser's title bar, with the name the site gives the product. */
