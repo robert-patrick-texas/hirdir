@@ -2599,14 +2599,7 @@ REGISTRATIONS = Listing(
         "group.name": Field("text", _REGISTERED_GROUP.name),
         # What is registered, an item or a group, by the name it is shown by.
         "holder": Field(
-            "text",
-            func.coalesce(
-                _REGISTERED_GROUP.name,
-                _REGISTERED_ITEM.name,
-                _REGISTERED_ITEM.hostname,
-                _REGISTERED_ITEM.serial_number,
-                _REGISTERED_ITEM.asset_tag,
-            ),
+            "text", func.coalesce(_REGISTERED_GROUP.name, shown_name_sql(_REGISTERED_ITEM))
         ),
     },
     joined=lambda query: (
@@ -3110,14 +3103,7 @@ CIRCUIT_DEVICES = Listing(
         "circuit.name": Field("text", _PART_CIRCUIT.name),
         # The device, by the name it is shown by: a group's, or an item's.
         "device.name": Field(
-            "text",
-            func.coalesce(
-                _CONNECTED_GROUP.name,
-                _CONNECTED_ITEM.name,
-                _CONNECTED_ITEM.hostname,
-                _CONNECTED_ITEM.serial_number,
-                _CONNECTED_ITEM.asset_tag,
-            ),
+            "text", func.coalesce(_CONNECTED_GROUP.name, shown_name_sql(_CONNECTED_ITEM))
         ),
     },
     joined=lambda query: (
