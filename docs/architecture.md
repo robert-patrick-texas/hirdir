@@ -2010,6 +2010,21 @@ and `import_rows` as tables beside the inventory. After the upgrade the backup h
 jobs and no such index, and each job answers the status it had. Last, the job that waited
 is applied.
 
+`migration-0023.sh` is the one that 0.9.27 brings, and what it looks for is what
+[install.md](install.md#from-0926-to-0927) tells an operator of that upgrade, and P-389 of
+[decisions.md](decisions.md). Under P-306 the upgrade to 0.9.27 is tested from 0.9.26
+alone. The migration adds `watch` to `items`, `full` on every one, and `own_admin_state` to
+`registrations`, blank. It puts `watch` among the changes of each row of an import that
+waits to make an item. It creates no table and writes no event. With the previous release
+the file makes such an import, of one item, and sees that the release refuses a monitor's
+report that holds `own_admin_state`. It names the two columns, the row that waits as a row
+meant to change, and `import_jobs` and `import_rows` as tables beside the inventory. After
+the upgrade the backup holds neither column, every item is watched in full and no
+registration has a state. Last, the import is applied as it was previewed. The item it made
+is set to be watched by ping only, and the bundle, of contract 1.1.0, gives its device
+`ping`. The report that was refused is taken: the first stack's registration holds the
+state, and nothing else of the stack changes (S78).
+
 **A migration that fails**, in a release that has one, is made to fail in the database,
 never by changing the package, and how is read from the package as well. Where the new
 version creates a table, the table it creates last is put there beforehand, as
@@ -2056,7 +2071,10 @@ Migration `0021` creates `observed_members`, the last of its tables, before it c
 their levels and the rows of the imports that wait written again, and the pass looks for
 all of them as they were.
 Migration `0022` creates no table: the trigger refuses it once `import_jobs_status` is
-made, and the pass looks for `import_jobs` with the keys it had and no more.
+made, and the pass looks for `import_jobs` with the keys it had and no more. Nor does
+migration `0023`: the trigger refuses it once both columns are added and the import that
+waits is mended, and the pass looks for `items`, `registrations` and `import_rows` as they
+were.
 The
 trigger disturbs nothing else: the previous release serves with it in place, and the
 backup that the upgrade takes holds it. The file of a migration may ask for the trigger
