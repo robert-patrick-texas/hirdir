@@ -778,6 +778,9 @@ def set_setting(
     row = db.scalar(select(Setting).where(Setting.key == key))
     if row is not None:
         records.refuse_stale(row, row_version)
+        if isinstance(new, str) and new == row.value and records.unseen(new):
+            # A text from before the rule of P-390, sent back as it is, changes nothing.
+            return _view(key, row)
     checked = None if new is None else spec.check(new)
     if checked is not None and spec.tidy is not None:
         # What a format writes is held to the setting's rule as what is typed is.

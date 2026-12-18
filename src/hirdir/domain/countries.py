@@ -215,10 +215,10 @@ def _held_refusal(held: tuple[int, str], said: str, field: str, kind: str) -> Co
 # --- the countries -------------------------------------------------------------------
 
 
-def _name(fields: Mapping[str, Any], values: dict[str, Any], what: str) -> None:
+def _name(fields: Mapping[str, Any], values: dict[str, Any], record: Any, what: str) -> None:
     if "name" not in fields:
         return
-    name = records.clean(fields["name"])
+    name = records.clean(fields["name"], "name", record)
     if not isinstance(name, str) or len(name) > NAME_LENGTH:
         raise Invalid(
             f"the name of the {what} is not acceptable",
@@ -231,7 +231,7 @@ def _name(fields: Mapping[str, Any], values: dict[str, Any], what: str) -> None:
 def _country_code(fields: Mapping[str, Any], values: dict[str, Any]) -> None:
     if "code" not in fields:
         return
-    given = records.clean(fields["code"])
+    given = records.stripped(fields["code"])
     code = given.upper() if isinstance(given, str) else ""
     if not COUNTRY_CODE.fullmatch(code):
         raise Invalid(
@@ -246,7 +246,7 @@ def _checked_country(
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
     _country_code(fields, values)
-    _name(fields, values, "country")
+    _name(fields, values, country, "country")
     code = values.get("code")
     if country is not None and code is not None and code != country.code:
         if country.code == US:
@@ -384,7 +384,7 @@ def delete_country(db: Session, context: AuditContext, hid: str, role: Role | No
 def _state_code(fields: Mapping[str, Any], values: dict[str, Any]) -> None:
     if "code" not in fields:
         return
-    given = records.clean(fields["code"])
+    given = records.stripped(fields["code"])
     code = given.upper() if isinstance(given, str) else ""
     if not STATE_CODE.fullmatch(code):
         raise Invalid(
@@ -400,7 +400,7 @@ def _state_code(fields: Mapping[str, Any], values: dict[str, Any]) -> None:
 def _checked_state(db: Session, fields: Mapping[str, Any], state: State | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "country" in fields:
-        given = records.clean(fields["country"])
+        given = records.clean(fields["country"], "country")
         found = the_country(db, given, "country") if isinstance(given, str) else None
         if found is None:
             raise Invalid("a state is of a country", {"country": COUNTRIES_ARE})
@@ -411,7 +411,7 @@ def _checked_state(db: Session, fields: Mapping[str, Any], state: State | None) 
             )
         values["country"] = found.code
     _state_code(fields, values)
-    _name(fields, values, "state")
+    _name(fields, values, state, "state")
     country = values.get("country", state.country if state is not None else "")
     code = values.get("code")
     if state is not None and code is not None and code != state.code:

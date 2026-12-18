@@ -259,7 +259,7 @@ def _as_in_file(which: Entity, values: dict[str, Any], entry: dict[str, Any]) ->
     so that it compares with one a release before stored."""
     if entry["field"] not in which.formatted:
         return entry
-    given = records.clean(values.get(entry["field"]))
+    given = records.stripped(values.get(entry["field"]))
     if not isinstance(given, str) or given == entry["new"]:
         return entry
     return {**entry, "as_in_file": given}
@@ -917,10 +917,15 @@ def preview(
     parsed = files.read(
         data, format_=format_, entity_name=entity_name, mode=mode, max_bytes=max_bytes
     )
-    name = records.clean(file_name)
+    name = records.clean(file_name, "file_name")
     if name is not None and len(name) > 255:
         raise Invalid("the file name is too long", {"file_name": "at most 255 characters"})
-    system_hid = _read_from(db, parsed, records.clean(system), complete)
+    # It names a system, and is stored nowhere: one named before 0.9.27 may hold a
+    # character that cannot be seen. A NUL is no text that a database looks for.
+    system = records.stripped(system)
+    if system is not None and "\x00" in system:
+        raise Invalid("the system is not acceptable", {"system": records.UNSEEN})
+    system_hid = _read_from(db, parsed, system, complete)
     if system_hid is not None:
         _by_now(db, parsed)
     return preview_rows(

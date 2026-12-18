@@ -369,9 +369,10 @@ class Run:
             return None
         if self.only_there:
             raise Invalid("there is no such vendor", {field: f"there is no vendor {text}"})
+        name = records.clean(text, field)
         with ids.withheld():
             vendor = catalog.create_vendor(
-                self.db, self.context, {"name": text, "review_status": MADE_BY_A_FILE}
+                self.db, self.context, {"name": name, "review_status": MADE_BY_A_FILE}
             )
         self._no_vendor.discard(key)
         self._learn(self._vendors, key, vendor.hid)
@@ -403,6 +404,7 @@ class Run:
                 "there is no such model",
                 {field: f"there is no model {pid} of {vendor.name} in the catalog"},
             )
+        pid = records.clean(pid, field)
         with ids.withheld():
             entry = catalog.create_entry(
                 self.db,
@@ -4729,7 +4731,7 @@ class PurchaseLines(Entity):
             # What the row gave is kept as the part number of a line it cannot match. A
             # line it matches keeps none: it takes the PID it is corrected from when a
             # person corrects its model (D-186), which is what a reload compares.
-            given["part_number"] = pid
+            given["part_number"] = records.clean(pid, "pid")
         if len(found) == 1:
             (entry,) = found
             if record is not None and record.catalog_entry_hid != entry.hid:

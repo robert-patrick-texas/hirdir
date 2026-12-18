@@ -138,9 +138,9 @@ interface Lists {
   networks: readonly Option[] | undefined;
 }
 
-// 0.9.20: which way is down (P-330).
-const DOWN = "The rate it is limited to toward the A side, the download rate.";
-const UP = "The rate it is limited to away from the A side, the upload rate.";
+// 0.9.20: which way is down (P-330). 0.9.27: a rate has no side (P-388).
+const DOWN = "The download rate: what each end receives.";
+const UP = "The upload rate: what each end sends.";
 
 const NOTE_HINT =
   "Where it ends: carrier network, cloud on-ramp, demarc in the basement. Needed where the side has no location.";

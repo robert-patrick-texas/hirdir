@@ -312,14 +312,14 @@ def _checked_contact(db: Session, value: Any) -> Contact:
 
 def _checked_side(value: Any) -> str | None:
     """Return the side of a contact of a circuit: blank for one of the carrier's."""
-    side = records.clean(value)
+    side = records.clean(value, "side")
     return None if side is None else records.checked_choice(side, SIDES, "side")
 
 
 def _checked_role(db: Session, value: Any, side: str | None) -> str:
     """Return the role of a naming: with no side, one of the carrier's two; with a
     side, a value of the `contact_role` list."""
-    role = records.clean(value) if isinstance(value, str) else None
+    role = records.clean(value, "role") if isinstance(value, str) else None
     if role is None:
         raise Invalid("a contact is named in a role", {"role": "must not be blank"})
     if side is None:

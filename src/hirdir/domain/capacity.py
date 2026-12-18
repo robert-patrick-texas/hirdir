@@ -262,7 +262,7 @@ def _checked(
             )
         values["side"] = side
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", line)
         if name is None:
             raise Invalid("the name is not acceptable", {"name": "must not be blank"})
         values["name"] = name
@@ -289,7 +289,7 @@ def _checked(
         if name in fields:
             values[name] = records.checked_day(name, fields[name])
     if "notes" in fields:
-        values["notes"] = records.clean(fields["notes"])
+        values["notes"] = records.clean(fields["notes"], "notes", line)
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
 
@@ -298,7 +298,7 @@ def _checked(
 
     side = final("side")
     if "category" in fields or line is None:
-        given = records.clean(fields.get("category"))
+        given = records.clean(fields.get("category"), "category")
         if given is None:
             if side != DEMAND:
                 raise Invalid(
@@ -475,8 +475,8 @@ def figures(kept: Mapping[str, Any]) -> dict[str, Any]:
     return found
 
 
-def _note(value: Any) -> str | None:
-    note = records.clean(value)
+def _note(value: Any, record: CapacityRecord | None) -> str | None:
+    note = records.clean(value, "note", record)
     if note is not None and not isinstance(note, str):
         raise Invalid("the note is not acceptable", {"note": "text"})
     return note
@@ -497,15 +497,15 @@ def keep_record(
     What a record held before is in the audit event of the change that replaced it. A
     record that is replaced is worked out anew, and is not adjusted any more.
     """
+    held = record_of_week(db, week_of)
     values: dict[str, Any] = {
         "recorded_at": recorded_at,
         "weight_per_resource_unit": weight_per_resource_unit,
         "active": dict(views["active"]),
         "with_drafts": dict(views["with_drafts"]),
         "adjusted": False,
-        "note": _note(note),
+        "note": _note(note, held),
     }
-    held = record_of_week(db, week_of)
     if held is None:
         record = CapacityRecord(week_of=week_of, **values)
         records.created(db, context, RECORD_OF_BALANCE, record, RECORD_FIELDS)
@@ -540,7 +540,7 @@ def correct_record(
     `with_drafts`, with a note that says why. The record is then adjusted."""
     record = get_record(db, hid)
     records.refuse_stale(record, row_version)
-    note = _note(fields.get("note"))
+    note = _note(fields.get("note"), record)
     if note is None:
         raise Invalid("a correction says why", {"note": "say why the figures are corrected"})
     values: dict[str, Any] = {"note": note}

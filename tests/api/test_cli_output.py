@@ -12,17 +12,20 @@ import tempfile
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import update
 from typer.testing import CliRunner, Result
 
 from hirdir import cli
 from hirdir.cli import client as cli_client
 from hirdir.cli import inventory as cli_inventory
 from hirdir.cli.main import app
-from tests.api.inventory import Maker
+from hirdir.db.models import ObservedMember
+from tests.api.inventory import Maker, stored_before
 
 type Run = Callable[..., Result]
 
@@ -73,15 +76,27 @@ def _held(text: str) -> set[str]:
 def test_no_control_character_is_printed_for_a_person(
     make: Maker, run: Run, tmp_path: Path
 ) -> None:
+    # Every one but the file's is stored as before 0.9.27, which took them (P-390).
     entry = make.entry(make.vendor("Cisco"))
     item = make.item(
-        name=f"{EVIL}\nrecord_status: retired",
+        name="sw-1",
         serial_number="FOC0000X001",
         catalog_entry_hid=entry["hid"],
+        observed_pid="C9300",
+    )
+    stored_before(
+        make.client,
+        item["hid"],
+        name=f"{EVIL}\nrecord_status: retired",
         observed_pid=f"C9300{EVIL}",
     )
-    make.stack(f"{EVIL}-stack", [item], observed_members=[{"position": 2, "pid": EVIL}])
-    make.site(f"{EVIL}-site", make.region("Americas"))
+    stack = make.stack("stack", [item], observed_members=[{"position": 2, "pid": "C9300"}])
+    stored_before(make.client, stack["hid"], name=f"{EVIL}-stack")
+    with cast(FastAPI, make.client.app).state.sessions() as db:
+        db.execute(update(ObservedMember).values(pid=EVIL))
+        db.commit()
+    site = make.site("site", make.region("Americas"))
+    stored_before(make.client, site["hid"], name=f"{EVIL}-site")
     path = tmp_path / "file.csv"
     path.write_text(f"name,owner\n{EVIL}-new,{EVIL}\n", encoding="utf-8")
 
@@ -108,7 +123,7 @@ def test_no_control_character_is_printed_for_a_person(
 
 
 def test_json_and_a_file_hold_the_characters_as_they_are(make: Maker, run: Run) -> None:
-    make.item(name=EVIL)
+    stored_before(make.client, make.item(name="sw-1")["hid"], name=EVIL)
     assert json.loads(run("items", "show", EVIL, "--format", "json").stdout)["name"] == EVIL
     assert EVIL in run("items", "list", "--format", "csv").stdout
 

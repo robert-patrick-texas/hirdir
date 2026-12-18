@@ -543,7 +543,7 @@ def delete_many(
     """
     kind = kind_of(record_type)
     named = unique(hids)
-    why = records.clean(reason)
+    why = records.clean(reason, "reason", lines=True)
     if not dry_run and why is None:
         raise Invalid("a deletion says why", {"reason": "give the reason, which is kept with it"})
     if not dry_run:

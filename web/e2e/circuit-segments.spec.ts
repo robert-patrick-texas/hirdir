@@ -102,7 +102,7 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   await signIn(page, account);
   await page.goto(made.circuit);
   await expect(page.getByTestId("speed")).toContainText(
-    "Down is toward the A side, up away from it.",
+    "Down is what each end receives, up what it sends.",
   );
 
   // Its carrier is the circuit's primary one until another is chosen.

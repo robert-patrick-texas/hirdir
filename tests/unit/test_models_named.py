@@ -60,9 +60,10 @@ def test_an_alias_is_found_whatever_letters_it_is_written_with(db: Session) -> N
     kelvin = chr(0x212A)  # A sign whose lower case is the letter k.
     vendor = catalog.create_vendor(db, audit.SYSTEM, {"name": "Vendor A"})
     aliases = ["GRÖSSE-1", "SW\\48/P", 'SW"48', f"{kelvin}-1", "100%_A", "SW\t48"]
-    entry = catalog.create_entry(
-        db, audit.SYSTEM, {"vendor_hid": vendor.hid, "pid": "SW-48P", "pid_aliases": aliases}
-    )
+    entry = catalog.create_entry(db, audit.SYSTEM, {"vendor_hid": vendor.hid, "pid": "SW-48P"})
+    # Stored as before 0.9.27, which took a tab in an alias (P-390).
+    entry.pid_aliases = aliases
+    db.flush()
     for alias in (*aliases, "grÖsse-1", "k-1", "sw\\48/p", "100%_a"):
         assert catalog.models_named(db, alias) == [entry], alias
     for other in ("GROSSE-1", "SW48", "100-_A", "\\u212a-1"):

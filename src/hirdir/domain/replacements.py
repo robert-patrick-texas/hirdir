@@ -338,11 +338,11 @@ def replace(
             "name the item that takes the place",
             {"new_item_hid": "give the HID of an item, or the fields of a new one, and not both"},
         )
-    given = records.clean(reason)
+    given = records.clean(reason, "reason")
     if not given:
         raise Invalid("a replacement has a reason", {"reason": "say why the item was replaced"})
     reason = choices.checked(db, "replacement_reason", given, "reason")
-    reference = records.clean(reference)
+    reference = records.clean(reference, "reference")
     if reference is not None and len(reference) > MAX_REFERENCE:
         raise Invalid(
             "the reference is too long", {"reference": f"at most {MAX_REFERENCE} characters"}
@@ -455,7 +455,7 @@ def remove_replacement(db: Session, context: AuditContext, hid: str, reason: Any
     """
     dialect.hold_other_writers(db)
     replacement = get_replacement(db, hid)
-    why = records.clean(reason)
+    why = records.clean(reason, "reason", lines=True)
     if not why:
         raise Invalid(
             "a replacement is removed with a reason",
@@ -516,7 +516,7 @@ def update_replacement(
                 {name: "which item took the place of which, and when, is not changed"},
             )
     if "reason" in fields:
-        given = records.clean(fields["reason"])
+        given = records.clean(fields["reason"], "reason")
         if not given:
             raise Invalid("a replacement has a reason", {"reason": "must not be blank"})
         values["reason"] = (
@@ -525,7 +525,7 @@ def update_replacement(
             else choices.checked(db, "replacement_reason", given, "reason")
         )
     if "reference" in fields:
-        reference = records.clean(fields["reference"])
+        reference = records.clean(fields["reference"], "reference", replacement)
         if reference is not None and len(reference) > MAX_REFERENCE:
             raise Invalid(
                 "the reference is too long", {"reference": f"at most {MAX_REFERENCE} characters"}

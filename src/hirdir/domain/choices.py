@@ -149,7 +149,7 @@ def create_choice(
         list_name=list_name,
         value=value,
         value_key=value,
-        label=label.strip() or value,
+        label=records.clean(label, "label") or value,
         sort=sort,
         active=active,
     )
@@ -165,7 +165,7 @@ def update_choice(
     records.refuse_stale(choice, row_version)
     values: dict[str, Any] = {}
     if "label" in fields:
-        label = records.clean(fields["label"])
+        label = records.clean(fields["label"], "label", choice)
         if label is None:
             raise Invalid("the label is not acceptable", {"label": "must not be blank"})
         values["label"] = label

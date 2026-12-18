@@ -607,10 +607,10 @@ def region_ancestry() -> Any:
 # --- checking ------------------------------------------------------------------------
 
 
-def _name(fields: dict[str, Any], values: dict[str, Any]) -> None:
+def _name(fields: dict[str, Any], values: dict[str, Any], record: Any | None) -> None:
     if "name" not in fields:
         return
-    name = records.clean(fields["name"])
+    name = records.clean(fields["name"], "name", record)
     if name is None or SEPARATOR in name:
         raise Invalid(
             "the name is not acceptable",
@@ -629,21 +629,23 @@ def _code(fields: dict[str, Any], values: dict[str, Any], record: Any | None) ->
     """Check a code. One that the place holds from before is kept by a change that gives
     it again, as its own file does."""
     if "code" in fields:
-        code = records.clean(fields["code"])
+        code = records.stripped(fields["code"])
         held = record.code if record is not None else None
         if code and code != held and breaks_a_line(code):
             raise Invalid(
                 "the code is not acceptable",
                 {"code": "one line, with no line break, tab or other control character"},
             )
-        values["code"] = code
+        values["code"] = records.clean(code, "code", record)
         values["code_key"] = records.key(code) if code else None
 
 
-def _texts(fields: dict[str, Any], values: dict[str, Any], names: Sequence[str]) -> None:
+def _texts(
+    fields: dict[str, Any], values: dict[str, Any], record: Any | None, names: Sequence[str]
+) -> None:
     for name in names:
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, record)
 
 
 def _addresses(
@@ -693,7 +695,7 @@ def _coordinates(fields: dict[str, Any], values: dict[str, Any], record: Any | N
 def _time_zone(fields: dict[str, Any], values: dict[str, Any]) -> None:
     """Take the time zone of a site, or none: it then has the application's."""
     if "time_zone" in fields:
-        name = records.clean(fields["time_zone"])
+        name = records.stripped(fields["time_zone"])
         values["time_zone"] = settings.checked_zone(name, "time_zone") if name is not None else None
 
 
@@ -832,10 +834,10 @@ def _status(fields: dict[str, Any], values: dict[str, Any]) -> None:
         values["record_status"] = records.checked_status(fields["record_status"])
 
 
-def _links(fields: dict[str, Any], values: dict[str, Any]) -> None:
+def _links(fields: dict[str, Any], values: dict[str, Any], record: Any | None) -> None:
     """Take the links of a place: its own, changed whole. A place inherits none."""
     if records.LINKS in fields:
-        values[records.LINKS] = records.checked_links(fields[records.LINKS])
+        values[records.LINKS] = records.checked_links(fields[records.LINKS], record=record)
 
 
 # --- the support weight of a place (P-139, P-155) ---
@@ -883,13 +885,13 @@ def _checked_region(db: Session, fields: dict[str, Any], region: Region | None) 
     values: dict[str, Any] = {}
     # Checked against the regions and sites beside it, so nobody else may be changing them.
     dialect.hold_other_writers(db)
-    _name(fields, values)
+    _name(fields, values, region)
     _code(fields, values, region)
-    _texts(fields, values, (*SHIPPING, "notes"))
+    _texts(fields, values, region, (*SHIPPING, "notes"))
     _addresses(db, fields, values, region, (countries.SHIPPING,))
     _operator(db, fields, values, region)
     _status(fields, values)
-    _links(fields, values)
+    _links(fields, values, region)
     _support_weight(fields, values)
     if "parent_region_hid" in fields:
         parent_hid = fields["parent_region_hid"] or None
@@ -926,16 +928,16 @@ def _checked_region(db: Session, fields: dict[str, Any], region: Region | None) 
 def _checked_site(db: Session, fields: dict[str, Any], site: Site | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     dialect.hold_other_writers(db)
-    _name(fields, values)
+    _name(fields, values, site)
     _code(fields, values, site)
-    _texts(fields, values, (*ADDRESS_FIELDS, *SHIPPING, "notes"))
+    _texts(fields, values, site, (*ADDRESS_FIELDS, *SHIPPING, "notes"))
     _addresses(db, fields, values, site, (countries.STREET, countries.SHIPPING))
     _same_as_address(fields, values, site)
     _operator(db, fields, values, site)
     _coordinates(fields, values, site)
     _time_zone(fields, values)
     _status(fields, values)
-    _links(fields, values)
+    _links(fields, values, site)
     _support_weight(fields, values)
     if "region_hid" in fields:
         _linked(db, Region, "region_hid", fields["region_hid"], site, "region")
@@ -978,18 +980,18 @@ def _checked_location(
 ) -> dict[str, Any]:
     values: dict[str, Any] = {}
     dialect.hold_other_writers(db)
-    _name(fields, values)
+    _name(fields, values, location)
     _code(fields, values, location)
-    _texts(fields, values, (*ADDRESS_FIELDS, *SHIPPING, "notes"))
+    _texts(fields, values, location, (*ADDRESS_FIELDS, *SHIPPING, "notes"))
     _addresses(db, fields, values, location, (countries.STREET, countries.SHIPPING))
     _same_as_address(fields, values, location)
     _operator(db, fields, values, location)
     _coordinates(fields, values, location)
     _status(fields, values)
-    _links(fields, values)
+    _links(fields, values, location)
     _support_weight(fields, values)
     if "kind" in fields:
-        kind = records.clean(fields["kind"])
+        kind = records.clean(fields["kind"], "kind")
         values["kind"] = choices.checked(db, KIND_LIST, kind, "kind") if kind else None
     if "site_hid" in fields:
         if location is not None and fields["site_hid"] != location.site_hid:

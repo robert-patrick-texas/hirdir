@@ -185,7 +185,7 @@ def checked_staff(db: Session, asked: Mapping[str, Any]) -> tuple[balance.StaffT
     add: list[LineTried] = []
     for number, one in enumerate(_listed(asked, "add")):
         field = f"staff.add.{number}"
-        name = records.clean(one.get("name"))
+        name = records.clean(one.get("name"), f"{field}.name")
         if not isinstance(name, str):
             raise Invalid("a staff line has a name", {f"{field}.name": "must not be blank"})
         quantity = _units(

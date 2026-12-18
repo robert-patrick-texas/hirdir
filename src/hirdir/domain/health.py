@@ -205,7 +205,7 @@ def observation(
     current = record.observed_status if record is not None else None
     status = current
     if "observed_status" in fields:
-        given = records.clean(fields["observed_status"])
+        given = records.clean(fields["observed_status"], "observed_status")
         if given is not None:
             given = records.key(str(given))
             if given not in OBSERVED:

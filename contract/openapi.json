@@ -6775,7 +6775,7 @@
       },
       "CircuitDeviceOut": {
         "additionalProperties": false,
-        "description": "An item or a device group that a circuit connects, on one of its sides. One on the\nA side receives at the download rate, and one on the Z side at the upload rate.",
+        "description": "An item or a device group that a circuit connects, on one of its sides. On\neither side it receives at the download rate and sends at the upload rate (P-388).",
         "properties": {
           "circuit_hid": {
             "title": "Circuit Hid",
@@ -6969,7 +6969,7 @@
           },
           "down_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The rate in force toward the A side: its own, or the full rate of the port, `port`."
+            "description": "The download rate in force, what each end receives: its own, or the full rate of the port, `port`."
           },
           "site_contacts": {
             "anyOf": [
@@ -6999,7 +6999,7 @@
           },
           "up_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The rate in force away from the A side: its own, or the full rate of the port, `port`."
+            "description": "The upload rate in force, what each end sends: its own, or the full rate of the port, `port`."
           },
           "z_activated_on": {
             "$ref": "#/components/schemas/EffectiveValue",
@@ -7824,7 +7824,7 @@
                 "type": "null"
               }
             ],
-            "description": "The rate it is limited to toward the A side. Blank is the port's speed.",
+            "description": "The download rate, what each end receives. Blank is the port's speed.",
             "title": "Down Mbps"
           },
           "effective": {
@@ -8006,7 +8006,7 @@
                 "type": "null"
               }
             ],
-            "description": "The rate it is limited to away from the A side. Blank is the port's speed.",
+            "description": "The upload rate, what each end sends. Blank is the port's speed.",
             "title": "Up Mbps"
           },
           "updated_at": {

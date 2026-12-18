@@ -203,7 +203,7 @@ def _named(found: Sequence[Circuit]) -> str:
 def _checked(db: Session, fields: dict[str, Any], group: CircuitGroup | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "name" in fields:
-        name = records.clean(fields["name"])
+        name = records.clean(fields["name"], "name", group)
         if name is None or ";" in name:
             raise Invalid(
                 "the name is not acceptable",
@@ -227,7 +227,7 @@ def _checked(db: Session, fields: dict[str, Any], group: CircuitGroup | None) ->
         )
     for name in ("description", "notes"):
         if name in fields:
-            values[name] = records.clean(fields[name])
+            values[name] = records.clean(fields[name], name, group)
     if "owner_hid" in fields:
         # A retired owner keeps what refers to it (P-311).
         values["owner_hid"] = records.linked(

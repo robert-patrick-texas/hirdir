@@ -168,8 +168,8 @@ class CircuitCostPatch(Model):
 
 
 class CircuitDeviceOut(Model):
-    """An item or a device group that a circuit connects, on one of its sides. One on the
-    A side receives at the download rate, and one on the Z side at the upload rate."""
+    """An item or a device group that a circuit connects, on one of its sides. On
+    either side it receives at the download rate and sends at the upload rate (P-388)."""
 
     hid: str
     circuit_hid: str
@@ -240,12 +240,12 @@ class CircuitEffective(Model):
         "to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155)."
     )
     down_mbps: EffectiveValue = Field(
-        description="The rate in force toward the A side: its own, or the full rate of the "
-        "port, `port`."
+        description="The download rate in force, what each end receives: its own, or the "
+        "full rate of the port, `port`."
     )
     up_mbps: EffectiveValue = Field(
-        description="The rate in force away from the A side: its own, or the full rate of "
-        "the port, `port`."
+        description="The upload rate in force, what each end sends: its own, or the full "
+        "rate of the port, `port`."
     )
     z_installed_on: EffectiveValue = Field(
         description="The Z side's installation in force (P-320): its own, `own`, or the A "
@@ -311,10 +311,10 @@ class CircuitOut(Model):
     circuit_type: str | None
     port_mbps: Mbps | None
     down_mbps: Mbps | None = Field(
-        description="The rate it is limited to toward the A side. Blank is the port's speed."
+        description="The download rate, what each end receives. Blank is the port's speed."
     )
     up_mbps: Mbps | None = Field(
-        description="The rate it is limited to away from the A side. Blank is the port's speed."
+        description="The upload rate, what each end sends. Blank is the port's speed."
     )
     speed: str | None = Field(description="The speed written short: 1G / 200M / 20M.")
     a_location_hid: str | None

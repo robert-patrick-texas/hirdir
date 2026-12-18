@@ -195,7 +195,7 @@ def create(db: Session, context: AuditContext, fields: dict[str, Any]) -> Extern
 
 def _checked_id(db: Session, value: Any, one: ExternalId) -> str:
     """Return the ID a change gives, which no other record of the kind has in the system."""
-    text = records.clean(value)
+    text = records.clean(value, "external_id", one)
     if not isinstance(text, str):
         raise Invalid(
             "an ID is not blank", {"external_id": "not blank; remove the ID where there is none"}
