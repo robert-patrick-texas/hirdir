@@ -336,8 +336,17 @@ test("a list keeps its place: Back and a link back show the rows it was on, with
   const late = listed();
   await menuBar.getByRole("link", { name: "Items", exact: true }).click();
   await late;
+  // 0.9.27: first what tells a grid that draws late from one that lost its place, how far it
+  // is scrolled, then that it says so: the row opened is drawn only once the grid is back at
+  // it (review of round 3, pages-5).
+  await expect
+    .poll(() => scrolled(grid), { message: "the grid back where it was", timeout: 20_000 })
+    .toBeGreaterThan(900);
+  await expect(page.getByTestId("grid-cell-note")).toHaveText(
+    "Back where the list was left. The row opened last is marked.",
+    { timeout: 20_000 },
+  );
   await expect(opened).toHaveClass(/row-opened/);
-  expect(await scrolled(grid)).toBeGreaterThan(900);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await expect(menuBar).toBeInViewport({ ratio: 1 });
   await page.unroute("**/api/v1/items/query");
