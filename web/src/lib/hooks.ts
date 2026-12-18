@@ -434,13 +434,17 @@ export function useRemoved(reload: () => void): Removed {
 /**
  * 0.9.27: whether a failure is said as a warning, in orange, and not as an error, in red
  * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
- * refusal, a press not sent, a busy server or a proxy's 429, which ask to wait, and a row
- * that someone else removed meanwhile (P-386). A value refused, the server out of reach and
- * a fault of the server are errors.
+ * refusal, a press not sent, a busy server, a change that waited for another to be stored
+ * or a proxy's 429, which ask to wait, and a row that someone else removed meanwhile (P-386).
+ * A value refused, the server out of reach and a fault of the server are errors.
  */
 export function warns(error: ApiError): boolean {
   return (
-    offersReload(error) || error.busy !== null || error.status === 429 || removedMeanwhile(error)
+    offersReload(error) ||
+    error.busy !== null ||
+    error.waited ||
+    error.status === 429 ||
+    removedMeanwhile(error)
   );
 }
 

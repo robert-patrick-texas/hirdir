@@ -1,7 +1,8 @@
 // 0.9.8, a field that must be filled says so at a glance (P-260): the word "required"
-// beside its label stands in the orange of a warning on its ground, where it was small and
-// grey, and the field has a mark down its left edge while it is still empty, which
-// goes when it is filled. The words of the label are as they were.
+// beside its label stands in amber on its ground, where it was small and grey, and the
+// field has a mark down its left edge while it is still empty, which goes when it is
+// filled. The words of the label are as they were. 0.9.27: the amber of a state to notice,
+// not the orange of a warning (P-387 (2), the owner's answer of 2026-12-18).
 //
 // The file keeps the rules of support.ts: an Admin of its own, and it makes nothing:
 // the form is opened, measured and left.
@@ -32,7 +33,7 @@ test("a required field is marked in colour, and its edge until it is filled", as
       colour: style.color,
       ground: style.backgroundColor,
       weight: Number(style.fontWeight),
-      warn: root.getPropertyValue("--warn").trim(),
+      amber: root.getPropertyValue("--amber").trim(),
       muted: root.getPropertyValue("--muted").trim(),
     };
   });
@@ -44,7 +45,7 @@ test("a required field is marked in colour, and its edge until it is filled", as
     const seenAs = getComputedStyle(span).color;
     span.remove();
     return seenAs;
-  }, colours.warn);
+  }, colours.amber);
   expect(colours.colour).toBe(probe);
   expect(colours.ground).not.toBe("rgba(0, 0, 0, 0)");
   expect(colours.weight).toBeGreaterThanOrEqual(600);

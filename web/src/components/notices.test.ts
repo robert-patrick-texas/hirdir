@@ -26,6 +26,15 @@ const REFUSED = new ApiError({
 const UNREACHED = new ApiError({ status: 0, title: "Network error" });
 const FAULT = new ApiError({ status: 500, title: "Internal Server Error" });
 const TOO_MANY = new ApiError({ status: 429, title: "Too Many Requests", retryAfter: 2 });
+// The 503 of a change that waited for another to be stored, which the server does not flag
+// as busy.
+const WAITED = new ApiError({
+  status: 503,
+  title: "Busy",
+  detail: "another change is being stored and this one was not made; try again in a moment",
+});
+// A 503 of something in front of the server, with no problem of the server's.
+const PROXY = new ApiError({ status: 503, title: "The server answered 503" });
 const BUSY = new ApiError({
   status: 503,
   title: "Service Unavailable",
@@ -75,10 +84,19 @@ describe("the kind of a notice, by its class (P-387 (2))", () => {
     expect(classOf(problem(TOO_MANY))).toBe("alert alert-warn");
   });
 
+  // 0.9.27, the owner's answer of 2026-12-18: nothing typed is wrong, and the person waits.
+  it("is a warning for a change refused because another was being stored", () => {
+    expect(classOf(problem(WAITED))).toBe("alert alert-warn");
+    expect(text(problem(WAITED))).toBe(
+      "Busy. Another change is being stored and this one was not made; try again in a moment.",
+    );
+  });
+
   it("is an error for a value refused, the server out of reach and a fault of the server", () => {
     expect(classOf(problem(REFUSED))).toBe("alert alert-error");
     expect(classOf(problem(UNREACHED))).toBe("alert alert-error");
     expect(classOf(problem(FAULT))).toBe("alert alert-error");
+    expect(classOf(problem(PROXY))).toBe("alert alert-error");
   });
 
   it("is the same where a page goes on trying: out of reach an error, busy a warning", () => {

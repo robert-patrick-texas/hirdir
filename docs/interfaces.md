@@ -5712,7 +5712,7 @@ A form that changes a record keeps its buttons, Save and Undo, at the foot of th
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
 field that searches finds is brought into the window as it comes, above those buttons. A field
-that must be filled says `(required)` beside its label, in orange on its ground, and
+that must be filled says `(required)` beside its label, in amber on its ground, and
 has a mark down its left edge while it is still empty, which goes when it is filled
 (P-260).
 
@@ -5731,15 +5731,24 @@ try again."
 
 0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
 act on where nothing typed is wrong: Record changed, "Not sent: record still loading", the
-note "Changed, now …" beneath a field, a busy server, background work that does not
-run, the notes of a renewal, a row that someone else removed meanwhile, and the mark of a
-field that must be filled. An error is a
+note "Changed, now …" beneath a field, a busy server, a change refused because another was
+being stored, too many attempts, background work that does not run, the notes of a
+renewal, and a row that someone else removed meanwhile. An error is a
 value refused, the server out of reach, or a fault of the server. A notice of either kind
 has its edge and its words in its colour, on a ground tinted with that colour. A note that
-warns, such as a note of a renewal, has its edge and its ground in orange. The words of
+warns, such as a note of a renewal, has its edge and its ground in orange, and its words in
+the colour of the text, as it is long and may hold links, lists and buttons. The words of
 each have a contrast of at least 4.5 to 1 with their ground, and its edge at least 3 to
 1 with the page, in the light and the dark scheme. A colour never says it alone: the
 words say it too.
+
+0.9.27: a state to notice keeps an amber of its own, apart from the orange of a warning, so
+that orange says a warning alone (P-387 (2)). The amber marks a badge (Retired, Draft,
+Lapsed, Renewal pending and the like), the dot of a degraded health and its part of the
+bar of health on the scoreboard, the mark of a field that must be filled, the ground of a registration
+to be looked at, and a corrected week of the trend. It is `--amber` beside `--warn`, in the
+light and the dark scheme. Its words have a contrast of at least 4.5 to 1 with its ground,
+and its edge and its dot at least 3 to 1 with the page.
 
 A count written in a sentence has the separator of thousands, as "34,778 items" (P-195).
 
