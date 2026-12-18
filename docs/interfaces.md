@@ -5781,8 +5781,12 @@ a change is out stays. Anywhere else the second change is not sent: "Not sent: r
 loading. Check it, then try again." The words stand where the refusal of that form or row
 stands, in orange, with Reload, until the next press. So Down pressed twice moves a value of a
 list of choices once, until the list is read again. The same holds where another form of the
-page made the first change of the record. Before, the second change was sent at the version
-before the first, and refused as "Record changed. Not saved: someone else changed it first."
+page made the first change of the record, and where the record was changed as a part of
+another change: the item that Replace takes away, and the account that Bring back brings
+back. Pressed while the first change is still out, the change of another form or row is not
+sent either, and says "Not sent: another change is under way. Try again.", with no Reload.
+Before, the second change was sent at the version before the first, and refused as "Record
+changed. Not saved: someone else changed it first."
 
 0.9.27: a row whose record someone else removed meanwhile is said above its table, in
 orange, when it is changed: "Not saved: someone else removed it." (P-386). The page reads

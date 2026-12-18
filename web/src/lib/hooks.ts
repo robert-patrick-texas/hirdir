@@ -342,19 +342,26 @@ function unanswered(error: ApiError): boolean {
 const answered = new Map<string, number>();
 
 /**
- * Note the version of the record that a change taken was answered with. An answer that names
- * no record, as a setting's, is of the record the change was sent for.
+ * Note the version of each record that a change taken was answered with: the record itself, and
+ * one that is a part of the answer, as the item that left is of a replacement. An answer that
+ * names no record, as a setting's, is of the record the change was sent for.
  */
 function noteAnswer(answer: unknown, sentFor: string | undefined): void {
   if (typeof answer !== "object" || answer === null) return;
-  const { hid = sentFor, row_version: version } = answer as Record<string, unknown>;
-  if (typeof hid === "string" && typeof version === "number") answered.set(hid, version);
+  for (const part of [{ hid: sentFor, ...answer }, ...Object.values(answer)]) {
+    const { hid, row_version: version } = (part ?? {}) as Record<string, unknown>;
+    if (typeof hid === "string" && typeof version === "number") answered.set(hid, version);
+  }
 }
 
 /** Whether a change of a record sent from this page was taken since the version given. */
 function changedSince({ version, hid }: Partial<Row>): boolean {
   return version !== undefined && hid !== undefined && version < (answered.get(hid) ?? version);
 }
+
+// 0.9.27: the records that the changes under way are sent for, by their HIDs. Another form's
+// change of one of them would be refused as someone else's (P-386).
+const underWay = new Set<string>();
 
 // 0.9.27: the stale refusals that Reload was pressed under (P-384).
 const reloads = new WeakSet<ApiError>();
@@ -391,10 +398,13 @@ export function offersReload(error: ApiError): boolean {
   return error.stale || unsent.has(error);
 }
 
-// 0.9.27: the answers of presses made while another change of their action was under way.
+// 0.9.27: the answers of presses made while another change of their action or record was under way.
 const tooSoon = new WeakSet<ApiError>();
 
-/** What a press made while another change of its action is under way is answered (P-386). */
+/**
+ * What a press made while another change of its action, or of its record, is under way is
+ * answered (P-386).
+ */
 function waitsForAnother(): ApiError {
   const failure = new ApiError({
     status: 409,
@@ -547,7 +557,9 @@ export function noticeClass(error: ApiError): string {
  * change of the action is under way is not sent, and the row pressed says so: "Not sent:
  * another change is under way. Try again." The words stay until the next press. Where the
  * change under way was of that very record, they go with its answer, which the row then
- * shows. An action of boxes that are pressed several at once is given `several` (P-386).
+ * shows. An action of boxes that are pressed several at once is given `several` (P-386). The
+ * same words answer a press of any form of the page while a change of the same record is under
+ * way from another: the version it holds is about to be old by the person's own change.
  */
 export function useAction(
   version?: number | Versions,
@@ -654,24 +666,27 @@ export function useAction(
   // Whether a change is under way, and the press that was not sent for it, with its record.
   const out = useRef(false);
   const [early, setEarly] = useState<{ of: string | null; error: ApiError } | null>(null);
-  const sendAlone = useCallback<Action["run"]>(
-    async (change, of, others) => {
+  const run = useCallback<Action["run"]>(
+    async (change, of, others = []) => {
       const whose = (of ?? record.current).hid ?? null;
-      if (out.current) {
+      const sent = [whose, ...others.map((one) => one.hid)].filter((one) => one !== null);
+      if ((out.current && !several) || sent.some((one) => underWay.has(one))) {
         const failure = waitsForAnother();
         setEarly({ of: whose, error: failure });
         return { ok: false, error: failure };
       }
       out.current = true;
+      for (const one of sent) underWay.add(one);
       setEarly(null);
       try {
         return await send(change, of, others);
       } finally {
         out.current = false;
+        for (const one of sent) underWay.delete(one);
         setEarly((was) => (was?.of === whose ? null : was));
       }
     },
-    [send],
+    [send, several],
   );
   const clear = useCallback(() => {
     setError(null);
@@ -679,7 +694,6 @@ export function useAction(
   }, []);
   const refusal = (hid: string | null) =>
     early?.of === hid ? early.error : row === hid ? error : null;
-  const run = several ? send : sendAlone;
   return { busy, error: early?.error ?? error, refusal, run, clear };
 }
 

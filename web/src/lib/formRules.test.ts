@@ -1347,6 +1347,62 @@ describe("a second change of a record before the page has read the first", () =>
     await part.leave();
   });
 
+  // Replace answers the item that left and the one that came, and Bring back the account.
+  it("is not sent where the change before answered the record as a part of what it made", async () => {
+    const part = await action(3, "ITM-000116");
+    const made = {
+      hid: "RPL-000001",
+      row_version: 1,
+      old_item: { hid: "ITM-000116", row_version: 4 },
+    };
+    expect(await part.run(() => Promise.resolve(made))).toMatchObject({ ok: true });
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    expect(part.now.error?.title).toBe("Not sent: record still loading");
+    await part.leave();
+  });
+
+  // Two forms of one record: the server takes the first, and would refuse the second as stale.
+  it("is not sent while another form's change of the record is under way, and says so", async () => {
+    const [one, other] = [{}, {}] as [{ now: Action }, { now: Action }];
+    const root = createRoot(stage.container as unknown as Element);
+    const page = (at: number) =>
+      act(async () =>
+        root.render(
+          [one, other].map((seen, key) =>
+            createElement(Part, { key, at, hid: "ITM-000117", seen }),
+          ),
+        ),
+      );
+    await page(3);
+    let end: (taken: unknown) => void = () => {};
+    let first: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = one.now.run(() => new Promise<unknown>((done) => (end = done)));
+    });
+    const send = vi.fn(() => Promise.resolve({ hid: "ITM-000117", row_version: 5 }));
+    await act(async () => {
+      await other.now.run(send);
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(one.now.error).toBeNull();
+    expect(other.now.error?.title).toBe("Not sent: another change is under way");
+    await act(async () => {
+      end({ hid: "ITM-000117", row_version: 4 });
+      await first;
+    });
+    // The page reads the record as the first left it: the words stay until the next press.
+    await page(4);
+    expect(other.now.error?.title).toBe("Not sent: another change is under way");
+    await act(async () => {
+      await other.now.run(send);
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(other.now.error).toBeNull();
+    await act(async () => root.unmount());
+  });
+
   // Up and Down send each value whose place number changes, and not always the one pressed.
   it("is not sent where any record it sends is one that the change before made newer", async () => {
     const pressed = { version: 1, hid: "ROW-000071" };
