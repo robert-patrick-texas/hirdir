@@ -7,7 +7,7 @@
 // stack is on the stack, and is not listed on its members. Last, the linked systems, as
 // InOtherSystems.tsx has them on the other kinds of record.
 
-import { type FormEvent, Fragment, useEffect, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, api, type Schemas } from "../api";
 import { useAction, useHeld, useLoad } from "../lib/hooks";
@@ -93,7 +93,6 @@ export function Registrations(props: RegistrationsProps) {
   const unreported = notReportedBy(review);
   const filter = holderFilter(holder);
   const [editing, setEditing] = useState<string | null>(null);
-  const action = useAction();
   // 0.9.3: a system's kind by its label in the list, which a site may have changed (P-170).
   const choices = useChoices();
   const kindOf = (value: string) => choiceLabel(choices.data, SYSTEM_KIND_LIST, value);
@@ -139,19 +138,6 @@ export function Registrations(props: RegistrationsProps) {
     onChanged(text);
   }
 
-  async function patch(row: Registration, body: Record<string, unknown>, done: string) {
-    // The button pressed is not disabled meanwhile, which would take the keyboard off it.
-    if (action.busy) return false;
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/registrations/{hid}", {
-        path: { hid: row.hid },
-        body: { row_version: row.row_version, ...body },
-      }),
-    );
-    if (result.ok) changed(done);
-    return result.ok;
-  }
-
   return (
     <section aria-labelledby="registrations">
       <h2 id="registrations" ref={openers.opener(HEADING)} tabIndex={-1}>
@@ -159,7 +145,6 @@ export function Registrations(props: RegistrationsProps) {
       </h2>
       {note && (registers || throughGroups.length > 0) && <p className="hint">{note}</p>}
       <Problem error={found.error} />
-      <Problem error={action.error} onReload={found.reload} />
       {boxes && (
         <Boxes
           holder={holder}
@@ -262,36 +247,33 @@ export function Registrations(props: RegistrationsProps) {
                       </td>
                       {mayEdit && (
                         <td className="row-actions">
-                          {!removed && (
+                          <ChangeAtOnce
+                            registration={row}
+                            label="Confirmed now"
+                            hiddenLabel={`${row.system.name} confirmed it now`}
+                            offered={!removed}
+                            change={() => ({
+                              confirmed_at: new Date().toISOString(),
+                              // What the system was asked to take, it has.
+                              ...(row.status === "pending"
+                                ? { status: "registered" as const }
+                                : {}),
+                            })}
+                            onDone={() => changed(`${row.system.name} confirmed ${whose}, now.`)}
+                            onReload={found.reload}
+                          >
                             <button
                               type="button"
-                              aria-label={`${row.system.name} confirmed it now`}
-                              onClick={() =>
-                                patch(
-                                  row,
-                                  {
-                                    confirmed_at: new Date().toISOString(),
-                                    // What the system was asked to take, it has.
-                                    ...(row.status === "pending" ? { status: "registered" } : {}),
-                                  },
-                                  `${row.system.name} confirmed ${whose}, now.`,
-                                )
-                              }
+                              ref={openers.opener(row.hid)}
+                              aria-label={`Change the registration with ${row.system.name}`}
+                              onClick={() => {
+                                openers.forget();
+                                setEditing((was) => (was === row.hid ? null : row.hid));
+                              }}
                             >
-                              Confirmed now
+                              Change
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            ref={openers.opener(row.hid)}
-                            aria-label={`Change the registration with ${row.system.name}`}
-                            onClick={() => {
-                              openers.forget();
-                              setEditing((was) => (was === row.hid ? null : row.hid));
-                            }}
-                          >
-                            Change
-                          </button>
+                          </ChangeAtOnce>
                         </td>
                       )}
                     </tr>
@@ -337,20 +319,17 @@ export function Registrations(props: RegistrationsProps) {
                                 `retire the ${noun}`
                               )}
                               .{" "}
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  const set = await patch(
-                                    row,
-                                    { status: "registered" },
-                                    `${whose} is registered with ${row.system.name} again.`,
-                                  );
+                              <ChangeAtOnce
+                                registration={row}
+                                label="Set back to Registered"
+                                change={() => ({ status: "registered" })}
+                                onDone={() => {
                                   // This button goes with the line it stands in.
-                                  if (set) openers.closed(row.hid, true);
+                                  openers.closed(row.hid, true);
+                                  changed(`${whose} is registered with ${row.system.name} again.`);
                                 }}
-                              >
-                                Set back to Registered
-                              </button>
+                                onReload={found.reload}
+                              />
                             </>
                           ) : (
                             `The Inventory role sets the registration back to Registered, or retires the ${noun}.`
@@ -381,6 +360,50 @@ export function Registrations(props: RegistrationsProps) {
         onReload={found.reload}
       />
     </section>
+  );
+}
+
+/**
+ * A button that changes a registration at once, as Confirmed now does, then what comes after
+ * it. The button pressed is not disabled meanwhile, which would take the keyboard off it: a
+ * press then sends nothing. 0.9.27: sent with the registration's version, so that its stale
+ * refusal says so where it was pressed, with Reload, and goes once the registration is read
+ * newer (P-386).
+ */
+function ChangeAtOnce(props: {
+  registration: Registration;
+  label: string;
+  hiddenLabel?: string;
+  offered?: boolean;
+  change: () => Omit<Schemas["RegistrationPatch"], "row_version">;
+  onDone: () => void;
+  onReload: () => void;
+  children?: ReactNode;
+}) {
+  const { registration, label, hiddenLabel, offered = true, change, onDone, onReload } = props;
+  const action = useAction(registration.row_version, registration.hid);
+
+  async function press() {
+    if (action.busy) return;
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/registrations/{hid}", {
+        path: { hid: registration.hid },
+        body: { row_version: registration.row_version, ...change() },
+      }),
+    );
+    if (result.ok) onDone();
+  }
+
+  return (
+    <>
+      {offered && (
+        <button type="button" aria-label={hiddenLabel} onClick={press}>
+          {label}
+        </button>
+      )}
+      {props.children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
   );
 }
 

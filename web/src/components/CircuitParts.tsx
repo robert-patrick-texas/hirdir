@@ -1153,9 +1153,8 @@ function EndLine(props: {
 export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
   const { circuit, mayEdit, onChanged, read } = props;
   const removing = useAction();
-  const moving = useAction();
   const [open, setOpen] = useState<string | null>(null);
-  const busy = moving.busy || removing.busy;
+  const busy = removing.busy;
   const openers = useOpeners(read, busy);
   const devices = circuit.devices ?? [];
   const sorting = useSorting(devices, {
@@ -1178,18 +1177,6 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
     onChanged(`${device.name} is no longer connected to ${circuit.name}.`);
   }
 
-  async function move(device: Device) {
-    const side = otherSide(device.side);
-    const result = await moving.run(() =>
-      api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
-        path: { hid: circuit.hid, link_hid: device.hid },
-        body: { row_version: device.row_version, side },
-      }),
-    );
-    openers.closed(moverOf(device), result.ok);
-    if (result.ok) onChanged(`${device.name} is now on the ${sideLabel(side)} of ${circuit.name}.`);
-  }
-
   function close(device: Device, reading = false) {
     setOpen(null);
     openers.closed(device.hid, reading);
@@ -1200,7 +1187,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
       <h2 id="devices" ref={openers.opener(HEADING)} tabIndex={-1}>
         Devices
       </h2>
-      <Problem error={removing.error ?? moving.error} />
+      <Problem error={removing.error} />
       {devices.length === 0 ? (
         <p className="muted">No device is connected.</p>
       ) : (
@@ -1271,26 +1258,29 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                         >
                           Change
                         </button>
-                        <button
-                          type="button"
-                          ref={openers.opener(moverOf(device))}
-                          onClick={() => move(device)}
+                        <MoveDevice
+                          circuit={circuit}
+                          device={device}
                           disabled={busy}
+                          opener={openers.opener(moverOf(device))}
+                          onMoved={(ok) => openers.closed(moverOf(device), ok)}
+                          onChanged={onChanged}
+                          onReload={read.reload}
                         >
-                          To the {sideLabel(otherSide(device.side))}
-                        </button>
-                        <ConfirmButton
-                          label="Disconnect"
-                          title={`Disconnect ${device.name} from ${circuit.name}?`}
-                          confirmLabel="Disconnect"
-                          onConfirm={() => remove(device)}
-                          disabled={removing.busy}
-                        >
-                          <p>
-                            For a device connected by mistake, or one that was taken out. The device
-                            itself stays, and the removal is in the audit trail with what it was.
-                          </p>
-                        </ConfirmButton>
+                          <ConfirmButton
+                            label="Disconnect"
+                            title={`Disconnect ${device.name} from ${circuit.name}?`}
+                            confirmLabel="Disconnect"
+                            onConfirm={() => remove(device)}
+                            disabled={removing.busy}
+                          >
+                            <p>
+                              For a device connected by mistake, or one that was taken out. The
+                              device itself stays, and the removal is in the audit trail with what
+                              it was.
+                            </p>
+                          </ConfirmButton>
+                        </MoveDevice>
                       </td>
                     )}
                   </tr>
@@ -1330,6 +1320,48 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
 /** What the button that moves a device to the other side is known by. */
 function moverOf(device: Device): string {
   return `move ${device.hid}`;
+}
+
+/**
+ * The button that moves a device to the other side, and the buttons after it in its row.
+ * 0.9.27: sent with the version of the device's connection, so that its stale refusal says
+ * so in the row, with Reload, and goes once the circuit is read with a newer one (P-386).
+ */
+function MoveDevice(props: {
+  circuit: Circuit;
+  device: Device;
+  disabled: boolean;
+  opener: (button: HTMLElement | null) => (() => void) | undefined;
+  /** The move was answered: whether it was taken. */
+  onMoved: (ok: boolean) => void;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+  children: ReactNode;
+}) {
+  const { circuit, device, disabled, opener, onMoved, onChanged, onReload, children } = props;
+  const action = useAction(device.row_version, device.hid);
+  const side = otherSide(device.side);
+
+  async function move() {
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/circuits/{hid}/devices/{link_hid}", {
+        path: { hid: circuit.hid, link_hid: device.hid },
+        body: { row_version: device.row_version, side },
+      }),
+    );
+    onMoved(result.ok);
+    if (result.ok) onChanged(`${device.name} is now on the ${sideLabel(side)} of ${circuit.name}.`);
+  }
+
+  return (
+    <>
+      <button type="button" ref={opener} onClick={move} disabled={disabled || action.busy}>
+        To the {sideLabel(side)}
+      </button>
+      {children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
+  );
 }
 
 const INTERFACE_HINT =

@@ -4,7 +4,7 @@
 // selected are put under a contract in one request. A coverage is ended with a date and
 // is never removed.
 
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import {
@@ -276,7 +276,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   });
   const day = today();
   const open = rows.find((row) => row.hid === ending) ?? null;
-  const action = useAction();
+  const removing = useAction();
   const pending = renewalPending(item.coverage);
   // Out of service, the contracts that still count it, each once: the list to send the vendor.
   const counting = item.out_of_service_contracts.filter(
@@ -295,40 +295,9 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
     onChanged(text);
   }
 
-  /** Say that the vendor has been told the item left: the mark is cleared. */
-  async function vendorTold(row: Coverage) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
-        path: { hid: row.contract_hid, coverage_hid: row.hid },
-        body: { row_version: row.row_version, left_service: false },
-      }),
-    );
-    if (result.ok) {
-      changed(`${row.contract.vendor} has been told that ${itemName(item)} left service.`);
-    }
-  }
-
-  /**
-   * Open again a coverage that was ended because the item left, for an item that was
-   * brought back: its end and its mark are cleared, and it runs with its contract.
-   */
-  async function openAgain(row: Coverage) {
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
-        path: { hid: row.contract_hid, coverage_hid: row.hid },
-        body: { row_version: row.row_version, ends_on: null, left_service: false },
-      }),
-    );
-    if (result.ok) {
-      changed(
-        `The coverage of ${itemName(item)} under ${row.contract.number} is open again, with the period of the contract.`,
-      );
-    }
-  }
-
   /** Remove a coverage that was a mistake. What it was is in the audit trail. */
   async function remove(row: Coverage) {
-    const result = await action.run(() =>
+    const result = await removing.run(() =>
       api.request("delete", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
         path: { hid: row.contract_hid, coverage_hid: row.hid },
       }),
@@ -394,7 +363,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
         )}
       </dl>
       <Problem error={found.error} />
-      <Problem error={action.error} onReload={() => setTurn((count) => count + 1)} />
+      <Problem error={removing.error} />
       {found.loading && !found.data && <UnderWay words="Loading…" />}
       {found.data && rows.length === 0 && (
         <p className="muted">It has never been under a contract.</p>
@@ -480,50 +449,37 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
                     </td>
                     {mayEdit && (
                       <td className="row-actions">
-                        {row.left_service && (
-                          <button
-                            type="button"
-                            disabled={action.busy}
-                            aria-label={`The vendor has been told, for ${row.contract.number}`}
-                            onClick={() => vendorTold(row)}
-                          >
-                            Vendor told
-                          </button>
-                        )}
-                        {row.left_service &&
-                          backInService &&
-                          row.contract.record_status !== "retired" && (
+                        <LeftService
+                          item={item}
+                          row={row}
+                          backInService={backInService}
+                          disabled={removing.busy}
+                          onChanged={changed}
+                          onReload={() => setTurn((count) => count + 1)}
+                        >
+                          {endable(row, day) && row.contract.record_status !== "retired" && (
                             <button
                               type="button"
-                              disabled={action.busy}
-                              aria-label={`Open the coverage under ${row.contract.number} again`}
-                              onClick={() => openAgain(row)}
+                              disabled={removing.busy}
+                              aria-label={`End the coverage under ${row.contract.number}`}
+                              onClick={() => {
+                                setAdding(false);
+                                setEnding(row.hid);
+                              }}
                             >
-                              Open again
+                              End
                             </button>
                           )}
-                        {endable(row, day) && row.contract.record_status !== "retired" && (
-                          <button
-                            type="button"
-                            disabled={action.busy}
-                            aria-label={`End the coverage under ${row.contract.number}`}
-                            onClick={() => {
-                              setAdding(false);
-                              setEnding(row.hid);
-                            }}
+                          <ConfirmButton
+                            label="Remove"
+                            title={`Remove the coverage under ${row.contract.number}?`}
+                            confirmLabel="Remove the coverage"
+                            onConfirm={() => remove(row)}
+                            disabled={removing.busy}
                           >
-                            End
-                          </button>
-                        )}
-                        <ConfirmButton
-                          label="Remove"
-                          title={`Remove the coverage under ${row.contract.number}?`}
-                          confirmLabel="Remove the coverage"
-                          onConfirm={() => remove(row)}
-                          disabled={action.busy}
-                        >
-                          <p>{REMOVE_NOTE}</p>
-                        </ConfirmButton>
+                            <p>{REMOVE_NOTE}</p>
+                          </ConfirmButton>
+                        </LeftService>
                       </td>
                     )}
                   </tr>
@@ -574,6 +530,73 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
         />
       )}
     </section>
+  );
+}
+
+/**
+ * The buttons of a coverage that ended because its item left: Vendor told clears the mark,
+ * and Open again, for an item brought back, clears its end too; then the buttons after them
+ * in the row. 0.9.27: each is sent with the coverage's version, so that its stale refusal
+ * says so in the row, with Reload, and goes once the coverage is read newer (P-386).
+ */
+function LeftService(props: {
+  item: Item;
+  row: Coverage;
+  backInService: boolean;
+  disabled: boolean;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+  children: ReactNode;
+}) {
+  const { item, row, backInService, disabled, onChanged, onReload, children } = props;
+  const action = useAction(row.row_version, row.hid);
+  const busy = disabled || action.busy;
+
+  async function send(body: Omit<Schemas["CoveragePatch"], "row_version">, done: string) {
+    const result = await action.run(() =>
+      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
+        path: { hid: row.contract_hid, coverage_hid: row.hid },
+        body: { row_version: row.row_version, ...body },
+      }),
+    );
+    if (result.ok) onChanged(done);
+  }
+
+  return (
+    <>
+      {row.left_service && (
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={`The vendor has been told, for ${row.contract.number}`}
+          onClick={() =>
+            send(
+              { left_service: false },
+              `${row.contract.vendor} has been told that ${itemName(item)} left service.`,
+            )
+          }
+        >
+          Vendor told
+        </button>
+      )}
+      {row.left_service && backInService && row.contract.record_status !== "retired" && (
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={`Open the coverage under ${row.contract.number} again`}
+          onClick={() =>
+            send(
+              { ends_on: null, left_service: false },
+              `The coverage of ${itemName(item)} under ${row.contract.number} is open again, with the period of the contract.`,
+            )
+          }
+        >
+          Open again
+        </button>
+      )}
+      {children}
+      <Problem error={action.error} onReload={onReload} />
+    </>
   );
 }
 

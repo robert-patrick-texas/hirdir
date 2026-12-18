@@ -1210,53 +1210,11 @@ interface MembersToReviewProps {
 function MembersToReview(props: MembersToReviewProps) {
   const { agreement, contracts, mayEdit, selection, onChanged, onDone, onReload } = props;
   const members = agreement.members_to_review;
-  const action = useAction();
   const sorting = useSorting(members, {
     number: (member) => member.number,
     status: (member) => optionLabel(CONTRACT_STATUSES, member.status),
   });
   if (members.length === 0) return null;
-
-  /** The member as it was read, for its version: read again where the list did not hold it. */
-  async function current(hid: string): Promise<Contract> {
-    const known = contracts?.find((contract) => contract.hid === hid);
-    return known ?? api.request("get", "/api/v1/contracts/{hid}", { path: { hid } });
-  }
-
-  async function activate(member: ContractRef) {
-    const result = await action.run(async () => {
-      const contract = await current(member.hid);
-      return api.request("patch", "/api/v1/contracts/{hid}", {
-        path: { hid: member.hid },
-        body: { row_version: contract.row_version, status: "active" },
-      });
-    });
-    if (result.ok) onChanged(`${member.number} is Active again, under ${agreement.name}.`);
-  }
-
-  async function takeOut(member: ContractRef) {
-    const result = await action.run(async () => {
-      const contract = await current(member.hid);
-      return api.request("patch", "/api/v1/contracts/{hid}", {
-        path: { hid: member.hid },
-        body: { row_version: contract.row_version, agreement_hid: null },
-      });
-    });
-    if (result.ok) {
-      onChanged(`${member.number} was taken out of ${agreement.name}: it stands by itself.`);
-    }
-  }
-
-  async function retire(member: ContractRef) {
-    const result = await action.run(async () => {
-      const contract = await current(member.hid);
-      return api.request("post", "/api/v1/contracts/{hid}/retire", {
-        path: { hid: member.hid },
-        body: { row_version: contract.row_version },
-      });
-    });
-    if (result.ok) onChanged(`${member.number} was retired: it covers nothing any more.`);
-  }
 
   return (
     <section aria-labelledby="members-to-review" data-testid="members-to-review">
@@ -1264,7 +1222,6 @@ function MembersToReview(props: MembersToReviewProps) {
       <p className="warning" data-count={members.length}>
         {membersToReviewText(members.length)}
       </p>
-      <Problem error={action.error} onReload={onReload} />
       <div className="scroll">
         <table className="narrow">
           <caption className="visually-hidden">
@@ -1304,24 +1261,13 @@ function MembersToReview(props: MembersToReviewProps) {
                 <td>{optionLabel(CONTRACT_STATUSES, member.status)}</td>
                 {mayEdit && (
                   <td className="row-actions">
-                    <button type="button" disabled={action.busy} onClick={() => activate(member)}>
-                      Make active<span className="visually-hidden">: {member.number}</span>
-                    </button>
-                    <button type="button" disabled={action.busy} onClick={() => takeOut(member)}>
-                      Take out<span className="visually-hidden">: {member.number}</span>
-                    </button>
-                    <ConfirmButton
-                      label="Retire"
-                      title={`Retire ${member.number}?`}
-                      confirmLabel="Retire contract"
-                      onConfirm={() => retire(member)}
-                      disabled={action.busy}
-                    >
-                      <p>
-                        A retired contract covers nothing any more. Its coverages stay on record,
-                        and it can be brought back.
-                      </p>
-                    </ConfirmButton>
+                    <ReviewMember
+                      agreement={agreement}
+                      member={member}
+                      contract={contracts?.find((contract) => contract.hid === member.hid)}
+                      onChanged={onChanged}
+                      onReload={onReload}
+                    />
                   </td>
                 )}
               </tr>
@@ -1338,6 +1284,89 @@ function MembersToReview(props: MembersToReviewProps) {
         />
       )}
     </section>
+  );
+}
+
+/**
+ * What may be done with a member to review: made active, taken out of the agreement, or
+ * retired. 0.9.27: each is sent with the member's version, so that its stale refusal says
+ * so in its row, with Reload, and goes once the member is read newer (P-386).
+ */
+function ReviewMember(props: {
+  agreement: Agreement;
+  member: ContractRef;
+  /** The member as its agreement's contracts were read, for its version. */
+  contract: Contract | undefined;
+  onChanged: (text: string) => void;
+  onReload: () => void;
+}) {
+  const { agreement, member, contract, onChanged, onReload } = props;
+  const action = useAction(contract?.row_version, member.hid);
+
+  /** The member's version: read now where the contracts read did not hold it. */
+  async function version(): Promise<number> {
+    if (contract) return contract.row_version;
+    const read = await api.request("get", "/api/v1/contracts/{hid}", { path: { hid: member.hid } });
+    return read.row_version;
+  }
+
+  async function change(body: { status?: "active"; agreement_hid?: null }, done: string) {
+    const result = await action.run(async () =>
+      api.request("patch", "/api/v1/contracts/{hid}", {
+        path: { hid: member.hid },
+        body: { row_version: await version(), ...body },
+      }),
+    );
+    if (result.ok) onChanged(done);
+  }
+
+  async function retire() {
+    const result = await action.run(async () =>
+      api.request("post", "/api/v1/contracts/{hid}/retire", {
+        path: { hid: member.hid },
+        body: { row_version: await version() },
+      }),
+    );
+    if (result.ok) onChanged(`${member.number} was retired: it covers nothing any more.`);
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={action.busy}
+        onClick={() =>
+          change({ status: "active" }, `${member.number} is Active again, under ${agreement.name}.`)
+        }
+      >
+        Make active<span className="visually-hidden">: {member.number}</span>
+      </button>
+      <button
+        type="button"
+        disabled={action.busy}
+        onClick={() =>
+          change(
+            { agreement_hid: null },
+            `${member.number} was taken out of ${agreement.name}: it stands by itself.`,
+          )
+        }
+      >
+        Take out<span className="visually-hidden">: {member.number}</span>
+      </button>
+      <ConfirmButton
+        label="Retire"
+        title={`Retire ${member.number}?`}
+        confirmLabel="Retire contract"
+        onConfirm={retire}
+        disabled={action.busy}
+      >
+        <p>
+          A retired contract covers nothing any more. Its coverages stay on record, and it can be
+          brought back.
+        </p>
+      </ConfirmButton>
+      <Problem error={action.error} onReload={onReload} />
+    </>
   );
 }
 
@@ -1396,6 +1425,12 @@ const UPDATES: ReadonlyArray<{ value: string; label: string; update: Update }> =
   { value: "retire", label: "Retire", update: { kind: "retire" } },
 ];
 
+/**
+ * 0.9.27: what Update selected says of a contract refused as stale, in place of the server's
+ * words; the page reads the agreement and its contracts again once it is done (P-386).
+ */
+const CHANGED = "someone changed it after you opened the page, and it is shown as it is now";
+
 interface UpdateSelectedProps {
   agreement: Agreement;
   selected: ReadonlySet<string>;
@@ -1447,7 +1482,8 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
         }
         outcome.done.push(number);
       } catch (thrown) {
-        outcome.refused.push({ number, message: toApiError(thrown).message });
+        const refusal = toApiError(thrown);
+        outcome.refused.push({ number, message: refusal.stale ? CHANGED : refusal.message });
       }
     }
     setBusy(false);

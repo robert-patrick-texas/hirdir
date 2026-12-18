@@ -371,3 +371,165 @@ test("an ID in another system, a registration and the end of a coverage keep wha
   await expect(pollerRow).toContainText("R-5");
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
 });
+
+/**
+ * A button of a row pressed after somebody else changed the row: the row says so in the
+ * words of every form, with Reload, and the refusal goes once the page reads the row newer
+ * by another way. Pressed again then, the change is made.
+ */
+async function refusedThenNewer(
+  page: Page,
+  part: Locator,
+  button: () => Locator,
+  sent: string | RegExp,
+  newer: () => Promise<void>,
+): Promise<void> {
+  const refused = answer(page, "PATCH", sent);
+  await button().click();
+  expect((await refused).status()).toBe(409);
+  await expect(refusal(part)).toHaveText(STALE);
+  await expect(part.getByRole("button", { name: "Reload" })).toBeVisible();
+  await newer();
+  await expect(refusal(part)).toHaveCount(0);
+  const made = answer(page, "PATCH", sent);
+  await button().click();
+  expect((await made).status()).toBe(200);
+}
+
+test("a button of a row is sent with the row's version: refused over another's change it says so in the row, and the refusal goes once the page reads the row newer", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(240_000);
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+
+  // A circuit's device, moved to the other side.
+  const { path } = await circuitOf(request, headers);
+  const switchItem = await make(request, headers, "/items", { hostname: `${id}-edge` });
+  const connected = await request.post(`./api/v1${path}/devices`, {
+    headers,
+    data: { devices: [{ item_hid: switchItem.hid, side: "a" }] },
+  });
+  expect(connected.status(), await connected.text()).toBe(201);
+  const [device] = (await connected.json()) as Array<{ hid: string }>;
+  const devicePath = `${path}/devices/${device?.hid}`;
+  await page.goto(`.${path}`);
+  const devices = region(page, "Devices");
+  await expect(devices.locator(`tr[data-device="${id}-edge"]`)).toBeVisible();
+  await settled();
+  await changePart(request, headers, `${path}/devices`, devicePath, { interface: "Gi0/0/1" });
+  await refusedThenNewer(
+    page,
+    devices,
+    () => devices.getByRole("button", { name: /^To the Z side/ }),
+    devicePath,
+    () => saveDetails(page, path, "Notes", `Changed here ${id}`),
+  );
+  await expect(devices.locator(`tr[data-device="${id}-edge"]`)).toHaveAttribute("data-side", "z");
+
+  // An owner's person, made the primary.
+  const owner = await make(request, headers, "/owners", { label: `Owner ${id}` });
+  const ownerPath = `/owners/${owner.hid}`;
+  for (const name of ["Ada", "Sam"]) {
+    const person = await make(request, headers, "/contacts", { name: `${name} Example ${id}` });
+    await make(request, headers, `${ownerPath}/members`, { contact_hid: person.hid });
+  }
+  const { members } = (await (await request.get(`./api/v1${ownerPath}`, { headers })).json()) as {
+    members: Array<{ hid: string; role: string; row_version: number }>;
+  };
+  const sam = members.find((one) => one.role !== "primary");
+  const samPath = `${ownerPath}/members/${sam?.hid}`;
+  await page.goto(`.${ownerPath}`);
+  const people = region(page, "People");
+  await expect(people.getByTestId("owner-people").locator("tbody tr")).toHaveCount(2);
+  await settled();
+  const samChanged = await request.patch(`./api/v1${samPath}`, {
+    headers,
+    data: { row_version: sam?.row_version, priority: 3 },
+  });
+  expect(samChanged.status(), await samChanged.text()).toBe(200);
+  await refusedThenNewer(
+    page,
+    people,
+    () => people.getByRole("button", { name: `Make primary: Sam Example ${id}` }),
+    samPath,
+    () => saveDetails(page, ownerPath, "Organization", `Example Org ${id}`),
+  );
+
+  // A stack's member, marked as the intended master.
+  const made: Array<{ hid: string }> = [];
+  for (const hostname of [`${id}-m1`, `${id}-m2`]) {
+    made.push(await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" }));
+  }
+  const stack = await make(request, headers, "/device-groups", {
+    name: `${id}-rows`,
+    type: "stack",
+    members: made.map((member) => ({ item_hid: member.hid })),
+  });
+  const groupPath = `/device-groups/${stack.hid}`;
+  const read = await request.get(`./api/v1${groupPath}/members`, { headers });
+  const second = (
+    (await read.json()) as { items: Array<{ hid: string; item_hid: string }> }
+  ).items.find((one) => one.item_hid === made[1]?.hid);
+  const memberPath = `${groupPath}/members/${second?.hid}`;
+  await page.goto(`./groups/${stack.hid}`);
+  const part = region(page, "Members");
+  await expect(part.getByTestId("members").locator("tbody tr")).toHaveCount(2);
+  await settled();
+  await changePart(request, headers, `${groupPath}/members`, memberPath, { position: 7 });
+  await refusedThenNewer(
+    page,
+    part,
+    () => part.getByRole("button", { name: `Mark ${id}-m2 as the intended master` }),
+    memberPath,
+    async () => {
+      const reread = answer(page, "GET", `${groupPath}/members`);
+      await part.getByLabel("Show past memberships").check();
+      expect((await reread).status()).toBe(200);
+    },
+  );
+
+  // An item's registration, confirmed now.
+  const maker = await make(request, headers, "/vendors", { name: `Example Makers ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: maker.hid,
+    pid: `EM-24P-${id}`,
+    type: "switch",
+  });
+  const poller = `Row Poller ${id}`;
+  const system = await make(request, headers, "/external-systems", {
+    name: poller,
+    integration: "registered",
+    vendor_hid: maker.hid,
+    shows_on: ["items"],
+  });
+  const item = await make(request, headers, "/items", {
+    catalog_entry_hid: model.hid,
+    hostname: `${id}-access`,
+  });
+  const registration = await make(request, headers, "/registrations", {
+    system_hid: system.hid,
+    item_hid: item.hid,
+    status: "registered",
+    external_id: "R-1",
+  });
+  const itemPath = `/items/${item.hid}`;
+  const registrationPath = `/registrations/${registration.hid}`;
+  await page.goto(`.${itemPath}`);
+  const registrations = region(page, "External systems");
+  const row = registrations.getByTestId("registrations").locator(`tr[data-system="${poller}"]`);
+  await expect(row).toContainText("R-1");
+  await settled();
+  await changePart(request, headers, registrationPath, registrationPath, { external_id: "R-2" });
+  await refusedThenNewer(
+    page,
+    registrations,
+    () => row.getByRole("button", { name: `${poller} confirmed it now` }),
+    registrationPath,
+    () => saveDetails(page, itemPath, "Comments", `Changed here ${id}`),
+  );
+  await expect(row).toContainText("R-2");
+  await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH", "409 PATCH"]);
+});
