@@ -1572,16 +1572,21 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     assert "**`--access-code` takes no value** (P-382)." in page
     assert "is refused as a mistake of usage, exit `2`, and nothing is made or changed" in page
     assert "**`hirdir profile access-code` reads two lines from its input**" in page
-    # What a file meets: a !clear refused at a field that always has a value, named as the
-    # Clearing row of the imports names them, also in a preview made by 0.9.25 (P-381 (1)).
+    # What a file meets: a !clear refused at a field that always has a value, in the words
+    # of the Clearing row of the imports, also in a preview made by 0.9.25 (P-381 (1)). The
+    # row says the rule of every such field since round 3 of 0.9.27; the notes name those
+    # of 0.9.26.
     interfaces = " ".join((ROOT / "docs" / "interfaces.md").read_text(encoding="utf-8").split())
+    assert (
+        "`true or false` in a yes or no field that does not inherit, and `must not be blank` "
+        "in any other" in interfaces
+    )
     named = (
         "`true or false` in each yes or no field that does not inherit, and `must not be "
         "blank` in an external system's `kind`, a capacity line's `effect`, an address's "
         "`role`, a network's `kind`, and the `status` of an agreement, a contract, a "
         "purchase request and a registration"
     )
-    assert named in interfaces
     assert named in page
     assert "**A file's `!clear` is refused in a field that always has a value**" in page
     assert "A preview made by 0.9.25 that holds such a row has that row refused when" in page
