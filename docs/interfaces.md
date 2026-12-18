@@ -4560,7 +4560,8 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     is kept. Saved, the page says "The operator KL was saved." 0.9.27: where an Admin
     has given the account another contact meanwhile, or taken it away, the save is
     refused as stale and offers Reload (P-386). Reload shows the labels the person is
-    behind now, and that label is gone. Somebody behind no
+    behind now, and that label is gone. Where it had the keyboard, the heading of the labels
+    takes it, or the page's where none is left. Somebody behind no
     operator has no such part, and the line "You are behind no operator."
   - **Access code**: Access code you have, New access code, and New access code again.
     All three are masked, and each is named for a password manager, the first
