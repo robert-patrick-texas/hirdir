@@ -23,6 +23,7 @@
 // other's version.
 
 import { expect, type Locator, type Page } from "@playwright/test";
+import { press } from "./keyboardSteps";
 import { expectClean, signIn, test, watch } from "./support";
 
 const key = "max_items_per_request";
@@ -244,4 +245,51 @@ test("P-171: a setting is changed in a form beneath its row, which the focus mov
   await page.setViewportSize({ width: 900, height: 800 });
   await expect.poll(async () => (await widths())[1] > (await widths())[0]).toBe(true);
   await expectClean(page, seen, ["422 PUT"]);
+});
+
+// 0.9.27: the form of a setting is sent with its version, and keyed by the setting alone
+// (P-386). A Set whose answer is lost may have been stored: the next is refused as stale,
+// and says so. Reload drops what was typed, and the form takes what the setting has now.
+test("a setting set again after a Set whose answer was lost is refused, saying so, and Reload drops what was typed", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(120_000);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./admin/settings");
+  await expect(rowOf(page, key)).toBeVisible();
+  const form = await openBeneath(page, key);
+  const value = form.getByLabel("New value");
+  await value.fill("1500");
+  // The Set is stored, and its answer lost.
+  let lost = false;
+  await page.route(`**/api/v1/settings/${key}`, async (route) => {
+    if (lost || route.request().method() !== "PUT") return route.fallback();
+    lost = true;
+    await route.fetch();
+    await route.abort("connectionreset");
+  });
+  await form.getByRole("button", { name: "Set", exact: true }).click();
+  const said = form.locator(".alert-error > p").first();
+  await expect(said).toContainText("The server could not be reached.");
+  await form.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(said).toHaveText(
+    "This record has changed. Your save before this one got no answer, but the server may have stored it, so this one was not saved. Reload it, then make your change again.",
+  );
+  await value.fill("1600");
+  // Pressed by the keyboard, Reload leaves it in the form.
+  await press(form.getByRole("button", { name: "Reload", exact: true }));
+  await expect(form.locator(".alert-error")).toHaveCount(0);
+  await expect(page.getByTestId(`value-${key}`)).toHaveText("1500");
+  await expect(value).toHaveValue("1500");
+  await expect(value).toBeFocused();
+
+  // Returned to its default from the form, as it was.
+  await form.getByRole("button", { name: "Return to its default", exact: true }).click();
+  await expect(page.getByText(`${key} is at its default again: 1000.`)).toBeVisible();
+  await closedTo(page, key);
+  await page.unrouteAll({ behavior: "wait" });
+  seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+  await expectClean(page, seen, ["409 PUT"]);
 });
