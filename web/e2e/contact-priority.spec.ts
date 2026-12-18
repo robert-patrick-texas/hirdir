@@ -236,6 +236,21 @@ test("a priority refused over another's change offers Reload, and a priority typ
     await set.click();
     await expect(page.locator(".alert-ok")).toContainText("is now 5.");
     await expect(form).not.toContainText("Changed meanwhile");
+    version += 2;
+
+    // Refused again over somebody else's 6, the refusal goes once Details reads the record
+    // again, with no Reload, and the 7 typed is then saved.
+    await setElsewhere(request, headers, box, version, 6);
+    await field.fill("7");
+    const stale = answer(page, "PATCH", box.naming);
+    await set.click();
+    expect((await stale).status()).toBe(409);
+    await expect(form.locator(".alert-error > p").first()).toHaveText(STALE);
+    await saveDetails(page, box, `Changed once more ${id}`);
+    await expect(form.locator(".alert-error")).toHaveCount(0);
+    await expect(field).toHaveValue("7");
+    await set.click();
+    await expect(page.locator(".alert-ok")).toContainText("is now 7.");
   }
-  await expectClean(page, seen, Array(all.length).fill("409 PATCH"));
+  await expectClean(page, seen, Array(all.length * 2).fill("409 PATCH"));
 });
