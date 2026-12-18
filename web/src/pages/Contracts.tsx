@@ -19,7 +19,7 @@ import { ContractCoverage } from "../components/Coverage";
 import { SelectField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
-import { Notice, Problem, StaleCause } from "../components/Problem";
+import { NO_CAUSE, Notice, Problem, StaleCause } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Renew } from "../components/Renew";
 import { RenewScope } from "../components/RenewScope";
@@ -47,7 +47,7 @@ import {
   staleCause,
 } from "../lib/contracts";
 import { effectiveLabel, effectiveText } from "../lib/effective";
-import { formatTime, plural } from "../lib/format";
+import { formatTime, plural, today } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
 import { EVERY, useAgreementOptions, useMoney, useTags, useVendorOptions } from "../lib/lists";
@@ -590,7 +590,7 @@ export function ContractDetail() {
       {record && (
         // A change of the contract that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
-        <StaleCause value={staleCause(record)}>
+        <StaleCause value={() => staleCause(record, today())}>
           <section aria-labelledby="contract-facts">
             <h2 id="contract-facts">The contract</h2>
             <dl className="facts" data-testid="contract-facts">
@@ -814,7 +814,7 @@ export function ContractDetail() {
             />
           )}
           <ContractTerms contract={record} turn={turn} />
-          <StaleCause value="">
+          <StaleCause value={NO_CAUSE}>
             <ContractCoverage contract={record} mayEdit={mayEdit} onChanged={changed} />
           </StaleCause>
           {open && !listsLoading && (

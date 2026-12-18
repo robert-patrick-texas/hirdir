@@ -5707,7 +5707,9 @@ has a mark down its left edge while it is still empty, which goes when it is fil
 again." After a save that got no answer it says "Not saved: your last save got no answer
 but may be stored. Reload, then try again." A contract or an agreement whose next term
 has begun says "Not saved: someone else changed it, or its next term began 2027-01-01.
-Reload, then try again." A save of the Capacity Try says "Not saved: settings changed
+Reload, then try again." It says so from the day the term begins, today in the
+application's time zone as the page has it when the refusal comes. Before that day it
+says that someone else changed it first. A save of the Capacity Try says "Not saved: settings changed
 after this Try. Try again." A value kept over another person's change says beneath its
 field "Changed, now “Room 5”. Save replaces it.", or "Changed, now blank. Save replaces
 it." A press too soon after Reload says "Not sent: record still loading. Check it, then

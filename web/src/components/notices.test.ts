@@ -32,7 +32,7 @@ const BUSY = new ApiError({
 function problem(error: ApiError, cause = ""): string {
   const shown = createElement(Problem, { error, onReload: () => {} });
   return renderToStaticMarkup(
-    createElement(MemoryRouter, null, createElement(StaleCause, { value: cause }, shown)),
+    createElement(MemoryRouter, null, createElement(StaleCause, { value: () => cause }, shown)),
   );
 }
 

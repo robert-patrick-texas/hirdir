@@ -41,7 +41,7 @@ import {
   periodText,
   staleCause,
 } from "../lib/contracts";
-import { formatTime, plural } from "../lib/format";
+import { formatTime, plural, today } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { type Loaded, toApiError, useAction, useLoad, useTitle } from "../lib/hooks";
 import { EVERY, useMoney, useTags, useVendorOptions } from "../lib/lists";
@@ -396,7 +396,7 @@ export function AgreementDetail() {
       {record && (
         // A change of the agreement that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
-        <StaleCause value={staleCause(record)}>
+        <StaleCause value={() => staleCause(record, today())}>
           <section aria-labelledby="agreement-facts">
             <h2 id="agreement-facts">The agreement</h2>
             <dl className="facts" data-testid="agreement-facts">
