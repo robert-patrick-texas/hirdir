@@ -369,11 +369,14 @@ test("Saving… of the settings tried is heard too, and so is what became of the
   await panel.getByRole("button", { name: "Save these settings" }).click();
   await expect(panel.getByTestId("try-saved")).toContainText("Saved: default_site_weight at");
   await settled();
-  const outcome = (await heardOn(page)).heard.filter((one) => /^(Not saved|Saved:)/.test(one.text));
+  // 0.9.27: a setting changed after the Try is said by its name, then "Not saved: …" (P-387).
+  const outcome = (await heardOn(page)).heard.filter((one) =>
+    /^(default_site_weight: Not saved|Saved:)/.test(one.text),
+  );
   expect(
     outcome.map((one) => one.text.split(":")[0]),
     "the refusal and the save were said",
-  ).toEqual(["Not saved", "Saved"]);
+  ).toEqual(["default_site_weight", "Saved"]);
   expect(
     outcome.filter((one) => one.came),
     "what became of the save came onto the page with its words, which nobody hears",

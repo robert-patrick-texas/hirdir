@@ -60,6 +60,8 @@ interface Saved {
   value: string | null;
   ok: boolean;
   message: string;
+  /** Refused as changed after this Try: a warning (P-387 (2)). */
+  stale?: boolean;
 }
 
 interface CapacityTryProps {
@@ -218,7 +220,8 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
         after.set(one.key, saved.row_version);
         done.push({ ...one, ok: true, message: "" });
       } catch (thrown) {
-        done.push({ ...one, ok: false, message: refusalText(toApiError(thrown)) });
+        const error = toApiError(thrown);
+        done.push({ ...one, ok: false, message: refusalText(error), stale: error.stale });
       }
     }
     setAnswer((was) => (was === null ? was : { ...was, versions: after }));
@@ -352,6 +355,10 @@ function refusalText(error: ApiError): string {
 function SavedList({ saved }: { saved: readonly Saved[] }) {
   const good = saved.filter((one) => one.ok);
   const bad = saved.filter((one) => !one.ok);
+  // 0.9.27: a warning, in orange, where each was changed after this Try, and says so in its
+  // own words, which begin "Not saved:"; an error, in red, where any other was refused
+  // (P-387 (2)).
+  const warns = bad.every((one) => one.stale);
   return (
     <div data-testid="try-saved">
       <Notice
@@ -363,10 +370,15 @@ function SavedList({ saved }: { saved: readonly Saved[] }) {
       />
       <div aria-live="assertive" aria-atomic="true">
         {bad.length > 0 && (
-          <div className="alert alert-error" data-testid="try-refused">
-            <p>
-              <strong>Not saved:</strong>
-            </p>
+          <div
+            className={warns ? "alert alert-warn" : "alert alert-error"}
+            data-testid="try-refused"
+          >
+            {!warns && (
+              <p>
+                <strong>Not saved:</strong>
+              </p>
+            )}
             <ul>
               {bad.map((one) => (
                 <li key={one.key} data-setting={one.key}>
