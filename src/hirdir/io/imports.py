@@ -483,10 +483,11 @@ def _held(run: Run, which: Entity, values: dict[str, Any], found: _Found, claime
 
 
 def _refuse_clear(which: Entity, values: Mapping[str, Any], before: Mapping[str, Any]) -> None:
-    """Refuse a clear in a column of `kept` that the record has a value in, at that field,
-    with the words of the API: `true or false` for a yes or no, and `must not be blank` for
-    any other (P-385 (1)). What the record has no value in, a clear leaves as it is."""
-    for name in sorted(which.kept & values.keys()):
+    """Refuse a clear in a column of `kept`, or in `record_status`, that the record has a
+    value in, at that field, with the words of the API: `true or false` for a yes or no, and
+    `must not be blank` for any other (P-385 (1)). What the record has no value in, a clear
+    leaves as it is."""
+    for name in sorted((which.kept | {"record_status"}) & values.keys()):
         if values[name] is None and before.get(name) is not None:
             column = which.column(name)
             yes_or_no = column is not None and column.kind == "boolean"

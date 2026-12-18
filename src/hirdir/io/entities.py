@@ -758,10 +758,10 @@ class Entity:
     # which is looked up each time (P-361).
     holds: ClassVar[bool] = False
     holds_not: ClassVar[frozenset[str]] = frozenset()
-    # The columns that a record that is there always has a value in, where a change would
-    # otherwise pass a clear over: what it belongs to, and fields that never go blank. A
-    # clear is refused there, as the API refuses null (P-385 (1)). A row that makes its
-    # record leaves a cleared one out.
+    # The columns that a record that is there always has a value in: what it belongs to,
+    # and fields that never go blank. A clear is refused there, in the words of the API's
+    # null, before a rule of the domain says it in its own (P-385 (1)); so it is in
+    # `record_status` of every table. A row that makes its record leaves a cleared one out.
     kept: ClassVar[frozenset[str]] = frozenset()
 
     def shown(self, run: Run, record: Any) -> Shown:
@@ -975,6 +975,7 @@ class Countries(Entity):
 
     name = "countries"
     record_type = "country"
+    kept = frozenset({"code", "name"})
     model = Country
     listing = fields.COUNTRIES
     keyed_beside_hid = True
@@ -1013,6 +1014,7 @@ class States(Entity):
 
     name = "states"
     record_type = "state"
+    kept = frozenset({"country", "code", "name"})
     model = State
     listing = fields.STATES
     keyed_beside_hid = True
@@ -1060,6 +1062,7 @@ class Tags(Entity):
 
     name = "tags"
     record_type = "tag"
+    kept = frozenset({"label"})
     model = Tag
     listing = fields.TAGS
     columns = (
@@ -1102,6 +1105,7 @@ class Vendors(Entity):
 
     name = "vendors"
     record_type = "vendor"
+    kept = frozenset({"review_status"})
     model = Vendor
     listing = fields.VENDORS
     columns = (
@@ -1287,6 +1291,7 @@ class Regions(_Places):
 
     name = "regions"
     record_type = "region"
+    kept = frozenset({"name"})
     level = geography.REGION
     model = Region
     listing = fields.REGIONS
@@ -1358,6 +1363,7 @@ class Sites(_Places):
 
     name = "sites"
     record_type = "site"
+    kept = frozenset({"name", "region"})
     level = geography.SITE
     model = Site
     listing = fields.SITES
@@ -1413,7 +1419,8 @@ class Sites(_Places):
         if values.get("region"):
             given["region_hid"] = run.place(values["region"], "region", geography.REGION).hid
         elif "region" in values:
-            raise Invalid("a site is in a region", {"region": "is not cleared"})
+            # A new site has no region to fall back on; one that is there is held by `kept`.
+            records.required("region", None)
         self._operator(run, values, given)
         if "support_weight" in values and not self._in_force(run, record, values):
             given["support_weight"] = values["support_weight"]
@@ -1479,7 +1486,7 @@ class Locations(_Places):
     record_type = "location"
     level = geography.LOCATION
     model = Location
-    kept = frozenset({"site"})
+    kept = frozenset({"site", "name"})
     listing = fields.LOCATIONS
     columns = (
         HID,
@@ -1693,6 +1700,7 @@ class Operators(Entity):
 
     name = "operators"
     record_type = "operator"
+    kept = frozenset({"label"})
     model = Operator
     listing = fields.OPERATORS
     columns = (
@@ -1771,6 +1779,7 @@ class ContactAssignments(Entity):
 
     name = "contact_assignments"
     record_type = "contact_assignment"
+    kept = frozenset({"priority"})
     model = ContactAssignment
     listing = fields.CONTACT_ASSIGNMENTS
     columns = (
@@ -1874,7 +1883,7 @@ class OwnerMembers(Entity):
     name = "owner_members"
     record_type = "owner_member"
     model = OwnerMember
-    kept = frozenset({"role"})
+    kept = frozenset({"role", "priority"})
     listing = fields.OWNER_MEMBERS
     columns = (
         HID,
@@ -1967,6 +1976,7 @@ class CatalogEntries(Entity):
 
     name = "catalog_entries"
     record_type = "catalog_entry"
+    kept = frozenset({"kind", "review_status"})
     model = CatalogEntry
     listing = fields.CATALOG_ENTRIES
     # A row of a file of models changes no place, operator, setting or lifecycle rule, and
@@ -3673,7 +3683,7 @@ class ExternalSystems(Entity):
     name = "external_systems"
     record_type = "external_system"
     model = ExternalSystem
-    kept = frozenset({"identifies"})
+    kept = frozenset({"identifies", "name", "integration"})
     listing = fields.EXTERNAL_SYSTEMS
     columns = (
         HID,
@@ -3902,7 +3912,7 @@ class Agreements(Entity):
     name = "agreements"
     record_type = "agreement"
     model = Agreement
-    kept = frozenset({"vendor"})
+    kept = frozenset({"vendor", "name"})
     listing = fields.AGREEMENTS
     columns = (
         HID,
@@ -3962,7 +3972,7 @@ class Contracts(Entity):
     name = "contracts"
     record_type = "contract"
     model = Contract
-    kept = frozenset({"vendor"})
+    kept = frozenset({"vendor", "number"})
     listing = fields.CONTRACTS
     columns = (
         HID,
@@ -4250,7 +4260,7 @@ class ContractContacts(Entity):
     name = "contract_contacts"
     record_type = contract_contacts.RECORD_TYPE
     model = ContractContact
-    kept = frozenset({"vendor"})
+    kept = frozenset({"vendor", "role", "priority"})
     listing = fields.CONTRACT_CONTACTS
     columns = (
         HID,
@@ -4375,6 +4385,7 @@ class VendorContacts(Entity):
 
     name = "vendor_contacts"
     record_type = carrier_contacts.VENDOR_TYPE
+    kept = frozenset({"priority"})
     model = VendorContact
     listing = fields.VENDOR_CONTACTS
     columns = (
@@ -4461,6 +4472,7 @@ class CircuitContacts(Entity):
 
     name = "circuit_contacts"
     record_type = carrier_contacts.CIRCUIT_TYPE
+    kept = frozenset({"priority"})
     model = CircuitContact
     listing = fields.CIRCUIT_CONTACTS
     columns = (
@@ -4555,6 +4567,7 @@ class PurchaseRequests(Entity):
 
     name = "purchase_requests"
     record_type = "purchase_request"
+    kept = frozenset({"reference"})
     model = PurchaseRequest
     listing = fields.PURCHASE_REQUESTS
     columns = (
@@ -4610,7 +4623,7 @@ class PurchaseLines(Entity):
     name = "purchase_lines"
     record_type = "purchase_line"
     model = PurchaseLine
-    kept = frozenset({"request", "line"})
+    kept = frozenset({"request", "line", "quantity"})
     listing = fields.PURCHASE_LINES
     columns = (
         HID,
@@ -4795,7 +4808,7 @@ class CapacityLines(Entity):
     name = "capacity_lines"
     record_type = "capacity_line"
     model = CapacityLine
-    kept = frozenset({"category"})
+    kept = frozenset({"category", "side"})
     listing = fields.CAPACITY_LINES
     columns = (
         HID,
@@ -4956,6 +4969,7 @@ class DeviceGroups(Reported):
 
     name = "device_groups"
     record_type = "device_group"
+    kept = frozenset({"type"})
     model = DeviceGroup
     holder = "group_hid"
     listing = fields.DEVICE_GROUPS
@@ -5293,7 +5307,7 @@ class DeviceGroupMembers(Entity):
     name = "device_group_members"
     record_type = "device_group_member"
     model = DeviceGroupMember
-    kept = frozenset({"role", "observed_master", "made_of"})
+    kept = frozenset({"role", "observed_master", "made_of", "joined_on"})
     listing = fields.DEVICE_GROUP_MEMBERS
     columns = (
         HID,
@@ -5433,8 +5447,6 @@ class DeviceGroupMembers(Entity):
                     "a membership stays with its group and its item",
                     {name: "end this membership and add the other"},
                 )
-        if given.get("joined_on", _MISSING) is None:
-            raise Invalid("a membership has a day it began", {"joined_on": "is not cleared"})
         self._marks(run, groups.get_group(db, record.group_hid), given, values)
         moving = (
             given.get("position") is not None
@@ -5541,6 +5553,7 @@ class Addresses(Entity):
 
     name = "addresses"
     record_type = "address"
+    kept = frozenset({"address"})
     model = Address
     listing = fields.ADDRESSES
     columns = (
@@ -5678,6 +5691,7 @@ class CircuitGroups(Entity):
 
     name = "circuit_groups"
     record_type = circuit_groups.RECORD_TYPE
+    kept = frozenset({"name", "kind"})
     model = CircuitGroup
     listing = fields.CIRCUIT_GROUPS
     columns = (
@@ -5767,6 +5781,7 @@ class Circuits(Entity):
 
     name = "circuits"
     record_type = circuit_records.RECORD_TYPE
+    kept = frozenset({"cost_side"})
     model = Circuit
     listing = fields.CIRCUITS
     columns = (
@@ -6045,7 +6060,7 @@ class CircuitCarriers(Entity):
     name = "circuit_carriers"
     record_type = circuit_records.CARRIER_TYPE
     model = CircuitCarrier
-    kept = frozenset({"circuit"})
+    kept = frozenset({"circuit", "role", "priority"})
     listing = fields.CIRCUIT_CARRIERS
     columns = (
         HID,
@@ -6194,7 +6209,7 @@ class CircuitDevices(Entity):
     name = "circuit_devices"
     record_type = circuit_records.DEVICE_TYPE
     model = CircuitDevice
-    kept = frozenset({"circuit", "item", "group"})
+    kept = frozenset({"circuit", "item", "group", "side"})
     listing = fields.CIRCUIT_DEVICES
     columns = (
         HID,
@@ -6290,7 +6305,7 @@ class ExternalIds(Entity):
     name = "external_ids"
     record_type = external_ids.RECORD_TYPE
     model = ExternalId
-    kept = frozenset({"system", "record_type", "record"})
+    kept = frozenset({"system", "record_type", "record", "external_id"})
     listing = fields.EXTERNAL_IDS
     columns = (
         HID,
