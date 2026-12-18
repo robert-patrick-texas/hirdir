@@ -12,6 +12,8 @@ from tests.conftest import ADMIN_CODE, INVENTORY_CODE, VIEWER_CODE, sign_in
 
 CODE = "kim-lee-code-01"
 NEW_CODE = "kim-lee-code-02"
+# What the server says of a change of a contact that is not the account's now (P-386).
+NOT_YOUR_CONTACT = "Not saved: that contact is not yours now. Check your profile, then try again."
 KIM = {
     "name": "Kim Lee",
     "email": "kim.lee@example.com",
@@ -299,7 +301,8 @@ def test_an_account_with_no_contact_or_a_retired_one_is_told_so(
     )
     assert none.status_code == 409
     assert none.json()["title"] == "Stale version"
-    assert "no longer the contact of this account" in none.json()["detail"]
+    # In the cut of P-387, with no HID, and nothing that says it was the account's once.
+    assert none.json()["detail"] == NOT_YOUR_CONTACT
 
     kim, made = _person(client, admin)
     desk = Maker(client, admin)
@@ -390,6 +393,7 @@ def test_a_change_names_the_contact_read_and_lands_on_no_other_that_an_admin_gav
     )
     assert stale.status_code == 409, stale.text
     assert stale.json()["title"] == "Stale version"
+    assert stale.json()["detail"] == NOT_YOUR_CONTACT
     # A change that names no contact is refused at the field: it could land on any.
     unnamed = client.patch(
         f"{API}/auth/me/contact",

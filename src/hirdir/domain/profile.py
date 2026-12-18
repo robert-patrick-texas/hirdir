@@ -25,6 +25,9 @@ from hirdir.domain.errors import Conflict, Invalid, NotAllowed, NotFound, StaleV
 CONTACT_FIELDS = ("name", "email", "phone", "phone2", "organization")
 OPERATOR_FIELDS = ("label", "colour")
 ASK_AN_ADMIN = "an Admin gives an account its contact"
+# A change of a contact that the account does not have now, in the cut of P-387: with no
+# HID, and true also of a contact that the account never had.
+NOT_YOUR_CONTACT = "Not saved: that contact is not yours now. Check your profile, then try again."
 
 
 def contact_of(db: Session, user: User) -> Contact | None:
@@ -82,7 +85,7 @@ def update_contact(
     never made to another (P-386)."""
     contact = contact_of(db, _person(principal))
     if contact is None or contact.hid != read:
-        raise StaleVersion(f"{read} is no longer the contact of this account: {ASK_AN_ADMIN}")
+        raise StaleVersion(NOT_YOUR_CONTACT)
     records.refuse_stale(contact, row_version)
     if contact.record_status == "retired":
         raise Conflict(f"the contact of this account is retired: {ASK_AN_ADMIN}")

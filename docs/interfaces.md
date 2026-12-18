@@ -405,16 +405,17 @@ given as null or blank is cleared, and a name is never blank; a field left out s
 An account whose contact is retired answers a `409`: an Admin gives an account its
 contact. The answer is that of `GET /auth/me`.
 
-0.9.27: `PATCH /auth/me/contact` takes `contact_hid` too, the HID of the contact that the
-page or the command read, and the Profile page and `hirdir profile set` send it (P-386).
-It is required: a change that names no contact is a `422` at `contact_hid`. Where it is
-not the contact the account has now, or the account has none, the answer is the `409`
-`Stale version` that a page gets that read a record before somebody else changed it, and
-nothing is written. An account with no contact answers so too, where it answered a `409`
-that it had no contact. That comes before every other check of the change. Before, a
-change made after an Admin gave the account another contact landed on that other contact
-where the two versions were alike, and one made after the Admin took the contact away was
-a `409` with no way to read the profile again.
+0.9.27: `PATCH /auth/me/contact` takes `contact_hid` too: the HID of the contact that the
+page or the command read (P-386). The Profile page and `hirdir profile set` send it. It is
+required: a change with no `contact_hid` is a `422` at that field. Where `contact_hid` is
+not the account's contact now, the answer is a `409` `Stale version`, and nothing is
+written. The page offers Reload, as for any record that changed. The detail is
+`Not saved: that contact is not yours now. Check your profile, then try again.` An
+account with no contact gets the same answer; it got a `409` that it had no contact
+before. This check comes before every other check of the change. Before 0.9.27, a change
+made after an Admin gave the account another contact landed on that contact where the
+two versions were the same. A change made after the Admin took the contact away got a
+`409` with no way to read the profile again.
 
 `PATCH /auth/me/operators/{hid}` takes `row_version` and either of `label` and
 `colour`, of an operator that is not retired and whose contact is the person's; any
