@@ -5597,6 +5597,16 @@ read a circuit before somebody else retired it is told that the circuit has chan
 Details, Retire and Where it counts, and offers Reload: the page then shows the circuit
 retired, with Bring back.
 
+0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
+contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
+a circuit, is sent with the version of its naming. Refused because somebody else changed
+the naming, it says so in the words of every form, "This record has changed", with Reload,
+where it gave the server's own words. The refusal stands in the row's cell and wraps there.
+Reload reads the naming again, drops the priority typed for what the naming now has, and
+leaves the keyboard in the box. A priority typed stays while the page reads the record
+again for another form's save, and where somebody else has changed it meanwhile the box
+says so: "Changed meanwhile to “4”; saving replaces it".
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
