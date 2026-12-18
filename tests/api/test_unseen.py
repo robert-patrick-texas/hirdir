@@ -525,6 +525,32 @@ def test_what_a_record_holds_from_before_goes_on_with_what_it_is_made_into(make:
 
 
 @EMPTY
+def test_what_arrives_on_a_request_from_before_is_named_without_the_character(
+    make: Maker,
+) -> None:
+    """hirdir makes the name, and makes no new one that holds what cannot be seen. A place
+    on the line is given once, whether an item has it by such a name or by a clean one."""
+    entry = make.entry(make.vendor())
+    ordered = {"catalog_entry_hid": entry["hid"], "quantity": 4}
+    request = make.post("/purchase-requests", {"reference": "RV-3", "lines": [ordered]})
+    (line,) = request["lines"]
+    path = f"/purchase-lines/{line['hid']}/receive"
+    first = make.post(path, {"row_version": line["row_version"], "quantity": 2})
+    stored_before(make.client, request["hid"], reference="RV\u200b-3")
+    for item in first["items"]:
+        stored_before(make.client, item["hid"], name=item["name"].replace("RV", "RV\u200b"))
+    # The second is taken off the line, and keeps its name.
+    off = make.get(f"/items/{first['items'][1]['hid']}")
+    body = {"row_version": off["row_version"], "purchase_line_hid": None}
+    assert make.patch(f"/items/{off['hid']}", body)["name"] == "RV\u200b-3/1-002"
+
+    more = make.post(path, {"row_version": first["row_version"], "quantity": 2})
+
+    assert [item["name"] for item in more["items"]] == ["RV-3/1-003", "RV-3/1-004"]
+    assert make.get(f"/purchase-requests/{request['hid']}")["reference"] == "RV\u200b-3"
+
+
+@EMPTY
 def test_a_number_kept_from_before_for_the_next_term_begins_with_it(make: Maker) -> None:
     vendor = make.vendor("Example Vendor")
     contract = make.post(
