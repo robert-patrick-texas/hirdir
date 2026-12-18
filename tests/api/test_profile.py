@@ -12,6 +12,10 @@ from tests.conftest import ADMIN_CODE, INVENTORY_CODE, VIEWER_CODE, sign_in
 
 CODE = "kim-lee-code-01"
 NEW_CODE = "kim-lee-code-02"
+# What the server says of a change of a contact, or of a label, that is not the account's
+# now (P-386).
+NOT_YOUR_CONTACT = "Not saved: that contact is not yours now. Check your profile, then try again."
+NOT_YOUR_LABEL = "Not saved: that label is not yours now. Check your profile, then try again."
 KIM = {
     "name": "Kim Lee",
     "email": "kim.lee@example.com",
@@ -299,7 +303,8 @@ def test_an_account_with_no_contact_or_a_retired_one_is_told_so(
     )
     assert none.status_code == 409
     assert none.json()["title"] == "Stale version"
-    assert "no longer the contact of this account" in none.json()["detail"]
+    # In the cut of P-387, with no HID, and nothing that says it was the account's once.
+    assert none.json()["detail"] == NOT_YOUR_CONTACT
 
     kim, made = _person(client, admin)
     desk = Maker(client, admin)
@@ -390,6 +395,7 @@ def test_a_change_names_the_contact_read_and_lands_on_no_other_that_an_admin_gav
     )
     assert stale.status_code == 409, stale.text
     assert stale.json()["title"] == "Stale version"
+    assert stale.json()["detail"] == NOT_YOUR_CONTACT
     # A change that names no contact is refused at the field: it could land on any.
     unnamed = client.patch(
         f"{API}/auth/me/contact",
@@ -502,9 +508,12 @@ def test_a_person_behind_several_labels_changes_each(client: TestClient, admin: 
     assert [one["label"] for one in _me(client, kim)["operators"]] == ["kl-day", "kl-night"]
 
 
-def test_an_operator_of_another_a_retired_one_and_one_there_is_not_are_not_found(
+def test_an_operator_of_another_or_a_retired_one_is_stale_and_one_there_is_not_not_found(
     client: TestClient, admin: dict
 ) -> None:
+    """0.9.27: an operator that is there but is not the person's now is a 409, at its own
+    version as well, so that a page that read it as theirs offers Reload; one that is not
+    there is a 404 (P-386). Nothing is written."""
     kim, made = _person(client, admin)
     sam, sams = _person(
         client,
@@ -517,21 +526,55 @@ def test_an_operator_of_another_a_retired_one_and_one_there_is_not_are_not_found
     mine = desk.post("/operators", {"label": "kl-old", "contact_hid": made["user"]["contact_hid"]})
     retired = desk.release(mine)
     events = len(_events(client, admin, record_type="operator", limit=500))
-    for operator in (
-        sams["operator"],
-        open_label,
-        retired,
-        {"hid": "no-such-hid", "row_version": 1},
-    ):
+    for operator in (sams["operator"], open_label, retired):
         response = client.patch(
             f"{API}/auth/me/operators/{operator['hid']}",
             headers=kim,
             json={"row_version": operator["row_version"], "label": "taken-over"},
         )
-        assert response.status_code == 404, response.text
+        assert response.status_code == 409, response.text
+        assert (response.json()["title"], response.json()["detail"]) == (
+            "Stale version",
+            NOT_YOUR_LABEL,
+        )
+    missing = client.patch(
+        f"{API}/auth/me/operators/no-such-hid",
+        headers=kim,
+        json={"row_version": 1, "label": "taken-over"},
+    )
+    assert missing.status_code == 404, missing.text
     assert _me(client, sam)["operators"][0]["label"] == "sokafor"
     assert desk.get(f"/operators/{retired['hid']}")["label"] == "kl-old"
     assert len(_events(client, admin, record_type="operator", limit=500)) == events
+
+
+@pytest.mark.parametrize("given", ["another", "none"])
+def test_a_label_read_before_an_admin_gave_the_account_another_contact_is_stale(
+    client: TestClient, admin: dict, given: str
+) -> None:
+    """The owner, 2026-12-18: a label the page read as the person's, before an Admin gave
+    the account another contact or took its contact away, is "Record changed" with Reload,
+    not "not one you are behind". The label's own version is the same: what changed is
+    that it is not the person's now (P-386). Nothing is written."""
+    kim, made = _person(client, admin)
+    desk = Maker(client, admin)
+    (read,) = _me(client, kim)["operators"]
+    other = desk.contact("Sam Roe") if given == "another" else None
+    _give_contact(client, admin, made["user"]["hid"], other["hid"] if other else None)
+    events = len(_events(client, admin, record_type="operator", limit=500))
+
+    stale = client.patch(
+        f"{API}/auth/me/operators/{read['hid']}",
+        headers=kim,
+        json={"row_version": read["row_version"], "colour": "#1F6FEB"},
+    )
+    assert stale.status_code == 409, stale.text
+    assert (stale.json()["title"], stale.json()["detail"]) == ("Stale version", NOT_YOUR_LABEL)
+    label = desk.get(f"/operators/{read['hid']}")
+    assert (label["row_version"], label["colour"]) == (read["row_version"], read["colour"])
+    assert len(_events(client, admin, record_type="operator", limit=500)) == events
+    # Read again, the profile no longer shows the label.
+    assert _me(client, kim)["operators"] == []
 
 
 @pytest.mark.parametrize(

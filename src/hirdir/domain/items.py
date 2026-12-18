@@ -237,7 +237,7 @@ def children(
         query = arrange(query)
     order = [
         *dialect.blanks_last(dialect.folded(Item.position), False),
-        *dialect.blanks_last(dialect.folded(func.coalesce(Item.name, Item.hostname)), False),
+        *dialect.blanks_last(dialect.folded(shown_name_sql(Item)), False),
         Item.hid,
     ]
     return list(db.scalars(query.order_by(*order).limit(limit).offset(offset))), total
@@ -302,6 +302,13 @@ def shown_name(item: Item) -> str:
     """Return what an item is called where one line must name it: the first it has of
     `CALLED_BY`, or else its HID."""
     return next((getattr(item, name) for name in CALLED_BY if getattr(item, name)), item.hid)
+
+
+def shown_name_sql(item: Any) -> ColumnElement[Any]:
+    """Return `shown_name` in SQL, of `Item` or of an alias of it: the first it has of
+    `CALLED_BY`. A list filters and sorts by it, as its rows show it (P-383 (2)). It needs
+    no HID: an item always has one of the four."""
+    return func.coalesce(*(getattr(item, name) for name in CALLED_BY))
 
 
 def _known_by(item: Item, value: str | None) -> str:

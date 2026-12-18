@@ -101,7 +101,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.addresses import comparable
-from hirdir.domain.items import CALLED_BY, MAX_DEPTH, mac_digits
+from hirdir.domain.items import MAX_DEPTH, mac_digits, shown_name_sql
 from hirdir.io import hosted
 from hirdir.io.filters import Field, refuse
 
@@ -1038,16 +1038,9 @@ _HOSTED_BY: Any = aliased(Item, name="hosted_by")
 _SEEN_MEMBER: Any = aliased(DeviceGroupMember, name="seen_member")
 
 
-def shown_name(item: Any) -> ColumnElement[Any]:
-    """Return the name an item is shown by where another record names it, as
-    `items.shown_name` says: the first it has of `items.CALLED_BY`. A list's filter and
-    sort see it, as its rows show it (P-383 (2))."""
-    return func.coalesce(*(getattr(item, name) for name in CALLED_BY))
-
-
 def _named_item(item: Any, column: Any) -> ColumnElement[Any]:
     """Return the name an item named by a column is shown by."""
-    return select(shown_name(item)).where(item.hid == column).correlate(Item).scalar_subquery()
+    return select(shown_name_sql(item)).where(item.hid == column).correlate(Item).scalar_subquery()
 
 
 # The name of what an item runs on: the item, or the stack or the cluster.
@@ -1339,7 +1332,7 @@ ITEMS = Listing(
         **_columns(
             Item, "reference", "catalog_entry_hid", "owner_hid", "location_hid", "parent_item_hid"
         ),
-        "parent.name": Field("text", shown_name(ABOVE[0])),
+        "parent.name": Field("text", shown_name_sql(ABOVE[0])),
         "is_major": Field("boolean", Item.parent_item_hid.is_(None)),
         "depth": Field("integer", DEPTH.cast(Integer)),
         **_columns(
@@ -1787,9 +1780,11 @@ DEVICE_GROUPS = Listing(
         # What the columns of the grid that are worked out are sorted by. The serial
         # number is the one the group reports, where the filter finds a stack by any.
         "serial_number": Field("text", ordered_by=dialect.folded(GROUP_SERIAL)),
-        "master.name": Field("text", ordered_by=dialect.folded(_of_master(shown_name(_MASTER)))),
+        "master.name": Field(
+            "text", ordered_by=dialect.folded(_of_master(shown_name_sql(_MASTER)))
+        ),
         "observed_master.name": Field(
-            "text", ordered_by=dialect.folded(_of_seen_master(shown_name(_SEEN_MASTER)))
+            "text", ordered_by=dialect.folded(_of_seen_master(shown_name_sql(_SEEN_MASTER)))
         ),
         "member_count": Field("integer", ordered_by=MEMBER_COUNT),
         # The worst first, as an item's is, and a group that has no health last.
@@ -1832,7 +1827,7 @@ DEVICE_GROUP_MEMBERS = Listing(
         **_columns(DeviceGroupMember, "date", "joined_on", "left_on"),
         "group.name": Field("text", DeviceGroup.name),
         "group.type": Field("choice", DeviceGroup.type),
-        "item.name": Field("text", shown_name(Item)),
+        "item.name": Field("text", shown_name_sql(Item)),
     },
     joined=lambda query: query.join(
         DeviceGroup, DeviceGroup.hid == DeviceGroupMember.group_hid
@@ -1870,7 +1865,7 @@ ADDRESSES = Listing(
         "role": Field("choice", Address.role),
         "is_primary": Field("boolean", Address.is_primary),
         "network.label": Field("text", Network.label),
-        "item.name": Field("text", shown_name(Item)),
+        "item.name": Field("text", shown_name_sql(Item)),
         "group.name": Field("text", DeviceGroup.name),
     },
     joined=lambda query: (
@@ -2310,7 +2305,7 @@ COVERAGE = Listing(
         "contract.status": Field("choice", contracts.status_value(Contract)),
         "left_service": Field("boolean", ContractCoverage.left_service),
         "vendor": Field("text", Vendor.name),
-        "item.name": Field("text", shown_name(_COVERED_ITEM)),
+        "item.name": Field("text", shown_name_sql(_COVERED_ITEM)),
         "item.serial_number": Field("text", _COVERED_ITEM.serial_number),
         "item.asset_tag": Field("text", _COVERED_ITEM.asset_tag),
         "item.pid": Field("text", _COVERED_ENTRY.pid),
@@ -2599,19 +2594,12 @@ REGISTRATIONS = Listing(
         "confirmed_at": Field("timestamp", Registration.confirmed_at),
         "system.name": Field("text", ExternalSystem.name),
         "system.kind": Field("choice", ExternalSystem.kind),
-        "item.name": Field("text", shown_name(_REGISTERED_ITEM)),
+        "item.name": Field("text", shown_name_sql(_REGISTERED_ITEM)),
         "item.serial_number": Field("text", _REGISTERED_ITEM.serial_number),
         "group.name": Field("text", _REGISTERED_GROUP.name),
         # What is registered, an item or a group, by the name it is shown by.
         "holder": Field(
-            "text",
-            func.coalesce(
-                _REGISTERED_GROUP.name,
-                _REGISTERED_ITEM.name,
-                _REGISTERED_ITEM.hostname,
-                _REGISTERED_ITEM.serial_number,
-                _REGISTERED_ITEM.asset_tag,
-            ),
+            "text", func.coalesce(_REGISTERED_GROUP.name, shown_name_sql(_REGISTERED_ITEM))
         ),
     },
     joined=lambda query: (
@@ -2716,9 +2704,9 @@ REPLACEMENTS = Listing(
         "reason": Field("choice", ItemReplacement.reason),
         "reference": Field("text", ItemReplacement.reference),
         "replaced_on": Field("date", ItemReplacement.replaced_on),
-        "old.name": Field("text", shown_name(_OLD_ITEM)),
+        "old.name": Field("text", shown_name_sql(_OLD_ITEM)),
         "old.serial_number": Field("text", _OLD_ITEM.serial_number),
-        "new.name": Field("text", shown_name(_NEW_ITEM)),
+        "new.name": Field("text", shown_name_sql(_NEW_ITEM)),
         "new.serial_number": Field("text", _NEW_ITEM.serial_number),
     },
     joined=lambda query: query.join(_OLD_ITEM, _OLD_ITEM.hid == ItemReplacement.old_item_hid).join(
@@ -3115,14 +3103,7 @@ CIRCUIT_DEVICES = Listing(
         "circuit.name": Field("text", _PART_CIRCUIT.name),
         # The device, by the name it is shown by: a group's, or an item's.
         "device.name": Field(
-            "text",
-            func.coalesce(
-                _CONNECTED_GROUP.name,
-                _CONNECTED_ITEM.name,
-                _CONNECTED_ITEM.hostname,
-                _CONNECTED_ITEM.serial_number,
-                _CONNECTED_ITEM.asset_tag,
-            ),
+            "text", func.coalesce(_CONNECTED_GROUP.name, shown_name_sql(_CONNECTED_ITEM))
         ),
     },
     joined=lambda query: (

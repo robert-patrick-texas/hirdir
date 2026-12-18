@@ -37167,7 +37167,7 @@
     },
     "/api/v1/auth/me/operators/{hid}": {
       "patch": {
-        "description": "Change the label or the colour of an operator the signed-in person is behind, by\nthe rules of `PATCH /operators/{hid}`. For a session of any role; a service token\nis refused. An operator that is another's, or retired, is a `404`\n(P-294).",
+        "description": "Change the label or the colour of an operator the signed-in person is behind, by\nthe rules of `PATCH /operators/{hid}`. For a session of any role; a service token\nis refused. An operator that is not there is a `404` (P-294). One that the person is\nnot behind now, as another's or a retired one, is a `409` `Stale version` (P-386).",
         "operationId": "update_own_operator_api_v1_auth_me_operators__hid__patch",
         "parameters": [
           {

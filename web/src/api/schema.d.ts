@@ -750,8 +750,8 @@ export interface paths {
     /**
      * Change the label or the colour of an operator the signed-in person is behind, by
      * the rules of `PATCH /operators/{hid}`. For a session of any role; a service token
-     * is refused. An operator that is another's, or retired, is a `404`
-     * (P-294).
+     * is refused. An operator that is not there is a `404` (P-294). One that the person is
+     * not behind now, as another's or a retired one, is a `409` `Stale version` (P-386).
      */
     patch: {
       parameters: {

@@ -196,6 +196,9 @@ def _effect(
                 raise Invalid("the quantity is not acceptable", {"quantity": "must not be blank"})
             values["quantity"] = Decimal(1)
         if final("units_each") is None:
+            if line is not None and "units_each" in fields:
+                # A line that adds always has its units: null clears nothing (P-383 (1)).
+                raise Invalid("units_each is not acceptable", {"units_each": "must not be blank"})
             raise Invalid(
                 "units_each is not acceptable",
                 {"units_each": "a number that is not negative, with at most two decimal places"},
@@ -215,6 +218,9 @@ def _effect(
             )
         values[name] = None
     factor = final("factor")
+    if factor is None and line is not None and "factor" in fields:
+        # A line that multiplies always has a factor: null clears nothing (P-383 (1)).
+        raise Invalid("the factor is not acceptable", {"factor": "must not be blank"})
     if factor is None or factor < 1:
         raise Invalid(
             "a line that multiplies has a factor",

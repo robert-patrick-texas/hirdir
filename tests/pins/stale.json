@@ -17,7 +17,7 @@
   },
   "PATCH /api/v1/auth/me/operators/{hid}": {
     "stale": "409 Stale version",
-    "own": "404 Not found: there is no operator <hid> that you are behind"
+    "own": "409 Stale version"
   },
   "PATCH /api/v1/capacity-lines/{hid}": {
     "stale": "409 Stale version",

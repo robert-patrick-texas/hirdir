@@ -135,7 +135,7 @@ def test_a_person_changes_their_own_contact_and_none_where_they_have_none(db: Se
 
     # 0.9.27: an account with no contact has none to name: a change is stale (P-386).
     assert profile.contact_of(db, bare) is None
-    with pytest.raises(StaleVersion, match="no longer the contact of this account"):
+    with pytest.raises(StaleVersion, match="that contact is not yours now"):
         profile.update_contact(db, *_as(bare), contact.hid, 1, {"name": "Sam Okafor"})
 
     contacts.retire_contact(db, audit.SYSTEM, contact.hid, changed.row_version)
@@ -158,7 +158,7 @@ def test_a_change_of_the_contact_read_is_made_to_no_other(db: Session) -> None:
     assert other is not None
     assert read.row_version == other.row_version
     for named in (other.hid, "CON-NONE"):
-        with pytest.raises(StaleVersion, match="no longer the contact of this account"):
+        with pytest.raises(StaleVersion, match="that contact is not yours now"):
             profile.update_contact(db, *_as(kim), named, read.row_version, {"name": " "})
     db.rollback()
     assert (read.name, other.name) == ("Kim Lee", "Sam Okafor")
@@ -175,9 +175,13 @@ def test_a_person_changes_the_operators_they_are_behind_and_no_other(db: Session
     operators.retire_operator(db, audit.SYSTEM, old.hid, old.row_version)
     assert [one.label for one in profile.operators_of(db, kim)] == ["klee"]
 
+    # 0.9.27: one that is there and not the person's now is stale, at its own version too;
+    # one that is not there is not found (P-386).
     for other in (theirs, open_label, old):
-        with pytest.raises(NotFound, match="that you are behind"):
+        with pytest.raises(StaleVersion, match="that label is not yours now"):
             profile.update_operator(db, *_as(kim), other.hid, other.row_version, {"label": "taken"})
+    with pytest.raises(NotFound, match="there is no operator"):
+        profile.update_operator(db, *_as(kim), "no-such-hid", 1, {"label": "taken"})
     changed = profile.update_operator(db, *_as(kim), mine.hid, mine.row_version, {"label": "KL"})
     assert (changed.label, changed.contact_hid) == ("KL", kim.contact_hid)
     assert operators.get_operator(db, theirs.hid).label == "sokafor"

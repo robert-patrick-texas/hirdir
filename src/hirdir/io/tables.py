@@ -39,9 +39,10 @@ from hirdir.db.models import (
     UserGroup,
     UserGroupMember,
 )
+from hirdir.domain.items import shown_name_sql
 from hirdir.domain.records import AnySelect, Arrange
 from hirdir.io import filters
-from hirdir.io.fields import ITEMS, shown_name
+from hirdir.io.fields import ITEMS
 from hirdir.io.filters import Field
 
 
@@ -211,7 +212,7 @@ GROUP_MEMBERS = Table(
     DeviceGroupMember,
     {
         "position": Field("integer", DeviceGroupMember.position),
-        "item.name": Field("text", shown_name(Item)),
+        "item.name": Field("text", shown_name_sql(Item)),
         "item.pid": Field("text", CatalogEntry.pid),
         "item.serial_number": Field("text", Item.serial_number),
         "role": Field("choice", DeviceGroupMember.role),
@@ -266,7 +267,10 @@ DUPLICATES = Table(
             "text",
             ordered_by=func.min(
                 dialect.folded(
-                    case((Address.item_hid.is_not(None), shown_name(Item)), else_=DeviceGroup.name)
+                    case(
+                        (Address.item_hid.is_not(None), shown_name_sql(Item)),
+                        else_=DeviceGroup.name,
+                    )
                 )
             ),
         ),

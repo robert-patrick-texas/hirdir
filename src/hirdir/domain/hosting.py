@@ -117,8 +117,10 @@ def hosted(
 ) -> list[tuple[int, str, Item]]:
     """Return what runs on a record, and beneath each what runs on that: each with its
     depth, 1 for what names the record itself, and the HID of its host. Each comes after
-    its host, and those of one host by name."""
-    order = (dialect.folded(func.coalesce(Item.name, Item.hostname, Item.serial_number)), Item.hid)
+    its host, and those of one host by the name each is shown by."""
+    from hirdir.domain import items
+
+    order = (*dialect.blanks_last(dialect.folded(items.shown_name_sql(Item)), False), Item.hid)
 
     def named_by(field: Any, hosts: list[str]) -> list[Item]:
         query = select(Item).where(field.in_(hosts))

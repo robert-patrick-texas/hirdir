@@ -141,15 +141,15 @@ def test_s56_a_view_only_user_changes_what_is_their_own_and_nothing_of_another(
     assert (refusal["actor_hid"], refusal["record_hid"]) == (hid, hid)
 
     # And the user changes nothing of another person: not by the routes of their own,
-    # which take no HID of a contact and find no operator of another, nor by the routes
-    # of the inventory, which their role does not open.
+    # which refuse a contact or an operator that is not theirs now as stale (P-386), nor by
+    # the routes of the inventory, which their role does not open.
     theirs = other["operator"]
     assert (
         in_hand.patch(
             f"/auth/me/operators/{theirs['hid']}",
             json={"row_version": theirs["row_version"], "label": "taken"},
         ).status_code
-        == 404
+        == 409
     )
     sams = admin.get(f"/contacts/{other['user']['contact_hid']}").json()
     assert (

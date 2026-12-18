@@ -55,6 +55,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.errors import Invalid
+from hirdir.domain.items import shown_name_sql
 from hirdir.io import fields, filters
 from hirdir.io.fields import ITEMS, default_view
 
@@ -1134,7 +1135,7 @@ def duplicates(
     # Who holds each address of the page: the page is joined, however long it is.
     of_page = paged.subquery("page")
     rows = db.execute(
-        select(Address, Network.label, fields.shown_name(Item), DeviceGroup.name)
+        select(Address, Network.label, shown_name_sql(Item), DeviceGroup.name)
         .join(held, held.c.hid == Address.hid)
         .join(
             of_page,

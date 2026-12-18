@@ -43,7 +43,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "null": "422 units_each: must not be blank",
         "value": "kept"
       }
     },
@@ -90,7 +90,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "null": "422 units_each: must not be blank",
         "value": "kept"
       }
     },
@@ -112,7 +112,7 @@
       },
       "factor": {
         "read": "a value",
-        "null": "422 factor: how much more one person does with it, at least 1",
+        "null": "422 factor: must not be blank",
         "value": "kept"
       },
       "name": {
@@ -184,7 +184,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "null": "422 units_each: must not be blank",
         "value": "kept"
       }
     },
@@ -231,7 +231,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "null": "422 units_each: must not be blank",
         "value": "kept"
       }
     },
@@ -278,7 +278,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: a number that is not negative, with at most two decimal places",
+        "null": "422 units_each: must not be blank",
         "value": "kept"
       }
     }
