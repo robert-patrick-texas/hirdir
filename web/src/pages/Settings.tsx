@@ -94,12 +94,14 @@ export function Settings() {
   );
   const [done, setDone] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const reset = useAction();
+  const { settings: own, fixed } = splitSettings(settings.data ?? []);
+  // 0.9.27: one action for the rows, which takes the version of the setting pressed: its
+  // stale refusal stands in its row (P-386 (2)).
+  const reset = useAction((key) => own.find((one) => one.key === key)?.row_version);
   // 0.9.3: the Change button of a setting takes the focus back once its form has closed,
   // or once the setting was returned to its default from its row; after a change, once
   // the settings have been read again (P-171).
   const openers = useOpeners(settings, reset.busy);
-  const { settings: own, fixed } = splitSettings(settings.data ?? []);
 
   // 0.9.2: the name of the product and whom the sign-in page lists, as the settings read
   // last say: a change shows on this page at once, in the menu bar and the title, and on
@@ -125,11 +127,13 @@ export function Settings() {
 
   async function toDefault(setting: Setting) {
     setDone("");
-    const result = await reset.run(() =>
-      api.request("put", "/api/v1/settings/{key}", {
-        path: { key: setting.key },
-        body: { row_version: setting.row_version, value: null },
-      }),
+    const result = await reset.run(
+      () =>
+        api.request("put", "/api/v1/settings/{key}", {
+          path: { key: setting.key },
+          body: { row_version: setting.row_version, value: null },
+        }),
+      { version: setting.row_version, hid: setting.key },
     );
     if (!result.ok) return;
     // The times on every page follow this setting from now on.
@@ -153,7 +157,6 @@ export function Settings() {
         in full.
       </p>
       <Problem error={settings.error} />
-      <Problem error={reset.error} onReload={settings.reload} />
       <Notice text={done} />
       {settings.loading && !settings.data && <UnderWay words="Loading…" />}
       {settings.data && (
@@ -171,6 +174,12 @@ export function Settings() {
                 setOpen(key);
               }}
               onDefault={toDefault}
+              refusal={(setting) => (
+                <Problem
+                  error={reset.row === setting.key ? reset.error : null}
+                  onReload={settings.reload}
+                />
+              )}
               form={(setting) => (
                 <SettingForm
                   key={setting.key}
@@ -212,6 +221,8 @@ interface SettingsTableProps {
   opener: Openers["opener"];
   onOpen: (key: string) => void;
   onDefault: (setting: Setting) => void;
+  /** 0.9.27: what the row of a setting says of its return to its default (P-386 (2)). */
+  refusal: (setting: Setting) => ReactNode;
   /** The form of a setting, shown beneath its row while it is open. */
   form: (setting: Setting) => ReactNode;
 }
@@ -226,7 +237,7 @@ interface SettingsTableProps {
  * (P-171).
  */
 function SettingsTable(props: SettingsTableProps) {
-  const { settings, busy, open, opener, onOpen, onDefault, form } = props;
+  const { settings, busy, open, opener, onOpen, onDefault, refusal, form } = props;
   const sorting = useSorting(settings, {
     key: (setting) => setting.key,
     // A blank value is sorted last, as every blank is.
@@ -321,6 +332,7 @@ function SettingsTable(props: SettingsTableProps) {
                   >
                     Return to its default
                   </button>
+                  {refusal(setting)}
                 </td>
               </tr>
               {open === setting.key && (

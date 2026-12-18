@@ -431,7 +431,9 @@ const OF_A_BOX = ["system_hid", "item_hid", "group_hid", "status", "external_id"
 function Boxes(props: BoxesProps) {
   const { holder, whose, systems, registrations, onChanged, onGone, onReload } = props;
   const rows = boxed(systems);
-  const action = useAction();
+  // 0.9.27: one action for the boxes, which takes the version of the registration of the
+  // box pressed (P-386 (2)).
+  const action = useAction((hid) => registrations.find((one) => one.hid === hid)?.row_version);
   const [pressed, setPressed] = useState<Readonly<Record<string, { on: boolean; done: boolean }>>>(
     {},
   );
@@ -450,8 +452,7 @@ function Boxes(props: BoxesProps) {
     .filter((hid) => pressed[hid]?.on ?? held.includes(hid));
   const refused = Object.values(fieldErrors(action.error, OF_A_BOX).shown);
 
-  async function send(row: RecordSystem, on: boolean) {
-    const known = registrations.find((one) => one.system_hid === row.system.hid);
+  async function send(row: RecordSystem, on: boolean, known: Registration | undefined) {
     if (known) {
       return api.request("patch", "/api/v1/registrations/{hid}", {
         path: { hid: known.hid },
@@ -471,8 +472,12 @@ function Boxes(props: BoxesProps) {
 
   async function put(row: RecordSystem, on: boolean) {
     const { hid, name } = row.system;
+    const known = registrations.find((one) => one.system_hid === hid);
     setPressed((was) => ({ ...was, [hid]: { on, done: false } }));
-    const result = await action.run(() => send(row, on));
+    const result = await action.run(
+      () => send(row, on, known),
+      known && { version: known.row_version, hid: known.hid },
+    );
     setPressed(({ [hid]: _, ...rest }) =>
       result.ok ? { ...rest, [hid]: { on, done: true } } : rest,
     );

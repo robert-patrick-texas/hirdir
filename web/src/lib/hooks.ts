@@ -289,12 +289,27 @@ function tell(heard: Heard): void {
   for (const hearer of [...hearers]) hearer(heard);
 }
 
+/** The record a change of one row of a table is sent with: its version and its HID. */
+export interface Row {
+  version: number;
+  hid: string;
+}
+
+/** The version a page has of each row of a table, by its HID: none for a row not on show. */
+export type Versions = (hid: string) => number | undefined;
+
 export interface Action {
   busy: boolean;
   error: ApiError | null;
-  /** Run a change. Answers its value, or the refusal, which `error` holds too. */
+  /** The HID of the row the last change was sent for, which `error` is of: null for none. */
+  row: string | null;
+  /**
+   * Run a change. Answers its value, or the refusal, which `error` holds too. `row` is the
+   * record of a row of a table that the change is sent with, as the page had it at the press.
+   */
   run: <T>(
     change: () => Promise<T>,
+    row?: Row,
   ) => Promise<{ ok: true; value: T } | { ok: false; error: ApiError }>;
   clear: () => void;
 }
@@ -350,6 +365,9 @@ export function offersReload(error: ApiError): boolean {
   return error.stale || unsent.has(error);
 }
 
+// What an action of a table has seen after a change sent for no row.
+const NO_ROW = { row: null, version: undefined };
+
 /**
  * Track one change being sent to the server: whether it is under way, and how it failed.
  *
@@ -362,26 +380,42 @@ export function offersReload(error: ApiError): boolean {
  *
  * 0.9.27: once Reload is pressed under a stale refusal, a change is not sent at the version
  * that was refused until a newer one comes: the page says so instead (P-384).
+ *
+ * 0.9.27: one action that the rows of a table share is given `versions` in place of one
+ * version, and each change the row it is sent with, `run(change, { version, hid })`. Every
+ * rule above then holds for the row of the last change, which `row` names (P-386 (2)).
  */
-export function useAction(version?: number, hid?: string): Action {
+export function useAction(version?: number | Versions, hid?: string): Action {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const [seen, setSeen] = useState(version);
-  if (version !== seen) {
-    setSeen(version);
+  const own = typeof version === "function" ? undefined : version;
+  // The version last seen of the record, and of a table the row it is of, which a press of
+  // that row gives with the version it was pressed at.
+  const [seen, setSeen] = useState<{ row: string | null; version: number | undefined }>({
+    row: null,
+    version: own,
+  });
+  const { row } = seen;
+  const now = typeof version === "function" ? (row === null ? undefined : version(row)) : own;
+  if (now !== seen.version) {
+    setSeen({ row, version: now });
     if (error?.stale || (error && unanswered(error))) setError(null);
   }
   // The record as the page has it, for a change sent from it.
-  const record = useRef({ version, hid });
+  const record = useRef<{ version: number | undefined; hid: string | undefined }>({
+    version: own,
+    hid,
+  });
   useEffect(() => {
-    record.current = { version, hid };
-  }, [version, hid]);
-  // The last stale refusal, and the version it refused.
-  const refused = useRef<{ error: ApiError; at: number } | null>(null);
-  const run = useCallback<Action["run"]>(async (change) => {
-    const { version: at, hid: whose } = record.current;
+    record.current = { version: own, hid };
+  }, [own, hid]);
+  // The last stale refusal, the version it refused and the record of that version.
+  const refused = useRef<{ error: ApiError; at: number; whose: string | undefined } | null>(null);
+  const run = useCallback<Action["run"]>(async (change, of) => {
+    const { version: at, hid: whose } = of ?? record.current;
+    setSeen((was) => (of ? { row: of.hid, version: of.version } : was.row === null ? was : NO_ROW));
     const was = refused.current;
-    if (was && was.at === at && reloads.has(was.error)) {
+    if (was && was.at === at && was.whose === whose && reloads.has(was.error)) {
       const failure = notSent();
       setError(failure);
       // As for a change refused: the page does not say done and refused at once (P-182).
@@ -399,7 +433,7 @@ export function useAction(version?: number, hid?: string): Action {
       return { ok: true, value };
     } catch (thrown) {
       const failure = toApiError(thrown);
-      if (failure.stale && at !== undefined) refused.current = { error: failure, at };
+      if (failure.stale && at !== undefined) refused.current = { error: failure, at, whose };
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
         if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));
@@ -413,7 +447,7 @@ export function useAction(version?: number, hid?: string): Action {
     }
   }, []);
   const clear = useCallback(() => setError(null), []);
-  return { busy, error, run, clear };
+  return { busy, error, row, run, clear };
 }
 
 /**

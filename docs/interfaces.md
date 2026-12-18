@@ -5660,6 +5660,17 @@ the row. Update selected on an agreement's page says of a contract that somebody
 changed meanwhile that it was changed after the page was opened, where it gave the
 server's words; the page then reads the contracts again.
 
+0.9.27: the buttons that one action serves for every row of a table take the version of
+the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default
+of a setting, Up and Down of a value of a list of choices, and the boxes of the external
+systems a record is registered with. A stale refusal of such a button stands in its row,
+next to the button, with Reload. The boxes say it above the boxes. It goes once the page
+reads that row newer, also by another form's save, where it stayed at the top of the table
+until Reload. It says so where the press before got no answer. A press after Reload, before
+the row read again has come, is not sent. Up and Down read the list again once the value
+has moved. Refused, they leave the refusal to be read, where the list read again at once
+took a stale refusal away.
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a

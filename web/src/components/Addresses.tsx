@@ -88,7 +88,6 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   const [done, setDone] = useState("");
   const [editing, setEditing] = useState("");
   const [adding, setAdding] = useState(false);
-  const action = useAction();
   const filter = holderFilter(holder);
   // 0.9.27: read again with what was read on show, so that the form of an address stays
   // with what was typed in it while another address is changed (P-386).
@@ -100,6 +99,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   );
   const networks = useNetworkOptions();
   const rows = addresses.data?.items ?? [];
+  // 0.9.27: one action for the rows, which takes the version of the address pressed: its
+  // stale refusal stands in its row (P-386 (2)).
+  const action = useAction((hid) => rows.find((one) => one.hid === hid)?.row_version);
   // The primary management addresses first, as the server lists them, until a header is
   // pressed.
   const sorting = useSorting(rows, COLUMNS);
@@ -115,11 +117,13 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
 
   async function makePrimary(address: Address) {
     setDone("");
-    const result = await action.run(() =>
-      api.request("patch", "/api/v1/addresses/{hid}", {
-        path: { hid: address.hid },
-        body: { row_version: address.row_version, is_primary: true },
-      }),
+    const result = await action.run(
+      () =>
+        api.request("patch", "/api/v1/addresses/{hid}", {
+          path: { hid: address.hid },
+          body: { row_version: address.row_version, is_primary: true },
+        }),
+      { version: address.row_version, hid: address.hid },
     );
     if (result.ok) {
       changed(
@@ -140,7 +144,8 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
     <section aria-labelledby="addresses">
       <h2 id="addresses">Addresses</h2>
       <Problem error={addresses.error} />
-      <Problem error={action.error} onReload={addresses.reload} />
+      {/* A removal's refusal: it sends no version. */}
+      <Problem error={action.row === null ? action.error : null} />
       <Notice text={done} />
       {addresses.loading && !addresses.data && <UnderWay words="Loading…" />}
       {addresses.data && rows.length === 0 && (
@@ -233,6 +238,10 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
                             was.
                           </p>
                         </ConfirmButton>
+                        <Problem
+                          error={action.row === address.hid ? action.error : null}
+                          onReload={addresses.reload}
+                        />
                       </td>
                     )}
                   </tr>

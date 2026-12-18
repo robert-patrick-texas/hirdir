@@ -11,6 +11,9 @@
 //          closes is let go. The table fits a window 1280 pixels wide with nothing
 //          scrolled, the two buttons of a row one above the other; a narrower window
 //          scrolls it sideways. (row-forms.spec.ts holds the same of the other pages.)
+//   P-386  Return to its default, refused over another's change, says so in the setting's
+//          row, with Reload, as every button that one action of a table serves does
+//          (tableActionSteps.ts). Somebody else raises the setting to 2001 and 2002 meanwhile.
 //
 // They keep to the rules of support.ts: an account of their own. They change a setting
 // that other files read, which rule 5 forbids for any change that could alter what they
@@ -22,9 +25,13 @@
 // this file: two files that changed the one setting at once would each be refused the
 // other's version.
 
-import { expect, type Locator, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { answer } from "./answers";
 import { press } from "./keyboardSteps";
+import { type Headers, session } from "./referenceSteps";
+import { read } from "./retiredSteps";
 import { expectClean, signIn, test, watch } from "./support";
+import { sharedActionSteps } from "./tableActionSteps";
 
 const key = "max_items_per_request";
 
@@ -292,4 +299,75 @@ test("a setting set again after a Set whose answer was lost is refused, saying s
   await page.unrouteAll({ behavior: "wait" });
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PUT"]);
+});
+
+/** Somebody else gives the setting a value, or its default with null, through the API. */
+async function putSetting(request: APIRequestContext, headers: Headers, value: number | null) {
+  const settings = await read<Array<{ key: string; row_version: number }>>(
+    request,
+    headers,
+    "/settings",
+  );
+  const setting = settings.find((one) => one.key === key);
+  const put = await request.put(`./api/v1/settings/${key}`, {
+    headers,
+    data: { row_version: setting?.row_version, value },
+  });
+  expect(put.status(), await put.text()).toBe(200);
+}
+
+// 0.9.27: Return to its default is one action for every row of the table, which takes the
+// version and the key of the setting pressed, at the press (P-386 (2)).
+test("Return to its default says its stale refusal in the setting's row, which goes once the row is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  await putSetting(request, headers, 2000);
+  try {
+    const seen = await watch(page.context());
+    await signIn(page, account);
+    await page.goto("./admin/settings");
+    const row = rowOf(page, key);
+    await expect(row).toHaveAttribute("data-default", "false");
+    let turn = 0;
+    await sharedActionSteps(page, {
+      press: () => row.getByRole("button", { name: `Return ${key} to its default` }).click(),
+      said: row.locator("td.row-actions"),
+      method: "PUT",
+      path: `/settings/${key}`,
+      change: () => {
+        turn += 1;
+        return putSetting(request, headers, 2000 + turn);
+      },
+      // The setting's own form is refused as stale too: its Reload reads the settings.
+      nudge: async () => {
+        const form = await openBeneath(page, key);
+        await form.getByLabel("New value").fill("3000");
+        const refused = answer(page, "PUT", `/settings/${key}`);
+        await form.getByRole("button", { name: "Set", exact: true }).click();
+        expect((await refused).status()).toBe(409);
+        const reread = answer(page, "GET", "/settings");
+        await form.getByRole("button", { name: "Reload", exact: true }).click();
+        expect((await reread).status()).toBe(200);
+        await form.getByRole("button", { name: "Cancel", exact: true }).click();
+      },
+      reread: "/settings",
+    });
+    // The press whose answer was lost was stored: the setting is at its default.
+    await expect(row).toHaveAttribute("data-default", "true");
+    seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
+    await expectClean(page, seen, ["409 PUT", "409 PUT", "409 PUT", "409 PUT"]);
+  } finally {
+    const settings = await read<Array<{ key: string; is_default: boolean }>>(
+      request,
+      headers,
+      "/settings",
+    );
+    if (!settings.find((one) => one.key === key)?.is_default) {
+      await putSetting(request, headers, null);
+    }
+  }
 });

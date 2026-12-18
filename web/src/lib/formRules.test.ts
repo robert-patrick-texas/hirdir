@@ -1264,6 +1264,99 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
   });
 });
 
+/** A part that draws nothing and holds one useAction for the rows of a table. */
+function Rows({ versions, seen }: { versions: Record<string, number>; seen: { now: Action } }) {
+  const given = useAction((hid) => versions[hid]);
+  useEffect(() => {
+    seen.now = given;
+  });
+  return null;
+}
+
+/** One useAction for the rows of a table, at the versions the page has of them. */
+async function rowAction(versions: Record<string, number>) {
+  const seen: { now: Action } = { now: undefined as unknown as Action };
+  const root = createRoot(stage.container as unknown as Element);
+  await act(async () => root.render(createElement(Rows, { versions, seen })));
+  return {
+    get now() {
+      return seen.now;
+    },
+    async read(next: Record<string, number>) {
+      await act(async () => root.render(createElement(Rows, { versions: next, seen })));
+    },
+    async run<T>(change: () => Promise<T>, row: { version: number; hid: string }) {
+      let answer: { ok: boolean; value?: T; error?: ApiError } | undefined;
+      await act(async () => {
+        answer = await seen.now.run(change, row);
+        await new Promise((done) => setTimeout(done, 0));
+      });
+      return answer;
+    },
+    leave: () => act(async () => root.unmount()),
+  };
+}
+
+// 0.9.27: one action that the rows of a table share takes the version and the HID of the row
+// pressed, at the press, so that it meets the rule of a form of one record (P-386 (2)).
+describe("one useAction for the rows of a table: the row pressed, at its version", () => {
+  const noAnswer = () =>
+    new ApiError({ status: 0, title: "No answer", detail: "The server could not be reached." });
+  const stale = () => refused(409, "Stale version", "changed since read");
+
+  it("names the row of its refusal, and takes a stale refusal away once that row is read newer, not another", async () => {
+    const part = await rowAction({ "ROW-000001": 3, "ROW-000002": 5 });
+    expect(part.now.row).toBeNull();
+    await part.run(() => Promise.reject(stale()), { version: 3, hid: "ROW-000001" });
+    expect([part.now.row, part.now.error?.stale]).toEqual(["ROW-000001", true]);
+    await part.read({ "ROW-000001": 3, "ROW-000002": 6 });
+    expect(part.now.error?.stale).toBe(true);
+    await part.read({ "ROW-000001": 4, "ROW-000002": 6 });
+    expect(part.now.error).toBeNull();
+    // A refusal that is not stale stays, as for a form of one record.
+    await part.run(() => Promise.reject(refused(422, "Not valid", "sort")), {
+      version: 6,
+      hid: "ROW-000002",
+    });
+    await part.read({ "ROW-000001": 4, "ROW-000002": 7 });
+    expect([part.now.row, part.now.error?.status]).toEqual(["ROW-000002", 422]);
+    await part.leave();
+  });
+
+  it("says so where a stale refusal of a row came after a save of that row whose answer was lost, and of no other row", async () => {
+    const part = await rowAction({ "ROW-000011": 3, "ROW-000012": 3 });
+    await part.run(() => Promise.reject(noAnswer()), { version: 3, hid: "ROW-000011" });
+    expect([part.now.row, part.now.error?.status]).toEqual(["ROW-000011", 0]);
+    await part.run(() => Promise.reject(stale()), { version: 3, hid: "ROW-000011" });
+    expect(staleAfterLost(part.now.error)).toBe(true);
+    await part.run(() => Promise.reject(stale()), { version: 3, hid: "ROW-000012" });
+    expect(staleAfterLost(part.now.error)).toBe(false);
+    await part.leave();
+  });
+
+  it("sends nothing for a row after Reload under its stale refusal until that row is read newer, and sends for another row", async () => {
+    const part = await rowAction({ "ROW-000021": 3, "ROW-000022": 5 });
+    const first = stale();
+    await part.run(() => Promise.reject(first), { version: 3, hid: "ROW-000021" });
+    noteReload(first);
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send, { version: 3, hid: "ROW-000021" })).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    expect([part.now.row, part.now.error?.title]).toEqual([
+      "ROW-000021",
+      "The record was being read again",
+    ]);
+    expect(await part.run(send, { version: 5, hid: "ROW-000022" })).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await part.run(send, { version: 3, hid: "ROW-000021" })).toMatchObject({ ok: false });
+    expect(send).toHaveBeenCalledTimes(1);
+    await part.read({ "ROW-000021": 4, "ROW-000022": 5 });
+    expect(await part.run(send, { version: 4, hid: "ROW-000021" })).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(2);
+    await part.leave();
+  });
+});
+
 /** A part that draws nothing and holds useHeld of what the record has. */
 function Held({
   stored,

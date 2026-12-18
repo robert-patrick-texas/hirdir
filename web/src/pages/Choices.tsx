@@ -104,8 +104,10 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     api.request("get", "/api/v1/choices", { query: { list }, signal }),
   );
   const [done, setDone] = useState("");
-  const action = useAction();
   const rows = choices.data ?? [];
+  // 0.9.27: one action for the rows, which takes the version of the value pressed: its stale
+  // refusal stands in its row (P-386 (2)).
+  const action = useAction((hid) => rows.find((one) => one.hid === hid)?.row_version);
   const sorting = useSorting(rows, {
     value: (choice) => choice.value,
     label: (choice) => choice.label,
@@ -124,17 +126,23 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
   /** Move one value a place up or down, by giving the list an order with room in it. */
   async function move(choice: Choice, by: -1 | 1) {
     setDone("");
-    const result = await action.run(async () => {
-      for (const change of reordered(rows, choice.hid, by)) {
-        await api.request("patch", "/api/v1/choices/{hid}", {
-          path: { hid: change.hid },
-          body: { row_version: change.row_version, sort: change.sort },
-        });
-      }
-    });
-    // Read the list again either way: after a refusal part of the order may have changed.
+    const result = await action.run(
+      async () => {
+        for (const change of reordered(rows, choice.hid, by)) {
+          await api.request("patch", "/api/v1/choices/{hid}", {
+            path: { hid: change.hid },
+            body: { row_version: change.row_version, sort: change.sort },
+          });
+        }
+      },
+      { version: choice.row_version, hid: choice.hid },
+    );
+    if (!result.ok) return;
+    // 0.9.27: read again once the value has moved. A refusal stays to be read, as of any
+    // other button: a stale one offers Reload, and the list read at once would take it away
+    // (P-386 (2)).
     choices.reload();
-    if (result.ok) setDone(`${choice.value} was moved.`);
+    setDone(`${choice.value} was moved.`);
   }
 
   async function remove(choice: Choice) {
@@ -157,7 +165,8 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       )}
 
       <Problem error={choices.error} />
-      <Problem error={action.error} onReload={choices.reload} />
+      {/* A removal's refusal: it sends no version. */}
+      <Problem error={action.row === null ? action.error : null} />
       <Notice text={done} />
       {choices.loading && !choices.data && <UnderWay words="Loading…" />}
       {choices.data && sorted && (
@@ -242,6 +251,10 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                           the value can be made inactive instead.
                         </p>
                       </ConfirmButton>
+                      <Problem
+                        error={action.row === choice.hid ? action.error : null}
+                        onReload={choices.reload}
+                      />
                     </td>
                   )}
                 </tr>
