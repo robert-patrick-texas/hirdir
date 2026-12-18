@@ -3131,12 +3131,18 @@ Look at the scripts and the files that meet these:
 
   ```bash
   hirdir export --format netops --output bundle.json
-  LC_ALL=C.UTF-8 grep -nP '[\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]' bundle.json
+  LC_ALL=C.UTF-8 grep -nP '[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]|(?<!\\)(\\\\)*\\(u00[01]|[bfnrt])' bundle.json
   ```
 
   No line printed is none found. To look in every table, run `hirdir export --all --output
-  all.zip`, unpack it, and give the same `grep` its CSV files. Each line printed begins with
-  the file, the line and the HID of the record.
+  all.zip`, unpack it, and search its CSV files:
+
+  ```bash
+  LC_ALL=C.UTF-8 grep -nP '(?![\t\r])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]' *.csv
+  ```
+
+  Each line printed begins with the file, the line and the HID of the record. This search
+  passes over tabs and line breaks, which a note may hold.
 
 On the pages, a save that meets another person's change says "Record changed." with Reload,
 in every form. Reload drops what was typed. A warning is orange and an error is red.
