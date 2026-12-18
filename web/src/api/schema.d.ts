@@ -12784,6 +12784,8 @@ export interface components {
       tags?: string[];
       warranty_end?: string | null;
       warranty_start?: string | null;
+      /** How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling. */
+      watch?: "full" | "ping";
     };
     /**
      * The values in force of the fields an item inherits: the amounts and the dates
@@ -12953,6 +12955,8 @@ export interface components {
       updated_by: string | null;
       warranty_end: string | null;
       warranty_start: string | null;
+      /** How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling. */
+      watch: "full" | "ping";
     };
     /**
      * Fields of an item to change, and the version they were read at.
@@ -13021,6 +13025,8 @@ export interface components {
       tags?: string[] | null;
       warranty_end?: string | null;
       warranty_start?: string | null;
+      /** How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling. */
+      watch?: "full" | "ping";
     };
     /** An item, as named on another record. */
     ItemRef: {

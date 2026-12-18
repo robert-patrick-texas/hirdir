@@ -1518,7 +1518,7 @@ def test_the_package_test_says_what_migration_0021_adds_as_the_models_do() -> No
 def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_as_the_code() -> (
     None
 ):
-    """The notes of the upgrade to 0.9.26, the newest, and what the package test asks for
+    """The notes of the upgrade to 0.9.26, and what the package test asks for
     it: migration 0022 adds a plain index on the status of the import jobs, named as the
     model names it, creates no table, changes no row and writes no event; and the file of
     the package test names the index as table_read prints it and compares the jobs and
@@ -1529,8 +1529,8 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     from hirdir.db.models import ImportJob, ImportRow
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
-    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
-    assert revision == "0022"
+    # 0022 was the newest when 0.9.26 was made; 0023 of 0.9.27 follows it.
+    revision = "0022"
     (migration,) = versions.glob(f"{revision}_*.py")
     source = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0021"' in source

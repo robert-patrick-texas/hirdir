@@ -338,18 +338,21 @@ From hirdir's intent to what vakr polls and what sunstone counts:
 | hirdir says | In the bundle | hirdir's state in vakr | sunstone |
 |---|---|---|---|
 | expected online | `admin_state` `enabled` | `enabled` | counted as usual |
+| expected online, and watched by ping only (P-389) | `admin_state` `ping` | `ping`: vakr goes on with ICMP and stops SNMP polling | `priority: ignored`, as for every state but `enabled` |
 | not expected online, with the reason `maintenance` | `admin_state` `maintenance` | `maintenance` | `priority: ignored` |
 | not expected online, for any other reason | `admin_state` `disabled` | `disabled` | `priority: ignored` |
 | nothing, where an item has no lifecycle state | no `admin_state`: hirdir does not know | vakr's own to say | sunstone's own to say |
 | Released, Archived, or retired | no device, but a tombstone, `retired` | `retired` | left out |
 
-In vakr, this state stands beside vakr's own and does not replace it. A person can also
-stop a device in vakr, or put it in maintenance there. Neither side undoes the other's
-stop: the stricter of the two states counts, in the order `retired`, `disabled`,
-`maintenance`, `enabled`.
+In vakr, this state stands beside vakr's own and does not replace it (vakr's ADR-040). A
+person can also stop a device in vakr, set it to ping only, or put it in maintenance
+there. Neither side undoes the other's: the stricter of the two states counts, in the
+order `retired`, `disabled`, `ping`, `maintenance`, `enabled`. While either side says
+`maintenance`, vakr marks the device so. vakr reads `ping` from 0.12.0. An earlier vakr
+does not know the word: it leaves the device as it is, and its plan lists it.
 
 A stack and a cluster have no intent of their own. Each is watched as the most watched of
-its members is: `enabled`, then `maintenance`, then `disabled`.
+its members is: `enabled`, then `maintenance`, then `ping`, then `disabled`.
 
 None of the three projects deletes a record in the normal course. Each one retires or
 disables it, and keeps its history. Only an Admin of hirdir deletes a record, one that

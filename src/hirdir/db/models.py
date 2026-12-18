@@ -541,6 +541,8 @@ class Item(Bookkeeping, Base):
     lifecycle_state: Mapped[str | None] = mapped_column(String(20), default=None, index=True)
     disposition: Mapped[str | None] = mapped_column(String(12), default=None, index=True)
     expected_online: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    # How a tool is to watch it while it is expected online: `full`, or `ping` (P-389).
+    watch: Mapped[str] = mapped_column(String(10), default="full")
     state_reason: Mapped[str | None] = mapped_column(String(40), default=None)
     state_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
     condition: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
@@ -977,6 +979,8 @@ class Registration(Bookkeeping, Base):
     external_id: Mapped[str | None] = mapped_column(String(200), default=None)
     status: Mapped[str] = mapped_column(String(12), default="registered")
     confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime, default=None)
+    # The state that people set in the system, as its last report gave it (P-389).
+    own_admin_state: Mapped[str | None] = mapped_column(String(12), default=None)
 
 
 class CapacityLine(Bookkeeping, Base):

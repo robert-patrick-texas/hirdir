@@ -563,6 +563,7 @@ def test_an_unknown_column_rejects_the_file_and_a_read_only_one_is_passed_over(
         "pid",
         "serial_number",
         "quantity",
+        "watch",
         "record_status",
     }
 

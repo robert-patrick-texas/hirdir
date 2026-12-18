@@ -17242,6 +17242,16 @@
               }
             ],
             "title": "Warranty Start"
+          },
+          "watch": {
+            "default": "full",
+            "description": "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling.",
+            "enum": [
+              "full",
+              "ping"
+            ],
+            "title": "Watch",
+            "type": "string"
           }
         },
         "title": "ItemCreate",
@@ -18233,6 +18243,15 @@
               }
             ],
             "title": "Warranty Start"
+          },
+          "watch": {
+            "description": "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling.",
+            "enum": [
+              "full",
+              "ping"
+            ],
+            "title": "Watch",
+            "type": "string"
           }
         },
         "required": [
@@ -18251,6 +18270,7 @@
           "lifecycle_state",
           "disposition",
           "expected_online",
+          "watch",
           "state_reason",
           "state_changed_at",
           "condition",
@@ -18898,6 +18918,15 @@
               }
             ],
             "title": "Warranty Start"
+          },
+          "watch": {
+            "description": "How a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only, with no SNMP polling.",
+            "enum": [
+              "full",
+              "ping"
+            ],
+            "title": "Watch",
+            "type": "string"
           }
         },
         "required": [

@@ -255,6 +255,7 @@
     "quantity": "422 quantity: must not be blank",
     "disposition": "422 disposition: an item in Prod is one of Production, Spare",
     "expected_online": "422 expected_online: true or false",
+    "watch": "422 watch: must not be blank",
     "condition": "cleared",
     "observed_status": "cleared",
     "observed_at": "422 observed_at: clear observed_status, and the moment goes with it",

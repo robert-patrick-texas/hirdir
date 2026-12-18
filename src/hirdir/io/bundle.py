@@ -77,11 +77,11 @@ MEDIA_TYPE = "application/json"
 MAX_NAME = 200
 MAX_FQDN = 253
 MAINTENANCE = "maintenance"
-ENABLED, DISABLED = "enabled", "disabled"
+ENABLED, PING, DISABLED = "enabled", "ping", "disabled"
 # The member that a stack, or a cluster, answers as where none is seen to be its master.
 ANSWERS = (groups.MASTER, "active")
 # What a group says of its members, the most watched first.
-ADMIN_STATES = (ENABLED, MAINTENANCE, DISABLED)
+ADMIN_STATES = (ENABLED, MAINTENANCE, PING, DISABLED)
 MODEL = ("vendor", "pid", "model_name", "catalog_entry_hid", "kind", "type", "function")
 NO_MODEL: dict[str, Any] = dict.fromkeys(MODEL)
 CODELESS = "it has no code"
@@ -172,12 +172,12 @@ def _fqdn(text: str | None) -> str | None:
 
 
 def _admin_state(item: Any) -> str | None:
-    """Return whether an item is to be watched now, as the Integrations page has it. One
-    with no lifecycle state says nothing."""
+    """Return whether an item is to be watched now, and how, as the Integrations page has
+    it. One with no lifecycle state says nothing."""
     if item.expected_online is None:
         return None
     if item.expected_online:
-        return ENABLED
+        return PING if item.watch == items.PING else ENABLED
     return MAINTENANCE if records.key(item.state_reason or "") == MAINTENANCE else DISABLED
 
 

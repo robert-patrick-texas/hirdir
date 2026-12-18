@@ -416,6 +416,7 @@ def show(
         ("minor_items", found["minor_items"] or None),
         *_hosting_lines(found, zone),
         *((name, _in_force(found, name)) for name in FROM_ABOVE),
+        ("watch", found["watch"]),
         ("state_reason", found["state_reason"]),
         ("condition", found["condition"]),
         ("observed_status", _observed(target, found, zone)),

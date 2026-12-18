@@ -1355,6 +1355,7 @@ ITEMS = Listing(
             "choice",
             "lifecycle_state",
             "disposition",
+            "watch",
             "state_reason",
             "condition",
             "observed_status",

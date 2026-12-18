@@ -233,6 +233,7 @@ lifecycle fields included.
 | `lifecycle_state` | choice | see below |
 | `disposition` | choice | see below |
 | `expected_online` | boolean | intent, not observation |
+| `watch` | choice, default `full` | how a tool is to watch the device while it is expected online: `full`, or `ping`, by ping only. Never blank. See "How a device is watched" |
 | `state_reason` | choice | "RMA", "maintenance", "lost", and so on |
 | `state_changed_at` | timestamp | |
 | `condition` | choice | the state of the hardware as a person knows it; see "Condition, observation and health" |
@@ -2413,6 +2414,17 @@ item leaves a state by moving to another.
 An item **should be monitored** when it is a major item in Test or Prod and
 `expected_online` is true. That is an expectation for reports to compare against, not a
 switch that enrols anything.
+
+**How a device is watched** (P-389). `watch` says how a monitoring tool is to watch a
+device. `full` is the usual way. `ping` is by ping only: the tool pings the device and
+stops SNMP polling, as for an old switch that answers SNMP badly. The pages show the two
+as Full and Ping only. Every item has one, `full` unless it is given: a minor item, a
+draft and a retired item too. It is an ordinary field, set and audited as any other, and
+a change of state leaves it as it is. No item has it from another. It counts where the
+item is a device that is expected online: the [bundle](interfaces.md#the-bundle-for-other-tools)
+then gives the device `admin_state` `ping`. A device that is not expected online is
+`maintenance` or `disabled`, whatever its `watch` says. The health of an item does not
+read it.
 
 ## Condition, observation and health
 

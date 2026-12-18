@@ -2274,7 +2274,7 @@ class Items(Reported):
     name = "items"
     record_type = "item"
     model = Item
-    kept = frozenset({"quantity"})
+    kept = frozenset({"quantity", "watch"})
     holder = "item_hid"
     listing = fields.ITEMS
     # What a minor item has from the item it is in, when it has none of its own.
@@ -2305,6 +2305,7 @@ class Items(Reported):
         Column("comments", limit=LONG),
         Column("quantity", "integer"),
         *_STANDING,
+        Column("watch", limit=10),
         Column("state_reason", limit=40),
         Column("condition", limit=40),
         *OBSERVATION,
@@ -2420,6 +2421,7 @@ class Items(Reported):
         "mac_address",
         "position",
         "quantity",
+        "watch",
         "condition",
         "observed_status",
         "observed_at",
