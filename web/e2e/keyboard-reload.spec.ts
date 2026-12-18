@@ -13,6 +13,10 @@
 //   The members seen of a stack are sent with the stack's version, as every form of a
 //   record's page: their stale refusal goes once another form's Reload reads the stack.
 //
+//   Record of "Record the hardware seen", Make <item> its host and Make the stack are
+//   disabled while their change is under way: the keyboard stays at the foot of their form,
+//   as with Record what is seen, and at what the item runs on once the host is made.
+//
 // Each is done by the keyboard, and looked at once the page has read all that it reads.
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
 // is in the name of every record it makes. The accounts it makes are put away at its end.
@@ -290,4 +294,102 @@ test("the members seen of a stack: a stale refusal goes once Details' Reload rea
   expect((await readAgain).status()).toBe(200);
   await expectKeyboardOn(page, settled, clear);
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+});
+
+/** The models the hardware scenario makes its items of. */
+async function models(request: APIRequestContext, headers: Headers) {
+  const vendor = (await make(request, headers, "/vendors", { name: `Example Systems ${suffix}` }))
+    .hid;
+  const entry = async (pid: string, more: Record<string, string>) =>
+    (await make(request, headers, "/catalog-entries", { vendor_hid: vendor, pid, ...more })).hid;
+  return {
+    box: await entry(`SRV-${suffix}`, { model_name: `Example Server ${suffix}` }),
+    vm: await entry(`VM-${suffix}`, { kind: "virtual_machine" }),
+    switch: await entry(`SW-${suffix}`, { model_name: `Edge Switch ${suffix}`, type: "switch" }),
+  };
+}
+
+test("Record the hardware seen, Make its host and Make the stack, pressed with the keyboard, keep it at their foot", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const made = await models(request, headers);
+
+  // Record of the hardware seen: at its foot while it is under way, and at the button that
+  // opened the form once it has closed.
+  const path = await openNewItem(page, request, headers, settled, "hardware");
+  await press(
+    region(page, "Hardware seen").getByRole("button", { name: "Record the hardware seen" }),
+  );
+  const form = region(page, "Record the hardware seen");
+  await form.getByLabel("Vendor seen").fill(`Vendor ${suffix}`);
+  const recording = await hold(page, "PATCH", `**/api/v1${path}`);
+  await press(form.getByRole("button", { name: "Record", exact: true }));
+  await expect.poll(recording.asked).toBe(1);
+  await expect(form.locator(".actions")).toBeFocused();
+  const recorded = answer(page, "PATCH", path);
+  recording();
+  expect((await recorded).status()).toBe(200);
+  await expectKeyboardOn(
+    page,
+    settled,
+    region(page, "Hardware seen").getByRole("button", { name: "Record the hardware seen" }),
+  );
+  await page.unrouteAll({ behavior: "wait" });
+
+  // Make <server> its host, of an item installed in it: at what the item runs on.
+  const server = `${suffix}-esx`;
+  const serverHid = (
+    await make(request, headers, "/items", {
+      catalog_entry_hid: made.box,
+      hostname: server,
+      lifecycle_state: "Prod",
+    })
+  ).hid;
+  const vm = `${suffix}-vm`;
+  const vmHid = (
+    await make(request, headers, "/items", {
+      catalog_entry_hid: made.vm,
+      hostname: vm,
+      parent_item_hid: serverHid,
+    })
+  ).hid;
+  await page.goto(`./items/${vmHid}`);
+  await expect(page.getByRole("heading", { level: 1, name: vm })).toBeVisible();
+  await settled();
+  const hosted = answer(page, "PATCH", `/items/${vmHid}`);
+  await press(page.getByRole("button", { name: `Make ${server} its host` }));
+  expect((await hosted).status()).toBe(200);
+  await expect(page.getByTestId("runs-on").getByTestId("host-link")).toHaveText(server);
+  await expectKeyboardOn(page, settled, page.getByTestId("runs-on"));
+
+  // Make the stack, refused as stale: at the foot of its form.
+  const name = `${suffix}-sw`;
+  const switchHid = (
+    await make(request, headers, "/items", {
+      catalog_entry_hid: made.switch,
+      hostname: name,
+      // Known by more than its host name, which the stack takes (P-243).
+      serial_number: `LAB${suffix.slice(-6).toUpperCase()}`,
+      lifecycle_state: "Prod",
+    })
+  ).hid;
+  const switchPath = `/items/${switchHid}`;
+  await page.goto(`.${switchPath}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await page.getByTestId("stack-member").getByRole("button", { name: "Make it a stack" }).click();
+  const stack = page.getByRole("region", { name: "Make it a stack" });
+  await stack.getByLabel("Name of the stack").fill(`${suffix}-stk`);
+  await settled();
+  await changeItem(request, headers, switchPath);
+  const refused = answer(page, "POST", `${switchPath}/make-stack`);
+  await press(stack.getByRole("button", { name: "Make the stack" }));
+  expect((await refused).status()).toBe(409);
+  await expectKeyboardOn(page, settled, stack.locator(".actions"));
+  await expectClean(page, seen, ["409 POST"]);
 });

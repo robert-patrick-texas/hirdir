@@ -12,6 +12,7 @@ import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { useAction } from "../lib/hooks";
 import { hostMadeText, hostPath, hostWhat, parentAsHostBody, runsOnHost } from "../lib/hosting";
+import { keepKeyboardAt } from "../lib/keyboard";
 import { Problem } from "./Problem";
 import { Time } from "./Time";
 
@@ -28,6 +29,13 @@ interface HostFactsProps {
   /** 0.9.26: read the item again, as Reload under a stale refusal does (P-381 (2)). */
   onReload?: () => void;
 }
+
+/**
+ * 0.9.27: what keeps the keyboard that pressed a button which makes another item the host:
+ * the button is disabled while its change is under way, and goes once it is done, as the
+ * item then names its host (P-384).
+ */
+const HOST_FOOT = '[data-testid="runs-on"]';
 
 /** What each form that makes an item the host of this one is given. */
 interface MakeHostProps {
@@ -47,7 +55,8 @@ function InstalledIn({ item, mayChange, onChanged, onReload }: MakeHostProps) {
   const parent = item.parent;
   if (!parent) return null;
   const name = itemName(parent);
-  async function make() {
+  async function make(button: HTMLElement) {
+    keepKeyboardAt(button.closest<HTMLElement>(HOST_FOOT));
     const result = await action.run(() =>
       api.request("patch", "/api/v1/items/{hid}", {
         path: { hid: item.hid },
@@ -64,7 +73,11 @@ function InstalledIn({ item, mayChange, onChanged, onReload }: MakeHostProps) {
       {mayChange && (
         <>
           {" "}
-          <button type="button" onClick={make} disabled={action.busy}>
+          <button
+            type="button"
+            onClick={(event) => make(event.currentTarget)}
+            disabled={action.busy}
+          >
             Make {name} its host
           </button>
         </>
@@ -94,8 +107,9 @@ function SerialOf({ item, mayChange, onChanged, onReload }: MakeHostProps) {
   const action = useAction(item.row_version, item.hid);
   const of = serialOf(item);
   if (!of) return null;
-  async function make() {
+  async function make(button: HTMLElement) {
     if (!of) return;
+    keepKeyboardAt(button.closest<HTMLElement>(HOST_FOOT));
     const result = await action.run(() =>
       api.request("patch", "/api/v1/items/{hid}", {
         path: { hid: item.hid },
@@ -111,7 +125,11 @@ function SerialOf({ item, mayChange, onChanged, onReload }: MakeHostProps) {
       {mayChange && (
         <>
           {" "}
-          <button type="button" onClick={make} disabled={action.busy}>
+          <button
+            type="button"
+            onClick={(event) => make(event.currentTarget)}
+            disabled={action.busy}
+          >
             Make it its host
           </button>
         </>
@@ -140,7 +158,11 @@ export function HostFacts(props: HostFactsProps) {
   return (
     <>
       <dt>Runs on</dt>
-      <dd data-testid="runs-on" data-review={gone ? "host_gone" : none ? "no_host" : undefined}>
+      <dd
+        data-testid="runs-on"
+        data-review={gone ? "host_gone" : none ? "no_host" : undefined}
+        tabIndex={-1}
+      >
         {host ? (
           <>
             <Link to={hostPath(host)} data-testid="host-link">

@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import type { DeviceGroup } from "../lib/groups";
 import { type Loaded, useAction } from "../lib/hooks";
+import { keepKeyboardAt } from "../lib/keyboard";
 import {
   differenceText,
   type MemberRow,
@@ -324,12 +325,16 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
   const [serial, setSerial] = useState(item.observed_serial_number ?? "");
   const refused = fieldErrors(action.error, SENT).shown;
   const section = useRef<HTMLElement>(null);
+  const foot = useRef<HTMLParagraphElement>(null);
   useOpenedIntoView(section);
   const blank = [vendor, pid, serial].every((text) => text.trim() === "");
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (blank) return;
+    // 0.9.27: Record is disabled while it is under way: the keyboard that pressed it stays at
+    // the foot of the form, as with Record what is seen (P-384).
+    keepKeyboardAt(foot.current);
     onSend({
       observed_vendor: vendor.trim() || null,
       observed_pid: pid.trim() || null,
@@ -376,7 +381,7 @@ function RecordSeen({ item, action, onSend, onCancel, onReload }: RecordSeenProp
         <p className="hint">
           They are recorded together, as seen now. Leave blank what was not seen.
         </p>
-        <p className="actions">
+        <p className="actions" ref={foot} tabIndex={-1}>
           <button type="submit" className="primary" disabled={action.busy || blank}>
             Record
           </button>

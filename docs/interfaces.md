@@ -5483,7 +5483,9 @@ refused it is on the button that was pressed, or in the field that was refused. 
 has put it elsewhere meanwhile keeps it there, and a pointer gets no ring where none
 was. 0.9.25: Record what is seen and Seen now, of an item or of a stack or a cluster, are
 disabled while their change is under way. Pressed by the keyboard, each leaves it at the
-foot of their buttons, as Save does.
+foot of their buttons, as Save does. 0.9.27: so do Record under Record the hardware seen,
+and Make the stack under Make it a stack. Make <item> its host and Make it its host, among
+the first facts of an item, leave it on Runs on, which then names the host (P-384).
 
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
 the keyboard, it leaves the keyboard in the form: on the first field or button after where

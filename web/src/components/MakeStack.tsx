@@ -4,12 +4,13 @@
 // of a member that joins (P-217). The server makes the stack, moves what it holds for its
 // members, and adds the others; the stack's page is shown afterwards, saying so.
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, type Schemas } from "../api";
 import { itemName } from "../lib/format";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction } from "../lib/hooks";
+import { keepKeyboardAt } from "../lib/keyboard";
 import { useRules, useSystemsOf } from "../lib/lists";
 import { fieldErrors } from "../lib/problems";
 import { MEMBER_FIELDS, madeStackText, makeStackText, refusedRows } from "../lib/stacks";
@@ -45,6 +46,7 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<ReadonlyArray<{ item_hid: string }>>([]);
   const action = useAction(item.row_version, item.hid);
+  const foot = useRef<HTMLParagraphElement>(null);
   const rowFields = sent.flatMap((_, index) =>
     ["item_hid", ...MEMBER_FIELDS].map((field) => `members.${index}.${field}`),
   );
@@ -65,6 +67,9 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
       action.clear();
       return;
     }
+    // 0.9.27: Make the stack is disabled while it is under way: the keyboard that pressed it
+    // stays at the foot of the form, as with Record what is seen (P-384).
+    keepKeyboardAt(foot.current);
     setSent(built.members);
     const typed = stackName.trim();
     const body: Schemas["MakeStack"] = {
@@ -126,7 +131,7 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
             disabled={action.busy}
           />
         </fieldset>
-        <p className="actions">
+        <p className="actions" ref={foot} tabIndex={-1}>
           <button type="submit" className="primary" disabled={action.busy}>
             Make the stack
           </button>
