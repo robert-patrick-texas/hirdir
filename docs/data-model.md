@@ -1352,7 +1352,9 @@ Each of those that nothing is known of is given a name made from its line and it
 place on it, `RITM0012345/2-003`, to be known by until it has a serial number, which
 is given to it by hand or by a file that names it so: see "Identity and matching".
 The places go on from the highest that was ever given on the line, so an item that
-was taken off the line and still has its name is not named a second time. Receiving creates the items in
+was taken off the line and still has its name is not named a second time. A reference
+from before 0.9.27 may hold a character that cannot be seen: the name leaves that
+character out (P-390). Receiving creates the items in
 the state Delivered, of the line's model, each with `purchase_line_hid` naming the
 line and `delivered_on` set, in one change, with an audit event for each. The items are then inventory: Delivered is not among the states
 that count, so they are in no component count until they are handed to the team.
@@ -1599,7 +1601,8 @@ The pages show it beside what was seen, with the name of the system and in vakr'
 - A change of it is a change of the registration, with an event of its own: it is a state
   that people set, and not a reading that moves by itself. A row without it, or with a
   blank, leaves it as it is, and `!clear` clears it.
-- It is cleared where the registration becomes `not_reported` or `removed`, in the same
+- Only a registration that is `registered` has one. It is cleared where the registration
+  becomes `not_reported` or `removed`, or a person sets it back to `pending`, in the same
   event, which says what it was. A registration that a replacement hands on begins with
   none, until the system reports the new one.
 

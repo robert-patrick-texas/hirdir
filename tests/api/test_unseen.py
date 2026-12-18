@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from hirdir.db.models import Base, ObservedMember, Setting
+from hirdir.db.models import Base, ImportRow, ObservedMember, Setting
 from hirdir.domain import records
 from hirdir.io.entities import LOAD_ORDER
 from tests.api import test_cli
@@ -525,6 +525,50 @@ def test_what_a_record_holds_from_before_goes_on_with_what_it_is_made_into(make:
 
 
 @EMPTY
+@pytest.mark.parametrize("given", ["as it is", "left out", "another"])
+def test_a_stack_of_an_item_with_no_name_takes_its_host_name_from_before(
+    make: Maker, given: str
+) -> None:
+    """Make it a stack fills in the host name where the item has no name, and sends it as
+    it is. A name that is neither is refused as any."""
+    host, entry = "sw\u200b1", make.entry(make.vendor())
+    item = make.item(hostname="sw1", serial_number="JN0000X001", catalog_entry_hid=entry["hid"])
+    stored_before(make.client, item["hid"], hostname=host)
+    path, body = f"/items/{item['hid']}/make-stack", {"row_version": item["row_version"]}
+    if given == "another":
+        assert errors(make.post(path, {**body, "name": TEXT}, 422)) == {"name": UNSEEN}
+        return
+    made = make.post(path, body if given == "left out" else {**body, "name": host})
+    assert (made["name"], made["hostname"]) == (host, host)
+
+
+@EMPTY
+def test_what_arrives_on_a_request_from_before_is_named_without_the_character(
+    make: Maker,
+) -> None:
+    """hirdir makes the name, and makes no new one that holds what cannot be seen. A place
+    on the line is given once, whether an item has it by such a name or by a clean one."""
+    entry = make.entry(make.vendor())
+    ordered = {"catalog_entry_hid": entry["hid"], "quantity": 4}
+    request = make.post("/purchase-requests", {"reference": "RV-3", "lines": [ordered]})
+    (line,) = request["lines"]
+    path = f"/purchase-lines/{line['hid']}/receive"
+    first = make.post(path, {"row_version": line["row_version"], "quantity": 2})
+    stored_before(make.client, request["hid"], reference="RV\u200b-3")
+    for item in first["items"]:
+        stored_before(make.client, item["hid"], name=item["name"].replace("RV", "RV\u200b"))
+    # The second is taken off the line, and keeps its name.
+    off = make.get(f"/items/{first['items'][1]['hid']}")
+    body = {"row_version": off["row_version"], "purchase_line_hid": None}
+    assert make.patch(f"/items/{off['hid']}", body)["name"] == "RV\u200b-3/1-002"
+
+    more = make.post(path, {"row_version": first["row_version"], "quantity": 2})
+
+    assert [item["name"] for item in more["items"]] == ["RV-3/1-003", "RV-3/1-004"]
+    assert make.get(f"/purchase-requests/{request['hid']}")["reference"] == "RV\u200b-3"
+
+
+@EMPTY
 def test_a_number_kept_from_before_for_the_next_term_begins_with_it(make: Maker) -> None:
     vendor = make.vendor("Example Vendor")
     contract = make.post(
@@ -662,6 +706,27 @@ def test_a_row_is_refused_at_the_column_it_names_a_record_to_make_in(make: Maker
             "rejected",
             [{"field": column, "message": UNSEEN}],
         )
+
+
+@EMPTY
+def test_a_row_that_waits_from_before_is_refused_alone_when_it_is_applied(make: Maker) -> None:
+    """As the notes of the upgrade say: a preview that 0.9.26 made is applied without it."""
+    files = Files(make.client, make.headers)
+    waiting = files.preview("items", "name,comments\nsw-1,one\nsw-2,two\nsw-3,three\n")
+    with cast(FastAPI, make.client.app).state.sessions() as db:
+        row = db.get_one(ImportRow, (waiting["job"]["hid"], 2))
+        row.values = {**row.values, "comments": TEXT}
+        row.changes = [
+            {**one, "new": TEXT} if one["field"] == "comments" else one for one in row.changes
+        ]
+        db.commit()
+
+    job = files.apply(waiting)
+
+    assert (job["status"], job["applied"]) == ("applied", 2)
+    rows = make.get(f"/imports/{job['hid']}/rows")["items"]
+    assert [row["applied_outcome"] for row in rows] == ["create", "rejected", "create"]
+    assert rows[1]["applied_reasons"] == [{"field": "comments", "message": UNSEEN}]
 
 
 @EMPTY

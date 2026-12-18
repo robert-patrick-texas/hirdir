@@ -538,16 +538,20 @@ def receive(
         known.append(given)
     # What nothing is known of yet is named for its line and its place on it: the
     # places go on from the highest that was ever given, so that an item which was
-    # taken off the line, and still has its name, is not named a second time.
-    named = line_name(request, line)
+    # taken off the line, and still has its name, is not named a second time. What cannot
+    # be seen of a reference from before 0.9.27 is in no new name, and may be in one that
+    # was given then (P-390).
+    given_before = line_name(request, line)
+    named = "".join(char for char in given_before if not records.unseen(char))
     last = before + len(arrived)
     if quantity:
-        for name in db.scalars(
-            select(Item.name).where(Item.name.startswith(f"{named}-", autoescape=True))
-        ):
-            place_ = (name or "").removeprefix(f"{named}-")
-            if place_.isdecimal() and len(place_) <= MAX_LINE_DIGITS + 3:
-                last = max(last, int(place_))
+        for stem in {named, given_before}:
+            for name in db.scalars(
+                select(Item.name).where(Item.name.startswith(f"{stem}-", autoescape=True))
+            ):
+                place_ = (name or "").removeprefix(f"{stem}-")
+                if place_.isdecimal() and len(place_) <= MAX_LINE_DIGITS + 3:
+                    last = max(last, int(place_))
     known += [{"name": f"{named}-{last + place:03d}"} for place in range(1, quantity + 1)]
     made: list[Item] = []
     for place, given in enumerate(known):

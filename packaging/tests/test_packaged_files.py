@@ -1658,6 +1658,9 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
     assert f"gives the device `admin_state` `{bundle.PING}`" in page
     assert "from vakr 0.12.0" in page
     assert "Going back to 0.9.26 is by the backup the upgrade took" in page
+    # Two things of a row that waits are refused now, and the point on each says so.
+    assert "one with a `!clear` that is no longer taken, or one with a character that" in page
+    assert page.count("has that row refused when it is applied") == 2
 
     # The fields and their words are the contract's, and the one rule's.
     assert get_args(records.Watch) == items.WATCHES
@@ -1677,6 +1680,45 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
     # Only a tool's report sets the state.
     for name in ("RegistrationCreate", "RegistrationPatch"):
         assert "own_admin_state" not in shown[name]["properties"]
+
+
+def test_the_searches_of_the_install_page_find_each_character_that_cannot_be_seen(
+    tmp_path: Path,
+) -> None:
+    """The notes of the upgrade to 0.9.27 say that no line printed is none found (P-390).
+    The first search finds each character that no name takes as the bundle writes it, a
+    control as an escape of JSON. The second finds each that no note takes in a CSV file.
+    Neither prints a line that holds none."""
+    import json
+    import subprocess
+
+    from hirdir.domain import records
+
+    shown = re.findall(r"^ +(LC_ALL=C\.UTF-8 grep -nP '.+') (bundle\.json|\*\.csv)$", INSTALL, re.M)
+    searches = {searched: command for command, searched in shown}
+    # The planes from 2 to 13 hold no such character, and no text holds a lone surrogate.
+    codes = [*range(0xD800), *range(0xE000, 0x20000), *range(0xE0000, 0xE1000)]
+    names = [f"site2-{chr(code)}-sw" for code in codes]
+    names += ["EXAMPLE\\netops", "EXAMPLE\\\\u0007", "EXAMPLE\\\u200bnetops", "EXAMPLE\\\tnetops"]
+    # No release took a NUL, and a line break in a cell begins a line of the file.
+    cells = [name for name in names if not set(name) & set("\0\n")]
+
+    def found(search: str, texts: list[str], lines: str) -> set[str]:
+        (tmp_path / "file").write_text(lines, encoding="utf-8", newline="\n")
+        run = subprocess.run(  # noqa: S603 - a command of our own page, on a file made here
+            ["/bin/sh", "-c", f"{search} file"], cwd=tmp_path, capture_output=True, check=True
+        )
+        return {texts[int(line.split(b":", 1)[0]) - 1] for line in run.stdout.split(b"\n")[:-1]}
+
+    written = [
+        json.dumps({"name": one}, ensure_ascii=False, separators=(",", ":")) for one in names
+    ]
+    in_bundle = found(searches["bundle.json"], names, ",\n".join(written) + "\n")
+    assert in_bundle == {name for name in names if records.unseen(name)}
+
+    table = files.write_csv(["name"], [{"name": name} for name in cells], header=False)
+    in_tables = found(searches["*.csv"], cells, table)
+    assert in_tables == {name for name in cells if records.unseen(name, lines=True)}
 
 
 def test_the_package_test_calls_an_item_by_the_one_rule_of_its_name() -> None:

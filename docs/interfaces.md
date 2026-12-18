@@ -1232,7 +1232,8 @@ is in none, and puts the item into it as its first member, at position 1 (P-243)
 ```
 
 - `name` is the stack's; left out or blank, the item's own name, and its host name where
-  it has no name. A name that another group has is refused, a `409` on `name` that names
+  it has no name. Either of these two is taken as the item has it, also one from before
+  0.9.27 with a character that cannot be seen (P-390). A name that another group has is refused, a `409` on `name` that names
   that group as `existing`, as `POST /device-groups` refuses it.
 - The stack takes from the item what a stack holds for its members: its `hostname` and
   `fqdn`; each of its addresses, moved to the stack as it is, with its HID, its network,
@@ -2609,11 +2610,11 @@ page says the rules, and this says how a file carries them.
   keeps what is there, and `!clear` clears it. A row that changes it is an `update`, its
   `changes` say so, and the registration has an `update` of its own, so the row is not
   counted in `confirmed`. A row whose registration stays `removed` sets none. It is
-  cleared, in the same event, where the registration becomes `not_reported` or `removed`. A
-  file that gives it in a row and names no `system` is refused before the preview, a `422`
-  on `own_admin_state`, and a bulk edit does not take it. An export writes the column only
-  where it is asked for by name, and then blank. The file of `registrations` shows it, and
-  an import of that file passes it over.
+  cleared, in the same event, where the registration becomes `not_reported`, `removed` or
+  `pending`. A file that gives it in a row and names no `system` is refused before the
+  preview, a `422` on `own_admin_state`, and a bulk edit does not take it. An export writes
+  the column only where it is asked for by name, and then blank. The file of
+  `registrations` shows it, and an import of that file passes it over.
 - **`complete`**, true, says the file is everything the system reports. It is refused
   without `system`, a `422` on `complete`. Once the apply has worked the last batch, with
   no row rejected, left out or stale, each item that is registered with the system with

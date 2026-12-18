@@ -3074,8 +3074,9 @@ and stops and starts the service as every upgrade does. `/etc/hirdir/config.toml
 setting. Pages that are open ask to be loaded again, as after every upgrade.
 
 An import or a bulk edit that waits to be applied is applied as before, but for a row that
-holds a `!clear` that is refused now: see below. A row that waits to make an item says
-`watch` `full` too, since the item will have it.
+is refused now: one with a `!clear` that is no longer taken, or one with a character that
+cannot be seen. See below for both. A row that waits to make an item says `watch` `full`
+too, since the item will have it.
 
 These are new:
 
@@ -3125,18 +3126,25 @@ Look at the scripts and the files that meet these:
   rate. vakr has read the rates so since 0.10.0.
 - **A text with a character that cannot be seen is refused** (P-390), such as a zero-width
   space pasted from a web page, in a name, a note or any other text. It is refused at its
-  field, `holds a character that cannot be seen`, also in a file. A record that holds one
-  stays as it is until that field is changed. One in a name of a device or a place stops
-  every pull of vakr, so find those first, in the bundle:
+  field, `holds a character that cannot be seen`, also in a file. A preview made by 0.9.26
+  that holds a row with one has that row refused when it is applied. A record that holds
+  one stays as it is until that field is changed. One in a name of a device or a place
+  stops every pull of vakr, so find those first, in the bundle:
 
   ```bash
   hirdir export --format netops --output bundle.json
-  LC_ALL=C.UTF-8 grep -nP '[\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]' bundle.json
+  LC_ALL=C.UTF-8 grep -nP '[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]|(?<!\\)(\\\\)*\\(u00[01]|[bfnrt])' bundle.json
   ```
 
   No line printed is none found. To look in every table, run `hirdir export --all --output
-  all.zip`, unpack it, and give the same `grep` its CSV files. Each line printed begins with
-  the file, the line and the HID of the record.
+  all.zip`, unpack it, and search its CSV files:
+
+  ```bash
+  LC_ALL=C.UTF-8 grep -nP '(?![\t\r])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\x{2800}\x{1D159}\x{2028}\x{2029}]' *.csv
+  ```
+
+  Each line printed begins with the file, the line and the HID of the record. This search
+  passes over tabs and line breaks, which a note may hold.
 
 On the pages, a save that meets another person's change says "Record changed." with Reload,
 in every form. Reload drops what was typed. A warning is orange and an error is red.
