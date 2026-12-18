@@ -1,15 +1,16 @@
 """A change sent from a page that read the record before another person changed it, on
 every route that takes a version (P-386 (1)).
 
-The routes are read from the contract: each `POST`, `PATCH` and `PUT` that takes
-`row_version`, in its body or in its query. Each is tried on a record of the examples, as
-`hirdir admin load-examples` loads them, or on one made beside them. A page reads the
-record. Another request changes it. Then the page sends its change at the version it
-read, with a body that a rule of the route refuses at the record's own version where one
-can: a retired record, a day out of order, a blank, a value that no list holds, a record
-that something still stands on. The answer is the `409` of a stale page, in the words of
-`StaleVersion`, and the record is as the other change left it. The same body sent at the
-record's own version is answered by the route's rules, with their words.
+The routes are read from the contract: each `POST`, `PATCH`, `PUT` and `DELETE` that
+takes `row_version`, in its body or in its query. Each is tried on a record of the
+examples, as `hirdir admin load-examples` loads them, or on one made beside them. A page
+reads the record. Another request changes it. Then the page sends its change at the
+version it read, with a body that a rule of the route refuses at the record's own
+version where one can: a retired record, a day out of order, a blank, a value that no
+list holds, a record that something still stands on. The answer is the `409` of a stale
+page, in the words of `StaleVersion`, and the record is as the other change left it. The
+same body sent at the record's own version is answered by the route's rules, with their
+words.
 
 The table, `tests/pins/stale.json`, says for each route what the stale page is answered,
 `stale`, and what the same body at the record's own version is answered, `own`: the
@@ -47,7 +48,7 @@ HID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}
 STALE = re.compile(
     r"this record is at version (\d+), and the change was made against version (\d+)"
 )
-WAYS = ("post", "patch", "put")
+WAYS = ("post", "patch", "put", "delete")
 # What a request that is not of the contract's shape is answered, before any rule.
 SHAPE = "the request is not well formed"
 Row = dict[str, Any]
@@ -73,17 +74,20 @@ NO_RULE = {
 
 
 def routes(app: FastAPI) -> list[str]:
-    """Return each route that takes a version, as its method and its path."""
+    """Return each route that takes a version, in its query or in a body of any kind, as
+    its method and its path."""
     spec = app.openapi()
+    schemas = spec["components"]["schemas"]
     found = []
     for path, ways in spec["paths"].items():
         for way in WAYS:
             if way not in ways:
                 continue
-            body = ways[way].get("requestBody", {}).get("content", {}).get("application/json")
-            schema = body["schema"].get("$ref", "").rsplit("/", 1)[-1] if body else ""
-            taken = set(spec["components"]["schemas"].get(schema, {}).get("properties", {}))
-            taken |= {one["name"] for one in ways[way].get("parameters", [])}
+            taken = {one["name"] for one in ways[way].get("parameters", [])}
+            for body in ways[way].get("requestBody", {}).get("content", {}).values():
+                shown = body["schema"]
+                shown = schemas.get(shown.get("$ref", "").rsplit("/", 1)[-1], shown)
+                taken |= set(shown.get("properties", {}))
             if "row_version" in taken:
                 found.append(f"{way.upper()} {path}")
     return found
