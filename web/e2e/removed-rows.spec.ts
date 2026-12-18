@@ -96,10 +96,13 @@ async function savedThen(
   await expect(c.form).toHaveCount(0);
 }
 
-/** Remove of a row whose record somebody else removed already, with its question answered. */
+/**
+ * Remove of a row whose record somebody else removed already, with its question answered where
+ * it asks one first.
+ */
 async function removedThen(
   on: On,
-  c: Listed & { button: Locator; confirm: string },
+  c: Listed & { button: Locator; confirm?: string },
 ): Promise<void> {
   await expect(c.button).toBeVisible();
   await on.settled();
@@ -107,7 +110,10 @@ async function removedThen(
   const refused = answer(on.page, "DELETE", c.path);
   const reread = answer(on.page, "GET", c.reread);
   await press(c.button);
-  await press(on.page.getByRole("dialog").getByRole("button", { name: c.confirm, exact: true }));
+  if (c.confirm) {
+    const dialog = on.page.getByRole("dialog");
+    await press(dialog.getByRole("button", { name: c.confirm, exact: true }));
+  }
   expect((await refused).status()).toBe(404);
   expect((await reread).status()).toBe(200);
   await saidAndGone(on, c, "ok", "Already removed.");
@@ -337,9 +343,11 @@ test("on an item's page, an address, a registration, a coverage and a reference 
     coverages.push({ number, path: `${base}/${items[0]?.hid}` });
   }
   const links: Array<{ name: string; hid: string }> = [];
-  for (const name of [`Survey ${id}`, `Drawing ${id}`]) {
+  // On another record too, so that it is taken off the item and not erased with it.
+  const elsewhere = await make(request, headers, "/regions", { name: `Region ${id}` });
+  for (const name of [`Survey ${id}`, `Drawing ${id}`, `Plan ${id}`]) {
     const data = {
-      attach_to: [item.hid],
+      attach_to: [item.hid, elsewhere.hid],
       kind: "other",
       title: name,
       url: `https://files.example.com/${encodeURIComponent(name)}`,
@@ -455,8 +463,22 @@ test("on an item's page, an address, a registration, a coverage and a reference 
     button: files.getByRole("button", { name: "Erase", exact: true }),
     confirm: "Erase it",
   });
+  const listed = await read<{ items: Array<{ hid: string; attachment_hid: string }> }>(
+    request,
+    headers,
+    reread,
+  );
+  const plan = listed.items.find((one) => one.hid === links[2]?.hid);
+  await page.getByRole("button", { name: `Change ${links[2]?.name}`, exact: true }).click();
+  await removedThen(on, {
+    ...ofFiles,
+    reread,
+    row: fileRow(2),
+    path: `/reference-files/${links[2]?.hid}/attachments/${plan?.attachment_hid}`,
+    button: files.getByRole("button", { name: "Take off this item", exact: true }),
+  });
   const each = ["404 PATCH", "404 DELETE"];
-  await expectClean(page, seen, [...each, ...each, ...each, ...each]);
+  await expectClean(page, seen, [...each, ...each, ...each, ...each, "404 DELETE"]);
 });
 
 /** A circuit with two cost lines, and a third to end, two segments and two routers. */
