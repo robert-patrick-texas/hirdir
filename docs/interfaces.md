@@ -5549,15 +5549,17 @@ another value: text with spaces around it, or a set in another order, is no chan
 put into and its renewal; on an agreement's page, its renewal, with what it does with each
 member; the links of a place and of a model; the person to add to an owner; and the
 contact to name for a vendor. Each stays on the page while the record is read again, with
-what was chosen or typed in it. The links close once the record is read retired. A form
-that has done its work begins again: a renewal closes, and the agreement or the person
-chosen is cleared. Reload under the links drops what was typed, and they take what the
-record now has. The members of an agreement to review and the people of an owner each send
-the version of their own row: a stale refusal of one offers Reload, which reads the record
-and its rows again. End of a membership is sent with the membership's version, and says so
-where its own save before got no answer. A page that read a circuit before somebody else
-retired it is told that the circuit has changed, in Details, Retire and Where it counts,
-and offers Reload: the page then shows the circuit retired, with Bring back.
+what was chosen or typed in it. An agreement or a person chosen that the record has
+meanwhile is chosen no more, as it is no longer offered. The links close once the record
+is read retired. A form that has done its work begins again: a renewal closes, and the
+agreement or the person chosen is cleared. Reload under the links drops what was typed,
+and they take what the record now has. The members of an agreement to review and the
+people of an owner each send the version of their own row: a stale refusal of one offers
+Reload, which reads the record and its rows again. End of a membership is sent with the
+membership's version, and says so where its own save before got no answer. A page that
+read a circuit before somebody else retired it is told that the circuit has changed, in
+Details, Retire and Where it counts, and offers Reload: the page then shows the circuit
+retired, with Bring back.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

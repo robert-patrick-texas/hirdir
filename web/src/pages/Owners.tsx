@@ -494,13 +494,16 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
 /** The form that makes a contact one of the people of an owner. */
 function AddPerson({ owner, onChanged }: { owner: Owner; onChanged: (text: string) => void }) {
   const contacts = useContactOptions();
-  const [contact, setContact] = useState("");
+  const [choice, setContact] = useState("");
   const [role, setRole] = useState("");
   const action = useAction();
   const known = ["contact_hid", "role"];
   const refused = fieldErrors(action.error, known).shown;
   const taken = new Set(owner.members.map((member) => member.contact_hid));
   const offered = (contacts.data ?? []).filter((option) => !taken.has(option.value));
+  // 0.9.27: a contact chosen that has meanwhile become one of its people is chosen no more,
+  // as it is no longer offered (P-384).
+  const contact = taken.has(choice) ? "" : choice;
   const first = owner.members.length === 0;
 
   async function submit(event: FormEvent) {

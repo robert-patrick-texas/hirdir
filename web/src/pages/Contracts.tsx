@@ -965,13 +965,16 @@ function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
  */
 function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
   const agreements = useAgreementOptions();
-  const [chosen, setChosen] = useState("");
+  const [choice, setChosen] = useState("");
   const action = useAction(contract.row_version, contract.hid);
   const refused = fieldErrors(action.error, ["agreement_hid"]).shown;
   // A contract is grouped into an agreement with its own vendor.
   const offered = (agreements.data ?? []).filter(
     (option) => option.vendorHid === contract.vendor_hid && option.value !== contract.agreement_hid,
   );
+  // 0.9.27: an agreement chosen that the contract is meanwhile in is chosen no more, as it is
+  // no longer offered (P-384).
+  const chosen = choice === contract.agreement_hid ? "" : choice;
 
   async function send(agreementHid: string | null, done: string) {
     const result = await action.run(() =>

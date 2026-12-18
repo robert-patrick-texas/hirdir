@@ -16,7 +16,9 @@
 //   the people of an owner, where each row is sent with its own version.
 //
 //   A form that stays while the record is read again closes once the record may no longer
-//   be changed: the links of a model that is retired while they are open.
+//   be changed: the links of a model that is retired while they are open. A choice that
+//   somebody else has meanwhile made the record's own is dropped: the agreement chosen for
+//   a contract, and the person chosen to add to an owner.
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark
 // is in the name of every record it makes, through the API as that Admin. It makes no
@@ -461,4 +463,75 @@ test("the links of a model, open while the model is retired on its page, close, 
   await expect(links.getByRole("button", { name: "Add links" })).toHaveCount(0);
   await expect(links).toContainText("This catalog entry has no links.");
   await expectClean(page, seen);
+});
+
+test("an agreement and a person chosen, which somebody else has meanwhile made the record's own, are chosen no more once the page reads it again", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const { vendor, agreement } = await agreementOf(request, headers);
+  const number = `CON-${id}`;
+  const contract = await make(request, headers, "/contracts", {
+    number,
+    vendor_hid: vendor.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2030-12-31",
+  });
+  const owner = await make(request, headers, "/owners", { label: `Owner ${id}` });
+  const ada = await make(request, headers, "/contacts", { name: `Ada Example ${id}` });
+  const sam = await make(request, headers, "/contacts", { name: `Sam Example ${id}` });
+  const kim = await make(request, headers, "/contacts", { name: `Kim Example ${id}` });
+  for (const person of [ada, sam]) {
+    await make(request, headers, `/owners/${owner.hid}/members`, { contact_hid: person.hid });
+  }
+  const path = `/contracts/${contract.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: number })).toBeVisible();
+  const into = region(page, "Support agreement");
+  const chosen = into.getByLabel("Put it into");
+  await expect(chosen.locator("option", { hasText: `Agreement ${id}` })).toHaveCount(1);
+  await settled();
+  await chosen.selectOption(agreement.hid);
+
+  // Somebody else puts the contract into that agreement; a save of Details is refused, and
+  // its Reload reads the contract again.
+  await change(request, headers, "patch", path, { agreement_hid: agreement.hid });
+  const details = region(page, "Details").locator("form");
+  const refused = answer(page, "PATCH", path);
+  await details.getByLabel("Notes", { exact: true }).fill(`Changed here ${id}`);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await refused).status()).toBe(409);
+  const reread = answer(page, "GET", path);
+  await region(page, "Details").getByRole("button", { name: "Reload" }).click();
+  expect((await reread).status()).toBe(200);
+  await expect(page.getByTestId("contract-agreement")).toContainText(`Agreement ${id}`);
+  await expect(into.getByLabel("Move it to another agreement")).toHaveValue("");
+  await expect(into.getByRole("button", { name: "Put into the agreement" })).toBeDisabled();
+
+  // Somebody else adds the person chosen to add; a removal reads the owner again.
+  const ownerPath = `/owners/${owner.hid}`;
+  await page.goto(`.${ownerPath}`);
+  const adding = region(page, "Add a person");
+  const contact = adding.getByRole("combobox", { name: "Contact (required)" });
+  await expect(contact.locator("option", { hasText: `Kim Example ${id}` })).toHaveCount(1);
+  await settled();
+  await contact.selectOption({ label: `Kim Example ${id}` });
+  await make(request, headers, `${ownerPath}/members`, { contact_hid: kim.hid });
+  const table = region(page, "People").getByTestId("owner-people");
+  const removed = answer(page, "DELETE", /\/members\//);
+  const reread2 = answer(page, "GET", ownerPath);
+  await table
+    .locator("tr", { hasText: `Sam Example ${id}` })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  expect((await removed).status()).toBe(204);
+  expect((await reread2).status()).toBe(200);
+  await expect(table.locator("tbody tr", { hasText: `Kim Example ${id}` })).toHaveCount(1);
+  await expect(contact).toHaveValue("");
+  await expect(adding.getByRole("button", { name: "Add person" })).toBeDisabled();
+  await expectClean(page, seen, ["409 PATCH"]);
 });
