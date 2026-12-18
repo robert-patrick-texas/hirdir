@@ -69,7 +69,7 @@ def update_contact(
     db: Session,
     principal: Principal,
     context: AuditContext,
-    read: str | None,
+    read: str,
     row_version: int,
     fields: dict[str, Any],
 ) -> Contact:
@@ -81,10 +81,8 @@ def update_contact(
     the account another contact meanwhile, or took it away. A change of the contact read is
     never made to another (P-386)."""
     contact = contact_of(db, _person(principal))
-    if read is not None and (contact is None or contact.hid != read):
+    if contact is None or contact.hid != read:
         raise StaleVersion(f"{read} is no longer the contact of this account: {ASK_AN_ADMIN}")
-    if contact is None:
-        raise Conflict(f"this account has no contact: {ASK_AN_ADMIN}")
     records.refuse_stale(contact, row_version)
     if contact.record_status == "retired":
         raise Conflict(f"the contact of this account is retired: {ASK_AN_ADMIN}")

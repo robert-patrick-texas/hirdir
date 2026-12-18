@@ -365,6 +365,12 @@ def _own(path: str) -> Send:
     return send
 
 
+def _own_contact(page: Page, at: str, body: Row) -> Response:
+    """Kim sends a change of her contact through her profile, naming the contact she read."""
+    read = {"contact_hid": at.rsplit("/", 1)[1]}
+    return _kim(page).send("patch", "/api/v1/auth/me/contact", {**read, **body})
+
+
 def _content(page: Page, at: str, body: Row) -> Response:
     """Send a new edition of a file, with a name that no file kind has."""
     return page.client.put(
@@ -409,7 +415,7 @@ CASES: dict[str, Case] = {
         make=_kims,
         find=_with(name="Kim Lee"),
         record="/api/v1/contacts/{hid}",
-        send=_own("/api/v1/auth/me/contact"),
+        send=_own_contact,
     ),
     # Kim's label is retired meanwhile, and is no longer one she is behind.
     "PATCH /api/v1/auth/me/operators/{hid}": Case(

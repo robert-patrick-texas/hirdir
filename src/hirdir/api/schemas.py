@@ -680,8 +680,7 @@ class OwnContactPatch(Model):
     version it was read at. Nothing else of a contact is taken: not its notes, its tags or
     its state."""
 
-    contact_hid: str | None = Field(
-        default=None,
+    contact_hid: str = Field(
         max_length=36,
         description="The contact that was read. Where it is not the account's contact now, "
         "or the account has none, the change is a `409` `Stale version`, and nothing is "

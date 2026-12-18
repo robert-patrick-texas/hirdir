@@ -140,7 +140,11 @@ def test_the_profile_answers_it_and_saves_a_name_another_has(
     assert me["contact"]["same_name"] == 0
     saved = client.patch(
         f"{API}/auth/me/contact",
-        json={"row_version": me["contact"]["row_version"], "name": "sam roe"},
+        json={
+            "contact_hid": me["contact"]["hid"],
+            "row_version": me["contact"]["row_version"],
+            "name": "sam roe",
+        },
         headers=kim,
     )
     assert saved.status_code == 200, saved.text

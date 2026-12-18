@@ -377,7 +377,9 @@ def test_an_agent_has_no_profile(client: TestClient, admin: dict) -> None:
     agent = desk.agent("agent-reconcile", desk.person("sam"))
     robot = desk.token(agent)
     refused = client.patch(
-        f"{API}/auth/me/contact", json={"row_version": 1, "name": "Agent"}, headers=robot
+        f"{API}/auth/me/contact",
+        json={"contact_hid": "x", "row_version": 1, "name": "Agent"},
+        headers=robot,
     )
     assert refused.status_code == 403
     assert refused.json()["detail"] == "an agent has no profile"

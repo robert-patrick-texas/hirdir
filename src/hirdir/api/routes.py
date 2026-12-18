@@ -114,9 +114,9 @@ def update_own_contact(
 ) -> schemas.MeOut:
     """Change the name, the email, the numbers or the organization of the contact the
     signed-in person is, by the rules of `PATCH /contacts/{hid}`. For a session of any
-    role; a service token is refused. An account with no contact, or with
-    one that is retired, is a `409` (P-294). A `contact_hid` that is not the account's
-    contact now is a `409` `Stale version` (P-386)."""
+    role; a service token is refused. An account whose contact is retired is a `409`
+    (P-294). A `contact_hid` that is not the account's contact now, as where the account
+    has none, is a `409` `Stale version` (P-386)."""
     fields = body.model_dump(exclude={"contact_hid", "row_version"}, exclude_unset=True)
     profile.update_contact(db, principal, context, body.contact_hid, body.row_version, fields)
     return views.me_out(db, principal.user)

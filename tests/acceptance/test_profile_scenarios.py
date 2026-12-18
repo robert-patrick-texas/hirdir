@@ -73,9 +73,8 @@ def test_s56_a_view_only_user_changes_what_is_their_own_and_nothing_of_another(
         "phone2": "+1 555 0111",
         "organization": "Example Networks",
     }
-    changed = kim.patch(
-        "/auth/me/contact", json={"row_version": me["contact"]["row_version"], **own}
-    )
+    read = {"contact_hid": me["contact"]["hid"], "row_version": me["contact"]["row_version"]}
+    changed = kim.patch("/auth/me/contact", json={**read, **own})
     assert changed.status_code == 200, changed.text
     read = admin.get(f"/contacts/{contact_hid}").json()
     assert {field: read[field] for field in own} == own
@@ -167,10 +166,12 @@ def test_s56_a_view_only_user_changes_what_is_their_own_and_nothing_of_another(
         == 403
     )
     assert in_hand.post(f"/users/{other['user']['hid']}/access-code", json={}).status_code == 403
+    mine = in_hand.get("/auth/me").json()["contact"]
     taken = in_hand.patch(
         "/auth/me/contact",
         json={
-            "row_version": in_hand.get("/auth/me").json()["contact"]["row_version"],
+            "contact_hid": mine["hid"],
+            "row_version": mine["row_version"],
             "email": SAM["email"],
         },
     )
