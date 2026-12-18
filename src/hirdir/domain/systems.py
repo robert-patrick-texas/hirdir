@@ -557,7 +557,7 @@ def _checked_registration(
         # Nothing is known any more of the state that people set in the system (P-389).
         values["own_admin_state"] = None
     elif "own_admin_state" in fields:
-        state = records.clean(fields["own_admin_state"])
+        state = fields["own_admin_state"]
         values["own_admin_state"] = (
             None if state is None else records.checked_choice(state, OWN_STATES, "own_admin_state")
         )
