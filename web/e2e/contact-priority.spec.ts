@@ -90,8 +90,7 @@ test("a priority that is no number is said under its box, wherever a contact has
 });
 
 /** What a form says of a save refused as stale. */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
 /** A naming as the API answers it: what a change of it is sent with. */
 interface Naming {
@@ -211,13 +210,13 @@ test("a priority refused over another's change offers Reload, and a priority typ
     const refused = answer(page, "PATCH", box.naming);
     await set.click();
     expect((await refused).status()).toBe(409);
-    await expect(form.locator(".alert-error > p").first()).toHaveText(STALE);
+    await expect(form.locator(".alert-warn > p").first()).toHaveText(STALE);
     const reload = form.getByRole("button", { name: "Reload" });
     await expect(reload).toBeFocused();
     const reread = answer(page, "GET", box.reread);
     await page.keyboard.press("Enter");
     expect((await reread).status()).toBe(200);
-    await expect(form.locator(".alert-error")).toHaveCount(0);
+    await expect(form.locator(".alert-warn")).toHaveCount(0);
     await expect(field).toHaveValue("3");
     await expect(field).toBeFocused();
     await field.fill("2");
@@ -232,10 +231,10 @@ test("a priority refused over another's change offers Reload, and a priority typ
     await setElsewhere(request, headers, box, version, 4);
     await saveDetails(page, box, `Changed here ${id}`);
     await expect(field).toHaveValue("5");
-    await expect(form).toContainText("Changed meanwhile to “4”; saving replaces it.");
+    await expect(form).toContainText("Changed, now “4”. Save replaces it.");
     await set.click();
     await expect(page.locator(".alert-ok")).toContainText("is now 5.");
-    await expect(form).not.toContainText("Changed meanwhile");
+    await expect(form).not.toContainText("Changed, now");
     version += 2;
 
     // Refused again over somebody else's 6, the refusal goes once Details reads the record
@@ -245,9 +244,9 @@ test("a priority refused over another's change offers Reload, and a priority typ
     const stale = answer(page, "PATCH", box.naming);
     await set.click();
     expect((await stale).status()).toBe(409);
-    await expect(form.locator(".alert-error > p").first()).toHaveText(STALE);
+    await expect(form.locator(".alert-warn > p").first()).toHaveText(STALE);
     await saveDetails(page, box, `Changed once more ${id}`);
-    await expect(form.locator(".alert-error")).toHaveCount(0);
+    await expect(form.locator(".alert-warn")).toHaveCount(0);
     await expect(field).toHaveValue("7");
     await set.click();
     await expect(page.locator(".alert-ok")).toContainText("is now 7.");

@@ -74,17 +74,19 @@ test("Record the master that is seen, pressed with the keyboard, leaves it at th
 });
 
 /** What a form says of a save refused as stale. */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
-/** The refusal a form shows: the first paragraph of its error. */
-function refusal(part: Locator): Locator {
-  return part.locator(".alert-error > p").first();
+/**
+ * The refusal a form shows: the first paragraph of its notice. A stale save is a warning,
+ * in orange; the server out of reach is an error, in red (P-387 (2)).
+ */
+function refusal(part: Locator, kind: "warn" | "error" = "warn"): Locator {
+  return part.locator(`.alert-${kind} > p`).first();
 }
 
 /** What a field says of a value typed that somebody else has meanwhile changed. */
 function meanwhile(now: string): string {
-  return `Changed meanwhile to “${now}”; saving replaces it.`;
+  return `Changed, now “${now}”. Save replaces it.`;
 }
 
 /**
@@ -194,7 +196,7 @@ test("on a circuit's page, a cost line, its end and a segment keep what is typed
   await expect(refusal(form)).toHaveCount(0);
   await expect(form.getByLabel("Line")).toHaveValue("Port A");
   await expect(form.getByLabel("Monthly cost")).toHaveValue("120.00");
-  await expect(form).not.toContainText("Changed meanwhile");
+  await expect(form).not.toContainText("Changed, now");
   await form.getByLabel("Monthly cost").fill("160.00");
   const saved = answer(page, "PATCH", linePath);
   await form.getByRole("button", { name: "Save the line" }).click();
@@ -328,7 +330,7 @@ test("an ID in another system, a registration and the end of a coverage keep wha
   await idForm.getByRole("button", { name: "Reload" }).click();
   await expect(refusal(idForm)).toHaveCount(0);
   await expect(idForm.getByLabel("Its ID there")).toHaveValue("P-4");
-  await expect(idForm).not.toContainText("Changed meanwhile");
+  await expect(idForm).not.toContainText("Changed, now");
   await idForm.getByLabel("Its ID there").fill("P-5");
   const idSaved = answer(page, "PATCH", idPath);
   await idForm.getByRole("button", { name: "Save", exact: true }).click();
@@ -363,7 +365,7 @@ test("an ID in another system, a registration and the end of a coverage keep wha
   await change.getByRole("button", { name: "Reload" }).click();
   await expect(refusal(change)).toHaveCount(0);
   await expect(change.getByLabel("Its ID there")).toHaveValue("R-4");
-  await expect(change).not.toContainText("Changed meanwhile");
+  await expect(change).not.toContainText("Changed, now");
   await change.getByLabel("Its ID there").fill("R-5");
   const registrationSaved = answer(page, "PATCH", registrationPath);
   await change.getByRole("button", { name: "Save", exact: true }).click();
@@ -566,7 +568,7 @@ test("Update selected on an agreement's page says of a contract that somebody el
   await page.getByRole("button", { name: "Update selected (1)" }).click();
   expect((await refused).status()).toBe(409);
   await expect(page.locator(".alert-ok")).toContainText(
-    `Refused: ${number}, someone changed it after you opened the page, and it is shown as it is now.`,
+    `Refused: ${number}, someone else changed it first.`,
   );
   await expectClean(page, seen, ["409 PATCH"]);
 });

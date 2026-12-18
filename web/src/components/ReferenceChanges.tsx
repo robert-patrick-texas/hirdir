@@ -23,15 +23,12 @@ import {
 } from "../lib/references";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField } from "./Field";
-import { Problem, StaleCause } from "./Problem";
+import { Problem } from "./Problem";
 import { EditForm } from "./RecordForm";
 import { findRecords } from "./referenceFiles";
 import { type Offer, SearchPicker } from "./SearchPicker";
 
 type Choice = Schemas["ChoiceOut"];
-
-/** What a stale change of a reference says, where the server refuses it as stale. */
-const STALE = "Someone changed this reference after the page read it, so your change was not made.";
 
 /** A heading of the level a part of the page needs. */
 export function Heading(props: { level: Level; id?: string; children: ReactNode }) {
@@ -123,29 +120,27 @@ export function ReferenceChanges(props: ReferenceChangesProps) {
   const { reference, here = null, level, onClose } = props;
   const sub = beneath(level);
   return (
-    <StaleCause.Provider value={STALE}>
-      <section
-        className="panel reference-changes"
-        aria-label={`Change ${reference.title}`}
-        data-testid="reference-changes"
-        data-reference={reference.hid}
-      >
-        <Heading level={level}>Change {reference.title}</Heading>
-        <EditReference {...props} level={sub} />
-        {reference.form === "file" && <NewEdition {...props} level={sub} />}
-        <PutOn {...props} level={sub} />
-        <section aria-label="Take off or erase">
-          <Heading level={sub}>Take off or erase</Heading>
-          {here && <TakeOff {...props} here={here} />}
-          <Erase {...props} />
-        </section>
-        <p className="actions">
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </p>
+    <section
+      className="panel reference-changes"
+      aria-label={`Change ${reference.title}`}
+      data-testid="reference-changes"
+      data-reference={reference.hid}
+    >
+      <Heading level={level}>Change {reference.title}</Heading>
+      <EditReference {...props} level={sub} />
+      {reference.form === "file" && <NewEdition {...props} level={sub} />}
+      <PutOn {...props} level={sub} />
+      <section aria-label="Take off or erase">
+        <Heading level={sub}>Take off or erase</Heading>
+        {here && <TakeOff {...props} here={here} />}
+        <Erase {...props} />
       </section>
-    </StaleCause.Provider>
+      <p className="actions">
+        <button type="button" onClick={onClose}>
+          Close
+        </button>
+      </p>
+    </section>
   );
 }
 

@@ -757,7 +757,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               )}
             </p>
             {note && (
-              <p data-testid="worker-note">
+              <p className="warn-words" data-testid="worker-note">
                 <strong>{note}</strong>
               </p>
             )}
@@ -778,7 +778,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               <span data-testid="apply-progress-text">{progressText(job, noun)}</span>.
             </p>
             {note && (
-              <p data-testid="worker-note">
+              <p className="warn-words" data-testid="worker-note">
                 <strong>{note}</strong>
               </p>
             )}

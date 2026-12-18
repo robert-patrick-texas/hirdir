@@ -1,8 +1,8 @@
 // The browser scenarios of 0.9.27 for a value that a form written by hand holds of its
 // record (P-384). Such a form keeps what the person chose while the page reads the record
 // again, as a form of details does (P-374 (1)). Where someone else changed that value
-// meanwhile, it says so beneath the field, in the words of a form of details: "Changed
-// meanwhile to …; saving replaces it", naming the value as the field shows it. A screen
+// meanwhile, it says so beneath the field, in the words of a form of details: "Changed, now
+// “…”. Save replaces it.", naming the value as the field shows it. A screen
 // reader hears it in the field's description, and once as it comes.
 //
 //   The forms: on an item's page the position in the item it is in, the purchase line, the
@@ -31,7 +31,7 @@ const suffix = mark("held-meanwhile");
 
 /** What a field says beneath it of a value someone else saved meanwhile. */
 function changedTo(now: string): string {
-  return `Changed meanwhile to “${now}”; saving replaces it.`;
+  return `Changed, now “${now}”. Save replaces it.`;
 }
 
 /**
@@ -59,7 +59,7 @@ async function readAgainByDetails(page: Page, details: Locator, field: Locator, 
   const reread = answer(page, "GET", path);
   await details.getByRole("button", { name: "Reload" }).click();
   expect((await reread).status()).toBe(200);
-  await expect(details.locator(".alert-error")).toHaveCount(0);
+  await expect(details.locator(".alert-warn")).toHaveCount(0);
 }
 
 /** A model, and a purchase request of two lines of it. */
@@ -143,7 +143,7 @@ test("on an item's page the position, the purchase line and the status seen, kep
 
   // What the record has, chosen again, replaces nothing: the note goes.
   await observed.getByLabel("Observed status").selectOption("degraded");
-  await expect(observed.locator(".hint", { hasText: "Changed meanwhile" })).toHaveCount(0);
+  await expect(observed.locator(".hint", { hasText: "Changed, now" })).toHaveCount(0);
   await expect(observed.getByTestId("changed-meanwhile")).toHaveText("");
   // Saving replaces the other change, as the note said.
   const saved = answer(page, "PATCH", path);
@@ -377,7 +377,7 @@ test("what a form written by hand sent stays in its field while the record is re
   await settled();
   await opener.click();
   await expect(place.getByRole("textbox", { name: "Position" })).toHaveValue("Slot 2");
-  await expect(place.locator(".hint", { hasText: "Changed meanwhile" })).toHaveCount(0);
+  await expect(place.locator(".hint", { hasText: "Changed, now" })).toHaveCount(0);
   await expect(place.getByTestId("changed-meanwhile")).toHaveText("");
 
   // The master recorded on a stack's page stays chosen while the stack read again is held

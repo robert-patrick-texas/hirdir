@@ -155,9 +155,9 @@ test("a press after Reload, before the newer item has come, sends nothing and sa
   await expect(moving.getByLabel("Move to")).toBeFocused();
   await moving.getByLabel("Move to").selectOption("Assigned");
   await press(moving.getByRole("button", { name: "Move", exact: true }));
-  const said = moving.locator(".alert-error");
+  const said = moving.locator(".alert-warn");
   await expect(said.locator("p").first()).toHaveText(
-    "The record was being read again. Your change was not sent. Look at the record, then make your change again.",
+    "Not sent: record still loading. Check it, then try again.",
   );
   expect(sent).toBe(0);
   // Where the item read again does not come, Reload asks for it again.
@@ -171,7 +171,7 @@ test("a press after Reload, before the newer item has come, sends nothing and sa
   expect((await reread).status()).toBe(200);
   await settled();
   await expect(find).toBeFocused();
-  await expect(said).toContainText("Your change was not sent.");
+  await expect(said).toContainText("Not sent: record still loading.");
   const done = answer(page, "POST", `${path}/transition`);
   await moving.getByRole("button", { name: "Move", exact: true }).click();
   expect((await done).status()).toBe(200);
@@ -267,7 +267,7 @@ test("the members seen of a stack: a stale refusal goes once Details' Reload rea
   await settled();
   const part = page.getByTestId("members-seen");
   const clear = part.getByRole("button", { name: "Clear the members seen" });
-  const said = part.locator(".alert-error");
+  const said = part.locator(".alert-warn");
 
   // Refused as stale; Details is refused too, and its Reload reads the stack: the refusal of
   // the members seen goes, as there is a newer stack to clear them on.
@@ -275,7 +275,7 @@ test("the members seen of a stack: a stale refusal goes once Details' Reload rea
   const refused = answer(page, "PATCH", path);
   await clear.click();
   expect((await refused).status()).toBe(409);
-  await expect(said).toContainText("This record has changed.");
+  await expect(said).toContainText("Record changed.");
   const details = region(page, "Details").locator("form");
   const alsoRefused = answer(page, "PATCH", path);
   await details.locator('[name="fqdn"]').fill(`${suffix}.example.net`);

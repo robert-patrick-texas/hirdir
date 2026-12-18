@@ -576,15 +576,14 @@ describe("covering items", () => {
 describe("a change that is refused as stale", () => {
   it("says that a term still to begin may have begun, and names its day", () => {
     const next = { number: "CON-2027-0002", starts_on: "2027-01-01", ends_on: "2027-12-31" };
-    const said = staleCause({ next_term: next }, "contract");
-    expect(said).toContain("or its next term, from 2027-01-01, has begun");
-    expect(said).toContain("the contract is read with that term, at a new version");
-    expect(said).toContain("not made to a term it was not meant for");
-    expect(staleCause({ next_term: next }, "agreement")).toContain("the agreement is read");
+    // 0.9.27: in the owner's words (P-387 (1)).
+    expect(staleCause({ next_term: next })).toBe(
+      "Not saved: someone else changed it, or its next term began 2027-01-01.",
+    );
   });
 
   it("says nothing of its own for a record with no term to come", () => {
-    expect(staleCause({ next_term: null }, "contract")).toBe("");
+    expect(staleCause({ next_term: null })).toBe("");
   });
 });
 

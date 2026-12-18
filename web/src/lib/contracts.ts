@@ -78,14 +78,12 @@ export function nextTermText(next: NextTerm): string {
  * begin is refused as stale. From the day that term begins, the record is read with it,
  * at the version it will have once the term is written down: a change that was read
  * before is refused, and is not made to a term it was not meant for. Blank for a record
- * with no term to come, which only a person changes.
+ * with no term to come, which only a person changes. 0.9.27: in the owner's words, before
+ * the "Reload, then try again." of every stale refusal (P-387 (1)).
  */
-export function staleCause(
-  record: { next_term: { starts_on: string } | null },
-  what: "contract" | "agreement",
-): string {
+export function staleCause(record: { next_term: { starts_on: string } | null }): string {
   if (!record.next_term) return "";
-  return `Someone changed it after you opened it, or its next term, from ${record.next_term.starts_on}, has begun: from that day the ${what} is read with that term, at a new version. Your change was not saved, so that it is not made to a term it was not meant for.`;
+  return `Not saved: someone else changed it, or its next term began ${record.next_term.starts_on}.`;
 }
 
 export function contractPath(hid: string): string {

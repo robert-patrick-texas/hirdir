@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { hintParts } from "../lib/patch";
 
 interface FieldProps {
   label: string;
@@ -44,6 +45,21 @@ interface TextFieldProps extends FieldProps {
    * correction stands.
    */
   tidy?: ((value: string) => string) | undefined;
+}
+
+/**
+ * A field's hint. 0.9.27: the note of a value someone else changed meanwhile, which comes
+ * first, is in the colour of a warning (P-387 (2)).
+ */
+export function HintText({ hint }: { hint: string }) {
+  const [note, rest] = hintParts(hint);
+  if (note === "") return hint;
+  return (
+    <>
+      <span className="warn-words">{note}</span>
+      {rest && ` ${rest}`}
+    </>
+  );
 }
 
 function describedBy(...ids: Array<string | false | undefined>): string | undefined {
@@ -176,7 +192,7 @@ export function TextField(props: TextFieldProps) {
       />
       {hint && (
         <p className="hint" id={`${id}-hint`}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
       {said && (
@@ -243,7 +259,7 @@ export function CheckField({ label, error, hint, onChange, checked, ...input }: 
       <label htmlFor={id}>{label}</label>
       {hint && (
         <p className="hint" id={`${id}-hint`}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
       {error && (
@@ -284,7 +300,7 @@ export function SelectField(props: SelectFieldProps) {
       </select>
       {hint && (
         <p className="hint" id={`${id}-hint`}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
       {error && (
@@ -326,7 +342,7 @@ export function TextAreaField(props: TextAreaFieldProps) {
       />
       {hint && (
         <p className="hint" id={`${id}-hint`}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
       {error && (
@@ -384,7 +400,7 @@ export function CheckGroupField(props: CheckGroupFieldProps) {
       ))}
       {hint && (
         <p className="hint" id={`${id}-hint`}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
       {error && (
@@ -432,7 +448,7 @@ export function RadioGroupField(props: RadioGroupFieldProps) {
       ))}
       {hint && (
         <p className="hint" id={`${id}-hint`}>
-          {hint}
+          <HintText hint={hint} />
         </p>
       )}
       {error && (

@@ -32,8 +32,7 @@ const host = (name: string) => `${id}-${name}`;
 const serial = (name: string) => `${name}${id.slice(-6).toUpperCase()}`;
 
 /** What a form says of a save refused as stale (P-374 (1)). */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
 /** The models the scenarios make their items of, made once. */
 let models: { box: string; vm: string; vdc: string; switch: string } | undefined;
@@ -52,9 +51,12 @@ async function modelsOf(request: APIRequestContext, headers: Headers) {
   return models;
 }
 
-/** The refusal a form shows: the first paragraph of its error. */
-function refusal(part: Locator): Locator {
-  return part.locator(".alert-error > p").first();
+/**
+ * The refusal a form shows: the first paragraph of its notice. A stale save is a warning,
+ * in orange; the server out of reach is an error, in red (P-387 (2)).
+ */
+function refusal(part: Locator, kind: "warn" | "error" = "warn"): Locator {
+  return part.locator(`.alert-${kind} > p`).first();
 }
 
 /** An item's page, opened, with its name as its heading. */

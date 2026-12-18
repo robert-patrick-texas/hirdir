@@ -39,12 +39,14 @@ test.afterAll(async ({ request, accounts }) => {
 });
 
 /** What a form says of a save refused as stale, today (P-374 (1)). */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
-/** The refusal a form shows: the first paragraph of its error. */
-function refusal(part: Locator): Locator {
-  return part.locator(".alert-error > p").first();
+/**
+ * The refusal a form shows: the first paragraph of its notice. A stale save is a warning,
+ * in orange; the server out of reach is an error, in red (P-387 (2)).
+ */
+function refusal(part: Locator, kind: "warn" | "error" = "warn"): Locator {
+  return part.locator(`.alert-${kind} > p`).first();
 }
 
 /**
@@ -608,7 +610,7 @@ test("the region chosen to move a place stays while another form's save reads th
   });
   await move.getByLabel("Region").selectOption({ label: to });
   await move.getByRole("button", { name: "Move site" }).click();
-  await expect(refusal(move)).toContainText("The server could not be reached.");
+  await expect(refusal(move, "error")).toContainText("The server could not be reached.");
 
   // The notes are saved in Details, and the place is read again: the region chosen stays,
   // and what the move said goes.
@@ -618,7 +620,7 @@ test("the region chosen to move a place stays while another form's save reads th
   await details.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   expect((await reread).status()).toBe(200);
-  await expect(refusal(move)).toHaveCount(0);
+  await expect(refusal(move, "error")).toHaveCount(0);
   await expect(move.getByLabel("Region")).toHaveValue(second.hid);
   await move.getByRole("button", { name: "Move site" }).click();
   await expect(page.getByTestId("place-path")).toHaveText(`${to} > ${name}`);

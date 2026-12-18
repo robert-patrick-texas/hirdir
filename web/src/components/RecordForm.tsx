@@ -59,10 +59,12 @@ export function useShownRefusal(): [RefObject<HTMLFormElement | null>, () => voi
       input.focus();
       return;
     }
-    refused.querySelector(".field-error, .alert-error")?.scrollIntoView({ block: "nearest" });
+    refused
+      .querySelector(".field-error, .alert-error, .alert-warn")
+      ?.scrollIntoView({ block: "nearest" });
     if (document.activeElement !== null && document.activeElement !== document.body) return;
     const button =
-      refused.querySelector<HTMLElement>(".alert-error button") ??
+      refused.querySelector<HTMLElement>(".alert-error button, .alert-warn button") ??
       refused.querySelector<HTMLElement>('button[type="submit"]');
     button?.focus();
   }, [refusals]);
@@ -285,7 +287,7 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
 
 /**
  * What a screen reader hears of the values a form keeps over another's change, each as
- * "Label: Changed meanwhile to …". 0.9.25: on the page while the form is, so that a change
+ * "Label: Changed, now “…”. Save replaces it.". 0.9.25: on the page while the form is, so that a change
  * of its words is heard (P-375). 0.9.27: a form written by hand says it the same way, of the
  * value it holds, beside the note beneath its field (P-384).
  */

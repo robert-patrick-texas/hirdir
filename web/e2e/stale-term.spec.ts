@@ -104,13 +104,9 @@ test("an edit read before the next term began is refused once it has, and says w
     await details.getByRole("button", { name: "Save" }).click();
 
     // It is refused as stale, and the page says that the term may be why.
-    const refusal = details.locator('.alert-error[data-status="409"]');
-    await expect(refusal).toContainText("This record has changed.");
-    await expect(refusal).toContainText(
-      `or its next term, from ${tomorrow}, has begun: from that day the contract is read with that term, at a new version.`,
-    );
-    await expect(refusal).toContainText(
-      "Your change was not saved, so that it is not made to a term it was not meant for.",
+    const refusal = details.locator('.alert-warn[data-status="409"]');
+    await expect(refusal.locator("p").first()).toHaveText(
+      `Record changed. Not saved: someone else changed it, or its next term began ${tomorrow}. Reload, then try again.`,
     );
     await refusal.getByRole("button", { name: "Reload" }).click();
 

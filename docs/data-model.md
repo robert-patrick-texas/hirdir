@@ -2480,7 +2480,7 @@ what is observed of the group itself:
 A controller domain and a custom group have none. `expected_members` is how a stack
 whose failed switch has been taken out for an RMA still shows as short of one.
 
-A page shows health as a colour: green for `good`, amber for `degraded`, red for
+A page shows health as a colour: green for `good`, orange for `degraded`, red for
 `failed`, grey for `unknown`. LATER, a monitoring tool writes `observed_status`, and
 the same colours then follow what it reports.
 

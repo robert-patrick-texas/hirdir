@@ -216,7 +216,7 @@ test("P-289: the name in the menu bar leads to the profile by the keyboard, and 
     .getByLabel("New access code again (required)", { exact: true })
     .fill("another long code");
   await saveCode.click();
-  const wait = code.locator(".alert-error");
+  const wait = code.locator(".alert-warn");
   await expect(wait).toHaveAttribute("data-status", "429");
   await expect(wait).toHaveText("Too many attempts. Try again in 2 seconds.");
   await expect(saveCode).toBeDisabled();
@@ -799,8 +799,7 @@ test("P-300: Generate on the profile fills both new boxes with a code made by th
 });
 
 /** What a form says of a save refused because somebody else changed the record. */
-const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+const STALE = "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
 // 0.9.27: Details names the contact it read, so that a change meant for one contact never
 // lands on another that an Admin gave the account meanwhile (P-386).

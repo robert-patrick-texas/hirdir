@@ -22,7 +22,7 @@ import { api } from "../api";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth";
 import { plural } from "../lib/format";
-import { sameAnswer, toApiError } from "../lib/hooks";
+import { noticeClass, sameAnswer, toApiError } from "../lib/hooks";
 import {
   type ActivePerson,
   bandCount,
@@ -100,7 +100,7 @@ function useServerLoad(): Watched {
 function Since({ at, failed }: { at: string; failed: Watched["failed"] }) {
   if (failed) {
     return (
-      <p className="alert alert-error" data-testid="load-since" data-stale="true">
+      <p className={noticeClass(failed.error)} data-testid="load-since" data-stale="true">
         The server's measures could not be read at {clockText(failed.at)}.{" "}
         {againText(failed.error, EVERY_MS)} These are the numbers of {clockText(at)}.
       </p>
@@ -125,7 +125,7 @@ function NotRead({ error }: { error: ApiError | null }) {
   return (
     <div className="live" aria-live="assertive" aria-atomic="true">
       {error && (
-        <p className="alert alert-error" data-testid="load-not-read">
+        <p className={noticeClass(error)} data-testid="load-not-read">
           The server's measures could not be read. {againText(error, EVERY_MS)}
         </p>
       )}

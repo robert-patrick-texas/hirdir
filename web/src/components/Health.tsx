@@ -28,7 +28,7 @@ import { ChangedMeanwhile } from "./RecordForm";
 import { Time } from "./Time";
 
 /**
- * A health as a mark in its colour, green, amber, red or grey, with its word beside it:
+ * A health as a mark in its colour, green, orange, red or grey, with its word beside it:
  * the word is what a screen reader says, and what is read by somebody who does not see
  * the colour.
  */

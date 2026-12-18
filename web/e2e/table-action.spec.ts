@@ -230,7 +230,7 @@ test("Down, refused because somebody else changed the value below, moves the val
     const refused = answer(page, "PATCH", below);
     await down.click();
     expect((await refused).status()).toBe(409);
-    await expect(row.locator(".alert > p").first()).toContainText("This record has changed.");
+    await expect(row.locator(".alert > p").first()).toContainText("Record changed.");
     const reread = answer(page, "GET", "/choices");
     await row.getByRole("button", { name: "Reload", exact: true }).click();
     expect((await reread).status()).toBe(200);

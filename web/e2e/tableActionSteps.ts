@@ -16,15 +16,14 @@ import { hold } from "./slow";
 
 /** What a refusal says of a press refused because somebody else changed the row. */
 export const STALE =
-  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+  "Record changed. Not saved: someone else changed it first. Reload, then try again.";
 
 /** What a refusal says of a press after Reload, before the row read again has come. */
-export const NOT_SENT =
-  "The record was being read again. Your change was not sent. Look at the record, then make your change again.";
+export const NOT_SENT = "Not sent: record still loading. Check it, then try again.";
 
 /** What a refusal says of a press refused as stale after a press whose answer was lost. */
 export const UNANSWERED =
-  "This record has changed. Your save before this one got no answer, but the server may have stored it, so this one was not saved. Reload it, then make your change again.";
+  "Record changed. Not saved: your last save got no answer but may be stored. Reload, then try again.";
 
 /** The first paragraph of the notice that stands in a part. */
 export function refusal(part: Locator): Locator {

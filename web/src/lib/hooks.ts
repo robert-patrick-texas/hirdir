@@ -350,8 +350,8 @@ const unsent = new WeakSet<ApiError>();
 function notSent(): ApiError {
   const failure = new ApiError({
     status: 409,
-    title: "The record was being read again",
-    detail: "Your change was not sent. Look at the record, then make your change again.",
+    title: "Not sent: record still loading",
+    detail: "Check it, then try again.",
   });
   unsent.add(failure);
   return failure;
@@ -367,6 +367,21 @@ export function offersReload(error: ApiError): boolean {
 
 // What an action of a table has seen after a change sent for no row.
 const NO_ROW = { row: null, version: undefined };
+
+/**
+ * 0.9.27: whether a failure is said as a warning, in orange, and not as an error, in red
+ * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
+ * refusal, a press not sent, and a busy server or a proxy's 429, which ask to wait. A value
+ * refused, the server out of reach and a fault of the server are errors.
+ */
+export function warns(error: ApiError): boolean {
+  return offersReload(error) || error.busy !== null || error.status === 429;
+}
+
+/** The classes of the notice of a failure: a warning or an error (P-387 (2)). */
+export function noticeClass(error: ApiError): string {
+  return warns(error) ? "alert alert-warn" : "alert alert-error";
+}
 
 /**
  * Track one change being sent to the server: whether it is under way, and how it failed.
@@ -457,8 +472,8 @@ export function useAction(version?: number | Versions, hid?: string): Action {
  * then stays. `undo` takes the record's value again.
  *
  * 0.9.27: where the record read again has another value than the one kept, the fourth part
- * says so beneath the field, as a form of details does: "Changed meanwhile to …; saving
- * replaces it", while the value kept is not the record's. `shown` is what the record has
+ * says so beneath the field, as a form of details does: "Changed, now “…”. Save replaces
+ * it.", while the value kept is not the record's. `shown` is what the record has
  * now, as the page shows it: a label, never an HID (P-384).
  */
 export function useHeld<T>(stored: T, shown = ""): [T, (value: T) => void, () => void, string] {

@@ -4103,7 +4103,7 @@ Accounts and settings are not touched.
 | Purchases | The requests, each with its lines and what is still to come. A request has a page of its own: its lines, and for each the items that arrived on it, and where some of them are of another model than the line's, which 0.6.0 let in, how many, leading to them in the item grid. The list of lines has Of another model in its column chooser. Receiving a line asks for the serial numbers, the asset tags or the names of what arrived, or how many arrived that nothing is known of yet, the day and the location |
 | External systems | The systems, each with how far hirdir works with it, whose it is and how many records are registered with it, and for a registered one the registrations of each. An item and a device group show what they are registered with, and are registered by a box on their own page (P-349); a member of a stack or a cluster also shows, to be read only, what that group is registered with. A registration that was a mistake is removed. 0.9.8: the status `not_reported` reads Not reported wherever a status is shown (P-248). What 0.9.20 changes, below, says the rest |
 | Import | Upload, preview, apply, past jobs. An apply goes on in the background: the page shows how far it has got, from `rows_done` of `row_count`, and may be left and come back to. 0.9.19: a file of more than a hundred rows is previewed in the background too, as an apply is (P-325): the page says Being previewed and how far it has got, Previewing 3,200 of 10,000 rows, from `rows_previewed` of `row_count`, follows it, and may be left and come back to. Until it is previewed nothing offers to apply it and its rows are not listed; it is then shown as a preview answered at once is, its counts and its first rows read again. A preview that failed in the background says so, and why, from `failure`, after a colon, offers to send the file again where it was chosen on the page, and has no Apply. Among the past imports such a job is Being previewed, with how far it has got in rows, or in items for a bulk edit, or Preview failed. In the review of 0.9.19: a preview whose `rows_previewed` is still 0 says Waiting to be previewed, in its turn, as an apply that waits says Waiting to be applied, in its turn; and where `GET /about/load` says the background work is `not_running`, either says once that the background work is not running and it waits for it to be started. 0.9.24: a preview whose `rows_previewed` is still 0 says Waiting to be previewed, in its turn, only where a job is ahead of it, `ahead`, or the background work is not running. Otherwise it says Being previewed, Previewing 0 of 10,000 rows, at once: nothing holds it back (P-366). 0.9.25: the status of the job, and its row among the past imports, say Waiting to be previewed where a job is ahead of it; the row then shows no bar and no rows as previewed (P-371). The page reads whether the background work runs from the job itself, `worker`, and asks `GET /about/load` nothing. So a preview that waits for that work says Waiting to be previewed from its first reading, and never Being previewed first; its row among the past imports says it too (P-374). Where a file in the mode Update only has more unmatched rows than the ten it names, the page lists, after those ten, the next ten that have a note, each with its note, from `GET /imports/{hid}/rows?outcome=unmatched&noted=true` (P-364). 0.9.25: Show under Rows offers With a note, the rows that have a note, of any outcome, from `GET /imports/{hid}/rows?noted=true`, and the line under the unmatched rows names it where more of them have a note, so those rows are found at once (P-377). The answer of a file sent from the page, at once or in the background, puts the keyboard, and so the view, on the heading of its job, once, and not at each reading after. What is read aloud is apart from what is shown: a polite region, empty as the page comes and given its words a moment later, says what is under way as the page opens, each change of state, and between, how far by the quarter, "Half of the 10,000 rows previewed", and not each reading; a region that interrupts says a stop or a failure once, and nothing more of it once the file is sent again; the buttons are in neither. Every count of the page is written with the separator of thousands (P-195), and the past imports stay on show while they are read again. Once applied, the rows left out as stale and those refused are listed, each with why, and a job that stopped says why and is resumed from there. A past import of a file that was applied, or stopped, lists under What it made the records it made, from `GET /imports/{hid}/created`, a hundred to a page: the row of the file, the kind, the name as a link to the record's page, in plain words where the record was deleted, and what it is now, Active, Draft, Retired or Deleted (P-234). The vendors and the catalog entries it made because a row named them follow, each a link. For an import of items or of device groups, a person who may retire them ticks the rows, one by one or every row of the page by the box in the heading, and the rows ticked are retired by Retire, for the Inventory role, and deleted by Delete, for an Admin, which ask and answer as they do on the lists of items and of groups; the list is then read again, and those refused stay ticked. A View-only person reads the list, with no box and no button 0.9.8: a file of items, or one that says what it holds itself, has Read from, an external system that is not retired, sent as `system`; once one is chosen, a box, This file is everything it reports, unticked from the start, sent as `complete`, with what it does said beneath it. The preview of such a file says how many items it would mark as not reported and names the first of them, as links, or why it marks nothing, from `not_reported_held`, a row rejected, the rows rejected left out or a row stale; once applied it says how many were marked, or why none were. A row that makes a registration or brings one back says so by its status, Not reported → Registered. A preview come back to says how many, without their names. An import read from a system says which, on its page and in the list of past imports (P-248). 0.9.23: once applied, an import that marked any links to the list of everything its system does not report now, from earlier imports too: the items, or the device groups, filtered by the system and by the status Not reported, with the minor items, the drafts and what is archived among them (P-359). The list of items holds the members of a stack or a cluster that the system does not report too, and the words beside that link say so. A record leaves the list once it is reported again. Where a job that is under way cannot be read, its part says so, and why, and that the page goes on trying; the job stays on show as it was last read. It is read aloud once, however many reads fail, and once more where a busy server is then out of reach, and it goes at the next answer. The past imports then say nothing of it. They say it of themselves where no job is followed above them, or where that job can be read and they cannot. 0.9.25: while a job is followed above them, the past imports say nothing of their own failure, whether the job can be read or not, keep what they last read on show, and go on trying; they say it only where no job is followed (P-374). A busy server keeps its own words, its wait and Try again, and the keyboard that was on that button is on the heading of the part once it goes. A job that the server has no more is shown no more and not read again, and the page gives the server's words. The panel of a bulk edit does the same (P-360). 0.9.24: a job that could not be read at all, as one opened while the server is away, is read again in the same way until it is read, and its part says so, with nothing of the job to show; the past imports wait beside it and say nothing (P-366). |
-| Capacity | Demand beside supply by category, the balance and the coverage, with and without drafts, and the share of the supply that is the team's own positions; the lines, editable. The lines that multiply, each with its gain and the staff lines it works on; the demand of each region beside the balance, with no supply divided; and the trend, a graph of one point a week, demand and supply as two lines with the balance between them shaded and a switch that stacks the supply by category and splits the demand into the infrastructure and other work, a corrected week marked; a week recorded now, corrected with a note, and removed. The support weight is shown in its parts, the items, the places and the circuits, with how many counted at a default and were raised to a minimum. **Try** sets other defaults and minimums, another weight per engineer and another stack discount, adds, changes and leaves out staff lines, and shows the balance tried beside the one in force, saving nothing; an Admin is offered to save the settings tried, each with the version the page held when the Try was sent, so that a setting someone else changed since is refused as stale, not written over: "Someone changed it after this Try, so it was not saved. Try again from what it is now." The page then reads the settings again. 0.9.25: a save takes the version that its answer gives, so Save pressed again before the page has read the settings again saves again. 0.9.26: the tables of the staff lines of the Try scroll sideways within their own box, and the page does not, at 360 pixels too; their table held the page wider than its window before. Where there is room, as at 1280 pixels, each is as wide as its table, which is then whole (P-381 (4)) |
+| Capacity | Demand beside supply by category, the balance and the coverage, with and without drafts, and the share of the supply that is the team's own positions; the lines, editable. The lines that multiply, each with its gain and the staff lines it works on; the demand of each region beside the balance, with no supply divided; and the trend, a graph of one point a week, demand and supply as two lines with the balance between them shaded and a switch that stacks the supply by category and splits the demand into the infrastructure and other work, a corrected week marked; a week recorded now, corrected with a note, and removed. The support weight is shown in its parts, the items, the places and the circuits, with how many counted at a default and were raised to a minimum. **Try** sets other defaults and minimums, another weight per engineer and another stack discount, adds, changes and leaves out staff lines, and shows the balance tried beside the one in force, saving nothing; an Admin is offered to save the settings tried, each with the version the page held when the Try was sent, so that a setting someone else changed since is refused as stale, not written over: "Not saved: settings changed after this Try. Try again." The page then reads the settings again. 0.9.25: a save takes the version that its answer gives, so Save pressed again before the page has read the settings again saves again. 0.9.26: the tables of the staff lines of the Try scroll sideways within their own box, and the page does not, at 360 pixels too; their table held the page wider than its window before. Where there is room, as at 1280 pixels, each is as wide as its table, which is then whole (P-381 (4)) |
 | Reports | Every table of a report has a rank by the column it is sorted by, and a bar beside each count (P-178, P-180). Scoreboard: the operators, each with its rank, the items, components, managed nodes and support weight it looks after and their health in one column, a bar in four parts with its numbers, the most first, each count with a bar beside it; beneath them, how each operator's items have it and how many groups and places are given it, a table of its own (P-181); with what nobody is assigned to and what is under an open label; the device groups, ranked in the same way, each with its type, members, nested groups and the items, components, managed nodes, support weight and health of what is under it (P-178); and the sites likewise, each with the operators involved there. Summary: components, managed nodes, support weight and health, whole and by owner, state, vendor and the rest. Management: estimated value and annual support cost, whole and by site unless another grouping is chosen. In both, the name of a row of a record opens its page: a vendor, a model, an owner, an operator, a group, a site, a region and a contract (P-240); a row of a tag, which has no page, of a value or of what has none is its name alone. Duplicates. Coverage: the items in service with no cover, the items out of service that a contract still counts, each with those contracts, Still counted under, as a column of the item list, what runs out soon, what more than one contract covers, what is covered while a renewal is pending, and the contracts that have lapsed. End of life: past and approaching, for each of the four dates, and by fiscal year. Replacements. Circuit costs: the year and the grouping to choose, by carrier unless another is chosen, each row with its circuits, the year's cost, and the monthly and annual figures, leading to its circuits; with Include drafts it says that it counts the drafts of the year at their planned cost, and that a draft is not in service (P-362) |
 | The renewal alert | After signing in, a person with the Inventory or the Admin role is shown a banner under the header of every page, once a day while `GET /renewals/alert` says to show it: how many contracts have lapsed, have a renewal pending, of which overdue, and end within the warning period, and the agreements on the same lists, each leading to its list on the Renewals page. Dismissing it sends `POST /renewals/alert/seen`, and it is not shown again until the next day |
 | Files and links | A section of the page of a catalog entry, an item, a region, a site, a location and a circuit (P-162). The record's links of 0.7.0 come first, where it has them; then its references, grouped by where each comes from, its own first, each with its title, kind, size or address, and who added it and when. A picture is opened in a viewer within the page, and every other file is downloaded with its name; a link opens in a new tab, as the links of 0.7.0 do. With the Inventory role: Add files, one or several at once, chosen or dropped on the section, each given a title, which starts as its file name, and a kind, with a bar for how far each upload has got; Add a link; and on each reference Edit, New edition, Put on other records, Take off this record, and Erase. Taking off the last record, and Erase, say first that the content is erased at once and that the backups on the server keep a copy until they rotate out, 14 days unless the server is set otherwise. A file that is refused says why, and the others go on. A file chosen before the page has read the kinds of file is given its first kind when they are read, a picture a photograph, unless the person has chosen one |
@@ -4169,7 +4169,7 @@ What 0.9.6 changes:
   find, within the page, and keeps what was typed (P-201). What is typed into a form
   after its Save, while the page reads the record again, stays; where the record read
   again has a new value in a field kept so, from someone else, the field says so beneath
-  it, "Changed meanwhile to …; saving replaces it", and a field not typed in takes the
+  it, "Changed, now “…”. Save replaces it.", and a field not typed in takes the
   new value without a word (P-202). A page that has
   made a record says so, with a link to it (P-204).
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
@@ -5521,8 +5521,7 @@ the refusal stood, or else on the first of the form, where the next key makes th
 again. A button that sorts a table is passed over. A form beneath a row stays through
 Reload, and takes the keyboard the same way. A dialog keeps it. A pointer gets no ring.
 While the page reads the record again, a press of the form sends nothing, as the version it
-holds was refused already. The form says so instead: "The record was being read again. Your
-change was not sent. Look at the record, then make your change again." The words stay once
+holds was refused already. The form says so instead: "Not sent: record still loading. Check it, then try again." The words stay once
 the record has come, until the next press. They offer Reload too, for a record read again
 that does not come.
 
@@ -5590,11 +5589,11 @@ disposition and Expected online within its state are now a form of details, with
 changes. It still offers only what the rule of the state allows, beside what the item has
 now. A disposition that allows one intent alone sets it, and only what differs is sent. A
 value that another form written by hand holds of its record, kept over a value that
-someone else saved meanwhile, says so beneath its field: "Changed meanwhile to …; saving
-replaces it". It names the value as the field shows it, never by its HID. A screen reader
-hears the words in the field's description, and once as they come, after the field's
-label. They go once the field holds what the record has. This holds for an item's position
-in the item it is in, its purchase line, the status of what is seen of it and the hardware
+someone else saved meanwhile, says so beneath its field: "Changed, now “…”. Save replaces
+it." It names the value as the field shows it, never by its HID. A screen reader hears the
+words in the field's description, and once as they come, after the field's label. They go
+once the field holds what the record has. This holds for an item's position in the item
+it is in, its purchase line, the status of what is seen of it and the hardware
 seen typed under Record the hardware seen; a place's move; and the master that is seen of a
 stack and what is seen of a stack or a cluster. The hardware typed by hand was kept as typed
 before: each of its fields now follows the item read again until it is typed in, and its
@@ -5629,9 +5628,9 @@ change a value of a list of choices, a setting, a line of a purchase request, a 
 file and a registration with an external system. Receive on a line and the correction of a
 week of the capacity balance follow the rule too. Each form stays on the page, with what was
 typed or chosen in it, while the list is read again for another reason, such as the save of
-another row or of Details. A value kept over another person's change says "Changed
-meanwhile to …; saving replaces it". Each form sends the version of its record. A stale
-refusal says "This record has changed", with Reload. It says so too where the form's own
+another row or of Details. A value kept over another person's change says "Changed, now
+“…”. Save replaces it.". Each form sends the version of its record. A stale
+refusal says "Record changed.", with Reload. It says so too where the form's own
 save before got no answer. Reload reads the list again and drops what was typed of the
 record. A form that closes once it has saved stays too, as every other form does. A save
 pressed before the list read again has come is not sent, and the form says so. Pressed by
@@ -5644,12 +5643,12 @@ one that makes a record, grants a role or makes a token.
 0.9.27: the forms of the parts of a record follow the same rule (P-386). The priority of a
 contact, on its row among the contacts of a place, a vendor, a contract, an agreement and
 a circuit, is sent with the version of its naming. Refused because somebody else changed
-the naming, it says so in the words of every form, "This record has changed", with Reload,
+the naming, it says so in the words of every form, "Record changed.", with Reload,
 where it gave the server's own words. The refusal stands in the row's cell and wraps there.
 Reload reads the naming again, drops the priority typed for what the naming now has, and
 leaves the keyboard in the box. A priority typed stays while the page reads the record
 again for another form's save, and where somebody else has changed it meanwhile the box
-says so: "Changed meanwhile to “4”; saving replaces it".
+says so: "Changed, now “4”. Save replaces it."
 
 The other forms of the parts of a record are keyed by their row alone, and send its
 version. So what is typed stays while the page reads the record again, a value that
@@ -5674,8 +5673,8 @@ also by another form's save, where one refusal for the whole table stayed until 
 Pressed by the keyboard, the button keeps it while its change is sent and when it is
 refused, and Reload reads the rows again with them on show, so that the keyboard stays in
 the row. Update selected on an agreement's page says of a contract that somebody else
-changed meanwhile that it was changed after the page was opened, where it gave the
-server's words; the page then reads the contracts again.
+changed meanwhile "someone else changed it first", where it gave the server's words; the
+page then reads the contracts again.
 
 0.9.27: the buttons that one action serves for every row of a table take the version of
 the row pressed too (P-386 (2)). They are Make primary of an address, Return to its default
@@ -5697,9 +5696,31 @@ A form that changes a record keeps its buttons, Save and Undo, at the foot of th
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
 field that searches finds is brought into the window as it comes, above those buttons. A field
-that must be filled says `(required)` beside its label, in the page's amber on its
-ground, and has a mark down its left edge while it is still empty, which goes when it
-is filled (P-260).
+that must be filled says `(required)` beside its label, in orange on its ground, and
+has a mark down its left edge while it is still empty, which goes when it is filled
+(P-260).
+
+0.9.27: the notices of an edit clash are in plain words (P-387 (1)). A stale save says
+"Record changed.", then "Not saved: someone else changed it first. Reload, then try
+again." After a save that got no answer it says "Not saved: your last save got no answer
+but may be stored. Reload, then try again." A contract or an agreement whose next term
+has begun says "Not saved: someone else changed it, or its next term began 2027-01-01.
+Reload, then try again." A save of the Capacity Try says "Not saved: settings changed
+after this Try. Try again." A value kept over another person's change says beneath its
+field "Changed, now “Room 5”. Save replaces it.", or "Changed, now blank. Save replaces
+it." A press too soon after Reload says "Not sent: record still loading. Check it, then
+try again."
+
+0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
+act on where nothing typed is wrong: Record changed, "Not sent: record still loading", the
+note "Changed, now …" beneath a field, a busy server, background work that does not
+run, the notes of a renewal and the mark of a field that must be filled. An error is a
+value refused, the server out of reach, or a fault of the server. A notice of either kind
+has its edge and its words in its colour, on a ground tinted with that colour. A note that
+warns, such as a note of a renewal, has its edge and its ground in orange. The words of
+each have a contrast of at least 4.5 to 1 with their ground, and its edge at least 3 to
+1 with the page, in the light and the dark scheme. A colour never says it alone: the
+words say it too.
 
 A count written in a sentence has the separator of thousands, as "34,778 items" (P-195).
 

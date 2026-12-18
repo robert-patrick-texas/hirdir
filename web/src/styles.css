@@ -14,8 +14,9 @@
   --ok: #1c6b3a;
   --ok-surface: #e6f4ea;
   --info-surface: #e8f0fa;
-  --warn: #7a5200;
-  --warn-surface: #fff4cc;
+  /* 0.9.27: a warning is orange, an error red (P-387 (2)). */
+  --warn: #ad4600;
+  --warn-surface: #ffecd6;
   --focus: #0b63ce;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -30,13 +31,13 @@
     --border: #3a444e;
     --accent: #78b0ee;
     --accent-contrast: #0c1620;
-    --danger: #ff9488;
+    --danger: #ff7b72;
     --danger-surface: #3b1c19;
     --ok: #7fd39b;
     --ok-surface: #17301f;
     --info-surface: #1b2a3c;
-    --warn: #f2cc60;
-    --warn-surface: #3a2f0d;
+    --warn: #ff9f43;
+    --warn-surface: #3a2410;
     --focus: #8fc1ff;
   }
 }
@@ -248,6 +249,13 @@ button {
   cursor: pointer;
 }
 
+/* 0.9.27: a button in a warning or an error is in the colour of the text, not in the colour
+   of its words (P-387 (2)). It stands before the rules of a button's own colour, and is no
+   more specific, so that a main button, a danger button and a disabled one keep theirs. */
+:where(.alert-error, .alert-warn) button {
+  color: var(--text);
+}
+
 /* A form opened beneath a row, across the table, is a form as any other: see .row-form. */
 td:where(:not(.row-form > td)) button {
   padding: 0.1rem 0.6rem;
@@ -324,9 +332,9 @@ textarea[aria-invalid="true"] {
   margin: 0.3rem 0 0;
 }
 
-/* A field that must be filled says so at a glance (P-260): the word in the page's amber,
-   on its ground, and a mark down the left edge of the field while it is still empty. The
-   rule of the mark is among the last of this file. */
+/* A field that must be filled says so at a glance (P-260): the word in the orange of a
+   warning, on its ground, and a mark down the left edge of the field while it is still
+   empty. The rule of the mark is among the last of this file. */
 .field .required {
   margin-left: 0.35rem;
   padding: 0 0.35rem 0 0.1rem;
@@ -348,6 +356,13 @@ textarea[aria-invalid="true"] {
   margin: 0.15rem 0 0;
   color: var(--danger);
   font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* 0.9.27: words that warn, in orange, such as the note beneath a field that someone else
+   changed meanwhile (P-387 (2)). */
+.warn-words {
+  color: var(--warn);
   font-weight: 600;
 }
 
@@ -467,6 +482,7 @@ html {
 .alert-error {
   background: var(--danger-surface);
   border-color: var(--danger);
+  color: var(--danger);
 }
 
 .alert-ok {
@@ -1975,6 +1991,8 @@ td.rank {
   --trend-layer-3: #a87800;
   --trend-layer-4: #1f8593;
   --trend-layer-5: #a8395f;
+  /* The amber a corrected week had before 0.9.27, apart from the orange of a warning. */
+  --trend-adjusted: #7a5200;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1986,6 +2004,7 @@ td.rank {
     --trend-layer-3: #f2cc60;
     --trend-layer-4: #7fd0da;
     --trend-layer-5: #e88aa8;
+    --trend-adjusted: #f2cc60;
   }
 }
 
@@ -2108,7 +2127,7 @@ td.rank {
 
 .trend-adjusted {
   fill: none;
-  stroke: var(--warn);
+  stroke: var(--trend-adjusted);
   stroke-width: 2;
 }
 
@@ -2175,7 +2194,7 @@ td.rank {
 .trend-key-adjusted {
   width: 0.9rem;
   height: 0.9rem;
-  border: 2px solid var(--warn);
+  border: 2px solid var(--trend-adjusted);
   border-radius: 50%;
 }
 
@@ -2959,10 +2978,12 @@ dialog.removal-dialog {
 
 /* === 0.9.10: the server's own measures on About (P-266) =============================== */
 
-/* A state to be noticed that is no fault: a busy server, background work not running. */
+/* A warning (P-387 (2)): something to act on where nothing typed is wrong, as Record
+   changed, a busy server or background work that does not run. */
 .alert-warn {
   background: var(--warn-surface);
   border-color: var(--warn);
+  color: var(--warn);
 }
 
 /* A table of a few numbers is as wide as what it holds, not as the page. */

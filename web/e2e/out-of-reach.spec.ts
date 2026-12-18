@@ -214,6 +214,8 @@ test("a job whose reads fail says so in its own part, once, and the past imports
   reads.list = "out of reach";
   const words = job.getByTestId("trying");
   await expect(words).toHaveText(trying("import"));
+  // 0.9.27: the server out of reach is an error, in red, where it was a warning (P-387 (2)).
+  await expect(words).toHaveClass("alert alert-error");
   await reads.more("job", 3);
   // While the server starts again, a proxy before it answers: shown, and not heard anew.
   reads.job = { status: 502, title: "Bad gateway" };
@@ -224,7 +226,7 @@ test("a job whose reads fail says so in its own part, once, and the past imports
   // Said in the job's part and not in the list, heard once, and the job as it was last read.
   await expect(words).toHaveText(trying("import"));
   await expect(past.getByTestId("trying")).toHaveCount(0);
-  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(page.locator('main .alert-error:not([data-testid="trying"])')).toHaveCount(0);
   await expect(job).toHaveAttribute("data-status", "applying");
   await expect(page.getByTestId("apply-progress-text")).toHaveText("1 of 2 rows worked");
   await expect(past.locator("tbody tr")).toHaveAttribute("data-status", "applying");
@@ -276,7 +278,7 @@ test("a server that goes as Apply is pressed is said by the job alone, and the l
   await expect(job.getByTestId("trying")).toHaveText(trying("import"));
   await reads.more("list", 2);
   await expect(past.getByTestId("trying")).toHaveCount(0);
-  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(page.locator('main .alert-error:not([data-testid="trying"])')).toHaveCount(0);
 
   reads.job = "as it is";
   reads.list = "as it is";
@@ -354,7 +356,7 @@ test("another list asked for while the server is away is left to the job's part,
   // Nothing of it is here: neither an error beside the job's, nor rows of the other list.
   await past.getByLabel("Show", { exact: true }).selectOption("bulk");
   await reads.more("list", 3);
-  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(page.locator('main .alert-error:not([data-testid="trying"])')).toHaveCount(0);
   await expect(page.getByTestId("trying")).toHaveCount(1);
   await expect(past.getByTestId("import-jobs")).toHaveCount(0);
   // 0.9.25: nor Loading… for as long as the server is away (P-377).
@@ -396,7 +398,7 @@ test("0.9.24: a job opened while the server is away says so, once, and is read b
   await reads.more("job", 2);
   await expect(words).toHaveText(trying("import", false));
   await expect(page.getByTestId("trying")).toHaveCount(1);
-  await expect(page.locator("main .alert-error")).toHaveCount(0);
+  await expect(page.locator('main .alert-error:not([data-testid="trying"])')).toHaveCount(0);
   // 0.9.25: the past imports say no Loading… for as long as the server is away (P-377).
   await expect(past).not.toContainText("Loading…");
   expect(await heard()).toEqual([]);

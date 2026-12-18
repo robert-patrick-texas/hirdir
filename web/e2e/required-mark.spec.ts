@@ -1,5 +1,5 @@
 // 0.9.8, a field that must be filled says so at a glance (P-260): the word "required"
-// beside its label stands in the page's amber on its ground, where it was small and
+// beside its label stands in the orange of a warning on its ground, where it was small and
 // grey, and the field has a mark down its left edge while it is still empty, which
 // goes when it is filled. The words of the label are as they were.
 //

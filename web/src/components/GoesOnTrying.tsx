@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ApiError } from "../api/client";
-import { askAgain, canAskAgain } from "../lib/hooks";
+import { askAgain, canAskAgain, noticeClass } from "../lib/hooks";
 import { keyboardLost } from "../lib/keyboard";
 import { tryingText } from "../lib/readAgain";
 import { useSaid } from "../lib/said";
@@ -35,7 +35,7 @@ export function GoesOnTrying({ what, every, error, shown = true }: GoesOnTryingP
         {said}
       </p>
       {error && (
-        <div className="alert alert-warn" data-testid="trying" data-status={error.status}>
+        <div className={noticeClass(error)} data-testid="trying" data-status={error.status}>
           <p>{tryingText(what, error, every, shown)}</p>
           {canAskAgain(error) && <TryAgain />}
         </div>

@@ -256,7 +256,7 @@ test("what is typed while a save is under way is kept whole, said to be unsaved,
   await expectKeyboardOn(page, settled, box);
   await expect(box).toHaveValue(`AT-${suffix}${LETTERS}`);
   await expect(save).toBeEnabled();
-  await expect(page.getByText("Changed meanwhile")).toHaveCount(0);
+  await expect(page.getByText("Changed, now")).toHaveCount(0);
 
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
@@ -306,7 +306,7 @@ test("what is typed while a save that is refused, or stale, is under way is kept
   await page.keyboard.press("Enter");
   await page.keyboard.type("klm");
   letGo();
-  await expect(form.getByText("This record has changed.")).toBeVisible();
+  await expect(form.getByText("Record changed.")).toBeVisible();
   await page.keyboard.type("nop");
   await expectKeyboardOn(page, settled, name);
   await expect(name).toHaveValue(`${LETTERS}klmnop`);
@@ -427,7 +427,7 @@ for (const how of ["taken", "refused", "not answered"] as const) {
     // A refusal that is of no field leaves it on Save.
     await expectKeyboardOn(page, settled, how === "not answered" ? save : box);
     await expect(box).toHaveValue(`${tag}23`);
-    await expect(page.getByText("Changed meanwhile")).toHaveCount(0);
+    await expect(page.getByText("Changed, now")).toHaveCount(0);
     const refusal = form.locator(".alert-error");
     if (how === "taken") {
       await expect(refusal).toHaveCount(0);
