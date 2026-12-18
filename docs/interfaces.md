@@ -5487,7 +5487,9 @@ was. 0.9.25: Record what is seen and Seen now, of an item or of a stack or a clu
 disabled while their change is under way. Pressed by the keyboard, each leaves it at the
 foot of their buttons, as Save does. 0.9.27: so do Record under Record the hardware seen,
 and Make the stack under Make it a stack. Make <item> its host and Make it its host, among
-the first facts of an item, leave it on Runs on, which then names the host (P-384).
+the first facts of an item, leave it on Runs on, which then names the host (P-384). So do
+Record the master that is seen, Seen now and Clear on a stack's page (P-386). Their form
+stays while the members are read again, where it went for a moment and the keyboard with it.
 
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
 the keyboard, it leaves the keyboard in the form: on the first field or button after where

@@ -80,6 +80,7 @@ import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } fro
 import { useAction, useHeld, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
+import { keepKeyboardAt } from "../lib/keyboard";
 import {
   useChoices,
   useGroupOptions,
@@ -1694,15 +1695,19 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           </button>
         </p>
       )}
-      {mayEdit && group.type === "stack" && (current.length > 0 || group.observed_master_hid) && (
-        <ObservedMaster
-          key={`seen ${group.hid}`}
-          group={group}
-          current={current}
-          onChanged={changed}
-          onReload={onReload}
-        />
-      )}
+      {/* 0.9.27: by the group's own count, so that the form stays, with the keyboard in it,
+          while the members are read again after a change (P-386). */}
+      {mayEdit &&
+        group.type === "stack" &&
+        (group.member_count > 0 || group.observed_master_hid) && (
+          <ObservedMaster
+            key={`seen ${group.hid}`}
+            group={group}
+            current={current}
+            onChanged={changed}
+            onReload={onReload}
+          />
+        )}
       {mayEdit && adding && (
         <AddMembers
           group={group}
@@ -1751,12 +1756,15 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
   const known = ["observed_master_hid", "master_observed_at"];
   const refused = fieldErrors(action.error, known).shown;
   const picked = current.find((member) => member.item_hid === chosen);
+  const foot = useRef<HTMLParagraphElement>(null);
 
   /**
    * Send a change. Once it is taken, the member held is the one sent, which the group now
-   * has, as with what is seen (P-384).
+   * has, as with what is seen (P-384). 0.9.27: pressed by the keyboard, it stays at the foot
+   * of the buttons, which are disabled meanwhile, as with what is seen (P-386).
    */
   async function send(body: Omit<Schemas["DeviceGroupPatch"], "row_version">, done: string) {
+    keepKeyboardAt(foot.current);
     const result = await action.run(() =>
       api.request("patch", "/api/v1/device-groups/{hid}", {
         path: { hid: group.hid },
@@ -1814,7 +1822,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
             ))}
           </SelectField>
         </div>
-        <p className="actions">
+        <p className="actions" ref={foot} tabIndex={-1}>
           <button
             type="submit"
             className="primary"
