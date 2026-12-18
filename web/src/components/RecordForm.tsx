@@ -150,7 +150,9 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
   // soon as there is a newer version to save against (P-366). `given` below sees it only
   // once no save is under way, as the answer of that save says which values in the record
   // are the person's own (P-360).
-  const action = useAction(record.row_version, hid ?? undefined, props.onRemoved);
+  // 0.9.27: the version that the form's own save was answered counts as read (P-386).
+  const read = Math.max(record.row_version, base.record.row_version);
+  const action = useAction(read, hid ?? undefined, props.onRemoved);
   // 0.9.23: while a save is under way, the record as it will be: Save and Undo changes are
   // for what is typed since (P-360).
   const [saving, setSaving] = useState<R | null>(null);
@@ -234,7 +236,11 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
       wanted.current = null;
       const { body, changed } = buildPatch<B>(specs, after, sent);
       if (changed.length === 0) break;
-      const result = await action.run(() => save(body));
+      // 0.9.27: sent with the version of the save before it, which the page may not have read.
+      const result = await action.run(
+        () => save(body),
+        hid === null ? undefined : { version: body.row_version, hid },
+      );
       if (result.ok) {
         after = savedRecord(after, body, result.value);
         setBase({ record: after, taken: sent });

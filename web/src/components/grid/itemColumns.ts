@@ -27,7 +27,7 @@ import {
 } from "../../lib/health";
 import { registrationStatusText } from "../../lib/hostFollows";
 import { hostHint, hostPath, REVIEW_REASONS, reviewsText } from "../../lib/hosting";
-import { DISPOSITIONS } from "../../lib/lifecycle";
+import { DISPOSITIONS, WATCHES, watchLabel } from "../../lib/lifecycle";
 import { markOf, operatorHint, operatorPath } from "../../lib/operators";
 import {
   CATALOG_KINDS,
@@ -39,7 +39,14 @@ import type { Option } from "../../lib/patch";
 import { nameOf } from "../../lib/places";
 import { MISMATCH_NOTE } from "../../lib/purchases";
 import { memberText, stackOf } from "../../lib/stacks";
-import { REGISTRATION_STATUSES, registeredWith } from "../../lib/systems";
+import {
+  OWN_STATE,
+  OWN_STATES,
+  ownStatesText,
+  REGISTRATION_STATUSES,
+  registeredWith,
+  withOwnState,
+} from "../../lib/systems";
 import { contractLinks, oneLink, page, systemLinks } from "../../lib/valueLinks";
 import type { GridColumn } from "./columns";
 
@@ -78,6 +85,12 @@ const MAJOR_OR_MINOR: readonly Option[] = [
   { value: "true", label: "Major" },
   { value: "false", label: "Minor" },
 ];
+
+/** Which groups an item has what a cell shows through, as a hint of it: none for none. */
+function throughGroups(registrations: Item["group_registrations"]): string {
+  const names = [...new Set(registrations.map((one) => one.group.name))];
+  return names.length > 0 ? `Through ${names.join(", ")}, which it is a member of` : "";
+}
 
 /** The types of the groups an item is a current member of, each once. */
 function groupTypes(item: Item): string {
@@ -341,6 +354,17 @@ export function itemColumns(
       // In the column chooser: where each item is says more in a list of them (P-193).
       hide: true,
       width: 140,
+    },
+    {
+      // 0.9.27: how a monitor watches it while it is expected online: its own, never of the
+      // item it is in (P-389).
+      id: "watch",
+      header: "Watch",
+      kind: "choice",
+      value: (item) => watchLabel(item.watch),
+      choices: WATCHES,
+      hide: true,
+      width: 110,
     },
     {
       // Worked out by the server from the condition, what is observed and the intent.
@@ -744,7 +768,7 @@ export function itemColumns(
       links: (item) => systemLinks([...item.registrations, ...item.group_registrations]),
       hint: (item) =>
         item.group_registrations.some((one) => one.status !== "removed")
-          ? `Through ${[...new Set(item.group_registrations.map((one) => one.group.name))].join(", ")}, which it is a member of`
+          ? throughGroups(item.group_registrations)
           : "",
       hide: true,
       width: 180,
@@ -760,6 +784,19 @@ export function itemColumns(
       choices: REGISTRATION_STATUSES,
       hide: true,
       width: 240,
+    },
+    {
+      // 0.9.27: the state that people set in each of those systems, where it gives one. A
+      // filter of it and of Registered with is about one registration too (P-389).
+      id: "registration.own_admin_state",
+      header: OWN_STATE,
+      kind: "choice",
+      column: null,
+      value: (item) => ownStatesText([...item.registrations, ...item.group_registrations]),
+      hint: (item) => throughGroups(withOwnState(item.group_registrations)),
+      choices: OWN_STATES,
+      hide: true,
+      width: 220,
     },
     {
       // The line of a purchase request it arrived on, shown by the name of the line,

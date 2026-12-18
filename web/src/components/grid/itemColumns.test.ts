@@ -34,6 +34,7 @@ const supply = {
   lifecycle_state: null,
   disposition: null,
   expected_online: null,
+  watch: "full",
   owner: null,
   record_status: "active",
   condition: null,
@@ -70,6 +71,7 @@ const chassis = {
   position: null,
   parent: null,
   lifecycle_state: "Prod",
+  watch: "ping",
   condition: "suspect",
   observed_status: "unreachable",
   observed_at: "2026-11-13T14:30:00Z",
@@ -219,6 +221,63 @@ describe("the standing and the owner in the item grid", () => {
     expect(exported).toContain("expected_online");
     expect(exported).toContain("owner.label");
     expect(exported).not.toContain("effective.lifecycle_state");
+  });
+
+  // 0.9.27: an item is watched as it says itself, never as the item it is in (P-389).
+  it("shows how each item is watched, its own, and filters, sorts and exports it as `watch`", () => {
+    expect(column("watch").value(chassis)).toBe("Ping only");
+    expect(column("watch").value(supply)).toBe("Full");
+    expect(column("watch").effective).toBeUndefined();
+    expect(asked("watch")).toMatchObject({ field: "watch", sortField: "watch", kind: "choice" });
+    expect(column("watch").hide).toBe(true);
+    expect(exportColumns(COLUMNS, [{ colId: "watch" }])).toEqual(["hid", "watch"]);
+  });
+});
+
+// 0.9.27: the state that people set in the tools, its own and that of its stack (P-389).
+describe("the state in the tool in the item grid", () => {
+  const system = { hid: "sys-1", name: "Example Monitor", kind: "monitoring" };
+  const registration = { hid: "r-1", system_hid: "sys-1", system, status: "registered" };
+  const states = (own: string | null, through: string | null) =>
+    ({
+      ...chassis,
+      registrations: [{ ...registration, own_admin_state: own }],
+      group_registrations: [
+        {
+          ...registration,
+          own_admin_state: through,
+          group: { hid: "g-1", name: "site2-sw-stack1" },
+        },
+      ],
+    }) as unknown as Item;
+
+  it("names the state with its system, and says in its hint which stack it is of", () => {
+    const state = column("registration.own_admin_state");
+    expect(state.header).toBe("State in the tool");
+    expect(state.value(states("maintenance", null))).toBe("Example Monitor: Maintenance");
+    expect(cellHint(state, states("maintenance", null))).toBe("");
+    expect(state.value(states(null, "ping"))).toBe("Example Monitor: Ping");
+    expect(cellHint(state, states(null, "ping"))).toBe(
+      "Through site2-sw-stack1, which it is a member of",
+    );
+    expect(state.value(states(null, null))).toBe("");
+  });
+
+  it("is hidden until asked for, is filtered and sorted by the server, and is in no export", () => {
+    const state = column("registration.own_admin_state");
+    expect(state.hide).toBe(true);
+    expect(state.choices?.map(({ value }) => value)).toEqual([
+      "enabled",
+      "maintenance",
+      "ping",
+      "disabled",
+      "retired",
+    ]);
+    expect(asked("registration.own_admin_state")).toMatchObject({
+      field: "registration.own_admin_state",
+      sortField: "registration.own_admin_state",
+    });
+    expect(exportColumns(COLUMNS, [{ colId: "registration.own_admin_state" }])).toEqual(["hid"]);
   });
 });
 

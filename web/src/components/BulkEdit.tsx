@@ -26,6 +26,7 @@ import { toApiError } from "../lib/hooks";
 import { hostSeen } from "../lib/hosting";
 import { Keys, withKey } from "../lib/idempotency";
 import { keyboardLost } from "../lib/keyboard";
+import { WATCH_HINT, WATCHES } from "../lib/lifecycle";
 import { useOwnerOptions, useSystems, useTags } from "../lib/lists";
 import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import type { FormValue, Option } from "../lib/patch";
@@ -148,6 +149,15 @@ function bulkFields(
       kind: "tristate",
       blank: "Choose yes or no",
       clearable: true,
+    },
+    {
+      // 0.9.27: how a monitor watches each item while it is expected online (P-389).
+      name: "watch",
+      label: "Watch",
+      kind: "choice",
+      blank: "Choose how it is watched",
+      options: WATCHES,
+      hint: WATCH_HINT,
     },
     {
       name: "condition",

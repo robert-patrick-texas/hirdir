@@ -11,14 +11,19 @@
 // 0.9.27: a priority set by Enter in the box, or by Set priority pressed by the keyboard, leaves
 // the keyboard in the box (review of round 3, pages-2, P-386 (5)).
 //
+// 0.9.27: a priority set at once after another is the person's own second change: it is sent at
+// the version the first was answered with, and what is typed meanwhile stays (P-386).
+//
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
+import { ofPath } from "./tableActionSteps";
 
 const id = mark("contact-priority");
 const named = (name: string) => `${name} ${id}`;
@@ -89,9 +94,7 @@ test("a priority that is no number is said under its box, wherever a contact has
     await expect(page.locator(".alert-ok")).toContainText("is now 2.");
     await expect(box).toHaveValue("2");
     await expect(box).toBeFocused();
-    // Once the page has read the naming again, the 2 is what is stored: the next priority is
-    // then sent at the version that has it.
-    await expect(set).toBeDisabled();
+    // At once, and not only when the page has read the naming again.
     await box.fill("3");
     await box.press("Tab");
     await expect(set).toBeFocused();
@@ -124,11 +127,15 @@ interface Box {
   made: Naming;
 }
 
-/** The pages with a priority box, each with a naming of its own in it. */
-async function boxes(request: APIRequestContext, headers: Headers): Promise<Box[]> {
+/** The pages with a priority box, each with a naming of its own in it, for the scenario named. */
+async function boxes(
+  request: APIRequestContext,
+  headers: Headers,
+  scenario: string,
+): Promise<Box[]> {
   const add = async (path: string, data: Record<string, unknown>) =>
     (await make(request, headers, path, data)) as unknown as Naming;
-  const named = (name: string) => `${name} ${id} stale`;
+  const named = (name: string) => `${name} ${id} ${scenario}`;
   const region = await add("/regions", { name: named("Priority Works") });
   const site = await add("/sites", { name: named("Campus"), region_hid: region.hid });
   const room = await add("/locations", { name: named("Room"), site_hid: site.hid });
@@ -208,7 +215,7 @@ test("a priority refused over another's change offers Reload, and a priority typ
 }) => {
   test.setTimeout(180_000);
   const headers = await session(request, account);
-  const all = await boxes(request, headers);
+  const all = await boxes(request, headers, "stale");
   const { seen, settled } = await open(page, account);
   for (const box of all) {
     await page.goto(`./${box.page}`);
@@ -266,4 +273,63 @@ test("a priority refused over another's change offers Reload, and a priority typ
     await expect(page.locator(".alert-ok")).toContainText("is now 7.");
   }
   await expectClean(page, seen, Array(all.length * 2).fill("409 PATCH"));
+});
+
+test("a priority set again before the page has read the first is saved, wherever a contact has one, and what is typed while a change is out stays", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const headers = await session(request, account);
+  const all = await boxes(request, headers, "twice");
+  const { seen, settled } = await open(page, account);
+  for (const box of all) {
+    await page.goto(`./${box.page}`);
+    const field = page.getByLabel(/^Priority of /);
+    const form: Locator = page.locator("form", { has: field });
+    const set = form.getByRole("button", { name: "Set priority" });
+    await expect(field).toHaveValue("1");
+    await settled();
+    // A slow server: the naming is not read again until it is let go.
+    const reading = await hold(page, "GET", ofPath(box.reread));
+    const save = async (priority: string) => {
+      const saved = answer(page, "PATCH", box.naming);
+      await field.fill(priority);
+      await field.press("Enter");
+      expect((await saved).status()).toBe(200);
+      await expect(page.locator(".alert-ok")).toContainText(`is now ${priority}.`);
+      await expect(field).toHaveValue(priority);
+    };
+    await save("2");
+    await expect.poll(reading.asked).toBeGreaterThan(0);
+    // As the naming now is, there is nothing to set; and back to 1 is a change.
+    await expect(set).toBeDisabled();
+    await save("3");
+    await save("1");
+
+    // The 5 typed while the 4 is out stays, and nobody else has changed it.
+    const saving = await hold(page, "PATCH", ofPath(box.naming));
+    const saved = answer(page, "PATCH", box.naming);
+    await field.fill("4");
+    await field.press("Enter");
+    await expect.poll(saving.asked).toBe(1);
+    await field.fill("5");
+    saving();
+    expect((await saved).status()).toBe(200);
+    await expect(page.locator(".alert-ok")).toContainText("is now 4.");
+    await expect(field).toHaveValue("5");
+    await expect(form).not.toContainText("Changed, now");
+    // The page reads the naming: the 5 stays, still with no such words, and is saved.
+    const reread = answer(page, "GET", box.reread);
+    reading();
+    expect((await reread).status()).toBe(200);
+    await page.unrouteAll({ behavior: "wait" });
+    await expect(field).toHaveValue("5");
+    await expect(form).not.toContainText("Changed, now");
+    await set.click();
+    await expect(page.locator(".alert-ok")).toContainText("is now 5.");
+    await expect(page.locator(".alert-warn")).toHaveCount(0);
+  }
+  await expectClean(page, seen);
 });

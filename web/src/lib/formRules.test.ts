@@ -1275,6 +1275,153 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
   });
 });
 
+// 0.9.27: a change taken gives the version of the record it answers. A second change made before
+// the page has read that version was refused by the server as someone else's, which it is not:
+// it is not sent at the version before (P-386).
+describe("a second change of a record before the page has read the first", () => {
+  it("is not sent at the version the page holds, and says so, until the page reads the version answered", async () => {
+    const part = await action(3, "ITM-000111");
+    const saved = { hid: "ITM-000111", row_version: 4 };
+    expect(await part.run(() => Promise.resolve(saved))).toMatchObject({ ok: true });
+    const send = vi.fn(() => Promise.resolve({ hid: "ITM-000111", row_version: 5 }));
+    expect(await part.run(send)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    expect([part.now.error?.title, part.now.error?.message, part.now.error?.stale]).toEqual([
+      "Not sent: record still loading",
+      "Check it, then try again.",
+      false,
+    ]);
+    expect(part.now.error && offersReload(part.now.error)).toBe(true);
+    // The page reads the record as the change left it: the next is sent.
+    await part.version(4);
+    expect(await part.run(send)).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+
+  it("is not sent by another form of the same record either, and is by a form of another record", async () => {
+    const one = await action(3, "ITM-000112");
+    await one.run(() => Promise.resolve({ hid: "ITM-000112", row_version: 4 }));
+    await one.leave();
+    const send = vi.fn(() => Promise.resolve({}));
+    const same = await action(3, "ITM-000112");
+    expect(await same.run(send)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    await same.leave();
+    const other = await action(3, "ITM-000113");
+    expect(await other.run(send)).toMatchObject({ ok: true });
+    await other.leave();
+  });
+
+  it("is sent by a form that holds the version answered", async () => {
+    const part = await action(3, "ITM-000114");
+    const at = (version: number) => ({ hid: "ITM-000114", row_version: version });
+    await part.run(() => Promise.resolve(at(4)));
+    const send = vi.fn(() => Promise.resolve(at(5)));
+    let answer: { ok: boolean } | undefined;
+    await act(async () => {
+      answer = await part.now.run(send, { version: 4, hid: "ITM-000114" });
+    });
+    expect(answer?.ok).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    await part.leave();
+  });
+
+  it("takes an answer that names no record, as a setting's, for the record the change was sent for", async () => {
+    const part = await action(3, "time_zone");
+    await part.run(() => Promise.resolve({ key: "time_zone", row_version: 4 }));
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    await part.leave();
+  });
+
+  it("is sent where the answer gives no version, or the change before was refused", async () => {
+    const part = await action(3, "ITM-000115");
+    await part.run(() => Promise.resolve(null));
+    await part.run(() => Promise.reject(refused(422, "Not valid", "name")));
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send)).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    await part.leave();
+  });
+
+  // Replace answers the item that left and the one that came, and Bring back the account.
+  it("is not sent where the change before answered the record as a part of what it made", async () => {
+    const part = await action(3, "ITM-000116");
+    const made = {
+      hid: "RPL-000001",
+      row_version: 1,
+      old_item: { hid: "ITM-000116", row_version: 4 },
+    };
+    expect(await part.run(() => Promise.resolve(made))).toMatchObject({ ok: true });
+    const send = vi.fn(() => Promise.resolve({}));
+    expect(await part.run(send)).toMatchObject({ ok: false });
+    expect(send).not.toHaveBeenCalled();
+    expect(part.now.error?.title).toBe("Not sent: record still loading");
+    await part.leave();
+  });
+
+  // Two forms of one record: the server takes the first, and would refuse the second as stale.
+  it("is not sent while another form's change of the record is under way, and says so", async () => {
+    const [one, other] = [{}, {}] as [{ now: Action }, { now: Action }];
+    const root = createRoot(stage.container as unknown as Element);
+    const page = (at: number) =>
+      act(async () =>
+        root.render(
+          [one, other].map((seen, key) =>
+            createElement(Part, { key, at, hid: "ITM-000117", seen }),
+          ),
+        ),
+      );
+    await page(3);
+    let end: (taken: unknown) => void = () => {};
+    let first: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = one.now.run(() => new Promise<unknown>((done) => (end = done)));
+    });
+    const send = vi.fn(() => Promise.resolve({ hid: "ITM-000117", row_version: 5 }));
+    await act(async () => {
+      await other.now.run(send);
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(one.now.error).toBeNull();
+    expect(other.now.error?.title).toBe("Not sent: another change is under way");
+    await act(async () => {
+      end({ hid: "ITM-000117", row_version: 4 });
+      await first;
+    });
+    // The page reads the record as the first left it: the words stay until the next press.
+    await page(4);
+    expect(other.now.error?.title).toBe("Not sent: another change is under way");
+    await act(async () => {
+      await other.now.run(send);
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(other.now.error).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  // Up and Down send each value whose place number changes, and not always the one pressed.
+  it("is not sent where any record it sends is one that the change before made newer", async () => {
+    const pressed = { version: 1, hid: "ROW-000071" };
+    const moved = { version: 1, hid: "ROW-000072" };
+    const part = await rowAction({ "ROW-000071": 1, "ROW-000072": 1 });
+    const send = vi.fn(() => Promise.resolve({ hid: "ROW-000072", row_version: 2 }));
+    const press = () =>
+      act(async () => {
+        await part.now.run(() => sendFor(moved, send), pressed, [moved]);
+      });
+    await press();
+    expect(send).toHaveBeenCalledTimes(1);
+    await press();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.refusal("ROW-000071")?.title).toBe("Not sent: record still loading");
+    await part.leave();
+  });
+});
+
 /** A part that draws nothing and holds one useAction for the rows of a table. */
 function Rows({
   versions,
@@ -1652,6 +1799,30 @@ describe("a value a form written by hand holds of its record (useHeld)", () => {
     expect(seen.now[0]).toBe("LOC-000009");
     await act(async () => seen.now[2]());
     expect(seen.now[0]).toBe("LOC-000003");
+    await act(async () => root.unmount());
+  });
+
+  // 0.9.27: the form gives the record as its own change was answered, before it is read (P-386).
+  it("holds what its own change was answered, and keeps what was typed since it was sent", async () => {
+    const seen = { now: undefined as unknown as ReturnType<typeof useHeld<string>> };
+    const root = createRoot(stage.container as unknown as Element);
+    const record = (stored: string) =>
+      root.render(createElement(Held, { stored, shown: stored, seen }));
+    await act(async () => record("1"));
+    await act(async () => seen.now[1]("02"));
+    await act(async () => {
+      seen.now[4]("02", "2");
+      record("2");
+    });
+    expect([seen.now[0], seen.now[3]]).toEqual(["2", ""]);
+    // The 3 is sent, and the 4 typed before its answer: the 4 stays, and nobody else changed it.
+    await act(async () => seen.now[1]("3"));
+    await act(async () => seen.now[1]("4"));
+    await act(async () => {
+      seen.now[4]("3", "3");
+      record("3");
+    });
+    expect([seen.now[0], seen.now[3]]).toEqual(["4", ""]);
     await act(async () => root.unmount());
   });
 

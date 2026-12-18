@@ -441,10 +441,10 @@ function OwnNamings(props: CircuitContactsProps) {
                       <PriorityForm
                         what={`${naming.contact.name} as ${namingRole(naming, choices).toLowerCase()}`}
                         naming={naming}
-                        save={(priority) =>
+                        save={(priority, version) =>
                           api.request("patch", "/api/v1/circuits/{hid}/contacts/{link_hid}", {
                             path: { hid: circuit.hid, link_hid: naming.hid },
-                            body: { row_version: naming.row_version, priority },
+                            body: { row_version: version, priority },
                           })
                         }
                         onChanged={onChanged}
@@ -689,10 +689,10 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
                       <PriorityForm
                         what={`${naming.contact.name} as ${carrierRoleOne(naming.role)}`}
                         naming={naming}
-                        save={(priority) =>
+                        save={(priority, version) =>
                           api.request("patch", "/api/v1/vendors/{hid}/contacts/{link_hid}", {
                             path: { hid: vendor.hid, link_hid: naming.hid },
-                            body: { row_version: naming.row_version, priority },
+                            body: { row_version: version, priority },
                           })
                         }
                         onChanged={onChanged}

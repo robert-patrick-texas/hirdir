@@ -100,9 +100,9 @@ export function ContractContacts(props: ContractContactsProps) {
     if (result.ok) onChanged(`${who} is no longer named as ${roleOne(naming.role)} of ${name}.`);
   }
 
-  function setPriority(naming: Naming, priority: number): Promise<unknown> {
-    const body = { row_version: naming.row_version, priority };
-    const path = { hid: record.hid, link_hid: naming.hid };
+  function setPriority(link: string, version: number, priority: number) {
+    const body = { row_version: version, priority };
+    const path = { hid: record.hid, link_hid: link };
     return of === "agreement"
       ? api.request("patch", "/api/v1/agreements/{hid}/contacts/{link_hid}", { path, body })
       : api.request("patch", "/api/v1/contracts/{hid}/contacts/{link_hid}", { path, body });
@@ -223,7 +223,9 @@ export function ContractContacts(props: ContractContactsProps) {
                             <PriorityForm
                               what={`${contact.name} as ${roleOne(role)}`}
                               naming={naming}
-                              save={(priority) => setPriority(naming, priority)}
+                              save={(priority, version) =>
+                                setPriority(naming.hid, version, priority)
+                              }
                               onChanged={onChanged}
                               onReload={onReload}
                               onRemoved={removed.heard}

@@ -23,7 +23,7 @@ import { Notice, Problem } from "../components/Problem";
 import { ItemPurchaseLine } from "../components/PurchaseLine";
 import { EditForm } from "../components/RecordForm";
 import { References } from "../components/References";
-import { Registrations } from "../components/Registrations";
+import { Registrations, StatesInTools } from "../components/Registrations";
 import { DeleteRecord, retireItem, useHostedQuestion } from "../components/Removal";
 import { SortTh } from "../components/SortTh";
 import { StackFacts } from "../components/StackMember";
@@ -66,6 +66,9 @@ import {
   standingChoices,
   standingOf,
   stateNames,
+  WATCH_HINT,
+  WATCHES,
+  watchLabel,
 } from "../lib/lifecycle";
 import { useChoices, useOwnerOptions, useRules, useTags, withCurrent } from "../lib/lists";
 import { operatorOptionLabel } from "../lib/operators";
@@ -712,6 +715,14 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             </span>
           )}
         </Fact>
+        {/* 0.9.27: how a monitor watches it, changed where its intent is (P-389). */}
+        <Fact
+          label="Watch"
+          change={mayChange && item.lifecycle_state !== null && "watch"}
+          within='section[aria-labelledby="standing-form"]'
+        >
+          <span data-testid="watch-fact">{watchLabel(item.watch)}</span>
+        </Fact>
         <Fact label="Management address">
           <ManagementAddresses addresses={item.addresses} />
         </Fact>
@@ -788,6 +799,10 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
         <dd data-testid="observed" data-observed={item.observed_status ?? ""}>
           <ObservedText status={item.observed_status} at={item.observed_at} />
         </dd>
+        <StatesInTools
+          registrations={item.registrations}
+          throughGroups={item.group_registrations}
+        />
         <dt>Expected online</dt>
         <dd>{typeof intent === "boolean" ? intent ? "Yes" : "No" : <Dash />}</dd>
       </dl>
@@ -970,6 +985,8 @@ function Lifecycle(props: LifecycleProps) {
         <dd data-testid="intent" className={lighter}>
           {onlineText(standing.online) || <Dash />}
         </dd>
+        <dt>Watch</dt>
+        <dd data-testid="watch">{watchLabel(item.watch)}</dd>
         <dt>Reason</dt>
         <dd>{choiceLabel(choices, "state_reason", item.state_reason) || <Dash />}</dd>
         <dt>Since</dt>
@@ -1001,7 +1018,7 @@ function Lifecycle(props: LifecycleProps) {
       {mayEdit && <Transition {...props} />}
       {mayEdit && item.lifecycle_state && (
         <section aria-labelledby="standing-form" className="panel">
-          <h3 id="standing-form">Change the disposition or the intent</h3>
+          <h3 id="standing-form">Change the disposition, the intent or the watch</h3>
           <p className="hint">
             Within a state this is an ordinary change. {hint} The state itself is changed by a move.
           </p>
@@ -1029,7 +1046,7 @@ function intentValue(online: boolean | null | undefined): string {
  * chosen must be online and only No where it may not be. What the item has now is offered
  * all the same, allowed or not, and a disposition that allows one intent alone sets it. The
  * server judges the change; only what differs is sent. 0.9.27: a form of details, as every
- * record's (P-384).
+ * record's (P-384), and how a monitor watches the item while it is expected online (P-389).
  */
 function WithinState({
   item,
@@ -1070,6 +1087,7 @@ function WithinState({
       ...(item.expected_online == null ? { blank: "—" } : {}),
       optionsFrom: intents,
     },
+    { name: "watch", label: "Watch", kind: "choice", options: WATCHES, hint: WATCH_HINT },
   ];
 
   return (

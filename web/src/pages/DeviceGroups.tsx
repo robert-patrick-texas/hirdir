@@ -35,7 +35,7 @@ import { Pager } from "../components/Pager";
 import { Notice, Problem } from "../components/Problem";
 import { ChangedMeanwhile, EditForm, useOpenedIntoView } from "../components/RecordForm";
 import { RegisterGroups, tooManyGroups } from "../components/RegisterGroups";
-import { Registrations } from "../components/Registrations";
+import { Registrations, StatesInTools } from "../components/Registrations";
 import {
   DeleteRecord,
   useDeletedNote,
@@ -130,7 +130,13 @@ import {
   type SaidPart,
   saidWords,
 } from "../lib/stacks";
-import { REGISTRATION_STATUSES, registeredWith } from "../lib/systems";
+import {
+  OWN_STATE,
+  OWN_STATES,
+  ownStatesText,
+  REGISTRATION_STATUSES,
+  registeredWith,
+} from "../lib/systems";
 import { MEMBERS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
 import { oneLink, page, systemLinks } from "../lib/valueLinks";
@@ -510,6 +516,17 @@ const COLUMNS: GridColumn<DeviceGroup>[] = [
     choices: REGISTRATION_STATUSES,
     hide: true,
     width: 240,
+  },
+  {
+    // 0.9.27: the state that people set in each of those systems, where it gives one (P-389).
+    id: "registration.own_admin_state",
+    header: OWN_STATE,
+    kind: "choice",
+    column: null,
+    value: (group) => ownStatesText(group.registrations),
+    choices: OWN_STATES,
+    hide: true,
+    width: 220,
   },
   {
     id: "record_status",
@@ -1167,6 +1184,7 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
             </dd>
           </>
         )}
+        {!group.health && <StatesInTools registrations={group.registrations} />}
         <dt>Owner</dt>
         <dd
           data-testid="group-owner"
@@ -1336,6 +1354,7 @@ function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealt
         <dd data-testid="observed" data-observed={group.observed_status ?? ""}>
           <ObservedText status={group.observed_status} at={group.observed_at} />
         </dd>
+        <StatesInTools registrations={group.registrations} />
         <dt>Expected members</dt>
         <dd>
           {group.expected_members === null ? (

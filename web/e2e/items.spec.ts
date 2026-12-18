@@ -256,7 +256,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   await expect(page.getByTestId("intent")).toHaveText("Expected online");
 
   // Within Prod: a spare, offline. That is an ordinary change, and the rules allow it.
-  const standing = region(page, "Change the disposition or the intent");
+  const standing = region(page, "Change the disposition, the intent or the watch");
   await standing.getByLabel("Disposition").selectOption("Spare");
   await standing.getByLabel("Expected online").selectOption({ label: "No" });
   await standing.getByRole("button", { name: "Save standing" }).click();
