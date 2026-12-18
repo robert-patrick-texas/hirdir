@@ -316,6 +316,27 @@ function unanswered(error: ApiError): boolean {
   return error.status === 0 && !error.aborted;
 }
 
+// 0.9.27: the stale refusals that Reload was pressed under (P-384).
+const reloads = new WeakSet<ApiError>();
+
+/** Note that Reload was pressed under a stale refusal: the page reads the record again. */
+export function noteReload(error: ApiError): void {
+  reloads.add(error);
+}
+
+/**
+ * What a press made after Reload, before the newer record has come, is answered: the version
+ * the page holds was refused as stale already, so nothing is sent. The words stay once the
+ * newer record has come, as the change was not made.
+ */
+function notSent(): ApiError {
+  return new ApiError({
+    status: 409,
+    title: "The record was being read again",
+    detail: "Your change was not sent. Look at the record, then make your change again.",
+  });
+}
+
 /**
  * Track one change being sent to the server: whether it is under way, and how it failed.
  *
@@ -325,6 +346,9 @@ function unanswered(error: ApiError): boolean {
  * which may still be stale. 0.9.25: it takes away "could not be reached" too, and `hid`
  * names the record, so that a stale refusal after a save of it whose answer was lost says
  * so in every form of it (P-374 (1), P-377 (5)).
+ *
+ * 0.9.27: once Reload is pressed under a stale refusal, a change is not sent at the version
+ * that was refused until a newer one comes: the page says so instead (P-384).
  */
 export function useAction(version?: number, hid?: string): Action {
   const [busy, setBusy] = useState(false);
@@ -339,8 +363,19 @@ export function useAction(version?: number, hid?: string): Action {
   useEffect(() => {
     record.current = { version, hid };
   }, [version, hid]);
+  // The last stale refusal, and the version it refused.
+  const refused = useRef<{ error: ApiError; at: number } | null>(null);
   const run = useCallback<Action["run"]>(async (change) => {
     const { version: at, hid: whose } = record.current;
+    const was = refused.current;
+    if (was && was.at === at && reloads.has(was.error)) {
+      const failure = notSent();
+      setError(failure);
+      // As for a change refused: the page does not say done and refused at once (P-182).
+      tell("sent");
+      tell("refused");
+      return { ok: false, error: failure };
+    }
     setBusy(true);
     setError(null);
     tell("sent");
@@ -351,6 +386,7 @@ export function useAction(version?: number, hid?: string): Action {
       return { ok: true, value };
     } catch (thrown) {
       const failure = toApiError(thrown);
+      if (failure.stale && at !== undefined) refused.current = { error: failure, at };
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
         if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));

@@ -5485,6 +5485,17 @@ was. 0.9.25: Record what is seen and Seen now, of an item or of a stack or a clu
 disabled while their change is under way. Pressed by the keyboard, each leaves it at the
 foot of their buttons, as Save does.
 
+0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
+the keyboard, it leaves the keyboard in the form: on the first field or button after where
+the refusal stood, or else on the first of the form, where the next key makes the change
+again. A button that sorts a table is passed over. A form beneath a row that the page makes
+anew for the record read again takes the keyboard in its first field, as a form opened by a
+press does, and a dialog keeps it. A pointer gets no ring. While the page reads the record
+again, a press of the form sends nothing, as the version it holds was refused already. The
+form says so instead: "The record was being read again. Your change was not sent. Look at
+the record, then make your change again." The words stay once the record has come, until
+the next press.
+
 0.9.23: the form of a record's details stays on the page through a save, and its fields
 stay open while one is under way (P-360). What is typed then is kept, is not saved yet,
 and goes with the next save, also where the save is refused. Save, or Enter, pressed
@@ -5556,7 +5567,9 @@ label. They go once the field holds what the record has. This holds for an item'
 in the item it is in, its purchase line and the status of what is seen of it; a place's
 move; and the master that is seen of a stack and what is seen of a stack or a cluster.
 What is seen and the master that is seen begin again after each change of their own, Seen
-now and Clear too: the value chosen then follows the record.
+now and Clear too: the value chosen then follows the record. Clear the members seen, on a
+stack's page, is sent with the stack's version, as every form of a record's page is: its
+stale refusal goes once the page reads a newer stack, also by the Reload of another form.
 
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a

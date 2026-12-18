@@ -28,6 +28,34 @@ export function takeKeyboard(button: HTMLElement | null): void {
   if (button && keyboardLost()) button.focus({ preventScroll: true });
 }
 
+/** The fields and buttons of a part that the keyboard goes to: on show, enabled, and no sort. */
+function controls(within: Element): HTMLElement[] {
+  const found = within.querySelectorAll<HTMLElement>(
+    "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)",
+  );
+  return [...found].filter((one) => !one.closest("thead") && one.getClientRects().length > 0);
+}
+
+/**
+ * 0.9.27: Reload pressed by the keyboard goes with the refusal it stood in, and the keyboard
+ * would be lost to the page (P-384). It goes to the first field or button that comes after
+ * the refusal in the part it stands in, or else to the first of that part: the next key there
+ * makes the change again. Whoever has put the keyboard elsewhere keeps it. A form beneath a
+ * row that the page makes anew for the record read again takes it in its first field, as a
+ * form opened by a press does (P-190).
+ */
+export function keyboardAfterReload(refusal: HTMLElement | null): void {
+  const part = refusal?.parentElement;
+  if (!refusal || !part || !keyboardLost()) return;
+  const all = controls(part);
+  const next =
+    all.find((one) => refusal.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) ??
+    all[0];
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: "nearest" });
+}
+
 /** Whether the middle of an element is in the window, with nothing over it. */
 function onShow(node: Element): boolean {
   const { left, top, width, height } = node.getBoundingClientRect();

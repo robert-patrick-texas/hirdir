@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useEffectEvent, useState } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ApiError, ExistingRecord } from "../api/client";
-import { askAgain, canAskAgain, hearChanges, staleAfterLost } from "../lib/hooks";
+import { askAgain, canAskAgain, hearChanges, noteReload, staleAfterLost } from "../lib/hooks";
+import { keyboardAfterReload } from "../lib/keyboard";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
 
@@ -56,6 +57,13 @@ export function Problem(props: ProblemProps) {
   // comes to take it away (P-374 (1)). The next refusal is another, and shows.
   const [reloaded, setReloaded] = useState<ApiError | null>(null);
   const visible = error && !error.aborted && error !== reloaded ? error : null;
+  // 0.9.27: Reload goes as it is pressed. Pressed by the keyboard, the keyboard stays in the
+  // form, at the next field or button after the refusal, once the refusal has gone (P-384).
+  const region = useRef<HTMLDivElement>(null);
+  const [byKeyboard, setByKeyboard] = useState<ApiError | null>(null);
+  useEffect(() => {
+    if (byKeyboard) keyboardAfterReload(region.current);
+  }, [byKeyboard]);
   const cause = useContext(StaleCause);
   // A message about a field the form shows is shown beside its input, not here. 0.9.26: nor
   // is one in the very words of the refusal, said above already (P-380).
@@ -81,7 +89,7 @@ export function Problem(props: ProblemProps) {
   const existing =
     named && (existingTo !== null || !visible?.message.includes(named.label)) ? named : null;
   return (
-    <div className="live" aria-live="assertive" aria-atomic="true">
+    <div className="live" aria-live="assertive" aria-atomic="true" ref={region}>
       {visible && (
         <div
           className="alert alert-error"
@@ -136,8 +144,11 @@ export function Problem(props: ProblemProps) {
             <p>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(event) => {
+                  if (event.currentTarget.matches(":focus-visible")) setByKeyboard(visible);
                   setReloaded(visible);
+                  // A press made before the newer record has come is not sent (P-384).
+                  noteReload(visible);
                   onReload();
                 }}
               >

@@ -404,7 +404,8 @@ interface MembersSeenProps {
  * members are put right on their own rows; what was seen is cleared here.
  */
 export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: MembersSeenProps) {
-  const action = useAction();
+  // 0.9.27: with the stack's version and HID, as every form of a record's page (P-384).
+  const action = useAction(group.row_version, group.hid);
   const rows = memberRows(group);
   const sorting = useSorting(rows, {
     position: (row) => row.position,

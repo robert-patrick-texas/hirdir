@@ -11,7 +11,15 @@ import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
-import { type Action, type Heard, hearChanges, staleAfterLost, useAction, useHeld } from "./hooks";
+import {
+  type Action,
+  type Heard,
+  hearChanges,
+  noteReload,
+  staleAfterLost,
+  useAction,
+  useHeld,
+} from "./hooks";
 import {
   buildCreate,
   buildPatch,
@@ -1214,6 +1222,41 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
     await elsewhere.run(() => Promise.reject(stale()));
     expect(staleAfterLost(elsewhere.now.error)).toBe(false);
     await elsewhere.leave();
+  });
+
+  // 0.9.27: a press made after Reload, before the newer record has come, would send the
+  // version the server refused already (P-384).
+  it("sends nothing after Reload under a stale refusal until a newer version comes, and says so until the next press", async () => {
+    const part = await action(3, "ITM-000103");
+    const first = stale();
+    await part.run(() => Promise.reject(first));
+    noteReload(first);
+    const send = vi.fn(() => Promise.resolve({ row_version: 4 }));
+    const answer = await part.run(send);
+    expect(send).not.toHaveBeenCalled();
+    expect(answer?.ok).toBe(false);
+    expect([part.now.error?.title, part.now.error?.message, part.now.error?.stale]).toEqual([
+      "The record was being read again",
+      "Your change was not sent. Look at the record, then make your change again.",
+      false,
+    ]);
+    // The newer record does not take the words away: the change was not sent.
+    await part.version(4);
+    expect(part.now.error?.title).toBe("The record was being read again");
+    expect(await part.run(send)).toMatchObject({ ok: true });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.error).toBeNull();
+    await part.leave();
+  });
+
+  it("sends again after a stale refusal that Reload was not pressed under", async () => {
+    const part = await action(3, "ITM-000104");
+    await part.run(() => Promise.reject(stale()));
+    const send = vi.fn(() => Promise.reject(stale()));
+    await part.run(send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(part.now.error?.stale).toBe(true);
+    await part.leave();
   });
 });
 
