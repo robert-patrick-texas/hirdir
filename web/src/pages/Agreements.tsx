@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, type Schemas } from "../api";
+import { type ApiError, api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { ContractContacts } from "../components/ContractContacts";
@@ -43,7 +43,7 @@ import {
 } from "../lib/contracts";
 import { formatTime, plural, today } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { type Loaded, toApiError, useAction, useLoad, useTitle } from "../lib/hooks";
+import { type Loaded, toApiError, useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { EVERY, useMoney, useTags, useVendorOptions } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import {
@@ -1214,6 +1214,9 @@ function MembersToReview(props: MembersToReviewProps) {
     number: (member) => member.number,
     status: (member) => optionLabel(CONTRACT_STATUSES, member.status),
   });
+  // 0.9.27: a member that someone else removed meanwhile is said above the table, and the
+  // agreement is read again, so that its row goes (P-386).
+  const removed = useRemoved(onReload);
   if (members.length === 0) return null;
 
   return (
@@ -1222,6 +1225,7 @@ function MembersToReview(props: MembersToReviewProps) {
       <p className="warning" data-count={members.length}>
         {membersToReviewText(members.length)}
       </p>
+      <Problem error={removed.error} />
       <div className="scroll">
         <table className="narrow">
           <caption className="visually-hidden">
@@ -1267,6 +1271,7 @@ function MembersToReview(props: MembersToReviewProps) {
                       contract={contracts?.find((contract) => contract.hid === member.hid)}
                       onChanged={onChanged}
                       onReload={onReload}
+                      onRemoved={removed.heard}
                     />
                   </td>
                 )}
@@ -1300,9 +1305,11 @@ function ReviewMember(props: {
   contract: Contract | undefined;
   onChanged: (text: string) => void;
   onReload: () => void;
+  /** The member was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
 }) {
   const { agreement, member, contract, onChanged, onReload } = props;
-  const action = useAction(contract?.row_version, member.hid);
+  const action = useAction(contract?.row_version, member.hid, props.onRemoved);
 
   /** The member's version: read now where the contracts read did not hold it. */
   async function version(): Promise<number> {

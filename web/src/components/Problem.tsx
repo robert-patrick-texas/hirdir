@@ -8,6 +8,7 @@ import {
   noteReload,
   noticeClass,
   offersReload,
+  removedMeanwhile,
   staleAfterLost,
 } from "../lib/hooks";
 import { keyboardAfterReload } from "../lib/keyboard";
@@ -35,6 +36,9 @@ const UNANSWERED = "Not saved: your last save got no answer but may be stored.";
 
 /** Why a save is refused as stale, where the page names no other cause (P-387 (1)). */
 const STALE = "Not saved: someone else changed it first.";
+
+/** 0.9.27: a row's change, where someone else removed its record meanwhile (P-386). */
+const REMOVED = "Not saved: someone else removed it.";
 
 interface ProblemProps {
   error: ApiError | null;
@@ -117,6 +121,8 @@ export function Problem(props: ProblemProps) {
               <strong>Record changed.</strong>{" "}
               {staleAfterLost(visible) ? UNANSWERED : cause || STALE} Reload, then try again.
             </p>
+          ) : removedMeanwhile(visible) ? (
+            <p>{REMOVED}</p>
           ) : (
             <p>
               {heading && <strong>{sentence(heading)} </strong>}

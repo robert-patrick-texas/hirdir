@@ -10,7 +10,7 @@
 import { type FormEvent, Fragment, type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, api, type Schemas } from "../api";
-import { useAction, useHeld, useLoad } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useRemoved } from "../lib/hooks";
 import { EVERY, systemsOf, useChoices, useRefreshAfterChanges } from "../lib/lists";
 import { choiceLabel, optionLabel } from "../lib/options";
 import { withNote } from "../lib/patch";
@@ -106,6 +106,9 @@ export function Registrations(props: RegistrationsProps) {
     return { systems, registrations: registrations.items };
   });
   useRefreshAfterChanges(found.refresh);
+  // 0.9.27: a registration that someone else removed meanwhile is said above the boxes and the
+  // table, and they are read again, so that its row goes (P-386).
+  const gone = useRemoved(found.reload);
   const systems = found.data?.systems ?? [];
   const rows = found.data?.registrations ?? [];
   const sorting = useSorting(rows, {
@@ -145,6 +148,7 @@ export function Registrations(props: RegistrationsProps) {
       </h2>
       {note && (registers || throughGroups.length > 0) && <p className="hint">{note}</p>}
       <Problem error={found.error} />
+      <Problem error={gone.error} />
       {boxes && (
         <Boxes
           holder={holder}
@@ -154,6 +158,7 @@ export function Registrations(props: RegistrationsProps) {
           onChanged={changed}
           onGone={toHeading}
           onReload={found.reload}
+          onRemoved={gone.heard}
         />
       )}
       {notTaken(systems).map(({ lead, group, after }) => (
@@ -261,6 +266,7 @@ export function Registrations(props: RegistrationsProps) {
                             })}
                             onDone={() => changed(`${row.system.name} confirmed ${whose}, now.`)}
                             onReload={found.reload}
+                            onRemoved={gone.heard}
                           >
                             <button
                               type="button"
@@ -329,6 +335,7 @@ export function Registrations(props: RegistrationsProps) {
                                   changed(`${whose} is registered with ${row.system.name} again.`);
                                 }}
                                 onReload={found.reload}
+                                onRemoved={gone.heard}
                               />
                             </>
                           ) : (
@@ -378,10 +385,12 @@ function ChangeAtOnce(props: {
   change: () => Omit<Schemas["RegistrationPatch"], "row_version">;
   onDone: () => void;
   onReload: () => void;
+  /** The registration was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
   children?: ReactNode;
 }) {
   const { registration, label, hiddenLabel, offered = true, change, onDone, onReload } = props;
-  const action = useAction(registration.row_version, registration.hid);
+  const action = useAction(registration.row_version, registration.hid, props.onRemoved);
 
   async function press() {
     if (action.busy) return;
@@ -418,6 +427,8 @@ interface BoxesProps {
   /** A box that could only be cleared was, and goes: the keyboard is to go elsewhere. */
   onGone: () => void;
   onReload: () => void;
+  /** The registration of a box was removed meanwhile: the section says so. */
+  onRemoved: (error: ApiError) => void;
 }
 
 // What a refusal of a box names, which is said beneath the boxes.
@@ -433,7 +444,11 @@ function Boxes(props: BoxesProps) {
   const rows = boxed(systems);
   // 0.9.27: one action for the boxes, which takes the version of the registration of the
   // box pressed (P-386 (2)).
-  const action = useAction((hid) => registrations.find((one) => one.hid === hid)?.row_version);
+  const action = useAction(
+    (hid) => registrations.find((one) => one.hid === hid)?.row_version,
+    undefined,
+    props.onRemoved,
+  );
   const [pressed, setPressed] = useState<Readonly<Record<string, { on: boolean; done: boolean }>>>(
     {},
   );

@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, type Schemas } from "../api";
+import { type ApiError, api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { SelectField } from "../components/Field";
@@ -14,7 +14,7 @@ import { UnderWay } from "../components/UnderWay";
 import { itemsPath } from "../lib/filter";
 import { formatTime } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { useContactOptions, useTags } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
 import { mayRemove, memberRoleLabel, membersInOrder, type OwnerMember } from "../lib/owners";
@@ -377,6 +377,9 @@ interface PeopleProps {
  */
 function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
   const action = useAction();
+  // 0.9.27: a person that someone else removed meanwhile is said above the table, and the
+  // owner is read again, so that the row goes (P-386).
+  const removed = useRemoved(onReload);
   const members = membersInOrder(owner.members);
   // The people come whole with the owner. At first they are in that order, the primary first.
   const sorting = useSorting(members, {
@@ -400,6 +403,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
     <section aria-labelledby="people">
       <h2 id="people">People</h2>
       <Problem error={action.error} />
+      <Problem error={removed.error} />
       {members.length === 0 ? (
         <p className="muted">This owner has no people yet. The first one added is its primary.</p>
       ) : (
@@ -448,6 +452,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
                         member={member}
                         onChanged={onChanged}
                         onReload={onReload}
+                        onRemoved={removed.heard}
                       >
                         {mayRemove(member, members) ? (
                           <ConfirmButton
@@ -490,10 +495,12 @@ function MakePrimary(props: {
   member: OwnerMember;
   onChanged: (text: string) => void;
   onReload: () => void;
+  /** The person was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
   children: ReactNode;
 }) {
   const { owner, member, onChanged, onReload, children } = props;
-  const action = useAction(member.row_version, member.hid);
+  const action = useAction(member.row_version, member.hid, props.onRemoved);
 
   async function make() {
     if (action.busy) return;

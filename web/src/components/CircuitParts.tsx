@@ -7,6 +7,7 @@
 import { type FormEvent, Fragment, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
+import type { ApiError } from "../api/client";
 import {
   CARRIER_ROLE_LIST,
   CIRCUIT_TYPE_LIST,
@@ -43,7 +44,7 @@ import {
 } from "../lib/circuits";
 import { effectiveText } from "../lib/effective";
 import { itemName, today } from "../lib/format";
-import { type Loaded, useAction, useHeld } from "../lib/hooks";
+import { type Loaded, useAction, useHeld, useRemoved } from "../lib/hooks";
 import { keepKeyboardAt } from "../lib/keyboard";
 import { useVendorOptions, withCurrent } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
@@ -1160,6 +1161,9 @@ function EndLine(props: {
 export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
   const { circuit, mayEdit, onChanged, read } = props;
   const removing = useAction();
+  // 0.9.27: a connection that someone else removed meanwhile is said above the table, and the
+  // circuit is read again, so that its row goes (P-386).
+  const removed = useRemoved(read.reload);
   const [open, setOpen] = useState<string | null>(null);
   const busy = removing.busy;
   const openers = useOpeners(read, busy);
@@ -1195,6 +1199,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
         Devices
       </h2>
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {devices.length === 0 ? (
         <p className="muted">No device is connected.</p>
       ) : (
@@ -1273,6 +1278,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                           onMoved={(ok) => openers.closed(moverOf(device), ok)}
                           onChanged={onChanged}
                           onReload={read.reload}
+                          onRemoved={removed.heard}
                         >
                           <ConfirmButton
                             label="Disconnect"
@@ -1343,10 +1349,12 @@ function MoveDevice(props: {
   onMoved: (ok: boolean) => void;
   onChanged: (text: string) => void;
   onReload: () => void;
+  /** The connection was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
   children: ReactNode;
 }) {
   const { circuit, device, disabled, opener, onMoved, onChanged, onReload, children } = props;
-  const action = useAction(device.row_version, device.hid);
+  const action = useAction(device.row_version, device.hid, props.onRemoved);
   const side = otherSide(device.side);
 
   async function move() {

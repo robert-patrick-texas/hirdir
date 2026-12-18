@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
-import { api, type Schemas } from "../api";
+import { type ApiError, api, type Schemas } from "../api";
 import { useAuth } from "../auth";
 import { Addresses, ManagementAddresses } from "../components/Addresses";
 import { BringBackElsewhere, refusedForItsPlace } from "../components/BringBack";
@@ -85,7 +85,7 @@ import {
   takesTheMark,
 } from "../lib/groups";
 import { CONDITION_LIST, healthLabel, OBSERVED, observedLabel, reasonsText } from "../lib/health";
-import { useAction, useHeld, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useHeld, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import { registrationStatusText } from "../lib/hostFollows";
 import { GROUP_REVIEW_REASONS, reviewsText } from "../lib/hosting";
 import { keepKeyboardAt } from "../lib/keyboard";
@@ -1418,6 +1418,9 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       }),
     ),
   );
+  // 0.9.27: a member that someone else removed meanwhile is said above the table, and the
+  // members are read again, so that its row goes (P-386).
+  const removed = useRemoved(members.reload);
   const read = members.data?.items ?? [];
   const current = read.filter((member) => member.left_on === null);
   const rows = [
@@ -1518,6 +1521,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
         />
       </div>
       <Problem error={members.error} />
+      <Problem error={removed.error} />
       {members.loading && !members.data && <UnderWay words="Loading…" />}
       {members.data && rows.length === 0 && (
         <p className="muted">
@@ -1608,6 +1612,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
                             offered={!ended && group.type === "stack" && member.role !== MASTER}
                             onChanged={changed}
                             onReload={members.reload}
+                            onRemoved={removed.heard}
                           >
                             <button
                               type="button"
@@ -1723,10 +1728,12 @@ function MarkMaster(props: {
   offered: boolean;
   onChanged: (text: string) => void;
   onReload: () => void;
+  /** The member was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
   children: ReactNode;
 }) {
   const { group, member, offered, onChanged, onReload, children } = props;
-  const action = useAction(member.row_version, member.hid);
+  const action = useAction(member.row_version, member.hid, props.onRemoved);
   const name = itemName(member.item);
 
   async function mark() {

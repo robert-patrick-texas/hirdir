@@ -6,7 +6,7 @@
 
 import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { api, type Schemas } from "../api";
+import { type ApiError, api, type Schemas } from "../api";
 import {
   CONTRACT_STATUSES,
   COUNTED_NOTE,
@@ -29,7 +29,7 @@ import {
 } from "../lib/contracts";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad, useReloadOn } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
 import { EVERY, useSettings } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
@@ -277,6 +277,9 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
   const day = today();
   const open = rows.find((row) => row.hid === ending) ?? null;
   const removing = useAction();
+  // 0.9.27: a coverage that someone else removed meanwhile is said above the table, and the
+  // coverage is read again, so that its row goes (P-386).
+  const removed = useRemoved(found.reload);
   const pending = renewalPending(item.coverage);
   // Out of service, the contracts that still count it, each once: the list to send the vendor.
   const counting = item.out_of_service_contracts.filter(
@@ -364,6 +367,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
       </dl>
       <Problem error={found.error} />
       <Problem error={removing.error} />
+      <Problem error={removed.error} />
       {found.loading && !found.data && <UnderWay words="Loading…" />}
       {found.data && rows.length === 0 && (
         <p className="muted">It has never been under a contract.</p>
@@ -456,6 +460,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
                           disabled={removing.busy}
                           onChanged={changed}
                           onReload={found.reload}
+                          onRemoved={removed.heard}
                         >
                           {endable(row, day) && row.contract.record_status !== "retired" && (
                             <button
@@ -548,10 +553,12 @@ function LeftService(props: {
   disabled: boolean;
   onChanged: (text: string) => void;
   onReload: () => void;
+  /** The coverage was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
   children: ReactNode;
 }) {
   const { item, row, backInService, disabled, onChanged, onReload, children } = props;
-  const action = useAction(row.row_version, row.hid);
+  const action = useAction(row.row_version, row.hid, props.onRemoved);
 
   async function send(body: Omit<Schemas["CoveragePatch"], "row_version">, done: string) {
     if (action.busy) return;

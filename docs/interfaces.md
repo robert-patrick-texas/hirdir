@@ -5694,6 +5694,15 @@ keyboard: it stays enabled while its change is out, and a press meanwhile does n
 Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
 lost to the page.
 
+0.9.27: a button of a row pressed on a record that someone else removed meanwhile says so
+above its table, in orange: "Not saved: someone else removed it." (P-386). The page reads
+the rows again, so that the row goes. No Reload is offered, as the rows are read already.
+The words go when the next change is sent from the page. This holds for each button of a
+row named above, the buttons that one action serves for the rows of a table and those a row
+has of its own, for Save of a value's label on the list of choices, and for Remove of a
+value of choices or of an address. Before, the row stayed, with the server's words "Not
+found. There is no choice …" and nothing to do.
+
 A form that changes a record keeps its buttons, Save and Undo, at the foot of the window
 while the form is in the window and its own foot is below it, and a form opened by a
 button New comes into the window with the keyboard in its first field (P-190). What a
@@ -5718,7 +5727,8 @@ try again."
 0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
 act on where nothing typed is wrong: Record changed, "Not sent: record still loading", the
 note "Changed, now …" beneath a field, a busy server, background work that does not
-run, the notes of a renewal and the mark of a field that must be filled. An error is a
+run, the notes of a renewal, a row that someone else removed meanwhile, and the mark of a
+field that must be filled. An error is a
 value refused, the server out of reach, or a fault of the server. A notice of either kind
 has its edge and its words in its colour, on a ground tinted with that colour. A note that
 warns, such as a note of a renewal, has its edge and its ground in orange. The words of

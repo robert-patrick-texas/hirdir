@@ -765,3 +765,141 @@ test("pressed by the keyboard and refused over another's change, a button of a r
   }
   await expectClean(page, seen, Array(7).fill("409 PATCH"));
 });
+
+// 0.9.27, the owner's answer of 2026-12-18: a button a row has of its own, pressed on a record
+// that somebody else removed meanwhile, says so above its table, in orange, and the rows are
+// read again, so that the row goes (P-386).
+test("a button a row has of its own, pressed on a record that somebody else removed meanwhile, says so above the table, and the row goes", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(240_000);
+  const headers = await session(request, account);
+  const { seen, settled } = await open(page, account);
+  const words = "Not saved: someone else removed it.";
+
+  /** Somebody else removes the record of a row, its button is pressed, and the part says so. */
+  async function removedThenPressed(
+    part: Locator,
+    row: Locator,
+    button: Locator,
+    path: string,
+    reread: string,
+  ) {
+    await expect(button).toBeVisible();
+    await settled();
+    const gone = await request.delete(`./api/v1${path}`, { headers });
+    expect(gone.status(), await gone.text()).toBe(204);
+    const refused = answer(page, "PATCH", path);
+    const again = answer(page, "GET", reread);
+    await button.click();
+    expect((await refused).status()).toBe(404);
+    expect((await again).status()).toBe(200);
+    await expect(part.locator(".alert-warn")).toHaveText(words);
+    await expect(row).toHaveCount(0);
+    await expect(part.locator("table .alert")).toHaveCount(0);
+  }
+
+  // A circuit's device, moved to the other side.
+  const { path } = await circuitOf(request, headers);
+  const edge = await make(request, headers, "/items", { hostname: `${id}-gone` });
+  const connected = await request.post(`./api/v1${path}/devices`, {
+    headers,
+    data: { devices: [{ item_hid: edge.hid, side: "a" }] },
+  });
+  expect(connected.status(), await connected.text()).toBe(201);
+  const [device] = (await connected.json()) as Array<{ hid: string }>;
+  await page.goto(`.${path}`);
+  const devices = region(page, "Devices");
+  const deviceRow = devices.locator(`tr[data-device="${id}-gone"]`);
+  await removedThenPressed(
+    devices,
+    deviceRow,
+    deviceRow.getByRole("button", { name: /^To the Z side/ }),
+    `${path}/devices/${device?.hid}`,
+    path,
+  );
+
+  // An owner's person, made the primary.
+  const owner = await make(request, headers, "/owners", { label: `Owner ${id}` });
+  const ownerPath = `/owners/${owner.hid}`;
+  for (const name of ["Ada", "Sam"]) {
+    const person = await make(request, headers, "/contacts", { name: `${name} Example ${id}` });
+    await make(request, headers, `${ownerPath}/members`, { contact_hid: person.hid });
+  }
+  const { members } = (await (await request.get(`./api/v1${ownerPath}`, { headers })).json()) as {
+    members: Array<{ hid: string; role: string }>;
+  };
+  const sam = members.find((one) => one.role !== "primary");
+  await page.goto(`.${ownerPath}`);
+  const people = region(page, "People");
+  await removedThenPressed(
+    people,
+    people.locator(`tr[data-member="${sam?.hid}"]`),
+    people.getByRole("button", { name: `Make primary: Sam Example ${id}` }),
+    `${ownerPath}/members/${sam?.hid}`,
+    ownerPath,
+  );
+
+  // An item's registration, confirmed now.
+  const maker = await make(request, headers, "/vendors", { name: `Example Makers ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: maker.hid,
+    pid: `EM-24P-${id}`,
+    type: "switch",
+  });
+  const poller = `Row Poller ${id}`;
+  const system = await make(request, headers, "/external-systems", {
+    name: poller,
+    integration: "registered",
+    vendor_hid: maker.hid,
+    shows_on: ["items"],
+  });
+  const item = await make(request, headers, "/items", {
+    catalog_entry_hid: model.hid,
+    hostname: `${id}-access`,
+  });
+  const registration = await make(request, headers, "/registrations", {
+    system_hid: system.hid,
+    item_hid: item.hid,
+    status: "registered",
+    external_id: "R-1",
+  });
+  await page.goto(`./items/${item.hid}`);
+  const registrations = region(page, "External systems");
+  const row = registrations.getByTestId("registrations").locator(`tr[data-system="${poller}"]`);
+  await removedThenPressed(
+    registrations,
+    row,
+    row.getByRole("button", { name: `${poller} confirmed it now` }),
+    `/registrations/${registration.hid}`,
+    "/registrations",
+  );
+
+  // The coverage of an item that left service: Vendor told.
+  const number = `CON-${id}`;
+  const contract = await make(request, headers, "/contracts", {
+    number,
+    vendor_hid: maker.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const coveragePath = `/contracts/${contract.hid}/coverage`;
+  await make(request, headers, coveragePath, { items: [{ item_hid: item.hid }] });
+  const read = await request.get(`./api/v1${coveragePath}`, { headers });
+  const [coverage] = ((await read.json()) as { items: Array<{ hid: string }> }).items;
+  const onePath = `${coveragePath}/${coverage?.hid}`;
+  await changePart(request, headers, coveragePath, onePath, { left_service: true });
+  await page.goto(`./items/${item.hid}`);
+  const covered = page.getByTestId("item-coverage").locator(`tr[data-contract="${number}"]`);
+  await removedThenPressed(
+    region(page, "Coverage"),
+    covered,
+    covered.getByRole("button", { name: `The vendor has been told, for ${number}` }),
+    onePath,
+    "/contract-coverage",
+  );
+
+  await expectClean(page, seen, ["404 PATCH", "404 PATCH", "404 PATCH", "404 PATCH"]);
+});

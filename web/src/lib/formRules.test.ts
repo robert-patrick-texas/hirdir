@@ -9,8 +9,11 @@
 
 import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import { Problem } from "../components/Problem";
 import {
   type Action,
   type Heard,
@@ -18,10 +21,13 @@ import {
   noteReload,
   noticeClass,
   offersReload,
+  type Removed,
+  removedMeanwhile,
   sendFor,
   staleAfterLost,
   useAction,
   useHeld,
+  useRemoved,
 } from "./hooks";
 import {
   buildCreate,
@@ -1269,25 +1275,36 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
 });
 
 /** A part that draws nothing and holds one useAction for the rows of a table. */
-function Rows({ versions, seen }: { versions: Record<string, number>; seen: { now: Action } }) {
-  const given = useAction((hid) => versions[hid]);
+function Rows({
+  versions,
+  removed,
+  seen,
+}: {
+  versions: Record<string, number>;
+  removed?: (error: ApiError) => void;
+  seen: { now: Action };
+}) {
+  const given = useAction((hid) => versions[hid], undefined, removed);
   useEffect(() => {
     seen.now = given;
   });
   return null;
 }
 
-/** One useAction for the rows of a table, at the versions the page has of them. */
-async function rowAction(versions: Record<string, number>) {
+/**
+ * One useAction for the rows of a table, at the versions the page has of them, told of a row
+ * removed meanwhile where `removed` is given.
+ */
+async function rowAction(versions: Record<string, number>, removed?: (error: ApiError) => void) {
   const seen: { now: Action } = { now: undefined as unknown as Action };
   const root = createRoot(stage.container as unknown as Element);
-  await act(async () => root.render(createElement(Rows, { versions, seen })));
+  await act(async () => root.render(createElement(Rows, { versions, removed, seen })));
   return {
     get now() {
       return seen.now;
     },
     async read(next: Record<string, number>) {
-      await act(async () => root.render(createElement(Rows, { versions: next, seen })));
+      await act(async () => root.render(createElement(Rows, { versions: next, removed, seen })));
     },
     async run<T>(change: () => Promise<T>, row: { version: number; hid: string }) {
       let answer: { ok: boolean; value?: T; error?: ApiError } | undefined;
@@ -1383,6 +1400,89 @@ describe("one useAction for the rows of a table: the row pressed, at its version
     expect(await part.run(() => sendFor(newer, send), pressed)).toMatchObject({ ok: true });
     expect(send).toHaveBeenCalledTimes(1);
     await part.leave();
+  });
+});
+
+// 0.9.27, the owner's answer of 2026-12-18: a row button pressed on a record that someone else
+// removed meanwhile says so above its table, and the table reads its rows again (P-386).
+describe("a change of a row whose record someone else removed meanwhile", () => {
+  const notFound = () => refused(404, "Not found", "there is no choice CHO-000041");
+
+  it("is told to its table, where the action is given the means, and kept in no row", async () => {
+    const told: ApiError[] = [];
+    const part = await rowAction({ "ROW-000041": 2 }, (error) => told.push(error));
+    const gone = notFound();
+    const answer = await part.run(() => Promise.reject(gone), { version: 2, hid: "ROW-000041" });
+    expect(answer).toEqual({ ok: false, error: gone });
+    expect(told).toEqual([gone]);
+    expect(part.now.error).toBeNull();
+    expect(removedMeanwhile(gone)).toBe(true);
+    // Said as a warning, in orange, in the owner's words, with no Reload: the table reads its
+    // rows again by itself.
+    expect(noticeClass(gone)).toBe("alert alert-warn");
+    expect(offersReload(gone)).toBe(false);
+    const said = renderToStaticMarkup(
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(Problem, { error: gone, onReload: () => {} }),
+      ),
+    );
+    expect(said.replace(/<[^>]+>/g, "")).toBe("Not saved: someone else removed it.");
+    // Any other refusal stays in the row.
+    const other = refused(422, "Not valid", "sort");
+    await part.run(() => Promise.reject(other), { version: 2, hid: "ROW-000041" });
+    expect([told.length, part.now.error]).toEqual([1, other]);
+    await part.leave();
+  });
+
+  it("is an error of its own, where the action is not given the means", async () => {
+    const part = await rowAction({ "ROW-000042": 2 });
+    const gone = notFound();
+    await part.run(() => Promise.reject(gone), { version: 2, hid: "ROW-000042" });
+    expect(part.now.error).toBe(gone);
+    expect(removedMeanwhile(gone)).toBe(false);
+    expect(noticeClass(gone)).toBe("alert alert-error");
+    await part.leave();
+  });
+});
+
+/** A part that draws nothing and holds useRemoved of a table, and an action of its rows. */
+function Table({
+  reload,
+  seen,
+}: {
+  reload: () => void;
+  seen: { removed: Removed; action: Action };
+}) {
+  const removed = useRemoved(reload);
+  const action = useAction(3, "ROW-000051", removed.heard);
+  useEffect(() => {
+    seen.removed = removed;
+    seen.action = action;
+  });
+  return null;
+}
+
+describe("what a table says of a row removed meanwhile (useRemoved)", () => {
+  it("holds the refusal and reads the rows again, until the next change is sent", async () => {
+    const reload = vi.fn();
+    const seen = {} as { removed: Removed; action: Action };
+    const root = createRoot(stage.container as unknown as Element);
+    await act(async () => root.render(createElement(Table, { reload, seen })));
+    expect(seen.removed.error).toBeNull();
+    const gone = refused(404, "Not found", "there is no member MEM-000051");
+    await act(async () => {
+      await seen.action.run(() => Promise.reject(gone));
+    });
+    expect(seen.removed.error).toBe(gone);
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await seen.action.run(() => Promise.resolve({}));
+    });
+    expect(seen.removed.error).toBeNull();
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => root.unmount());
   });
 });
 
