@@ -384,8 +384,9 @@ export function PlaceDetail(props: PlaceDetailProps) {
             >
               {/* The place's own links: it has none from the places above it (D-189). */}
               <Links
-                key={`links ${record.hid} ${record.row_version}`}
+                key={`links ${record.hid}`}
                 links={record.links}
+                record={record}
                 what={level}
                 level={4}
                 mayEdit={editable}
