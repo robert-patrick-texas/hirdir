@@ -212,7 +212,7 @@ test("P-289: the name in the menu bar leads to the profile by the keyboard, and 
     .getByLabel("New access code again (required)", { exact: true })
     .fill("another long code");
   await saveCode.click();
-  const wait = code.locator(".alert-error");
+  const wait = code.locator(".alert-warn");
   await expect(wait).toHaveAttribute("data-status", "429");
   await expect(wait).toHaveText("Too many attempts. Try again in 2 seconds.");
   await expect(saveCode).toBeDisabled();

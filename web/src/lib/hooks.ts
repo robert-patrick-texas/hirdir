@@ -353,11 +353,11 @@ export function offersReload(error: ApiError): boolean {
 /**
  * 0.9.27: whether a failure is said as a warning, in orange, and not as an error, in red
  * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
- * refusal, a press not sent, and a busy server, which asks to wait. A value refused, the
- * server out of reach and a fault of the server are errors.
+ * refusal, a press not sent, and a busy server or a proxy's 429, which ask to wait. A value
+ * refused, the server out of reach and a fault of the server are errors.
  */
 export function warns(error: ApiError): boolean {
-  return offersReload(error) || error.busy !== null;
+  return offersReload(error) || error.busy !== null || error.status === 429;
 }
 
 /** The classes of the notice of a failure: a warning or an error (P-387 (2)). */
