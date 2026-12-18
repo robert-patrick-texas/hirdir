@@ -56,7 +56,7 @@ import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { Problem } from "./Problem";
-import { ChangedMeanwhile, CreateForm, EditForm } from "./RecordForm";
+import { ChangedMeanwhile, CreateForm, EditForm, useShownRefusal } from "./RecordForm";
 import { FormRow, useOpeners } from "./RowForm";
 import { findGroups, SearchPicker } from "./SearchPicker";
 import { SortTh } from "./SortTh";
@@ -900,6 +900,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload }: CostFormProps) 
   const action = useAction(line?.row_version, line?.hid);
   const known = ["description", "monthly_cost", "vendor_hid", "starts_on", "ends_on", "notes"];
   const refused = fieldErrors(action.error, known).shown;
+  const [form, refusedNow] = useShownRefusal();
   const amount = readMoney(cost);
   const badAmount = "error" in amount ? amount.error : undefined;
   const ready = description.trim() !== "" && "value" in amount && amount.value !== null;
@@ -921,7 +922,10 @@ function CostForm({ circuit, line, onDone, onCancel, onReload }: CostFormProps) 
       const result = await action.run(() =>
         api.request("post", "/api/v1/circuits/{hid}/costs", { path: { hid: circuit.hid }, body }),
       );
-      if (!result.ok) return;
+      if (!result.ok) {
+        refusedNow();
+        return;
+      }
       onDone(`The line ${result.value.description} was added to ${circuit.name}.`);
       setDescription("");
       setCost("");
@@ -946,12 +950,13 @@ function CostForm({ circuit, line, onDone, onCancel, onReload }: CostFormProps) 
       }),
     );
     if (result.ok) onDone(`The line ${result.value.description} was saved.`);
+    else refusedNow();
   }
 
   return (
     <section aria-labelledby={id} className="panel">
       <h3 id={id}>{line ? `Change the line ${line.description}` : "Add a cost line"}</h3>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
           error={action.error}
           shown={known}
@@ -1088,6 +1093,7 @@ function EndLine(props: {
   const [day, setDay, undoDay, meanwhile] = useHeld(line.ends_on ?? today(), line.ends_on ?? "");
   const action = useAction(line.row_version, line.hid);
   const refused = fieldErrors(action.error, ["ends_on"]).shown;
+  const [form, refusedNow] = useShownRefusal();
   const id = `end-line-${line.hid}`;
 
   async function submit(event: FormEvent) {
@@ -1100,12 +1106,13 @@ function EndLine(props: {
       }),
     );
     if (result.ok) onDone(`The line ${line.description} is billed until ${day.trim()}.`);
+    else refusedNow();
   }
 
   return (
     <section aria-labelledby={id} className="panel">
       <h3 id={id}>End the line {line.description}</h3>
-      <form onSubmit={submit} className="stack" noValidate>
+      <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem
           error={action.error}
           shown={["ends_on"]}

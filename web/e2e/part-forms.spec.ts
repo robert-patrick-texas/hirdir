@@ -720,5 +720,46 @@ test("pressed by the keyboard and refused over another's change, a button of a r
   await settled();
   await changePart(request, headers, pendingPath, pendingPath, { notes: `Changed ${id}` });
   await keyboardKept(page, settled, review, active, pendingPath, `/agreements/${agreement.hid}`);
-  await expectClean(page, seen, Array(5).fill("409 PATCH"));
+
+  // A cost line and its end, on a circuit's page: the refusal takes the keyboard to Reload,
+  // and Reload leaves it in the form.
+  const { path, line } = await circuitOf(request, headers);
+  const costs = `${path}/costs`;
+  const linePath = `${costs}/${line.hid}`;
+  await page.goto(`.${path}`);
+  const lineRow = region(page, "Cost").locator('tr[data-line="Port"]');
+  await expect(lineRow).toBeVisible();
+  await settled();
+  for (const { button, form, field, value, first } of [
+    {
+      button: "Change",
+      form: page.locator('[aria-labelledby^="cost-form-"]'),
+      field: "Monthly cost",
+      value: "150.00",
+      first: "Line",
+    },
+    {
+      button: "End",
+      form: page.locator('[aria-labelledby^="end-line-"]'),
+      field: "Last day billed",
+      value: "2031-03-31",
+      first: "Last day billed",
+    },
+  ]) {
+    await lineRow.getByRole("button", { name: button, exact: true }).click();
+    await form.getByLabel(field).fill(value);
+    await changePart(request, headers, costs, linePath, { notes: `${button} elsewhere ${id}` });
+    const lineRefused = answer(page, "PATCH", linePath);
+    await form.getByLabel(field).press("Enter");
+    expect((await lineRefused).status()).toBe(409);
+    await expect(refusal(form)).toHaveText(STALE);
+    await expectKeyboardOn(page, settled, form.getByRole("button", { name: "Reload" }));
+    const lineRead = answer(page, "GET", path);
+    await page.keyboard.press("Enter");
+    expect((await lineRead).status()).toBe(200);
+    await expect(refusal(form)).toHaveCount(0);
+    await expectKeyboardOn(page, settled, form.getByLabel(first));
+    await form.getByRole("button", { name: "Cancel" }).click();
+  }
+  await expectClean(page, seen, Array(7).fill("409 PATCH"));
 });
