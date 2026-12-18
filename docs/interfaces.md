@@ -985,7 +985,9 @@ the rules, and this says how the API carries them.
   item that names the record as its host, and beneath each what runs on that, each as
   `{depth, host_hid, item}`, `depth` 1 for what runs on the record itself, and `item`
   as an item of a list is answered. Each comes after its host, and those of one host by
-  name. Retired ones are listed with `include_retired=true`.
+  name. Retired ones are listed with `include_retired=true`. 0.9.27: the name is the one
+  each is shown by, its name, host name, serial number or asset tag (P-383 (2)). One known
+  by its asset tag alone came first before, and on PostgreSQL last.
 - **The item list** filters and sorts by `host_item_hid`, `host_group_hid`,
   `observed_host_hid`, `host.name`, the name of the item or the group it runs on,
   `observed_host.name`, `host_observed_at`, `host_differs`, `hosted_count`, and
@@ -1917,7 +1919,7 @@ the rows that a sort leaves tied.
 | `GET /imports/{hid}/rows` | `row`, `key`, `outcome`, `applied_outcome` | the order of the file |
 | `GET /reports/duplicates` | `address`, `network`, `count`, `holders` | by address and network |
 | `GET /device-groups/{hid}/members` | `position`, `item.name`, `item.pid`, `item.serial_number`, `role`, `observed_master`, `joined_on`, `left_on` | the current ones first, by position |
-| `GET /items/{hid}/children` | any field the item list is sorted by: `position`, `name`, `catalog.pid`, `serial_number`, `effective.lifecycle_state`, `owner.label`, `location.name` and `minor_items` are the columns of its table | by position and name |
+| `GET /items/{hid}/children` | any field the item list is sorted by: `position`, `name`, `catalog.pid`, `serial_number`, `effective.lifecycle_state`, `owner.label`, `location.name` and `minor_items` are the columns of its table | by position and name; since 0.9.27 the name each is shown by, so one known by its serial number alone is no longer after the named ones (P-383 (2)) |
 | `GET /items/{hid}/history` | `at`, `actor_name`, `action` | newest first |
 | `GET /capacity-records` | `week_of`, `recorded_at`, `active.demand`, `active.supply`, `active.balance`, `active.coverage_pct`, the same four of `with_drafts`, `adjusted`, `note` | the oldest week first |
 

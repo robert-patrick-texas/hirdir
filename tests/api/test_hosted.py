@@ -98,3 +98,25 @@ def test_the_command_line_says_what_an_item_runs_on_and_lists_what_runs_on_it(
     assert "container" in rows[2]
     nothing = runner.invoke(app, ["items", "hosted", "site2-esx-02"]).stdout
     assert nothing.strip() == "nothing runs on site2-esx-02"
+
+
+def test_what_runs_on_a_record_and_the_minor_items_are_in_the_order_of_their_names(
+    lab: Lab, make: Maker
+) -> None:
+    """What runs on a host is in the order of the names it is shown by, as `items.shown_name`
+    gives them: one known by its asset tag alone goes by that, and not first, as SQLite put
+    a blank name, nor last, as PostgreSQL did. So are the minor items of an item, where one
+    known by its serial number alone went after the named ones."""
+    on_host = {"catalog_entry_hid": lab.vm_model["hid"], "host_item_hid": lab.esx["hid"]}
+    for body in ({"name": "mmm-vm"}, {"asset_tag": "KKK-TAG-1"}, {"name": "aaa-vm"}):
+        make.post("/items", {**on_host, **body})
+    listed = make.get(f"/items/{lab.esx['hid']}/hosted")["items"]
+    shown = [one["item"]["name"] or one["item"]["asset_tag"] for one in listed]
+    assert shown == ["aaa-vm", "KKK-TAG-1", "mmm-vm"]
+
+    in_chassis = {"catalog_entry_hid": lab.switch_model["hid"], "parent_item_hid": lab.n7k["hid"]}
+    for body in ({"name": "mmm-card"}, {"serial_number": "KKK-SN-1"}, {"name": "aaa-card"}):
+        make.post("/items", {**in_chassis, **body})
+    minor = make.get(f"/items/{lab.n7k['hid']}/children")["items"]
+    shown = [one["name"] or one["serial_number"] for one in minor]
+    assert shown == ["aaa-card", "KKK-SN-1", "mmm-card"]
