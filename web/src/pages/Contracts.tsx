@@ -761,6 +761,7 @@ export function ContractDetail() {
             agreement={record.agreement}
             mayEdit={mayEdit}
             onChanged={changed}
+            onReload={contract.reload}
           />
           {open && (
             <InAgreement

@@ -485,6 +485,7 @@ export function AgreementDetail() {
             name={record.name}
             mayEdit={mayEdit}
             onChanged={changed}
+            onReload={agreement.reload}
           />
           <AgreementContracts
             agreement={record}

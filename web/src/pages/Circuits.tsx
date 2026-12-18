@@ -543,6 +543,7 @@ export function CircuitDetail() {
             choices={choices.data}
             mayEdit={open}
             onChanged={changed}
+            onReload={circuit.reload}
           />
           <CircuitGroupsOf circuit={record} />
           {/* 0.9.0: its own references, as a letter of authorization (P-158). */}

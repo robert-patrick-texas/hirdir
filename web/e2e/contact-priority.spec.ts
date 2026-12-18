@@ -3,10 +3,18 @@
 // box once Enter or Set priority is pressed, nothing is sent, and the box has the keyboard;
 // a number is taken.
 //
+// 0.9.27 (P-386): on the same pages and on a contract's, a priority refused because somebody
+// else changed the naming says so in the words of every form, with Reload, which shows what
+// the naming now has and leaves the keyboard in the box; and a priority typed stays while
+// another form's save reads the record again, saying what somebody else changed it to.
+//
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
-import { expect } from "@playwright/test";
-import { make, session } from "./referenceSteps";
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
+import { answer } from "./answers";
+import { open } from "./keyboardSteps";
+import { type Headers, make, session } from "./referenceSteps";
+import { region } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 const id = mark("contact-priority");
@@ -79,4 +87,155 @@ test("a priority that is no number is said under its box, wherever a contact has
     await expect(box).toHaveValue("2");
   }
   await expectClean(page, seen, ["422 PATCH", "422 PATCH", "422 PATCH", "422 PATCH"]);
+});
+
+/** What a form says of a save refused as stale. */
+const STALE =
+  "This record has changed. Someone changed it after you opened it, so your change was not saved. Reload it, then make your change again.";
+
+/** A naming as the API answers it: what a change of it is sent with. */
+interface Naming {
+  hid: string;
+  row_version: number;
+}
+
+/** A page with a priority box: where it is, what reads it again, and the naming in it. */
+interface Box {
+  page: string;
+  /** The record of the page, which Details saves. */
+  record: string;
+  /** What the page reads again for the naming, once Details is saved. */
+  reread: string;
+  /** Where the naming is changed. */
+  naming: string;
+  made: Naming;
+}
+
+/** The pages with a priority box, each with a naming of its own in it. */
+async function boxes(request: APIRequestContext, headers: Headers): Promise<Box[]> {
+  const add = async (path: string, data: Record<string, unknown>) =>
+    (await make(request, headers, path, data)) as unknown as Naming;
+  const named = (name: string) => `${name} ${id} stale`;
+  const region = await add("/regions", { name: named("Priority Works") });
+  const site = await add("/sites", { name: named("Campus"), region_hid: region.hid });
+  const room = await add("/locations", { name: named("Room"), site_hid: site.hid });
+  const carrier = await add("/vendors", { name: named("Example Carrier") });
+  const person = await add("/contacts", { name: named("Ada Example") });
+  const circuit = await add("/circuits", {
+    name: named("Uplink"),
+    carrier_hid: carrier.hid,
+    a_location_hid: room.hid,
+    z_note: "elsewhere",
+  });
+  const agreement = await add("/agreements", { name: named("Support"), vendor_hid: carrier.hid });
+  const contract = await add("/contracts", {
+    number: named("CON").replaceAll(" ", "-"),
+    vendor_hid: carrier.hid,
+  });
+  const naming = { contact_hid: person.hid, role: "account_manager" };
+  const of = async (
+    record: string,
+    path: string,
+    data: Record<string, unknown> = naming,
+  ): Promise<Box> => {
+    const made = await add(path, data);
+    const base = path.startsWith("/contact-assignments") ? path : `${path}/${made.hid}`;
+    return {
+      page: record,
+      record: `/${record.replace(/^geography\/site\//, "sites/")}`,
+      reread: path.startsWith("/contact-assignments") ? "/contact-assignments" : `/${record}`,
+      naming: path.startsWith("/contact-assignments") ? `${base}/${made.hid}` : base,
+      made,
+    };
+  };
+  return [
+    await of(`circuits/${circuit.hid}`, `/circuits/${circuit.hid}/contacts`),
+    await of(`vendors/${carrier.hid}`, `/vendors/${carrier.hid}/contacts`),
+    await of(`agreements/${agreement.hid}`, `/agreements/${agreement.hid}/contacts`),
+    await of(`contracts/${contract.hid}`, `/contracts/${contract.hid}/contacts`),
+    await of(`geography/site/${site.hid}`, "/contact-assignments", {
+      site_hid: site.hid,
+      contact_hid: person.hid,
+      role: "technical",
+    }),
+  ];
+}
+
+/** Somebody else sets the priority of the naming, at the version it has now. */
+async function setElsewhere(
+  request: APIRequestContext,
+  headers: Headers,
+  box: Box,
+  version: number,
+  priority: number,
+): Promise<number> {
+  const made = await request.patch(`./api/v1${box.naming}`, {
+    headers,
+    data: { row_version: version, priority },
+  });
+  expect(made.status(), await made.text()).toBe(200);
+  return ((await made.json()) as Naming).row_version;
+}
+
+/** Save the notes of Details, which reads the record of the page again. */
+async function saveDetails(page: Page, box: Box, text: string) {
+  const details = region(page, "Details").locator("form");
+  const saved = answer(page, "PATCH", box.record);
+  const reread = answer(page, "GET", box.reread);
+  await details.getByLabel("Notes", { exact: true }).fill(text);
+  await details.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  expect((await reread).status()).toBe(200);
+}
+
+test("a priority refused over another's change offers Reload, and a priority typed stays while Details reads the record again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const headers = await session(request, account);
+  const all = await boxes(request, headers);
+  const { seen, settled } = await open(page, account);
+  for (const box of all) {
+    await page.goto(`./${box.page}`);
+    const field = page.getByLabel(/^Priority of /);
+    const form: Locator = page.locator("form", { has: field });
+    const set = form.getByRole("button", { name: "Set priority" });
+    await expect(field).toHaveValue("1");
+    await settled();
+
+    // Somebody else gives it 3: the 2 typed here is refused, and Reload shows the 3.
+    let version = await setElsewhere(request, headers, box, box.made.row_version, 3);
+    await field.fill("2");
+    const refused = answer(page, "PATCH", box.naming);
+    await set.click();
+    expect((await refused).status()).toBe(409);
+    await expect(form.locator(".alert-error > p").first()).toHaveText(STALE);
+    const reload = form.getByRole("button", { name: "Reload" });
+    await expect(reload).toBeFocused();
+    const reread = answer(page, "GET", box.reread);
+    await page.keyboard.press("Enter");
+    expect((await reread).status()).toBe(200);
+    await expect(form.locator(".alert-error")).toHaveCount(0);
+    await expect(field).toHaveValue("3");
+    await expect(field).toBeFocused();
+    await field.fill("2");
+    await field.press("Enter");
+    await expect(page.locator(".alert-ok")).toContainText("is now 2.");
+    await expect(field).toHaveValue("2");
+    version += 1;
+
+    // A 5 typed here stays while Details reads the record again, which somebody else has
+    // meanwhile given 4: the box says so, and saving puts the 5 in its place.
+    await field.fill("5");
+    await setElsewhere(request, headers, box, version, 4);
+    await saveDetails(page, box, `Changed here ${id}`);
+    await expect(field).toHaveValue("5");
+    await expect(form).toContainText("Changed meanwhile to “4”; saving replaces it.");
+    await set.click();
+    await expect(page.locator(".alert-ok")).toContainText("is now 5.");
+    await expect(form).not.toContainText("Changed meanwhile");
+  }
+  await expectClean(page, seen, Array(all.length).fill("409 PATCH"));
 });
