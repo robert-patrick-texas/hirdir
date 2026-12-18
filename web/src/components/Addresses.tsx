@@ -108,9 +108,10 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   const sorting = useSorting(rows, COLUMNS);
   const open = rows.find((address) => address.hid === editing) ?? null;
 
+  // 0.9.27: an address changed or removed from its row leaves the form of another open,
+  // with what was typed in it (P-386).
   function changed(text: string) {
     setDone(text);
-    setEditing("");
     addresses.reload();
     onChanged?.();
   }
@@ -249,7 +250,10 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           key={`${open.hid} ${anew}`}
           address={open}
           networks={networks.data ?? []}
-          onSaved={() => changed(`The address ${open.address} was saved.`)}
+          onSaved={() => {
+            setEditing("");
+            changed(`The address ${open.address} was saved.`);
+          }}
           onReload={() => {
             setAnew((count) => count + 1);
             addresses.reload();
