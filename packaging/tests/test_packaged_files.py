@@ -1658,6 +1658,9 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
     assert f"gives the device `admin_state` `{bundle.PING}`" in page
     assert "from vakr 0.12.0" in page
     assert "Going back to 0.9.26 is by the backup the upgrade took" in page
+    # Two things of a row that waits are refused now, and the point on each says so.
+    assert "one with a `!clear` that is no longer taken, or one with a character that" in page
+    assert page.count("has that row refused when it is applied") == 2
 
     # The fields and their words are the contract's, and the one rule's.
     assert get_args(records.Watch) == items.WATCHES

@@ -18,7 +18,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from hirdir.db.models import Base, ObservedMember, Setting
+from hirdir.db.models import Base, ImportRow, ObservedMember, Setting
 from hirdir.domain import records
 from hirdir.io.entities import LOAD_ORDER
 from tests.api import test_cli
@@ -706,6 +706,27 @@ def test_a_row_is_refused_at_the_column_it_names_a_record_to_make_in(make: Maker
             "rejected",
             [{"field": column, "message": UNSEEN}],
         )
+
+
+@EMPTY
+def test_a_row_that_waits_from_before_is_refused_alone_when_it_is_applied(make: Maker) -> None:
+    """As the notes of the upgrade say: a preview that 0.9.26 made is applied without it."""
+    files = Files(make.client, make.headers)
+    waiting = files.preview("items", "name,comments\nsw-1,one\nsw-2,two\nsw-3,three\n")
+    with cast(FastAPI, make.client.app).state.sessions() as db:
+        row = db.get_one(ImportRow, (waiting["job"]["hid"], 2))
+        row.values = {**row.values, "comments": TEXT}
+        row.changes = [
+            {**one, "new": TEXT} if one["field"] == "comments" else one for one in row.changes
+        ]
+        db.commit()
+
+    job = files.apply(waiting)
+
+    assert (job["status"], job["applied"]) == ("applied", 2)
+    rows = make.get(f"/imports/{job['hid']}/rows")["items"]
+    assert [row["applied_outcome"] for row in rows] == ["create", "rejected", "create"]
+    assert rows[1]["applied_reasons"] == [{"field": "comments", "message": UNSEEN}]
 
 
 @EMPTY
