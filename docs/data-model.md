@@ -1726,7 +1726,7 @@ network its Z side reaches a circuit group, and its devices items and device gro
 | `description`, `notes` | text | |
 | `circuit_type` | choice | a value of the `circuit_type` list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other`. Optional |
 | `port_mbps` | decimal | the speed of the physical interface, in Mbps, more than zero |
-| `down_mbps`, `up_mbps` | decimal | the rates the circuit is limited to, download and upload, in Mbps, more than zero and not more than `port_mbps`, which they need. `down_mbps` is the rate toward the A side, and `up_mbps` the rate away from it (P-330). Blank is the full rate of the port |
+| `down_mbps`, `up_mbps` | decimal | the rates the circuit is limited to, download and upload, in Mbps, more than zero and not more than `port_mbps`, which they need. `down_mbps` is the rate into the interface the circuit lands on, at each end, and `up_mbps` the rate out of it (P-330, P-388). Blank is the full rate of the port |
 | `a_location_hid`, `z_location_hid` | reference | the A side, the source, and the Z side, the destination: each a location, or blank where that end is not one of the enterprise's places. At least one is given |
 | `z_group_hid` | reference | the carrier network the Z side reaches: a circuit group of the kind `network`, not retired when it is named, and never one of the kind `collection`. Optional, and never beside `z_location_hid`: a Z side names a location, a network, or neither. Named so since `networks` are the address ranges of the inventory |
 | `a_note`, `z_note` | text | where a side ends: "carrier network", "cloud on-ramp", "demarc in the basement". Required for a side with no location and, on the Z side, no network; a Z side that names a network may have one too |
@@ -1749,11 +1749,12 @@ field of a billing code. An owner outside the team marks the circuit as an excep
 
 **The speed** is shown short, `speed`: `1G` for a port of 1,000 at its full rate,
 `1G / 200M` for one limited to 200 both ways, `1G / 200M / 20M` for 200 down and 20
-up; a multiple of 1,000 is written in G and a speed below 1 in k. Down is toward the A
-side: a device on the A side receives at the download rate, and one on the Z side at the
-upload rate. A circuit with no rate of its own runs at the port's speed both ways. `effective.down_mbps`
-and `effective.up_mbps` are the rates in force, with the source `own`, or `port` where
-the rate is blank and is the port speed, and a list filters and sorts by them (P-146).
+up; a multiple of 1,000 is written in G and a speed below 1 in k. Down is what the device
+at each end receives, and up what it sends, on the A side and the Z side alike (P-388).
+Before 0.9.27, down was the rate toward the A side. A circuit with no rate of its own
+runs at the port's speed both ways. `effective.down_mbps` and `effective.up_mbps` are the
+rates in force, with the source `own`, or `port` where the rate is blank and is the port
+speed, and a list filters and sorts by them (P-146).
 
 **The two sides.** A side at a location has that location's site, region, address and
 site contacts, read when it is asked for, and nothing is typed again. The far end of an

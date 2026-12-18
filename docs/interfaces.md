@@ -3583,10 +3583,9 @@ to that one by hand. `effective.z_installed_on`, `effective.z_activated_on` and
 `at_other_side` says what `in_service` and `monthly_cost` would be today if the
 circuit were counted at its other side, whose dates would then decide: a draft's
 `monthly_cost` there is what it would cost as planned (P-374 (5)).
-`down_mbps` is the rate toward the A side and `up_mbps` the rate away from it, so a device
-on the A side receives at the download rate, and one on the Z side at the upload rate
-(P-330). `carriers` is the segments of the circuit's path, each with its carrier, by
-priority (P-347). A
+`down_mbps` is the rate a device at either end receives at, and `up_mbps` the rate it
+sends at (P-330, P-388). `carriers` is the segments of the circuit's path, each with its
+carrier, by priority (P-347). A
 list leaves `carriers`,
 `costs`, `devices`, `groups` and the contacts out of each row, as `null`, which its own
 routes and the record answer; `fields` may ask for them. The record also answers
@@ -5064,8 +5063,8 @@ P-339, P-347, P-351):
   circuit by the ID any of its carriers gives it, a segment's too. The column of them all is
   IDs of all its carriers, beside Carrier circuit ID, the primary carrier's. Import and the
   exports call the table `circuit_carriers` Segments of circuits.
-- **Which way is down.** The speed of a circuit says that down is toward the A side and up
-  away from it, and the form says it beneath Rate down and Rate up.
+- **Which way is down.** The speed of a circuit says that down is what each end receives
+  and up what it sends (P-388), and the form says it beneath Rate down and Rate up.
 - **The focus.** A form of a segment or of a device that closes gives the focus back to the
   button that opened it. A button that moves a device to the other side keeps it. Once a
   row is removed, or devices are connected, the heading of the section takes it. 0.9.23: a

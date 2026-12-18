@@ -11035,8 +11035,8 @@ export interface components {
       side: "a" | "z";
     };
     /**
-     * An item or a device group that a circuit connects, on one of its sides. One on the
-     * A side receives at the download rate, and one on the Z side at the upload rate.
+     * An item or a device group that a circuit connects, on one of its sides. On
+     * either side it receives at the download rate and sends at the upload rate (P-388).
      */
     CircuitDeviceOut: {
       circuit_hid: string;
@@ -11070,7 +11070,7 @@ export interface components {
     CircuitEffective: {
       /** The carrier's account team in force (P-149): its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it. */
       account_managers?: components["schemas"]["CarrierContacts"] | null;
-      /** The rate in force toward the A side: its own, or the full rate of the port, `port`. */
+      /** The download rate in force, what each end receives: its own, or the full rate of the port, `port`. */
       down_mbps: components["schemas"]["EffectiveValue"];
       /** The site contacts of each side, its own or its location's with the level they came from (P-149). Null in a list unless `fields` asks for it. */
       site_contacts?: components["schemas"]["SiteContacts"] | null;
@@ -11078,7 +11078,7 @@ export interface components {
       support_contacts?: components["schemas"]["CarrierContacts"] | null;
       /** Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155). */
       support_weight: components["schemas"]["EffectiveWeight"];
-      /** The rate in force away from the A side: its own, or the full rate of the port, `port`. */
+      /** The upload rate in force, what each end sends: its own, or the full rate of the port, `port`. */
       up_mbps: components["schemas"]["EffectiveValue"];
       /** The Z side's activation in force, as `z_installed_on`. */
       z_activated_on: components["schemas"]["EffectiveValue"];
@@ -11218,7 +11218,7 @@ export interface components {
       description: string | null;
       /** The devices it connects. */
       devices: components["schemas"]["CircuitDeviceOut"][] | null;
-      /** The rate it is limited to toward the A side. Blank is the port's speed. */
+      /** The download rate, what each end receives. Blank is the port's speed. */
       down_mbps: string | null;
       effective: components["schemas"]["CircuitEffective"];
       enterprise_circuit_id: string | null;
@@ -11245,7 +11245,7 @@ export interface components {
       speed: string | null;
       support_weight: string | null;
       tags: string[];
-      /** The rate it is limited to away from the A side. Blank is the port's speed. */
+      /** The upload rate, what each end sends. Blank is the port's speed. */
       up_mbps: string | null;
       updated_at: string;
       updated_by: string | null;

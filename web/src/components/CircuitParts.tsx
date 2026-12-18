@@ -137,7 +137,7 @@ export function CircuitFacts({ circuit, choices }: CircuitFactsProps) {
                 >
                   {rateText(circuit.effective.up_mbps)}
                 </span>
-                . Down is toward the A side, up away from it.
+                . Down is what each end receives, up what it sends.
               </span>
             </>
           )}

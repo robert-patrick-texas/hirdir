@@ -143,8 +143,7 @@ A circuit has the same block of fields in all three projects, under hirdir's nam
 | `circuit_type` | from hirdir's list: `internet`, `mpls`, `point_to_point`, `dark_fiber`, `wavelength`, `voice`, `other` |
 | `carrier`, `carrier_hid` | the primary carrier, by its vendor's name and HID |
 | `carrier_circuit_id` | the ID the primary carrier gives the circuit, as the carrier writes it (P-340) |
-| `port_mbps`, `down_mbps`, `up_mbps` | the speed of the port, and the download and upload rates the circuit is limited to, in Mbps. A blank rate means the port's speed |
-| `side` | on vakr's interface and on sunstone's link end: whether this device is on the `a` or `z` side of the circuit |
+| `port_mbps`, `down_mbps`, `up_mbps` | the speed of the port, and the download and upload rates the circuit is limited to, in Mbps. A blank rate means the port's speed. Download is what the interface at each end receives, upload what it sends (P-388) |
 | `interface` | the port where the circuit lands (P-330) |
 
 **The primary carrier is all that the other tools get** (the owner, 2026-12-12). A circuit
@@ -159,7 +158,7 @@ What each project changes:
   confirmed on 2026-11-26.
 - **vakr.** `provider` becomes `carrier`. `circuit_id` becomes `carrier_circuit_id`.
   `contracted_bps` becomes `down_mbps` and `up_mbps`, in Mbps as hirdir writes them.
-  `circuit_hid`, `enterprise_circuit_id`, `circuit_type`, `port_mbps` and `side` are
+  `circuit_hid`, `enterprise_circuit_id`, `circuit_type` and `port_mbps` are
   added. `capacity_override_bps` stays, as vakr's own. The filter `provider`
   becomes `carrier`.
 - **sunstone.** `enterprise_cid`, which holds a value for each side, becomes the single
@@ -172,15 +171,15 @@ What each project changes:
   `enterprise_circuit_id`, as they do now, or by its `circuit_hid`. On-call's
   `carriers[].provider` becomes `carrier`.
 
-**Which way is down** (P-330). `down_mbps` is the rate toward the A side, and `up_mbps`
-the rate away from it. vakr compares an interface's incoming traffic with `down_mbps`
-when the interface is on the A side, and with `up_mbps` when it is on the Z side.
-Outgoing traffic is compared the other way round. A circuit with no rates of its own
-runs at the port's speed both ways.
+**Which way is down** (P-330, P-388). A circuit's rates have no side. `down_mbps` is the
+rate into the interface the circuit lands on, what it receives. `up_mbps` is the rate out
+of it, what it sends. This holds at the A end and the Z end alike. vakr compares an
+interface's incoming traffic with `down_mbps` and its outgoing traffic with `up_mbps`, at
+every end. A blank rate is the port's speed: a circuit with no rates of its own runs at
+the port's speed both ways. Before 0.9.27, `down_mbps` was the rate toward the A side.
 
 **Utilization is measured against the circuit's rate, not the port's speed,** in each
-direction. A full 100 Mb/s circuit on a 1 Gb/s port shows 100%, not 10%. Where the two
-rates of a circuit differ, the record must say which side the device is on. With each
+direction. A full 100 Mb/s circuit on a 1 Gb/s port shows 100%, not 10%. With each
 percentage, vakr sends the capacity it used and where that came from: the circuit, an
 override in vakr, or the port.
 
@@ -540,7 +539,7 @@ fixture.
 | The shared format: hirdir's bundle, and the bundle for one tool | P-346, P-352, built in 0.9.20 | ADR-037 (4), proposed, after hirdir 0.9.20 | SI-09, proposed |
 | A shared site has a code; a person confirms each first match | P-346, built in 0.9.20; codes are unique already | ADR-037 (2) and (4), proposed | SI-01, proposed |
 | Shared fields under hirdir's names, operators on devices | P-329, built in 0.9.20 | ADR-037 (2), proposed | SI-02, SI-07, proposed |
-| The circuit block, and which way is down | P-330, P-340, P-347, built in 0.9.20 | ADR-037 (3), proposed | SI-03, proposed |
+| The circuit block, and which way is down | P-330, P-340, P-347, built in 0.9.20; rates with no side, P-388, built in 0.9.27 | ADR-037 (3), proposed | SI-03, proposed |
 | One rule for an interface's name | P-331, built in 0.9.20 | ADR-037 (6), proposed | SI-05, proposed |
 | Registrations follow the node through a replacement | P-332, built in 0.9.20 | none | none |
 | What a tool reports: files of device groups, the mode `update` | P-333, P-334, built in 0.9.20 | ADR-037 (4), proposed | none |

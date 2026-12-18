@@ -119,6 +119,13 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   await form.getByLabel("Port speed (Mbps)").fill("1000");
   await form.getByLabel("Rate down (Mbps)").fill("200");
   await form.getByLabel("Rate up (Mbps)").fill("20");
+  // The form says which way is down, and gives a rate no side (P-388).
+  await expect(form.getByLabel("Rate down (Mbps)")).toHaveAccessibleDescription(
+    "The download rate: what each end receives. Blank: the full rate of the port.",
+  );
+  await expect(form.getByLabel("Rate up (Mbps)")).toHaveAccessibleDescription(
+    "The upload rate: what each end sends. Blank: the full rate of the port.",
+  );
   await chooseSide(form, "a", east, eastPath);
   await chooseSide(form, "z", west, westPath);
   await form.getByLabel("Carrier", { exact: true }).selectOption({ label: carrier });
