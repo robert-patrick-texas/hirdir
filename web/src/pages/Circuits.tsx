@@ -536,7 +536,12 @@ export function CircuitDetail() {
             onChanged={changed}
             read={circuit}
           />
-          <CircuitCosts circuit={record} mayEdit={open} onChanged={changed} />
+          <CircuitCosts
+            circuit={record}
+            mayEdit={open}
+            onChanged={changed}
+            onReload={circuit.reload}
+          />
           <CircuitDevices circuit={record} mayEdit={open} onChanged={changed} read={circuit} />
           <CircuitContacts
             circuit={record}
