@@ -311,6 +311,15 @@ function point(page: Page, week: string) {
   return page.locator(`[data-testid="trend-point"][data-week="${week}"]`);
 }
 
+/**
+ * The supply of one week's point, in hundredths. The point may be on show from before, as
+ * the server records the week as it starts: its figures come once the trend is read again,
+ * a moment after the page says the balance was recorded.
+ */
+async function supplyOf(page: Page, week: string): Promise<number> {
+  return Math.round(Number(await point(page, week).getAttribute("data-supply")) * 100);
+}
+
 /** The row of one week in the table of the records. */
 function recordRow(page: Page, week: string) {
   return page.getByTestId("capacity-records").locator(`tr[data-week="${week}"]`);
@@ -399,9 +408,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   // S44. The balance is recorded: this week's point has the supply the report has.
   const week = await recordNow(page, `Before the assistant ${suffix}`);
   await expect(point(page, week)).toHaveCount(1);
-  expect(hundredths(await point(page, week).getAttribute("data-supply"))).toBe(
-    before.supply.active,
-  );
+  await expect.poll(() => supplyOf(page, week)).toBe(before.supply.active);
   await expect(point(page, week)).toHaveAttribute("data-adjusted", "false");
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `Before the assistant ${suffix}`,
@@ -500,9 +507,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   // the supply with the gain.
   expect(await recordNow(page, `With the assistant ${suffix}`)).toBe(week);
   await expect(point(page, week)).toHaveCount(1);
-  expect(hundredths(await point(page, week).getAttribute("data-supply"))).toBe(
-    multiplied.supply.active,
-  );
+  await expect.poll(() => supplyOf(page, week)).toBe(multiplied.supply.active);
   await expect(recordRow(page, week)).toHaveCount(1);
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `With the assistant ${suffix}`,
