@@ -17,6 +17,10 @@
   /* 0.9.27: a warning is orange, an error red (P-387 (2)). */
   --warn: #ad4600;
   --warn-surface: #ffecd6;
+  /* 0.9.27: the amber of a state to notice, apart from the orange of a warning: a badge,
+     the dot of a degraded health and the mark of a field that must be filled (P-387 (2)). */
+  --amber: #7a5200;
+  --amber-surface: #fff4cc;
   --focus: #0b63ce;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -38,6 +42,8 @@
     --info-surface: #1b2a3c;
     --warn: #ff9f43;
     --warn-surface: #3a2410;
+    --amber: #f2cc60;
+    --amber-surface: #3a2f0d;
     --focus: #8fc1ff;
   }
 }
@@ -332,15 +338,15 @@ textarea[aria-invalid="true"] {
   margin: 0.3rem 0 0;
 }
 
-/* A field that must be filled says so at a glance (P-260): the word in the orange of a
-   warning, on its ground, and a mark down the left edge of the field while it is still
-   empty. The rule of the mark is among the last of this file. */
+/* A field that must be filled says so at a glance (P-260): the word in amber, on its
+   ground, and a mark down the left edge of the field while it is still empty. The rule of
+   the mark is among the last of this file. */
 .field .required {
   margin-left: 0.35rem;
   padding: 0 0.35rem 0 0.1rem;
   border-radius: 0.25rem;
-  background: var(--warn-surface);
-  color: var(--warn);
+  background: var(--amber-surface);
+  color: var(--amber);
   font-weight: 600;
   font-size: 0.8rem;
   white-space: nowrap;
@@ -773,10 +779,10 @@ tr.dim th {
 .badge {
   margin-left: 0.6rem;
   padding: 0.1rem 0.5rem;
-  background: var(--warn-surface);
-  border: 1px solid var(--warn);
+  background: var(--amber-surface);
+  border: 1px solid var(--amber);
   border-radius: 4px;
-  color: var(--warn);
+  color: var(--amber);
   font-size: 0.85rem;
   font-weight: 600;
   vertical-align: middle;
@@ -1410,7 +1416,7 @@ td:where(:not(.row-form > td)) select {
 }
 
 .health-degraded .health-dot {
-  background: var(--warn);
+  background: var(--amber);
 }
 
 .health-failed .health-dot {
@@ -1458,7 +1464,7 @@ td:where(:not(.row-form > td)) select {
 }
 
 .health-part-degraded {
-  background: var(--warn);
+  background: var(--amber);
 }
 
 .health-part-failed {
@@ -1991,8 +1997,8 @@ td.rank {
   --trend-layer-3: #a87800;
   --trend-layer-4: #1f8593;
   --trend-layer-5: #a8395f;
-  /* The amber a corrected week had before 0.9.27, apart from the orange of a warning. */
-  --trend-adjusted: #7a5200;
+  /* The amber of a state to notice, which a corrected week had before 0.9.27 too. */
+  --trend-adjusted: var(--amber);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2004,7 +2010,6 @@ td.rank {
     --trend-layer-3: #f2cc60;
     --trend-layer-4: #7fd0da;
     --trend-layer-5: #e88aa8;
-    --trend-adjusted: #f2cc60;
   }
 }
 
@@ -2948,10 +2953,11 @@ dialog.removal-dialog {
   font-size: 0.875rem;
 }
 
-/* A registration whose system reports the item no more, to be looked at (P-249). */
+/* A registration whose system reports the item no more, to be looked at (P-249): a state
+   to notice, in the ground of a badge. */
 .to-look-at,
 .registration-review-line {
-  background: var(--warn-surface);
+  background: var(--amber-surface);
 }
 
 /* 0.9.8, lane W3 */
@@ -3901,7 +3907,7 @@ button:hover:not(:disabled) {
 .field input:required:invalid,
 .field select:required:invalid,
 .field textarea:required:invalid {
-  box-shadow: inset 3px 0 0 var(--warn);
+  box-shadow: inset 3px 0 0 var(--amber);
 }
 
 .alert p:last-child,

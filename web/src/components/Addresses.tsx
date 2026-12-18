@@ -17,7 +17,7 @@ import {
   primaryText,
   typedFamily,
 } from "../lib/addresses";
-import { useAction, useLoad } from "../lib/hooks";
+import { useAction, useLoad, useRemoved } from "../lib/hooks";
 import { EVERY, useNetworkOptions } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
@@ -99,9 +99,16 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
   );
   const networks = useNetworkOptions();
   const rows = addresses.data?.items ?? [];
+  // 0.9.27: an address that someone else removed meanwhile is said above the table, and the
+  // addresses are read again, so that its row goes (P-386).
+  const removed = useRemoved(addresses.reload);
   // 0.9.27: one action for the rows, which takes the version of the address pressed: its
   // stale refusal stands in its row (P-386 (2)).
-  const action = useAction((hid) => rows.find((one) => one.hid === hid)?.row_version);
+  const action = useAction(
+    (hid) => rows.find((one) => one.hid === hid)?.row_version,
+    undefined,
+    removed.heard,
+  );
   // The primary management addresses first, as the server lists them, until a header is
   // pressed.
   const sorting = useSorting(rows, COLUMNS);
@@ -149,6 +156,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       <Problem error={addresses.error} />
       {/* A removal's refusal: it sends no version. */}
       <Problem error={action.row === null ? action.error : null} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {addresses.loading && !addresses.data && <UnderWay words="Loading…" />}
       {addresses.data && rows.length === 0 && (

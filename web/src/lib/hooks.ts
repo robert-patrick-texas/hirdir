@@ -368,14 +368,84 @@ export function offersReload(error: ApiError): boolean {
 // What an action of a table has seen after a change sent for no row.
 const NO_ROW = { row: null, version: undefined };
 
+// 0.9.27: the record a change that sends several was refused for (review of round 3, pages-1).
+const refusedFor = new WeakMap<ApiError, Row>();
+
+/**
+ * Send one request of a change that sends several records, as Up and Down send each value
+ * whose place number changes, and name the record it sends. A stale refusal is then kept for
+ * that record, not for the row pressed, which may not be among them.
+ */
+export async function sendFor<T>(record: Row, request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (thrown) {
+    const failure = toApiError(thrown);
+    refusedFor.set(failure, record);
+    throw failure;
+  }
+}
+
+// 0.9.27: the refusals of a change of a row whose record someone else removed meanwhile.
+const removals = new WeakSet<ApiError>();
+
+/**
+ * 0.9.27: whether a refusal is of a row of a table whose record someone else removed
+ * meanwhile: a change of the row answered not found, by an action given the means to tell
+ * its table. The table says so above its rows, as a warning (P-386).
+ */
+export function removedMeanwhile(error: ApiError | null): boolean {
+  return error !== null && removals.has(error);
+}
+
+/** What a table says of a row that someone else removed meanwhile. */
+export interface Removed {
+  /** The refusal of the change of that row, said above the table: null for none. */
+  error: ApiError | null;
+  /** Given to each `useAction` of the table's rows, which tells it of such a refusal. */
+  heard: (error: ApiError) => void;
+}
+
+/**
+ * 0.9.27, the owner's answer of 2026-12-18: a button of a row pressed on a record that
+ * someone else removed meanwhile says "Not saved: someone else removed it." above its table,
+ * in orange, and the table reads its rows again, so that the row goes (P-386). The next
+ * change sent from the page takes the words away, as it does the words of a change done.
+ */
+export function useRemoved(reload: () => void): Removed {
+  const [error, setError] = useState<ApiError | null>(null);
+  useEffect(
+    () =>
+      hearChanges((heard) => {
+        if (heard === "sent") setError(null);
+      }),
+    [],
+  );
+  const heard = useCallback(
+    (failure: ApiError) => {
+      setError(failure);
+      reload();
+    },
+    [reload],
+  );
+  return { error, heard };
+}
+
 /**
  * 0.9.27: whether a failure is said as a warning, in orange, and not as an error, in red
  * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
- * refusal, a press not sent, and a busy server or a proxy's 429, which ask to wait. A value
- * refused, the server out of reach and a fault of the server are errors.
+ * refusal, a press not sent, a busy server, a change that waited for another to be stored
+ * or a proxy's 429, which ask to wait, and a row that someone else removed meanwhile (P-386).
+ * A value refused, the server out of reach and a fault of the server are errors.
  */
 export function warns(error: ApiError): boolean {
-  return offersReload(error) || error.busy !== null || error.status === 429;
+  return (
+    offersReload(error) ||
+    error.busy !== null ||
+    error.waited ||
+    error.status === 429 ||
+    removedMeanwhile(error)
+  );
 }
 
 /** The classes of the notice of a failure: a warning or an error (P-387 (2)). */
@@ -399,8 +469,20 @@ export function noticeClass(error: ApiError): string {
  * 0.9.27: one action that the rows of a table share is given `versions` in place of one
  * version, and each change the row it is sent with, `run(change, { version, hid })`. Every
  * rule above then holds for the row of the last change, which `row` names (P-386 (2)).
+ *
+ * 0.9.27: a change that sends several records names each with `sendFor`. Its stale refusal
+ * is kept for the record refused, so that a press of the same row after Reload is not sent
+ * until the page holds that record newer, and then is (review of round 3, pages-1).
+ *
+ * 0.9.27: an action of the rows of a table is given `removed`, from `useRemoved` of its
+ * table. A change it sends that the server answers not found is told there, and kept in no
+ * row: someone else removed the record meanwhile (P-386).
  */
-export function useAction(version?: number | Versions, hid?: string): Action {
+export function useAction(
+  version?: number | Versions,
+  hid?: string,
+  removed?: (error: ApiError) => void,
+): Action {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const own = typeof version === "function" ? undefined : version;
@@ -421,16 +503,37 @@ export function useAction(version?: number | Versions, hid?: string): Action {
     version: own,
     hid,
   });
+  // The versions the page has of the rows of a table, as it has them now, and what the table
+  // is told of a row removed meanwhile.
+  const rows = useRef(typeof version === "function" ? version : undefined);
+  const gone = useRef(removed);
   useEffect(() => {
     record.current = { version: own, hid };
-  }, [own, hid]);
-  // The last stale refusal, the version it refused and the record of that version.
-  const refused = useRef<{ error: ApiError; at: number; whose: string | undefined } | null>(null);
+    rows.current = typeof version === "function" ? version : undefined;
+    gone.current = removed;
+  });
+  // The last stale refusal, the version it refused, the record of that version, and the
+  // record whose press sent it.
+  const refused = useRef<{
+    error: ApiError;
+    at: number;
+    whose: string | undefined;
+    pressed: string | undefined;
+  } | null>(null);
   const run = useCallback<Action["run"]>(async (change, of) => {
     const { version: at, hid: whose } = of ?? record.current;
     setSeen((was) => (of ? { row: of.hid, version: of.version } : was.row === null ? was : NO_ROW));
     const was = refused.current;
-    if (was && was.at === at && was.whose === whose && reloads.has(was.error)) {
+    // The version the page holds of the record refused, where this press sends it again: the
+    // record pressed, or another that a press of the same row sent and was refused for.
+    const holds = !was
+      ? undefined
+      : was.whose === whose
+        ? at
+        : was.pressed === whose && was.whose !== undefined
+          ? rows.current?.(was.whose)
+          : undefined;
+    if (was && holds === was.at && reloads.has(was.error)) {
       const failure = notSent();
       setError(failure);
       // As for a change refused: the page does not say done and refused at once (P-182).
@@ -448,7 +551,20 @@ export function useAction(version?: number | Versions, hid?: string): Action {
       return { ok: true, value };
     } catch (thrown) {
       const failure = toApiError(thrown);
-      if (failure.stale && at !== undefined) refused.current = { error: failure, at, whose };
+      // 0.9.27: the record of a row that someone else removed meanwhile is said by its table,
+      // which reads its rows again, and not in the row, which goes (P-386).
+      if (failure.status === 404 && gone.current) {
+        removals.add(failure);
+        gone.current(failure);
+        tell("refused");
+        return { ok: false, error: failure };
+      }
+      // A change that sends several records names the one refused (sendFor).
+      const named = refusedFor.get(failure);
+      const stale = named ? { at: named.version, whose: named.hid } : { at, whose };
+      if (failure.stale && stale.at !== undefined) {
+        refused.current = { error: failure, at: stale.at, whose: stale.whose, pressed: whose };
+      }
       if (whose !== undefined && at !== undefined) {
         const was = lost.get(whose);
         if (unanswered(failure)) lost.set(whose, Math.max(at, was ?? at));

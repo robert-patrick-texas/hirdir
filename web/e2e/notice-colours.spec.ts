@@ -5,11 +5,22 @@
 // a main one, as Resume the apply of a stopped import, in the colours of a main button, and
 // a disabled one in its grey.
 //
+// 0.9.27, the owner's answers of 2026-12-18: a state to notice keeps an amber of its own,
+// apart from the orange of a warning: a badge, the dot of a degraded health and the mark of
+// a field that must be filled. Its words have a contrast of at least 4.5 to 1 with its ground,
+// and its edge and its dot at least 3 to 1 with the page. The long note of a warning keeps its
+// words in the colour of the text. A change refused because another was being stored is a
+// warning, as a busy server is.
+//
 // The file keeps the rules of support.ts: an Admin of its own, and it makes nothing: a
-// notice of each kind is put on the page, measured and taken away.
+// notice of each kind is put on the page, measured and taken away, and a change refused is
+// answered by the browser, before it reaches the server.
 
 import { expect } from "@playwright/test";
 import { expectClean, signIn, test, watch } from "./support";
+
+/** What a change that waited for another to be stored is answered, as the server answers it. */
+const WAITED = "another change is being stored and this one was not made; try again in a moment";
 
 type Rgb = [number, number, number];
 
@@ -59,7 +70,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await signIn(page, account);
 
-    const { warn, error, colours } = await page.evaluate(() => {
+    const { warn, error, badge, dot, required, note, colours } = await page.evaluate(() => {
       /** A custom property of the page, as the browser computes a colour. */
       const property = (name: string) => {
         const span = document.createElement("span");
@@ -98,12 +109,41 @@ for (const scheme of ["light", "dark"] as const) {
         box.remove();
         return found;
       };
+      /** An element of the page in the classes given, within others, measured and taken away. */
+      const measured = (classes: readonly string[]) => {
+        const [outer, ...inner] = classes.map((name) => {
+          const one = document.createElement(name === "warning" ? "p" : "span");
+          one.className = name;
+          one.textContent = "Words";
+          return one;
+        });
+        if (!outer) throw new Error("no classes");
+        let at = outer;
+        for (const one of inner) {
+          at.replaceChildren(one);
+          at = one;
+        }
+        document.body.append(outer);
+        const style = getComputedStyle(at);
+        const found = {
+          words: style.color,
+          edge: style.borderLeftColor,
+          ground: style.backgroundColor,
+        };
+        outer.remove();
+        return found;
+      };
       return {
         warn: notice("warn"),
         error: notice("error"),
+        badge: measured(["badge"]),
+        dot: measured(["health-degraded", "health-dot"]),
+        required: measured(["field", "required"]),
+        note: measured(["warning"]),
         colours: {
           page: property("--bg"),
           warn: property("--warn"),
+          amber: property("--amber"),
           danger: property("--danger"),
           text: property("--text"),
           contrast: property("--accent-contrast"),
@@ -135,6 +175,57 @@ for (const scheme of ["light", "dark"] as const) {
     };
     expect(warn.buttons).toEqual(own);
     expect(error.buttons).toEqual(own);
+
+    // 0.9.27: a badge, the dot of a degraded health and the mark of a field that must be
+    // filled are in an amber of their own, which is not the orange of a warning.
+    expect([badge.words, badge.edge, dot.ground, required.words]).toEqual([
+      colours.amber,
+      colours.amber,
+      colours.amber,
+      colours.amber,
+    ]);
+    expect(colours.amber).not.toBe(colours.warn);
+    expect(hue(colours.amber) - hue(colours.warn)).toBeGreaterThanOrEqual(10);
+    expect(contrast(badge.words, badge.ground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(required.words, required.ground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(badge.edge, colours.page)).toBeGreaterThanOrEqual(3);
+    expect(contrast(dot.ground, colours.page)).toBeGreaterThanOrEqual(3);
+    // The long note of a warning: its edge orange, its words in the colour of the text.
+    expect([note.edge, note.words]).toEqual([colours.warn, colours.text]);
     await expectClean(page, seen);
   });
 }
+
+test("a change refused because another was being stored is a warning, in orange", async ({
+  page,
+  account,
+  context,
+}) => {
+  const seen = await watch(context);
+  await signIn(page, account);
+  // The change is answered here, as the server answers one that waited: nothing is stored.
+  await page.route("**/api/v1/settings/*", (route) =>
+    route.request().method() === "PUT"
+      ? route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          headers: { "Retry-After": "1" },
+          json: { type: "about:blank", title: "Busy", status: 503, detail: WAITED },
+        })
+      : route.fallback(),
+  );
+  const key = "max_items_per_request";
+  await page.goto("./admin/settings");
+  const row = page.getByTestId("settings").locator(`tr[data-setting="${key}"]`);
+  await row.getByRole("button", { name: `Change ${key}` }).click();
+  const form = page.getByTestId("setting-form");
+  await form.getByLabel("New value").fill("2000");
+  await form.getByRole("button", { name: "Set", exact: true }).click();
+  const notice = form.locator(".alert");
+  await expect(notice).toHaveClass("alert alert-warn");
+  await expect(notice).toHaveText(
+    "Busy. Another change is being stored and this one was not made; try again in a moment.",
+  );
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen, ["503 PUT"]);
+});

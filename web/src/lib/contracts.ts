@@ -79,10 +79,15 @@ export function nextTermText(next: NextTerm): string {
  * at the version it will have once the term is written down: a change that was read
  * before is refused, and is not made to a term it was not meant for. Blank for a record
  * with no term to come, which only a person changes. 0.9.27: in the owner's words, before
- * the "Reload, then try again." of every stale refusal (P-387 (1)).
+ * the "Reload, then try again." of every stale refusal (P-387 (1)). Blank too before the day
+ * the term begins, `today` in the application's time zone: it cannot have begun yet (review
+ * of round 3, pages-3).
  */
-export function staleCause(record: { next_term: { starts_on: string } | null }): string {
-  if (!record.next_term) return "";
+export function staleCause(
+  record: { next_term: { starts_on: string } | null },
+  today: string,
+): string {
+  if (!record.next_term || record.next_term.starts_on > today) return "";
   return `Not saved: someone else changed it, or its next term began ${record.next_term.starts_on}.`;
 }
 

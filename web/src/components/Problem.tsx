@@ -8,18 +8,24 @@ import {
   noteReload,
   noticeClass,
   offersReload,
+  removedMeanwhile,
   staleAfterLost,
 } from "../lib/hooks";
 import { keyboardAfterReload } from "../lib/keyboard";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
 
+/** No other cause than another person: the parts of a page that the cause is not of. */
+export const NO_CAUSE = () => "";
+
 /**
  * What else than another person may have changed the record a page shows, said where a
  * change of it is refused as stale: the next term of a contract, which moves its version
- * on the day it begins. A page gives it around the forms of that record alone.
+ * on the day it begins. A page gives it around the forms of that record alone. 0.9.27: it is
+ * worked out as the refusal is shown, as the day may have come since the page was drawn
+ * (review of round 3, pages-3).
  */
-export const StaleCause = createContext("");
+export const StaleCause = createContext<() => string>(NO_CAUSE);
 
 /**
  * Why a save is refused as stale after a save of the same record whose answer was lost, in
@@ -30,6 +36,9 @@ const UNANSWERED = "Not saved: your last save got no answer but may be stored.";
 
 /** Why a save is refused as stale, where the page names no other cause (P-387 (1)). */
 const STALE = "Not saved: someone else changed it first.";
+
+/** 0.9.27: a row's change, where someone else removed its record meanwhile (P-386). */
+const REMOVED = "Not saved: someone else removed it.";
 
 interface ProblemProps {
   error: ApiError | null;
@@ -75,7 +84,7 @@ export function Problem(props: ProblemProps) {
   useEffect(() => {
     if (byKeyboard) keyboardAfterReload(region.current);
   }, [byKeyboard]);
-  const cause = useContext(StaleCause);
+  const cause = useContext(StaleCause)();
   // A message about a field the form shows is shown beside its input, not here. 0.9.26: nor
   // is one in the very words of the refusal, said above already (P-380).
   const others = fieldErrors(visible, shown).rest.filter(
@@ -112,6 +121,8 @@ export function Problem(props: ProblemProps) {
               <strong>Record changed.</strong>{" "}
               {staleAfterLost(visible) ? UNANSWERED : cause || STALE} Reload, then try again.
             </p>
+          ) : removedMeanwhile(visible) ? (
+            <p>{REMOVED}</p>
           ) : (
             <p>
               {heading && <strong>{sentence(heading)} </strong>}

@@ -254,6 +254,73 @@ test("Down, refused because somebody else changed the value below, moves the val
   }
 });
 
+// Review of round 3, pages-1: a value moved up to the first place, numbered 10 already, keeps
+// its number. The move sends only the values whose number changes, so the stale refusal is of
+// the value above, and Reload leaves the value pressed at the version it had.
+test("Up of a value that keeps its place number, refused because somebody else changed the value above, moves the value after Reload", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const list = "replacement_reason";
+  const listed = `/choices?list=${list}`;
+  // The value above is first of all, and the value pressed second, numbered 10: before every
+  // value of the list numbered 10 too, as its value comes first.
+  const [above, pressed] = [`b_${id.replace(/-/g, "_")}`, `a_${id.replace(/-/g, "_")}`];
+  const made: string[] = [];
+  for (const [value, sort] of [
+    [above, -10],
+    [pressed, 10],
+  ] as const) {
+    const choice = await make(request, headers, "/choices", {
+      list,
+      value,
+      label: `Label ${value}`,
+      sort,
+      active: false,
+    });
+    made.push(choice.hid);
+  }
+  try {
+    const first = await read<Array<{ value: string }>>(request, headers, listed);
+    expect(first.slice(0, 2).map((choice) => choice.value)).toEqual([above, pressed]);
+    const { seen, settled } = await open(page, account);
+    await page.goto(`./admin/choices?list=${list}`);
+    const rowOf = (value: string) =>
+      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
+    const row = rowOf(pressed);
+    const up = row.getByRole("button", { name: `Move ${pressed} up` });
+    await expect(up).toBeEnabled();
+    await settled();
+    const upper = `/choices/${made[0]}`;
+    await changeIt(request, headers, upper, listed, { label: `Theirs ${id}` });
+    const refused = answer(page, "PATCH", upper);
+    await up.click();
+    expect((await refused).status()).toBe(409);
+    await expect(row.locator(".alert > p").first()).toContainText("Record changed.");
+    const reread = answer(page, "GET", "/choices");
+    await row.getByRole("button", { name: "Reload", exact: true }).click();
+    expect((await reread).status()).toBe(200);
+    await expect(rowOf(above).getByLabel(`Label of ${above}`)).toHaveValue(`Theirs ${id}`);
+
+    // The list as it is now: the move is sent, and the value goes above the other.
+    const moved = answer(page, "PATCH", upper);
+    await up.click();
+    expect((await moved).status()).toBe(200);
+    await expect(page.getByText(`${pressed} was moved.`)).toBeVisible();
+    await expect(row.locator(".alert")).toHaveCount(0);
+    const order = await read<Array<{ value: string }>>(request, headers, listed);
+    expect(order.slice(0, 2).map((choice) => choice.value)).toEqual([pressed, above]);
+    await expectClean(page, seen, ["409 PATCH"]);
+  } finally {
+    for (const hid of made) {
+      const gone = await request.delete(`./api/v1/choices/${hid}`, { headers });
+      expect(gone.status(), await gone.text()).toBe(204);
+    }
+  }
+});
+
 test("a box of the external systems says its stale refusal above the boxes, which goes once the registration is read newer, sends nothing after Reload until it is read, and says when its answer before was lost", async ({
   page,
   account,
@@ -321,4 +388,153 @@ test("a box of the external systems says its stale refusal above the boxes, whic
   await expect(box).not.toBeChecked();
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+});
+
+/** Somebody else removes a record through the API. */
+async function removeIt(request: APIRequestContext, headers: Headers, path: string) {
+  const gone = await request.delete(`./api/v1${path}`, { headers });
+  expect(gone.status(), `delete ${path}: ${await gone.text()}`).toBe(204);
+}
+
+// 0.9.27, the owner's answer of 2026-12-18: a button of a row pressed on a record that somebody
+// else removed meanwhile says so above its table, in orange, and the rows are read again, so
+// that the row goes (P-386).
+test("a button that one action serves for the rows of a table, pressed on a record that somebody else removed meanwhile, says so above the table, and the row goes", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const words = "Not saved: someone else removed it.";
+  const { seen, settled } = await open(page, account);
+
+  // Up of a value of a list of choices, and Save of the label of another in its row.
+  const list = "replacement_reason";
+  const listed = `/choices?list=${list}`;
+  const after = (await read<Array<{ sort: number }>>(request, headers, listed)).reduce(
+    (highest, choice) => Math.max(highest, choice.sort),
+    0,
+  );
+  const values = ["a", "b", "c"].map((one) => `gone_${one}_${id.replace(/-/g, "_")}`);
+  const made: string[] = [];
+  for (const [place, value] of values.entries()) {
+    const choice = await make(request, headers, "/choices", {
+      list,
+      value,
+      label: `Label ${place + 1} ${id}`,
+      sort: after + 10 * (place + 1),
+      active: false,
+    });
+    made.push(choice.hid);
+  }
+  try {
+    await page.goto(`./admin/choices?list=${list}`);
+    const rowOf = (value: string) =>
+      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
+    const [, moved, saved] = [values[0] ?? "", values[1] ?? "", values[2] ?? ""];
+    const up = rowOf(moved).getByRole("button", { name: `Move ${moved} up` });
+    await expect(up).toBeEnabled();
+    await settled();
+    await removeIt(request, headers, `/choices/${made[1]}`);
+    let refused = answer(page, "PATCH", `/choices/${made[1]}`);
+    let reread = answer(page, "GET", "/choices");
+    await up.click();
+    expect((await refused).status()).toBe(404);
+    expect((await reread).status()).toBe(200);
+    const told = page.locator(".alert-warn", { hasText: words });
+    await expect(told).toHaveText(words);
+    await expect(rowOf(moved)).toHaveCount(0);
+    await expect(page.locator("table .alert")).toHaveCount(0);
+
+    await removeIt(request, headers, `/choices/${made[2]}`);
+    await rowOf(saved).getByLabel(`Label of ${saved}`).fill(`Mine ${id}`);
+    refused = answer(page, "PATCH", `/choices/${made[2]}`);
+    reread = answer(page, "GET", "/choices");
+    await rowOf(saved).getByRole("button", { name: "Save", exact: true }).click();
+    expect((await refused).status()).toBe(404);
+    expect((await reread).status()).toBe(200);
+    await expect(told).toHaveText(words);
+    await expect(rowOf(saved)).toHaveCount(0);
+    await expect(page.locator("table .alert")).toHaveCount(0);
+  } finally {
+    const gone = await request.delete(`./api/v1/choices/${made[0]}`, { headers });
+    expect(gone.status(), await gone.text()).toBe(204);
+  }
+
+  // Make primary of an address.
+  const item = await make(request, headers, "/items", {
+    hostname: `${id}-gone`,
+    lifecycle_state: "Delivered",
+  });
+  const [first, second] = ["2001:db8:7::1", "2001:db8:7::2"];
+  await make(request, headers, "/addresses", {
+    item_hid: item.hid,
+    address: first,
+    role: "management",
+    is_primary: true,
+  });
+  const address = await make(request, headers, "/addresses", {
+    item_hid: item.hid,
+    address: second,
+    role: "management",
+  });
+  await page.goto(`./items/${item.hid}`);
+  const addresses = region(page, "Addresses");
+  const row = addresses.locator(`tr[data-address="${second}"]`);
+  const primary = row.getByRole("button", { name: /^Make .* primary/ });
+  await expect(primary).toBeVisible();
+  await settled();
+  await removeIt(request, headers, `/addresses/${address.hid}`);
+  const refused = answer(page, "PATCH", `/addresses/${address.hid}`);
+  const reread = answer(page, "GET", "/addresses");
+  await primary.click();
+  expect((await refused).status()).toBe(404);
+  expect((await reread).status()).toBe(200);
+  await expect(addresses.locator(".alert-warn")).toHaveText(words);
+  await expect(row).toHaveCount(0);
+  await expect(addresses.locator("table .alert")).toHaveCount(0);
+  await expect(addresses.locator(`tr[data-address="${first}"]`)).toBeVisible();
+
+  // A box of the external systems an item is registered with.
+  const maker = await make(request, headers, "/vendors", { name: `Example Networks ${id}` });
+  const model = await make(request, headers, "/catalog-entries", {
+    vendor_hid: maker.hid,
+    pid: `EN-48P-${id}`,
+    type: "switch",
+  });
+  const poller = `Poller ${id}`;
+  const system = await make(request, headers, "/external-systems", {
+    name: poller,
+    integration: "registered",
+    vendor_hid: maker.hid,
+    shows_on: ["items"],
+  });
+  const registered = await make(request, headers, "/items", {
+    catalog_entry_hid: model.hid,
+    hostname: `${id}-registered`,
+  });
+  const registration = await make(request, headers, "/registrations", {
+    system_hid: system.hid,
+    item_hid: registered.hid,
+    status: "pending",
+  });
+  await page.goto(`./items/${registered.hid}`);
+  const part = region(page, "External systems");
+  const box = part
+    .getByRole("group", { name: "Registered with" })
+    .getByRole("checkbox", { name: poller, exact: true });
+  await expect(box).toBeChecked();
+  await settled();
+  await removeIt(request, headers, `/registrations/${registration.hid}`);
+  const unticked = answer(page, "PATCH", `/registrations/${registration.hid}`);
+  const again = answer(page, "GET", "/registrations");
+  await box.press("Space");
+  expect((await unticked).status()).toBe(404);
+  expect((await again).status()).toBe(200);
+  await expect(part.locator(".alert-warn")).toHaveText(words);
+  await expect(part.getByTestId("registrations")).toHaveCount(0);
+  await expect(box).not.toBeChecked();
+
+  await expectClean(page, seen, ["404 PATCH", "404 PATCH", "404 PATCH", "404 PATCH"]);
 });

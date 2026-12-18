@@ -574,16 +574,21 @@ describe("covering items", () => {
 });
 
 describe("a change that is refused as stale", () => {
-  it("says that a term still to begin may have begun, and names its day", () => {
+  it("says that the next term may have begun, and names its day, from that day on", () => {
     const next = { number: "CON-2027-0002", starts_on: "2027-01-01", ends_on: "2027-12-31" };
     // 0.9.27: in the owner's words (P-387 (1)).
-    expect(staleCause({ next_term: next })).toBe(
-      "Not saved: someone else changed it, or its next term began 2027-01-01.",
-    );
+    for (const today of ["2027-01-01", "2027-01-02"]) {
+      expect(staleCause({ next_term: next }, today)).toBe(
+        "Not saved: someone else changed it, or its next term began 2027-01-01.",
+      );
+    }
+    // Before that day the term has not begun: only another person changed the record
+    // (review of round 3, pages-3).
+    expect(staleCause({ next_term: next }, "2026-12-31")).toBe("");
   });
 
   it("says nothing of its own for a record with no term to come", () => {
-    expect(staleCause({ next_term: null })).toBe("");
+    expect(staleCause({ next_term: null }, "2027-01-01")).toBe("");
   });
 });
 

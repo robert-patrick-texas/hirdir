@@ -130,6 +130,8 @@ interface LooseOptions {
 }
 
 const STALE_TITLE = "Stale version";
+/** The title of the server's own 503: a busy server, or a change that waited for another. */
+const BUSY_TITLE = "Busy";
 
 /** The record that already has the value a change was refused for (P-207). */
 export type ExistingRecord = Schemas["ProblemRecord"];
@@ -232,6 +234,14 @@ export class ApiError extends Error {
   /** The record changed since it was read: read it again before changing it. */
   get stale(): boolean {
     return this.status === 409 && this.title === STALE_TITLE;
+  }
+
+  /**
+   * 0.9.27: the change waited for another that was being stored, and was not made: the
+   * server's own 503, with no measures of a busy server. Try it again in a moment.
+   */
+  get waited(): boolean {
+    return this.status === 503 && this.busy === null && this.title === BUSY_TITLE;
   }
 
   /** The request was stopped by the page itself, as when the reader moved on. */

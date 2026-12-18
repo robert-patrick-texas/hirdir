@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
+import type { ApiError } from "../api/client";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { CheckField, SelectField, TextField } from "../components/Field";
@@ -9,7 +10,7 @@ import { ChangedMeanwhile } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
-import { useAction, useHeld, useLoad, useTitle } from "../lib/hooks";
+import { sendFor, useAction, useHeld, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { CHOICE_LISTS, optionLabel } from "../lib/options";
 import type { Option } from "../lib/patch";
 import { reordered } from "../lib/reorder";
@@ -105,9 +106,16 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
   );
   const [done, setDone] = useState("");
   const rows = choices.data ?? [];
+  // 0.9.27: a value that someone else removed meanwhile is said above the table, and the
+  // list is read again, so that its row goes (P-386).
+  const removed = useRemoved(choices.reload);
   // 0.9.27: one action for the rows, which takes the version of the value pressed: its stale
   // refusal stands in its row (P-386 (2)).
-  const action = useAction((hid) => rows.find((one) => one.hid === hid)?.row_version);
+  const action = useAction(
+    (hid) => rows.find((one) => one.hid === hid)?.row_version,
+    undefined,
+    removed.heard,
+  );
   const sorting = useSorting(rows, {
     value: (choice) => choice.value,
     label: (choice) => choice.label,
@@ -131,11 +139,15 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     setDone("");
     const result = await action.run(
       async () => {
+        // Each value is named as it is sent: a stale refusal is of that value, which may not
+        // be the value moved, as that keeps its place number where it has the new one already.
         for (const change of reordered(rows, choice.hid, by)) {
-          await api.request("patch", "/api/v1/choices/{hid}", {
-            path: { hid: change.hid },
-            body: { row_version: change.row_version, sort: change.sort },
-          });
+          await sendFor({ version: change.row_version, hid: change.hid }, () =>
+            api.request("patch", "/api/v1/choices/{hid}", {
+              path: { hid: change.hid },
+              body: { row_version: change.row_version, sort: change.sort },
+            }),
+          );
         }
       },
       { version: choice.row_version, hid: choice.hid },
@@ -170,6 +182,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       <Problem error={choices.error} />
       {/* A removal's refusal: it sends no version. */}
       <Problem error={action.row === null ? action.error : null} />
+      <Problem error={removed.error} />
       <Notice text={done} />
       {choices.loading && !choices.data && <UnderWay words="Loading…" />}
       {choices.data && sorted && (
@@ -215,6 +228,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                       choice={choice}
                       onChanged={changed}
                       onReload={choices.reload}
+                      onRemoved={removed.heard}
                     />
                   ) : (
                     <>
@@ -287,6 +301,8 @@ interface ChoiceRowProps {
   choice: Choice;
   onChanged: (text: string) => void;
   onReload: () => void;
+  /** The value was removed meanwhile: its table says so. */
+  onRemoved: (error: ApiError) => void;
 }
 
 /**
@@ -297,13 +313,13 @@ interface ChoiceRowProps {
  * read again until it is changed here, and says so where somebody else changed it
  * meanwhile. Reload drops it (P-386).
  */
-function ChoiceRow({ choice, onChanged, onReload }: ChoiceRowProps) {
+function ChoiceRow({ choice, onChanged, onReload, onRemoved }: ChoiceRowProps) {
   const [label, setLabel, undoLabel, labelMeanwhile] = useHeld(choice.label, choice.label);
   const [active, setActive, undoActive, activeMeanwhile] = useHeld(
     choice.active,
     choice.active ? "Yes" : "No",
   );
-  const action = useAction(choice.row_version, choice.hid);
+  const action = useAction(choice.row_version, choice.hid, onRemoved);
   const dirty = label.trim() !== choice.label || active !== choice.active;
 
   async function save() {
