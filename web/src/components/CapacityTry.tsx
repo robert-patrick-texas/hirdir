@@ -352,13 +352,13 @@ function refusalText(error: ApiError): string {
  * Which settings were saved and which were refused, each with why. 0.9.24: both regions are
  * on the page before the words come, so that a screen reader says them (P-366).
  */
-function SavedList({ saved }: { saved: readonly Saved[] }) {
+export function SavedList({ saved }: { saved: readonly Saved[] }) {
   const good = saved.filter((one) => one.ok);
-  const bad = saved.filter((one) => !one.ok);
-  // 0.9.27: a warning, in orange, where each was changed after this Try, and says so in its
-  // own words, which begin "Not saved:"; an error, in red, where any other was refused
-  // (P-387 (2)).
-  const warns = bad.every((one) => one.stale);
+  // 0.9.27: a warning, in orange, of those changed after this Try, each in its own words,
+  // which begin "Not saved:"; an error, in red, of any other refused, under "Not saved:"
+  // (P-387 (2)). Each in a notice of its own, where both are (review of round 3, pages-7).
+  const stale = saved.filter((one) => !one.ok && one.stale);
+  const refused = saved.filter((one) => !one.ok && !one.stale);
   return (
     <div data-testid="try-saved">
       <Notice
@@ -369,27 +369,34 @@ function SavedList({ saved }: { saved: readonly Saved[] }) {
         }
       />
       <div aria-live="assertive" aria-atomic="true">
-        {bad.length > 0 && (
-          <div
-            className={warns ? "alert alert-warn" : "alert alert-error"}
-            data-testid="try-refused"
-          >
-            {!warns && (
-              <p>
-                <strong>Not saved:</strong>
-              </p>
-            )}
-            <ul>
-              {bad.map((one) => (
-                <li key={one.key} data-setting={one.key}>
-                  <span className="mono">{one.key}</span>: {one.message}
-                </li>
-              ))}
-            </ul>
+        {stale.length > 0 && (
+          <div className="alert alert-warn" data-testid="try-stale">
+            <NotSaved settings={stale} />
+          </div>
+        )}
+        {refused.length > 0 && (
+          <div className="alert alert-error" data-testid="try-refused">
+            <p>
+              <strong>Not saved:</strong>
+            </p>
+            <NotSaved settings={refused} />
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** The settings a Save did not save, each with why. */
+function NotSaved({ settings }: { settings: readonly Saved[] }) {
+  return (
+    <ul>
+      {settings.map((one) => (
+        <li key={one.key} data-setting={one.key}>
+          <span className="mono">{one.key}</span>: {one.message}
+        </li>
+      ))}
+    </ul>
   );
 }
 

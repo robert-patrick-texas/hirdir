@@ -356,7 +356,7 @@ test("Saving… of the settings tried is heard too, and so is what became of the
   await panel.getByRole("button", { name: "Save these settings" }).click();
   await expect(panel.getByText("Saving…", { exact: true })).toBeVisible();
   letGo();
-  await expect(panel.getByTestId("try-refused")).toContainText("default_site_weight");
+  await expect(panel.getByTestId("try-stale")).toContainText("default_site_weight");
   await expect(panel.getByText("Saving…", { exact: true })).toHaveCount(0);
   await expectHeard(page, "Saving…");
 
