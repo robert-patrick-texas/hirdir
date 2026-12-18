@@ -5648,7 +5648,12 @@ where it gave the server's own words. The refusal stands in the row's cell and w
 Reload reads the naming again, drops the priority typed for what the naming now has, and
 leaves the keyboard in the box. A priority typed stays while the page reads the record
 again for another form's save, and where somebody else has changed it meanwhile the box
-says so: "Changed, now “4”. Save replaces it."
+says so: "Changed, now “4”. Save replaces it." The box stays enabled while its change is
+out, and a press meanwhile does nothing, so that a priority set by Enter keeps the keyboard
+in the box. Set priority is disabled meanwhile, and the box takes the keyboard back once
+the change is made. Refused, the keyboard goes to Reload, or to the box where the value
+is refused. Before, the box was disabled while its change was out, and a save pressed by
+Enter lost the keyboard to the page.
 
 The other forms of the parts of a record are keyed by their row alone, and send its
 version. So what is typed stays while the page reads the record again, a value that

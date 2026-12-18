@@ -4,6 +4,7 @@
 
 import { type FormEvent, useState } from "react";
 import { useAction, useHeld } from "../lib/hooks";
+import { keyboardLost } from "../lib/keyboard";
 import { read } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import { TextField } from "./Field";
@@ -18,6 +19,11 @@ const SPEC = { name: "priority", label: "Priority", kind: "integer", required: t
  * 0.9.27: the form stays while the page reads the naming again, with what was typed. A
  * priority typed over another's change says so, a stale refusal offers Reload, and Reload
  * drops what was typed for what the naming now has, as every form does (P-386).
+ *
+ * 0.9.27: the box stays enabled while its change is out, so that a priority set by Enter
+ * keeps the keyboard in it, and a press meanwhile does nothing. Set priority pressed by the
+ * keyboard is disabled meanwhile: the box takes the keyboard back once the change is made
+ * (review of round 3, pages-2, P-386 (5)).
  */
 export function PriorityForm(props: {
   /** Who it is, and as what, for the label and for what is said after. */
@@ -40,6 +46,7 @@ export function PriorityForm(props: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (action.busy) return;
     const given = read(SPEC, typed);
     const wrong = "error" in given ? given.error : "";
     setFound(wrong);
@@ -48,14 +55,21 @@ export function PriorityForm(props: {
       refusedNow();
       return;
     }
+    const at = document.activeElement;
     const result = await action.run(() => save(Number(given.value)));
     if (!result.ok) {
+      // The refusal takes the keyboard from the box, as from a button that was disabled: to
+      // Reload, or back to the box where it refused the value.
+      if (document.activeElement === at && at instanceof HTMLElement) at.blur();
       refusedNow();
       return;
     }
     // What was sent is what the naming now has: the box holds it as the page reads it again.
     setTyped(String(given.value));
     onChanged(`The priority of ${what} is now ${given.value}.`);
+    // Set priority is disabled, or is about to be once the naming is read again.
+    const box = form.current?.querySelector<HTMLElement>('input[name="priority"]');
+    if (keyboardLost() || document.activeElement === at) box?.focus();
   }
 
   return (
@@ -82,7 +96,6 @@ export function PriorityForm(props: {
           inputMode="numeric"
           maxLength={4}
           autoComplete="off"
-          disabled={action.busy}
           error={found || refused.priority}
           hint={meanwhile}
         />

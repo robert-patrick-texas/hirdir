@@ -8,6 +8,9 @@
 // the naming now has and leaves the keyboard in the box; and a priority typed stays while
 // another form's save reads the record again, saying what somebody else changed it to.
 //
+// 0.9.27: a priority set by Enter in the box, or by Set priority pressed by the keyboard, leaves
+// the keyboard in the box (review of round 3, pages-2, P-386 (5)).
+//
 // The file keeps the rules of support.ts: an Admin of its own, and its mark in every name.
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
@@ -85,6 +88,14 @@ test("a priority that is no number is said under its box, wherever a contact has
     await box.press("Enter");
     await expect(page.locator(".alert-ok")).toContainText("is now 2.");
     await expect(box).toHaveValue("2");
+    await expect(box).toBeFocused();
+    await box.fill("3");
+    await box.press("Tab");
+    await expect(set).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".alert-ok")).toContainText("is now 3.");
+    await expect(set).toBeDisabled();
+    await expect(box).toBeFocused();
   }
   await expectClean(page, seen, ["422 PATCH", "422 PATCH", "422 PATCH", "422 PATCH"]);
 });
