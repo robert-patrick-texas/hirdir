@@ -34,8 +34,12 @@ export const StaleCause = createContext<() => string>(NO_CAUSE);
  */
 const UNANSWERED = "Not saved: your last save got no answer but may be stored.";
 
-/** Why a save is refused as stale, where the page names no other cause (P-387 (1)). */
-const STALE = "Not saved: someone else changed it first.";
+/**
+ * Why a save is refused as stale, where the page names no other cause (P-387 (1)). Update
+ * selected, on an agreement's page, says it of each contract refused so.
+ */
+export const CHANGED_FIRST = "someone else changed it first";
+const STALE = `Not saved: ${CHANGED_FIRST}.`;
 
 /** 0.9.27: a row's change, where someone else removed its record meanwhile (P-386). */
 const REMOVED = "Not saved: someone else removed it.";

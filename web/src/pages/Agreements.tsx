@@ -17,7 +17,7 @@ import {
 import { SelectField, TextField } from "../components/Field";
 import type { GridColumn } from "../components/grid/columns";
 import { DataGrid } from "../components/grid/DataGrid";
-import { Notice, Problem, StaleCause } from "../components/Problem";
+import { CHANGED_FIRST, Notice, Problem, StaleCause } from "../components/Problem";
 import { CreateForm, EditForm } from "../components/RecordForm";
 import { Renew } from "../components/Renew";
 import { Retire } from "../components/Retire";
@@ -1432,12 +1432,6 @@ const UPDATES: ReadonlyArray<{ value: string; label: string; update: Update }> =
   { value: "retire", label: "Retire", update: { kind: "retire" } },
 ];
 
-/**
- * 0.9.27: what Update selected says of a contract refused as stale, in place of the server's
- * words; the page reads the agreement and its contracts again once it is done (P-386).
- */
-const CHANGED = "someone else changed it first";
-
 interface UpdateSelectedProps {
   agreement: Agreement;
   selected: ReadonlySet<string>;
@@ -1490,7 +1484,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
         outcome.done.push(number);
       } catch (thrown) {
         const refusal = toApiError(thrown);
-        outcome.refused.push({ number, message: refusal.stale ? CHANGED : refusal.message });
+        outcome.refused.push({ number, message: refusal.stale ? CHANGED_FIRST : refusal.message });
       }
     }
     setBusy(false);
