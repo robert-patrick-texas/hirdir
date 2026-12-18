@@ -4534,7 +4534,8 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     what the contact has. 0.9.27: where an Admin has given the account another contact
     meanwhile, or taken it away, the save is refused as stale and offers Reload, which
     shows the contact the account has now, or none (P-386). Given another contact, the form
-    stays and takes it: Reload pressed by the keyboard leaves the keyboard at Name. A refusal is shown at its field, with nothing typed lost, and the
+    stays and takes it: Reload pressed by the keyboard leaves the keyboard at Name. A
+    refusal is shown at its field, with nothing typed lost, and the
     keyboard is put in that field: a name left blank, and an email that another
     contact has, with that contact as a link above the form, "The contact that has
     it:". Saved, the page says "Your details were saved.", and the
@@ -5685,7 +5686,9 @@ reads that row newer, also by another form's save, where it stayed at the top of
 until Reload. It says so where the press before got no answer. A press after Reload, before
 the row read again has come, is not sent. Up and Down read the list again once the value
 has moved. Refused, they leave the refusal to be read, where the list read again at once
-took a stale refusal away. Pressed by the keyboard and refused, the button keeps the
+took a stale refusal away. A move sends the value moved first, then each other value whose
+place number changes. So where another value is refused as stale, the value moved is newer
+after Reload, and its next press is sent. Pressed by the keyboard and refused, the button keeps the
 keyboard: it stays enabled while its change is out, and a press meanwhile does nothing.
 Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
 lost to the page.

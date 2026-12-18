@@ -3,7 +3,8 @@
 // A list is ordered by a number on each row. Rows may share a number, or sit one apart,
 // so a move cannot always be made by swapping two of them: the whole list is given an
 // order with room in it (10, 20, 30 …) with the two rows changing places, and only the
-// rows whose number then differs are returned, to be written one by one.
+// rows whose number then differs are returned, to be written one by one, the row moved
+// first.
 
 interface Ordered {
   hid: string;
@@ -36,5 +37,8 @@ export function reordered(rows: readonly Ordered[], hid: string, by: -1 | 1): So
     const sort = (place + 1) * STEP;
     if (row.sort !== sort) changes.push({ hid: row.hid, row_version: row.row_version, sort });
   });
-  return changes;
+  // 0.9.27: the row moved goes first. Where another row is refused as stale after it, the
+  // row moved is newer once the list is read again, so the next press of the row is sent
+  // (P-386 (2)).
+  return [...changes.filter((one) => one.hid === hid), ...changes.filter((one) => one.hid !== hid)];
 }
