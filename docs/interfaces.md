@@ -5573,8 +5573,10 @@ seen typed under Record the hardware seen; a place's move; and the master that i
 stack and what is seen of a stack or a cluster. The hardware typed by hand was kept as typed
 before: each of its fields now follows the item read again until it is typed in, and its
 own Reload drops what was typed, as every value held.
-What is seen and the master that is seen begin again after each change of their own, Seen
-now and Clear too: the value chosen then follows the record. Clear the members seen, on a
+A change of the form's own is no change made meanwhile. Once one is taken, what is seen
+and the master that is seen hold the value sent, Seen now and Clear too, and show it while
+the page reads the record again; it then follows the record. A position saved is opened
+again as the item has it. Clear the members seen, on a
 stack's page, is sent with the stack's version, as every form of a record's page is: its
 stale refusal goes once the page reads a newer stack, also by the Reload of another form.
 

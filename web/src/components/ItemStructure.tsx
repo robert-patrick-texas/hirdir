@@ -84,8 +84,10 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
     );
     if (!result.ok) return;
     // 0.9.25: the part stays as the item is read again, with the form put away (P-374 (1)).
+    // 0.9.27: the position follows the item again, as saved: one typed with spaces around
+    // it is no change that someone else made meanwhile (P-384).
     setMoving(false);
-    setChosen(null);
+    drop();
     onChanged(
       chosen ? `${name} is now in ${itemName(chosen)}.` : `The position of ${name} was saved.`,
     );

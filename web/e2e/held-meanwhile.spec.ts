@@ -11,6 +11,10 @@
 //   the stack, and what is seen of a cluster. The hardware typed by hand follows the item
 //   read again where it is not typed in, and its own Reload drops what was typed.
 //
+//   A change of the person's own is no change made meanwhile: what is seen and the master
+//   that is seen hold what they sent while the page reads the record again, and a position
+//   saved with spaces around it is opened again as saved, with no note.
+//
 // The file keeps the rules of support.ts: it signs in as an Admin of its own, and its mark
 // is in the name of every record it makes.
 
@@ -19,6 +23,7 @@ import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { change, read } from "./retiredSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
 
@@ -322,4 +327,93 @@ test("on a stack's page the master seen and the status seen, and on a cluster's 
   await expect(clusterSeen.getByLabel("Observed status")).toHaveValue("degraded");
   await expectNote(clusterSeen, "Observed status", "Online: seen on the network");
   await expectClean(page, seen, ["409 PATCH", "409 PATCH"]);
+});
+
+test("what a form written by hand sent stays in its field while the record is read again, and is no change made meanwhile", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const chassis = await make(request, headers, "/items", { hostname: `${suffix}-own-box` });
+  const hostname = `${suffix}-own-card`;
+  const card = await make(request, headers, "/items", {
+    hostname,
+    parent_item_hid: chassis.hid,
+    position: "Slot 1",
+  });
+  const path = `/items/${card.hid}`;
+  const { seen, settled } = await open(page, account);
+  await page.goto(`.${path}`);
+  await expect(page.getByRole("heading", { level: 1, name: hostname })).toBeVisible();
+  await settled();
+
+  // The status recorded stays in its field while the item read again is held back.
+  const observed = region(page, "Record what is seen");
+  const status = observed.getByLabel("Observed status");
+  await status.selectOption("degraded");
+  const reading = await hold(page, "GET", `**/api/v1${path}`);
+  const recorded = answer(page, "PATCH", path);
+  await observed.getByRole("button", { name: "Record what is seen" }).click();
+  expect((await recorded).status()).toBe(200);
+  await expect.poll(reading.asked).toBeGreaterThan(0);
+  await expect(status).toHaveValue("degraded");
+  reading();
+  await page.unrouteAll({ behavior: "wait" });
+  await expect(page.getByTestId("observed")).toHaveAttribute("data-observed", "degraded");
+  await expect(status).toHaveValue("degraded");
+  await expect(observed.getByTestId("changed-meanwhile")).toHaveText("");
+
+  // A position saved with spaces around it is opened again as saved, with no note.
+  const place = region(page, "Where it is");
+  const opener = place.getByRole("button", { name: "Put in another item, or change the position" });
+  await opener.click();
+  await place.getByRole("textbox", { name: "Position" }).fill(" Slot 2 ");
+  const saved = answer(page, "PATCH", path);
+  await place.getByRole("button", { name: "Save position" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(page.getByTestId("position")).toHaveText("Slot 2");
+  await settled();
+  await opener.click();
+  await expect(place.getByRole("textbox", { name: "Position" })).toHaveValue("Slot 2");
+  await expect(place.locator(".hint", { hasText: "Changed meanwhile" })).toHaveCount(0);
+  await expect(place.getByTestId("changed-meanwhile")).toHaveText("");
+
+  // The master recorded on a stack's page stays chosen while the stack read again is held
+  // back, once its members have been read.
+  const members = [`${suffix}-own-1`, `${suffix}-own-2`];
+  const made = [];
+  for (const one of members) {
+    made.push(
+      await make(request, headers, "/items", { hostname: one, lifecycle_state: "Delivered" }),
+    );
+  }
+  const [first, second] = made as [{ hid: string }, { hid: string }];
+  const name = `${suffix}-own-stack`;
+  const stack = await make(request, headers, "/device-groups", {
+    name,
+    type: "stack",
+    members: made.map((member) => ({ item_hid: member.hid })),
+  });
+  const stackPath = `/device-groups/${stack.hid}`;
+  await change(request, headers, "patch", stackPath, { observed_master_hid: first.hid });
+  await page.goto(`./groups/${stack.hid}`);
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await settled();
+  const master = region(page, "The master that is seen");
+  const member = master.getByLabel("Member seen as master");
+  await member.selectOption(second.hid);
+  const stackReading = await hold(page, "GET", `**/api/v1${stackPath}`);
+  const masterSaved = answer(page, "PATCH", stackPath);
+  await master.getByRole("button", { name: "Record the master that is seen" }).click();
+  expect((await masterSaved).status()).toBe(200);
+  await expect.poll(stackReading.asked).toBeGreaterThan(0);
+  await expect(member).toHaveValue(second.hid);
+  stackReading();
+  await page.unrouteAll({ behavior: "wait" });
+  await settled();
+  await expect(member).toHaveValue(second.hid);
+  await expect(master.getByTestId("changed-meanwhile")).toHaveText("");
+  await expectClean(page, seen);
 });

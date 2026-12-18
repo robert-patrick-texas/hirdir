@@ -146,10 +146,14 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
   const again = observationPatch("again", status);
   const foot = useRef<HTMLParagraphElement>(null);
 
-  /** Send a change: once it is taken, the status chosen follows the record again. */
+  /**
+   * Send a change. Once it is taken, the status held is the one sent, which the record now
+   * has: a status chosen and not recorded goes with Seen now and Clear, and the field does
+   * not show the old status while the page reads the record again (P-384).
+   */
   async function send(patch: ObservationPatch, done: string) {
     keepKeyboardAt(foot.current);
-    if (await onChange(patch, done)) undoChosen();
+    if (await onChange(patch, done)) setChosen(patch.observed_status ?? "");
   }
 
   return (

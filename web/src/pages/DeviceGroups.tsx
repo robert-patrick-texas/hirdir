@@ -1752,7 +1752,10 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
   const refused = fieldErrors(action.error, known).shown;
   const picked = current.find((member) => member.item_hid === chosen);
 
-  /** Send a change: once it is taken, the member chosen follows the group again. */
+  /**
+   * Send a change. Once it is taken, the member held is the one sent, which the group now
+   * has, as with what is seen (P-384).
+   */
   async function send(body: Omit<Schemas["DeviceGroupPatch"], "row_version">, done: string) {
     const result = await action.run(() =>
       api.request("patch", "/api/v1/device-groups/{hid}", {
@@ -1761,7 +1764,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
       }),
     );
     if (!result.ok) return;
-    undoChosen();
+    setChosen(body.observed_master_hid ?? "");
     onChanged(done);
   }
 
