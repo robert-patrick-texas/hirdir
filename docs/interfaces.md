@@ -5664,7 +5664,8 @@ order the list sorts by. It is a fact and no warning: it has the colour of any o
 the health does not read it. Where no system gives a state, nothing is shown.
 
 0.9.27: the menu of Columns opens to the right where the list has no filter box, as the
-registrations of a system have none. It ran out of the window on the left.
+registrations of a system have none, and at the left edge of the page in a window 600 pixels
+wide or narrower. It ran out of the window on the left.
 
 0.9.27: the forms written by hand on the pages of the other records follow the same rule
 (P-384). They are, on a contract's page, its period and whom to ask, the agreement it is

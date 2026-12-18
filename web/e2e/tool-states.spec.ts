@@ -195,5 +195,17 @@ test("the state that people set in a monitor stands beside what it saw of an ite
   await expect(
     registered.locator(".ag-row", { hasText: host("sw-1") }).locator('[col-id="own_admin_state"]'),
   ).toHaveText("Maintenance");
+
+  // In a narrow window too, the menu that turns the column on is within the window.
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const list of ["items", "groups", "circuits"]) {
+    await page.goto(`./${list}`);
+    await page.getByText("Columns", { exact: true }).click();
+    const first = page.getByRole("group", { name: "Columns to show" }).getByLabel("Name", {
+      exact: true,
+    });
+    await expect(first).toBeVisible();
+    await expect(first, `the menu of Columns of ${list}`).toBeInViewport({ ratio: 1 });
+  }
   await expectClean(page, seen);
 });
