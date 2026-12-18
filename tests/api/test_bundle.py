@@ -1362,7 +1362,6 @@ def test_what_is_retired_or_out_of_hand_is_a_tombstone_dated_when_it_was(
     network = make.post("/circuit-groups", {"name": "MPLS", "kind": "network"})
     links = make.post("/circuit-groups", {"name": "Links", "kind": "collection"})
     operator = make.post("/operators", {"label": "NET1"})
-    when = {}
     for path, one in (
         ("items", gone),
         ("items", part),
@@ -1375,9 +1374,7 @@ def test_what_is_retired_or_out_of_hand_is_a_tombstone_dated_when_it_was(
         ("sites", site),
     ):
         now = make.get(f"/{path}/{one['hid']}")
-        when[one["hid"]] = make.post(
-            f"/{path}/{one['hid']}/retire", {"row_version": now["row_version"]}, 200
-        )["updated_at"]
+        make.post(f"/{path}/{one['hid']}/retire", {"row_version": now["row_version"]}, 200)
     make.release(operator)
     found = share.bundle()
     assert found["devices"] == []
@@ -1401,7 +1398,9 @@ def test_what_is_retired_or_out_of_hand_is_a_tombstone_dated_when_it_was(
     now = make.get(f"/sites/{site['hid']}")
     make.patch(f"/sites/{site['hid']}", {"row_version": now["row_version"], "notes": "x"})
     again = {one["id"]: one["retired_at"] for one in share.bundle()["tombstones"]}
-    assert at[gone["hid"]][:19] == when[gone["hid"]][:19]
+    # The moment is that of the event, which the record's own stamp may be a second after.
+    event = make.get("/audit-events", record_hid=gone["hid"], action="retire")["items"][0]
+    assert at[gone["hid"]][:19] == event["at"][:19]
     assert again == at
     # For one system: the places and the like, and no device that was never its own.
     share.system()

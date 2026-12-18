@@ -172,7 +172,7 @@ test("the form of standing offers only what the state of the item allows (P-191)
     await route.continue();
   });
   await openItem(page, prod.hid, host("kiln-sw-prod"));
-  const standing = region(page, "Change the disposition, the intent or the watch");
+  const standing = region(page, "Change the disposition, Expected online or Watch");
   const disposition = standing.getByLabel("Disposition");
   const online = standing.getByLabel("Expected online");
   await expect(disposition).toHaveValue("Production");

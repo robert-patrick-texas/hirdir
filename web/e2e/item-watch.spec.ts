@@ -62,7 +62,7 @@ test("a new item is watched in full unless Ping only is chosen, the next like it
   await expect(page.getByTestId("intent")).toHaveText("Expected online");
   await settled();
   await region(page, "Identity").getByRole("button", { name: "Change the watch" }).click();
-  const standing = region(page, "Change the disposition, the intent or the watch");
+  const standing = region(page, "Change the disposition, Expected online or Watch");
   const watched = standing.getByLabel("Watch");
   await expect(watched).toBeFocused();
   await expect(watched).toHaveValue("ping");

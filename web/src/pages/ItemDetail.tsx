@@ -1018,7 +1018,7 @@ function Lifecycle(props: LifecycleProps) {
       {mayEdit && <Transition {...props} />}
       {mayEdit && item.lifecycle_state && (
         <section aria-labelledby="standing-form" className="panel">
-          <h3 id="standing-form">Change the disposition, the intent or the watch</h3>
+          <h3 id="standing-form">Change the disposition, Expected online or Watch</h3>
           <p className="hint">
             Within a state this is an ordinary change. {hint} The state itself is changed by a move.
           </p>

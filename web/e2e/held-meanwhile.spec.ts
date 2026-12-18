@@ -176,7 +176,7 @@ test("an item's disposition within its state, kept over another's change, says w
   await page.goto(`.${path}`);
   await expect(page.getByTestId("disposition")).toHaveText("Staging");
   await settled();
-  const standing = region(page, "Change the disposition, the intent or the watch");
+  const standing = region(page, "Change the disposition, Expected online or Watch");
   await standing.getByLabel("Disposition").selectOption("Spare");
 
   await change(request, headers, "patch", path, { disposition: "Excess" });

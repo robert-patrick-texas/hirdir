@@ -42,7 +42,7 @@ test("a second form of an item saved while the first is out, or before the item 
   const path = `/items/${item.hid}`;
   const { seen, settled } = await open(page, account);
   await page.goto(`.${path}`);
-  const standing = region(page, "Change the disposition, the intent or the watch");
+  const standing = region(page, "Change the disposition, Expected online or Watch");
   const { form, choice, save } = condition(page);
   await expect(save).toBeVisible();
   await settled();
