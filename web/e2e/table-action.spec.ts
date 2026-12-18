@@ -8,7 +8,8 @@
 //   the boxes say so above the boxes. The refusal goes once the page reads that row newer
 //   by another form's save. A press after Reload, before the row read again has come, is not
 //   sent. A stale refusal after a press whose answer was lost says so. Down, refused because
-//   somebody else changed the value below, moves the value once Reload has read the list.
+//   somebody else changed the value below, moves the value once Reload has read the list. A
+//   press in another row while a change is under way is not sent, and that row says so.
 //
 // The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
 // in the name of every record it makes, through the API as that Admin. It makes no account.
@@ -21,9 +22,10 @@ import { answer } from "./answers";
 import { open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
+import { hold } from "./slow";
 import { region } from "./structure";
 import { expectClean, mark, test } from "./support";
-import { sharedActionSteps } from "./tableActionSteps";
+import { ofPath, sharedActionSteps } from "./tableActionSteps";
 
 let id: string;
 test.beforeEach(() => {
@@ -388,6 +390,66 @@ test("a box of the external systems says its stale refusal above the boxes, whic
   await expect(box).not.toBeChecked();
   seen.console = seen.console.filter((line) => !/net::ERR_CONNECTION_RESET/.test(line));
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH"]);
+});
+
+// 0.9.27, the owner's answer of 2026-12-18: one change of a table at a time. The button of
+// another row stays enabled, as it holds the keyboard, and a press of it meanwhile was lost
+// without a word (P-386).
+test("Make primary on an address's row while another row's change is under way is not sent, and the row says so until it is pressed again", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", {
+    hostname: `${id}-pressed`,
+    lifecycle_state: "Delivered",
+  });
+  const [first, second] = ["192.0.2.61", "2001:db8:6::61"];
+  const made: Record<string, string> = {};
+  for (const address of [first, second]) {
+    const data = { item_hid: item.hid, address, role: "management" };
+    made[address] = (await make(request, headers, "/addresses", data)).hid;
+  }
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./items/${item.hid}`);
+  const part = region(page, "Addresses");
+  const rowOf = (address: string) => part.locator(`tr[data-address="${address}"]`);
+  const button = (address: string) =>
+    rowOf(address).getByRole("button", { name: /^Make .* primary/ });
+  await expect(button(second)).toBeVisible();
+  await settled();
+  let sent = 0;
+  page.on("request", (one) => {
+    if (one.method() === "PATCH" && ofPath(`/addresses/${made[second]}`).test(one.url())) sent += 1;
+  });
+  const changing = await hold(page, "PATCH", ofPath(`/addresses/${made[first]}`));
+  await button(first).click();
+  await expect.poll(changing.asked).toBe(1);
+
+  // Pressed by the keyboard, the other row says so in orange, and its button keeps the keyboard.
+  const told = rowOf(second).locator(".alert-warn");
+  await button(second).focus();
+  await page.keyboard.press("Enter");
+  await expect(told).toHaveText("Not sent: another change is under way. Try again.");
+  await expect(button(second)).toBeFocused();
+  await expect(rowOf(first).locator(".alert")).toHaveCount(0);
+  expect(sent).toBe(0);
+
+  // The change under way is made, and the words stay, as the press was not.
+  const reread = answer(page, "GET", "/addresses");
+  changing();
+  expect((await reread).status()).toBe(200);
+  await expect(button(first)).toHaveCount(0);
+  await expect(told).toHaveCount(1);
+  const saved = answer(page, "PATCH", `/addresses/${made[second]}`);
+  await page.keyboard.press("Enter");
+  expect((await saved).status()).toBe(200);
+  await expect(button(second)).toHaveCount(0);
+  await expect(part.locator("table .alert")).toHaveCount(0);
+  expect(sent).toBe(1);
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
 });
 
 /** Somebody else removes a record through the API. */

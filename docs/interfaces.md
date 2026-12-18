@@ -5707,9 +5707,17 @@ place number changes. A value moved to a place whose number it has already is no
 stale refusal is kept for the value the server refused. After Reload, Up or Down of the same
 value is not sent until the list read again has the value refused newer. Then it is sent.
 Pressed by the keyboard and refused, the button keeps the
-keyboard: it stays enabled while its change is out, and a press meanwhile does nothing.
-Make primary, Return to its default, Up and Down were disabled then, and the keyboard was
-lost to the page.
+keyboard: it stays enabled while its change is out. Make primary, Return to its default, Up
+and Down were disabled then, and the keyboard was lost to the page.
+
+0.9.27: a table sends one change at a time where one action serves its rows (P-386). A
+button pressed in another row meanwhile sends nothing, and its row says so in orange: "Not
+sent: another change is under way. Try again." No Reload is offered. The words stay until the
+next press, as the change was not made. Before, such a press was lost without a word. The
+buttons that a row has of its own follow the same rule for that row. Pressed again while the
+row's own change is under way, the row says so until the change is answered, and then says
+what became of it. The boxes of the external systems may be pressed several at once, as
+before.
 
 0.9.27: a button of a row pressed on a record that someone else removed meanwhile says so
 above its table, in orange: "Not saved: someone else removed it." (P-386). The page reads
@@ -5742,10 +5750,11 @@ it." A press too soon after Reload says "Not sent: record still loading. Check i
 try again."
 
 0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
-act on where nothing typed is wrong: Record changed, "Not sent: record still loading", the
-note "Changed, now …" beneath a field, a busy server, a change refused because another was
-being stored, too many attempts, background work that does not run, the notes of a
-renewal, and a row that someone else removed meanwhile. An error is a
+act on where nothing typed is wrong: Record changed, "Not sent: record still loading", "Not
+sent: another change is under way", the note "Changed, now …" beneath a field, a busy
+server, a change refused because another was being stored, too many attempts, background
+work that does not run, the notes of a renewal, and a row that someone else removed
+meanwhile. An error is a
 value refused, the server out of reach, or a fault of the server. A notice of either kind
 has its edge and its words in its colour, on a ground tinted with that colour. A note that
 warns, such as a note of a renewal, has its edge and its ground in orange, and its words in

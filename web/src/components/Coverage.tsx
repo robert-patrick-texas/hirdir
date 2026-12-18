@@ -544,7 +544,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
  * in the row. 0.9.27: each is sent with the coverage's version, so that its stale refusal
  * says so in the row, with Reload, and goes once the coverage is read newer (P-386). The
  * button pressed is not disabled meanwhile, which would take the keyboard off it: a press
- * then sends nothing.
+ * then is not sent, and says so.
  */
 function LeftService(props: {
   item: Item;
@@ -561,7 +561,6 @@ function LeftService(props: {
   const action = useAction(row.row_version, row.hid, props.onRemoved);
 
   async function send(body: Omit<Schemas["CoveragePatch"], "row_version">, done: string) {
-    if (action.busy) return;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
         path: { hid: row.contract_hid, coverage_hid: row.hid },

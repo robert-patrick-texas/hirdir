@@ -373,9 +373,9 @@ export function Registrations(props: RegistrationsProps) {
 /**
  * A button that changes a registration at once, as Confirmed now does, then what comes after
  * it. The button pressed is not disabled meanwhile, which would take the keyboard off it: a
- * press then sends nothing. 0.9.27: sent with the registration's version, so that its stale
- * refusal says so where it was pressed, with Reload, and goes once the registration is read
- * newer (P-386).
+ * press then is not sent, and says so. 0.9.27: sent with the registration's version, so that
+ * its stale refusal says so where it was pressed, with Reload, and goes once the registration
+ * is read newer (P-386).
  */
 function ChangeAtOnce(props: {
   registration: Registration;
@@ -393,7 +393,6 @@ function ChangeAtOnce(props: {
   const action = useAction(registration.row_version, registration.hid, props.onRemoved);
 
   async function press() {
-    if (action.busy) return;
     const result = await action.run(() =>
       api.request("patch", "/api/v1/registrations/{hid}", {
         path: { hid: registration.hid },
@@ -443,11 +442,12 @@ function Boxes(props: BoxesProps) {
   const { holder, whose, systems, registrations, onChanged, onGone, onReload } = props;
   const rows = boxed(systems);
   // 0.9.27: one action for the boxes, which takes the version of the registration of the
-  // box pressed (P-386 (2)).
+  // box pressed (P-386 (2)). Several are pressed at once.
   const action = useAction(
     (hid) => registrations.find((one) => one.hid === hid)?.row_version,
     undefined,
     props.onRemoved,
+    true,
   );
   const [pressed, setPressed] = useState<Readonly<Record<string, { on: boolean; done: boolean }>>>(
     {},

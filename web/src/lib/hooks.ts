@@ -301,8 +301,12 @@ export type Versions = (hid: string) => number | undefined;
 export interface Action {
   busy: boolean;
   error: ApiError | null;
-  /** The HID of the row the last change was sent for, which `error` is of: null for none. */
-  row: string | null;
+  /**
+   * 0.9.27: of `error`, what stands in one row of a table, by its HID: the refusal of the row
+   * the last change was sent for, or that a press of the row was not sent as another change
+   * was under way. By null, what was said of a change sent for no row.
+   */
+  refusal: (row: string | null) => ApiError | null;
   /**
    * Run a change. Answers its value, or the refusal, which `error` holds too. `row` is the
    * record of a row of a table that the change is sent with, as the page had it at the press.
@@ -363,6 +367,20 @@ function notSent(): ApiError {
  */
 export function offersReload(error: ApiError): boolean {
   return error.stale || unsent.has(error);
+}
+
+// 0.9.27: the answers of presses made while another change of their action was under way.
+const tooSoon = new WeakSet<ApiError>();
+
+/** What a press made while another change of its action is under way is answered (P-386). */
+function waitsForAnother(): ApiError {
+  const failure = new ApiError({
+    status: 409,
+    title: "Not sent: another change is under way",
+    detail: "Try again.",
+  });
+  tooSoon.add(failure);
+  return failure;
 }
 
 // What an action of a table has seen after a change sent for no row.
@@ -436,11 +454,13 @@ export function useRemoved(reload: () => void): Removed {
  * (P-387 (2)). A warning is something to act on where nothing typed is wrong: a stale
  * refusal, a press not sent, a busy server, a change that waited for another to be stored
  * or a proxy's 429, which ask to wait, and a row that someone else removed meanwhile (P-386).
+ * A press made while another change was under way is one not sent.
  * A value refused, the server out of reach and a fault of the server are errors.
  */
 export function warns(error: ApiError): boolean {
   return (
     offersReload(error) ||
+    tooSoon.has(error) ||
     error.busy !== null ||
     error.waited ||
     error.status === 429 ||
@@ -468,7 +488,8 @@ export function noticeClass(error: ApiError): string {
  *
  * 0.9.27: one action that the rows of a table share is given `versions` in place of one
  * version, and each change the row it is sent with, `run(change, { version, hid })`. Every
- * rule above then holds for the row of the last change, which `row` names (P-386 (2)).
+ * rule above then holds for the row of the last change, whose refusal `refusal` gives the
+ * row (P-386 (2)).
  *
  * 0.9.27: a change that sends several records names each with `sendFor`. Its stale refusal
  * is kept for the record refused, so that a press of the same row after Reload is not sent
@@ -477,11 +498,18 @@ export function noticeClass(error: ApiError): string {
  * 0.9.27: an action of the rows of a table is given `removed`, from `useRemoved` of its
  * table. A change it sends that the server answers not found is told there, and kept in no
  * row: someone else removed the record meanwhile (P-386).
+ *
+ * 0.9.27, the owner's answer of 2026-12-18: one change at a time. A press made while another
+ * change of the action is under way is not sent, and the row pressed says so: "Not sent:
+ * another change is under way. Try again." The words stay until the next press. Where the
+ * change under way was of that very record, they go with its answer, which the row then
+ * shows. An action of boxes that are pressed several at once is given `several` (P-386).
  */
 export function useAction(
   version?: number | Versions,
   hid?: string,
   removed?: (error: ApiError) => void,
+  several = false,
 ): Action {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -520,7 +548,7 @@ export function useAction(
     whose: string | undefined;
     pressed: string | undefined;
   } | null>(null);
-  const run = useCallback<Action["run"]>(async (change, of) => {
+  const send = useCallback<Action["run"]>(async (change, of) => {
     const { version: at, hid: whose } = of ?? record.current;
     setSeen((was) => (of ? { row: of.hid, version: of.version } : was.row === null ? was : NO_ROW));
     const was = refused.current;
@@ -577,8 +605,36 @@ export function useAction(
       setBusy(false);
     }
   }, []);
-  const clear = useCallback(() => setError(null), []);
-  return { busy, error, row, run, clear };
+  // Whether a change is under way, and the press that was not sent for it, with its record.
+  const out = useRef(false);
+  const [early, setEarly] = useState<{ of: string | null; error: ApiError } | null>(null);
+  const sendAlone = useCallback<Action["run"]>(
+    async (change, of) => {
+      const whose = (of ?? record.current).hid ?? null;
+      if (out.current) {
+        const failure = waitsForAnother();
+        setEarly({ of: whose, error: failure });
+        return { ok: false, error: failure };
+      }
+      out.current = true;
+      setEarly(null);
+      try {
+        return await send(change, of);
+      } finally {
+        out.current = false;
+        setEarly((was) => (was?.of === whose ? null : was));
+      }
+    },
+    [send],
+  );
+  const clear = useCallback(() => {
+    setError(null);
+    setEarly(null);
+  }, []);
+  const refusal = (hid: string | null) =>
+    early?.of === hid ? early.error : row === hid ? error : null;
+  const run = several ? send : sendAlone;
+  return { busy, error: early?.error ?? error, refusal, run, clear };
 }
 
 /**
