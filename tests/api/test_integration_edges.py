@@ -1056,6 +1056,11 @@ def test_the_lists_find_and_sort_by_the_state_of_a_system(lab: Lab) -> None:
         "/registrations", filter="own_admin_state:eq:ping", sort="-own_admin_state,external_id"
     )["items"]
     assert [one["external_id"] for one in in_monitor] == ["node-1", "node-4", "vault-3"]
+    # One that was removed counts only where a status is named, whatever is asked of its state.
+    lab.box(switches[0], ticked=False)
+    others = "registration.own_admin_state:ne:disabled"
+    assert found(monitored, others, **by_name) == ["site2-sw-03", "site2-sw-04"]
+    assert found(monitored, others, "registration.status:eq:removed") == ["site2-sw-01"]
 
 
 def test_the_command_line_says_the_state_of_a_system_beside_what_was_seen(run, lab: Lab) -> None:

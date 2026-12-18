@@ -1028,6 +1028,7 @@ def _registered(held: ColumnElement[bool], model: Any) -> dict[str, Field]:
             among=one_of,
             ordered_by=first(Registration.own_admin_state),
             about="registration.system",
+            counts=standing,
         ),
     }
 

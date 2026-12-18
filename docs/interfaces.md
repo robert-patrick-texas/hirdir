@@ -1769,7 +1769,8 @@ Conditions that all say `ne`, and `empty:true`, ask it of every registration, as
 by itself. `registration.own_admin_state` finds either by the state that people set in a
 system, `enabled`, `maintenance`, `ping`, `disabled` or `retired` (P-389), and is joined to
 `registration.system` as the status is: `registration.system:eq:vakr
-registration.own_admin_state:eq:maintenance`. On the lists of contracts and of agreements, `number`, `starts_on`, `ends_on`,
+registration.own_admin_state:ne:enabled` finds what vakr has and does not have as Active. One
+that is `removed` does not count there, unless a status is named too. On the lists of contracts and of agreements, `number`, `starts_on`, `ends_on`,
 `annual_cost`, `purchase_reference` and `status` are those of the term in force,
 `next_number` and `next_starts_on` those of a term that is still to begin, and
 `lapsed` is true where the period has ended and the status still says active. The lists of device groups and
