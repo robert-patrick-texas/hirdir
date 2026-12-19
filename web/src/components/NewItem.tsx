@@ -40,6 +40,13 @@ export const SHARED_WITH_THE_NEXT = [
   "tags",
 ] as const;
 
+/** What an operator is, beneath its field here and on the item's page. */
+export const OPERATOR_HINT = "The label of who in the team looks after it.";
+
+/** What a planned location is, beneath its field here and on the item's page. */
+export const PLAN_HINT =
+  "Where it is going, to a place not yet in use. It stays where it is until the place is made active, then moves there.";
+
 /** The item just made, as the notice of the page names it: a link to it. */
 export function madeLink(item: Item): { to: string; text: string } {
   return { to: `/items/${encodeURIComponent(item.hid)}`, text: itemName(item) };
@@ -113,7 +120,7 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         label: "Operator",
         kind: "operator",
         blank: "None of its own: the one it has from above, if any",
-        hint: "The label of who in the team looks after it. Left blank, it takes the operator of the item it is in, of a group it joins, or of where it is.",
+        hint: `${OPERATOR_HINT} Left blank, it takes the operator of the item it is in, of a group it joins, or of where it is.`,
       },
       {
         name: "location_hid",
@@ -127,7 +134,7 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         label: "Planned location",
         kind: "planned_location",
         blank: "No plan",
-        hint: "Where it is going, to a place not yet in use. It stays where it is until the place is made active, then moves there. Left blank, it takes the plan of the item it is in, or of a group it joins.",
+        hint: `${PLAN_HINT} Left blank, it takes the plan of the item it is in, or of a group it joins.`,
       },
       {
         name: "lifecycle_state",

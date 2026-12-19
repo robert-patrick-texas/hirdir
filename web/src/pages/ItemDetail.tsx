@@ -16,6 +16,7 @@ import { HostFacts } from "../components/HostFacts";
 import { Memberships, MinorItems, Place, Replacement } from "../components/ItemStructure";
 import { LinkList } from "../components/Links";
 import { MinorLine } from "../components/MinorLine";
+import { OPERATOR_HINT, PLAN_HINT } from "../components/NewItem";
 import { ObservedHardware } from "../components/ObservedHardware";
 import { Operator, OperatorNote } from "../components/Operator";
 import { Pager } from "../components/Pager";
@@ -486,10 +487,6 @@ function ChangeLink({
     </button>
   );
 }
-
-// What a planned location is, beneath its field.
-const PLAN_HINT =
-  "Where it is going, to a place not yet in use. It stays where it is until the place is made active, then moves there.";
 
 interface FactsProps {
   item: Item;
@@ -1502,12 +1499,9 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
   hints.planned_location_hid = [PLAN_HINT, planHint].filter(Boolean).join(" ");
   // The operator: with one of its own the form says how to give it up; with none it
   // shows the one in force from above, read-only, before anybody is chosen.
-  if (item.operator_hid) {
-    hints.operator_hid =
-      "The label of who in the team looks after it. Set here: clear it to take the operator from above again, if there is one.";
-  } else {
-    hints.operator_hid = "The label of who in the team looks after it.";
-  }
+  hints.operator_hid = item.operator_hid
+    ? `${OPERATOR_HINT} Set here: clear it to take the operator from above again, if there is one.`
+    : OPERATOR_HINT;
   const notes = {
     ...(item.operator_hid
       ? {}
