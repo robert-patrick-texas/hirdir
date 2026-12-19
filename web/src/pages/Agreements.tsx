@@ -39,6 +39,7 @@ import {
   LAPSED_NOTE,
   nextTermText,
   periodText,
+  RETIRED_CONTRACT_NOTE,
   staleCause,
 } from "../lib/contracts";
 import { formatTime, plural, today } from "../lib/format";
@@ -1365,10 +1366,7 @@ function ReviewMember(props: {
         onConfirm={retire}
         disabled={action.busy}
       >
-        <p>
-          A retired contract covers nothing. Its coverages stay on record, and it can be brought
-          back.
-        </p>
+        <p>{RETIRED_CONTRACT_NOTE} It can be brought back.</p>
       </ConfirmButton>
       <Problem error={action.error} onReload={onReload} />
     </>
@@ -1512,7 +1510,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
           onConfirm={run}
           disabled={busy || count === 0}
         >
-          <p>A retired contract covers nothing. Its coverages stay on record.</p>
+          <p>{RETIRED_CONTRACT_NOTE}</p>
         </ConfirmButton>
       ) : (
         <button type="button" className="primary" disabled={busy || count === 0} onClick={run}>

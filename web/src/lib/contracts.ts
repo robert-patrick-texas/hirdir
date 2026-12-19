@@ -36,6 +36,10 @@ export const RENEWAL_PENDING_NOTE = "Renewal pending: go through the account man
 export const LAPSED_NOTE =
   "Lapsed: its period has ended, but its status still says Active. It covers nothing until someone renews it or sets it to Expired.";
 
+/** What is said before a contract is retired. */
+export const RETIRED_CONTRACT_NOTE =
+  "A retired contract covers nothing. Its coverages stay on record.";
+
 /** The contracts that have lapsed, in the grid of contracts. */
 export const LAPSED = "lapsed:eq:true";
 
