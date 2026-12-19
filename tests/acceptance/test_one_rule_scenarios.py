@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from hirdir import clock
+from hirdir.domain.errors import REQUIRED
 from tests.acceptance.conftest import ADMIN, Server
 from tests.acceptance.test_circuit_scenarios import Desk, _hirdir, _person, _two_sites
 from tests.acceptance.test_file_scenarios import Desk as Files
@@ -162,9 +163,7 @@ def test_s77_an_item_is_named_one_way_a_stale_page_is_told_and_a_clear_is_refuse
         text = _cleared(archive.read(name).decode("utf-8"), column)
         preview = files.preview(entity, text)
         refused = [row for row in preview["rows"] if row["outcome"] == "rejected"]
-        assert [row["reasons"] for row in refused] == [
-            [{"field": column, "message": "must not be blank"}]
-        ]
+        assert [row["reasons"] for row in refused] == [[{"field": column, "message": REQUIRED}]]
         apply = f"/imports/{preview['job']['hid']}/apply"
         files.post(apply, expect=422)
         job = files.wait(files.post(apply, expect=202, skip_rejected="true")["hid"])
