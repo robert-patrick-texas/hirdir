@@ -1,14 +1,14 @@
 """Writing what hirdir shares as a bundle, in the format the projects share (P-346, P-352).
 
 A bundle is one JSON document of records: the devices, which are the managed nodes, the
-device groups, the circuits, the places, operators and carrier networks they name, and a
-tombstone for each record that has ended. Its format is the exchange contract of
-netops-contract, of which `contract/netops/` is a copy: nothing here reads it, and a test
-holds every bundle of the examples to its checker.
+device groups, the circuits, the places, operators and carrier networks they name, the
+catalog (P-391), and a tombstone for each record that has ended. Its format is the
+exchange contract of netops-contract, of which `contract/netops/` is a copy: nothing here
+reads it, and a test holds every bundle of the examples to its checker.
 
 With no audience a bundle holds everything hirdir shares. Written for one external
 system, its audience, it holds what is registered with that system and what that is tied
-to.
+to, and the whole catalog all the same.
 
 It is read as of one moment, so that each reference in it resolves, and written a piece
 at a time: the devices, the groups and the circuits first, then the places and the rest
@@ -833,7 +833,7 @@ class Bundle:
         )
 
     def _catalog(self) -> Iterator[tuple[str, list[Record]]]:
-        """Yield the catalog, the same for every bundle: every vendor, and every model but a
+        """Yield the catalog, whoever the bundle is for: every vendor, and every model but a
         retired one that no record of the bundle names (P-391)."""
         yield (
             "catalog_entries",
