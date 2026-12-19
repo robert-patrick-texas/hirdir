@@ -59,6 +59,7 @@ from hirdir.domain import audit, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     REQUIRED,
+    REQUIRED_NO_SEMICOLON,
     Conflict,
     Existing,
     Invalid,
@@ -485,7 +486,7 @@ def _checked_agreement(
     if "name" in fields:
         name = records.clean(fields["name"], "name", agreement)
         if name is None or ";" in name:
-            raise Invalid(not_valid("the name"), {"name": f"{REQUIRED}, with no semicolon"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED_NO_SEMICOLON})
         taken = db.scalar(select(Agreement).where(Agreement.name_key == records.key(name)))
         if taken is not None and (agreement is None or taken.hid != agreement.hid):
             raise Conflict(
@@ -1025,7 +1026,7 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
     if "number" in fields:
         number = records.clean(fields["number"], "number", contract)
         if number is None or ";" in number:
-            raise Invalid(not_valid("the number"), {"number": f"{REQUIRED}, with no semicolon"})
+            raise Invalid(not_valid("the number"), {"number": REQUIRED_NO_SEMICOLON})
         values["number"] = number
         values["number_key"] = records.key(number)
     if within is not None and within.vendor_hid != final("vendor_hid"):
@@ -1180,7 +1181,7 @@ def renew_contract(
         if "number" in given:
             number = records.clean(given["number"], "number", contract)
             if number is None or ";" in number:
-                raise Invalid(not_valid("the number"), {"number": f"{REQUIRED}, with no semicolon"})
+                raise Invalid(not_valid("the number"), {"number": REQUIRED_NO_SEMICOLON})
             _check_number(db, contract.vendor_hid, number, contract, "number")
             later["number"] = number
         checked = {**checked, **later}

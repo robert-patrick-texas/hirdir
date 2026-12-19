@@ -32,7 +32,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, boxes, choices, health, items, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
-    REQUIRED,
+    REQUIRED_NO_SEMICOLON,
     AnotherKind,
     Conflict,
     Existing,
@@ -205,7 +205,7 @@ def _checked(
     if "name" in fields:
         name = records.clean(fields["name"], "name", system)
         if name is None or ";" in name:
-            raise Invalid(not_valid("the name"), {"name": f"{REQUIRED}, with no semicolon"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED_NO_SEMICOLON})
         taken = db.scalar(
             select(ExternalSystem).where(ExternalSystem.name_key == records.key(name))
         )

@@ -135,6 +135,7 @@ class SignInDelayed(DomainError):
 # The words of a refusal that many rules give, each said once, in the words of
 # docs/words.md (P-290).
 REQUIRED = "required"
+REQUIRED_NO_SEMICOLON = f"{REQUIRED}, with no semicolon"
 TRUE_OR_FALSE = "true or false"
 
 
