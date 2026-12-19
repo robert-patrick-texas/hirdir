@@ -69,6 +69,7 @@ import type { Entity } from "../lib/transfer";
 import { POLL_MS, useJob } from "../lib/useJob";
 import { useServerSort } from "../lib/useServerSort";
 import { useWatch } from "../lib/useWatch";
+import { CHANGED_SINCE_PREVIEW, LOADING } from "../lib/words";
 
 const JOBS_PAGE = 20;
 // How long the list of past imports waits to be read again while one of it is applying.
@@ -172,7 +173,7 @@ export function Import() {
           <Upload busy={busy} error={error} onPreview={preview} onChosen={chosen} />
         ) : (
           <p className="muted">
-            Importing needs the Inventory role. The imports that were made are listed below.
+            Importing needs the Inventory role. Past imports are listed below.
           </p>
         )}
         <TableExports turn={appliedTurn} />
@@ -420,7 +421,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowed, again }: OneJ
         error={followed.follows ? followed.error : null}
         shown={job !== undefined}
       />
-      {followed.loading && !job && <UnderWay words="Loading…" />}
+      {followed.loading && !job && <UnderWay words={LOADING} />}
       {job && (
         <>
           <dl className="facts">
@@ -651,14 +652,14 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
       />
       {/* 0.9.25: while its first reading is out, and not for as long as the server is away
           (P-377). */}
-      {loading && !error && !jobs.data && <UnderWay words="Loading…" />}
+      {loading && !error && !jobs.data && <UnderWay words={LOADING} />}
       {jobs.data && (
         <>
           <div className="scroll">
             <table data-testid="import-jobs" className="wrap-heads">
               <caption className="visually-hidden">
                 {source === "bulk" ? "Bulk edits" : "Imports of files"}, newest first until a header
-                is clicked
+                is pressed
               </caption>
               <thead>
                 <tr>
@@ -687,7 +688,7 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
                     Applied
                   </SortTh>
                   <SortTh sort={sort.header("stale", holdsAll)} column="stale">
-                    Changed since the preview
+                    {CHANGED_SINCE_PREVIEW}
                   </SortTh>
                   <SortTh sort={sort.header("by", holdsAll)} column="by">
                     By

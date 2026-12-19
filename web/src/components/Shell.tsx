@@ -12,6 +12,7 @@ import { useAuth } from "../auth";
 import { ITEM_WORDS, itemsPath, parseFilter } from "../lib/filter";
 import { useSite } from "../lib/product";
 import { allows, roleLabel } from "../lib/roles";
+import { LOADING } from "../lib/words";
 import { FaultBoundary } from "./Fault";
 import { HealthMark } from "./HealthMark";
 import { NewVersionNotice, VersionWatch } from "./NewVersion";
@@ -223,7 +224,7 @@ export function Shell() {
             until the page moves, to another page or to the same one again (P-230). */}
         <FaultBoundary resetKey={key}>
           {/* A page whose code is still on its way. It says so only if that takes a while. */}
-          <Suspense fallback={<UnderWay words="Loading…" />}>
+          <Suspense fallback={<UnderWay words={LOADING} />}>
             <Outlet />
           </Suspense>
         </FaultBoundary>

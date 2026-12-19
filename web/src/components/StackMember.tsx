@@ -357,7 +357,7 @@ function JoinStack({
               value={shownPosition}
               onChange={setPosition}
               error={answered.errors[item.hid]}
-              hint="The member's number in the stack: the lowest that is free is offered."
+              hint="Its number in the stack. The lowest free number is offered."
             />
             {holder && (
               <p className="field-error" data-testid="position-holder">

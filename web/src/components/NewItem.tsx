@@ -113,21 +113,21 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         label: "Operator",
         kind: "operator",
         blank: "None of its own: the one it has from above, if any",
-        hint: "The label of who of the team looks after it. Left blank, it has the operator of the item it is in, of a group it joins, or of where it is.",
+        hint: "The label of who in the team looks after it. Left blank, it takes the operator of the item it is in, of a group it joins, or of where it is.",
       },
       {
         name: "location_hid",
         label: "Location",
         kind: "location",
         blank: minor ? "Where the item it is in is" : "No location",
-        hint: "Left empty, the item is where the item it is in is, or a group it joins.",
+        hint: "Left blank, it takes the location of the item it is in, or of a group it joins.",
       },
       {
         name: "planned_location_hid",
         label: "Planned location",
         kind: "planned_location",
         blank: "No plan",
-        hint: "Where it is going, when that place is not in use yet. It stays where it is until the place is made active, and is then moved there by that change. Left empty, it has the plan of the item it is in, or of a group it joins.",
+        hint: "Where it is going, to a place not yet in use. It stays where it is until the place is made active, then moves there. Left blank, it takes the plan of the item it is in, or of a group it joins.",
       },
       {
         name: "lifecycle_state",
@@ -135,7 +135,7 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         kind: "choice",
         blank: minor ? "The standing of the item it is in" : "No state yet",
         options: states.map((state) => ({ value: state, label: state })),
-        hint: "The disposition and intent are set as the state has them on entry",
+        hint: "The state sets the disposition and intent on entry",
       },
       // 0.9.27: how a monitor watches it while it is expected online (P-389). A part is given
       // it on its own page, once it has a state of its own.
@@ -189,14 +189,13 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         {within ? (
           <p className="hint">
             A minor item of {within.name}: a power supply, a module, a transceiver. Left blank, its
-            owner, its location and its lifecycle state are those of the item it is in, and follow
-            it. It needs something to know it by: a serial number with a catalog entry, an asset
-            tag, a name or a hostname.
+            owner, location and lifecycle state follow the item it is in. It needs something to know
+            it by: a serial number with a catalog entry, an asset tag, a name or a hostname.
           </p>
         ) : (
           <p className="hint">
             An item needs something to know it by: a serial number with a catalog entry, an asset
-            tag, a name or a hostname. Everything else may be left blank and filled in later.
+            tag, a name or a hostname. Leave the rest blank to fill in later.
           </p>
         )}
       </CreateForm>

@@ -27,14 +27,15 @@ import { fieldErrors } from "../lib/problems";
 import { decimalValue } from "../lib/sort";
 import { amountText, countText } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
+import { COUNTING, SHOW_DRAFTS } from "../lib/words";
 
 // What to say beneath the rows of each grouping, where a circuit may be in more than one.
 const ROWS_SAY: Readonly<Partial<Record<CircuitCosts["by"], string>>> = {
   carrier:
-    "A cost line counts under the carrier that bills it, its own or the circuit's primary carrier, so a circuit is in the row of each carrier that bills any of it in the year, and a circuit with no line billed in the year is in its primary carrier's; the totals count each circuit once.",
+    "A cost line counts under the carrier that bills it: its own, or the circuit's primary carrier. A circuit is in the row of each carrier that bills it in the year. A circuit with no line billed in the year is in its primary carrier's row. The totals count each circuit once.",
   site: "A circuit counts at the site of the side its cost is assigned to, its A side unless it was switched to its Z side.",
   region:
-    "A region is named by its path, and its row holds what counts at a site at or beneath it: a circuit is in the row of each region above its site, and the totals count it once.",
+    "A region is named by its path. Its row holds what counts at each site in it, at any depth. A circuit is in the row of each region above its site, and the totals count it once.",
   group:
     "A circuit in several groups is in the row of each, a retired group among them, and the totals count it once.",
   tag: "A circuit with several tags is in the row of each, and the totals count it once.",
@@ -76,7 +77,7 @@ export function CircuitCostsReport() {
         onShow={(next) => setParams(circuitCostsParams(next))}
       />
       <Problem error={report.error} shown={["filter", "fiscal_year"]} />
-      {report.loading && !data && <UnderWay words="Counting…" />}
+      {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && <CostsTables report={data} />}
     </>
   );
@@ -102,7 +103,7 @@ function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
     const typed = filter.trim();
     const wrong: { year?: string; filter?: string } = {};
     if (typedYear !== "" && !/^\d{4}$/.test(typedYear)) {
-      wrong.year = "A year of four digits, as 2027, or blank for the present one.";
+      wrong.year = "Four digits, as 2027, or blank for this year.";
     }
     // The short form is read here as the server reads it; a tree as JSON is the server's.
     const parsed = typed.startsWith("{") ? null : parseShort(typed);
@@ -153,13 +154,13 @@ function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
           value={filter}
           onChange={setFilter}
           autoComplete="off"
-          hint="The filter of the circuit list: field:op:value, as in circuit_type:eq:internet. Retired circuits are among those it chooses: one disconnected in the year ran for part of it."
+          hint="The filter of the circuit list: field:op:value, as in circuit_type:eq:internet. It takes retired circuits too: one disconnected in the year ran for part of it."
           error={found.filter || refused.filter}
         />
       </div>
       <div className="inline">
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={view.includeDrafts}
           onChange={(on) => onShow({ ...view, includeDrafts: on })}
@@ -215,8 +216,8 @@ function CostsTables({ report }: { report: CircuitCosts }) {
       </h2>
       <p className="hint" data-testid="circuit-costs-period">
         From {report.starts_on} to {report.ends_on}. The monthly figure is what is billed for a
-        month on {report.as_of}: today for the present year, the last day of a past one and the
-        first day of one to come.
+        month on {report.as_of}. That day is today for this year, the last day of a past year, and
+        the first day of a year to come.
       </p>
       <div className="scroll">
         <table data-testid="circuit-costs-rows">
@@ -297,12 +298,11 @@ function CostsTables({ report }: { report: CircuitCosts }) {
       {ROWS_SAY[by] && <p className="hint">{ROWS_SAY[by]}</p>}
       <p className="hint" data-testid="circuit-costs-counts">
         A row leads to the circuits it counted, in the circuit grid: those in service on a day of
-        the year, retired ones among them, greyed, since a circuit that was disconnected during the
-        year counts for the days it was in service.{" "}
-        {/* 0.9.24: a draft is never in service (P-362, P-366). */}
+        the year. Retired ones are among them, greyed: a circuit disconnected during the year counts
+        for its days in service. {/* 0.9.24: a draft is never in service (P-362, P-366). */}
         {report.include_drafts &&
-          "Drafts are counted too, at their planned cost: each draft whose dates hold a day of the year. A draft is not in service. "}
-        Every sum is worked out exactly and rounded to two places once.
+          "Drafts count too, at their planned cost: each draft whose dates hold a day of the year. A draft is not in service. "}
+        Each sum is exact, and rounded to two places once.
       </p>
     </section>
   );

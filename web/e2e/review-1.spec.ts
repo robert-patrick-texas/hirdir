@@ -109,7 +109,7 @@ test("after Save at the foot of an item's page, what the page answers is in the 
   await openTheItem(page);
 
   const form = details(page);
-  const saved = page.getByRole("status").filter({ hasText: "The item was saved." });
+  const saved = page.getByRole("status").filter({ hasText: "Item saved." });
   await form.getByLabel("FQDN").fill(`${label("edge-sw").replace(/ /g, "-")}.example.net`);
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(saved).toBeVisible();

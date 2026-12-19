@@ -64,6 +64,7 @@ import { useSaid } from "../lib/said";
 import type { SortColumns } from "../lib/sort";
 import { PREVIEW_ROWS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
+import { CHANGED_SINCE_PREVIEW, LOADING } from "../lib/words";
 import { SelectField } from "./Field";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
@@ -132,7 +133,7 @@ export function ApplyCounts({ job }: { job: Job }) {
     ...(saysUnmatched(job)
       ? [["unmatched", "Not found here", job.unmatched] as [string, string, number]]
       : []),
-    ["stale", "Changed since the preview", job.stale],
+    ["stale", CHANGED_SINCE_PREVIEW, job.stale],
     ["refused", "Refused", refusedAtApply(job)],
   ];
   return (
@@ -302,13 +303,13 @@ function RowsOfPreview({ job, preview, turn = 0 }: PreviewRowsProps) {
         </SelectField>
       </div>
       <Problem error={rows.error} />
-      {rows.loading && !rows.data && <UnderWay words="Loading…" />}
+      {rows.loading && !rows.data && <UnderWay words={LOADING} />}
       {rows.data && (
         <>
           <div className="scroll">
             <table className="preview-rows" data-testid="preview-rows">
               <caption className="visually-hidden">
-                What each row would do, {inOrder(job)} until a header is clicked
+                What each row would do, {inOrder(job)} until a header is pressed
               </caption>
               <thead>
                 <tr>
@@ -342,7 +343,7 @@ function RowsOfPreview({ job, preview, turn = 0 }: PreviewRowsProps) {
                   <tr>
                     <td colSpan={applying ? 6 : 5} className="muted">
                       {outcome === ""
-                        ? "There are no rows."
+                        ? "No rows."
                         : outcome === "noted"
                           ? "No row has a note."
                           : "No row has this outcome."}
@@ -444,9 +445,9 @@ const LEFT_OUT_TITLES: Readonly<Record<LeftOut, string>> = {
 
 const LEFT_OUT_ABOUT: Readonly<Record<LeftOut, string>> = {
   stale:
-    "Somebody changed the record of each of these rows after the preview was made, so the row was not applied, and the rest went on. A row like this is applied by previewing it again.",
+    "Someone changed the record of each of these rows after the preview, so they were not applied. The rest went on. Preview again to apply them.",
   rejected:
-    "The rules refused these rows when the apply came to them: a row the preview rejected and that was left out on purpose, or one that rested on a row that was not applied.",
+    "The rules refused these rows at the apply. Each was rejected at the preview and left out, or needed a row that was not applied.",
 };
 
 interface LeftOutRowsProps {
@@ -486,13 +487,13 @@ export function LeftOutRows({ job, outcome, turn = 0 }: LeftOutRowsProps) {
       </h3>
       <p className="hint">{LEFT_OUT_ABOUT[outcome]}</p>
       <Problem error={rows.error} />
-      {rows.loading && !rows.data && <UnderWay words="Loading…" />}
+      {rows.loading && !rows.data && <UnderWay words={LOADING} />}
       {rows.data && (
         <>
           <div className="scroll">
             <table className="preview-rows">
               <caption className="visually-hidden">
-                {LEFT_OUT_TITLES[outcome]}, {inOrder(job)} until a header is clicked
+                {LEFT_OUT_TITLES[outcome]}, {inOrder(job)} until a header is pressed
               </caption>
               <thead>
                 <tr>
@@ -536,7 +537,7 @@ export function LeftOutRows({ job, outcome, turn = 0 }: LeftOutRowsProps) {
                 {rows.data.items.length === 0 && (
                   <tr>
                     <td colSpan={4} className="muted">
-                      No row was left out so.
+                      No row left out this way.
                     </td>
                   </tr>
                 )}
@@ -611,7 +612,7 @@ function WhileUnderWay({ testId, children }: { testId: string; children: ReactNo
  */
 function GoesOn({ followAt, previewing }: { followAt?: string | undefined; previewing: boolean }) {
   const waits = previewing ? ", after what was asked for before it" : "";
-  const offered = previewing ? " Nothing is offered to apply until every row is previewed." : "";
+  const offered = previewing ? " Apply shows once every row is previewed." : "";
   return (
     <p className="hint">
       {followAt ? (
@@ -803,9 +804,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               <p>
                 {againButton("Preview again")}{" "}
                 <span className="hint">
-                  {again
-                    ? "The rows changed since the preview are applied by previewing them again."
-                    : againHint}
+                  {again ? "Preview again to apply the rows changed since the preview." : againHint}
                 </span>
               </p>
             )}
@@ -818,8 +817,8 @@ export function ApplyPreview(props: ApplyPreviewProps) {
               <span data-testid="apply-failure">{failureText(job.failure, NO_REASON)}</span>
             </p>
             <p>
-              {stoppedText(job, noun)}. What was applied stays applied. Resumed, it goes on from the
-              first row it had not applied, and nothing is applied twice.
+              {stoppedText(job, noun)}. What was applied stays. Resume goes on from the first row
+              not applied, and applies nothing twice.
             </p>
             {mayApply ? (
               <p className="actions">
@@ -864,9 +863,8 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         ) : job.rejected > 0 ? (
           <div className="alert alert-info">
             <p>
-              <strong>{plural(job.rejected, noun[0], noun[1])} rejected.</strong> A preview with
-              rejected rows is not applied as it is. Correct them and preview again, or apply the
-              rest and leave them out.
+              <strong>{plural(job.rejected, noun[0], noun[1])} rejected.</strong> Correct them and
+              preview again, or apply the rest without them.
             </p>
             <p className="actions">
               <button
@@ -882,7 +880,7 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         ) : rest === 0 && job.unmatched > 0 ? (
           // 0.9.20: no row finds a record: there is nothing to apply (P-334).
           <p className="muted" data-testid="nothing-to-apply">
-            No row finds a record here, so there is nothing to apply.
+            No row finds a record here: nothing to apply.
           </p>
         ) : (
           <p className="actions">

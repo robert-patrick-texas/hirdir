@@ -28,6 +28,7 @@ import { fileTypesOf, KIND_LIST, type Reference, sizeText } from "../lib/referen
 import { allows } from "../lib/roles";
 import { REFERENCES_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
+import { LOADING } from "../lib/words";
 
 const PAGE = 50;
 
@@ -176,13 +177,13 @@ export function Files() {
       <Problem error={fetching.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {list.loading && !list.data && <UnderWay words="Loading…" />}
+      {list.loading && !list.data && <UnderWay words={LOADING} />}
       {list.data && (
         <>
           <div className="scroll">
             <table data-testid="reference-files">
               <caption className="visually-hidden">
-                Every reference, by title until a header is clicked
+                Every reference, by title until a header is pressed
               </caption>
               <thead>
                 <tr>
@@ -302,7 +303,7 @@ export function Files() {
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={8} className="muted">
-                      {narrowed ? "No reference matches." : "There are no references yet."}
+                      {narrowed ? "No reference matches." : "No references yet."}
                     </td>
                   </tr>
                 )}

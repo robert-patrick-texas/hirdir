@@ -174,7 +174,7 @@ test("P-314: a change that takes the last role from an account says so before, a
   await asked(page).getByRole("button", { name: "Cancel" }).click();
   await members.getByRole("button", { name: `Remove ${both.username}` }).click();
   await expect(asked(page)).toHaveCount(0);
-  await expect(page.getByText(`${both.username} was removed from ${onlyName}.`)).toBeVisible();
+  await expect(page.getByText(`${both.username} removed from ${onlyName}.`)).toBeVisible();
   await expect(members.getByRole("link", { name: both.username })).toHaveCount(0);
   // Deleting the group says it too.
   await region(page, "Delete").getByRole("button", { name: "Delete group" }).click();

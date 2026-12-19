@@ -48,8 +48,8 @@ export function NewVersionNotice() {
   return (
     <div className="new-version" role="status" data-testid="new-version">
       <p>
-        A new version of {productName} has been installed: {running}, where this page is {BUILT_AS}.
-        Load the page again to use it, once what you are typing is saved.
+        A new version of {productName} is installed: {running}. This page is {BUILT_AS}. Save what
+        you are typing, then load the page again.
       </p>
       <button type="button" onClick={() => window.location.reload()}>
         Load again

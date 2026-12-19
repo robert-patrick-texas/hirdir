@@ -129,7 +129,7 @@ async function preview(page: Page, report: Report): Promise<Locator> {
     // What the box does is said of what the file holds.
     const what = report.records === "items" ? "item" : "device group";
     await expect(
-      page.getByText(`Every ${what} registered with the system that the file does not name`),
+      page.getByText(`Each ${what} registered with the system but not in the file`),
     ).toBeVisible();
   }
   await page.getByRole("button", { name: "Preview", exact: true }).click();
@@ -218,7 +218,7 @@ test("a file in which no row finds a record has nothing to apply, and marks noth
     `Nothing will be marked as not reported: no row finds an item that is here. Check that the file is from ${system}.`,
   );
   await expect(job.getByTestId("nothing-to-apply")).toHaveText(
-    "No row finds a record here, so there is nothing to apply.",
+    "No row finds a record here: nothing to apply.",
   );
   await expect(job.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
   await expectClean(page, seen);

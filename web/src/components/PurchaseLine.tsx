@@ -47,7 +47,7 @@ export function PurchaseLineField(props: PickFieldProps) {
     <PickField
       {...props}
       noun={["line", "lines"]}
-      how="To choose one, type the reference of its request, as in RITM0012345 or RITM0012345/2, or a part of the PID or of another spelling of it."
+      how="Type its request's reference, as RITM0012345 or RITM0012345/2, or part of its PID or another spelling."
       find={findLines}
     />
   );
@@ -71,7 +71,7 @@ function ItemModel({ item, error }: { item: Item; error: string | undefined }) {
       <p className="field-value">{model || <span className="muted">None yet</span>}</p>
       <p className="hint">
         {model
-          ? "An item on a line is of the line's model: a line of another model is refused. To move it to one, take it off this line, give it that model under Details, then name the line."
+          ? "An item on a line has the line's model: a line of another model is refused. To move it to one, take it off this line, give it that model under Details, then name the line."
           : "An item with no model takes the model of the line it is put on."}
       </p>
       {error && <p className="field-error">{error}</p>}
@@ -145,9 +145,7 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
     setEditing(false);
     const now = result.value.purchase_line;
     onChanged(
-      now
-        ? `${name} counts as received on ${now.name}.`
-        : `${name} names no purchase line any more.`,
+      now ? `${name} counts as received on ${now.name}.` : `${name} names no purchase line now.`,
     );
   }
 
@@ -184,8 +182,8 @@ export function ItemPurchaseLine({ item, mayEdit, onChanged, onReload }: ItemPur
       {mayEdit && editing && (
         <div className="panel stack" data-testid="set-purchase-line">
           <p className="hint">
-            Receiving a line names it on each item it makes. Named here by hand, the item counts as
-            received on that line, which must still have room for it and be of its model.
+            Receiving a line names it on each item it makes. Name it here by hand, and the item
+            counts as received on that line. The line must have room for it and be of its model.
           </p>
           <Problem
             error={action.error}

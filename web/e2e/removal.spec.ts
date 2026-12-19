@@ -287,7 +287,7 @@ test("Admin: an item deleted from its page shows the list, saying so, and its pa
   await dialog.getByRole("button", { name: "Delete 1 item" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
   expect(new URL(page.url()).pathname.endsWith("/items")).toBe(true);
-  await expect(page.getByText(`Item ${host(4)} was deleted.`)).toBeVisible();
+  await expect(page.getByText(`Item ${host(4)} deleted.`)).toBeVisible();
 
   // The page of the HID says what the server's 404 says: deleted, when, by whom, why.
   await page.goto(address);
@@ -377,6 +377,6 @@ test("Admin: a group deleted from its page shows the list of groups, saying so",
   await dialog.getByLabel("Reason").fill(`a wrong file ${suffix}`);
   await dialog.getByRole("button", { name: "Delete 1 group" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Groups" })).toBeVisible();
-  await expect(page.getByText(`Group ${groupName(3)} was deleted.`)).toBeVisible();
+  await expect(page.getByText(`Group ${groupName(3)} deleted.`)).toBeVisible();
   await expectClean(page, seen);
 });

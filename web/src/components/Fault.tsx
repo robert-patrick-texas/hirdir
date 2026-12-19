@@ -109,7 +109,7 @@ function FaultPage({ error, componentStack }: { error: unknown; componentStack: 
   function copy() {
     copyText(Promise.resolve(text)).then(
       () => setCopied("Copied."),
-      () => setCopied("The browser would not copy it: select the text above and copy it."),
+      () => setCopied("The browser did not copy it. Copy the text above by hand."),
     );
   }
 
@@ -118,9 +118,9 @@ function FaultPage({ error, componentStack }: { error: unknown; componentStack: 
       <h1 id={`${id}-title`}>This page could not be drawn</h1>
       <p role="alert">
         {missing
-          ? "A part of the page could not be fetched. A new version may have been installed since the page was loaded."
-          : "Something went wrong in the browser while it drew the page."}{" "}
-        Load the page again. Where that does not help, give the text below to whoever looks after{" "}
+          ? "A part of the page did not load. A new version may be installed since the page loaded."
+          : "The browser failed while it drew the page."}{" "}
+        Load the page again. If that does not help, give the text below to whoever runs{" "}
         {productName}.
       </p>
       <p className="actions">

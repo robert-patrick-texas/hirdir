@@ -189,7 +189,7 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
   await expect(details).toContainText("This owner is outside the operations team");
   await expect(details).toContainText(`Its reason: ${why}.`);
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   // It is marked as an exception, with the owner's reason, read-only, and the way to
   // where that reason is changed.
   await expect(page.getByTestId("owner")).toContainText(facilities);

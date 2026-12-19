@@ -40,6 +40,7 @@ import {
 } from "../lib/settings";
 import { dateValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING } from "../lib/words";
 
 type Setting = Schemas["SettingOut"];
 
@@ -151,16 +152,15 @@ export function Settings() {
       <AdminNav />
       <h1>Settings</h1>
       <p>
-        What a site may adjust without a new release. Each setting has a default that the
-        application holds: a setting that has been given a value keeps it until it is returned to
-        its default. A change is audited, and is in every backup. What belongs to the host and the
-        service, the address it listens on, the database and the length of a session, is in the
-        configuration file instead, which <span className="mono">hirdir admin config</span> writes
-        in full.
+        What a site may change without a new release. Each setting has a default. A setting given a
+        value keeps it until it is returned to its default. Each change is audited, and is in every
+        backup. The configuration file holds what belongs to the host: the address it listens on,
+        the database and the session length. <span className="mono">hirdir admin config</span>{" "}
+        writes that file in full.
       </p>
       <Problem error={settings.error} />
       <Notice text={done} />
-      {settings.loading && !settings.data && <UnderWay words="Loading…" />}
+      {settings.loading && !settings.data && <UnderWay words={LOADING} />}
       {settings.data && (
         <>
           <section aria-labelledby="inventory-settings">
@@ -194,9 +194,8 @@ export function Settings() {
           <section aria-labelledby="fixed-values">
             <h2 id="fixed-values">Fixed in the code</h2>
             <p className="hint">
-              These are listed so that every value the application works by can be read in one
-              place. What was decided is the same for every site, and the limits protect the
-              service. No request changes them.
+              Listed here so that every value the application works by is in one place. These are
+              the same for every site, and the limits protect the service. No request changes them.
             </p>
             <FixedTable fixed={fixed} />
           </section>
@@ -517,7 +516,7 @@ function SettingForm({ setting, onChanged, onDefault, onClose, onReload }: Setti
     if (!result.ok) return;
     // The times on every page follow this setting from now on.
     if (setting.key === "time_zone") setZone(result.value.value ?? setting.default);
-    onChanged(`${setting.key} was set to ${shownValue(setting, result.value.value)}.`);
+    onChanged(`${setting.key} set to ${shownValue(setting, result.value.value)}.`);
   }
 
   return (

@@ -245,7 +245,7 @@ test("the defaults and minimums of support weight are blank, set and returned to
   await expect(form).toContainText("The default is blank.");
   await form.getByLabel("New value").fill("2.5");
   await form.getByRole("button", { name: "Set" }).click();
-  await expect(page.getByText("default_circuit_weight was set to 2.5.")).toBeVisible();
+  await expect(page.getByText("default_circuit_weight set to 2.5.")).toBeVisible();
   await expect(table.getByTestId("value-default_circuit_weight")).toHaveText("2.5");
   await expect(table.getByTestId("standing-default_circuit_weight")).toHaveText("Set here");
   await table.getByRole("button", { name: "Return default_circuit_weight to its default" }).click();

@@ -292,7 +292,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   await minor.getByLabel("Hostname").fill(supply);
   await minor.getByLabel("Position").fill("PS-A");
   await minor.getByRole("button", { name: "Create minor item" }).click();
-  await expect(page.getByText(`${supply} was added to ${first}.`)).toBeVisible();
+  await expect(page.getByText(`${supply} added to ${first}.`)).toBeVisible();
   await page.getByTestId("minor-items").getByRole("link", { name: supply }).click();
   await expect(page.getByRole("heading", { level: 1, name: supply })).toBeVisible();
   await expect(operator(page)).toHaveAttribute("data-source", "device_group");
@@ -303,7 +303,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   await openItem(page, second);
   await chooseOperator(region(page, "Details"), edge, ana);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(operator(page)).toHaveAttribute("data-source", "own");
   await expect(markIn(operator(page), edge)).toBeVisible();
   await expect(operator(page)).toContainText("Set here");
@@ -314,7 +314,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   await openItem(page, third);
   await chooseOperator(region(page, "Details"), edge, ana);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(operator(page)).toHaveAttribute("data-source", "own");
   const again = region(page, "Details");
   await expect(again.getByTestId("chosen-operator_hid")).toHaveText(`${edge} · ${ana}`);
@@ -480,14 +480,14 @@ test("what nobody is assigned to is counted and found, and a bulk edit assigns t
   await expect(row(edge)).toContainText(ana);
   await expect(row(local).locator('[data-measure="components"]')).toHaveText("1");
   const nobody = table.locator('tbody tr[data-key=""]');
-  await expect(nobody).toContainText("Nobody is assigned");
+  await expect(nobody).toContainText("Nobody assigned");
   await expect(nobody.locator('[data-measure="components"]')).toHaveText("1");
   // The management report is by operator too.
   await page.goto(
     `./reports/management?${new URLSearchParams({ filter, by: "operator" }).toString()}`,
   );
   await expect(page.getByTestId("management-rows").locator('tbody tr[data-key=""]')).toContainText(
-    "Nobody is assigned",
+    "Nobody assigned",
   );
 
   // The first page says how many components nobody is assigned to, in the whole

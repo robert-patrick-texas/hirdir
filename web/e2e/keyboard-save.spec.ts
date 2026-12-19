@@ -247,7 +247,7 @@ test("what is typed while a save is under way is kept whole, said to be unsaved,
   await page.keyboard.type(LETTERS.slice(0, 4));
   await expect(save).toBeEnabled();
   answered();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(form.getByText("Saving…")).toHaveCount(0);
   await page.keyboard.type(LETTERS.slice(4, 7));
   readAgain();
@@ -379,13 +379,13 @@ test("Save pressed again while a save is under way saves again once it is answer
     if (refused) {
       expect(sent).toEqual([{ row_version: 1, asset_tag: tag }]);
       await expect(form.getByText("another item has it")).toBeVisible();
-      await expect(page.getByText("The item was saved.")).toHaveCount(0);
+      await expect(page.getByText("Item saved.")).toHaveCount(0);
     } else {
       expect(sent).toEqual([
         { row_version: 1, asset_tag: tag },
         { row_version: 2, name: LETTERS },
       ]);
-      await expect(page.getByText("The item was saved.")).toBeVisible();
+      await expect(page.getByText("Item saved.")).toBeVisible();
     }
     await page.unrouteAll({ behavior: "wait" });
   }
@@ -409,7 +409,7 @@ for (const how of ["taken", "refused", "not answered"] as const) {
     await box.focus();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("The item was saved.")).toBeVisible();
+    await expect(page.getByText("Item saved.")).toBeVisible();
     await page.keyboard.type("2");
     if (how === "refused") await answerOne(page, item.api, refuse);
     if (how === "not answered") {
@@ -434,7 +434,7 @@ for (const how of ["taken", "refused", "not answered"] as const) {
       expect(sent.map((one) => one.row_version)).toEqual([1, 2, 3]);
     } else {
       await expect(refusal).toBeVisible();
-      await expect(page.getByText("The item was saved.")).toHaveCount(0);
+      await expect(page.getByText("Item saved.")).toHaveCount(0);
       expect(sent.map((one) => one.row_version)).toEqual([1, 2]);
       await press(box);
       await settled();
@@ -471,7 +471,7 @@ test("what is typed in a field that searches, and a date, stay across a save and
     const [before = "", between = "", after = ""] = typed;
     await page.keyboard.type(before);
     answered();
-    await expect(page.getByText("The item was saved.")).toBeVisible();
+    await expect(page.getByText("Item saved.")).toBeVisible();
     await page.keyboard.type(between);
     readAgain();
     await settled();

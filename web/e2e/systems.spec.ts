@@ -201,7 +201,7 @@ test("S33: a stack registered with two systems: on the stack, not on its members
   await page.getByRole("button", { name: "Remove the registration", exact: true }).click();
   await expect(
     page.getByText(
-      `The registration of ${members[1]} with ${controller} was removed. The audit trail holds what it was.`,
+      `Registration of ${members[1]} with ${controller} removed. The audit trail keeps what it was.`,
     ),
   ).toBeVisible();
   await expect(registered.getByTestId("no-registrations")).toBeVisible();
@@ -245,13 +245,13 @@ test("S33: a stack registered with two systems: on the stack, not on its members
   // since it has the stack. The row stays, and the system counts it no longer.
   await openGroup(page, stack);
   await box(page, controller).click();
-  const asked = page.getByRole("dialog", { name: `Take ${stack} out of ${controller}?` });
-  await expect(asked).toContainText("keeps the history it has");
+  const asked = page.getByRole("dialog", { name: `Remove ${stack} from ${controller}?` });
+  await expect(asked).toContainText("keeps its history");
   await asked.getByRole("button", { name: "Cancel" }).click();
   await expect(box(page, controller)).toBeChecked();
   await expect(box(page, controller)).toBeFocused();
   await page.keyboard.press("Space");
-  await asked.getByRole("button", { name: "Take it out" }).click();
+  await asked.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(
     page.getByText(
       `${stack} is no longer registered with ${controller}. The registration stays on record, with the status Removed.`,

@@ -124,7 +124,7 @@ async function changeElsewhere(page: Page, hostname: string, assetTag: string) {
   const details = region(other, "Details");
   await details.getByLabel("Asset tag").fill(assetTag);
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(other.getByText("The item was saved.")).toBeVisible();
+  await expect(other.getByText("Item saved.")).toBeVisible();
   await other.close();
 }
 

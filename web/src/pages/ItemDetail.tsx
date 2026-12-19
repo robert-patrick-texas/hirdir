@@ -94,6 +94,7 @@ import { useServerSort } from "../lib/useServerSort";
 import { useSorting } from "../lib/useSorting";
 // 0.8.0: the default of a major item names its setting (P-155).
 import { raisedText, weightSource } from "../lib/weights";
+import { LOADING, retireWhat, saved } from "../lib/words";
 
 type Item = Schemas["ItemOut"];
 type Choice = Schemas["ChoiceOut"];
@@ -150,7 +151,7 @@ function Dash() {
 function notRenewedHint(item: Item): string {
   const inForce = item.effective.do_not_renew;
   const what =
-    "Yes is for an item whose support is not bought again when its contract is renewed: a renewal leaves it behind, its coverage ending with the present term, and with no cover it is no gap.";
+    "Yes: a renewal of its contract leaves it out, and its coverage ends with the present term. With no cover, it is no gap.";
   if (item.do_not_renew !== null && item.do_not_renew !== undefined) {
     return `${what} Set here. "As its model says" has its model's again.`;
   }
@@ -203,7 +204,7 @@ export function ItemDetail() {
       <Problem error={item.error} />
       <Problem error={choices.error ?? rules.error} />
       <Notice {...done} />
-      {item.loading && !record && <UnderWay words="Loading…" />}
+      {item.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <Facts
@@ -282,7 +283,7 @@ export function ItemDetail() {
             key={`registrations ${record.hid}`}
             holder={{ item_hid: record.hid }}
             whose={itemName(record)}
-            note="The registrations of the item itself. A stack or a cluster that a system knows as one device is registered as the group: what the group this item is a member of is registered with is listed beneath, to be read."
+            note="The item's own registrations. A system that knows a stack or a cluster as one device registers the group. The group's registrations are listed below, to read."
             throughGroups={record.group_registrations}
             review={record.review}
             retireAt="retire"
@@ -311,7 +312,7 @@ export function ItemDetail() {
             <Details
               key={`details ${record.hid}`}
               item={record}
-              onSaved={() => changed("The item was saved.")}
+              onSaved={() => changed(saved("Item"))}
               onReload={item.reload}
             />
           )}
@@ -488,7 +489,7 @@ function ChangeLink({
 
 // What a planned location is, beneath its field.
 const PLAN_HINT =
-  "Where it is going, when that place is not in use yet. It stays where it is until the place is made active, and is then moved there by that change.";
+  "Where it is going, to a place not yet in use. It stays where it is until the place is made active, then moves there.";
 
 interface FactsProps {
   item: Item;
@@ -807,11 +808,11 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
         <dd>{typeof intent === "boolean" ? intent ? "Yes" : "No" : <Dash />}</dd>
       </dl>
       <p className="hint">
-        The condition is the state of the hardware as a person knows it, and holds while the item is
-        on a shelf. What is observed is what is seen of the item on the network, or Present: what a
-        person saw of something that is never on the network. Health is worked out from the two and
-        from whether the item is expected online, each time the item is read. None of them moves the
-        item in the lifecycle: a move is made under Lifecycle, with its own reason.
+        The condition is the state of the hardware as a person knows it. It holds while the item is
+        on a shelf. Observed is what the network shows of the item, or Present: what a person saw of
+        something never on the network. Health comes from the two, and from whether the item is
+        expected online, each time the item is read. None of them moves the item in the lifecycle:
+        make a move under Lifecycle, with its own reason.
         {!item.is_major &&
           " A minor item inherits neither: each is a fact about one piece of hardware."}
       </p>
@@ -825,7 +826,7 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
               save={(body) =>
                 api.request("patch", "/api/v1/items/{hid}", { path: { hid: item.hid }, body })
               }
-              onSaved={() => onChanged("The condition of the item was saved.")}
+              onSaved={() => onChanged(saved("Condition"))}
               onReload={onReload}
               submitLabel="Save condition"
             />
@@ -933,9 +934,9 @@ function ValuesInForce({ item }: { item: Item }) {
         version={`${item.row_version} ${JSON.stringify(item.effective)}`}
       >
         <p className="hint" id="walks-intro">
-          The records it looks at in their order, its own first, then its own groups, the item it is
-          in and that item's groups, or what it runs on and that one's groups, and for the operator
-          where it is. The first that holds a value decides, and those after it are passed over.
+          It looks at these records in order: its own, then its groups, then the item it is in or
+          its host, and that one's groups. For the operator, it then looks at its location. The
+          first that holds a value decides, and the rest are passed over.
         </p>
       </WhyEachValue>
     </section>
@@ -1097,7 +1098,7 @@ function WithinState({
       save={(body) =>
         api.request("patch", "/api/v1/items/{hid}", { path: { hid: item.hid }, body })
       }
-      onSaved={() => onChanged("The item's standing was changed.")}
+      onSaved={() => onChanged(saved("Standing"))}
       onReload={onReload}
       submitLabel="Save standing"
     />
@@ -1131,9 +1132,8 @@ function InheritAgain({
       <h3 id="inherit-again">A state of its own</h3>
       <Problem error={action.error} onReload={onReload} />
       <p>
-        This minor item has a state of its own, so it no longer follows {above}. Returning it gives
-        up its own state, disposition and intent together. The move is in the history like any
-        other.
+        This minor item has a state of its own, so it does not follow {above}. Return it to drop its
+        own state, disposition and intent together. The history records the move like any other.
       </p>
       <p className="actions">
         <button type="button" onClick={inherit} disabled={action.busy}>
@@ -1176,7 +1176,7 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
     // 0.9.25: the form stays as the item is read again, and begins again for the next move
     // (P-374 (1)).
     begin();
-    onChanged(`The item was moved to ${target}.`);
+    onChanged(`Item moved to ${target}.`);
   }
 
   /** Nothing chosen, for the next move. What is chosen stays through Reload. */
@@ -1424,7 +1424,7 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
         label: "Record status",
         kind: "choice",
         options: SETTABLE_STATUSES,
-        hint: "A draft is left out of counts and default views",
+        hint: "Counts and default views leave out drafts",
       },
       { name: "description", label: "Description", kind: "longtext", maxLength: 10000 },
       { name: "comments", label: "Comments", kind: "longtext", maxLength: 10000 },
@@ -1504,9 +1504,9 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
   // shows the one in force from above, read-only, before anybody is chosen.
   if (item.operator_hid) {
     hints.operator_hid =
-      "The label of who of the team looks after it. Set here: clear it to have the operator from above again, if there is one.";
+      "The label of who in the team looks after it. Set here: clear it to take the operator from above again, if there is one.";
   } else {
-    hints.operator_hid = "The label of who of the team looks after it.";
+    hints.operator_hid = "The label of who in the team looks after it.";
   }
   const notes = {
     ...(item.operator_hid
@@ -1546,7 +1546,7 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <Problem error={owners.error ?? tags.error} />
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && (
         <EditForm<Item & { [HOST_FIELD]: string }, Schemas["ItemPatch"]>
           specs={specs}
@@ -1609,8 +1609,8 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
       {item.record_status === "retired" ? (
         <>
           <p>
-            This item is retired. It is left out of counts and default views, and its record and
-            history are kept.
+            This item is retired. Counts and default views leave it out. Its record and history
+            stay.
           </p>
           <p className="actions">
             <button type="button" onClick={() => bringBack()} disabled={action.busy}>
@@ -1629,13 +1629,13 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
       ) : (
         <>
           <p>
-            A retired item is left out of counts and default views. Its record and history are kept,
-            and it can be brought back.
+            Counts and default views leave out a retired item. Its record and history stay, and it
+            can be brought back.
           </p>
           <p className="actions">
             <ConfirmButton
               label="Retire item"
-              title={`Retire ${name}?`}
+              title={retireWhat(name)}
               confirmLabel="Retire item"
               onConfirm={retire}
               disabled={action.busy}
@@ -1697,13 +1697,13 @@ function History({ item }: { item: Item }) {
     <section aria-labelledby="history">
       <h2 id="history">History</h2>
       <Problem error={history.error} />
-      {history.loading && !history.data && <UnderWay words="Loading…" />}
+      {history.loading && !history.data && <UnderWay words={LOADING} />}
       {history.data && (
         <>
           <div className="scroll">
             <table className="history">
               <caption className="visually-hidden">
-                Changes to this item, newest first until a header is clicked
+                Changes to this item, newest first until a header is pressed
               </caption>
               <thead>
                 <tr>
@@ -1758,7 +1758,7 @@ function History({ item }: { item: Item }) {
                 <tbody>
                   <tr>
                     <td colSpan={6} className="muted">
-                      There are no changes on record.
+                      No changes on record.
                     </td>
                   </tr>
                 </tbody>

@@ -35,6 +35,7 @@ import {
 } from "../lib/removal";
 import { allows } from "../lib/roles";
 import type { Chosen } from "../lib/transfer";
+import { SHOW_ARCHIVED } from "../lib/words";
 import { TextAreaField } from "./Field";
 import type { GridAction } from "./grid/DataGrid";
 import { Problem } from "./Problem";
@@ -147,9 +148,9 @@ function RetireAsk({ kind, hids, onDone, onCancel }: AskProps) {
         {count > 0 && (
           <p>
             {kind === "item"
-              ? "Each is retired as its own page retires it: it stays in the inventory, is left out of counts and default views, and its memberships of groups end today."
-              : "Each is retired as its own page retires it: its current memberships end today, and its record and past memberships are kept."}{" "}
-            A retired record is shown again with Include archived on, and brought back on its page.
+              ? "Each is retired the same way as on its own page. It stays in the inventory, counts and default views leave it out, and its group memberships end today."
+              : "Each is retired the same way as on its own page. Its memberships end today, and its record and past memberships stay."}{" "}
+            A retired record shows again with {SHOW_ARCHIVED} on, and is brought back on its page.
           </p>
         )}
       </div>
@@ -286,7 +287,7 @@ function DeleteAsk({ kind, hids, onDone, onCancel }: AskProps) {
                 maxLength={2000}
                 disabled={action.busy}
                 error={action.error?.fields.reason}
-                hint="Why they should never have been, as a wrong file of a day."
+                hint="Why they should never have existed, such as a wrong file."
               />
             )}
           </div>
@@ -532,7 +533,7 @@ export async function retireItem(
     throw new ApiError({
       status: 404,
       title: "Not found",
-      detail: "The item is not there any more.",
+      detail: "The item is gone.",
     });
   }
   return answer.hosted.length;
@@ -677,9 +678,9 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
       <h2 id="delete-record">Delete</h2>
       <RemovalOutcome kind={kind} outcome={outcome} ticked={false} />
       <p>
-        Deleting is for a {noun} that should never have been, as one a wrong file made: retiring is
-        the way a {noun} ends. Only a {noun} that nothing else depends on is deleted, and the
-        deletion is kept in the audit trail with the {noun} as it was.
+        Delete only a {noun} that should never have existed, such as one a wrong file made. Retire a{" "}
+        {noun} that has ended. Only a {noun} that nothing else depends on is deleted. The audit
+        trail keeps it as it was.
       </p>
       <p className="actions">
         <button
@@ -701,7 +702,7 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
           onDone={(done) => {
             setAsked(false);
             if (done.what === "delete" && done.answer.deleted.some((one) => one.hid === hid)) {
-              const text = `${noun === "item" ? "Item" : "Group"} ${name} was deleted.`;
+              const text = `${noun === "item" ? "Item" : "Group"} ${name} deleted.`;
               navigate(list, { state: deletedState(text) });
             } else setOutcome(done);
           }}

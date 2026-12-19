@@ -166,7 +166,7 @@ test("S34: a draft site with draft items is left out of every count until made a
     await expect(details.getByLabel("Record status")).toHaveValue("draft");
     await details.getByLabel("Record status").selectOption({ label: "Active" });
     await details.getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("The item was saved.")).toBeVisible();
+    await expect(page.getByText("Item saved.")).toBeVisible();
     await expect(details.getByLabel("Record status")).toHaveValue("active");
   }
 

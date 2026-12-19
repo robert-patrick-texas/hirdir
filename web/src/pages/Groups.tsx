@@ -15,6 +15,7 @@ import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
 import type { FieldSpec } from "../lib/patch";
 import { roleLabel } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, removeFrom } from "../lib/words";
 
 type Group = Schemas["GroupDetail"];
 
@@ -47,7 +48,7 @@ export function Groups() {
     if (!result.ok) return;
     setName("");
     setDescription("");
-    setDone(`The group ${result.value.name} was created.`);
+    setDone(`Group ${result.value.name} created.`);
     groups.reload();
   }
 
@@ -59,7 +60,7 @@ export function Groups() {
         A group is a label for a set of users. A role granted to a group is held by every member.
       </p>
       <Problem error={groups.error} />
-      {groups.loading && !groups.data && <UnderWay words="Loading…" />}
+      {groups.loading && !groups.data && <UnderWay words={LOADING} />}
       {groups.data && (
         <div className="scroll">
           <table>
@@ -94,7 +95,7 @@ export function Groups() {
               {groups.data.length === 0 && (
                 <tr>
                   <td colSpan={4} className="muted">
-                    There are no groups.
+                    No groups.
                   </td>
                 </tr>
               )}
@@ -153,7 +154,7 @@ export function GroupDetail() {
       </p>
       <h1>{group.data ? group.data.name : "Group"}</h1>
       <Problem error={group.error} />
-      {group.loading && !group.data && <UnderWay words="Loading…" />}
+      {group.loading && !group.data && <UnderWay words={LOADING} />}
       {group.data && (
         <>
           <dl className="facts">
@@ -233,7 +234,7 @@ function GroupGrants({ group, reload }: { group: Group; reload: () => void }) {
       api.request("delete", "/api/v1/role-grants/{hid}", { path: { hid: grant.hid } }),
     );
     if (!result.ok) return;
-    setDone(`${roleLabel(grant.role)} was taken back from ${group.name}.`);
+    setDone(`${roleLabel(grant.role)} revoked from ${group.name}.`);
     grants.reload();
     reload();
     // The reader's own role may be what changed.
@@ -260,7 +261,7 @@ function GroupGrants({ group, reload }: { group: Group; reload: () => void }) {
                 {roleLabel(grant.role)}{" "}
                 <ConfirmButton
                   label={`Revoke ${roleLabel(grant.role)}`}
-                  title={`Take ${roleLabel(grant.role)} back from ${group.name}?`}
+                  title={`Revoke ${roleLabel(grant.role)} from ${group.name}?`}
                   confirmLabel="Revoke role"
                   onConfirm={() => revoke(grant)}
                   disabled={action.busy}
@@ -323,7 +324,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
     );
     if (!result.ok) return;
     setChosen("");
-    changed(`${user?.username ?? "The user"} was added to ${group.name}.`);
+    changed(`${user?.username ?? "The user"} added to ${group.name}.`);
   }
 
   async function remove(member: Schemas["UserOut"]) {
@@ -334,7 +335,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
         path: { hid: group.hid, user_hid: member.hid },
       }),
     );
-    if (result.ok) changed(`${member.username} was removed from ${group.name}.`);
+    if (result.ok) changed(`${member.username} removed from ${group.name}.`);
   }
 
   return (
@@ -392,7 +393,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
             {group.members.length === 0 && (
               <tr>
                 <td colSpan={5} className="muted">
-                  This group has no members.
+                  No members.
                 </td>
               </tr>
             )}
@@ -456,8 +457,8 @@ function RemoveMember(props: {
     <ConfirmButton
       label="Remove"
       hiddenLabel={member.username}
-      title={`Take ${member.username} out of ${group.name}?`}
-      confirmLabel={`Take ${member.username} out`}
+      title={removeFrom(member.username, group.name)}
+      confirmLabel="Remove"
       onConfirm={onRemove}
       disabled={disabled}
     >
@@ -498,8 +499,8 @@ function DeleteGroup({ group }: { group: Group }) {
           disabled={action.busy}
         >
           <p>
-            The group goes, with its {plural(group.member_count, "membership")} and every role
-            granted to it. The users themselves stay.
+            This deletes the group, its {plural(group.member_count, "membership")} and every role
+            granted to it. The users stay.
           </p>
           {leaves && (
             <p data-testid="no-role-left">

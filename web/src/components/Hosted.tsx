@@ -42,7 +42,9 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
         <Link to={hostedListPath(of, hid)} data-testid="hosted-in-list">
           What runs on it in the item list
         </Link>
-        <span className="muted">, to tick and change together, as to give them another host</span>
+        <span className="muted">
+          , to tick and change them together, such as to give them another host
+        </span>
       </p>
       <Problem error={hosted.error} />
       {hosted.loading && !hosted.data && <UnderWay words="Reading what runs on it…" />}
