@@ -15,8 +15,6 @@ from hirdir import ids
 from hirdir.cli import client
 from hirdir.cli.client import Target
 
-Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
-Token = Annotated[str | None, typer.Option(help="A session or service token.")]
 Fate = Annotated[
     str | None,
     typer.Option(help="What becomes of it: retire or keep.", metavar="retire|keep"),

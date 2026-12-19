@@ -16,11 +16,8 @@ import typer
 
 from hirdir import clock
 from hirdir.cli import client, inventory
-from hirdir.cli.client import Target
+from hirdir.cli.client import Format, Target, Token, Url
 
-Url = inventory.Url
-Token = inventory.Token
-Format = Annotated[str, typer.Option("--format", help="table or json")]
 Record = Annotated[
     str,
     typer.Option(

@@ -10,6 +10,7 @@ import hirdir
 from hirdir import clock
 from hirdir.cli import client, inventory, people, profile, references
 from hirdir.cli.admin import admin
+from hirdir.cli.client import Format, Token, Url
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -29,10 +30,6 @@ app.add_typer(profile.group, name="profile")
 app.command("import")(inventory.import_file)
 app.command("export")(inventory.export)
 app.command("renewals")(inventory.renewals_worklist)
-
-Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
-Token = Annotated[str | None, typer.Option(help="A session or service token.")]
-Format = Annotated[str, typer.Option("--format", help="table or json")]
 
 
 @app.command()

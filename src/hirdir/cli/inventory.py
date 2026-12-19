@@ -19,14 +19,12 @@ import typer
 
 from hirdir import clock
 from hirdir.cli import client, people
-from hirdir.cli.client import Target
+from hirdir.cli.client import Format, Target, Token, Url
 from hirdir.domain import settings
 from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
 
-Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
-Token = Annotated[str | None, typer.Option(help="A session or service token.")]
 Filter = Annotated[
     str | None,
     typer.Option(
@@ -410,7 +408,7 @@ def _system_lines(found: list[dict[str, Any]]) -> list[tuple[str, Any]]:
 @items.command("show")
 def show(
     item: Annotated[str, typer.Argument(help="An HID, serial number, asset tag or name.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -595,7 +593,7 @@ def _review_lines(found: dict[str, Any]) -> list[tuple[str, Any]]:
 def hosted(
     item: Annotated[str, typer.Argument(help="An HID, serial number, asset tag or name.")],
     retired: Annotated[bool, typer.Option("--retired", help="List the retired ones too.")] = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -699,7 +697,7 @@ def show_group(
     include_past: Annotated[
         bool, typer.Option("--include-past", help="The memberships that have ended as well.")
     ] = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1399,7 +1397,7 @@ def show_import(
             "--wait", help="Wait for a preview in the background or an apply that goes on to end."
         ),
     ] = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1442,7 +1440,7 @@ def apply_import(
         bool, typer.Option("--skip-rejected", help="Apply the rows that are not rejected.")
     ] = False,
     no_wait: NoWait = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1456,7 +1454,7 @@ def apply_import(
 @imports_.command("created")
 def created(
     hid: Annotated[str, typer.Argument(help="The HID of the import.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1526,7 +1524,7 @@ def import_file(
         ),
     ] = False,
     no_wait: NoWait = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1717,7 +1715,7 @@ def set_(
     no_wait: NoWait = False,
     include_archived: Archived = False,
     include_drafts: Drafts = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1825,7 +1823,7 @@ def _retire_many(path: str, find: Any, plural: str, metavar: str) -> Any:
                 "be refused, and do nothing.",
             ),
         ] = False,
-        format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+        format_: Format = "table",
         url: Url = None,
         token: Token = None,
     ) -> None:
@@ -1877,7 +1875,7 @@ def _delete_many(path: str, find: Any, plural: str, metavar: str) -> Any:
         dry_run: Annotated[
             bool, typer.Option("--dry-run", help="Say what would be done, and do nothing.")
         ] = False,
-        format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+        format_: Format = "table",
         url: Url = None,
         token: Token = None,
     ) -> None:
@@ -2040,7 +2038,7 @@ def find_place(target: Target, text: str, level: str | None = None) -> dict[str,
 def _show_place(level: str) -> Any:
     def show(
         place: Annotated[str, typer.Argument(help="An HID or a path.")],
-        format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+        format_: Format = "table",
         url: Url = None,
         token: Token = None,
     ) -> None:
@@ -2484,7 +2482,7 @@ def _term_period(term: dict[str, Any]) -> str:
 def show_contract(
     contract: Annotated[str, typer.Argument(help="A number or an HID.")],
     limit: Annotated[int, typer.Option(help="How many of its items are shown.")] = LIMIT,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -2716,7 +2714,7 @@ def renew_contract(
 @agreements.command("show")
 def show_agreement(
     agreement: Annotated[str, typer.Argument(help="A name or an HID.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -3171,7 +3169,7 @@ def find_line(target: Target, text: str) -> dict[str, Any]:
 @purchases.command("show")
 def show_purchase(
     request: Annotated[str, typer.Argument(help="A reference or an HID.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -3916,7 +3914,7 @@ RECORD_FIGURES = ("demand", "supply", "balance", "coverage_pct")
 @capacity.command("record")
 def record_capacity(
     note: Annotated[str | None, typer.Option(help="What to say of this week's record.")] = None,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -4086,7 +4084,7 @@ def _cost_line(line: dict[str, Any]) -> str:
 @circuits.command("show")
 def show_circuit(
     circuit: Annotated[str, typer.Argument(help="An HID, an enterprise circuit ID or a name.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -4246,7 +4244,7 @@ def _group_members(target: Target, group_hid: str) -> list[dict[str, Any]]:
 @circuit_groups.command("show")
 def show_circuit_group(
     group: Annotated[str, typer.Argument(help="An HID or a name.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:

@@ -14,13 +14,10 @@ from typing import Annotated, Any
 import typer
 
 from hirdir import clock
-from hirdir.cli import client, inventory
+from hirdir.cli import client
+from hirdir.cli.client import Format, Token, Url
 from hirdir.domain.errors import Invalid
 from hirdir.io import filters
-
-Url = inventory.Url
-Token = inventory.Token
-Format = Annotated[str, typer.Option("--format", help="table or json")]
 
 group = typer.Typer(
     no_args_is_help=True,
