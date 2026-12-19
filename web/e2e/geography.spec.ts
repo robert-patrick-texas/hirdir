@@ -582,7 +582,7 @@ test("S25: a contact on the region and one on the site are both shown on the roo
 
   // A technical contact on the region at the top, a shipping contact on the site.
   await geography(page, americas);
-  await expect(page.getByText("No contact is assigned here.")).toBeVisible();
+  await expect(page.getByText("No contact assigned here.")).toBeVisible();
   await assign(page, "Technical", offered(dana, danaMail), dana);
   await expect(inForce(page, "technical")).toHaveAttribute("data-source", "own");
   await expect(inForce(page, "technical")).toContainText("Set here");
@@ -632,7 +632,7 @@ test("S25: a contact on the region and one on the site are both shown on the roo
   // A role nobody is in says so.
   await expect(inForce(page, "federal")).toHaveAttribute("data-source", "none");
   await expect(inForce(page, "federal")).toContainText("Nobody");
-  await expect(page.getByText("No contact is assigned here.")).toBeVisible();
+  await expect(page.getByText("No contact assigned here.")).toBeVisible();
   // The shipping address is the site's, whole, and the instructions are the region's.
   await expect(page.getByTestId("ship-address")).toHaveAttribute("data-source", "site");
   await expect(page.getByTestId("ship-address")).toContainText(
