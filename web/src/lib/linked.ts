@@ -441,8 +441,8 @@ export function bringBackBody(
 /** What is said before the linked records a refusal names as not said (P-297). */
 export function notSaidLead(count: number): string {
   return count === 1
-    ? "Linked, and not listed when this opened. It is listed now: say what becomes of it."
-    : `${count.toLocaleString("en-US")} linked, and not listed when this opened. They are listed now: say what becomes of each.`;
+    ? "1 linked record was not listed when this opened. It is listed now: say what becomes of it."
+    : `${count.toLocaleString("en-US")} linked records were not listed when this opened. They are listed now: say what becomes of each.`;
 }
 
 /**
@@ -531,7 +531,7 @@ export function backChanged(was: Linked, now: Linked): string | null {
   const before = bringBackOffer(was);
   const after = bringBackOffer(now);
   if (before.contact && !after.contact && now.contact?.hid === before.contact.hid) {
-    return `Contact ${before.contact.name} already brought back since this opened. Press Bring back again to bring the account back.`;
+    return `Contact ${before.contact.name} brought back after this opened. Press Bring back again to bring the account back.`;
   }
   const named = (offer: BringBackOffer) =>
     [offer.contact?.hid ?? "", ...offer.operators.map((operator) => operator.hid).sort()].join(" ");

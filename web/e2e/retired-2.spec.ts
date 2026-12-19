@@ -318,7 +318,7 @@ test("review 5: Bring back says that the contact is back already, where somebody
   // Refused, and said why in plain words: the contact is back already.
   await back.getByRole("button", { name: "Bring back" }).click();
   await expect(back.getByTestId("bring-back-changed")).toContainText(
-    `Contact ${kat.contact.name} already brought back`,
+    `Contact ${kat.contact.name} brought back after this opened`,
   );
   await expect(contactBox).toHaveCount(0);
   await expect(back).not.toContainText("linked.");

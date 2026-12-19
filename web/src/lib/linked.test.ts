@@ -457,10 +457,10 @@ describe("Bring back of a user offers its retired contact and that contact's lab
 describe("the linked records a refusal names (P-297)", () => {
   it("says that they are listed now, one or several", () => {
     expect(notSaidLead(1)).toBe(
-      "Linked, and not listed when this opened. It is listed now: say what becomes of it.",
+      "1 linked record was not listed when this opened. It is listed now: say what becomes of it.",
     );
     expect(notSaidLead(2)).toBe(
-      "2 linked, and not listed when this opened. They are listed now: say what becomes of each.",
+      "2 linked records were not listed when this opened. They are listed now: say what becomes of each.",
     );
   });
 });
@@ -580,7 +580,7 @@ describe("Bring back says what changed while it was open (review 5)", () => {
 
   it("says that the contact is back already, where somebody else brought it back", () => {
     expect(backChanged(was, { user, contact: CONTACT, operators: [label], agents: [] })).toBe(
-      "Contact Kim Lee already brought back since this opened. Press Bring back again to bring the account back.",
+      "Contact Kim Lee brought back after this opened. Press Bring back again to bring the account back.",
     );
   });
 
