@@ -653,7 +653,7 @@ export function ServerLoad() {
           />
           <h3 id="server-load-slowest">The slowest requests</h3>
           <p className="muted">
-            The slowest reads and changes of the last ten minutes, slowest first. Each shows its
+            The slowest reads and changes of the last ten minutes, the slowest first. Each shows its
             route, never what was asked. Find it in the server's log by its request ID.
           </p>
           <Slowest

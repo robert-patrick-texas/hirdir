@@ -228,7 +228,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await expect(memberRow(page, two)).toContainText("Seen as master");
   const differs = page.getByTestId("master-differs");
   await expect(differs).toContainText("The master seen is not the intended one.");
-  await expect(differs).toContainText("this is no fault");
+  await expect(differs).toContainText("This is no fault.");
   // Seen again, with the present moment.
   await region(page, "The master that is seen").getByRole("button", { name: "Seen now" }).click();
   await expect(page.getByText(`${two} was seen as the master again, now.`)).toBeVisible();

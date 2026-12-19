@@ -285,7 +285,7 @@ test("About shows the server's own measures and one graph, and is no wider than 
   await expect(
     page.getByRole("heading", { level: 4, name: "Long by nature", exact: true }),
   ).toBeVisible();
-  await expect(load).toContainText("are in neither the health nor the percentiles");
+  await expect(load).toContainText("so the health and the percentiles leave them out");
   await expect(
     page.getByTestId("load-slowest-long").or(page.getByTestId("load-slowest-long-none")),
   ).toBeVisible();
