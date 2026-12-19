@@ -124,9 +124,7 @@ export function ItemPicker({
       <div role="status" aria-live="polite">
         {filter !== null && found.data && items.length === 0 && (
           <p className="muted">
-            {found.data.total === 0
-              ? "No item matches."
-              : "Every item that matches is chosen already."}
+            {found.data.total === 0 ? "No item matches." : "No other item matches."}
           </p>
         )}
         {filter !== null && found.loading && !found.data && (
