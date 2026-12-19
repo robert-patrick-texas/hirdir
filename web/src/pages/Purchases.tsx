@@ -898,16 +898,21 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
         <AddLine
           request={request}
           onCancel={() => setAdding(false)}
-          onAdded={(made) => changed(`${made.name} added: ${made.quantity} × ${lineWhat(made)}.`)}
+          onAdded={(made) => changed(addedText(made))}
           onAddedAnother={(made) => {
             // The form stays open for the next line; the lines are read again.
             setOpen(null);
-            onChanged(`${made.name} added: ${made.quantity} × ${lineWhat(made)}.`);
+            onChanged(addedText(made));
           }}
         />
       )}
     </section>
   );
+}
+
+/** What is said of a line just added. */
+function addedText(line: PurchaseLine): string {
+  return `${line.name} added: ${line.quantity} × ${lineWhat(line)}.`;
 }
 
 /** What is said beneath the model of a line, as the line stands. */
