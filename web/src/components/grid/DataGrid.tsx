@@ -1278,10 +1278,11 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       <p className="hint">
         Press a heading to sort; hold Shift to sort by one more column. Press a row, or its box, to
         tick or untick it; other rows stay as they are. Shift with a press, or with Space, ticks the
-        rows from the one pressed last to this one. A press on a link follows it and ticks nothing.
-        The box in the heading ticks the rows read so far, or clears them. Press a row twice to open
-        it. With the keyboard: Enter on a heading sorts, and Ctrl+Enter opens its filter. Space
-        ticks a row, and Enter opens it, or the record its value names.
+        rows from the one pressed last to this one, and unticks nothing. A press on a link follows
+        it and ticks nothing. The box in the heading ticks the rows read so far, or clears them.
+        Press a row twice, quickly, to open it. With the keyboard: Enter on a heading sorts, and
+        Ctrl+Enter opens its filter. Space ticks a row, and Enter opens it, or the record its value
+        names.
         {entity &&
           " Copy and Export take the rows ticked, with the columns shown and the HID first. With no row ticked, Export takes every row that matches."}
         {entity &&

@@ -930,7 +930,7 @@ export function itemColumns(
 
 /**
  * What leaves minor items out of the item grid. The team mostly works with lists of
- * major items, so this is part of every filter the grid sends until Include minor items
+ * major items, so this is part of every filter the grid sends until Show minor items
  * is turned on.
  */
 export const MAJOR_ITEMS: FilterNode = { field: "is_major", op: "eq", value: true };

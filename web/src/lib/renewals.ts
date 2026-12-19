@@ -50,7 +50,7 @@ export const RENEWAL_SECTIONS: readonly SectionInfo[] = [
     value: "ending",
     label: "Ending soon",
     about:
-      "They cover today, and their period ends within the days asked for. Neither they nor their agreement have a renewal still to begin, and none is marked not to renew.",
+      "They cover today, and their period ends within the days asked for. Neither they nor their agreement has a renewal still to begin, and none is marked not to renew.",
     of: "contracts",
   },
   {
@@ -440,7 +440,7 @@ export function toConfirm(draft: Pick<MemberDraft, "current">): boolean {
 
 // --- several contracts of an agreement updated at once ----------------------------------
 
-/** What "Update selected" does to each contract selected. */
+/** What "Change those ticked" does to each contract ticked. */
 export type Update =
   { kind: "status"; status: ContractStatus } | { kind: "take_out" } | { kind: "retire" };
 
@@ -453,13 +453,13 @@ export interface Updated {
 /** What an update of several did, in a sentence or two, naming each refusal by contract. */
 export function updatedText(update: Update, outcome: Updated, label: (status: string) => string) {
   const { done, refused } = outcome;
-  const one = done.length === 1;
+  const single = done.length === 1;
   const what =
     update.kind === "status"
-      ? `now ${one ? "says" : "say"} ${label(update.status)}`
+      ? `now ${single ? "says" : "say"} ${label(update.status)}`
       : update.kind === "take_out"
-        ? `${one ? "was" : "were"} removed from the agreement, and ${one ? "stands" : "stand"} alone`
-        : `${one ? "was" : "were"} retired`;
+        ? `${single ? "was" : "were"} removed from the agreement, and ${single ? "stands" : "stand"} alone`
+        : `${single ? "was" : "were"} retired`;
   const parts: string[] = [];
   if (done.length > 0) parts.push(`${done.join(", ")} ${what}.`);
   if (refused.length > 0) {

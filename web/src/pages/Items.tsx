@@ -32,7 +32,7 @@ interface Rows {
 
 /**
  * Items: the main grid, the filter box, and the form for a new item. The grid leaves
- * minor items out until Include minor items is turned on. The rows selected are edited
+ * minor items out until Show minor items is turned on. The rows ticked are edited
  * in bulk, or put under a contract, in one request.
  */
 export function Items() {

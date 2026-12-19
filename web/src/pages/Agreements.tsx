@@ -335,7 +335,7 @@ export function AgreementDetail() {
   const [adding, setAdding] = useState(false);
   // The members the last renewal made here left to be reviewed, as it answered them.
   const [review, setReview] = useState<ContractRef[]>([]);
-  // The contracts selected on the page, for Update selected: one selection for its
+  // The contracts ticked on the page, for Change those ticked: one set for its
   // contracts and for its members to review.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const selection: Selection = {
@@ -626,7 +626,7 @@ function AgreementContracts({
 }: {
   agreement: Agreement;
   found: Loaded<{ items: Contract[]; total: number }>;
-  /** The contracts selected for Update selected, for one who may change them. */
+  /** The contracts ticked for Change those ticked, for one who may change them. */
   selection?: Selection;
 }) {
   const rows = found.data?.items ?? [];
@@ -1194,7 +1194,7 @@ interface MembersToReviewProps {
   /** The contracts selected on the page, which these are selected among too. */
   selection: Selection;
   onChanged: (text: string) => void;
-  /** Said once Update selected has gone through those selected. */
+  /** Said once Change those ticked has gone through those ticked. */
   onDone: (text: string) => void;
   /** Read the agreement and its contracts again, as when someone else changed a member. */
   onReload: () => void;
@@ -1357,7 +1357,7 @@ function ReviewMember(props: {
           )
         }
       >
-        Take out<span className="visually-hidden">: {member.number}</span>
+        Remove<span className="visually-hidden">: {member.number}</span>
       </button>
       <ConfirmButton
         label="Retire"
@@ -1417,7 +1417,7 @@ function SelectOne(props: { hid: string; number: string; selection: Selection })
   );
 }
 
-/** What Update selected offers, as the value of its choice. */
+/** What Change those ticked offers, as the value of its choice. */
 const UPDATES: ReadonlyArray<{ value: string; label: string; update: Update }> = [
   ...CONTRACT_STATUSES.map((one) => ({
     value: `status:${one.value}`,
@@ -1437,7 +1437,7 @@ interface UpdateSelectedProps {
 }
 
 /**
- * Update selected: one change for every contract selected at once, a status, out of the
+ * Change those ticked: one change for every contract ticked at once, a status, out of the
  * agreement, or retired. Each is its own request, sent one after another, and the page
  * then says what was done and names each contract that was refused, with why.
  */

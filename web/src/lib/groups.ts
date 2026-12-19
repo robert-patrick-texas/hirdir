@@ -259,7 +259,7 @@ export const MANAGED_AS: ReadonlyArray<
     label: "One managed node",
     nodes: "One managed node",
     explained:
-      "The cluster is one device on the network; its members do not show alone. Such as two wireless LAN controllers in HA, with one address to manage.",
+      "The cluster is one device on the network, with one address to manage: two wireless LAN controllers in HA. Its members do not show alone.",
   },
   {
     value: "members",

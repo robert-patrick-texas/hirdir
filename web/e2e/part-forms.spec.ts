@@ -572,7 +572,7 @@ test("a button of a row is sent with the row's version: refused over another's c
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH", "409 PATCH"]);
 });
 
-test("Update selected on an agreement's page says of a contract that somebody else changed meanwhile that it was changed, in plain words", async ({
+test("Change those ticked on an agreement's page says of a contract that somebody else changed meanwhile that it was changed, in plain words", async ({
   page,
   account,
   request,

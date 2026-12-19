@@ -15,7 +15,7 @@
 //          opened; a renewal pending for too long is marked overdue.
 //   P-129  An agreement renewed with two of its three members selected and confirmed
 //          Active at once in the form of the renewal; the third, left Renewal pending,
-//          is to review, and is set Active with Update selected on the agreement's page.
+//          is to review, and is set Active with Change those ticked on the agreement's page.
 //
 // It keeps to the rules of support.ts: an account and names of its own, and nothing
 // changed that another file reads. The worklist is read with a filter of this file's
@@ -368,7 +368,7 @@ test("P-127: the worklist counts first, by vendor, and a list's rows when it is 
   await expectClean(page, seen);
 });
 
-test("P-129: two of three members confirmed Active in the renewal, the third with Update selected", async ({
+test("P-129: two of three members confirmed Active in the renewal, the third with Change those ticked", async ({
   page,
   account,
 }) => {
@@ -447,8 +447,8 @@ test("P-129: two of three members confirmed Active in the renewal, the third wit
     "renewal_pending",
   );
 
-  // Selected among the members to review, it is selected among the contracts too, and
-  // Update selected sets it Active.
+  // Ticked among the members to review, it is ticked among the contracts too, and
+  // Change those ticked sets it Active.
   await toReview.getByLabel(`Tick ${leftPending}`).check();
   await expect(table.getByLabel(`Tick ${leftPending}`)).toBeChecked();
   const update = toReview.getByTestId("update-selected");

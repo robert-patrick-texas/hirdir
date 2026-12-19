@@ -178,7 +178,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       {list === "item_condition" && (
         <p className="hint">
           The condition of an item: the state of its hardware, as a person knows it. Health comes
-          from the six first values: good is good; degraded and suspect are degraded; failed and
+          from the first six values: good is good; degraded and suspect are degraded; failed and
           dead are failed; untested is unknown. A value added here is a condition like any other,
           but says nothing about health.
         </p>

@@ -511,7 +511,7 @@ export function countedUnder(item: { out_of_service_contracts: readonly { number
 
 /** What is said of an item that a contract still counts while it is out of service. */
 export const COUNTED_NOTE =
-  "Out of service, but these contracts still count it: the list to send the vendor. A contract counts it while its term runs, if it covers the item past today. It also counts it if the coverage ended because the item left, until the vendor is told.";
+  "Out of service, but these contracts still count it: the list to send the vendor. A contract counts it if it covers the item past today. It also counts it if the coverage ended in the present term because the item left, until the vendor is told.";
 
 /**
  * The statuses of the contracts that cover an item today, each once, as the item grid

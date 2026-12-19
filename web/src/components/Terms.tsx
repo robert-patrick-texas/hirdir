@@ -60,7 +60,7 @@ export function ContractTerms({ contract, turn }: ContractTermsProps) {
   const money = useMoney();
   return (
     <section aria-labelledby="terms">
-      <h2 id="terms">History</h2>
+      <h2 id="terms">Earlier terms</h2>
       <Problem error={terms.error} />
       {terms.loading && !terms.data && <UnderWay words={LOADING} />}
       {terms.data && terms.data.length === 0 && (

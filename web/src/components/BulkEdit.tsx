@@ -215,7 +215,7 @@ function bulkFields(
       kind: "choice",
       blank: "Choose a status",
       options: SETTABLE_STATUSES,
-      hint: "Retire an item on its own page",
+      hint: "To retire items, press Retire on the list or on an item's page.",
     },
   ];
 }
@@ -665,8 +665,8 @@ function BulkPreview(props: BulkPreviewProps) {
           (review R6). */}
       {isPreviewing(job) && (
         <p className="hint" data-testid="bulk-change-hint">
-          Change the edit now, and this preview still runs to its end. It stays among the imports,
-          not applied, and the new edit is previewed next.
+          If you change the edit now, this preview still runs to its end. It stays among the
+          imports, not applied, and the new edit is previewed next.
         </p>
       )}
       <LeftOutOf job={job} turn={turn} />
