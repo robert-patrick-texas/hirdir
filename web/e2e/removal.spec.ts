@@ -279,6 +279,7 @@ test("Admin: an item deleted from its page shows the list, saying so, and its pa
     .getByRole("link", { name: host(4) })
     .click();
   await expect(page.getByRole("heading", { level: 1, name: host(4) })).toBeVisible();
+  await expect(page.getByText("Delete only an item that should never have existed")).toBeVisible();
   const address = page.url();
   await page.getByRole("button", { name: "Delete item" }).click();
   const dialog = page.getByTestId("removal-dialog");

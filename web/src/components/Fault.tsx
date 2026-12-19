@@ -118,7 +118,7 @@ function FaultPage({ error, componentStack }: { error: unknown; componentStack: 
       <h1 id={`${id}-title`}>This page could not be drawn</h1>
       <p role="alert">
         {missing
-          ? "A part of the page did not load. A new version may be installed since the page loaded."
+          ? "A part of the page did not load. Someone may have installed a new version since the page loaded."
           : "The browser failed while it drew the page."}{" "}
         Load the page again. If that does not help, give the text below to whoever runs{" "}
         {productName}.

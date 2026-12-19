@@ -450,7 +450,7 @@ test("a spare that took a place goes back to the pool by Replace and takes a pla
   await asked.getByLabel("Reason").fill(`recorded twice ${id}`);
   await go.click();
   await expect(said).toContainText(`The replacement of ${between} by ${twice} on`);
-  await expect(said).toContainText(" removed.");
+  await expect(said).toContainText(/\d removed\./);
   await expect(lines).toHaveCount(2);
   // What it handed over stays: the switch is still member 2 of the stack.
   await expect(page.getByTestId("stack-member")).toHaveText(`Member 2 of ${firstStack}`);

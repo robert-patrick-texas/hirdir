@@ -672,15 +672,16 @@ export function DeleteRecord({ kind, hid, name }: DeleteRecordProps) {
   const [asked, setAsked] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const noun = kind === "item" ? "item" : "group";
+  const one = kind === "item" ? "an item" : "a group";
   const list = kind === "item" ? "/items" : "/groups";
   return (
     <section aria-labelledby="delete-record">
       <h2 id="delete-record">Delete</h2>
       <RemovalOutcome kind={kind} outcome={outcome} ticked={false} />
       <p>
-        Delete only a {noun} that should never have existed, such as one a wrong file made. Retire a{" "}
-        {noun} that has ended. Only a {noun} that nothing else depends on is deleted. The audit
-        trail keeps it as it was.
+        Delete only {one} that should never have existed, such as one a wrong file made. Retire{" "}
+        {one} that has ended. Only {one} that nothing else depends on is deleted. The audit trail
+        keeps it as it was.
       </p>
       <p className="actions">
         <button

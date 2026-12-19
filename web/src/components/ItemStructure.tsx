@@ -129,7 +129,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
       </dl>
       <p className="hint">
         {item.is_major
-          ? "A major item is counted and carries support weight. Put in another item, it becomes a minor item and is not counted."
+          ? "A major item is counted and carries support weight. Put in another item, it becomes a minor item, which is not counted and carries no support weight."
           : "A minor item is not counted on its own. Left blank, its owner, location and standing follow the item it is in."}
       </p>
       <Problem

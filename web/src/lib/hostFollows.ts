@@ -38,7 +38,7 @@ export function handedOverText(count: number, handedOver: boolean, came: string)
 
 /** What the box says once the item that comes is chosen, where it hosts nothing by its kind. */
 export function hostsNothingHint(name: string, kind: string): string {
-  return `Unticked: ${name} is of the kind ${kind.replaceAll("_", " ")}, which hosts nothing. Tick it to hand them over anyway; the server says if it may.`;
+  return `Unticked: ${name} is of the kind ${kind.replaceAll("_", " ")}, which hosts nothing. Tick it to hand them over anyway. The server says if it may.`;
 }
 
 // --- a tool's report (P-248) -------------------------------------------------------------

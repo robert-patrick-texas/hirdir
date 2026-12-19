@@ -22,8 +22,8 @@ describe("the box of Replace for what runs on the item that leaves (P-247)", () 
   });
 
   it("is ticked for an item that may host, and unticked for one of a kind that hosts nothing", () => {
-    expect(hostsNothingHint("site2-lic-01", "software")).toMatch(
-      /^Unticked: site2-lic-01 is of the kind software, which hosts nothing\./,
+    expect(hostsNothingHint("site2-lic-01", "software")).toBe(
+      "Unticked: site2-lic-01 is of the kind software, which hosts nothing. Tick it to hand them over anyway. The server says if it may.",
     );
   });
 
