@@ -143,8 +143,8 @@ export function TableExports({ turn }: { turn: number }) {
       <div className="scroll table-exports-list">
         <table data-testid="export-tables">
           <caption className="visually-hidden">
-            Every table a file is taken for, in the order files are loaded, with how many records
-            each holds
+            Every table that takes a file, in the order the files load, with how many records each
+            holds
           </caption>
           <thead>
             <tr>

@@ -50,6 +50,9 @@ export function statesPath(country: string): string {
 // A refusal on the code of a row names no input: its words stand as a sentence.
 const ROW_LABELS = { code: "", name: "" } as const;
 
+/** The hint of the name of a country or a state. */
+const NAME_HINT = "As the forms of an address offer it, and as an address shows it";
+
 /** The fields of a country, in its form. The United States' code is shown, and kept. */
 function countrySpecs(country: Country | null): FieldSpec[] {
   return [
@@ -70,7 +73,7 @@ function countrySpecs(country: Country | null): FieldSpec[] {
       kind: "text",
       required: true,
       maxLength: 100,
-      hint: "As the forms of an address offer it, and as an address is shown",
+      hint: NAME_HINT,
     },
   ];
 }
@@ -91,7 +94,7 @@ const STATE_SPECS: FieldSpec[] = [
     kind: "text",
     required: true,
     maxLength: 100,
-    hint: "As the forms of an address offer it, and as an address is shown",
+    hint: NAME_HINT,
   },
 ];
 
