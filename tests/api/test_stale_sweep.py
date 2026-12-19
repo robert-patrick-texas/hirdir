@@ -52,7 +52,7 @@ STALE = re.compile(
 )
 WAYS = ("post", "patch", "put", "delete")
 # What a request that is not of the contract's shape is answered, before any rule.
-SHAPE = "the request is not well formed"
+SHAPE = "the request is not valid"
 Row = dict[str, Any]
 # What the test client answers a request with.
 Response = Any
