@@ -499,6 +499,9 @@ interface BoxesProps {
 // What a refusal of a box names, which is said beneath the boxes.
 const OF_A_BOX = ["system_hid", "item_hid", "group_hid", "status", "external_id"];
 
+// What becomes of a registration whose box is cleared, said before and after.
+const STAYS_REMOVED = "The registration stays on record, with the status Removed";
+
 /**
  * The boxes: ticked, the system is asked to take the record. One is pressed at a time or
  * several at once, and each shows what was pressed until the page has read it again.
@@ -567,7 +570,7 @@ function Boxes(props: BoxesProps) {
     onChanged(
       on
         ? `${name} is asked to take ${whose}: the registration is Pending until it has.`
-        : `${whose} is no longer registered with ${name}. The registration stays on record, with the status Removed.`,
+        : `${whose} is no longer registered with ${name}. ${STAYS_REMOVED}.`,
     );
   }
 
@@ -610,8 +613,8 @@ function Boxes(props: BoxesProps) {
           onCancel={() => setAsking(null)}
         >
           <p>
-            {asking.system.name} drops it at its next exchange, and keeps its history. The
-            registration stays on record, with the status Removed
+            {asking.system.name} drops it at its next exchange, and keeps its history.{" "}
+            {STAYS_REMOVED}
             {asking.box
               ? ": tick the box to ask for it again."
               : ". The system takes no new ones, so it is not asked for again here."}
