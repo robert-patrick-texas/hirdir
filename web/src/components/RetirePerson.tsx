@@ -57,6 +57,7 @@ import {
   sendRetire,
 } from "../lib/person";
 import { allows, roleLabel } from "../lib/roles";
+import { NOBODY_CHOSEN } from "../lib/words";
 import { keptWhole } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { CheckField, RadioGroupField, SelectField } from "./Field";
@@ -312,7 +313,7 @@ function RetireAsk(props: RetireAskProps) {
         />
         {reread && !changed && !action.error && (
           <p className="alert alert-info" data-testid="confirm-reread">
-            Read again, with what was chosen kept. Check it, then press again.
+            Read again, your choices kept. Check them, then press again.
           </p>
         )}
         {changed && !unlisted && (
@@ -421,8 +422,8 @@ function RetireRows(props: RetireRowsProps) {
   return (
     <div className="person-rows" data-testid="retire-rows">
       <p className="person-lead">
-        {on.kind === "operator" ? "This label is" : "This is"} one of the records of one person. Say
-        what becomes of each of the others: what is ticked is retired with it, in one change.
+        {on.kind === "operator" ? "This label is" : "This is"} one of one person's records. Say what
+        becomes of each of the others. What is ticked is retired with it, in one change.
       </p>
       {others.user && (
         <div className="person-row" data-row="user">
@@ -434,10 +435,10 @@ function RetireRows(props: RetireRowsProps) {
             disabled={disabled || !admin || going}
             hint={
               !admin
-                ? `An Admin retires an account: ${others.user.username} stays, and so its contact stays.`
+                ? `Only an Admin retires an account: ${others.user.username} stays, so its contact stays.`
                 : going
-                  ? "It is retired with its contact: an account does not stand on a retired contact. To keep it, keep the contact."
-                  : "Ticked, it signs in no longer and leaves its groups and its role. Unticked, it stays as it is."
+                  ? "Retired with its contact: an account cannot have a retired contact. To keep it, keep the contact."
+                  : "Ticked, it no longer signs in, and leaves its groups and role. Unticked, it stays as it is."
             }
             error={rows[rowOf("user")]}
           />
@@ -471,7 +472,7 @@ function RetireRows(props: RetireRowsProps) {
             hint={
               others.user !== null && !admin
                 ? "It stays: a contact is not retired while its account stands on it."
-                : "Ticked, the records that name it keep it and show it as retired. Unticked, it stays as it is."
+                : "Ticked, records that name it keep it, marked retired. Unticked, it stays as it is."
             }
             error={rows[rowOf("contact")]}
           />
@@ -528,7 +529,7 @@ function RetireRows(props: RetireRowsProps) {
                 onPicked={(picked) => {
                   if (picked) onNamed(picked);
                 }}
-                blank="Nobody chosen"
+                blank={NOBODY_CHOSEN}
                 error={
                   choice.action === "hand_over" ? rows[rowOf("operator", operator.hid)] : undefined
                 }
@@ -579,7 +580,7 @@ function RetireRows(props: RetireRowsProps) {
                   if (picked) onNamed(picked);
                 }}
                 leaveOut={retired ? [retired] : []}
-                blank="Nobody chosen"
+                blank={NOBODY_CHOSEN}
                 error={choice.action === "hand_over" ? rows[row] : undefined}
                 disabled={disabled}
               />
@@ -591,7 +592,7 @@ function RetireRows(props: RetireRowsProps) {
         <p className="hint" data-testid="retire-rule">
           A contact is not retired while its account or a label stands on it.{" "}
           {going
-            ? "With the contact retired, its account is retired too, and each label is released, handed over or left open: Keep is not offered."
+            ? "With the contact retired, its account is retired too. Each label is released, handed over or left open: Keep is not offered."
             : "The contact stays: its account and each label are kept or not, as chosen."}
         </p>
       )}
@@ -767,7 +768,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
         />
         {reread && !changed && !action.error && (
           <p className="alert alert-info" data-testid="confirm-reread">
-            Read again, with what was chosen kept. Check it, then press again.
+            Read again, your choices kept. Check them, then press again.
           </p>
         )}
         {changed && (
@@ -780,7 +781,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
           <div className="person-rows" data-testid="bring-back-rows">
             <p className="person-lead">
               {person
-                ? "The account is active again, with a new access code, which is shown once, and the role chosen. It has no group until an Admin gives it one."
+                ? "The account is active again, with the role chosen and a new access code, shown once. It has no group until an Admin gives it one."
                 : "The account is active again, with the role chosen, or none. It has no group and no token until an Admin gives them."}
             </p>
             <div className="person-row" data-row="role">
@@ -810,9 +811,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
                   value={answerable}
                   onChange={setAnswerable}
                   required={false}
-                  blank={
-                    itsPerson && !personGone ? `${itsPerson.name}, as before` : "Nobody chosen"
-                  }
+                  blank={itsPerson && !personGone ? `${itsPerson.name}, as before` : NOBODY_CHOSEN}
                   leaveOut={itsPerson ? [itsPerson.hid] : []}
                   hint={
                     personGone
@@ -832,7 +831,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
                   checked
                   onChange={() => {}}
                   disabled
-                  hint="An account does not stand on a retired contact: the two are brought back together. To bring the account back alone, take its contact away first, under The person."
+                  hint="An account cannot have a retired contact, so the two come back together. To bring the account back alone, first take its contact away, under The person."
                   error={refused.rows[rowOf("contact")]}
                 />
               </div>
@@ -856,7 +855,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
                     )
                   }
                   disabled={action.busy}
-                  hint={`Ticked, it is on everything it was on again: ${operatorUses(operator.uses)}. Leave it unticked where that has gone to somebody else since.`}
+                  hint={`Ticked, it is back on everything it was on: ${operatorUses(operator.uses)}. Leave it unticked if that has gone to someone else since.`}
                   error={refused.rows[rowOf("operator", operator.hid)]}
                 />
               </div>

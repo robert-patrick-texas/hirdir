@@ -290,7 +290,7 @@ test("S48: both circuits in one group, whose cost is one sum", async ({ page, ac
   }
   await expect(adding.getByTestId("circuits-to-add").locator("tbody tr")).toHaveCount(2);
   await adding.getByRole("button", { name: "Put 2 circuits in" }).click();
-  await expect(page.getByText(`2 circuits were put into ${group}.`)).toBeVisible();
+  await expect(page.getByText(`2 circuits put into ${group}.`)).toBeVisible();
   await expect(page.getByTestId("group-circuits")).toHaveText("2");
   await expect(page.getByTestId("group-in-service")).toHaveText("2");
   await expect(page.getByTestId("group-monthly-cost")).toHaveText("1,500.00");
@@ -325,7 +325,7 @@ test("S48: both circuits in one group, whose cost is one sum", async ({ page, ac
     .getByTestId("grid-circuit-group-circuits")
     .locator("[row-id]", { hasText: second });
   await secondRow.locator('[col-id="enterprise_circuit_id"]').click();
-  await page.getByRole("button", { name: "Take out of the group" }).click();
+  await page.getByRole("button", { name: "Remove from the group" }).click();
   await expect(page.getByText(`1 circuit was taken out of ${group}.`)).toBeVisible();
   await expect(page.getByTestId("group-circuits")).toHaveText("1");
   await expect(page.getByTestId("group-monthly-cost")).toHaveText("1,000.00");
@@ -334,11 +334,11 @@ test("S48: both circuits in one group, whose cost is one sum", async ({ page, ac
   // Retired, the group keeps its circuit and takes no new one; brought back, it is active.
   await page.getByRole("button", { name: "Retire this group" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Retire", exact: true }).click();
-  await expect(page.getByText(`${group} was retired.`)).toBeVisible();
+  await expect(page.getByText(`${group} retired.`)).toBeVisible();
   await expect(page.getByTestId("group-circuits")).toHaveText("1");
   await expect(region(page, "Add circuits")).toHaveCount(0);
   await page.getByRole("button", { name: "Bring back" }).click();
-  await expect(page.getByText(`${group} is back.`)).toBeVisible();
+  await expect(page.getByText(`${group} brought back.`)).toBeVisible();
   await expect(region(page, "Add circuits")).toBeVisible();
 
   await expectClean(page, seen);

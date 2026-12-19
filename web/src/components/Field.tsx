@@ -376,7 +376,7 @@ export function CheckGroupField(props: CheckGroupFieldProps) {
       aria-describedby={describedBy(hint && `${id}-hint`, error && `${id}-error`)}
     >
       <legend>{label}</legend>
-      {options.length === 0 && <p className="muted">{empty ?? "There is nothing to choose."}</p>}
+      {options.length === 0 && <p className="muted">{empty ?? "Nothing to choose."}</p>}
       {options.map((option, place) => (
         <span className="choice" key={option.value}>
           <input

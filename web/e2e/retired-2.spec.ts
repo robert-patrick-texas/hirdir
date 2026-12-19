@@ -406,7 +406,7 @@ test("review 8: Take its contact away, of a retired account, asks first", async 
   const facts = page.getByTestId("user-person");
   await take.getByRole("button", { name: "Take its contact away" }).click();
   const ask = page.getByRole("dialog");
-  await expect(ask).toContainText("is given no contact again until it is brought back");
+  await expect(ask).toContainText("gets no contact again until it is brought back");
   // Cancelled, nothing is changed.
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(facts.getByRole("link", { name: mia.contact.name })).toBeVisible();

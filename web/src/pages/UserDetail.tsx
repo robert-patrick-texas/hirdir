@@ -39,6 +39,7 @@ import type { BroughtBack } from "../lib/person";
 import { roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, NOBODY_CHOSEN, saved } from "../lib/words";
 
 type User = Schemas["UserOut"];
 type Token = Schemas["ServiceTokenOut"];
@@ -82,7 +83,7 @@ function UserPage({ hid }: { hid: string }) {
       <Problem error={user.error} />
       <Notice text={done} />
       {back && <BroughtBackUser back={back} onDone={() => setBack(null)} />}
-      {user.loading && !user.data && <UnderWay words="Loading…" />}
+      {user.loading && !user.data && <UnderWay words={LOADING} />}
       {user.data && (
         <>
           {/* 0.9.14: the person it belongs to, operator, contact, user (P-291). 0.9.17:
@@ -325,8 +326,7 @@ function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void 
                 <Link to={`/contacts/${encodeURIComponent(user.contact.hid)}`}>
                   {user.contact.name}
                 </Link>
-                , is retired: an operator is made once the contact is brought back, or the user is
-                given another
+                , is retired. Bring the contact back, or give the user another, to make an operator
               </span>
             )}
             {/* 0.9.14: nor is one made for an account that is retired (P-296). */}
@@ -459,9 +459,9 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
     <section aria-labelledby="answerable">
       <h2 id="answerable">Answerable to</h2>
       <p>
-        An agent is answerable to a person: it holds no more than their role, read at each of its
-        requests, and its tokens are refused while they hold none, are disabled or are retired.
-        Handed to another person, it holds no more than theirs from then on.
+        An agent is answerable to a person. It holds no more than their role, read at each request.
+        Its tokens are refused while that person holds no role, is disabled or is retired. Handed to
+        another person, it holds no more than their role from then on.
       </p>
       <Notice text={done} />
       <form onSubmit={hand} className="stack" noValidate>
@@ -472,7 +472,7 @@ function Answerable({ user, reload }: { user: User; reload: () => void }) {
           value={chosen}
           onChange={setChosen}
           onPicked={(picked) => setName(picked?.name ?? "")}
-          blank="Nobody chosen"
+          blank={NOBODY_CHOSEN}
           leaveOut={user.answerable ? [user.answerable.hid] : []}
           error={fields.answerable_hid}
           disabled={action.busy}
@@ -530,7 +530,7 @@ function detailSpecs(user: User): FieldSpec[] {
     required: true,
     maxLength: 64,
     hint: retired
-      ? "A retired account keeps its username, which no other account takes. Give it another one here to free the name for somebody new."
+      ? "A retired account keeps its username, and no other account can take it. To free the name for someone new, give this account another."
       : words.usernameHint,
   };
   const disabled: FieldSpec = {
@@ -544,7 +544,7 @@ function detailSpecs(user: User): FieldSpec[] {
     label: "Notes",
     kind: "longtext",
     maxLength: 10000,
-    hint: "The account's: what it is for, who asked for it, when it is to end. The person's own are on the contact.",
+    hint: "The account's notes: what it is for, who asked for it, when it ends. The person's notes are on the contact.",
   };
   return retired ? [username, notes] : [username, disabled, notes];
 }
@@ -561,10 +561,10 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
     <section aria-labelledby="person">
       <h2 id="person">The person</h2>
       <p className="hint">
-        The name, the email and the numbers of a user are those of its contact.{" "}
+        A user's name, email and numbers are those of its contact.{" "}
         {retired
-          ? "They are changed on the page of the contact."
-          : "Changed here, they are changed on the contact, and so wherever that person is named."}
+          ? "Change them on the contact's page."
+          : "A change here changes the contact, and so wherever that person is named."}
       </p>
       <Notice text={done} />
       {contact ? (
@@ -584,7 +584,7 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
         </dl>
       ) : (
         <p className="muted" data-testid="user-person">
-          {user.username} has no contact: it is shown by its username until it is given one.
+          {user.username} has no contact: lists show its username until it has one.
         </p>
       )}
       {contact && !retired && (
@@ -595,7 +595,7 @@ function Person({ user, reload }: { user: User; reload: () => void }) {
             fields={["name", "email", "phone", "phone2"]}
             submitLabel="Save on the contact"
             onSaved={() => {
-              setDone(`The contact ${contact.name} was saved.`);
+              setDone(saved(`Contact ${contact.name}`));
               reload();
             }}
           />
@@ -633,8 +633,8 @@ function TakeContact({ user, reload }: { user: User; reload: () => void }) {
     <section aria-labelledby="take-contact">
       <h3 id="take-contact">Take its contact away</h3>
       <p className="hint">
-        A retired account is given no other contact. With its contact taken away, the account is
-        brought back by itself, and the contact stays as it is.
+        A retired account gets no other contact. Take its contact away to bring the account back by
+        itself. The contact stays as it is.
       </p>
       <Problem error={action.error} onReload={reload} />
       {/* It asks first (review 8): a retired account is given no contact again. */}
@@ -647,8 +647,8 @@ function TakeContact({ user, reload }: { user: User; reload: () => void }) {
           disabled={action.busy}
         >
           <p>
-            {user.username} is given no contact again until it is brought back: a retired account is
-            given none.{" "}
+            {user.username} gets no contact again until it is brought back: a retired account gets
+            none.{" "}
             {user.contact
               ? `The contact ${user.contact.name} stays as it is, and is no longer this account's.`
               : ""}
@@ -718,8 +718,7 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
         />
         {made && action.error && (
           <p className="hint" data-testid="contact-made">
-            The contact {made.label} was made, and is chosen below: give it again once the problem
-            is put right.
+            Contact {made.label} made, and chosen below. Give it again once the problem is fixed.
           </p>
         )}
         <PersonChooser
@@ -735,7 +734,7 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
           errors={fields}
           organization
           known={made ? [made] : []}
-          hint="A contact is one user's at most, and a retired one is not given."
+          hint="A contact belongs to one user at most. A retired contact is not offered."
           disabled={action.busy}
         />
         <p className="actions">
@@ -945,7 +944,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
       )}
       <Problem error={tokens.error} />
       <Problem error={revoke.error} />
-      {tokens.loading && !tokens.data && <UnderWay words="Loading…" />}
+      {tokens.loading && !tokens.data && <UnderWay words={LOADING} />}
       {tokens.data && (
         <div className="scroll">
           <table>
@@ -998,7 +997,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
                         onConfirm={() => revokeToken(token)}
                         disabled={revoke.busy}
                       >
-                        <p>Whatever uses this token will be refused from now on.</p>
+                        <p>Anything that uses this token is refused from now on.</p>
                       </ConfirmButton>
                     )}
                   </td>
@@ -1020,7 +1019,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
 
       {retired && (
         <p className="muted" data-testid="tokens-retired">
-          A retired account is given no token: bring it back first.
+          A retired account gets no token: bring it back first.
         </p>
       )}
       {/* Not drawn at all for a retired account: a form that is only hidden is still
@@ -1047,7 +1046,7 @@ function Tokens({ user, refresh }: { user: User; refresh: () => void }) {
               type="datetime-local"
               value={expires}
               onChange={setExpires}
-              hint={`In ${appZone()} time. Leave empty for a token that does not expire.`}
+              hint={`In ${appZone()} time. Leave blank for a token that never expires.`}
               error={fields.expires_at}
             />
             <p className="actions">

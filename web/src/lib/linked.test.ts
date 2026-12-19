@@ -212,7 +212,7 @@ describe("a contact is not retired while its account or a label stands on it (P-
 
   it("tells somebody who is no Admin to ask one, on the page of a contact with an account", () => {
     expect(blockedWords(ON_CONTACT, PERSON, false)).toBe(
-      "An Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire klee with this contact.",
+      "Only an Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire klee with this contact.",
     );
     expect(blockedWords(ON_CONTACT, PERSON, true)).toBeNull();
     expect(blockedWords(ON_KL, PERSON, false)).toBeNull();
@@ -272,7 +272,7 @@ describe("one Retire sends one request that says every linked record (P-297)", (
     expect(retireBody(ON_USER, PERSON, asked, 4, true)).toEqual({
       ok: false,
       errors: {
-        "operator O1": "Choose the person the label is handed over to, or another choice.",
+        "operator O1": "Choose the person to hand the label to, or another choice.",
         "operator O2": "This is the person behind the label now: choose another person.",
       },
     });
@@ -460,7 +460,7 @@ describe("the linked records a refusal names (P-297)", () => {
       "Linked, and not listed when this opened. It is listed now: say what becomes of it.",
     );
     expect(notSaidLead(2)).toBe(
-      "2 are linked, and were not listed when this opened. They are listed now: say what becomes of each.",
+      "2 linked, and not listed when this opened. They are listed now: say what becomes of each.",
     );
   });
 });
@@ -541,7 +541,7 @@ describe("a list that changed while the confirmation was open (review 3)", () =>
   });
 
   it("says so in plain words, with no name of a field", () => {
-    expect(LIST_CHANGED).toMatch(/^The linked records have changed since this was opened\./);
+    expect(LIST_CHANGED).toMatch(/^Linked records changed since this opened\./);
     expect(LIST_CHANGED).not.toMatch(/linked\.|row_version/);
   });
 });
@@ -580,7 +580,7 @@ describe("Bring back says what changed while it was open (review 5)", () => {
 
   it("says that the contact is back already, where somebody else brought it back", () => {
     expect(backChanged(was, { user, contact: CONTACT, operators: [label], agents: [] })).toBe(
-      "The contact Kim Lee is back already: it was brought back since this was opened. Press Bring back again to bring the account back.",
+      "Contact Kim Lee already brought back since this opened. Press Bring back again to bring the account back.",
     );
   });
 

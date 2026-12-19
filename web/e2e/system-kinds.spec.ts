@@ -150,7 +150,7 @@ test("P-170: the kinds of external system are a list of Admin › Choices", asyn
   );
   await details.getByLabel("Notes").fill(`Kept its kind ${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("The system was saved.")).toBeVisible();
+  await expect(page.getByText("System saved.")).toBeVisible();
   await expect(page.getByTestId("system-kind-fact")).toHaveText(renamed);
 
   try {

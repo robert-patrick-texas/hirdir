@@ -34,7 +34,7 @@ const LABEL_SPEC: FieldSpec = {
   kind: "text",
   required: true,
   maxLength: 40,
-  hint: "Short, and of your choosing: initials, a surname, a code such as Op2. It is what lists and reports show.",
+  hint: "Short, and your choice: initials, a surname, or a code such as Op2. Lists and reports show it.",
 };
 
 /** The fields of an operator that the person behind it changes: its label and its colour. */
@@ -44,7 +44,7 @@ export const OPERATOR_SPECS: readonly FieldSpec[] = [
     name: "colour",
     label: "Colour",
     kind: "colour",
-    hint: "Press a colour, move the slider, or type one in the form #1f6feb. A dot in this colour stands beside the label. Blank is no colour.",
+    hint: "Press a colour, move the slider, or type one such as #1f6feb. A dot in this colour shows beside the label. Blank is no colour.",
     sample: (values) => (typeof values.label === "string" ? values.label : ""),
     sampleAs: "operator",
   },

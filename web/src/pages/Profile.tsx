@@ -40,6 +40,7 @@ import {
   OPERATOR_SPECS,
 } from "../lib/profile";
 import { roleLabel } from "../lib/roles";
+import { saved as savedText } from "../lib/words";
 
 type Me = Schemas["MeOut"];
 type Contact = NonNullable<Me["contact"]>;
@@ -127,7 +128,7 @@ function Details({ contact, reload }: { contact: Contact; reload: () => void }) 
       data-testid="profile-details"
     >
       <h2 id="profile-details">Details</h2>
-      <p className="hint">They are your contact's, and are shown wherever you are named.</p>
+      <p className="hint">Your contact's details, shown wherever you are named.</p>
       <Notice text={done} />
       {same && <SameName name={same.name} others={same.others} whose="own" />}
       <EditForm<Contact, Schemas["OwnContactPatch"]>
@@ -146,7 +147,7 @@ function Details({ contact, reload }: { contact: Contact; reload: () => void }) 
           return me.contact;
         }}
         onSaved={() => {
-          setDone("Your details were saved.");
+          setDone(savedText("Your details"));
           setSame(sent.current);
         }}
         onReload={reload}
@@ -230,7 +231,7 @@ function OperatorPart({ operator, reload }: { operator: Operator; reload: () => 
           saved.current = now?.label ?? operator.label;
           return now;
         }}
-        onSaved={() => setDone(`The operator ${saved.current} was saved.`)}
+        onSaved={() => setDone(savedText(`Operator ${saved.current}`))}
         onReload={reload}
         // Named for its operator: somebody behind two has no two buttons of one name.
         submitLabel={`Save ${operator.label}`}
@@ -388,7 +389,7 @@ function AccessCode({ username }: { username: string }) {
     setKept(made !== null && made === boxes.wanted ? made : null);
     setMade(null);
     setBoxes(NO_CODES);
-    setDone("Your access code is changed. Your other sessions have ended.");
+    setDone("Access code changed. Your other sessions have ended.");
     setChanges((count) => count + 1);
   }
 
@@ -411,7 +412,7 @@ function AccessCode({ username }: { username: string }) {
         <SecretBox
           title="Your new access code"
           secret={kept}
-          note="It is the code you sign in with from now on."
+          note="Sign in with this code from now on."
           onDone={() => setKept(null)}
         />
       )}

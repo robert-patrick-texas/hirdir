@@ -72,7 +72,7 @@ export function EntryField(props: PickFieldProps & { exclude?: readonly string[]
       {...field}
       known={known}
       noun={["catalog entry", "catalog entries"]}
-      how="To choose one, type words of its PID or of another spelling of it, of its model name or of its vendor's name. Those with the most items come first."
+      how="Type part of its PID or another spelling of it, its model name or its vendor. Those with the most items come first."
       find={(typed, signal) => findEntries(typed, signal, exclude)}
       {...(offers && !props.disabled
         ? {

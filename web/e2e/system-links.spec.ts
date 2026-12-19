@@ -198,7 +198,7 @@ test("the form of a system asks for what its integration has, and its page shows
   made.push(new URL(page.url()).pathname);
   hids[desk] = new URL(page.url()).pathname.split("/").at(-1) ?? "";
   await expect(page.getByTestId("system-shows-on")).toHaveText("Sites");
-  await expect(page.getByTestId("system-link")).toHaveText(/^None: it gives no link until/);
+  await expect(page.getByTestId("system-link")).toHaveText(/^None: no link until/);
   const change = region(page, "Details");
   await change.getByLabel("Link to a record").fill("https://building.example/detail/{external_id}");
   await change.getByRole("button", { name: "Save", exact: true }).click();
@@ -260,7 +260,7 @@ test("the form of a system asks for what its integration has, and its page shows
   );
   await details.getByLabel("Notes").fill("Kept by the cloud team");
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(kept.page.getByText("The system was saved.")).toBeVisible();
+  await expect(kept.page.getByText("System saved.")).toBeVisible();
   await kept.close();
 
   // The list has how far hirdir works with each, filtered and sorted by the server.

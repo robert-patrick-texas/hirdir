@@ -123,11 +123,11 @@ test("P-315: a contact with the name of another is made and saved, and its page 
     // A save of another field says nothing of the name.
     await own.getByLabel("Phone", { exact: true }).fill("+1 555 0100");
     await own.getByRole("button", { name: "Save details", exact: true }).click();
-    await expect(own.locator(".alert-ok")).toHaveText("Your details were saved.");
+    await expect(own.locator(".alert-ok")).toHaveText("Your details saved.");
     await expect(saidOf(theirs)).toHaveCount(0);
     await own.getByLabel("Name (required)", { exact: true }).fill(shared);
     await own.getByRole("button", { name: "Save details", exact: true }).click();
-    await expect(own.locator(".alert-ok")).toHaveText("Your details were saved.");
+    await expect(own.locator(".alert-ok")).toHaveText("Your details saved.");
     await expect(saidOf(theirs)).toContainText(
       `2 other contacts are named ${shared}: a file tells you apart by your email or your HID.`,
     );

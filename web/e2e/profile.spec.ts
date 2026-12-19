@@ -343,7 +343,7 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   await name.fill(renamed);
   await email.fill(mail);
   await saveDetails.click();
-  await expect(details.locator(".alert-ok")).toHaveText("Your details were saved.");
+  await expect(details.locator(".alert-ok")).toHaveText("Your details saved.");
   await expect(who(page)).toHaveAttribute("title", `${renamed}: your profile`);
   await expect(who(page)).toHaveText(viewer.username);
   await expect(saveDetails).toBeDisabled();
@@ -406,7 +406,7 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   const relabelled = `KA-${suffix}`;
   await labelBox.fill(relabelled);
   await saveOperator.click();
-  await expect(operators.locator(".alert-ok")).toHaveText(`The operator ${relabelled} was saved.`);
+  await expect(operators.locator(".alert-ok")).toHaveText(`Operator ${relabelled} saved.`);
   part = region(page, relabelled);
   await expect(part.getByRole("link", { name: relabelled, exact: true })).toBeVisible();
   await expect(colour.getByTestId(/-chip$/)).toHaveAttribute("data-colour", chosen);
@@ -484,7 +484,7 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   await again.fill(fresh);
   await saveCode.click();
   await expect(code.locator(".alert-ok")).toHaveText(
-    "Your access code is changed. Your other sessions have ended.",
+    "Access code changed. Your other sessions have ended.",
   );
   await expect(current).toHaveValue("");
   await expect(wanted).toHaveValue("");
@@ -494,14 +494,14 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   // been on were held while the change was sent.
   await expect(code.getByTestId("profile-said")).toBeFocused();
   await expect(code.getByTestId("profile-said")).toHaveText(
-    "Your access code is changed. Your other sessions have ended.",
+    "Access code changed. Your other sessions have ended.",
   );
   await expect(page.getByRole("heading", { level: 1, name: "Profile", exact: true })).toBeVisible();
   await expect(name).toHaveValue(renamed);
   // The session in hand goes on: the page changes something more, and is loaded anew.
   await organization.fill("Example Networks East");
   await saveDetails.click();
-  await expect(details.locator(".alert-ok")).toHaveText("Your details were saved.");
+  await expect(details.locator(".alert-ok")).toHaveText("Your details saved.");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Profile", exact: true })).toBeVisible();
   await expect(organization).toHaveValue("Example Networks East");
@@ -592,7 +592,7 @@ test("P-294: a person behind two operators has each, one after another, and chan
   await colourOf(two).fill("#8250DF");
   await expect(saveOne).toBeDisabled();
   await saveTwo.click();
-  await expect(two.locator(".alert-ok")).toHaveText(`The operator ${second} was saved.`);
+  await expect(two.locator(".alert-ok")).toHaveText(`Operator ${second} saved.`);
   await expect(one.locator(".alert-ok")).toHaveCount(0);
   await page.goto("./profile");
   await expect(colourOf(two)).toHaveValue("#8250df");
@@ -769,7 +769,7 @@ test("P-300: Generate on the profile fills both new boxes with a code made by th
   await current.fill(person.accessCode);
   await save.click();
   await expect(part.locator(".alert-ok")).toHaveText(
-    "Your access code is changed. Your other sessions have ended.",
+    "Access code changed. Your other sessions have ended.",
   );
   const secret = part.getByTestId("secret-box");
   await expect(secret.getByRole("heading", { name: "Your new access code" })).toBeVisible();
@@ -870,7 +870,7 @@ test("P-386: Details is refused as stale where an Admin gave the account another
   const saved = answer(page, "PATCH", "/auth/me/contact");
   await save.click();
   expect((await saved).status()).toBe(200);
-  await expect(details.getByText("Your details were saved.")).toBeVisible();
+  await expect(details.getByText("Your details saved.")).toBeVisible();
   expect(await phoneOf(other.hid)).toBe("+1 555 0123");
 
   // Its contact taken away meanwhile: refused as stale, and Reload says it has none.

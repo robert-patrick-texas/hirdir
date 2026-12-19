@@ -139,7 +139,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
     if (!result.ok) return;
     const after = result.value;
     const said = after.next_term
-      ? `The renewal is kept as the next term. ${nextTermText(after.next_term)}. Until then ${name} keeps its present number and period.`
+      ? `Renewal kept as the next term. ${nextTermText(after.next_term)}. Until then ${name} keeps its present number and period.`
       : renewed(after);
     const besides = afterword?.(after) ?? "";
     setOpen(false);
@@ -160,7 +160,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
       send({ row_version: record.row_version, withdraw: true }),
     );
     if (result.ok) {
-      onChanged(`The next term was withdrawn: ${name} keeps its present number and period.`);
+      onChanged(`Next term withdrawn: ${name} keeps its present number and period.`);
     }
   }
 
@@ -174,10 +174,9 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
       )}
       {record.status === RENEWAL_PENDING && (
         <p className="warning" data-testid="renewal-pending-note">
-          The renewal of this {what} is pending: its term has ended and the renewal is in
-          procurement. It covers on meanwhile, and support goes through the account manager before
-          the support line is called. Entered here, the renewal makes it Active again in its new
-          period.
+          Renewal pending: the term of this {what} has ended and the renewal is in procurement. It
+          still covers now. Call the account manager before the support line. Renew it here to make
+          it Active again in its new period.
         </p>
       )}
       {next && (
@@ -185,7 +184,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
           <h3>The next term</h3>
           <p>
             <strong>{nextTermText(next)}.</strong> Until that day the present number and period stay
-            in force, and from that day the {what} shows the new ones by itself.
+            in force. From that day the {what} shows the new ones by itself.
           </p>
           <dl className="facts">
             <dt>Annual cost</dt>
@@ -202,8 +201,8 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
               disabled={action.busy}
             >
               <p>
-                {nextTermText(next)}. Withdrawn, {name} keeps its present number and period, and is
-                renewed anew when the renewal is known.
+                {nextTermText(next)}. Withdrawn, {name} keeps its present number and period. Renew
+                it again once the renewal is known.
               </p>
             </ConfirmButton>
           </p>
@@ -240,11 +239,11 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
           />
           <p className="hint">
             {following &&
-              `The new period begins as the one that follows the present term, ${following.starts_on} to ${following.ends_on}: from the day after it ends, for a year. `}
-            A period that begins today or earlier is in force at once, and the status is then
-            Active. A period that begins after today is kept as the next term: say the day it ends,
-            or leave that blank for none. The present term runs on until then. The purchase
-            reference begins blank: the new term has the one typed here, and no other.
+              `The new period starts as the one after the present term, ${following.starts_on} to ${following.ends_on}: from the day after it ends, for a year. `}
+            A period that starts today or earlier is in force at once, with the status Active. A
+            period that starts later is kept as the next term, and the present term runs on until
+            then. Give its last day, or leave it blank for none. The purchase reference starts
+            blank: the new term has only the one typed here.
           </p>
           {following && (
             <p className="actions">

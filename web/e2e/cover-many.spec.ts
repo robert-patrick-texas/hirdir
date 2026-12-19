@@ -136,7 +136,7 @@ test("D-137: a thousand go in one request, and more a thousand to a request", as
   // Past it: a thousand to a request, one after another.
   const pastLimit = await coverAll(page, all, AT_ONCE + 1);
   await expect(pastLimit).toContainText(
-    `They go ${n(AT_ONCE)} to a request, one request after another: each request covers all of its items, or none.`,
+    `They go ${n(AT_ONCE)} to a request, one after another. Each request covers all its items, or none`,
   );
   await pickContract(pastLimit, whole);
   await pastLimit.getByRole("button", { name: `Cover ${n(AT_ONCE + 1)} items` }).click();

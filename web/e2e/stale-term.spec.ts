@@ -165,7 +165,7 @@ test("an edit read before the next term began is refused once it has, and says w
     // Made again, now that it is read with the term it is meant for, it is saved.
     await region(page, "Details").getByLabel("Notes").fill(note);
     await region(page, "Details").getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("The contract was saved.")).toBeVisible();
+    await expect(page.getByText("Contract saved.")).toBeVisible();
     await expect(page.getByTestId("contract-facts")).toContainText(note);
     await openContract(page, renewed);
     await expect(page.getByTestId("contract-terms").locator("tbody tr")).toHaveCount(1);

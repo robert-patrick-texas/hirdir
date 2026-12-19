@@ -52,8 +52,10 @@ import {
   scopeLabel,
 } from "../lib/people";
 import { kindPath } from "../lib/preview";
+import { OPERATOR_SPECS } from "../lib/profile";
 import { allows } from "../lib/roles";
 import { oneLink, page } from "../lib/valueLinks";
+import { COUNTING, LOADING, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
 
 /**
  * The columns of the list. 0.9.13: the user behind each operator, by its username, a link
@@ -208,24 +210,8 @@ const COLUMNS: GridColumn<Operator>[] = [
  */
 function operatorSpecs(): FieldSpec[] {
   return [
-    {
-      name: "label",
-      label: "Label",
-      kind: "text",
-      required: true,
-      maxLength: 40,
-      hint: "Short, and of your choosing: initials, a surname, a code such as Op2. It is what lists and reports show.",
-    },
-    // 0.9.13: chosen from the grid, by the slider or typed, beside the label as it will
-    // show (P-285).
-    {
-      name: "colour",
-      label: "Colour",
-      kind: "colour",
-      hint: "Press a colour, move the slider, or type one in the form #1f6feb. A dot in this colour stands beside the label. Blank is no colour.",
-      sample: (values) => (typeof values.label === "string" ? values.label : ""),
-      sampleAs: "operator",
-    },
+    // The label and the colour, as the person behind it sets them on the Profile.
+    ...OPERATOR_SPECS,
     { name: "record_status", label: "Record status", kind: "choice", options: SETTABLE_STATUSES },
     { name: "description", label: "Description", kind: "longtext", maxLength: 10000 },
   ];
@@ -252,10 +238,10 @@ export function Operators() {
     <>
       <h1>Operators</h1>
       <p>
-        An operator is a short label that stands for the member of the team who looks after what it
-        is on. Lists and reports show the label, in its colour; the person behind it is named here.
-        A label with nobody behind it is an open assignment. A label that is released stands for
-        nothing: it is shown here when Include archived is on.
+        An operator is a short label for the team member who looks after what it is on. Lists and
+        reports show the label, in its colour; this page names the person behind it. A label with
+        nobody behind it is an open assignment. A released label stands for nothing: this list shows
+        it with {SHOW_ARCHIVED} on.
       </p>
       {adding && (
         <NewOperator
@@ -290,7 +276,7 @@ export function Operators() {
         shortFilter="is_open:eq:true label:prefix:Op"
         quickFields={["label"]}
         startFilter={startFilter}
-        switches={{ archived: "Include archived", drafts: "Include drafts" }}
+        switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -332,7 +318,7 @@ export function OperatorDetail() {
       <Problem error={operator.error} />
       <Notice text={done} />
       <Created made={created} />
-      {operator.loading && !record && <UnderWay words="Loading…" />}
+      {operator.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           {/* 0.9.14: the person it belongs to, operator, contact, user (P-291). */}
@@ -448,7 +434,7 @@ export function OperatorDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The operator was saved.")}
+                onSaved={() => changed(saved("Operator"))}
                 onReload={operator.reload}
               />
             </section>
@@ -464,7 +450,7 @@ export function OperatorDetail() {
                 hid={record.contact.hid}
                 fields={["email", "phone", "phone2"]}
                 submitLabel="Save on the contact"
-                onSaved={() => changed(`The contact ${record.contact?.name ?? ""} was saved.`)}
+                onSaved={() => changed(saved(`Contact ${record.contact?.name ?? ""}`))}
               />
             </section>
           )}
@@ -534,7 +520,7 @@ function On({ operator }: { operator: Operator }) {
     <section aria-labelledby="on">
       <h2 id="on">What it is on</h2>
       <Problem error={on.error} />
-      {on.loading && !data && <UnderWay words="Counting…" />}
+      {on.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <p data-testid="operator-on">
@@ -584,10 +570,9 @@ function OnTree({ operator }: { operator: Operator }) {
             columns={assignmentColumns(data)}
           />
           <p className="hint">
-            Each count leads to its items in the grid, the minor items among them. A box with
-            something marked ! holds items beneath it that have another operator, their own or from
-            a group that ranks first. A place or a group with more beneath it than twenty shows the
-            first twenty, and leads to the rest.
+            Each count links to its items in the grid, minor items too. A box marked ! holds items
+            below it with another operator, their own or from a group that ranks first. A place or
+            group with more than twenty below it shows the first twenty, and links to the rest.
           </p>
         </>
       )}
@@ -748,7 +733,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
         <Problem error={action.error} shown={names} />
         {made && action.error && (
           <p className="hint" data-testid="contact-made">
-            The contact {made.label} was made, and is chosen below as the person behind it.
+            Contact {made.label} made, and chosen below as the person behind it.
           </p>
         )}
         <FormFields
@@ -771,7 +756,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
           }}
           errors={errors}
           known={made ? [made] : []}
-          hint="The member of the team the label stands for: internal where that person is a user, external where not. A user chosen gives the label its username, unless one is typed."
+          hint="The team member the label stands for: internal if a user, external if not. A user gives the label its username, unless you type one."
           disabled={busy}
         />
         <p className="actions">
@@ -782,9 +767,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
             Cancel
           </button>
         </p>
-        {waiting && (
-          <UnderWay words="Waiting for what the form fills in, the username or the colour…" />
-        )}
+        {waiting && <UnderWay words="Waiting for the username or colour…" />}
       </form>
     </section>
   );
@@ -845,14 +828,14 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
     <section aria-labelledby="hand-over">
       <h2 id="hand-over">Hand over, or leave open</h2>
       <p className="hint">
-        For a new hire, or when the team swaps its assignments: another person behind the label
-        takes over every item, group and place the label is on, at once. Left open, the label stays
-        on all of it, marked as open, until somebody is put behind it.
+        For a new hire, or when the team swaps its assignments. Hand over: another person takes over
+        every item, group and place the label is on, at once. Leave open: the label stays on all of
+        it, marked open, until someone is put behind it.
       </p>
       <Problem error={action.error} shown={PERSON_FIELDS} onReload={onReload} />
       {made && action.error && (
         <p className="hint" data-testid="contact-made">
-          The contact {made.label} was made, and is chosen below.
+          Contact {made.label} made, and chosen below.
         </p>
       )}
       <PersonChooser
@@ -880,7 +863,7 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
         <button
           type="button"
           disabled={action.busy || operator.contact_hid === null}
-          onClick={() => send(null, `${operator.label} is left open: nobody is behind it for now.`)}
+          onClick={() => send(null, `${operator.label} left open: nobody is behind it for now.`)}
         >
           Leave open
         </button>
@@ -916,8 +899,8 @@ function Release({ operator, onChanged, onReload }: ChangeProps) {
     if (!result.ok) return;
     onChanged(
       open
-        ? `${operator.label} is back with nobody behind it: what it was on has it again, marked as open.`
-        : `${operator.label} is back: what it was on has it again.`,
+        ? `${operator.label} brought back with nobody behind it: what it was on has it again, marked open.`
+        : `${operator.label} brought back: what it was on has it again.`,
     );
   }
 
@@ -941,9 +924,9 @@ function Release({ operator, onChanged, onReload }: ChangeProps) {
       {released ? (
         <>
           <p>
-            This label is released: it stands for nothing. Each item, group and place it was on has
-            the operator of the next level up, or none. It is still on them, and brought back it is
-            their operator again.
+            Label released: it stands for nothing. Each item, group and place it was on has the
+            operator of the next level up, or none. The label stays on them, and is their operator
+            again once brought back.
           </p>
           {admin && behind && (
             <p data-testid="label-way-on">
@@ -974,10 +957,10 @@ function Release({ operator, onChanged, onReload }: ChangeProps) {
       ) : (
         <>
           <p>
-            Releasing lets go of everything the label is on, all at once: each item, group and place
-            then has the operator of the next level up, or none. Nothing is written to any of them.
-            Where a person is behind the label, the confirmation asks what becomes of the contact,
-            its account and its other labels.
+            Release lets go of everything the label is on, at once. Each item, group and place then
+            has the operator of the next level up, or none. Nothing is written to any of them. Where
+            a person is behind the label, the confirmation asks what becomes of the contact, its
+            account and its other labels.
           </p>
           <div className="actions">
             <RetirePerson

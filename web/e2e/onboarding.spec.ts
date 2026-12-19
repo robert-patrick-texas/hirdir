@@ -144,7 +144,7 @@ test("P-282: a user's groups are ticked and unticked on its page, each at once",
   await expect(asked.getByTestId("no-role-left")).toHaveText(
     `${gus.username} will hold no role and be signed out.`,
   );
-  await asked.getByRole("button", { name: `Take ${gus.username} out` }).click();
+  await asked.getByRole("button", { name: "Remove" }).click();
   await expect(inGroups.getByRole("link", { name: networkName })).toHaveCount(0);
   await expect(facts).toContainText("No role");
   // Ticked: in the group again, and holding the role it grants.
@@ -175,7 +175,7 @@ test("P-282: a user's groups are ticked and unticked on its page, each at once",
   expect(answer.status()).toBe(204);
   await box(goneName).click();
   await expect(boxes.getByTestId("groups-gone")).toHaveText(
-    `The group ${goneName} is gone: it was deleted after this was read, and its box is taken away.`,
+    `Group ${goneName} deleted since this was read: its box is gone.`,
   );
   await expect(box(goneName)).toHaveCount(0);
   await expect(boxes).not.toContainText(gone.hid);
@@ -399,7 +399,7 @@ test("P-283: each refusal is shown at its field, with nothing typed lost", async
   await create.click();
   const groups = form.getByRole("group", { name: "Groups" });
   await expect(groups.locator(".field-error")).toHaveText(
-    `The group ${lateName} is gone: it was deleted after this was read, and its box is taken away.`,
+    `Group ${lateName} deleted since this was read: its box is gone.`,
   );
   await expect(groupBox(form, lateName)).toHaveCount(0);
   await intact();

@@ -154,7 +154,7 @@ test("P-292, P-296: an account is retired, left out of the list until asked for,
   await expect(page.getByTestId("user-state")).toHaveText("Retired");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Retired");
   await expect(page.getByTestId("user-retired")).toContainText(
-    "it signs in with nothing, is in no group and holds no role",
+    "it cannot sign in, and has no group and no role",
   );
   const facts = page.getByTestId("user-facts");
   await expect(facts).toContainText("No role");
@@ -526,7 +526,7 @@ test("P-297, P-298: somebody of the Inventory role retires no account, and bring
   await region(page, "Retire").getByRole("button", { name: "Retire contact" }).click();
   let ask = page.getByTestId("retire-person");
   await expect(ask.getByTestId("retire-blocked")).toContainText(
-    `An Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${max.user.username} with this contact.`,
+    `Only an Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${max.user.username} with this contact.`,
   );
   await expect(goAhead(ask)).toHaveCount(0);
   await ask.getByRole("button", { name: "Close" }).click();
@@ -541,7 +541,7 @@ test("P-297, P-298: somebody of the Inventory role retires no account, and bring
   await expect(accountBox).not.toBeChecked();
   await expect(accountBox).toBeDisabled();
   await expect(ask.locator('[data-row="user"]')).toContainText(
-    `An Admin retires an account: ${max.user.username} stays, and so its contact stays.`,
+    `Only an Admin retires an account: ${max.user.username} stays, so its contact stays.`,
   );
   await expect(contactBox).not.toBeChecked();
   await expect(contactBox).toBeDisabled();
@@ -710,7 +710,7 @@ test("P-298: a label is not brought back onto a retired contact: the contact is 
   await released.getByRole("button", { name: "Bring back with nobody behind it" }).click();
   await expect(
     page.getByText(
-      `${first.label} is back with nobody behind it: what it was on has it again, marked as open.`,
+      `${first.label} brought back with nobody behind it: what it was on has it again, marked open.`,
     ),
   ).toBeVisible();
   expect(
@@ -737,7 +737,7 @@ test("P-298: a label is not brought back onto a retired contact: the contact is 
   ).toHaveCount(0);
   await region(page, "Released").getByRole("button", { name: "Bring back", exact: true }).click();
   await expect(
-    page.getByText(`${second.label} is back: what it was on has it again.`),
+    page.getByText(`${second.label} brought back: what it was on has it again.`),
   ).toBeVisible();
   expect(
     await read<Status & { contact_hid: string | null }>(

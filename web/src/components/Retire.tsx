@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useAction } from "../lib/hooks";
+import { retireWhat, SHOW_ARCHIVED } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { Problem } from "./Problem";
 
@@ -59,7 +60,7 @@ export function Retire(props: RetireProps) {
             <button
               type="button"
               disabled={action.busy}
-              onClick={() => run(bringBack, `${name} is back.`)}
+              onClick={() => run(bringBack, `${name} brought back.`)}
             >
               Bring back
             </button>
@@ -71,15 +72,12 @@ export function Retire(props: RetireProps) {
           <p className="actions">
             <ConfirmButton
               label={`Retire this ${what}`}
-              title={`Retire ${name}?`}
+              title={retireWhat(name)}
               confirmLabel="Retire"
-              onConfirm={() => run(retire, `${name} was retired.`)}
+              onConfirm={() => run(retire, `${name} retired.`)}
               disabled={action.busy}
             >
-              <p>
-                It stays on file and can be brought back. Lists leave it out unless Include archived
-                is on.
-              </p>
+              <p>It stays, and can be brought back. Lists show it only with {SHOW_ARCHIVED} on.</p>
             </ConfirmButton>
           </p>
         </>

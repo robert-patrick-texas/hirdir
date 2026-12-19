@@ -119,7 +119,7 @@ test("a contract that has lapsed, and its renewal pending and then entered", asy
   const details = region(page, "Details");
   await details.getByLabel("Status", { exact: true }).selectOption({ label: "Renewal pending" });
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The contract was saved.")).toBeVisible();
+  await expect(page.getByText("Contract saved.")).toBeVisible();
   await expect(heading.locator('[data-mark="renewal-pending"]')).toHaveText("Renewal pending");
   await expect(heading.locator('[data-mark="lapsed"]')).toHaveCount(0);
   await expect(page.getByTestId("lapsed")).toHaveCount(0);
@@ -136,7 +136,7 @@ test("a contract that has lapsed, and its renewal pending and then entered", asy
     "Renewal pending: go through the account manager",
   );
   await expect(page.getByTestId("item-covered-until")).toHaveText(
-    "No day is known: the renewal is pending",
+    "Unknown: the renewal is pending",
   );
 
   // The report counts it among what is covered while a renewal is pending, and the grid

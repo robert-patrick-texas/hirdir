@@ -127,7 +127,7 @@ test("P-172: a user is made with its person, and shows the contact's name, email
   const details = region(page, "Change the name, email and numbers");
   await details.getByLabel("Second phone").fill("+1 555 0144");
   await details.getByRole("button", { name: "Save on the contact" }).click();
-  await expect(page.getByText(`The contact ${ada.name} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Contact ${ada.name} saved.`)).toBeVisible();
   await expect(page.getByTestId("person-phone2")).toHaveText("+1 555 0144");
   row = await userRow(page, username);
   await expect(row.getByTestId("user-phone2")).toHaveText("+1 555 0144");
@@ -195,7 +195,7 @@ test("P-172: a user is given another contact, a new one, or none", async ({
   await give.getByRole("radio", { name: "None", exact: true }).check();
   await give.getByRole("button", { name: "Take its contact away" }).click();
   await expect(facts).toHaveText(
-    `${username} has no contact: it is shown by its username until it is given one.`,
+    `${username} has no contact: lists show its username until it has one.`,
   );
   // 0.9.13: no contact, a gap the list is narrowed to (P-280); 0.9.15: its cell blank (P-302).
   await expect((await userRow(page, username)).getByTestId("user-name")).toHaveText("");

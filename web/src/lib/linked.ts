@@ -119,7 +119,7 @@ export function contactGoes(on: On, linked: Linked, choices: Choices): boolean {
 export function blockedWords(on: On, linked: Linked, admin: boolean): string | null {
   const account = othersOf(on, linked).user;
   if (on.kind !== "contact" || admin || account === null) return null;
-  return `An Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${account.username} with this contact.`;
+  return `Only an Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${account.username} with this contact.`;
 }
 
 /**
@@ -209,7 +209,7 @@ export function retireBody(
       if (choice.action !== "hand_over") return { hid: operator.hid, action: choice.action };
       if (choice.contactHid === "") {
         errors[rowOf("operator", operator.hid)] =
-          "Choose the person the label is handed over to, or another choice.";
+          "Choose the person to hand the label to, or another choice.";
       } else if (choice.contactHid === linked.contact?.hid) {
         // Keep is said only where it is a choice: not with the contact going (review 6).
         errors[rowOf("operator", operator.hid)] = contactGoes(on, linked, firm)
@@ -442,7 +442,7 @@ export function bringBackBody(
 export function notSaidLead(count: number): string {
   return count === 1
     ? "Linked, and not listed when this opened. It is listed now: say what becomes of it."
-    : `${count.toLocaleString("en-US")} are linked, and were not listed when this opened. They are listed now: say what becomes of each.`;
+    : `${count.toLocaleString("en-US")} linked, and not listed when this opened. They are listed now: say what becomes of each.`;
 }
 
 /**
@@ -497,7 +497,7 @@ export function sameOthers(on: On, was: Linked, now: Linked): boolean {
 
 /** What the confirmation says where the list changed under it, in place of the refusal. */
 export const LIST_CHANGED =
-  "The linked records have changed since this was opened. The list is read again, with what was chosen kept: check it, then press again.";
+  "Linked records changed since this opened. List read again, your choices kept. Check it, then press again.";
 
 /**
  * The labels at whose hand-over a refusal of `linked.operators` is said: the server says
@@ -529,7 +529,7 @@ export function backChanged(was: Linked, now: Linked): string | null {
   const before = bringBackOffer(was);
   const after = bringBackOffer(now);
   if (before.contact && !after.contact && now.contact?.hid === before.contact.hid) {
-    return `The contact ${before.contact.name} is back already: it was brought back since this was opened. Press Bring back again to bring the account back.`;
+    return `Contact ${before.contact.name} already brought back since this opened. Press Bring back again to bring the account back.`;
   }
   const named = (offer: BringBackOffer) =>
     [offer.contact?.hid ?? "", ...offer.operators.map((operator) => operator.hid).sort()].join(" ");

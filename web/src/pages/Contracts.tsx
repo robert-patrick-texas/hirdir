@@ -58,12 +58,12 @@ import { leftBehindText } from "../lib/renewals";
 import { allows } from "../lib/roles";
 import { amountText } from "../lib/summary";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
 
 type ContractRenewed = Schemas["ContractRenewed"];
 
 /** What is said of a contract whose renewal has been pending too long. */
-const OVERDUE_NOTE =
-  "Pending for longer than the setting renewal_pending_overdue_days: somebody should ask why";
+const OVERDUE_NOTE = "Pending longer than the setting renewal_pending_overdue_days: ask why";
 
 const COLUMNS: GridColumn<Contract>[] = [
   {
@@ -346,7 +346,7 @@ export function Contracts() {
         kind: "choice",
         options: agreements.data ?? [],
         blank: "None: it stands by itself",
-        hint: "The agreement it is grouped into. It then has from the agreement whatever it says nothing of: the period, the reseller, the support level and whom to ask.",
+        hint: "The agreement it is grouped into. The agreement fills in what the contract leaves blank: the period, the reseller, the support level and whom to ask.",
       },
       ...rest,
     ];
@@ -357,9 +357,9 @@ export function Contracts() {
       <ContractsNav />
       <h1>Contracts</h1>
       <p>
-        A contract is one record that is applied to one item or to many. What is said of it is said
-        here, once: an item under it holds only the link. A contract may be grouped into a support
-        agreement, and then has from the agreement whatever it says nothing of.
+        A contract is one record for one item or many. Its terms are kept here, once: each item
+        under it holds only a link. A contract may be grouped into a support agreement, which fills
+        in what the contract leaves blank.
       </p>
       <Problem error={error ?? agreements.error} />
       {adding && (
@@ -396,7 +396,7 @@ export function Contracts() {
           shortFilter="status:eq:active agreement.name:contains:Enterprise"
           quickFields={["number", "agreement.name"]}
           startFilter={startFilter}
-          switches={{ archived: "Include archived", drafts: "Include drafts" }}
+          switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
         >
           {allows(user.role, "inventory") && !adding && (
             <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -425,8 +425,8 @@ function Lapsed() {
       <Link to={`/contracts?filter=${encodeURIComponent(LAPSED)}`}>
         {plural(lapsed, "contract has", "contracts have")} lapsed
       </Link>
-      : the period has ended and the status still says Active. A lapsed contract covers nothing:
-      renew it, or say that it has expired.
+      : the period has ended and the status still says Active. A lapsed contract covers nothing.
+      Renew it, or mark it expired.
     </p>
   );
 }
@@ -483,17 +483,16 @@ function GroupedTables() {
   return (
     <div className="contracts-by-agreement-tables">
       <Problem error={found.error} />
-      {found.loading && !data && <UnderWay words="Loading…" />}
+      {found.loading && !data && <UnderWay words={LOADING} />}
       {data && !whole && (
         <p className="warning">
-          There are more agreements or contracts than are grouped here at once. The grid above holds
-          all of them: filter it by <span className="mono">agreement.name</span>.
+          Too many agreements or contracts to group here. The grid above holds all of them: filter
+          it by <span className="mono">agreement.name</span>.
         </p>
       )}
       {data && data.agreements.items.length === 0 && (
         <p className="muted">
-          There is no support agreement yet. <Link to="/agreements">Support agreements</Link> are
-          made on their own page.
+          No support agreement yet. Make one under <Link to="/agreements">Support agreements</Link>.
         </p>
       )}
       {data?.agreements.items.map((agreement) => (
@@ -515,8 +514,8 @@ function GroupedTables() {
             agreement={agreement}
             empty={
               agreement.contracts > 0
-                ? "Its contracts are not among those read here: see the grid above."
-                : "No contract is grouped into it yet."
+                ? "Its contracts are not among those read here. See the grid above."
+                : "No contract in it yet."
             }
           />
         </div>
@@ -531,8 +530,7 @@ function GroupedTables() {
           />
           {alone.length > 0 && (
             <p className="hint">
-              A contract is rolled into an agreement on its own page, which is one change of that
-              contract. In the grid they are found with{" "}
+              Put a contract into an agreement on the contract's own page. The grid finds these with{" "}
               <Link to={`/contracts?filter=${encodeURIComponent(STANDALONE)}`}>{STANDALONE}</Link>.
             </p>
           )}
@@ -586,7 +584,7 @@ export function ContractDetail() {
       <Problem error={contract.error} />
       <Problem error={listsError} />
       <Notice text={done} />
-      {contract.loading && !record && <UnderWay words="Loading…" />}
+      {contract.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         // A change of the contract that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
@@ -616,10 +614,9 @@ export function ContractDetail() {
                 {record.status === RENEWAL_PENDING && (
                   <span data-testid="renewal-pending">
                     {" "}
-                    · the term has ended and the renewal is in procurement. Support is still given,
-                    by escalation: go through the account manager
-                    {accountManager ? ` (${accountManager})` : ""} before the support line is
-                    called.
+                    · the term has ended and the renewal is in procurement. Support still holds:
+                    call the account manager
+                    {accountManager ? ` (${accountManager})` : ""} before the support line.
                   </span>
                 )}
                 <EndsWithTermMark contract={record} />
@@ -633,8 +630,8 @@ export function ContractDetail() {
                 <>
                   <dt>Lapsed</dt>
                   <dd>
-                    Its period has ended and its status still says Active: it covers nothing. Renew
-                    it, or say that it has expired, or that its renewal is pending.
+                    Its period has ended and its status still says Active, so it covers nothing.
+                    Renew it, or mark it expired or its renewal pending.
                   </dd>
                 </>
               )}
@@ -727,7 +724,7 @@ export function ContractDetail() {
               <dt>Items in scope</dt>
               <dd data-testid="items-in-scope">
                 {plural(record.items_in_scope, "item")}
-                <span className="muted"> · those whose coverage under it has not been ended</span>
+                <span className="muted"> · those whose coverage under it has not ended</span>
               </dd>
               <dt>Purchase reference</dt>
               <dd>{record.purchase_reference || <Dash />}</dd>
@@ -783,7 +780,7 @@ export function ContractDetail() {
                   one record: <strong>{plural(record.items_in_scope, "item")}</strong>{" "}
                   {record.items_in_scope === 1 ? "is" : "are"} in scope, their coverage not ended,
                   and nothing is written to any of them. The form says how many follow into the new
-                  term. The term it has now is kept beneath, as its history.
+                  term. The present term stays below, as history.
                 </p>
               }
               scope={<RenewScope contract={record} turn={turn} />}
@@ -821,9 +818,9 @@ export function ContractDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <p className="hint">
-                A change here is a change of the one record: every item under the contract shows it
-                at once, and nothing is written to any of them. For a new term, with its new number
-                and its new period, use Renew, which keeps the term before as history.
+                A change here changes the one record: every item under the contract shows it at
+                once, and nothing is written to any item. For a new term, with a new number and
+                period, use Renew: it keeps the old term as history.
               </p>
               <EditForm<Contract, Schemas["ContractPatch"]>
                 key={record.hid}
@@ -836,7 +833,7 @@ export function ContractDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The contract was saved.")}
+                onSaved={() => changed(saved("Contract"))}
                 onReload={contract.reload}
               />
             </section>
@@ -848,8 +845,8 @@ export function ContractDetail() {
               what="contract"
               name={record.number}
               retired={record.record_status === "retired"}
-              about="A retired contract covers nothing any more. Its coverages stay on record."
-              retiredAbout="This contract is retired: it covers nothing. Its coverages are still on record, and brought back it covers again by its status and its period."
+              about="A retired contract covers nothing. Its coverages stay on record."
+              retiredAbout="Contract retired: it covers nothing. Its coverages stay on record. Brought back, it covers again by its status and period."
               retire={() =>
                 api.request("post", "/api/v1/contracts/{hid}/retire", {
                   path: { hid: record.hid },
@@ -909,17 +906,16 @@ function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
       <h2 id="in-force">Period, and whom to ask</h2>
       {from ? (
         <p>
-          What the contract says nothing of, it has from{" "}
-          <Link to={agreementPath(from.hid)}>{from.name}</Link>: that is shown lighter, and marked
-          Inherited. What is marked Overrides is the contract&apos;s own, in place of what the
-          agreement gives, also where the two are the same: an override stays as it is when the
-          agreement&apos;s changes. A contract with no dates of its own ends when its agreement
-          does.
+          What the contract leaves blank comes from{" "}
+          <Link to={agreementPath(from.hid)}>{from.name}</Link>, shown lighter and marked Inherited.
+          A value marked Overrides is the contract&apos;s own, in place of the agreement&apos;s,
+          even where the two are the same: it stays when the agreement&apos;s changes. A contract
+          with no dates of its own ends when its agreement does.
         </p>
       ) : (
         <p className="muted">
-          The contract stands by itself: everything here is its own. Put into a support agreement,
-          it has from the agreement whatever it says nothing of.
+          The contract stands by itself: everything here is its own. In a support agreement, the
+          agreement fills in what the contract leaves blank.
         </p>
       )}
       <Problem error={action.error} onReload={onReload} />
@@ -996,8 +992,8 @@ function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
       <h2 id="in-agreement">Support agreement</h2>
       <p className="hint">
         {contract.agreement
-          ? `${contract.number} is grouped into ${contract.agreement.name}. Taken out, it stands by itself, and has only what it says of its own.`
-          : "A contract is rolled into an agreement with its own vendor. What it says of its own stays, as overrides: clear them where the agreement should speak."}
+          ? `${contract.number} is grouped into ${contract.agreement.name}. Taken out, it stands by itself, with only its own values.`
+          : "A contract goes into an agreement of its own vendor. Its own values stay, as overrides: clear them where the agreement should decide."}
       </p>
       <Problem
         error={action.error ?? agreements.error}
@@ -1014,7 +1010,7 @@ function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
           error={refused.agreement_hid}
           hint={
             agreements.data && offered.length === 0
-              ? `There is no ${contract.agreement ? "other " : ""}agreement with ${contract.vendor.name}.`
+              ? `No ${contract.agreement ? "other " : ""}agreement with ${contract.vendor.name}.`
               : `The agreements with ${contract.vendor.name}.`
           }
         >
@@ -1042,11 +1038,11 @@ function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
             onClick={() =>
               send(
                 null,
-                `${contract.number} was taken out of ${contract.agreement?.name}: it stands by itself.`,
+                `${contract.number} removed from ${contract.agreement?.name}: it stands by itself.`,
               )
             }
           >
-            Take out of {contract.agreement.name}
+            Remove from {contract.agreement.name}
           </button>
         )}
       </p>

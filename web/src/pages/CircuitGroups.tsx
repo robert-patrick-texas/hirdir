@@ -41,6 +41,7 @@ import { ownerOption } from "../lib/owners";
 import type { FieldSpec, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
+import { DRAFTS_LEFT_OUT, LOADING, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
 import { CircuitsNav } from "./Circuits";
 
 function groupSpecs(
@@ -87,7 +88,7 @@ function groupSpecs(
       label: "Record status",
       kind: "choice",
       options: SETTABLE_STATUSES,
-      hint: "A draft is left out of default views",
+      hint: DRAFTS_LEFT_OUT,
     },
     {
       name: "tags",
@@ -97,7 +98,7 @@ function groupSpecs(
         value: label,
         label,
       })),
-      hint: "A tag is made under Admin, then used here",
+      hint: "Make tags under Admin",
     },
     { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
   ];
@@ -136,11 +137,11 @@ export function CircuitGroups() {
       <CircuitsNav />
       <h1>Circuit groups</h1>
       <p>
-        Circuits that may land at different sites, looked at and costed together: those of Internet
-        access, or of a cloud on-ramp. A circuit may be in any number of groups. The cost of a group
-        is what its circuits in service cost today, each circuit once. A group of the kind Network
-        is a carrier network, which the Z side of a circuit may name: its circuits are those put
-        into it and those whose Z side names it.
+        A circuit group holds circuits to look at and cost together, at one site or many: Internet
+        access, or a cloud on-ramp. A circuit may be in any number of groups. A group's cost is what
+        its circuits in service cost today, each counted once. A group of the kind Network is a
+        carrier network: the Z side of a circuit may name it. Its circuits are those put into it and
+        those whose Z side names it.
       </p>
       <Problem error={lists.error} />
       {adding && lists.ready && (
@@ -169,7 +170,7 @@ export function CircuitGroups() {
         shortFilter="name:contains:Internet annual_cost:gt:10000"
         quickFields={["name"]}
         startFilter={startFilter}
-        switches={{ archived: "Include archived", drafts: "Include drafts" }}
+        switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -217,7 +218,7 @@ export function CircuitGroupDetail() {
       <Problem error={group.error} />
       <Problem error={lists.error} />
       <Notice text={done} />
-      {group.loading && !record && <UnderWay words="Loading…" />}
+      {group.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <dl className="totals" data-testid="group-totals">
@@ -239,8 +240,8 @@ export function CircuitGroupDetail() {
             </div>
           </dl>
           <p className="hint">
-            What its circuits in service cost today, each circuit once, however many groups it is
-            in. The report of what circuits cost has the year, by group among the other groupings.
+            What its circuits in service cost today, each counted once, however many groups it is
+            in. For the year, see the report Circuit costs, by group.
           </p>
           <dl className="facts">
             <dt>Kind</dt>
@@ -302,7 +303,7 @@ export function CircuitGroupDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The group was saved.")}
+                onSaved={() => changed(saved("Group"))}
                 onReload={group.reload}
               />
             </section>
@@ -319,7 +320,7 @@ export function CircuitGroupDetail() {
                   ? "A retired group takes no new circuit. Its circuits stay in it, and it can be brought back. A carrier network is not retired while a circuit that is not retired names it on its Z side."
                   : "A retired group takes no new circuit. Its circuits stay in it, and it can be brought back."
               }
-              retiredAbout="This group is retired: its circuits stay listed in it, and it takes no new one."
+              retiredAbout="Group retired: its circuits stay listed in it, and it takes no new one."
               // 0.9.18: the circuits whose Z side reaches a carrier network keep it (P-320 (8)).
               dependsLead={(count) =>
                 count === 1 ? "The circuit that reaches it:" : `The circuits that reach it:`
@@ -384,7 +385,7 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
   const actions: GridAction<Circuit>[] = mayEdit
     ? [
         {
-          label: "Take out of the group",
+          label: "Remove from the group",
           rowsOnly: true,
           // 0.9.18: a circuit there by its Z side stays, and is left as it is; where
           // nothing ticked can leave, the button is not to be pressed (review of 0.9.18).
@@ -392,7 +393,7 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
             ? {
                 refuses: (rows: Circuit[]) =>
                   rows.every((circuit) => byZSide(circuit, group.hid))
-                    ? "Those ticked are in it by their Z side: a circuit leaves a carrier network by a change of its Z side."
+                    ? "Those ticked are in it by their Z side. To take one out, change its Z side."
                     : null,
               }
             : {}),
@@ -478,9 +479,7 @@ function AddCircuits({
     if (!result.ok) return;
     const count = pending.length;
     setPending([]);
-    onChanged(
-      `${plural(count, "circuit")} ${count === 1 ? "was" : "were"} put into ${group.name}.`,
-    );
+    onChanged(`${plural(count, "circuit")} put into ${group.name}.`);
   }
 
   return (
@@ -491,7 +490,7 @@ function AddCircuits({
         <div className="fields">
           <SearchPicker
             label="Add a circuit"
-            hint="Type a part of its name, its enterprise ID or an ID a carrier gives it."
+            hint="Type part of its name, its enterprise ID or its carrier circuit ID."
             noun={["circuit", "circuits"]}
             find={findCircuits}
             taken={pending.map((offer) => offer.hid)}

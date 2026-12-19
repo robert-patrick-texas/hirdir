@@ -114,7 +114,7 @@ export function RenewScope({ contract, turn = 0 }: RenewScopeProps) {
         <p className="hint" data-testid="renew-no-end">
           The present term names no end: <strong>{plural(contract.items_in_scope, "item")}</strong>{" "}
           in scope {contract.items_in_scope === 1 ? "follows" : "follow"}
-          {flagged !== null && flagged > 0 ? ", but for those marked not to be renewed." : "."}{" "}
+          {flagged !== null && flagged > 0 ? ", except those marked not to be renewed." : "."}{" "}
           <CoverageLink />
         </p>
         {flagged !== null && (
@@ -135,7 +135,7 @@ export function RenewScope({ contract, turn = 0 }: RenewScopeProps) {
             <strong>{plural(counts.follow, "coverage")}</strong>{" "}
             {counts.follow === 1 ? "has" : "have"} the contract&apos;s period and{" "}
             {counts.follow === 1 ? "follows" : "follow"} into the new term
-            {counts.flagged > 0 ? ", but for those of the items marked not to be renewed." : "."}
+            {counts.flagged > 0 ? ", except those of items marked not to be renewed." : "."}
           </li>
           <li data-testid="renew-flagged" data-count={counts.flagged}>
             <Flagged contract={contract} flagged={counts.flagged} end={end} />

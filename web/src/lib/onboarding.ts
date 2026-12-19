@@ -39,8 +39,8 @@ export function goneGroups(
 export function goneWords(names: readonly string[]): string {
   const named = names.join(", ");
   return names.length === 1
-    ? `The group ${named} is gone: it was deleted after this was read, and its box is taken away.`
-    : `The groups ${named} are gone: they were deleted after this was read, and their boxes are taken away.`;
+    ? `Group ${named} deleted since this was read: its box is gone.`
+    : `Groups ${named} deleted since this was read: their boxes are gone.`;
 }
 
 /**
@@ -89,11 +89,11 @@ export const MOST_IN_A_LABEL = 40;
  */
 export function labelProblem(label: string): string | null {
   const trimmed = label.trim();
-  if (trimmed === "") return "A label is needed: the username, initials, a code such as Op2.";
+  if (trimmed === "") return "Label required: the username, initials, or a code such as Op2.";
   if (trimmed.length > MOST_IN_A_LABEL) {
     return `A label is at most ${MOST_IN_A_LABEL} characters, and this one has ${trimmed.length}: choose a shorter one.`;
   }
-  if (trimmed.includes(";")) return "A label has no semicolon: choose one without it.";
+  if (trimmed.includes(";")) return "A label takes no semicolon: choose one without it.";
   return null;
 }
 
@@ -327,10 +327,10 @@ export function noUsersWords(q: string, gap: UsersGap, kind: Kind | ""): string 
   if (gap === "no-contact") return "Every user who is a person has a contact.";
   if (gap === "no-operator") return "Every user who is a person works as an operator.";
   if (gap === "retired") return `No ${one || "account"} is retired.`;
-  if (kind === "service") return "There are no service accounts.";
-  if (kind === "agent") return "There are no agents.";
-  if (kind === "person") return "There is no person's account.";
-  return "There are no users.";
+  if (kind === "service") return "No service accounts.";
+  if (kind === "agent") return "No agents.";
+  if (kind === "person") return "No person's account.";
+  return "No users.";
 }
 
 /** The kind a list of users is narrowed to, as the address of the page says it. */
@@ -444,7 +444,7 @@ export function leastCodeLength(
  * asks (P-300); one typed is held to the length.
  */
 export function accessCodeHint(least: number | null): string {
-  const made = "Leave empty, or press Generate, to have one made";
+  const made = "Leave blank, or press Generate, to have one made";
   if (least === null) return made;
   return `${made}. One typed here has at least ${least} ${least === 1 ? "character" : "characters"}.`;
 }

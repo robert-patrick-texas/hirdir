@@ -129,7 +129,7 @@ test("D-159: an override says what the agreement gives, also where the two are t
   await details.getByLabel("Support level").fill(level);
   await details.getByLabel("Reseller").selectOption({ label: reseller });
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The contract was saved.")).toBeVisible();
+  await expect(page.getByText("Contract saved.")).toBeVisible();
   for (const [field, value] of [
     ["support_level", level],
     ["reseller_hid", reseller],
@@ -152,7 +152,7 @@ test("D-159: an override says what the agreement gives, also where the two are t
   // Another level of its own is in place of the agreement's, which it names.
   await details.getByLabel("Support level").fill(otherLevel);
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The contract was saved.")).toBeVisible();
+  await expect(page.getByText("Contract saved.")).toBeVisible();
   const other = inForce(page, "support_level").locator('[data-standing="override"]');
   await expect(other).toHaveAttribute("data-same", "false");
   await expect(other).toContainText(otherLevel);
@@ -278,7 +278,7 @@ test("D-160, D-140: the dates of an earlier term, the history of the agreement, 
   await renewal.getByLabel("New period: starts on").fill(earlyStarts);
   await renewal.getByLabel("New period: ends on").fill(earlyEnds);
   await renewal.getByRole("button", { name: "Renew the agreement" }).click();
-  await expect(page.getByText(/^The renewal is kept as the next term\./)).toBeVisible();
+  await expect(page.getByText(/^Renewal kept as the next term\./)).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 1, name: agreement }).locator('[data-mark="next-term"]'),
   ).toHaveText(`Renewed from ${earlyStarts}`);
@@ -296,9 +296,7 @@ test("D-160, D-140: the dates of an earlier term, the history of the agreement, 
     .click();
   await page.getByRole("button", { name: "Withdraw", exact: true }).click();
   await expect(
-    page.getByText(
-      `The next term was withdrawn: ${agreement} keeps its present number and period.`,
-    ),
+    page.getByText(`Next term withdrawn: ${agreement} keeps its present number and period.`),
   ).toBeVisible();
   await openItem(page, switchName);
   await expect(page.getByTestId("item-covered-until")).toHaveText(renewedEnds);
@@ -437,7 +435,7 @@ test("D-173: the renewal of an agreement waits for its contracts, which the form
       .locator(`tr[data-member="${coTermedRenewed}"][data-choice="same"]`),
   ).toBeVisible();
   await send.click();
-  await expect(page.getByText(/^The renewal is kept as the next term\./)).toBeVisible();
+  await expect(page.getByText(/^Renewal kept as the next term\./)).toBeVisible();
 
   await expectClean(page, seen);
 });

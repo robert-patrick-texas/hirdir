@@ -226,7 +226,7 @@ export function ColourPicker(props: ColourPickerProps) {
         </p>
       )}
       <Problem error={colours.error} />
-      {colours.loading && !colours.data && <UnderWay words="Loading the colours to choose from…" />}
+      {colours.loading && !colours.data && <UnderWay words="Loading colours…" />}
       {colours.data && (
         <>
           <Slider
