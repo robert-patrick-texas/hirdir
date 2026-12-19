@@ -142,7 +142,7 @@ test("P-213: the items a contract covers are found by plain words, and an end on
   await expect(ending.getByTestId("end-follows")).toContainText(
     `${ends} is the contract's own last day: ending on it changes nothing.`,
   );
-  await expect(ending.getByTestId("end-follows")).toContainText("mark it not to be renewed");
+  await expect(ending.getByTestId("end-follows")).toContainText("mark it Not to be renewed");
   await ending.getByRole("button", { name: "End coverage" }).click();
   // The server kept the contract's period: the page does not say it was ended.
   const notice = page.getByText(/The coverage was not ended: /);

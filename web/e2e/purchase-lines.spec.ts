@@ -212,9 +212,7 @@ test("P-135: a model is taken off a line on which nothing has arrived", async ({
   await expect(row).toHaveAttribute("data-tracked", "true");
   await row.getByRole("button", { name: `Change ${takenOff}` }).click();
   const change = page.getByTestId("change-line");
-  await expect(change).toContainText(
-    "Nothing has arrived on it, so the model may also be taken off",
-  );
+  await expect(change).toContainText("Nothing has arrived on it, so you may also remove the model");
   await change.getByRole("button", { name: "Clear the model" }).click();
   await expect(change.getByTestId("chosen-catalog_entry_hid")).toHaveText(
     "None: the line is not tracked",
@@ -222,7 +220,7 @@ test("P-135: a model is taken off a line on which nothing has arrived", async ({
   // Nothing has arrived, so nothing is asked of the items.
   await expect(change.getByLabel(/What becomes of the/)).toHaveCount(0);
   await change.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(`${takenOff} is not tracked any more`)).toBeVisible();
+  await expect(page.getByText(`${takenOff} is no longer tracked`)).toBeVisible();
   await expect(row).toHaveAttribute("data-tracked", "false");
   await expect(row.getByTestId("line-not-tracked")).toBeVisible();
   await expect(row.getByRole("button", { name: `Receive on ${takenOff}` })).toHaveCount(0);
