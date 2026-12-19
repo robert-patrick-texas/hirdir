@@ -25,7 +25,7 @@ from hirdir.db.models import (
     Registration,
 )
 from hirdir.domain import geography, health, held, records
-from hirdir.domain.errors import Invalid, is_retired, no_such
+from hirdir.domain.errors import Invalid, is_retired
 
 # The kinds of model that run on a host, and the kinds that may host one: an item of no
 # model may host as well (P-246).
@@ -360,7 +360,7 @@ def _check_host_item(db: Session, hid: str, item: Item | None) -> None:
     field = "host_item_hid"
     host = db.get(Item, hid)
     if host is None:
-        raise Invalid(no_such("item"), {field: no_such("item", hid)})
+        raise Invalid.no_such("item", field, hid)
     if item is not None and host.hid == item.hid:
         raise Invalid("an item does not run on itself", {field: "this is the item itself"})
     # An item that a file makes retired keeps the host it ran on, retired or gone from
@@ -416,7 +416,7 @@ def _check_host_group(db: Session, hid: str, item: Item | None) -> None:
     field = "host_group_hid"
     group = db.get(DeviceGroup, hid)
     if group is None:
-        raise Invalid(no_such("device group"), {field: no_such("device group", hid)})
+        raise Invalid.no_such("device group", field, hid)
     if group.type not in HOST_GROUPS:
         raise Invalid(
             "the group hosts nothing",
@@ -701,7 +701,7 @@ def _observation(
                 "an item is not seen on itself", {"observed_host_hid": "this is the item itself"}
             )
         if seen != current and db.get(Item, seen) is None:
-            raise Invalid(no_such("item"), {"observed_host_hid": no_such("item", seen)})
+            raise Invalid.no_such("item", "observed_host_hid", seen)
         at = fields.get("host_observed_at")
         if at is None and (seen != current or looked_again):
             at = clock.now()

@@ -437,7 +437,7 @@ def the_agreement(db: Session, text: str, field: str) -> Agreement:
     """Return the agreement text names, or refuse a name that there is not."""
     found = find_agreement(db, text)
     if found is None:
-        raise NoSuchRecord(no_such("agreement"), {field: no_such("agreement", text)})
+        raise NoSuchRecord.no_such("agreement", field, text)
     return found
 
 
@@ -966,7 +966,7 @@ def the_one(db: Session, text: str, field: str, vendor_hid: str | None = None) -
             return found
     found_ = named(db, text, vendor_hid)
     if not found_:
-        raise NoSuchRecord(no_such("contract"), {field: no_such("contract", text)})
+        raise NoSuchRecord.no_such("contract", field, text)
     if len(found_) > 1:
         raise Invalid(
             f"more than one contract has the number {text}",
@@ -2115,7 +2115,7 @@ def add_coverage(
     contract = get_contract(db, contract_hid)
     # A retired contract keeps its coverages on record (P-311).
     if records.refuses_retired(contract, "contract", kept=True):
-        raise Invalid(is_retired("the contract"), {"contract_hid": is_retired("this contract")})
+        raise Invalid.retired("contract", "contract_hid")
     if not entries:
         raise Invalid("nothing to cover", {"items": "name one item or more"})
     settings.check_items(db, len(entries), "items")

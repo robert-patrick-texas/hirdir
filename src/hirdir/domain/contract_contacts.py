@@ -27,7 +27,6 @@ from hirdir.domain.errors import (
     Conflict,
     Invalid,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -173,7 +172,7 @@ def _checked_contact(db: Session, value: Any) -> Contact:
         )
     # A retired contact stays named where it is (P-311).
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid(is_retired("the contact"), {"contact_hid": is_retired("this contact")})
+        raise Invalid.retired("contact", "contact_hid")
     return contact
 
 
@@ -212,7 +211,7 @@ def add(
     # A retired agreement or contract keeps its contacts (P-311).
     if records.refuses_retired(record, _what(field), kept=True):
         what = _what(field)
-        raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
+        raise Invalid.retired(what, field)
     role = _checked_role(fields.get("role"))
     contact = _checked_contact(db, fields.get("contact_hid"))
     beside = _beside(db, field, hid, role, None)

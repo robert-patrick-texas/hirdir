@@ -466,7 +466,7 @@ def _checked_parent(db: Session, value: Any, group: DeviceGroup | None) -> str |
     # A group that a file makes retired keeps its links to retired records (P-311).
     # A retired group keeps the groups within it (P-311).
     if records.refuses_retired(parent, "device group", kept=True):
-        raise Invalid(is_retired("the group"), {field: is_retired("this group")})
+        raise Invalid.retired("group", field)
     above, seen = [parent], {parent.hid}
     while above[-1].parent_group_hid and above[-1].parent_group_hid not in seen:
         higher = db.get(DeviceGroup, above[-1].parent_group_hid)
@@ -541,20 +541,18 @@ def _checked(
         if hid is not None and (group is None or group.owner_hid != hid):
             owner = db.get(Owner, hid)
             if owner is None:
-                raise Invalid(no_such("owner"), {"owner_hid": no_such("owner", hid)})
+                raise Invalid.no_such("owner", "owner_hid", hid)
             if records.refuses_retired(owner, "owner", kept=True):
-                raise Invalid(is_retired("the owner"), {"owner_hid": is_retired("this owner")})
+                raise Invalid.retired("owner", "owner_hid")
         values["owner_hid"] = hid
     if "location_hid" in fields:
         hid = fields["location_hid"] or None
         if hid is not None and (group is None or group.location_hid != hid):
             location = db.get(Location, hid)
             if location is None:
-                raise Invalid(no_such("location"), {"location_hid": no_such("location", hid)})
+                raise Invalid.no_such("location", "location_hid", hid)
             if records.refuses_retired(location):
-                raise Invalid(
-                    is_retired("the location"), {"location_hid": is_retired("this location")}
-                )
+                raise Invalid.retired("location", "location_hid")
         values["location_hid"] = hid
     if "planned_location_hid" in fields:
         hid = fields["planned_location_hid"] or None
@@ -574,11 +572,9 @@ def _checked(
         if hid is not None and (group is None or group.operator_hid != hid):
             operator = db.get(Operator, hid)
             if operator is None:
-                raise Invalid(no_such("operator"), {"operator_hid": no_such("operator", hid)})
+                raise Invalid.no_such("operator", "operator_hid", hid)
             if records.refuses_retired(operator, "operator", kept=True):
-                raise Invalid(
-                    is_retired("the operator"), {"operator_hid": is_retired("this operator")}
-                )
+                raise Invalid.retired("operator", "operator_hid")
         values["operator_hid"] = hid
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
@@ -1224,7 +1220,7 @@ def add_members(
         item_hid = given.get("item_hid") or ""
         item = db.get(Item, item_hid)
         if item is None:
-            raise Invalid(no_such("item"), {"item_hid": no_such("item", item_hid)})
+            raise Invalid.no_such("item", "item_hid", item_hid)
         # A retired item is in no group, and keeps the memberships it had, which have
         # ended: one entered by a file with its `left_on`, of an item a file made retired,
         # is that history (P-311).

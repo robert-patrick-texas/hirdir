@@ -32,7 +32,6 @@ from hirdir.domain.errors import (
     Conflict,
     Invalid,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -314,7 +313,7 @@ def _checked_contact(db: Session, value: Any) -> Contact:
         )
     # A retired contact stays named where it is (P-311).
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid(is_retired("the contact"), {"contact_hid": is_retired("this contact")})
+        raise Invalid.retired("contact", "contact_hid")
     return contact
 
 
@@ -476,7 +475,7 @@ def add_circuit_contact(
     circuit = get_circuit(db, hid)
     # A retired circuit keeps its parts (P-311).
     if records.refuses_retired(circuit, "circuit", kept=True):
-        raise Invalid(is_retired("the circuit"), {"circuit_hid": is_retired("this circuit")})
+        raise Invalid.retired("circuit", "circuit_hid")
     side = _checked_side(fields.get("side"))
     role = _checked_role(db, fields.get("role"), side)
     contact = _checked_contact(db, fields.get("contact_hid"))

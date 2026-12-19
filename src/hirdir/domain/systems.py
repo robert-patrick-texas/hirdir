@@ -171,7 +171,7 @@ def the_one(db: Session, text: str, field: str) -> ExternalSystem:
         )
     )
     if not found:
-        raise NoSuchRecord(no_such("external system"), {field: no_such("external system", text)})
+        raise NoSuchRecord.no_such("external system", field, text)
     if len(found) > 1:
         named, short = sorted(found, key=lambda system: system.name_key != wanted)
         raise Invalid(
@@ -671,10 +671,7 @@ def create_registration(
     system_hid = fields.get("system_hid") or ""
     system = db.get(ExternalSystem, system_hid) if isinstance(system_hid, str) else None
     if system is None:
-        raise Invalid(
-            no_such("external system"),
-            {"system_hid": no_such("external system", system_hid)},
-        )
+        raise Invalid.no_such("external system", "system_hid", system_hid)
     # A retired system keeps its registrations on record (P-311).
     if records.refuses_retired(system, "external system", kept=True):
         raise Invalid(is_retired("the system"), {"system_hid": is_retired("this external system")})
@@ -688,10 +685,10 @@ def create_registration(
     model, what = HOLDERS[field]
     holder = db.get(model, fields[field]) if isinstance(fields[field], str) else None
     if holder is None:
-        raise Invalid(no_such(what), {field: no_such(what, fields[field])})
+        raise Invalid.no_such(what, field, fields[field])
     # A retired item or group keeps its registrations (P-311).
     if records.refuses_retired(holder, what, kept=True):
-        raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
+        raise Invalid.retired(what, field)
     values = _checked_registration(db, {"status": REGISTERED, **fields}, handed_on)
     # A file brings back one that ended before the system was lowered, as an export of an
     # inventory holds it: it registers nothing.
@@ -824,7 +821,7 @@ def asked_for(
         for hid in dict.fromkeys(hids):
             system = db.get(ExternalSystem, hid)
             if system is None:
-                raise Invalid(no_such("external system"), {name: no_such("external system", hid)})
+                raise Invalid.no_such("external system", name, hid)
             named[name].append(system)
     for system in named["register_with"]:
         if system.record_status == "retired":

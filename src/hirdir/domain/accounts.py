@@ -516,7 +516,7 @@ def checked_answerable(db: Session, hid: str | None, field: str = "answerable_hi
     dialect.hold_other_writers(db)
     person = db.get(User, hid)
     if person is None:
-        raise Invalid(no_such("user"), {field: no_such("user", hid)})
+        raise Invalid.no_such("user", field, hid)
     if not is_person(person):
         raise Invalid(
             f"{person.username} is {KIND_WORDS[person.kind]}: an agent is answerable to a person",
@@ -572,9 +572,9 @@ def _checked_contact(db: Session, hid: str, user: User | None, kind: str) -> Con
     dialect.hold_other_writers(db)
     contact = db.get(Contact, hid)
     if contact is None:
-        raise Invalid(no_such("contact"), {"contact_hid": no_such("contact", hid)})
+        raise Invalid.no_such("contact", "contact_hid", hid)
     if contact.record_status == "retired":
-        raise Invalid(retired_text("the contact"), {"contact_hid": retired_text("this contact")})
+        raise Invalid.retired("contact", "contact_hid")
     other = db.scalar(select(User).where(User.contact_hid == hid))
     if other is not None and (user is None or other.hid != user.hid):
         if is_retired(other):
@@ -637,7 +637,7 @@ def _checked_groups(db: Session, hids: Sequence[str]) -> list[UserGroup]:
     for hid in hids:
         group = db.get(UserGroup, hid)
         if group is None:
-            raise Invalid(no_such("user group"), {"group_hids": no_such("user group", hid)})
+            raise Invalid.no_such("user group", "group_hids", hid)
         found[group.hid] = group
     return list(found.values())
 

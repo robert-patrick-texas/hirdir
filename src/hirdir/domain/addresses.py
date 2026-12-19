@@ -22,7 +22,6 @@ from hirdir.domain.errors import (
     Existing,
     Invalid,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -197,12 +196,12 @@ def _holder(db: Session, fields: dict[str, Any], filed: bool = False) -> dict[st
             continue
         holder = db.get(model, hid)
         if holder is None:
-            raise Invalid(no_such(what), {name: no_such(what, hid)})
+            raise Invalid.no_such(what, name, hid)
         kind = "item" if name == "item_hid" else "device_group"
         if holder.record_status == "retired" and not (
             filed and records.made_retired_by_a_file(db, kind, holder)
         ):
-            raise Invalid(is_retired(f"the {what}"), {name: is_retired(f"this {what}")})
+            raise Invalid.retired(what, name)
     return given
 
 
@@ -216,7 +215,7 @@ def _checked(db: Session, fields: dict[str, Any], address: Address | None) -> di
     if "network_hid" in fields:
         hid = fields["network_hid"] or None
         if hid is not None and db.get(Network, hid) is None:
-            raise Invalid(no_such("network"), {"network_hid": no_such("network", hid)})
+            raise Invalid.no_such("network", "network_hid", hid)
         values["network_hid"] = hid
     if "role" in fields:
         role = records.key(str(records.required("role", fields["role"])))

@@ -86,7 +86,7 @@ def the_request(db: Session, text: str, field: str) -> PurchaseRequest:
     """Return the request text names, or refuse a reference that there is not."""
     found = find_request(db, text)
     if found is None:
-        raise Invalid(no_such("purchase request"), {field: no_such("purchase request", text)})
+        raise Invalid.no_such("purchase request", field, text)
     return found
 
 

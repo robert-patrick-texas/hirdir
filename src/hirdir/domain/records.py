@@ -17,7 +17,7 @@ from hirdir import clock, ids
 from hirdir.db.models import AuditEvent
 from hirdir.domain import audit
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import REQUIRED, Invalid, StaleVersion, is_retired, no_such, not_valid
+from hirdir.domain.errors import REQUIRED, Invalid, StaleVersion, not_valid
 
 RECORD_STATUSES = ("draft", "active", "retired")
 RETIRED = "retired"
@@ -504,9 +504,9 @@ def linked(
         return hid
     found = db.get(model, hid) if isinstance(hid, str) else None
     if found is None:
-        raise Invalid(no_such(what), {field: no_such(what, hid)})
+        raise Invalid.no_such(what, field, hid)
     if refuses_retired(found, what, kept=kept):
-        raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
+        raise Invalid.retired(what, field)
     return hid
 
 

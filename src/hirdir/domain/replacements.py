@@ -33,7 +33,6 @@ from hirdir.domain.errors import (
     Existing,
     Invalid,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -383,10 +382,10 @@ def replace(
             )
         found = db.get(Item, new_item_hid)
         if found is None:
-            raise Invalid(no_such("item"), {"new_item_hid": no_such("item", new_item_hid)})
+            raise Invalid.no_such("item", "new_item_hid", new_item_hid)
         # A replacement stays on record when either item is retired later (P-311).
         if records.refuses_retired(found, "item", kept=True):
-            raise Invalid(is_retired("the item"), {"new_item_hid": is_retired("this item")})
+            raise Invalid.retired("item", "new_item_hid")
         new = found
         _refuse_same_day(db, old, new, day)
     replacement = ItemReplacement(

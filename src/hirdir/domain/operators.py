@@ -28,7 +28,6 @@ from hirdir.domain.errors import (
     Invalid,
     NotAllowed,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -73,7 +72,7 @@ def the_one(db: Session, text: str, field: str) -> Operator:
     """Return the operator text names, or refuse a label that there is not."""
     found = find_operator(db, text)
     if found is None:
-        raise Invalid(no_such("operator"), {field: no_such("operator", text)})
+        raise Invalid.no_such("operator", field, text)
     return found
 
 
@@ -142,12 +141,10 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
             dialect.hold_other_writers(db)
             contact = db.get(Contact, hid)
             if contact is None:
-                raise Invalid(no_such("contact"), {"contact_hid": no_such("contact", hid)})
+                raise Invalid.no_such("contact", "contact_hid", hid)
             # A label that a file makes retired still names its contact (P-311).
             if records.refuses_retired(contact):
-                raise Invalid(
-                    is_retired("the contact"), {"contact_hid": is_retired("this contact")}
-                )
+                raise Invalid.retired("contact", "contact_hid")
         values["contact_hid"] = hid
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])

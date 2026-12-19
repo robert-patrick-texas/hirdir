@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Self
 
 
 class DomainError(Exception):
@@ -76,6 +77,18 @@ class Invalid(DomainError):
     def __init__(self, message: str, fields: dict[str, str] | None = None) -> None:
         super().__init__(message)
         self.fields = fields or {}
+
+    @classmethod
+    def no_such(cls, kind: str, field: str, name: str | None) -> Self:
+        """A field names a record that is not there: "no such contact", and at the
+        field "no contact C-1"."""
+        return cls(no_such(kind), {field: no_such(kind, name)})
+
+    @classmethod
+    def retired(cls, kind: str, field: str) -> Self:
+        """A field names a retired record: "the contact is retired", and at the field
+        "this contact is retired"."""
+        return cls(is_retired(f"the {kind}"), {field: is_retired(f"this {kind}")})
 
 
 class NoSuchRecord(Invalid):

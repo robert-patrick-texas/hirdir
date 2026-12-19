@@ -85,7 +85,7 @@ def the_one(db: Session, text: str, field: str) -> CircuitGroup:
     """Return the group a text names, or refuse a name that there is not."""
     found = find_group(db, text)
     if found is None:
-        raise Invalid(no_such("circuit group"), {field: no_such("circuit group", text)})
+        raise Invalid.no_such("circuit group", field, text)
     return found
 
 
@@ -385,7 +385,7 @@ def add_members(
     for hid in circuit_hids:
         circuit = db.get(Circuit, hid) if isinstance(hid, str) else None
         if circuit is None:
-            raise Invalid(no_such("circuit"), {"circuit_hids": no_such("circuit", hid)})
+            raise Invalid.no_such("circuit", "circuit_hids", hid)
         named = circuit_records.label(circuit)
         if records.refuses_retired(circuit, "circuit", kept=True):
             raise Invalid(

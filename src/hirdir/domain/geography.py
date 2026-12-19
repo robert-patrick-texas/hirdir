@@ -54,7 +54,6 @@ from hirdir.domain.errors import (
     Invalid,
     NoSuchRecord,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -535,7 +534,7 @@ def the_place(db: Session, text: str, field_: str, level: str | None = None) -> 
     place = find_place(db, text)
     what = level or "region, site or location"
     if place is None or (level is not None and place.level != level):
-        raise NoSuchRecord(no_such(what), {field_: no_such(what, text)})
+        raise NoSuchRecord.no_such(what, field_, text)
     return place
 
 
@@ -814,11 +813,11 @@ def _linked(db: Session, model: Any, name: str, hid: Any, record: Any | None, wh
     """Return the record a place is to be in, refusing a new link to a retired one."""
     found = db.get(model, hid) if hid else None
     if found is None:
-        raise Invalid(no_such(what), {name: no_such(what, hid)})
+        raise Invalid.no_such(what, name, hid)
     unchanged = record is not None and getattr(record, name) == hid
     # A place that a file makes retired may be in one that is retired (P-311).
     if records.refuses_retired(found) and not unchanged:
-        raise Invalid(is_retired(f"the {what}"), {name: is_retired(f"this {what}")})
+        raise Invalid.retired(what, name)
     return found
 
 
@@ -830,10 +829,10 @@ def _operator(db: Session, fields: dict[str, Any], values: dict[str, Any], recor
     if hid is not None:
         found = db.get(Operator, hid)
         if found is None:
-            raise Invalid(no_such("operator"), {"operator_hid": no_such("operator", hid)})
+            raise Invalid.no_such("operator", "operator_hid", hid)
         unchanged = record is not None and record.operator_hid == hid
         if records.refuses_retired(found, "operator", kept=True) and not unchanged:
-            raise Invalid(is_retired("the operator"), {"operator_hid": is_retired("this operator")})
+            raise Invalid.retired("operator", "operator_hid")
     values["operator_hid"] = hid
 
 
@@ -1140,9 +1139,9 @@ def checked_plan(db: Session, hid: str, field_: str = "planned_location_hid") ->
     atlas = Atlas(db)
     location = atlas.location(hid)
     if location is None:
-        raise Invalid(no_such("location"), {field_: no_such("location", hid)})
+        raise Invalid.no_such("location", field_, hid)
     if location.record_status == "retired":
-        raise Invalid(is_retired("the location"), {field_: is_retired("this location")})
+        raise Invalid.retired("location", field_)
     if in_use(atlas, location):
         raise Invalid(
             "the location is in use already",

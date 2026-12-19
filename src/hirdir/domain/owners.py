@@ -20,7 +20,6 @@ from hirdir.domain.errors import (
     Existing,
     Invalid,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
 )
@@ -186,13 +185,13 @@ def add_member(
     owner = get_owner(db, owner_hid)
     # A retired owner keeps its people, and a retired contact its place among them (P-311).
     if records.refuses_retired(owner, "owner", kept=True):
-        raise Invalid(is_retired("the owner"), {"owner_hid": is_retired("this owner")})
+        raise Invalid.retired("owner", "owner_hid")
     contact_hid = fields.get("contact_hid") or ""
     contact = db.get(Contact, contact_hid)
     if contact is None:
-        raise Invalid(no_such("contact"), {"contact_hid": no_such("contact", contact_hid)})
+        raise Invalid.no_such("contact", "contact_hid", contact_hid)
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid(is_retired("the contact"), {"contact_hid": is_retired("this contact")})
+        raise Invalid.retired("contact", "contact_hid")
     there = _members(db, owner_hid)
     if any(member.contact_hid == contact.hid for member in there):
         raise Conflict(

@@ -169,19 +169,16 @@ def create(db: Session, context: AuditContext, fields: dict[str, Any]) -> Extern
     system_hid = fields.get("system_hid") or ""
     system = db.get(ExternalSystem, system_hid) if isinstance(system_hid, str) else None
     if system is None:
-        raise Invalid(
-            no_such("external system"),
-            {"system_hid": no_such("external system", system_hid)},
-        )
+        raise Invalid.no_such("external system", "system_hid", system_hid)
     record_type = records.checked_choice(fields.get("record_type"), tuple(MODELS), "record_type")
     record_hid, what = fields.get("record_hid") or "", _what(record_type)
     record = db.get(MODELS[record_type], record_hid) if isinstance(record_hid, str) else None
     if record is None:
-        raise Invalid(no_such(what), {"record_hid": no_such(what, record_hid)})
+        raise Invalid.no_such(what, "record_hid", record_hid)
     if records.refuses_retired(system, "external system", kept=True):
         raise Invalid(is_retired("the system"), {"system_hid": is_retired("this external system")})
     if records.refuses_retired(record, what, kept=True):
-        raise Invalid(is_retired(f"the {what}"), {"record_hid": is_retired(f"this {what}")})
+        raise Invalid.retired(what, "record_hid")
     refused = refusal(system, record_type)
     # What a system shows on no more keeps its IDs on record, and a file carries them.
     if refused is not None and not records.noted_in_file(f"{refused}: the ID is kept, not shown"):

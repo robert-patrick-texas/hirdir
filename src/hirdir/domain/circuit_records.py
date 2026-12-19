@@ -167,7 +167,7 @@ def the_one(db: Session, text: str, field: str) -> Circuit:
     """Return the one circuit known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise NoSuchRecord(no_such("circuit"), {field: no_such("circuit", text)})
+        raise NoSuchRecord.no_such("circuit", field, text)
     if len(found) > 1:
         raise Invalid(
             f"more than one circuit answers to {text}",
@@ -1298,10 +1298,10 @@ def add_devices(
         hid = given[field]
         holder = db.get(model, hid) if isinstance(hid, str) else None
         if holder is None:
-            raise Invalid(no_such(what), {field: no_such(what, hid)})
+            raise Invalid.no_such(what, field, hid)
         # A retired item or group stays a device of the circuits it was (P-311).
         if records.refuses_retired(holder, what, kept=True):
-            raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
+            raise Invalid.retired(what, field)
         if (field, hid) in taken or find_device(db, circuit.hid, field, hid) is not None:
             raise Conflict(
                 f"this {what} is connected to the circuit already",

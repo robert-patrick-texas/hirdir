@@ -140,7 +140,7 @@ def the_one(db: Session, text: str, field: str) -> Contact:
     """Return the one contact known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise NoSuchRecord(no_such("contact"), {field: no_such("contact", text)})
+        raise NoSuchRecord.no_such("contact", field, text)
     if len(found) > 1:
         raise Invalid(
             f"more than one contact answers to {text}",
@@ -708,15 +708,10 @@ def _checked_assignment(
         ):
             contact = db.get(Contact, contact_hid)
             if contact is None:
-                raise Invalid(
-                    no_such("contact"),
-                    {"contact_hid": no_such("contact", contact_hid)},
-                )
+                raise Invalid.no_such("contact", "contact_hid", contact_hid)
             # A retired contact still stands where it is assigned (P-311).
             if records.refuses_retired(contact, "contact", kept=True):
-                raise Invalid(
-                    is_retired("the contact"), {"contact_hid": is_retired("this contact")}
-                )
+                raise Invalid.retired("contact", "contact_hid")
         values["contact_hid"] = contact_hid
     beside = _beside(db, *where, role, assignment.hid if assignment is not None else None)
     if stop and beside:

@@ -50,7 +50,6 @@ from hirdir.domain.errors import (
     Invalid,
     NoSuchRecord,
     is_retired,
-    no_such,
     not_valid,
 )
 from hirdir.domain.lifecycle import UNSET
@@ -297,7 +296,7 @@ def the_one(db: Session, text: str, field: str) -> Item:
     """Return the one item known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise NoSuchRecord(no_such("item"), {field: no_such("item", text)})
+        raise NoSuchRecord.no_such("item", field, text)
     if len(found) > 1:
         raise Invalid(
             f"more than one item answers to {text}",
@@ -406,7 +405,7 @@ def _checked_parent(db: Session, value: Any, item: Item | None) -> str | None:
     dialect.hold_other_writers(db)
     parent = db.get(Item, hid)
     if parent is None:
-        raise Invalid(no_such("item"), {field: no_such("item", hid)})
+        raise Invalid.no_such("item", field, hid)
     # A minor item that a file makes retired may be in one that is retired (P-311).
     # The app keeps a minor item in an item that is retired (P-311).
     if records.refuses_retired(parent, "item", kept=True):
@@ -448,10 +447,10 @@ def _reference(
         return hid
     record = db.get(model, hid)
     if record is None:
-        raise Invalid(no_such(what), {field: no_such(what, hid)})
+        raise Invalid.no_such(what, field, hid)
     # An item that a file makes retired may keep its links to retired records (P-311).
     if records.refuses_retired(record, what, kept=field in KEPT_WHEN_RETIRED):
-        raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
+        raise Invalid.retired(what, field)
     return hid
 
 
@@ -618,10 +617,7 @@ def _check_line(db: Session, line_hid: str) -> None:
     dialect.hold_other_writers(db)
     line = db.get(PurchaseLine, line_hid) if isinstance(line_hid, str) else None
     if line is None:
-        raise Invalid(
-            no_such("purchase line"),
-            {"purchase_line_hid": no_such("purchase line", line_hid)},
-        )
+        raise Invalid.no_such("purchase line", "purchase_line_hid", line_hid)
     request = db.get_one(PurchaseRequest, line.request_hid)
     if request.status in NOT_RECEIVING:
         raise Invalid(
