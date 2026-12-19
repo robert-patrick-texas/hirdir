@@ -23,6 +23,9 @@ import { Problem } from "./Problem";
 
 const FORMATS: readonly FileFormat[] = ["csv", "json"];
 
+/** Said of the tables on the Import page and of Geography's export. */
+const EMPTY_TABLE = "An empty table gives its CSV template: its header row alone.";
+
 /** The key under which the export of a table, or of everything, is said. */
 function keyOf(entity: Entity | "all", format: FileFormat): string {
   return `${entity} ${format}`;
@@ -103,7 +106,7 @@ export function TableExports({ turn }: { turn: number }) {
       <h2 id="import-tables">What can be loaded and exported</h2>
       <p className="hint" data-testid="export-tables-said">
         {tablesText(rows)}, in the order their files load. Each exports whole, as its import reads
-        it. An empty table gives its CSV template: its header row alone.
+        it. {EMPTY_TABLE}
       </p>
       {/* 0.9.18: a row of a place whose country or state no list holds is refused where it is
           loaded, at that field, until the value is chosen on its place (P-321). */}
@@ -215,7 +218,7 @@ export function GeographyExport() {
     <OwnTablesExport
       tables={GEOGRAPHY}
       testId="geography-export"
-      hint="Each is the whole table, the retired and the drafts too, in the columns its import reads. Correct it and load it back on the Import page. An empty table gives its CSV template: its header row alone."
+      hint={`Each is the whole table, the retired and the drafts too, in the columns its import reads. Correct it and load it back on the Import page. ${EMPTY_TABLE}`}
     />
   );
 }
