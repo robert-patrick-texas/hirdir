@@ -40,7 +40,7 @@ import {
   OPERATOR_SPECS,
 } from "../lib/profile";
 import { roleLabel } from "../lib/roles";
-import { saved as savedText } from "../lib/words";
+import { saved } from "../lib/words";
 
 type Me = Schemas["MeOut"];
 type Contact = NonNullable<Me["contact"]>;
@@ -147,7 +147,7 @@ function Details({ contact, reload }: { contact: Contact; reload: () => void }) 
           return me.contact;
         }}
         onSaved={() => {
-          setDone(savedText("Your details"));
+          setDone(saved("Your details"));
           setSame(sent.current);
         }}
         onReload={reload}
@@ -195,7 +195,7 @@ function OperatorPart({ operator, reload }: { operator: Operator; reload: () => 
   const { took } = useAuth();
   const [done, setDone] = useState("");
   // The label as the server answered the save, for the page to say what was saved.
-  const saved = useRef(operator.label);
+  const label = useRef(operator.label);
   const heading = `profile-operator-${operator.hid.replace(/[^A-Za-z0-9_-]/g, "")}`;
   const colour = safeColour(operator.colour);
   return (
@@ -228,10 +228,10 @@ function OperatorPart({ operator, reload }: { operator: Operator; reload: () => 
           });
           took(me);
           const now = me.operators.find((one) => one.hid === operator.hid);
-          saved.current = now?.label ?? operator.label;
+          label.current = now?.label ?? operator.label;
           return now;
         }}
-        onSaved={() => setDone(savedText(`Operator ${saved.current}`))}
+        onSaved={() => setDone(saved(`Operator ${label.current}`))}
         onReload={reload}
         // Named for its operator: somebody behind two has no two buttons of one name.
         submitLabel={`Save ${operator.label}`}
