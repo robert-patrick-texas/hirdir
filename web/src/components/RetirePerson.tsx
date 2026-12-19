@@ -38,6 +38,7 @@ import {
   operatorUses,
   othersOf,
   ownAccountGoes,
+  REREAD,
   refusedAgents,
   refusedHandOvers,
   refusedRows,
@@ -313,7 +314,7 @@ function RetireAsk(props: RetireAskProps) {
         />
         {reread && !changed && !action.error && (
           <p className="alert alert-info" data-testid="confirm-reread">
-            Read again, your choices kept. Check them, then press again.
+            {REREAD}
           </p>
         )}
         {changed && !unlisted && (
@@ -768,7 +769,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
         />
         {reread && !changed && !action.error && (
           <p className="alert alert-info" data-testid="confirm-reread">
-            Read again, your choices kept. Check them, then press again.
+            {REREAD}
           </p>
         )}
         {changed && (

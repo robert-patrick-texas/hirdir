@@ -495,9 +495,11 @@ export function sameOthers(on: On, was: Linked, now: Linked): boolean {
   return named(was) === named(now);
 }
 
+/** What a confirmation says where it read its list again, the choices kept. */
+export const REREAD = "Read again, your choices kept. Check them, then press again.";
+
 /** What the confirmation says where the list changed under it, in place of the refusal. */
-export const LIST_CHANGED =
-  "Linked records changed since this opened. List read again, your choices kept. Check it, then press again.";
+export const LIST_CHANGED = `Linked records changed since this opened. ${REREAD}`;
 
 /**
  * The labels at whose hand-over a refusal of `linked.operators` is said: the server says
