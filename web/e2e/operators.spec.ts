@@ -401,7 +401,7 @@ test("a label is handed over, left open, released and brought back, and its item
   await region(page, "Hand over, or leave open")
     .getByRole("button", { name: "Leave open" })
     .click();
-  await expect(page.getByText(`${core} is left open`)).toBeVisible();
+  await expect(page.getByText(`${core} left open`)).toBeVisible();
   await expect(page.getByTestId("operator-person")).toHaveAttribute("data-open", "true");
   await expect(page.getByTestId("operator-scope")).toHaveAttribute("data-scope", "");
   await expect(page.getByTestId("operator-heading")).toContainText("open");
@@ -448,7 +448,7 @@ test("a label is handed over, left open, released and brought back, and its item
   // put behind it.
   await openOperator(page, core);
   await region(page, "Released").getByRole("button", { name: "Bring back" }).click();
-  await expect(page.getByText(`${core} is back`)).toBeVisible();
+  await expect(page.getByText(`${core} brought back`)).toBeVisible();
   await openItem(page, first);
   await expect(operator(page)).toHaveAttribute("data-source", "device_group");
   await expect(markIn(operator(page), core)).toHaveAttribute("data-open", "true");

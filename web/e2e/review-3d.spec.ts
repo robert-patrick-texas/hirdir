@@ -361,7 +361,7 @@ test("P-224: items are left out of the renewal from the contract's grid, and one
   await section.getByRole("button", { name: "Leave out of the renewal" }).click();
   const marking = page.getByTestId("mark-renewal");
   await expect(marking.getByTestId("mark-renewal-note")).toContainText(
-    "it holds for every contract that covers the item",
+    "It holds for every contract that covers the item",
   );
   await marking.getByRole("button", { name: "Mark 3 items not to be renewed" }).click();
   await expect(

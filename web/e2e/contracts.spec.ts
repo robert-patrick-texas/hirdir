@@ -184,7 +184,7 @@ test("D-139: an agreement, a contract in it, what the contract has from it and w
   await expect(page.getByTestId("agreement-period")).toHaveText(
     `${agreementStarts} to ${agreementEnds}`,
   );
-  await expect(region(page, "Its contracts")).toContainText("No contract in it yet.");
+  await expect(region(page, "Its contracts")).toContainText("No contract is grouped into it yet.");
 
   // A contract made in the agreement: only its number is said. It is with the
   // agreement's vendor, and everything else it has from the agreement.

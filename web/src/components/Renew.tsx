@@ -175,8 +175,8 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
       {record.status === RENEWAL_PENDING && (
         <p className="warning" data-testid="renewal-pending-note">
           Renewal pending: the term of this {what} has ended and the renewal is in procurement. It
-          still covers now. Call the account manager before the support line. Renew it here to make
-          it Active again in its new period.
+          still covers now. Go through the account manager before calling the support line. Renew it
+          here to make it Active again in its new period.
         </p>
       )}
       {next && (

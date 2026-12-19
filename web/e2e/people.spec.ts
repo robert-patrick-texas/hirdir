@@ -340,7 +340,7 @@ test("P-172: an operator is internal or external, with its person's email and nu
   await expect(page.getByText(`${external} was handed over to ${dee.name}.`)).toBeVisible();
   await expect(page.getByTestId("operator-scope")).toHaveAttribute("data-scope", "internal");
   await hand.getByRole("button", { name: "Leave open" }).click();
-  await expect(page.getByText(`${external} is left open`)).toBeVisible();
+  await expect(page.getByText(`${external} left open`)).toBeVisible();
   await expect(page.getByTestId("operator-scope")).toHaveAttribute("data-scope", "");
   await expect(page.getByTestId("operator-scope")).toContainText("nobody is behind it");
   await expectClean(page, seen);

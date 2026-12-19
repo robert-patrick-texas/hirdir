@@ -201,7 +201,7 @@ test("S33: a stack registered with two systems: on the stack, not on its members
   await page.getByRole("button", { name: "Remove the registration", exact: true }).click();
   await expect(
     page.getByText(
-      `Registration of ${members[1]} with ${controller} removed. The audit trail keeps what it was.`,
+      `The registration of ${members[1]} with ${controller} was removed. The audit trail holds what it was.`,
     ),
   ).toBeVisible();
   await expect(registered.getByTestId("no-registrations")).toBeVisible();

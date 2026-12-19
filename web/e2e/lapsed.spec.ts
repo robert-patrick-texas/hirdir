@@ -124,7 +124,7 @@ test("a contract that has lapsed, and its renewal pending and then entered", asy
   await expect(heading.locator('[data-mark="lapsed"]')).toHaveCount(0);
   await expect(page.getByTestId("lapsed")).toHaveCount(0);
   await expect(page.getByTestId("renewal-pending")).toContainText(
-    `go through the account manager (${manager}) before the support line is called`,
+    `go through the account manager (${manager}) before calling the support line`,
   );
   await expect(page.getByTestId("renewal-pending-note")).toBeVisible();
   await expect(page.getByTestId("covers-today")).toHaveText("Yes");

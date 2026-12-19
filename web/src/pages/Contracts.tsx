@@ -515,7 +515,7 @@ function GroupedTables() {
             empty={
               agreement.contracts > 0
                 ? "Its contracts are not among those read here. See the grid above."
-                : "No contract in it yet."
+                : "No contract is grouped into it yet."
             }
           />
         </div>
@@ -614,9 +614,9 @@ export function ContractDetail() {
                 {record.status === RENEWAL_PENDING && (
                   <span data-testid="renewal-pending">
                     {" "}
-                    · the term has ended and the renewal is in procurement. Support still holds:
-                    call the account manager
-                    {accountManager ? ` (${accountManager})` : ""} before the support line.
+                    · the term has ended and the renewal is in procurement. Support still holds: go
+                    through the account manager
+                    {accountManager ? ` (${accountManager})` : ""} before calling the support line.
                   </span>
                 )}
                 <EndsWithTermMark contract={record} />

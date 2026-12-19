@@ -145,7 +145,7 @@ test("P-292, P-296: an account is retired, left out of the list until asked for,
   await region(page, "Retire").getByRole("button", { name: "Retire account" }).click();
   const ask = page.getByTestId("retire-person");
   await expect(ask.getByRole("heading", { name: `Retire ${username}?` })).toBeVisible();
-  await expect(ask).toContainText(`${username} signs in no longer`);
+  await expect(ask).toContainText(`${username} can no longer sign in`);
   await expect(ask.getByTestId("retire-rows")).toHaveCount(0);
   await goAhead(ask).click();
   await expect(page.getByText(`${username} was retired.`)).toBeVisible();
@@ -319,7 +319,7 @@ test("P-291, P-297: a contact is retired with its account, one label handed over
   const handed = labelRow(ask, first);
   await handed.getByRole("radio", { name: "Hand over to", exact: true }).check();
   await goAhead(ask).click();
-  await expect(handed).toContainText("Choose the person the label is handed over to");
+  await expect(handed).toContainText("Choose the person to hand the label to");
   await expect(ask).toBeVisible();
   // Handed over to Sam; the other released, as it was ticked.
   const to = handed.getByLabel(`Person to hand ${first.label} over to`);
@@ -371,7 +371,7 @@ test("P-291, P-297: a contact is retired with its account, one label handed over
   });
   await expect(contactBox).toBeChecked();
   await expect(contactBox).toBeDisabled();
-  await expect(back).toContainText("the two are brought back together");
+  await expect(back).toContainText("the two come back together");
   const labelBox = back.getByRole("checkbox", { name: `Bring back the label ${second.label}` });
   await expect(labelBox).not.toBeChecked();
   await labelBox.check();

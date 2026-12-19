@@ -170,7 +170,7 @@ test("review 3: a linked record that goes away under the confirmation is read ou
 
   // Refused: the list is read again, said in plain words, and what was chosen is kept.
   await goAhead(ask).click();
-  await expect(ask.getByTestId("retire-list-changed")).toContainText("have changed");
+  await expect(ask.getByTestId("retire-list-changed")).toContainText("Linked records changed");
   await expect(labelRow(ask, first)).toHaveCount(0);
   await expect(contactBox).not.toBeChecked();
   await expect(ask).not.toContainText("linked.");
@@ -318,7 +318,7 @@ test("review 5: Bring back says that the contact is back already, where somebody
   // Refused, and said why in plain words: the contact is back already.
   await back.getByRole("button", { name: "Bring back" }).click();
   await expect(back.getByTestId("bring-back-changed")).toContainText(
-    `The contact ${kat.contact.name} is back already`,
+    `Contact ${kat.contact.name} already brought back`,
   );
   await expect(contactBox).toHaveCount(0);
   await expect(back).not.toContainText("linked.");
