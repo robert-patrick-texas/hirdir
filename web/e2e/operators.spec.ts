@@ -388,7 +388,7 @@ test("a label is handed over, left open, released and brought back, and its item
     .getByRole("button", { name: offered(mio, mioMail), exact: true })
     .click();
   await hand.getByRole("button", { name: "Hand over", exact: true }).click();
-  await expect(page.getByText(`${core} was handed over to ${mio}.`)).toBeVisible();
+  await expect(page.getByText(`${core} handed over to ${mio}.`)).toBeVisible();
   await expect(page.getByTestId("operator-person")).toContainText(mio);
   await openItem(page, first);
   await expect(markIn(operator(page), core)).toBeVisible();
@@ -426,7 +426,7 @@ test("a label is handed over, left open, released and brought back, and its item
   await page.getByRole("button", { name: "Release", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("the operator of the next level up");
   await page.getByRole("dialog").getByRole("button", { name: "Release", exact: true }).click();
-  await expect(page.getByText(`${core} was released.`)).toBeVisible();
+  await expect(page.getByText(`${core} released.`)).toBeVisible();
   await expect(page.getByTestId("operator-heading")).toContainText("released");
   await openItem(page, first);
   await expect(operator(page)).toHaveAttribute("data-source", "site");

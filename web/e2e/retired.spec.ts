@@ -148,7 +148,7 @@ test("P-292, P-296: an account is retired, left out of the list until asked for,
   await expect(ask).toContainText(`${username} can no longer sign in`);
   await expect(ask.getByTestId("retire-rows")).toHaveCount(0);
   await goAhead(ask).click();
-  await expect(page.getByText(`${username} was retired.`)).toBeVisible();
+  await expect(page.getByText(`${username} retired.`)).toBeVisible();
 
   // Retired: said at its name and in State, with why the rest is not offered.
   await expect(page.getByTestId("user-state")).toHaveText("Retired");
@@ -331,7 +331,7 @@ test("P-291, P-297: a contact is retired with its account, one label handed over
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${kim.contact.name} was retired, with the account ${kim.user.username}. ${first.label} was handed over to Sam Example ${suffix} and ${second.label} was released.`,
+      `${kim.contact.name} retired, with the account ${kim.user.username}. ${first.label} handed over to Sam Example ${suffix} and ${second.label} released.`,
     ),
   ).toBeVisible();
   await expect(ask).toHaveCount(0);
@@ -435,7 +435,7 @@ test("P-297: a label is released with the rest kept, and an account retired with
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${first.label} was released. The account ${lee.user.username}, the contact ${lee.contact.name} and the label ${second.label} stay.`,
+      `${first.label} released. The account ${lee.user.username}, the contact ${lee.contact.name} and the label ${second.label} stay.`,
     ),
   ).toBeVisible();
   expect((await read<Status>(request, headers, `/operators/${first.hid}`)).record_status).toBe(
@@ -461,7 +461,7 @@ test("P-297: a label is released with the rest kept, and an account retired with
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${lee.user.username} was retired. ${second.label} was left open. The contact ${lee.contact.name} stays.`,
+      `${lee.user.username} retired. ${second.label} left open. The contact ${lee.contact.name} stays.`,
     ),
   ).toBeVisible();
   expect((await read<Status>(request, headers, `/users/${lee.user.hid}`)).record_status).toBe(
@@ -549,7 +549,7 @@ test("P-297, P-298: somebody of the Inventory role retires no account, and bring
   await expect(other.getByRole("radio", { name: "Release", exact: true })).toBeChecked();
   await other.getByRole("radio", { name: "Keep", exact: true }).check();
   await goAhead(ask).click();
-  await expect(page.getByText(`${first.label} was released.`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`${first.label} released.`, { exact: false })).toBeVisible();
   for (const kept of [
     `/users/${max.user.hid}`,
     `/contacts/${max.contact.hid}`,
@@ -622,7 +622,7 @@ test("P-297: a refusal by the server stays in the confirmation, and the list is 
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${ann.user.username} was retired. ${late} was left open. The contact ${ann.contact.name} and the label ${first.label} stay.`,
+      `${ann.user.username} retired. ${late} left open. The contact ${ann.contact.name} and the label ${first.label} stay.`,
     ),
   ).toBeVisible();
   expect((await read<Status>(request, headers, `/users/${ann.user.hid}`)).record_status).toBe(

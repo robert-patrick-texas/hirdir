@@ -4696,8 +4696,8 @@ P-292, P-296 to P-298):
   record and the list again inside the dialog, which stays open with what was chosen,
   and says to check it and press again; the dialog of Bring back does the same. Done,
   the page
-  says what became of each: `Kim Lee was retired, with the account klee. KL was handed
-  over and Op2 was released.`
+  says what became of each: `Kim Lee retired, with the account klee. KL handed over and
+  Op2 released.`
 - **Bring back.** On the page of a retired account, Bring back opens a dialog that
   reads `GET /users/{hid}/linked`: the contact, where it is retired, ticked and not to
   be unticked, with the words that the two are brought back together unless the

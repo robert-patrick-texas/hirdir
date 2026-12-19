@@ -337,7 +337,7 @@ test("P-172: an operator is internal or external, with its person's email and nu
   await expect(hand.getByRole("radio", { name: "A user", exact: true })).toBeChecked();
   await choose(hand, "User", "Users that match", `dee.${suffix}`, dee.name);
   await hand.getByRole("button", { name: "Hand over", exact: true }).click();
-  await expect(page.getByText(`${external} was handed over to ${dee.name}.`)).toBeVisible();
+  await expect(page.getByText(`${external} handed over to ${dee.name}.`)).toBeVisible();
   await expect(page.getByTestId("operator-scope")).toHaveAttribute("data-scope", "internal");
   await hand.getByRole("button", { name: "Leave open" }).click();
   await expect(page.getByText(`${external} left open`)).toBeVisible();

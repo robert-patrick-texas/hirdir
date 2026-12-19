@@ -852,7 +852,7 @@ function HandOver({ operator, onChanged, onReload }: ChangeProps) {
           type="button"
           className="primary"
           disabled={action.busy || !chosen}
-          onClick={() => send(to, `${operator.label} was handed over to {name}.`)}
+          onClick={() => send(to, `${operator.label} handed over to {name}.`)}
         >
           Hand over
         </button>

@@ -379,7 +379,7 @@ describe("what a page says once a retirement is done", () => {
     let asked = startChoices(ON_CONTACT, PERSON, true);
     asked = choose(asked, "O1", "hand_over", "C9");
     expect(retiredWords(ON_CONTACT, PERSON, asked, true, { O1: "Sam Okafor" })).toBe(
-      "Kim Lee was retired, with the account klee. KL was handed over to Sam Okafor and Op2 was released.",
+      "Kim Lee retired, with the account klee. KL handed over to Sam Okafor and Op2 released.",
     );
   });
 
@@ -387,18 +387,18 @@ describe("what a page says once a retirement is done", () => {
     let asked = { ...startChoices(ON_KL, PERSON, true), contact: false, user: false };
     asked = choose(asked, "O2", "keep");
     expect(retiredWords(ON_KL, PERSON, asked, true)).toBe(
-      "KL was released. The account klee, the contact Kim Lee and the label Op2 stay.",
+      "KL released. The account klee, the contact Kim Lee and the label Op2 stay.",
     );
     asked = choose(asked, "O2", "open");
     expect(retiredWords(ON_USER, PERSON, { ...asked, contact: true }, true)).toBe(
-      "klee was retired, with the contact Kim Lee. KL was released and Op2 was left open.",
+      "klee retired, with the contact Kim Lee. KL released and Op2 left open.",
     );
   });
 
   it("says the record alone where nothing is linked", () => {
     const alone: Linked = { user: USER, contact: null, operators: [], agents: [] };
     expect(retiredWords(ON_USER, alone, startChoices(ON_USER, alone, true), true)).toBe(
-      "klee was retired.",
+      "klee retired.",
     );
   });
 });
@@ -777,10 +777,10 @@ describe("the agents of a person retired with them, or handed over (P-316)", () 
       "Retire account klee and contact Kim Lee, release KL and Op2, and hand agent-reconcile over",
     );
     expect(retiredWords(ON_USER, WITH, start, true)).toBe(
-      "klee was retired, with the contact Kim Lee and the agent agent-reconcile. KL was released and Op2 was released.",
+      "klee retired, with the contact Kim Lee and the agent agent-reconcile. KL released and Op2 released.",
     );
     expect(retiredWords(ON_USER, WITH, handed, true, handedTo(handed, { U9: "Sam Roe" }))).toBe(
-      "klee was retired, with the contact Kim Lee. KL was released, Op2 was released and agent-reconcile was handed to Sam Roe.",
+      "klee retired, with the contact Kim Lee. KL released, Op2 released and agent-reconcile handed to Sam Roe.",
     );
   });
 

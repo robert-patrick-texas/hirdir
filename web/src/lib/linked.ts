@@ -354,7 +354,7 @@ export function retiredWords(
   const others = othersOf(on, linked);
   const firm = held(on, linked, choices, admin);
   const name = nameOf(on, linked);
-  const first = on.kind === "operator" ? `${name} was released` : `${name} was retired`;
+  const first = on.kind === "operator" ? `${name} released` : `${name} retired`;
   const gone: string[] = [];
   const more: string[] = [];
   const kept: string[] = [];
@@ -366,11 +366,11 @@ export function retiredWords(
   }
   for (const operator of others.operators) {
     const choice = firm.operators[operator.hid];
-    if (!choice || choice.action === "retire") more.push(`${operator.label} was released`);
-    else if (choice.action === "open") more.push(`${operator.label} was left open`);
+    if (!choice || choice.action === "retire") more.push(`${operator.label} released`);
+    else if (choice.action === "open") more.push(`${operator.label} left open`);
     else if (choice.action === "hand_over") {
       const to = handedTo[operator.hid];
-      more.push(`${operator.label} was handed over${to ? ` to ${to}` : ""}`);
+      more.push(`${operator.label} handed over${to ? ` to ${to}` : ""}`);
     } else kept.push(`the label ${operator.label}`);
   }
   // 0.9.17: the agents of the account that went with it, or were handed over (P-316).
@@ -379,7 +379,7 @@ export function retiredWords(
     if (!choice || choice.action === "retire") gone.push(`the agent ${agent.username}`);
     else {
       const to = handedTo[agent.hid];
-      more.push(`${agent.username} was handed${to ? ` to ${to}` : " over"}`);
+      more.push(`${agent.username} handed${to ? ` to ${to}` : " over"}`);
     }
   }
   // A sentence that begins with a username or a label begins as that is written.
