@@ -36,7 +36,7 @@ function whyNotRead(error: ApiError): string {
  */
 export function againText(error: ApiError, every: number, meanwhile = ""): string {
   const when = `This page tries again ${againIn(waitAsTold(every, error) / 1000)}.`;
-  if (error.busy) return `The server is busy. ${when}`;
+  if (error.busy) return `Server busy. ${when}`;
   if (error.status === 429) return when;
   return `${whyNotRead(error)} This page goes on trying${meanwhile}.`;
 }

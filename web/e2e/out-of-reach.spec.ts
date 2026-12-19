@@ -45,8 +45,7 @@ const expect = expects.configure({ timeout: 20_000 });
 const suffix = mark("out-of-reach");
 const trying = (what: string, shown = true) =>
   `The ${what} could not be read. The server could not be reached. This page goes on trying${shown ? ", and shows it as last read" : ""}.`;
-const BUSY =
-  "The import could not be read. The server is busy. This page tries again in 60 seconds.";
+const BUSY = "The import could not be read. Server busy. This page tries again in 60 seconds.";
 
 type Job = { hid: string; status: string; file_name: string | null; source: string };
 

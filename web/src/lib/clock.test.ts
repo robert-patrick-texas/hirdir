@@ -854,7 +854,7 @@ describe("the server's own measures on About, read again by the clock (watchEver
       FAILS.busy,
       5000,
       "in 5 seconds.",
-      "The server is busy. ",
+      "Server busy. ",
     ],
   ])(
     "says once when it tries again after %s, and tries then",
@@ -887,7 +887,7 @@ describe("the server's own measures on About, read again by the clock (watchEver
       "a busy server that says to wait 5 seconds",
       FAILS.busy,
       5000,
-      "The server is busy. This page tries again in 5 seconds.",
+      "Server busy. This page tries again in 5 seconds.",
     ],
     // The safest reading: About tries every failure again, so it says each so.
     [
@@ -986,7 +986,7 @@ const BUSY = "The server is busy and did not answer this. Try again in 5 seconds
 // 0.9.26: a part that goes on trying said a busy server as BUSY, which asked the reader to
 // do what the page does by itself (P-381 (3)).
 const BUSY_TRYING =
-  "The import could not be read. The server is busy. This page tries again in 5 seconds. / Try again";
+  "The import could not be read. Server busy. This page tries again in 5 seconds. / Try again";
 const AWAY = "The server could not be reached.";
 const ERROR = "Something went wrong; the request ID is req-0001.";
 const trying = (what: string, why: string, shown: boolean) =>

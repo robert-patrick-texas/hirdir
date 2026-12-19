@@ -5447,7 +5447,7 @@ page tries again in 6 seconds.", with the seconds of `Retry-After`, or "shortly"
 names none, and no Try again, since the page tries again by itself (P-377). It said "Too
 many attempts. Try again in 6 seconds." before. 0.9.26: the Import page says a busy answer
 and a proxy's `429` as About does, by one rule (P-381 (3)): "The import could not be read.
-The server is busy. This page tries again in 5 seconds." The wait is the one the page
+Server busy. This page tries again in 5 seconds." The wait is the one the page
 keeps: as long as `Retry-After` says, and never less than a second for a job, or two
 seconds for the past imports. A `429` that names no wait says the page's own wait, where it
 said "shortly". A busy answer said "The server is busy and did not answer this. Try again in 5
@@ -5938,7 +5938,7 @@ These are the numbers of 04:06:43 EST." 0.9.26: after a proxy's `429`, or a busy
 says once when it tries again, as long after the failure as the answer names and no sooner
 than five seconds: "The server's measures could not be read at 04:07:18 EST. This page
 tries again in 30 seconds. These are the numbers of 04:06:43 EST." A busy answer says
-"The server is busy." before it. A wait of more than 90 seconds is said in minutes: "This
+"Server busy." before it. A wait of more than 90 seconds is said in minutes: "This
 page tries again in 60 minutes." It said "Try again in 30 seconds." and then "This page
 goes on trying." before (P-381 (3)). A first reading that fails so, before any numbers are
 on show, is said in the same words, with no time: "The server's measures could not be read.
