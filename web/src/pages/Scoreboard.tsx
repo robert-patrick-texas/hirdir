@@ -106,7 +106,6 @@ function useToTable(ready: boolean) {
 }
 
 // What the blank row of each table is called: it is a row like the others.
-const NOBODY = NOBODY_ASSIGNED;
 const NOWHERE = "Nowhere: no location";
 const NO_GROUP = "In no group";
 // How each table is sorted, as its caption says.
@@ -237,7 +236,7 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
   const { productName } = useSite();
   // Every row, what nobody is assigned to among them, by support weight at first: the
   // headers sort them by any column, and the file that is saved follows the order on show.
-  const sorting = useSorting(board(data?.rows), scoreColumns(NOBODY), {
+  const sorting = useSorting(board(data?.rows), scoreColumns(NOBODY_ASSIGNED), {
     initial: BY_WEIGHT,
     descendingFirst: WORST_FIRST,
   });
@@ -302,7 +301,11 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
                     >
                       <RankCell ranking={ranked} row={row} />
                       <th scope="row">
-                        {mark ? <OperatorMark mark={mark} withPerson /> : rowName(row, NOBODY)}
+                        {mark ? (
+                          <OperatorMark mark={mark} withPerson />
+                        ) : (
+                          rowName(row, NOBODY_ASSIGNED)
+                        )}
                       </th>
                       <Measures row={row} ranked={ranked} />
                       <ShareCell
@@ -330,7 +333,7 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
             </table>
           </div>
           {first.more}
-          <RankNote ranking={ranked} fallback="support weight" blank={NOBODY} />
+          <RankNote ranking={ranked} fallback="support weight" blank={NOBODY_ASSIGNED} />
           <p data-testid="score-open" data-labels={open.labels}>
             {open.labels > 0 ? (
               <>
@@ -388,7 +391,9 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
 function SplitBoard({ view, rows, whole }: { view: ItemView; rows: ScoreRow[]; whole: string }) {
   const { productName } = useSite();
   const operators = rows.filter((row) => row.key !== null);
-  const sorting = useSorting(board(operators), scoreColumns(NOBODY), { initial: MOST_GIVEN });
+  const sorting = useSorting(board(operators), scoreColumns(NOBODY_ASSIGNED), {
+    initial: MOST_GIVEN,
+  });
   const ranked = ranking(sorting.rows, sorting.state, scoreCounts(whole), {
     fallback: "own",
     blank: (row) => row.key === null,
@@ -430,7 +435,7 @@ function SplitBoard({ view, rows, whole }: { view: ItemView; rows: ScoreRow[]; w
                 >
                   <RankCell ranking={ranked} row={row} />
                   <th scope="row">
-                    {mark ? <OperatorMark mark={mark} withPerson /> : rowName(row, NOBODY)}
+                    {mark ? <OperatorMark mark={mark} withPerson /> : rowName(row, NOBODY_ASSIGNED)}
                   </th>
                   {SPLIT.map((part) => (
                     <td className="number" key={part.column} data-measure={part.column}>
@@ -659,7 +664,9 @@ function Involved({ row }: { row: ScoreRow }) {
   const named = operators.filter((operator) => markOf(operator) !== null).length;
   const nobody = named < operators.length;
   const count =
-    named === 0 ? NOBODY : `${plural(named, "operator")}${nobody ? ", and nobody for some" : ""}`;
+    named === 0
+      ? NOBODY_ASSIGNED
+      : `${plural(named, "operator")}${nobody ? ", and nobody for some" : ""}`;
   return (
     <details className="involved-of">
       <summary data-testid="involved-count">{count}</summary>
@@ -676,7 +683,7 @@ function InvolvedList({ row }: { row: ScoreRow }) {
         const mark = markOf(operator);
         return (
           <li key={operator.hid ?? ""} data-operator={operator.hid ?? ""}>
-            {mark ? <OperatorMark mark={mark} /> : <span className="muted">{NOBODY}</span>}
+            {mark ? <OperatorMark mark={mark} /> : <span className="muted">{NOBODY_ASSIGNED}</span>}
             <span className={mark ? undefined : "muted"}>
               {" "}
               · {plural(operator.component_count, "component")}, weight{" "}
@@ -789,7 +796,8 @@ function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
           </p>
           <p className="hint">
             Each site shows its path, and links to its place under Geography. Its operators involved
-            are those in force for its items: the most support weight first, and {NOBODY} last.
+            are those in force for its items: the most support weight first, and {NOBODY_ASSIGNED}{" "}
+            last.
           </p>
         </>
       )}
