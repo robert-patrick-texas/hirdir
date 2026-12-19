@@ -3164,9 +3164,10 @@ tools that read this:
 
 - **The bundle holds the catalog** (P-391). Every bundle, the one for one tool too, has
   two more lists, `vendors` and `catalog_entries`, and says `contract_version` `1.2.0`.
-  vakr 0.13.0 takes them. A tool with an older copy of the format passes over the fields
-  that it does not know, and refuses nothing. A catalog of 10,000 models adds about 3.5 MB
-  to a bundle, 0.3 MB as it is sent compressed.
+  vakr 0.13.0 accepts both lists, but does not read them yet. A tool with an older copy of
+  the format passes over the fields that it does not know, and refuses nothing. A large
+  catalog makes every bundle larger: [Timing at scale](architecture.md#timing-at-scale)
+  gives the size of 10,000 models.
 
 Going back to 0.9.27 needs no backup, because the schema is the same:
 
