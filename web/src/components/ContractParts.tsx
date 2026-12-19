@@ -99,13 +99,12 @@ export function StatusMarks({ record, always = false }: StatusMarksProps) {
   );
 }
 
-/** What is said of a contract the team marked not to renew (D-180). */
-export const ENDS_WITH_TERM_NOTE =
-  "Marked not to renew: the team's own note. Procurement or the vendor may not know of it. It changes no date, status or coverage, and the contract is not lapsed. The worklist lists it with what is let go, also after its period, until someone sets it to expired or retires it. It stays through a renewal. It goes when someone removes the mark or the contract leaves its agreement.";
-
-/** What the team's note not to renew does, as the form says it. */
+/** What the team's note not to renew does (D-180), as its mark and its form say it. */
 const NOTE_DOES =
-  "The team's own note, as when a site closes. It changes no date, status or coverage. The worklist lists the contract with what is let go, until someone sets it to expired or retires it. It stays through a renewal.";
+  "The team's own note, as when a site closes. Procurement or the vendor may not know of it. It changes no date, status or coverage, and the contract is not lapsed. The worklist lists the contract with what is let go, also after its period, until someone sets it to expired or retires it. It stays through a renewal.";
+
+/** What is said of a contract the team marked not to renew (D-180). */
+export const ENDS_WITH_TERM_NOTE = `Marked not to renew. ${NOTE_DOES} It goes when someone removes the mark or the contract leaves its agreement.`;
 
 /** The mark of a contract that the team marked not to renew. Nothing for any other. */
 export function EndsWithTermMark({
