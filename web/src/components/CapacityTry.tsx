@@ -39,6 +39,9 @@ import { UnderWay } from "./UnderWay";
 
 type Setting = Schemas["SettingOut"];
 
+/** Said beside the saving of the settings tried, to whoever may save them and to the rest. */
+const STAFF_NOT_SAVED = "Try never saves a staff line: add it under Lines to keep it.";
+
 /** The staff lines that add and are there, drafts among them: what a Try may change. */
 function useTriedLines() {
   return useLoad("capacity-try-staff-lines", async (signal) => {
@@ -320,15 +323,13 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
                   Save these settings
                 </button>
                 <span className="hint">
-                  Each is saved as a change of its own, and audited. Try never saves a staff line:
-                  add it under Lines to keep it.
+                  Each is saved as a change of its own, and audited. {STAFF_NOT_SAVED}
                 </span>
               </p>
             )}
             {!maySave && (
               <p className="hint">
-                An Admin saves the settings once the team agrees an estimate. Try never saves a
-                staff line: add it under Lines to keep it.
+                An Admin saves the settings once the team agrees an estimate. {STAFF_NOT_SAVED}
               </p>
             )}
             {/* 0.9.24: heard, as the Saving… of a record's form is (P-366). */}
