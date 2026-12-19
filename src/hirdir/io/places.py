@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.db.models import DeviceGroup, Location, Region, Site
 from hirdir.domain import geography, records
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, no_such
 from hirdir.io import fields, reports
 
 
@@ -80,8 +80,8 @@ def tree(
         start = geography.find_place(db, root)
         if start is None:
             raise Invalid(
-                "there is no such place",
-                {"root": f"there is no region, site or location {root}"},
+                no_such("place"),
+                {"root": no_such("region, site or location", root)},
             )
     nodes: dict[str, Node] = {}
     above: dict[str, str | None] = {}

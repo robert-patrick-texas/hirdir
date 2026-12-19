@@ -17,6 +17,7 @@ import typer
 from hirdir import clock
 from hirdir.cli import client, inventory
 from hirdir.cli.client import Format, Target, Token, Url
+from hirdir.domain.errors import no_such
 
 Record = Annotated[
     str,
@@ -76,7 +77,7 @@ def _model(target: Target, text: str) -> dict[str, Any]:
     if len(found) == 1:
         return found[0]
     if not found:
-        raise client.fail(f"there is no model {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("model", text), client.EXIT_INVALID)
     for one in found:
         client.say(f"  {one['hid']}  {one['vendor']['name']} {one['pid']}", err=True)
     raise client.fail(
@@ -145,7 +146,7 @@ def _records_path(target: Target, text: str) -> str:
             return f"{path}/{hid}/references"
         if response.status_code != 404:
             raise client._refusal(response)
-    raise client.fail(f"there is no record {hid} that takes references", client.EXIT_INVALID)
+    raise client.fail(f"no record {hid} takes references", client.EXIT_INVALID)
 
 
 # --- showing -------------------------------------------------------------------------
@@ -256,7 +257,7 @@ def _pieces(path: Path) -> Iterator[bytes]:
 
 def _upload(target: Target, path: Path, params: dict[str, Any]) -> dict[str, Any]:
     if not path.is_file():
-        raise client.fail(f"there is no file {path}", 2)
+        raise client.fail(f"no file {path}", 2)
     return client.call(
         target,
         "POST",
@@ -419,7 +420,7 @@ def replace_file(
     target = client.load_target(url, token)
     found = _get(target, reference)
     if not file.is_file():
-        raise client.fail(f"there is no file {file}", 2)
+        raise client.fail(f"no file {file}", 2)
     changed = client.call(
         target,
         "PUT",

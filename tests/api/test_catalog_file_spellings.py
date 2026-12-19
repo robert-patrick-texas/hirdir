@@ -936,7 +936,7 @@ def test_a_file_that_adds_nothing_names_a_successor_by_a_spelling_there_is(
         updated(successor_vendor=(None, NETWORKS), successor_pid=(None, "SW-2")),
         respelled(["SW-2-A"], ["SW-2-B"]),
         updated(successor_vendor=(None, NETWORKS), successor_pid=(None, "SW-2")),
-        refused("successor_pid", f"there is no model SW-2-A of {NETWORKS} in the catalog"),
+        refused("successor_pid", f"no model SW-2-A of {NETWORKS} in the catalog"),
     ]
 
 
@@ -1580,7 +1580,7 @@ def test_a_file_of_items_that_adds_nothing_names_a_model_by_a_spelling_there_is(
     preview = files.preview("items", text, mode="update")
     assert [said(one) for one in preview["rows"]] == [
         updated(vendor=(None, NETWORKS), pid=(None, "SW-1")),
-        refused("pid", f"there is no model SW-1-B of {NETWORKS} in the catalog"),
+        refused("pid", f"no model SW-1-B of {NETWORKS} in the catalog"),
     ]
     files.apply(preview, skip_rejected=True)
     [item] = make.get("/items", filter="hostname:eq:site2-sw-01")["items"]

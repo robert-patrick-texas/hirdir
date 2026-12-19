@@ -15,7 +15,7 @@ from hirdir.auth.roles import Role
 from hirdir.db.models import ImportJob, Item
 from hirdir.domain import records, settings, systems, tags
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, no_such, not_valid
 from hirdir.io import columns as cells
 from hirdir.io import exports, files, filters, imports
 from hirdir.io.columns import BLANK, Unreadable
@@ -59,7 +59,7 @@ def _change(set_: dict[str, Any], one_item: bool) -> dict[str, Any]:
             else:
                 values[column.name] = value
     if wrong:
-        raise Invalid("the change is not acceptable", wrong)
+        raise Invalid(not_valid("the change"), wrong)
     return values
 
 
@@ -68,7 +68,7 @@ def _labels(db: Session, given: Sequence[str], name: str) -> dict[str, str]:
     known = {records.key(tag.label): tag.label for tag, _ in tags.list_tags(db)}
     unknown = [label for label in given if records.key(label) not in known]
     if unknown:
-        raise Invalid("a tag is not known", {name: f"there is no tag {', '.join(unknown)}"})
+        raise Invalid("a tag is not known", {name: no_such("tag", ", ".join(unknown))})
     return {records.key(label): known[records.key(label)] for label in given}
 
 
@@ -130,9 +130,7 @@ def preview(
         )
     ticking, clearing = systems.asked_for(db, register_with, unregister_from)
     if not (change or adding or removing or ticking or clearing):
-        raise Invalid(
-            "there is nothing to change", {"set": "name at least one field, tag or system"}
-        )
+        raise Invalid("nothing to change", {"set": "name at least one field, tag or system"})
     condition = filters.parse(filter_)
     if condition is None and hids is None and not all_rows:
         raise Invalid(

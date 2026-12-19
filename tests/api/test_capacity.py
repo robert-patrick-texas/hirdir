@@ -245,7 +245,7 @@ def test_lines_that_multiply_go_out_to_a_file_and_back(
         "supply,tools,Robot,multiply,2,Nobody by that name\n",
     )
     assert refused["rows"][0]["reasons"] == [
-        {"field": "applies_to", "message": "there is no supply line Nobody by that name"}
+        {"field": "applies_to", "message": "no supply line Nobody by that name"}
     ]
 
 

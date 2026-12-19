@@ -37,7 +37,7 @@ from hirdir.db.models import (
 from hirdir.domain import circuits as rules
 from hirdir.domain import contracts, settings
 from hirdir.domain.circuit_records import in_date
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, no_such
 from hirdir.domain.geography import Atlas
 from hirdir.io import fields, filters, listing
 from hirdir.io.planning import fiscal_year as fiscal_year_of
@@ -178,7 +178,7 @@ def circuit_costs(
         year, first, last = fiscal_year_of(today, start_month)
     else:
         if not date.min.year < fiscal_year < date.max.year:
-            raise Invalid("there is no such fiscal year", {"fiscal_year": "a year"})
+            raise Invalid(no_such("fiscal year"), {"fiscal_year": "a year"})
         ending = date(fiscal_year, start_month, 1) - timedelta(days=1)
         year, first, last = fiscal_year_of(
             ending if start_month != 1 else date(fiscal_year, 1, 1), start_month

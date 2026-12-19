@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from hirdir.domain.errors import REQUIRED
 from tests.api.inventory import API, Maker, errors, left_retired
 from tests.conftest import ADMIN_CODE, INVENTORY_CODE, VIEWER_CODE, sign_in
 
@@ -645,7 +646,7 @@ def test_a_name_and_a_label_of_ones_own_are_never_blank(client: TestClient, admi
             f"{API}{url}", headers=kim, json={"row_version": version, field: None, **more}
         )
         assert refused.status_code == 422, refused.text
-        assert errors(refused.json()) == {field: "must not be blank"}
+        assert errors(refused.json()) == {field: REQUIRED}
     assert _me(client, kim) == before
 
 

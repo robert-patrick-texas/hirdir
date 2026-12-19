@@ -555,7 +555,7 @@ def _backup(config: Config) -> Path:
     is taken at a time."""
     source = _sqlite_path(config)
     if not source.is_file():
-        raise _fail(f"there is no database at {source}")
+        raise _fail(f"no database at {source}")
     with _backups_held(config):
         return _backup_held(config, source)
 
@@ -696,7 +696,7 @@ def restore(
     target = _sqlite_path(config)
     aside = target.with_name(target.name + ".before-restore")
     if not file.is_file():
-        raise _fail(f"there is no file {file}")
+        raise _fail(f"no file {file}")
     # A restore writes the database over its copy before it reads the file it restores.
     if file.resolve() in (target.resolve(), aside.resolve()):
         kept = config.backup_dir / "before-restore.db"
@@ -785,7 +785,7 @@ def _restore(
             missing.add(sha256)
     lost = [reference for reference in references if reference.sha256 in missing]
     if lost and not allow_missing_files:
-        where = f"in {source.root}" if source.root.is_dir() else f"there is no {source.root}"
+        where = f"in {source.root}" if source.root.is_dir() else f"no {source.root}"
         raise _fail(
             f"{len(lost)} of the {len(references)} reference files that {file} names have "
             f"their content neither in {live.root} nor, readable and with its checksum, "
@@ -906,7 +906,7 @@ def reset(
     config = _load()
     target = _sqlite_path(config)
     if not target.is_file():
-        raise _fail(f"there is no database at {target}")
+        raise _fail(f"no database at {target}")
     _need_stopped(config, "nobody is at work while the inventory goes")
     engine = make_engine(config.database_url)
     with make_sessions(engine)() as db:
@@ -976,7 +976,7 @@ def load_examples() -> None:
     config = _load()
     path = config.database_path
     if path is not None and not path.is_file():
-        raise _fail(f"there is no database at {path}")
+        raise _fail(f"no database at {path}")
     _need_stopped(config, "nobody is at work while the examples load")
     loaded: list[examples.Loaded] = []
 

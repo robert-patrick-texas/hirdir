@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from hirdir.db.models import CapacityLine
 from hirdir.domain import capacity, records, settings, weights
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import REQUIRED, Invalid, is_retired, no_such, not_valid
 from hirdir.io import balance
 
 # The most a quantity or the units of one tried may be, as for a line that is saved.
@@ -102,7 +102,7 @@ def checked_figures(base: weights.Figures, asked: Mapping[str, Any]) -> weights.
             spec.check(str(given) if isinstance(given, Decimal) else given)
         except Invalid as error:
             raise Invalid(
-                f"the value of {key} is not acceptable", {key: error.fields.get("value", "")}
+                not_valid(f"the value of {key}"), {key: error.fields.get("value", "")}
             ) from None
         values[key] = Decimal(str(given).strip())
     return base.with_values(values)
@@ -122,7 +122,7 @@ def _units(field: str, value: Any) -> Decimal:
         or number != number.quantize(HUNDREDTH)
     ):
         raise Invalid(
-            f"{field} is not acceptable",
+            not_valid(field),
             {field: "a number that is not negative, with at most two decimal places"},
         )
     return number
@@ -132,14 +132,14 @@ def _staff_line(db: Session, hid: Any, field: str) -> CapacityLine:
     """Return a staff line that adds and is there, as a Try names it, by its HID."""
     line = db.get(CapacityLine, hid) if isinstance(hid, str) else None
     if line is None:
-        raise Invalid("there is no such line", {field: f"there is no capacity line {hid}"})
+        raise Invalid(no_such("line"), {field: no_such("capacity line", hid)})
     if not capacity.can_be_multiplied(line):
         raise Invalid(
             f"{line.name} is not a staff line that adds",
             {field: f"{line.name} is not a supply line of the category staff that adds"},
         )
     if line.record_status == "retired":
-        raise Invalid(f"{line.name} is retired", {field: f"{line.name} is retired"})
+        raise Invalid(is_retired(line.name), {field: is_retired(line.name)})
     return line
 
 
@@ -187,7 +187,7 @@ def checked_staff(db: Session, asked: Mapping[str, Any]) -> tuple[balance.StaffT
         field = f"staff.add.{number}"
         name = records.clean(one.get("name"), f"{field}.name")
         if not isinstance(name, str):
-            raise Invalid("a staff line has a name", {f"{field}.name": "must not be blank"})
+            raise Invalid("a staff line has a name", {f"{field}.name": REQUIRED})
         quantity = _units(
             f"{field}.quantity", one["quantity"] if one.get("quantity") is not None else 1
         )
@@ -206,7 +206,7 @@ def checked_staff(db: Session, asked: Mapping[str, Any]) -> tuple[balance.StaffT
 def _listed(asked: Mapping[str, Any], name: str) -> Sequence[Any]:
     found = asked.get(name) or []
     if not isinstance(found, list | tuple):
-        raise Invalid(f"staff.{name} is not acceptable", {f"staff.{name}": "a list"})
+        raise Invalid(not_valid(f"staff.{name}"), {f"staff.{name}": "a list"})
     return found
 
 

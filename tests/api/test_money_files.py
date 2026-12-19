@@ -237,8 +237,7 @@ def test_a_file_of_lines_matches_each_part_number_and_makes_no_catalog_entry(
     assert notes[0] == notes[1] == notes[2] == []
     assert notes[3] == ["the part number HLT-100 matches no model: the line is not tracked"]
     assert notes[4] == [
-        "there is no vendor Nobody Inc, so the part number PWR-X matches no model: the line is "
-        "not tracked"
+        "no vendor Nobody Inc, so the part number PWR-X matches no model: the line is not tracked"
     ]
     assert notes[5] == [
         "the part number C9300-24P matches no model of Cisco: the line is not tracked"

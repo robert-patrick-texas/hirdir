@@ -57,6 +57,9 @@ from hirdir.domain.errors import (
     NoSuchRecord,
     NotAllowed,
     NotFound,
+    is_retired,
+    no_such,
+    not_valid,
 )
 from hirdir.io import columns as cells
 from hirdir.io import files
@@ -134,7 +137,7 @@ def _no_record(db: Session, record_type: str, hid: str) -> str:
     gone = deleted.missing(db, record_type, hid, what)
     if isinstance(gone, Deleted):
         return str(gone)
-    return f"there is no record {hid}"
+    return no_such("record", hid)
 
 
 def _one_of(table: str | None) -> str | None:
@@ -178,17 +181,17 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
     """
     db = run.db
     if run.mode == "update":
-        raise Invalid("there is no such record", {"hid": "a bulk edit changes records that exist"})
+        raise Invalid(no_such("record"), {"hid": "a bulk edit changes records that exist"})
     if not ids.is_made_hid(hid):
         raise Invalid(
-            "there is no such record",
-            {"hid": f"there is no record {hid}, and it is no HID, a UUID of version 7"},
+            no_such("record"),
+            {"hid": f"no record {hid}, and it is no HID, a UUID of version 7"},
         )
     if run.trail_kinds is None:
         run.trail_kinds = deleted.kinds_in_trail(db)
     held = deleted.holder_of(db, hid, run.trail_kinds)
     if held is not None and held.action == deleted.ACTION:
-        raise Invalid("there is no such record", {"hid": _no_record(db, held.record_type, hid)})
+        raise Invalid(no_such("record"), {"hid": _no_record(db, held.record_type, hid)})
     held_by = held.record_type if held is not None else _one_of(deleted.table_holding(db, hid))
     if held_by is not None:
         kind = held_by.replace("_", " ")
@@ -457,9 +460,7 @@ def _held(run: Run, which: Entity, values: dict[str, Any], found: _Found, claime
     tells_retired = isinstance(which, Reported) and (run.only_there or run.system_hid is not None)
     if record is None:
         if run.mode == "update":
-            raise Invalid(
-                "there is no such record", {"hid": "a bulk edit changes records that exist"}
-            )
+            raise Invalid(no_such("record"), {"hid": "a bulk edit changes records that exist"})
         if run.system_hid is not None and says_retired(values):
             raise Invalid(
                 "a tool's report makes no retired record",
@@ -485,7 +486,7 @@ def _held(run: Run, which: Entity, values: dict[str, Any], found: _Found, claime
 def _refuse_clear(which: Entity, values: Mapping[str, Any], before: Mapping[str, Any]) -> None:
     """Refuse a clear in a column of `kept`, or in `record_status`, that the record has a
     value in, at that field, with the words of the API: `true or false` for a yes or no, and
-    `must not be blank` for any other (P-385 (1)). What the record has no value in, a clear
+    `required` for any other (P-385 (1)). What the record has no value in, a clear
     leaves as it is."""
     for name in sorted((which.kept | {"record_status"}) & values.keys()):
         if values[name] is None and before.get(name) is not None:
@@ -924,7 +925,7 @@ def preview(
     # character that cannot be seen. A NUL is no text that a database looks for.
     system = records.stripped(system)
     if system is not None and "\x00" in system:
-        raise Invalid("the system is not acceptable", {"system": records.UNSEEN})
+        raise Invalid(not_valid("the system"), {"system": records.UNSEEN})
     system_hid = _read_from(db, parsed, system, complete)
     if system_hid is not None:
         _by_now(db, parsed)
@@ -1006,7 +1007,7 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
         )
     found = systems.the_one(db, system, "system")
     if found.record_status == "retired":
-        raise Invalid("the system is retired", {"system": f"{found.name} is retired"})
+        raise Invalid(is_retired("the system"), {"system": is_retired(found.name)})
     if complete or any(row.values.get("external_id") for row in parsed.rows):
         # Such a file registers what it names, and any system may be named by another.
         systems.refuse_unregistered(found, "system")
@@ -1080,7 +1081,7 @@ def get_job(db: Session, hid: str, source: str | None = None) -> ImportJob:
     """Return the stored preview with hid."""
     job = db.get(ImportJob, hid)
     if job is None or (source is not None and job.source != source):
-        raise NotFound(f"there is no {'bulk edit' if source == 'bulk' else 'import'} {hid}")
+        raise NotFound(no_such("bulk edit" if source == "bulk" else "import", hid))
     return job
 
 
@@ -1131,14 +1132,12 @@ def list_rows(
     query = select(ImportRow).where(ImportRow.job_hid == hid)
     if outcome:
         if outcome not in OUTCOMES:
-            raise Invalid(
-                "the outcome is not acceptable", {"outcome": f"one of {', '.join(OUTCOMES)}"}
-            )
+            raise Invalid(not_valid("the outcome"), {"outcome": f"one of {', '.join(OUTCOMES)}"})
         query = query.where(ImportRow.outcome == outcome)
     if applied_outcome:
         if applied_outcome not in APPLIED_OUTCOMES:
             raise Invalid(
-                "the outcome is not acceptable",
+                not_valid("the outcome"),
                 {"applied_outcome": f"one of {', '.join(APPLIED_OUTCOMES)}"},
             )
         query = query.where(ImportRow.applied_outcome == applied_outcome)

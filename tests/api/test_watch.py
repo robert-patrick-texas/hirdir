@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.domain.errors import REQUIRED
 from tests.api import test_cli
 from tests.api.inventory import API, Maker, errors
 from tests.api.test_files import Files
@@ -45,7 +46,7 @@ def test_every_item_has_it_and_a_person_sets_it(make: Maker) -> None:
     assert make.patch(path, {"row_version": 2, "watch": "full"})["row_version"] == 2
     # It is never blank, and is one of the two.
     refused = make.patch(path, {"row_version": 2, "watch": None}, 422)
-    assert errors(refused) == {"watch": "must not be blank"}
+    assert errors(refused) == {"watch": REQUIRED}
     for body in ({"row_version": 2, "watch": "snmp"}, {"row_version": 2, "watch": ""}):
         assert list(errors(make.patch(path, body, 422))) == ["watch"]
     assert list(errors(make.post("/items", {"name": "sw-3", "watch": "none"}, 422))) == ["watch"]

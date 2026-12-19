@@ -302,7 +302,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
   // Only the rejected row, with the reason it is rejected for.
   await job.getByLabel("Show").selectOption("rejected");
   await expect(page.getByTestId("preview-rows").locator("tbody tr")).toHaveCount(1);
-  await expect(previewRow(page, 2)).toContainText(`there is no owner No Such Team ${suffix}`);
+  await expect(previewRow(page, 2)).toContainText(`no owner No Such Team ${suffix}`);
   await job.getByLabel("Show").selectOption("");
   await expect(page.getByTestId("preview-rows").locator("tbody tr")).toHaveCount(2);
   // With a rejected row the file is not applied as it is: the rest may be, and the
@@ -313,7 +313,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
   await expect(page.getByTestId("import-status")).toHaveText("Applied, without the rejected rows");
   const refused = page.getByTestId("left-out-rejected");
   await expect(refused.locator('tr[data-row="2"]')).toContainText(
-    `there is no owner No Such Team ${suffix}`,
+    `no owner No Such Team ${suffix}`,
   );
 
   // The past imports, newest first: the third, the second again, the second, the first.

@@ -242,7 +242,7 @@ def test_an_item_is_shown_by_whatever_it_is_known_by(run, make: Maker, switches:
     twins = run("items", "show", "twin", expect=4)
     assert "more than one item answers to twin" in twins.stderr
     assert twins.stdout == ""
-    assert "there is no item nobody" in run("items", "show", "nobody", expect=4).stderr
+    assert "no item nobody" in run("items", "show", "nobody", expect=4).stderr
 
 
 def test_one_item_is_set_at_once_and_many_only_with_apply(run, make: Maker, switches: list) -> None:
@@ -315,10 +315,7 @@ def test_import_previews_then_applies_and_exits_4_on_rejected_rows(
         "Cisco,C9300-48P,FCW0000X010,Nobody\n"
         "Cisco,C9300-48P,FCW0000X011,\n"
     )
-    assert (
-        "owner: there is no owner Nobody"
-        in run("import", str(bad), "--entity", "items", expect=4).stdout
-    )
+    assert "owner: no owner Nobody" in run("import", str(bad), "--entity", "items", expect=4).stdout
     blocked = run("import", str(bad), "--entity", "items", "--apply", expect=4)
     assert "nothing was applied" in blocked.stderr
     assert make.get("/items")["total"] == 4
@@ -508,7 +505,7 @@ def test_a_group_is_shown_with_its_members_and_its_masters_serial_number(
     ]
     by_hid = json.loads(run("groups", "show", stack["hid"], "--format", "json").stdout)
     assert (by_hid["name"], len(by_hid["members"])) == ("site2-sw-stack1", 3)
-    assert "there is no device group nobody" in run("groups", "show", "nobody", expect=4).stderr
+    assert "no device group nobody" in run("groups", "show", "nobody", expect=4).stderr
 
     third = make.members(stack)[2]
     make.patch(

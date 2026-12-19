@@ -14,6 +14,7 @@ import typer
 from hirdir import ids
 from hirdir.cli import client
 from hirdir.cli.client import Target
+from hirdir.domain.errors import no_such
 
 Fate = Annotated[
     str | None,
@@ -70,7 +71,7 @@ def find_user(target: Target, text: str) -> dict[str, Any]:
             return user
     if ids.is_hid(text):
         return client.call(target, "GET", f"/users/{text}")
-    raise client.fail(f"there is no user {text}", client.EXIT_INVALID)
+    raise client.fail(no_such("user", text), client.EXIT_INVALID)
 
 
 def _fate(name: str, value: str | None) -> str | None:

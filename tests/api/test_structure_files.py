@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.domain.errors import REQUIRED
 from tests.api.inventory import Maker
 from tests.api.test_files import Files, changes, counts, table
 
@@ -210,7 +211,7 @@ def test_what_a_management_address_in_a_file_must_be(make: Maker, files: Files) 
     head = "asset_tag,mgmt_address,mgmt_network\n"
     for line, field, expected in (
         ("AT-000101,192.0.2.0/24,", "mgmt_address", "no prefix length"),
-        ("AT-000101,192.0.2.10,Blue", "mgmt_network", "there is no network Blue"),
+        ("AT-000101,192.0.2.10,Blue", "mgmt_network", "no network Blue"),
         ("AT-000101,,Red", "mgmt_network", "give mgmt_address, mgmt_ipv4 or mgmt_ipv6 with it"),
     ):
         preview = files.preview("items", head + line + "\n")
@@ -295,8 +296,8 @@ def test_what_a_row_of_addresses_must_say(make: Maker, files: Files) -> None:
         (",,192.0.2.10,,,", "item", "give an item or a group"),
         ("AT-000101,site2-sw-stack1,192.0.2.10,,,", "item", "and not both"),
         ("AT-000999,,192.0.2.10,,,", "item", "there is no item AT-000999"),
-        (",no-such-group,192.0.2.10,,,", "group", "there is no device group"),
-        ("AT-000101,,192.0.2.10,Blue,,", "network", "there is no network Blue"),
+        (",no-such-group,192.0.2.10,,,", "group", "no device group"),
+        ("AT-000101,,192.0.2.10,Blue,,", "network", "no network Blue"),
         ("AT-000101,,not-an-address,,,", "address", "such as 192.0.2.10"),
         ("AT-000101,,192.0.2.10,,loopback,true", "is_primary", "role management"),
         # The item has this address twice, so only the HID says which is meant.
@@ -458,8 +459,8 @@ def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files)
     for line, field, expected in (
         ("x,ring,,,,,", "type", "one of stack"),
         ("x,,,,,,", "type", "one of stack"),
-        ("x,custom,,no-such-group,,,", "parent", "there is no device group"),
-        ("x,custom,,,Nobody,,", "owner", "there is no owner"),
+        ("x,custom,,no-such-group,,,", "parent", "no device group"),
+        ("x,custom,,,Nobody,,", "owner", "no owner"),
         # A group that is there is not retired by a file; a new one may be made retired,
         # since 0.9.17 (P-311).
         ("site2-sw-stack1,stack,site2-sw-stack1,,,retired,", "record_status", "does not retire"),
@@ -470,10 +471,10 @@ def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files)
         assert expected in reasons(preview["rows"][0])[field], line
     head = "group,item,role,position,joined_on,left_on\n"
     for line, field, expected in (
-        ("no-such-group,AT-000101,,,,", "group", "there is no device group"),
+        ("no-such-group,AT-000101,,,,", "group", "no device group"),
         ("site2-wlc-ha,AT-000999,,,,", "item", "there is no item"),
         ("site2-wlc-ha,AT-000101,master,,,", "role", "in a cluster"),
-        ("site2-wlc-ha,,,,,", "item", "must not be blank"),
+        ("site2-wlc-ha,,,,,", "item", REQUIRED),
         ("site2-wlc-ha,AT-000101,,,2026-02-01,2026-01-01", "left_on", "before the day it joined"),
     ):
         preview = files.preview("device_group_members", head + line + "\n")

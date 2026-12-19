@@ -21,6 +21,7 @@ from hirdir import clock
 from hirdir.cli import client, people
 from hirdir.cli.client import Format, Target, Token, Url
 from hirdir.domain import settings
+from hirdir.domain.errors import no_such
 from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
@@ -300,7 +301,7 @@ def find_item(target: Target, text: str) -> dict[str, Any]:
     if len(found) == 1:
         return found[0]
     if not found:
-        raise client.fail(f"there is no item {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("item", text), client.EXIT_INVALID)
     for item in found:
         client.say(f"  {item['hid']}  {_shown_name(item)}", err=True)
     raise client.fail(
@@ -687,7 +688,7 @@ def find_group(target: Target, text: str) -> dict[str, Any]:
     }
     found = client.call(target, "POST", "/device-groups/query", query)["items"]
     if not found:
-        raise client.fail(f"there is no device group {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("device group", text), client.EXIT_INVALID)
     return found[0]
 
 
@@ -1955,7 +1956,7 @@ def remove_replacement(
         "items"
     ]
     if not found:
-        raise client.fail(f"there is no replacement {hid}", client.EXIT_INVALID)
+        raise client.fail(no_such("replacement", hid), client.EXIT_INVALID)
     one = found[0]
     said = (
         f"{one['old_item']['name']} replaced by {one['new_item']['name']} "
@@ -2261,7 +2262,7 @@ def find_operator(target: Target, text: str) -> dict[str, Any]:
         },
     )["items"]
     if not found:
-        raise client.fail(f"there is no operator {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("operator", text), client.EXIT_INVALID)
     return found[0]
 
 
@@ -2293,7 +2294,7 @@ def assign_operator(
             params={"filter": json.dumps({"field": key, "op": "eq", "value": contact}), "limit": 2},
         )["items"]
         if len(people) != 1:
-            raise client.fail(f"there is no contact {contact}", client.EXIT_INVALID)
+            raise client.fail(no_such("contact", contact), client.EXIT_INVALID)
         person = people[0]
     changed = client.call(
         target,
@@ -2420,7 +2421,7 @@ def _one_named(
     if len(found) == 1:
         return found[0]
     if not found:
-        raise client.fail(f"there is no {what} {text}", client.EXIT_INVALID)
+        raise client.fail(no_such(what, text), client.EXIT_INVALID)
     for one in found:
         # A contract by its vendor; any other, which names its vendor or none, by its name.
         vendor = one.get("vendor")
@@ -2785,7 +2786,7 @@ def _members(target: Target, agreement_hid: str, given: list[str]) -> list[dict[
             )["items"]
             if len(found) != 1:
                 raise client.fail(
-                    f"there is no one contract {contract} in this agreement", client.EXIT_INVALID
+                    f"no one contract {contract} in this agreement", client.EXIT_INVALID
                 )
             hid = found[0]["hid"]
         member: dict[str, Any] = {"contract_hid": hid, "renewal": choice}
@@ -3165,7 +3166,7 @@ def find_line(target: Target, text: str) -> dict[str, Any]:
         },
     )["items"]
     if len(found) != 1:
-        raise client.fail(f"there is no purchase line {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("purchase line", text), client.EXIT_INVALID)
     return found[0]
 
 
@@ -3830,7 +3831,7 @@ def _staff_line(lines: list[dict[str, Any]], named: str) -> str:
     for line in lines:
         if wanted in (line["hid"], line["name"].strip().casefold()):
             return line["hid"]
-    raise client.fail(f"there is no staff line {named}", client.EXIT_INVALID)
+    raise client.fail(no_such("staff line", named), client.EXIT_INVALID)
 
 
 def _tried_body(
@@ -4013,7 +4014,7 @@ def find_circuit(target: Target, text: str) -> dict[str, Any]:
     if len(found) == 1:
         return client.call(target, "GET", f"/circuits/{found[0]['hid']}")
     if not found:
-        raise client.fail(f"there is no circuit {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("circuit", text), client.EXIT_INVALID)
     for one in found:
         client.say(f"  {one['hid']}  {one['name']}", err=True)
     raise client.fail(

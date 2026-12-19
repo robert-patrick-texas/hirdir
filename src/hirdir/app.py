@@ -45,6 +45,7 @@ from hirdir.auth.throttle import Throttle
 from hirdir.config import Config
 from hirdir.db.engine import POOL, make_engine, make_sessions
 from hirdir.domain import file_kinds, load, product
+from hirdir.domain.errors import no_such
 from hirdir.ids import new_hid
 from hirdir.io import background, fields, measures, tables
 from hirdir.io.store import Store
@@ -511,7 +512,7 @@ def _install_web_ui(app: FastAPI) -> None:
     @app.get("/{path:path}", include_in_schema=False)
     def page(path: str, request: Request) -> Response:
         if path == "api" or path.startswith("api/"):
-            return problems.problem(404, "Not found", "there is no such route")
+            return problems.problem(404, "Not found", no_such("route"))
         index = STATIC / "index.html"
         if not index.is_file():
             return PlainTextResponse("hirdir is running. The web UI has not been built.\n")
