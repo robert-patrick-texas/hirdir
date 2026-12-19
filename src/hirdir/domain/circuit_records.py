@@ -41,6 +41,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, choices, circuits, interfaces, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    DATES_NOT_VALID,
     REQUIRED,
     Conflict,
     Existing,
@@ -115,7 +116,6 @@ DEVICE_HOLDERS: dict[str, tuple[Any, str]] = {
 }
 # How a refusal of the Z side's dates says which it read (P-320).
 IN_FORCE = ": its own date, or the A side's where it has none"
-MAX_PRIORITY = 1000
 # The fastest port and the dearest line taken: far beyond any circuit, and within what
 # a decimal of two places keeps exactly.
 FASTEST = Decimal(10) ** 9
@@ -817,7 +817,7 @@ def _check_dates(final: Any) -> None:
         subject, whose = ("it", "") if side == "a" else ("the Z side", IN_FORCE)
         if installed is not None and activated is not None and activated < installed:
             raise Invalid(
-                "the dates are not valid",
+                DATES_NOT_VALID,
                 {
                     f"{side}_activated_on": f"must not be before the day {subject} was "
                     f"installed{whose}"
@@ -826,7 +826,7 @@ def _check_dates(final: Any) -> None:
         began = activated if activated is not None else installed
         if began is not None and disconnected is not None and disconnected < began:
             raise Invalid(
-                "the dates are not valid",
+                DATES_NOT_VALID,
                 {
                     f"{side}_disconnected_on": f"must not be before the day {subject} was "
                     f"activated, or installed{whose}"
@@ -894,15 +894,6 @@ def _open(db: Session, hid: str) -> Circuit:
             {"circuit_hid": "a retired circuit takes no new part; bring it back first"},
         )
     return circuit
-
-
-def _priority(value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
-        raise Invalid(
-            not_valid("the priority"),
-            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
-        )
-    return value
 
 
 def _stays(part: Any, fields: dict[str, Any], names: Sequence[str], what: str) -> None:
@@ -1043,9 +1034,9 @@ def add_carrier(
     beside = carriers_of(db, [circuit.hid])[circuit.hid]
     _check_segment(db, circuit.hid, values, beside)
     priority = (
-        _priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
-        else min(1 + max((other.priority for other in beside), default=0), MAX_PRIORITY)
+        else min(1 + max((other.priority for other in beside), default=0), records.MAX_PRIORITY)
     )
     link = CircuitCarrier(
         circuit_hid=circuit.hid,
@@ -1102,7 +1093,7 @@ def update_carrier(
         values["carrier_circuit_id"] = given
         values["carrier_circuit_id_key"] = records.key(given) if given else None
     if "priority" in fields:
-        values["priority"] = _priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"], "notes", link)
     told_by = ("vendor_hid", "role", "side", "carrier_circuit_id_key")

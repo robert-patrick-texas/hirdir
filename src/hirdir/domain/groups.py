@@ -44,6 +44,9 @@ from hirdir.domain import (
 from hirdir.domain import hosting as host_rules
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import (
+    A_DATE,
+    DATES_NOT_VALID,
+    MOMENT_NOT_CLEARED,
     REQUIRED,
     Conflict,
     Existing,
@@ -96,6 +99,7 @@ MEMBER_FIELDS = ("group_hid", "item_hid", "role", "position", "joined_on", "left
 # with (P-354).
 DATED = {"joined_on": "joined", "left_on": "left"}
 HAS_COME = "a day that has come: today or before"
+LEFT_BEFORE_JOINED = "must not be before the day it joined"
 OBSERVED_MASTER = ("observed_master_hid", "master_observed_at")
 # The reasons a group is to be looked at (P-350), in the order its record lists them.
 REVIEW_REASONS = (host_rules.NOT_REPORTED, host_rules.MEMBERS_DIFFER)
@@ -677,7 +681,7 @@ def _observed_master(
             )
     if at is None and "observed_master_hid" not in fields:
         raise Invalid(
-            "a moment is not cleared by itself",
+            MOMENT_NOT_CLEARED,
             {"master_observed_at": "clear observed_master_hid, and the moment goes with it"},
         )
     if at is None:
@@ -949,7 +953,7 @@ def _checked_position(value: Any) -> int | None:
 
 def _checked_day(value: Any, field: str) -> date:
     if not isinstance(value, date):
-        raise Invalid(not_valid(field), {field: "a date, as YYYY-MM-DD"})
+        raise Invalid(not_valid(field), {field: A_DATE})
     return value
 
 
@@ -976,7 +980,7 @@ def _refuse_to_come(
                 continue
         wrong[field] = HAS_COME
     if wrong:
-        raise Invalid("the dates are not valid", wrong)
+        raise Invalid(DATES_NOT_VALID, wrong)
 
 
 def _check_joining(db: Session, group: DeviceGroup, item: Item) -> None:
@@ -1248,9 +1252,7 @@ def add_members(
         if left is None:
             _check_joining(db, group, item)
         elif left < joined:
-            raise Invalid(
-                "the dates are not valid", {"left_on": "must not be before the day it joined"}
-            )
+            raise Invalid(DATES_NOT_VALID, {"left_on": LEFT_BEFORE_JOINED})
         drop, taken_on = _joining(group, given, left is not None, where)
         role = _checked_role(group, given.get("role"))
         position = _checked_position(given.get("position"))
@@ -1373,14 +1375,12 @@ def update_member(
     if "left_on" in changing and "joined_on" not in changing and joined > day:
         # No end fits one that is held with a day to come: before it, or to come as well.
         raise Invalid(
-            "the dates are not valid",
+            DATES_NOT_VALID,
             {"left_on": f"it joined on {joined}, a day to come: correct that first"},
         )
     _refuse_to_come({name: values[name] for name in DATED if name in changing}, day)
     if left is not None and left < joined:
-        raise Invalid(
-            "the dates are not valid", {"left_on": "must not be before the day it joined"}
-        )
+        raise Invalid(DATES_NOT_VALID, {"left_on": LEFT_BEFORE_JOINED})
     leaving = left is not None and not ended
     moved = values.get("position") if "position" in changing else None
     if group.type == "stack" and left is None and moved is not None and not held_later:

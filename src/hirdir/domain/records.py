@@ -17,10 +17,12 @@ from hirdir import clock, ids
 from hirdir.db.models import AuditEvent
 from hirdir.domain import audit
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import REQUIRED, Invalid, StaleVersion, not_valid
+from hirdir.domain.errors import A_DATE, DATES_NOT_VALID, REQUIRED, Invalid, StaleVersion, not_valid
 
 RECORD_STATUSES = ("draft", "active", "retired")
 RETIRED = "retired"
+# The last place a link may take in its list of carriers or contacts.
+MAX_PRIORITY = 1000
 
 
 def view_statuses(include_drafts: bool, include_archived: bool = False) -> tuple[str, ...]:
@@ -457,14 +459,14 @@ def required(name: str, value: Any) -> Any:
 def checked_day(name: str, value: Any) -> date | None:
     """Return a day a change gives, or refuse what is not a date."""
     if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):
-        raise Invalid(not_valid(name), {name: "a date, as YYYY-MM-DD"})
+        raise Invalid(not_valid(name), {name: A_DATE})
     return value
 
 
 def checked_span(start: date | None, end: date | None, field: str = "ends_on") -> None:
     """Refuse a range of days that ends before it starts. A blank is open."""
     if start is not None and end is not None and end < start:
-        raise Invalid("the dates are not valid", {field: "must not be before the day it starts"})
+        raise Invalid(DATES_NOT_VALID, {field: "must not be before the day it starts"})
 
 
 def checked_choice(value: Any, allowed: tuple[str, ...], field: str) -> str:
@@ -473,6 +475,16 @@ def checked_choice(value: Any, allowed: tuple[str, ...], field: str) -> str:
     if wanted not in allowed:
         raise Invalid(not_valid(field), {field: f"one of {', '.join(allowed)}"})
     return wanted
+
+
+def checked_priority(value: Any) -> int:
+    """Return the place of a link in its list, from 1, the first listed, or refuse it."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
+        raise Invalid(
+            not_valid("the priority"),
+            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
+        )
+    return value
 
 
 def checked_amount(name: str, value: Any) -> Decimal | None:

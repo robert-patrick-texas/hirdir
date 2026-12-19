@@ -16,7 +16,7 @@ from typing import Any
 
 from hirdir import clock
 from hirdir.domain import records
-from hirdir.domain.errors import Invalid, not_valid
+from hirdir.domain.errors import MOMENT_NOT_CLEARED, Invalid, not_valid
 
 CONDITION_LIST = "item_condition"
 # The conditions that health knows. A site may add others to the list: they say
@@ -226,7 +226,7 @@ def observation(
         return {"observed_status": None, "observed_at": None}
     if at is None and "observed_status" not in fields:
         raise Invalid(
-            "a moment is not cleared by itself",
+            MOMENT_NOT_CLEARED,
             {"observed_at": "clear observed_status, and the moment goes with it"},
         )
     if at is None:

@@ -45,6 +45,7 @@ from hirdir.domain import (
 )
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    A_DATE,
     Conflict,
     Existing,
     Invalid,
@@ -534,7 +535,7 @@ def _checked(
     for name in DAYS:
         if name in fields:
             if fields[name] is not None and not isinstance(fields[name], date):
-                raise Invalid(not_valid(name), {name: "a date, as YYYY-MM-DD"})
+                raise Invalid(not_valid(name), {name: A_DATE})
             values[name] = fields[name]
     if not_renewed.FIELD in fields:
         # Its own word, which overrides its model's; blank has its model's again.

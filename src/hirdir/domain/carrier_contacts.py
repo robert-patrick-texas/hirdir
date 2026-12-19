@@ -33,7 +33,6 @@ from hirdir.domain.errors import (
     Invalid,
     NotFound,
     no_such,
-    not_valid,
 )
 
 VENDOR_TYPE = "vendor_contact"
@@ -43,7 +42,6 @@ ROLES = CARRIER_CONTACT_ROLES
 IN_FORCE = {"account_manager": "account_managers", "support_contact": "support_contacts"}
 VENDOR_FIELDS = ("vendor_hid", "role", "contact_hid", "priority")
 CIRCUIT_FIELDS = ("circuit_hid", "side", "role", "contact_hid", "priority")
-MAX_PRIORITY = 1000
 
 CarrierSource = Literal["own", "vendor", "none"]
 SiteSource = Literal["own", "location", "site", "region"]
@@ -293,15 +291,6 @@ def of_circuits(db: Session, circuits: Sequence[Circuit]) -> dict[str, OfCircuit
 # --- what a naming may be ------------------------------------------------------------
 
 
-def _checked_priority(value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
-        raise Invalid(
-            not_valid("the priority"),
-            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
-        )
-    return value
-
-
 def _checked_contact(db: Session, value: Any) -> Contact:
     """Return the contact a naming is to name: one that is there and is not retired."""
     hid = value if isinstance(value, str) else ""
@@ -344,7 +333,7 @@ def _check_once(taken: bool, what: str) -> None:
 
 def _next(priorities: list[int]) -> int:
     """Return the priority of a naming that is listed last."""
-    return min(1 + max(priorities, default=0), MAX_PRIORITY)
+    return min(1 + max(priorities, default=0), records.MAX_PRIORITY)
 
 
 def _removal(link: Any, names: tuple[str, ...]) -> list[dict[str, Any]]:
@@ -386,7 +375,7 @@ def add_vendor_contact(
     beside = _vendor_beside(db, vendor.hid, role, None)
     _check_once(any(one.contact_hid == contact.hid for one in beside), "vendor")
     priority = (
-        _checked_priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
         else _next([one.priority for one in beside])
     )
@@ -422,7 +411,7 @@ def update_vendor_contact(
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
-        values["priority"] = _checked_priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)
     if role != link.role or contact_hid != link.contact_hid:
@@ -482,7 +471,7 @@ def add_circuit_contact(
     beside = _circuit_beside(db, circuit.hid, side, role, None)
     _check_once(any(one.contact_hid == contact.hid for one in beside), "circuit")
     priority = (
-        _checked_priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
         else _next([one.priority for one in beside])
     )
@@ -521,7 +510,7 @@ def update_circuit_contact(
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
-        values["priority"] = _checked_priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)
     if (side, role, contact_hid) != (link.side, link.role, link.contact_hid):

@@ -28,7 +28,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import catalog, health, hosting, records
 from hirdir.domain.audit import change
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import MOMENT_NOT_CLEARED, Invalid
 from hirdir.domain.held import kept_many_while_reading
 
 # What is seen of an item, given together, and the moment it was seen.
@@ -72,7 +72,7 @@ def _moment(
         return None
     if at is None and not given:
         raise Invalid(
-            "a moment is not cleared by itself",
+            MOMENT_NOT_CLEARED,
             {name: f"clear {what}, and the moment goes with it"},
         )
     return at or held or clock.now()

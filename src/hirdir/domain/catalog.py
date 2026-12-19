@@ -18,7 +18,16 @@ from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Vendor
 from hirdir.domain import choices, held, hosting, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
+from hirdir.domain.errors import (
+    A_DATE,
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    no_such,
+    not_valid,
+)
 
 VENDOR_FIELDS = ("name", "aliases", "enterprise_number", "notes", "review_status")
 KINDS = settings.CATALOG_KINDS
@@ -456,7 +465,7 @@ def checked_inherited(fields: dict[str, Any]) -> dict[str, Any]:
     for name in DATES:
         if name in fields:
             if fields[name] is not None and not isinstance(fields[name], date):
-                raise Invalid(not_valid(name), {name: "a date, as YYYY-MM-DD"})
+                raise Invalid(not_valid(name), {name: A_DATE})
             values[name] = fields[name]
     for name in AMOUNTS:
         if name in fields:

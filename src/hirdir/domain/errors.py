@@ -137,6 +137,9 @@ class SignInDelayed(DomainError):
 REQUIRED = "required"
 REQUIRED_NO_SEMICOLON = f"{REQUIRED}, with no semicolon"
 TRUE_OR_FALSE = "true or false"
+DATES_NOT_VALID = "the dates are not valid"
+A_DATE = "a date, as YYYY-MM-DD"
+MOMENT_NOT_CLEARED = "a moment is not cleared by itself"
 
 
 def not_valid(what: str) -> str:

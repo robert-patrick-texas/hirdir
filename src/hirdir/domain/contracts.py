@@ -2133,13 +2133,13 @@ def add_coverage(
         hid = entry.get("item_hid") or ""
         item = db.get(Item, hid) if isinstance(hid, str) else None
         if item is None:
-            raise Invalid(no_such("item"), {f"{where}item_hid": no_such("item", hid)})
+            raise Invalid.no_such("item", f"{where}item_hid", hid)
         # A retired item keeps the coverage it had, which has ended by a day that has
         # come, as the app ends each on the day the item is retired (P-311).
         ends_on = records.checked_day(f"{where}ends_on", entry.get("ends_on"))
         ended = ends_on is not None and ends_on <= today(db)
         if records.refuses_retired(item, "item", kept=ended):
-            raise Invalid(is_retired("the item"), {f"{where}item_hid": is_retired("this item")})
+            raise Invalid.retired("item", f"{where}item_hid")
         starts_on = _own(
             records.checked_day(f"{where}starts_on", entry.get("starts_on")), its.starts_on
         )
