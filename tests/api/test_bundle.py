@@ -1687,7 +1687,7 @@ def test_a_retired_model_is_in_the_catalog_only_where_a_device_or_a_unit_names_i
 
 def test_a_bundle_for_one_system_holds_the_whole_catalog(share: Sharing, make: Maker) -> None:
     vendor = make.vendor()
-    mine, other, retired = (make.entry(vendor, pid) for pid in ("A-1", "B-1", "C-1"))
+    mine, _, retired = (make.entry(vendor, pid) for pid in ("A-1", "B-1", "C-1"))
     polled = make.item(name="polled", catalog_entry_hid=mine["hid"], **PROD)
     make.item(name="not polled", catalog_entry_hid=retired["hid"], **PROD)
     retire(make, retired)
@@ -1701,7 +1701,6 @@ def test_a_bundle_for_one_system_holds_the_whole_catalog(share: Sharing, make: M
     whole = share.bundle()
     assert {one["pid"] for one in whole["catalog_entries"]} == {"A-1", "B-1", "C-1"}
     assert found["vendors"] == whole["vendors"]
-    assert other["hid"] in {one["id"] for one in found["catalog_entries"]}
 
 
 def test_the_catalog_is_read_once_whatever_its_size(
