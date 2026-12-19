@@ -47,6 +47,10 @@ export const OPERATOR_HINT = "The label of who in the team looks after it.";
 export const PLAN_HINT =
   "Where it is going, to a place not yet in use. It stays where it is until the place is made active, then moves there.";
 
+/** What a new item needs, one of them at least. */
+const KNOWN_BY =
+  "something to know it by: a serial number with a catalog entry, an asset tag, a name or a hostname.";
+
 /** The item just made, as the notice of the page names it: a link to it. */
 export function madeLink(item: Item): { to: string; text: string } {
   return { to: `/items/${encodeURIComponent(item.hid)}`, text: itemName(item) };
@@ -196,14 +200,10 @@ export function NewItem({ states, within, onCancel, onCreated, onAnother }: NewI
         {within ? (
           <p className="hint">
             A minor item of {within.name}: a power supply, a module, a transceiver. Left blank, its
-            owner, location and lifecycle state follow the item it is in. It needs something to know
-            it by: a serial number with a catalog entry, an asset tag, a name or a hostname.
+            owner, location and lifecycle state follow the item it is in. It needs {KNOWN_BY}
           </p>
         ) : (
-          <p className="hint">
-            An item needs something to know it by: a serial number with a catalog entry, an asset
-            tag, a name or a hostname. Leave the rest blank to fill in later.
-          </p>
+          <p className="hint">An item needs {KNOWN_BY} Leave the rest blank to fill in later.</p>
         )}
       </CreateForm>
     </OffersNewModel.Provider>
