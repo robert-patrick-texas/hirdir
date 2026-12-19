@@ -911,6 +911,11 @@ def test_contracts_are_shown_covered_rolled_in_and_renewed(
     withdrawn = run("contracts", "renew", "CON-2-R1", "--withdraw").stdout
     assert "the term that was to begin is withdrawn" in withdrawn
     run("contracts", "renew", "CON-2-R1", "--withdraw", expect=4)
+    unknown = run(
+        "agreements", "renew", "Cisco Enterprise Agreement", "--from", "2100-01-01",
+        "--to", "2100-12-31", "--member", "CON-9=same", expect=4,
+    )  # fmt: skip
+    assert "hirdir: no contract CON-9 in this agreement" in unknown.stderr
     of_agreement = run(
         "agreements", "renew", "Cisco Enterprise Agreement", "--from", "2100-01-01",
         "--to", "2100-12-31",

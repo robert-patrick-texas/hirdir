@@ -2782,11 +2782,12 @@ def _members(target: Target, agreement_hid: str, given: list[str]) -> list[dict[
                 ]
             }
             found = client.call(
-                target, "GET", "/contracts", params={"filter": json.dumps(named), "limit": 2}
+                target, "GET", "/contracts", params={"filter": json.dumps(named), "limit": 1}
             )["items"]
-            if len(found) != 1:
+            # A contract in an agreement is with its vendor, and a vendor's numbers are unique.
+            if not found:
                 raise client.fail(
-                    f"no one contract {contract} in this agreement", client.EXIT_INVALID
+                    f"{no_such('contract', contract)} in this agreement", client.EXIT_INVALID
                 )
             hid = found[0]["hid"]
         member: dict[str, Any] = {"contract_hid": hid, "renewal": choice}
