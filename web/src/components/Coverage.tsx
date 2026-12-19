@@ -1361,7 +1361,7 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
       <p className="hint">
         Find each item and add it to the list. One request then covers all of them, or none. To
         cover many items at once, use the item grid: tick the rows, or all that match a filter, then
-        choose Cover with a contract.
+        press Cover with a contract.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={["starts_on", "ends_on"]} labels={labels} />
