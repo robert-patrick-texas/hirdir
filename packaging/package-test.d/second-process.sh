@@ -121,7 +121,7 @@ second_process() {
     code=0
     echo no | inside --fed hirdir admin reset >"$work/worker-alone.out" 2>&1 || code=$?
     expect "pkg with the process of the background work alone running, hirdir admin reset refuses, names it and not the server, and says that systemctl stop hirdir stops both" \
-        "$(units_are) $code $(grep -c "the service is running, the process of the background work (hirdir-worker.service): stop it first, with \`sudo systemctl stop hirdir\`, which stops the server and the process of the background work" "$work/worker-alone.out") $(grep -c 'the server on' "$work/worker-alone.out")" \
+        "$(units_are) $code $(grep -c "the service is running, the process of the background work (hirdir-worker.service): stop it first, so that nobody is at work while the inventory goes. \`sudo systemctl stop hirdir\` stops the server and the background work." "$work/worker-alone.out") $(grep -c 'the server on' "$work/worker-alone.out")" \
         "inactive active 1 1 0"
     check "pkg systemctl stop hirdir-worker" inside systemctl stop hirdir-worker.service
     code=0

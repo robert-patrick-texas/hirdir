@@ -34,7 +34,7 @@ from hirdir.db.engine import SQLITE_PRAGMAS, make_engine, make_sessions
 from hirdir.db.models import ReferenceFile
 from hirdir.domain import accounts, audit, settings
 from hirdir.domain import reset as reset_rules
-from hirdir.domain.errors import DomainError
+from hirdir.domain.errors import DomainError, no_such
 from hirdir.io import background, examples
 from hirdir.io import store as file_store
 from hirdir.io.store import Store
@@ -179,13 +179,13 @@ def _one_worker(state_dir: Path) -> BinaryIO:
 
 @admin.command()
 def work() -> None:
-    """Do the background work. This is what the hirdir-worker service starts.
+    """Do the background work. The hirdir-worker service starts it.
 
-    It applies the imports and bulk edits that wait, looking for them every second,
-    does what is done by the clock, and works out the long reports ahead, at night and
-    after a change, keeping them in the database for the server to give. It answers
-    nothing on the network. Stopped, it stops after the batch it is applying, and that
-    job is resumed by applying it again.
+    It looks every second for imports and bulk edits that wait, and applies them. It
+    does the work that runs by the clock. It works out the long reports ahead, at night
+    and after a change, and keeps them in the database for the server. It answers
+    nothing on the network. A stop waits for the end of the batch under way; apply that
+    job again to finish it.
     """
     config = _load()
     lock = _one_worker(config.state_dir)
@@ -214,10 +214,7 @@ def migrate() -> None:
 
 # --access-code of create-user and reset-access-code, which takes no value: the code is
 # typed on the input, never on the command line (P-382).
-TYPED_CODE = (
-    "Set a code of your choosing instead of having one made: asked for twice on a terminal, "
-    "or read from one line of the input."
-)
+TYPED_CODE = "Type your own code: twice on a terminal, or on one line of the input."
 CODE_PROMPTS = ("Access code", "Access code again")
 
 
@@ -237,9 +234,9 @@ def create_user(
         typer.Option(
             "--kind",
             metavar="person|service|agent",
-            help="A person, who signs in with an access code; a service account, which "
-            "does a fixed job; or an agent, answerable to the person --for names. A "
-            "service account and an agent hold tokens, made on their page.",
+            help="person: signs in with an access code. service: does a fixed job. agent: "
+            "answerable to the person --for names. A service account and an agent hold "
+            "tokens, made on their page.",
         ),
     ] = "person",
     answerable: Annotated[
@@ -247,7 +244,7 @@ def create_user(
         typer.Option(
             "--for",
             metavar="USERNAME",
-            help="Of an agent, and needed by it: the person answerable for it (P-316).",
+            help="The person answerable for an agent. An agent needs one.",
         ),
     ] = None,
     group: Annotated[
@@ -262,21 +259,20 @@ def create_user(
         bool,
         typer.Option(
             "--no-role",
-            help="Make a person who holds no role, of its own or through a group: it cannot "
-            "sign in until an Admin gives it one (P-313).",
+            help="Make a person with no role, own or by a group. It cannot sign in until an "
+            "Admin gives it one.",
         ),
     ] = False,
 ) -> None:
-    """Create a user and print the access code, which is not shown again, or set a code of
-    your choosing with --access-code, typed on the input and never on the command line.
+    """Create a user and print its access code once. With --access-code, type your own
+    code on the input, never on the command line.
 
-    The person is a contact: --name, with --email, --phone and --phone2 where known,
-    makes it with the user. Without them the user has no contact until an Admin gives
-    it one, and is shown by its username. --group puts it in each group named, and a
-    group that grants a role gives it that role (P-304). A person is made with a role,
-    by --role or a --group that grants one, or with --no-role (P-313). --kind service
-    and --kind agent make an account that holds tokens and no access code; an agent is
-    answerable to the person --for names, and is never Admin (P-316).
+    --name makes the contact the person is, with --email, --phone and --phone2. Without
+    --name the user has no contact until an Admin gives it one, and shows by its
+    username. --group puts it in each group named. A group that grants a role gives it
+    that role. A person gets a role by --role or a --group, or is made with --no-role.
+    --kind service and --kind agent make an account that holds tokens, not an access
+    code. An agent is answerable to the person --for names, and is never Admin.
     """
     if role is not None and role not in [r.value for r in Role]:
         raise _fail("the role must be viewer, inventory or admin", 2)
@@ -306,7 +302,7 @@ def create_user(
             if answerable is not None:
                 responsible = accounts.find_user(db, answerable)
                 if responsible is None:
-                    raise _fail(f"there is no user named {answerable}", 4)
+                    raise _fail(no_such("user", answerable), 4)
             user, code = accounts.create_user(
                 db,
                 audit.SYSTEM,
@@ -349,8 +345,7 @@ def create_user(
 
 # Why a person is not made with no role, and what to give (P-313).
 NO_ROLE_REFUSED = (
-    "a person is made with a role, since an account with no role does not sign in: give "
-    "--role, a --group that grants one, or --no-role to make it with none"
+    "an account with no role does not sign in: give --role, a --group that grants one, or --no-role"
 )
 # What an account made with no role is told, by its kind (P-299, P-306).
 NO_ROLE_WARNING = {
@@ -371,7 +366,7 @@ def reset_access_code(
     with make_sessions(make_engine(config.database_url))() as db:
         user = accounts.find_user(db, username)
         if user is None:
-            raise _fail(f"there is no user named {username}", 4)
+            raise _fail(no_such("user", username), 4)
         try:
             code = accounts.set_access_code(db, audit.SYSTEM, user.hid, typed)
             db.commit()
@@ -593,8 +588,8 @@ def _backup_held(config: Config, source: Path) -> Path:
 
 @admin.command()
 def backup() -> None:
-    """Copy the database into the backup directory, with the content of the reference
-    files it names beside it, and keep only the newest few."""
+    """Copy the database and the reference files it names into the backup directory. Keep
+    only the newest few."""
     config = _load()
     try:
         made = _backup(config)
@@ -883,9 +878,8 @@ def _need_stopped(config: Config, so_that: str, listening: bool = True) -> None:
     found = _running(config, listening)
     if found:
         raise _fail(
-            f"the service is running, {' and '.join(found)}: stop it first, with "
-            "`sudo systemctl stop hirdir`, which stops the server and the process of the "
-            f"background work, so that {so_that}"
+            f"the service is running, {' and '.join(found)}: stop it first, so that "
+            f"{so_that}. `sudo systemctl stop hirdir` stops the server and the background work."
         )
 
 
@@ -900,14 +894,14 @@ def reset(
     ] = False,
     yes: Annotated[bool, typer.Option("--yes", help="Go on without asking. For a script.")] = False,
 ) -> None:
-    """Clear the inventory, to start over after trying things out. Stop the service first.
+    """Clear the inventory, to start over after a trial. Stop the service first.
 
-    Removes every item with its addresses and memberships, every device group,
-    network, catalog entry, vendor, owner and tag, every reference with the content of
-    its file, the stored imports and the history of those records. Accounts, roles,
-    the contact each user is, settings, choices, the lists of countries and states and
-    lifecycle rules stay, unless --everything is given, which starts the lists again as
-    a new installation has them. A backup is taken first, with the files.
+    Removes every item with its addresses and memberships. Removes every device group,
+    network, catalog entry, vendor, owner and tag. Removes every reference with its
+    file, the stored imports and the history of those records. Accounts, roles, the
+    contact each user is, settings, choices, lifecycle rules and the lists of countries
+    and states stay. --everything removes those too, as on a new installation. A backup
+    is taken first, with the files.
     """
     config = _load()
     target = _sqlite_path(config)
@@ -928,11 +922,11 @@ def reset(
         say(f"  the content of {contents:,} files, {size:,} bytes, in {live.root}")
     say("  and the history of those records.")
     if everything:
-        say(
-            f"  and, with --everything, the {accounts_held} accounts, the groups, roles and "
-            "tokens, the settings, the choices, the lists of countries and states as they "
-            "were changed, the lifecycle rules and the whole audit trail."
-        )
+        say("  and, with --everything:")
+        say(f"    the {accounts_held} accounts, with their groups, roles and tokens;")
+        say("    the settings, the choices and the lifecycle rules;")
+        say("    the changes to the lists of countries and states;")
+        say("    the whole audit trail.")
     else:
         say(
             "Accounts, roles, the contact each user is, settings, choices, the lists of "
@@ -974,10 +968,10 @@ def reset(
 def load_examples() -> None:
     """Load the fictional inventory of the examples, to try hirdir. Stop the service first.
 
-    Every file of the examples is imported, in the load order, into an inventory that
-    holds nothing yet, so that `hirdir admin reset` takes them again and nothing else.
-    The lists of countries and states are not, which a reset keeps.
-    It refuses an inventory that holds any record. Accounts and settings are not touched.
+    It imports every file of the examples, in the load order, into an empty inventory.
+    `hirdir admin reset` then removes them, and nothing else. The lists of countries and
+    states stay as they are, as a reset keeps them. It refuses an inventory that holds
+    any record. It leaves accounts and settings alone.
     """
     config = _load()
     path = config.database_path

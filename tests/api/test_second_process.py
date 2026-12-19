@@ -620,7 +620,7 @@ def test_the_commands_that_need_the_service_stopped_refuse_and_say_which_runs(
             said = " ".join(result.output.split())
             assert result.exit_code == 1, said
             assert f"hirdir: the service is running, {named}: stop it first" in said
-            assert "`sudo systemctl stop hirdir`, which stops the server and the process" in said
+            assert "`sudo systemctl stop hirdir` stops the server and the background work." in said
             assert not not_named or not_named not in said.split(": stop it first")[0]
     finally:
         for lock in held:

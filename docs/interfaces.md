@@ -4023,9 +4023,8 @@ hirdir admin serve --work                        # both in one process, for deve
 
 `hirdir admin create-user` makes a person with a role (P-313), as New user does on
 the web page (P-299): a person with no `--role` and no `--group` that grants one is
-refused, exit `4`, before anything is made, with `hirdir: a person is made with a role,
-since an account with no role does not sign in: give --role, a --group that grants one,
-or --no-role to make it with none`. With `--no-role` the account is made and the warning
+refused, exit `4`, before anything is made, with `hirdir: an account with no role does not
+sign in: give --role, a --group that grants one, or --no-role`. With `--no-role` the account is made and the warning
 is printed, on standard error, `NAME holds no role, and cannot sign in until an Admin
 gives it one`; a group that grants a role still gives it one, and then there is no
 warning. `--role` with `--no-role` is a mistake of usage, exit `2`, `hirdir: --role and

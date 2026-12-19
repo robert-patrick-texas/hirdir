@@ -24,10 +24,9 @@ Labels = Annotated[
     typer.Option(
         "--operator",
         metavar="LABEL=ACTION",
-        help="What becomes of an operator, once for each: LABEL=retire, which releases "
-        "what the label is on, LABEL=keep, LABEL=open, which leaves it with nobody "
-        "behind it, or LABEL=hand_over:CONTACT, the email address, name or HID of who "
-        "it goes to.",
+        help="What becomes of an operator, once for each. LABEL=retire releases what the "
+        "label is on. LABEL=keep keeps it. LABEL=open leaves it with nobody behind it. "
+        "LABEL=hand_over:CONTACT gives it to a contact, by email address, name or HID.",
     ),
 ]
 Agents = Annotated[
@@ -35,9 +34,9 @@ Agents = Annotated[
     typer.Option(
         "--agent",
         metavar="USERNAME=ACTION",
-        help="Where the user is retired: what becomes of an agent answerable to it, once "
-        "for each: USERNAME=retire, or USERNAME=hand_over:USER, the username or HID of the "
-        "person answerable for it from then on (P-316).",
+        help="Where the user is retired: what becomes of each agent answerable to it. "
+        "USERNAME=retire retires it. USERNAME=hand_over:USER makes another person "
+        "answerable for it, by username or HID.",
     ),
 ]
 DryRun = Annotated[
