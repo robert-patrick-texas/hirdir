@@ -194,15 +194,11 @@ vakr and sunstone each keep a read-only copy, which they take from the bundle, n
 hirdir's API (P-391, netops-contract D-21). The lists of types and functions are read
 from `GET /choices`, because a site may change them, so neither project hard-codes them.
 
-**The catalog in the bundle.** Every bundle, the one for one tool too, holds two lists
-(contract 1.2.0):
-- `vendors`: `id` and `hid`, `name`, `aliases` and `enterprise_number`.
-- `catalog_entries`: `id` and `hid`, `vendor_id`, `pid`, `pid_aliases`, `model_name`,
-  `kind`, `type`, `function` and `sys_object_ids`.
-
-An empty list is `[]`, and a number that is not there is `null`. Each device still
-gives its vendor, PID, model name, kind, type and function, and names its entry in
-`catalog_entry_hid`.
+**The catalog in the bundle.** Every bundle, the one for one tool too, holds two lists,
+`vendors` and `catalog_entries` (contract 1.2.0). Each record has `id` and `hid`, and
+the fields above; a catalog entry names its vendor in `vendor_id`. An empty list is `[]`,
+and a number that is not there is `null`. Each device still gives its vendor, PID, model
+name, kind, type and function, and names its entry in `catalog_entry_hid`.
 
 The lists hold the whole catalog, not only the models of the bundle's devices. A tool
 recognizes a model by what a device reports, and a switch may be swapped for a model
