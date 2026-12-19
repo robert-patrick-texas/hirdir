@@ -71,7 +71,7 @@ from hirdir.domain.nodes import Layout, Nodes
 from hirdir.io.columns import moment_text
 
 CONTRACT = "netops/exchange/1"
-CONTRACT_VERSION = "1.1.0"
+CONTRACT_VERSION = "1.2.0"
 SYSTEM = "hirdir"
 MEDIA_TYPE = "application/json"
 MAX_NAME = 200
@@ -84,6 +84,9 @@ ANSWERS = (groups.MASTER, "active")
 ADMIN_STATES = (ENABLED, MAINTENANCE, PING, DISABLED)
 MODEL = ("vendor", "pid", "model_name", "catalog_entry_hid", "kind", "type", "function")
 NO_MODEL: dict[str, Any] = dict.fromkeys(MODEL)
+# What the catalog of a bundle holds of a vendor and of a model, besides its keys (P-391).
+VENDOR = ("name", "aliases", "enterprise_number")
+ENTRY = ("pid", "pid_aliases", "model_name", "kind", "type", "function", "sys_object_ids")
 CODELESS = "it has no code"
 # One from before 0.9.20, when such a code was taken.
 BAD_CODE = "its code holds a line break or a control character"
@@ -358,30 +361,38 @@ class Bundle:
         self.replaces = ended.replaces(self.taken, self.devices)
 
     def _read_names(self) -> None:
-        """Read what many records name, each once: the models, the vendors, the networks
-        and the IDs that other systems have."""
+        """Read what many records name, each once: the catalog, the networks and the IDs
+        that other systems have."""
         db = self.db
-        self.vendors = dict(db.execute(select(Vendor.hid, Vendor.name)).all())
-        self.networks = dict(db.execute(select(Network.hid, Network.label)).all())
-        self.models = {
-            row.hid: dict(
-                zip(
-                    MODEL,
-                    (self.vendors[row.vendor_hid], row.pid, row.model_name, *row[:4]),
-                    strict=True,
-                )
+        self.vendors = {
+            row.hid: row
+            for row in db.execute(
+                select(Vendor.hid, *(getattr(Vendor, name) for name in VENDOR)).order_by(Vendor.hid)
             )
+        }
+        self.networks = dict(db.execute(select(Network.hid, Network.label)).all())
+        self.catalog = {
+            row.hid: row
             for row in db.execute(
                 select(
                     CatalogEntry.hid,
-                    CatalogEntry.kind,
-                    CatalogEntry.type,
-                    CatalogEntry.function,
                     CatalogEntry.vendor_hid,
-                    CatalogEntry.pid,
-                    CatalogEntry.model_name,
-                )
+                    CatalogEntry.record_status,
+                    *(getattr(CatalogEntry, name) for name in ENTRY),
+                ).order_by(CatalogEntry.hid)
             )
+        }
+        self.models = {
+            hid: {
+                "vendor": self.vendors[row.vendor_hid].name,
+                "pid": row.pid,
+                "model_name": row.model_name,
+                "catalog_entry_hid": hid,
+                "kind": row.kind,
+                "type": row.type,
+                "function": row.function,
+            }
+            for hid, row in self.catalog.items()
         }
         self.known_as: dict[tuple[str, str], dict[str, str]] = {}
         mine = (
@@ -447,7 +458,15 @@ class Bundle:
         }
 
     def _model(self, hid: str | None) -> Record:
+        """Return the fields of a model that a record names, and have the catalog hold it."""
+        if hid is not None:
+            self.used.add(hid)
         return self.models.get(hid or "", NO_MODEL)
+
+    def _vendor(self, hid: str | None) -> str | None:
+        """Return the name of a vendor, a carrier's among them."""
+        found = self.vendors.get(hid or "")
+        return found.name if found else None
 
     def _run_by(self, hid: str | None) -> str | None:
         if hid is not None:
@@ -680,7 +699,7 @@ class Bundle:
                     "name": circuit.name,
                     "enterprise_circuit_id": circuit.enterprise_circuit_id,
                     "circuit_type": circuit.circuit_type,
-                    "carrier": self.vendors.get(circuit.carrier_hid or ""),
+                    "carrier": self._vendor(circuit.carrier_hid),
                     "carrier_hid": circuit.carrier_hid,
                     "carrier_circuit_id": circuit.carrier_circuit_id,
                     "port_mbps": _number(circuit.port_mbps),
@@ -750,7 +769,7 @@ class Bundle:
                 _keys(one)
                 | {
                     "name": one.name,
-                    "carrier": self.vendors.get(one.carrier_hid or ""),
+                    "carrier": self._vendor(one.carrier_hid),
                     "carrier_hid": one.carrier_hid,
                 }
                 | self._ids(circuit_groups.RECORD_TYPE, one.hid)
@@ -810,6 +829,27 @@ class Bundle:
                 | _standing(one)
                 for one in places.regions.values()
                 if one.hid in places.used
+            ],
+        )
+
+    def _catalog(self) -> Iterator[tuple[str, list[Record]]]:
+        """Yield the catalog, the same for every bundle: every vendor, and every model but a
+        retired one that no record of the bundle names (P-391)."""
+        yield (
+            "catalog_entries",
+            [
+                _keys(one)
+                | {"vendor_id": one.vendor_hid}
+                | {name: getattr(one, name) for name in ENTRY}
+                for one in self.catalog.values()
+                if one.record_status != "retired" or one.hid in self.used
+            ],
+        )
+        yield (
+            "vendors",
+            [
+                _keys(one) | {name: getattr(one, name) for name in VENDOR}
+                for one in self.vendors.values()
             ],
         )
 
@@ -874,6 +914,7 @@ class Bundle:
                 self.db.expunge_all()
                 yield name, found
         yield from self._others()
+        yield from self._catalog()
 
     def written(self) -> Iterator[str]:
         """Yield the bundle as the text of one JSON object, a record to a line. Each piece
