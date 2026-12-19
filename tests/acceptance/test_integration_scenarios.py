@@ -1561,10 +1561,8 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
     admin: Desk, desk: Desk, tmp_path: Path
 ) -> None:
     monitor = admin.monitor()
-    cisco = desk.vendor("Cisco")
     aliases = ["Cisco Systems", "Cisco Systems, Inc."]
-    body = {"row_version": cisco["row_version"], "aliases": aliases, "enterprise_number": 9}
-    cisco = desk.patch(f"/vendors/{cisco['hid']}", body)
+    cisco = desk.post("/vendors", {"name": "Cisco", "aliases": aliases, "enterprise_number": 9})
     carrier = desk.vendor("Example Telecom")
     model = desk.entry(
         "C9300-48P",
