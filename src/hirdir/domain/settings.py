@@ -563,16 +563,17 @@ SPECS: dict[str, Spec] = {
     ),
     load.OVER_SETTING: Spec(
         load.DEFAULT_OVER_SECONDS,
-        "the seconds over which the server reads the two measures of the ceiling. For as "
-        "long after it last refuses reads, it still refuses reports, exports and previews",
+        "the seconds over which the server reads the two measures of the ceiling. For that "
+        "many seconds after it last refuses reads, it still refuses reports, exports and "
+        "previews",
         _whole(load.OVER_SETTING, load.FEWEST_OVER_SECONDS, load.MOST_OVER_SECONDS, " of seconds"),
     ),
     # 0.9.11: the long reports worked out again by day (P-276). The second process reads
     # it at each look.
     AHEAD_SETTING: Spec(
         DEFAULT_AHEAD_AFTER_SECONDS,
-        "how long after the newest change the background work works the long reports "
-        "out again, in seconds. 0: when it starts and at five past midnight alone",
+        "the seconds after the newest change before the background work works out the long "
+        "reports again. 0: only when it starts and at five past midnight",
         _whole(AHEAD_SETTING, 0, MOST_AHEAD_AFTER_SECONDS, " of seconds"),
     ),
     # 0.9.14: the least length of a typed access code (P-295); 0.9.15: and of a made one

@@ -872,6 +872,28 @@ def test_what_an_agreement_must_be(desk: Desk) -> None:
     )
 
 
+def test_a_period_that_ends_too_soon_by_the_agreements_next_term_says_so(desk: Desk) -> None:
+    desk.catalog()
+    agreement = desk.agreement(starts_on=LAST_YEAR, ends_on=NEXT_YEAR)
+    desk.post(
+        f"/agreements/{agreement['hid']}/renew",
+        {"row_version": agreement["row_version"], "starts_on": day(30), "ends_on": day(60)},
+        200,
+    )
+    inside = desk.contract("CON-1", agreement_hid=agreement["hid"])
+    # The contract has no next term of its own. The agreement's next term ends on day 60,
+    # before the contract's new start, so the refusal names the agreement's next term.
+    refused = desk.patch(
+        f"/contracts/{inside['hid']}",
+        {"row_version": inside["row_version"], "starts_on": day(100)},
+        422,
+    )
+    assert errors(refused)["ends_on"] == (
+        "the period would end before it starts, with its agreement's dates, now or once its "
+        "own or its agreement's next term begins"
+    )
+
+
 def test_the_reports_are_by_contract_and_the_blank_row_is_what_none_covers(desk: Desk) -> None:
     entry = desk.catalog()
     both, one, bare = (desk.switch(entry, f"FCW-{number}") for number in range(3))

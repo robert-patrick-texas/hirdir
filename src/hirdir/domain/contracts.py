@@ -1094,8 +1094,8 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
         raise Invalid(
             "the contract would end before it starts",
             {
-                which: "the period would end before it starts, with the dates of its "
-                "agreement, now or once its next term begins"
+                which: "the period would end before it starts, with its agreement's dates, now "
+                "or once its own or its agreement's next term begins"
             },
         )
     if "number_key" in values or "vendor_hid" in values:
