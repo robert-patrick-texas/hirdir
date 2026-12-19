@@ -541,7 +541,7 @@ test("a busy server is said with its wait, and Try again asks at once; a job tha
   // A session that ended: the sign-in page says so.
   reads.list = { status: 401, title: "Not signed in", detail: "the session has ended" };
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to hirdir" })).toBeVisible();
-  await expect(page.locator("main")).toContainText("Your session has ended.");
+  await expect(page.locator("main")).toContainText("Session ended.");
   await cleanButForReach(page, seen, ["503 GET", "503 GET", "404 GET", "401 GET"]);
 });
 

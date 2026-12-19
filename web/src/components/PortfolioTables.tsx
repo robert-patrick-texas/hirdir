@@ -214,7 +214,7 @@ function Models({ models, money, choices }: ModelsProps) {
           <table data-testid="portfolio-models">
             <caption>
               One row for each model that has items in view, with the dates of the model. Covered
-              until is the soonest day the cover of one of its covered items runs out.
+              until is the first day that the cover of one of its covered items runs out.
             </caption>
             <thead>
               <tr>
@@ -293,7 +293,7 @@ function Agreements({ agreements }: { agreements: Portfolio["agreements"] }) {
     <>
       <h3 id="portfolio-agreements">Support agreements</h3>
       {agreements.length === 0 ? (
-        <p className="muted">There is no support agreement with this vendor.</p>
+        <p className="muted">No support agreement with this vendor.</p>
       ) : (
         <div className="scroll">
           <table data-testid="portfolio-agreements">

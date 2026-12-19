@@ -59,7 +59,7 @@ export function LocationField({ site, ...props }: LocationFieldProps) {
       how={
         site
           ? "To choose one, type a part of its name or code, or of the location it is in."
-          : "To choose one, type a part of its name or code, or of the name of its site, of the region of that site or of the location it is in."
+          : "To choose one, type a part of its name or code. A part of the name of its site, its region or the location it is in works too."
       }
       find={(typed, signal) => findLocations(typed, site, signal)}
       none={site ? undefined : (asked, again) => <SitesThatMatch asked={asked} again={again} />}

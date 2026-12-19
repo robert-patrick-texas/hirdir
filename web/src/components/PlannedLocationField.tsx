@@ -40,7 +40,7 @@ export function PlannedLocationField(props: PickFieldProps) {
     <PickField
       {...props}
       noun={["location", "locations"]}
-      how="Only a place that is not in use yet is offered: a draft, or one within a draft site or region. To choose one, type a part of its name or code, or of the name of its site."
+      how="Only a place not yet in use is offered: a draft, or one within a draft site or region. To choose one, type a part of its name or code, or of the name of its site."
       find={find}
     />
   );

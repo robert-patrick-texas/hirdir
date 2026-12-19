@@ -40,6 +40,7 @@ import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
 import { levelLabel, placePath } from "../lib/places";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, saved } from "../lib/words";
 
 /** The address of the list of one country's states, on this page. */
 export function statesPath(country: string): string {
@@ -58,9 +59,9 @@ function countrySpecs(country: Country | null): FieldSpec[] {
       kind: "text",
       required: true,
       maxLength: 2,
-      hint: "Its ISO 3166-1 alpha-2 code, two letters, as MX: kept in capitals. A code that an address holds is not changed.",
+      hint: "Its ISO 3166-1 alpha-2 code, two letters, such as MX, kept in capitals. A code that an address holds cannot change.",
       ...(country?.code === US
-        ? { shownAs: () => "US, which the United States keeps: it may be renamed" }
+        ? { shownAs: () => "US, which the United States keeps: it can be renamed" }
         : {}),
     },
     {
@@ -82,7 +83,7 @@ const STATE_SPECS: FieldSpec[] = [
     kind: "text",
     required: true,
     maxLength: 3,
-    hint: "The part of its ISO 3166-2 code after the hyphen, 1 to 3 letters and digits, as TX of US-TX: kept in capitals. A code that an address holds is not changed.",
+    hint: "The part of its ISO 3166-2 code after the hyphen, 1 to 3 letters and digits, such as TX of US-TX, kept in capitals. A code that an address holds cannot change.",
   },
   {
     name: "name",
@@ -147,8 +148,8 @@ export function CountriesList({ mayEdit }: ListProps) {
       const gone = counts?.get(country.code) ?? 0;
       changed(
         gone > 0
-          ? `${country.name} was removed, with its ${plural(gone, "state")}.`
-          : `${country.name} was removed.`,
+          ? `${country.name} removed, with its ${plural(gone, "state")}.`
+          : `${country.name} removed.`,
       );
     }
   }
@@ -179,7 +180,7 @@ export function CountriesList({ mayEdit }: ListProps) {
             // The form is gone: the keyboard goes to the new row's Edit, once the list
             // is read again and the row is there (review of the web, finding 10).
             openers.closed(country.hid, true);
-            changed(`${country.name} was added, as ${country.code}.`);
+            changed(`${country.name} added, as ${country.code}.`);
           }}
           onCancel={() => setAdding(false)}
           submitLabel="Add country"
@@ -190,7 +191,7 @@ export function CountriesList({ mayEdit }: ListProps) {
       <Problem error={action.error} labels={ROW_LABELS} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {countries.loading && !countries.data && <UnderWay words="Loading…" />}
+      {countries.loading && !countries.data && <UnderWay words={LOADING} />}
       {countries.data && sorting.state !== null && (
         <p className="actions">
           <button type="button" onClick={sorting.reset}>
@@ -280,7 +281,7 @@ export function CountriesList({ mayEdit }: ListProps) {
                               {count === null ? (
                                 <p role="status">
                                   {states.error ? (
-                                    "How many states it has could not be read, so it is not removed from here. Close this, and load the page again."
+                                    "Could not count its states, so it cannot be removed here. Close this, then load the page again."
                                   ) : (
                                     <UnderWay words="Reading its states…" inline live={false} />
                                   )}
@@ -292,9 +293,9 @@ export function CountriesList({ mayEdit }: ListProps) {
                                     : count === 1
                                       ? "Its one state is removed with it, in the same change."
                                       : `Its ${plural(count, "state")} are removed with it, in the same change.`}{" "}
-                                  A country that an address holds, or one of whose states an address
-                                  holds, is not removed: the server refuses, and names the first
-                                  place that holds it.
+                                  The server refuses to remove a country that an address holds, or
+                                  whose state an address holds. It names the first place that holds
+                                  it.
                                 </p>
                               )}
                             </ConfirmButton>
@@ -317,7 +318,7 @@ export function CountriesList({ mayEdit }: ListProps) {
                           }
                           onSaved={() => {
                             close(country.hid, true);
-                            changed(`${country.name} was saved.`);
+                            changed(saved(country.name));
                           }}
                           onClose={() => close(country.hid)}
                           onReload={countries.reload}
@@ -331,7 +332,7 @@ export function CountriesList({ mayEdit }: ListProps) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={columns} className="muted">
-                    There are no countries.
+                    No countries.
                   </td>
                 </tr>
               )}
@@ -397,7 +398,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/states/{hid}", { path: { hid: state.hid } }),
     );
-    if (result.ok) changed(`${state.name} was removed.`);
+    if (result.ok) changed(`${state.name} removed.`);
   }
 
   return (
@@ -449,7 +450,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
             setAdding(false);
             // The keyboard goes to the new row's Edit, as for a new country (finding 10).
             openers.closed(state.hid, true);
-            changed(`${state.name} was added to ${name}, as ${state.code}.`);
+            changed(`${state.name} added to ${name}, as ${state.code}.`);
           }}
           onCancel={() => setAdding(false)}
           submitLabel="Add state"
@@ -461,7 +462,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
       <Problem error={action.error} labels={ROW_LABELS} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {states.loading && !states.data && <UnderWay words="Loading…" />}
+      {states.loading && !states.data && <UnderWay words={LOADING} />}
       {states.data && (
         <div className="scroll">
           <table data-testid="states" data-country={code} className="country-list">
@@ -514,8 +515,8 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
                           disabled={action.busy}
                         >
                           <p>
-                            A state that an address holds is not removed: the server refuses, and
-                            names the first place that holds it.
+                            The server refuses to remove a state that an address holds. It names the
+                            first place that holds it.
                           </p>
                         </ConfirmButton>
                       </td>
@@ -536,7 +537,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
                         }
                         onSaved={() => {
                           close(state.hid, true);
-                          changed(`${state.name} was saved.`);
+                          changed(saved(state.name));
                         }}
                         onClose={() => close(state.hid)}
                         onReload={states.reload}
@@ -549,7 +550,7 @@ export function StatesList({ mayEdit, country, onCountry }: StatesListProps) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={columns} className="muted" data-testid="no-states">
-                    {name} has no states listed: the state of an address there is typed as text.
+                    {name} has no states listed: type the state of an address there as text.
                   </td>
                 </tr>
               )}
@@ -652,14 +653,14 @@ export function UnlistedAddresses({ turn, ready }: { turn: number; ready: boolea
         Addresses not in the lists
       </h2>
       <p className="hint">
-        Each country and state of an address that no list holds: as it was typed before the lists
-        were kept, or a state typed for a country with no states listed, once an Admin adds the
-        first state of that country. The retired places and the drafts are among them. Open a place
-        and choose the country or the state it is from the lists in its Details. A value that a list
-        holds once it is added there leaves this list too.
+        Each country and state of an address that no list holds. Some were typed before the lists
+        were kept. Others are states typed for a country with no states listed, which show here once
+        an Admin adds its first state. The retired places and the drafts are among them. Open a
+        place, and choose its country or state from the lists in its Details. A value also leaves
+        this list once a list holds it.
       </p>
       <Problem error={unlisted.error} />
-      {unlisted.loading && !page && <UnderWay words="Loading…" />}
+      {unlisted.loading && !page && <UnderWay words={LOADING} />}
       {page && page.total === 0 && (
         <p className="muted" data-testid="unlisted-none">
           Every address holds a country and a state of the lists.

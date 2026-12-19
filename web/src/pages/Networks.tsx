@@ -28,6 +28,7 @@ import type { FieldSpec } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, saved } from "../lib/words";
 
 type Network = Schemas["NetworkOut"];
 
@@ -148,8 +149,8 @@ export function AllAddresses() {
       <AddressNav />
       <h1>Addresses</h1>
       <p>
-        Every address of every item and device group. An address is added, changed and removed on
-        the page of the item or the group that has it: open a row to go there.
+        Every address of every item and device group. To add, change or remove an address, open its
+        row: it goes to the page of the item or the group that has it.
       </p>
       <DataGrid<Address>
         key={startFilter ?? ""}
@@ -225,7 +226,7 @@ export function Networks() {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/networks/{hid}", { path: { hid: network.hid } }),
     );
-    if (result.ok) changed(`The network ${network.label} was removed.`);
+    if (result.ok) changed(`Network ${network.label} removed.`);
   }
 
   return (
@@ -233,9 +234,9 @@ export function Networks() {
       <AddressNav />
       <h1>Networks</h1>
       <p>
-        A network is a label for an address space: a VRF, a tenant, a colour. It is made here before
-        an address is put under it. Renaming one renames it on every address at once, and one that
-        any address is under cannot be removed.
+        A network is a label for an address space: a VRF, a tenant, a colour. Make it here before
+        you put an address under it. A new name shows on every address at once. A network with an
+        address under it cannot be removed.
       </p>
       {mayEdit && !adding && (
         <p className="actions">
@@ -259,7 +260,7 @@ export function Networks() {
           create={(body) => api.request("post", "/api/v1/networks", { body })}
           onCreated={(network) => {
             setAdding(false);
-            changed(`The network ${network.label} was created.`);
+            changed(`Network ${network.label} created.`);
           }}
           onCancel={() => setAdding(false)}
           submitLabel="Create network"
@@ -269,7 +270,7 @@ export function Networks() {
       <Problem error={action.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {networks.loading && !networks.data && <UnderWay words="Loading…" />}
+      {networks.loading && !networks.data && <UnderWay words={LOADING} />}
       {networks.data && (
         <div className="scroll">
           <table data-testid="networks">
@@ -336,8 +337,7 @@ export function Networks() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={mayEdit ? 4 : 3} className="muted">
-                    There are no networks. An address with no network is in the unlabelled address
-                    space.
+                    No networks. An address with no network is in the unlabelled address space.
                   </td>
                 </tr>
               )}
@@ -357,7 +357,7 @@ export function Networks() {
             }
             onSaved={() => {
               setEditing("");
-              changed(`The network ${open.label} was saved.`);
+              changed(saved(`Network ${open.label}`));
             }}
             onReload={networks.reload}
             onRemoved={removed.heard}

@@ -608,7 +608,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
     await page.getByRole("button", { name: "New network" }).click();
     await region(page, "New network").getByLabel("Label").fill(label);
     await region(page, "New network").getByRole("button", { name: "Create network" }).click();
-    await expect(page.getByText(`The network ${label} was created.`)).toBeVisible();
+    await expect(page.getByText(`Network ${label} created.`)).toBeVisible();
   }
   const networks = page.getByTestId("networks").locator("tbody tr");
   const green = networks.filter({ hasText: `Green ${suffix}` });
@@ -622,7 +622,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
   await expect(amber).toContainText("0 addresses");
   await amber.getByRole("button", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove network" }).click();
-  await expect(page.getByText(`The network Amber ${suffix} was removed.`)).toBeVisible();
+  await expect(page.getByText(`Network Amber ${suffix} removed.`)).toBeVisible();
   await expect(amber).toHaveCount(0);
 
   /** Give the item on show an address under a network. `stored` is the address as the server keeps it. */

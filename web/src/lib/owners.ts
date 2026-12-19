@@ -24,9 +24,9 @@ type Named = Pick<Owner, "hid" | "label" | "is_external"> & {
 export function externalNote(reason: string | null | undefined): string {
   const why = reason?.trim() ? `Its reason: ${reason.trim().replace(/[.!?]+$/, "")}.` : "";
   return [
-    "This owner is outside the operations team, so what has it is marked as an exception.",
+    "This owner is outside the operations team, so whatever it has is marked as an exception.",
     why,
-    "The reason is the owner's own, and is changed on the owner's page.",
+    "Change the reason on the owner's page.",
   ]
     .filter(Boolean)
     .join(" ");

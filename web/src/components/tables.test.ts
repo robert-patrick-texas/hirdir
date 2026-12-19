@@ -558,7 +558,7 @@ describe("what a portfolio counts", () => {
       }),
     );
     expect(bare).toContain("No model of this vendor has an item in view.");
-    expect(bare).toContain("There is no support agreement with this vendor.");
+    expect(bare).toContain("No support agreement with this vendor.");
     expect(bare).toContain("This vendor provides no contract, and none was bought through it.");
     expect(bare).toContain("No capacity line names this vendor.");
   });

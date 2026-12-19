@@ -71,12 +71,12 @@ export function SignIn() {
       <h1>Sign in to {productName}</h1>
       {ended === "ended" && !error && (
         <p className="alert alert-info" role="status">
-          Your session has ended. Sign in again to carry on where you were.
+          Session ended. Sign in again to go back to where you were.
         </p>
       )}
       {ended === "signed-out" && !error && (
         <p className="alert alert-info" role="status">
-          You have signed out.
+          Signed out.
         </p>
       )}
       {noRole && (

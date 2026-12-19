@@ -143,7 +143,7 @@ test("S31: the portfolio lists every kind with cost and weight totals, and expor
   await models.locator('button[data-sort="cost"]').click();
   await expect(models.locator("tbody tr").first()).toHaveAttribute("data-pid", switchPid);
   // With no agreement, no contract and no capacity line, the page says so.
-  await expect(portfolio).toContainText("There is no support agreement with this vendor.");
+  await expect(portfolio).toContainText("No support agreement with this vendor.");
   await expect(portfolio).toContainText("No capacity line names this vendor.");
 
   // Its items, as a grid: the item list with the filter of the portfolio. The page holds

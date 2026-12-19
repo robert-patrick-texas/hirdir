@@ -30,6 +30,7 @@ import { EVERY } from "../lib/lists";
 import { fieldErrors, sentence } from "../lib/problems";
 import { decimalValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING } from "../lib/words";
 import { TriedBeside } from "./CapacityParts";
 import { CheckField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
@@ -89,13 +90,13 @@ export function CapacityTry({ settings, maySave, onSaved }: CapacityTryProps) {
       <h2 id="capacity-try">Try</h2>
       <p>
         What would other figures give? Change the defaults and minimums of the support weight, the
-        weight one engineer carries or the stack discount, change, leave out or add staff lines, and
-        Try: the balance they would give is shown beside the balance in force. Nothing is saved and
-        nothing is written to the audit trail.
+        weight one engineer carries or the stack discount. Change, leave out or add staff lines.
+        Then press Try to see their balance beside the balance in force. Try saves nothing, and
+        writes nothing to the audit trail.
       </p>
       <Problem error={lines.error} />
       <SavedList saved={saved} />
-      {lines.loading && !lines.data && <UnderWay words="Loading…" />}
+      {lines.loading && !lines.data && <UnderWay words={LOADING} />}
       {lines.data && (
         <TryForm
           key={JSON.stringify(inForce)}
@@ -290,8 +291,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
           <h3 id="capacity-tried">The balance tried</h3>
           {stale && (
             <p className="warning" data-testid="try-stale">
-              The figures or the staff lines were changed since this was tried: Try again to see
-              what they give.
+              Figures or staff lines changed since this Try. Try again to see what they give.
             </p>
           )}
           <TriedBeside inForce={answer.value.in_force} tried={answer.value.tried} />
@@ -299,9 +299,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
           <section aria-labelledby="capacity-save" data-testid="try-save">
             <h4 id="capacity-save">Saving the settings tried</h4>
             {toSave.length === 0 ? (
-              <p className="muted">
-                Every setting tried is the one in force: there is no setting to save.
-              </p>
+              <p className="muted">Every setting tried is the one in force: nothing to save.</p>
             ) : (
               <p>
                 The settings tried that are not the ones in force:{" "}
@@ -322,15 +320,15 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
                   Save these settings
                 </button>
                 <span className="hint">
-                  Each is saved as a change of its own, and audited. A staff line tried is not
-                  saved: enter it under Lines to keep it.
+                  Each is saved as a change of its own, and audited. Try never saves a staff line:
+                  add it under Lines to keep it.
                 </span>
               </p>
             )}
             {!maySave && (
               <p className="hint">
-                An Admin saves the settings once an estimate is agreed. A staff line tried is not
-                saved: it is entered under Lines to keep it.
+                An Admin saves the settings once the team agrees an estimate. Try never saves a
+                staff line: add it under Lines to keep it.
               </p>
             )}
             {/* 0.9.24: heard, as the Saving… of a record's form is (P-366). */}
@@ -426,8 +424,8 @@ function TriedStaff({ value }: { value: TryAnswer }) {
       </ul>
       <p className="hint">
         A staff line tried, changed or added, counts as active and in date in both views. A line
-        that multiplies works on a changed line as it is tried, on none that is left out, and on no
-        line that is added, since it names the lines it works on.
+        that multiplies works on a changed line as tried. It skips a line left out, and every added
+        line, since it names the lines it works on.
       </p>
     </div>
   );
@@ -455,7 +453,7 @@ function StaffLines({ lines, busy, onChange, error }: StaffLinesProps) {
     <fieldset>
       <legend>The staff lines</legend>
       {lines.length === 0 ? (
-        <p className="muted">There is no staff line that adds: add one to try below.</p>
+        <p className="muted">No staff line that adds. Add one to try below.</p>
       ) : (
         <div className="scroll">
           <table data-testid="try-staff">
@@ -619,10 +617,10 @@ function AddedLines({ added, busy, onChange, onAdd, error }: AddedLinesProps) {
                     <button
                       type="button"
                       disabled={busy}
-                      aria-label={`Take out added line ${row.id}`}
+                      aria-label={`Remove added line ${row.id}`}
                       onClick={() => onChange(added.filter((one) => one.id !== row.id))}
                     >
-                      Take out
+                      Remove
                     </button>
                   </td>
                 </tr>
@@ -636,7 +634,7 @@ function AddedLines({ added, busy, onChange, onAdd, error }: AddedLinesProps) {
           Add a staff line to try
         </button>
         <span className="hint">
-          A line added here is tried, never saved: one that is to stay is entered under Lines.
+          Try never saves a line added here. To keep a line, add it under Lines.
         </span>
       </p>
     </fieldset>

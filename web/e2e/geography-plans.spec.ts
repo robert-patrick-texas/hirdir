@@ -326,7 +326,7 @@ test("a new site is planned: spares and a stack are given a planned location the
   await bulk.getByLabel("Field to change").selectOption({ label: "Planned location" });
   await bulk.getByRole("button", { name: "Add", exact: true }).click();
   const line = bulk.getByRole("group", { name: "Planned location" });
-  await expect(line).toContainText("Only a place that is not in use yet is offered");
+  await expect(line).toContainText("Only a place not yet in use is offered");
   await line.getByLabel("Set to", { exact: true }).fill(`Store ${id}`);
   await expect(line.getByText("No location matches.")).toBeVisible();
   await chooseLocation(line, annexRoomName, annexRoom, "Set to");

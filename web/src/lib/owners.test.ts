@@ -69,13 +69,13 @@ describe("owners in a form", () => {
     expect(option.note).toBe(externalNote(reason));
     expect(option.note).toContain("marked as an exception");
     expect(option.note).toContain("Its reason: Runs the building systems.");
-    expect(option.note).toContain("changed on the owner's page");
+    expect(option.note).toContain("Change the reason on the owner's page.");
   });
 
   it("says so also where the reason is not known, and ends a reason with one full stop", () => {
     expect(externalNote(null)).not.toContain("Its reason");
     expect(externalNote("  ")).not.toContain("Its reason");
-    expect(externalNote("In the plant room.")).toContain("Its reason: In the plant room. The");
+    expect(externalNote("In the plant room.")).toContain("Its reason: In the plant room. Change");
   });
 
   it("offers an owner as another record names it, also one the list no longer brings", () => {

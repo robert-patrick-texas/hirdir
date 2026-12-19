@@ -65,9 +65,7 @@ async function add(page: Page, carrier: string, role: string, side: string, id: 
   await form.getByLabel("Side", { exact: true }).selectOption({ label: side });
   await form.getByLabel("Carrier circuit ID").fill(id);
   await form.getByRole("button", { name: "Add the segment" }).click();
-  await expect(
-    page.getByText(`The segment ${carrier}, ${role}, ${side}, ${id} was added.`),
-  ).toBeVisible();
+  await expect(page.getByText(`Segment ${carrier}, ${role}, ${side}, ${id} added.`)).toBeVisible();
   await expect(segments(page).getByRole("button", { name: "Add a segment" })).toBeFocused();
 }
 
@@ -133,13 +131,13 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   // With an ID of its own it is another segment; recorded by mistake, it is removed.
   await id.fill(`${cross}-B`);
   await twin.getByRole("button", { name: "Add the segment" }).click();
-  await expect(page.getByText(`The segment ${crossed}-B was added.`)).toBeVisible();
+  await expect(page.getByText(`Segment ${crossed}-B added.`)).toBeVisible();
   await expect(segments(page).locator("tr[data-segment]")).toHaveCount(4);
   await segments(page)
     .getByRole("button", { name: `Remove the segment ${crossed}-B`, exact: true })
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the segment" }).click();
-  await expect(page.getByText(`The segment ${crossed}-B was removed.`)).toBeVisible();
+  await expect(page.getByText(`Segment ${crossed}-B removed.`)).toBeVisible();
   await expect(segments(page).locator("tr[data-segment]")).toHaveCount(3);
   await expect(segments(page).getByRole("heading", { name: "Segments" })).toBeFocused();
 
@@ -151,7 +149,7 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   await expect(changed.getByLabel("Carrier (required)")).toBeFocused();
   await changed.getByLabel("Side", { exact: true }).selectOption({ label: "Neither" });
   await changed.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The segment was saved.")).toBeVisible();
+  await expect(page.getByText("Segment saved.")).toBeVisible();
   const aside = `${center}, Cross-connect provider, ${cross}`;
   await expect(change(aside)).toBeFocused();
   await change(aside).press("Enter");
@@ -239,7 +237,7 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   await form.getByLabel("Interface").fill("TenGigabitEthernet1/1/1");
   await form.getByLabel("Notes").fill("Patched through the west room");
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(`The connection of ${west} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Connection of ${west} saved.`)).toBeVisible();
   await expect(interfaceOf(west)).toHaveText("TenGigabitEthernet1/1/1");
   await expect(change).toBeFocused();
 
@@ -280,7 +278,7 @@ test("S71: each device has the interface the circuit lands on, whichever way it 
   await expect(form.getByLabel("Interface")).toHaveValue("TenGigabitEthernet1/1/1");
   await form.getByLabel("Interface").fill("Te1/1/2");
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(`The connection of ${west} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Connection of ${west} saved.`)).toBeVisible();
   await expect(interfaceOf(west)).toHaveText("Te1/1/2");
   await mover.click();
   await expect(page.getByText(`${west} is now on the Z side of ${link}.`)).toBeVisible();

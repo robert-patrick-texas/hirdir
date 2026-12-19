@@ -234,7 +234,7 @@ test("S15: an import is previewed, and a row whose record has changed since is l
   const details = region(page, "Details");
   await details.getByLabel("Review status").selectOption("reviewed");
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The vendor was saved.")).toBeVisible();
+  await expect(page.getByText("Vendor saved.")).toBeVisible();
   await expect(page.getByTestId("review-status")).toHaveText("Reviewed");
   await expect(page.getByRole("heading", { level: 1, name: vendor })).not.toContainText(
     "Unreviewed",

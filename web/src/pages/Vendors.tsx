@@ -26,6 +26,7 @@ import { useLoad, useTitle } from "../lib/hooks";
 import { optionLabel, REVIEW_STATUSES } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
 import { allows } from "../lib/roles";
+import { LOADING, SHOW_ARCHIVED, saved } from "../lib/words";
 
 type Vendor = Schemas["VendorOut"];
 
@@ -182,7 +183,7 @@ export function VendorDetail() {
       </h1>
       <Problem error={vendor.error} />
       <Notice text={done} />
-      {vendor.loading && !record && <UnderWay words="Loading…" />}
+      {vendor.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <p>
@@ -227,7 +228,7 @@ export function VendorDetail() {
           <section aria-labelledby="vendor-circuits">
             <h2 id="vendor-circuits">Circuits</h2>
             <p className="hint">
-              The circuits {record.name} is a carrier of, as the primary carrier or of a segment.
+              The circuits that {record.name} carries, as the primary carrier or on a segment.
             </p>
             <CircuitsGrid
               id="vendor-circuits"
@@ -239,8 +240,8 @@ export function VendorDetail() {
           <section aria-labelledby="vendor-networks">
             <h2 id="vendor-networks">Carrier networks</h2>
             <p className="hint">
-              The circuit groups of the kind Network whose carrier {record.name} is: the carrier
-              networks the Z side of a circuit may name as the network it reaches.
+              The circuit groups of the kind Network that {record.name} is the carrier of. The Z
+              side of a circuit can name one as the network it reaches.
             </p>
             <DataGrid<CircuitGroup>
               id="vendor-networks"
@@ -257,7 +258,7 @@ export function VendorDetail() {
               rowId={(group) => group.hid}
               rowLink={(group) => circuitGroupPath(group.hid)}
               dimmed={circuitIsDimmed}
-              switches={{ archived: "Include archived" }}
+              switches={{ archived: SHOW_ARCHIVED }}
             />
           </section>
           {/* 0.9.20: its links into external systems, as its own portal (P-341). */}
@@ -279,7 +280,7 @@ export function VendorDetail() {
                   api.request("patch", "/api/v1/vendors/{hid}", { path: { hid: record.hid }, body })
                 }
                 onSaved={() => {
-                  setDone("The vendor was saved.");
+                  setDone(saved("Vendor"));
                   vendor.reload();
                 }}
                 onReload={vendor.reload}

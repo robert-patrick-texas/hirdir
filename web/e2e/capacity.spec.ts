@@ -264,9 +264,9 @@ test("S39, S40: the lines of the worked example, a draft line, and a line that h
   // The grid leaves the draft out until drafts are asked for.
   await page.goto(`./capacity?filter=${encodeURIComponent(mine)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("8 lines");
-  await page.getByLabel("Include drafts").check();
+  await page.getByLabel("Show drafts").check();
   await expect(page.getByTestId("grid-total")).toHaveText("9 lines");
-  await page.getByLabel("Include drafts").uncheck();
+  await page.getByLabel("Show drafts").uncheck();
 
   // The professional services line is given an end date in the past: it is in date no
   // longer, and drops out of the supply in both views.
@@ -276,7 +276,7 @@ test("S39, S40: the lines of the worked example, a draft line, and a line that h
   const details = region(page, "Details");
   await details.getByLabel("Ends on").fill(yesterday.toISOString().slice(0, 10));
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The line was saved.")).toBeVisible();
+  await expect(page.getByText("Line saved.")).toBeVisible();
   await expect(page.getByTestId("line-counts")).toHaveText("No: today is outside its dates");
   const ended = await reading(page);
   expectConsistent(ended);
@@ -300,7 +300,7 @@ async function recordNow(page: Page, note: string): Promise<string> {
   const trend = page.getByTestId("capacity-trend");
   await trend.getByLabel("Note", { exact: true }).fill(note);
   await trend.getByRole("button", { name: "Record the balance now" }).click();
-  const said = trend.getByText(/^The balance was recorded for the week of \d{4}-\d{2}-\d{2}\.$/);
+  const said = trend.getByText(/^Balance recorded for the week of \d{4}-\d{2}-\d{2}\.$/);
   await expect(said).toBeVisible();
   const week = /\d{4}-\d{2}-\d{2}/.exec((await said.textContent()) ?? "")?.[0] ?? "";
   expect(week, "the week the balance was recorded for").not.toBe("");
@@ -528,7 +528,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
     .getByLabel("Why the figures are corrected (required)")
     .fill(`A contractor left on Friday ${suffix}`);
   await correction.getByRole("button", { name: "Correct the figures" }).click();
-  await expect(page.getByText(`The figures of the week of ${week} were corrected.`)).toBeVisible();
+  await expect(page.getByText(`Figures of the week of ${week} corrected.`)).toBeVisible();
   await expect(recordRow(page, week).getByTestId("record-adjusted")).toHaveText("Corrected");
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `A contractor left on Friday ${suffix}`,
@@ -554,7 +554,7 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   // A record that was a mistake is removed outright, and the week recorded afresh.
   await recordRow(page, week).getByRole("button", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the record" }).click();
-  await expect(page.getByText(`The record of the week of ${week} was removed.`)).toBeVisible();
+  await expect(page.getByText(`Record of the week of ${week} removed.`)).toBeVisible();
   await expect(recordRow(page, week)).toHaveCount(0);
   await expect(point(page, week)).toHaveCount(0);
   expect(await recordNow(page, `Recorded afresh ${suffix}`)).toBe(week);
@@ -636,7 +636,7 @@ test("a correction refused as stale stays, with what was typed, and Reload drops
   const saved = answer(page, "PATCH", `/capacity-records/${recorded.hid}`);
   await correction.getByRole("button", { name: "Correct the figures" }).click();
   expect((await saved).status()).toBe(200);
-  await expect(page.getByText(`The figures of the week of ${week} were corrected.`)).toBeVisible();
+  await expect(page.getByText(`Figures of the week of ${week} corrected.`)).toBeVisible();
   expect(hundredths((await ofWeek()).active.supply)).toBe(hundredths(mine));
   expect(hundredths((await ofWeek()).active.demand)).toBe(hundredths(theirs));
   await expectClean(page, seen, ["409 PATCH"]);

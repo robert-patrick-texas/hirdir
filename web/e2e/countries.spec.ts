@@ -144,7 +144,7 @@ test("the countries are listed with the United States first, and an Admin adds o
   const made = answer(page, "POST", "/countries");
   await form.getByLabel("Name (required)").press("Enter");
   expect((await made).status()).toBe(201);
-  await expect(page.getByText(`${land} was added, as ${code}.`)).toBeVisible();
+  await expect(page.getByText(`${land} added, as ${code}.`)).toBeVisible();
   await expect(countryRow(page, code)).toContainText(land);
   // The form is gone and the keyboard is on the new row, not lost to the page (finding 10).
   await expect(countryRow(page, code).getByRole("button", { name: `Edit ${land}` })).toBeFocused();
@@ -268,7 +268,7 @@ test("an address in a country with no states takes its state as text, and a stat
   const relisted = answer(page, "GET", "/places/unlisted-addresses");
   await newState.getByRole("button", { name: "Add state" }).click();
   expect((await added).status()).toBe(201);
-  await expect(page.getByText(`${northern} was added to ${land}, as NP.`)).toBeVisible();
+  await expect(page.getByText(`${northern} added to ${land}, as NP.`)).toBeVisible();
   await expect(stateRow(page, "NP")).toContainText(northern);
   await relisted;
 
@@ -281,7 +281,7 @@ test("an address in a country with no states takes its state as text, and a stat
   await expect(unlisted.getByTestId("unlisted-value")).toHaveText(typed);
   // The list says how such a value comes to be in it (finding 16).
   await expect(page.getByTestId("unlisted-addresses")).toContainText(
-    "or a state typed for a country with no states listed, once an Admin adds the first state of that country",
+    "Others are states typed for a country with no states listed, which show here once an Admin adds its first state.",
   );
 
   // The Import page leads to them, as a file that holds such a value is refused at its
@@ -289,7 +289,7 @@ test("an address in a country with no states takes its state as text, and a stat
   // with the keyboard on their heading, once the page has come.
   await openImport(page);
   const lead = page.getByTestId("unlisted-lead");
-  await expect(lead).toContainText("loaded into another inventory, it is refused at that field");
+  await expect(lead).toContainText("Loaded into another inventory, it is refused at that field");
   const arrived = answer(page, "GET", "/places/unlisted-addresses");
   await lead.getByRole("link", { name: "Addresses not in the lists" }).click();
   await expect(page).toHaveURL(/list=countries#unlisted-addresses$/);
@@ -521,7 +521,7 @@ test("a country an address holds is not removed; once none does, it is removed w
   const removed = answer(page, "DELETE", /\/api\/v1\/countries\//);
   await page.getByRole("dialog").getByRole("button", { name: "Remove country" }).click();
   expect((await removed).status()).toBe(204);
-  await expect(page.getByText(`${land} was removed, with its 1 state.`)).toBeVisible();
+  await expect(page.getByText(`${land} removed, with its 1 state.`)).toBeVisible();
   await expect(countryRow(page, code)).toHaveCount(0);
   await expectClean(page, seen, ["409 DELETE"]);
 });

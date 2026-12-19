@@ -102,15 +102,15 @@ export function TableExports({ turn }: { turn: number }) {
     <section className="panel table-exports" aria-labelledby="import-tables">
       <h2 id="import-tables">What can be loaded and exported</h2>
       <p className="hint" data-testid="export-tables-said">
-        {tablesText(rows)}, in the order their files are loaded, each exported whole as its import
-        reads it. A table that holds nothing gives its CSV template: its header row alone.
+        {tablesText(rows)}, in the order their files load. Each exports whole, as its import reads
+        it. An empty table gives its CSV template: its header row alone.
       </p>
       {/* 0.9.18: a row of a place whose country or state no list holds is refused where it is
           loaded, at that field, until the value is chosen on its place (P-321). */}
       <p className="hint" data-testid="unlisted-lead">
-        A place whose country or state is in no list is exported as it is held. Loaded back here as
-        it is, its row changes nothing; loaded into another inventory, it is refused at that field
-        until the value is chosen from the lists on the place. Each is named, with a link to its
+        A place whose country or state is in no list is exported as it is held. Loaded back here,
+        its row changes nothing. Loaded into another inventory, it is refused at that field until
+        someone chooses the value from the lists on the place. Each is named, with a link to its
         place, under <Link to={UNLISTED_PATH}>Addresses not in the lists</Link>.
       </p>
       <div className="table-exports-all">
@@ -215,7 +215,7 @@ export function GeographyExport() {
     <OwnTablesExport
       tables={GEOGRAPHY}
       testId="geography-export"
-      hint="Each the whole table, the retired and the drafts among them, in the columns its import reads, to be corrected and loaded back on the Import page. A table that holds nothing gives its CSV template: its header row alone."
+      hint="Each is the whole table, the retired and the drafts too, in the columns its import reads. Correct it and load it back on the Import page. An empty table gives its CSV template: its header row alone."
     />
   );
 }

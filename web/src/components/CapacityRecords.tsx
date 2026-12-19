@@ -15,6 +15,7 @@ import { fieldErrors } from "../lib/problems";
 import { CAPACITY_RECORDS_SORT } from "../lib/tableSorts";
 import type { CapacityRecord } from "../lib/trend";
 import { useServerSort } from "../lib/useServerSort";
+import { LOADING } from "../lib/words";
 import { TrendGraph } from "./CapacityTrend";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextAreaField, TextField } from "./Field";
@@ -62,7 +63,7 @@ export function CapacityTrend({ mayEdit }: CapacityTrendProps) {
       </p>
       <Notice text={done} />
       <Problem error={trend.error} />
-      {trend.loading && !trend.data && <UnderWay words="Loading…" />}
+      {trend.loading && !trend.data && <UnderWay words={LOADING} />}
       {trend.data && <TrendGraph records={trend.data.items} />}
       {mayEdit && <RecordNow onRecorded={changed} />}
       <Records mayEdit={mayEdit} turn={turn} onChanged={changed} />
@@ -87,7 +88,7 @@ function RecordNow({ onRecorded }: { onRecorded: (text: string) => void }) {
     );
     if (result.ok) {
       setNote("");
-      onRecorded(`The balance was recorded for the week of ${result.value.week_of}.`);
+      onRecorded(`Balance recorded for the week of ${result.value.week_of}.`);
     }
   }
 
@@ -102,7 +103,7 @@ function RecordNow({ onRecorded }: { onRecorded: (text: string) => void }) {
           onChange={setNote}
           maxLength={2000}
           error={refused.note}
-          hint="Optional: why it is recorded again, as a contractor who started this week."
+          hint="Optional: why you record it again, such as a contractor who started this week."
         />
         <p className="actions">
           <button type="submit" className="primary" disabled={action.busy}>
@@ -175,7 +176,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
     );
     if (result.ok) {
       if (correcting === record.hid) setCorrecting(null);
-      onChanged(`The record of the week of ${record.week_of} was removed.`);
+      onChanged(`Record of the week of ${record.week_of} removed.`);
     }
   }
 
@@ -184,14 +185,14 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
       <h3 id="capacity-records">The records, week by week</h3>
       <Problem error={records.error ?? removing.error} />
       <Problem error={removed.error} />
-      {records.loading && !records.data && <UnderWay words="Loading…" />}
+      {records.loading && !records.data && <UnderWay words={LOADING} />}
       {records.data && (
         <>
           <div className="scroll">
             <table data-testid="capacity-records">
               <caption className="visually-hidden">
-                The records of the balance, the newest week first until a header is clicked, in
-                resource units
+                The records of the balance, in resource units, newest week first until you press a
+                header
               </caption>
               <thead>
                 <tr>
@@ -251,9 +252,9 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                           disabled={removing.busy}
                         >
                           <p>
-                            A record that was a mistake is removed outright. The audit trail keeps
-                            what it was. The server records a week again by itself only on the
-                            Monday that begins it, or when it starts in a week that has none.
+                            For a record made by mistake. The audit trail keeps what it was. The
+                            server records a week again by itself only on its Monday, or when the
+                            server starts in a week with no record.
                           </p>
                         </ConfirmButton>
                       </td>
@@ -263,7 +264,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={COLUMNS.length + (mayEdit ? 1 : 0)} className="muted">
-                      No week has been recorded yet.
+                      No week recorded yet.
                     </td>
                   </tr>
                 )}
@@ -288,7 +289,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
           onRemoved={removed.heard}
           onCorrected={(record) => {
             setCorrecting(null);
-            onChanged(`The figures of the week of ${record.week_of} were corrected.`);
+            onChanged(`Figures of the week of ${record.week_of} corrected.`);
           }}
         />
       )}
@@ -399,9 +400,9 @@ function Correct(props: {
     <section className="panel" aria-labelledby={id} data-testid="correct-record">
       <h3 id={id}>Correct the week of {record.week_of}</h3>
       <p className="hint">
-        A correction changes the demand and the supply, the totals, and nothing else: the parts stay
-        as they were recorded, and the balance and the coverage are worked out from the two figures.
-        Recorded again, the week is worked out anew and is no longer corrected.
+        A correction changes only the totals: the demand and the supply. The parts stay as recorded,
+        and the balance and the coverage follow from the two totals. A week recorded again is worked
+        out anew, without the correction.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem

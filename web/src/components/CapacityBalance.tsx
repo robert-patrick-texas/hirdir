@@ -155,9 +155,8 @@ function Multiplying({ report }: { report: CapacityReport }) {
       {any ? (
         <>
           <p className="hint">
-            A tool or a service that makes people more effective adds (factor − 1) × share × the
-            units of the staff lines it works on that count in the view. Each works on those units
-            alone, and none compounds another.
+            Each tool or service that multiplies adds (factor − 1) × share × the units of its staff
+            lines that count in this view. No gain compounds another.
           </p>
           <MultiplyingTable
             title="Without the drafts"
@@ -174,7 +173,7 @@ function Multiplying({ report }: { report: CapacityReport }) {
         </>
       ) : (
         <p className="muted">
-          No line multiplies the staff lines. A line of tools or of services may, from its own page.
+          No line multiplies the staff lines. A line of tools or services can, from its own page.
         </p>
       )}
     </section>
@@ -297,10 +296,10 @@ function DemandByRegion({ report }: { report: CapacityReport }) {
     <section aria-labelledby="capacity-regions" data-testid="capacity-regions">
       <h3 id="capacity-regions">The demand of each region</h3>
       <p className="hint">
-        The balance is of the whole operations team, whose tools and services serve every region: no
-        supply is divided among the regions. This says where the work is. A region holds what is
-        beneath it: its items, the weights of its places, and the circuits that count at a site in
-        it. So the regions at the top and what is nowhere add up to the whole.
+        The balance is of the whole operations team, whose tools and services serve every region, so
+        no supply is split among the regions. This table shows where the work is. A region holds
+        what is beneath it: its items, the weights of its places, and the circuits that count at its
+        sites. So the top regions and Nowhere add up to the whole.
       </p>
       <div className="scroll">
         <table data-testid="demand-by-region">

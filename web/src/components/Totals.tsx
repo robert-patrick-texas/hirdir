@@ -15,6 +15,7 @@ import {
   type Totals,
 } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
+import { NO_ITEM_IN_VIEW } from "../lib/words";
 import { HealthCounts } from "./Health";
 import { Counted as CountedBar, RankCell, RankHead, RankNote } from "./Ranked";
 import { SortTh } from "./SortTh";
@@ -252,7 +253,7 @@ export function ConditionTotals({
             {conditions.length === 0 && (
               <tr>
                 <td colSpan={4} className="muted">
-                  No item is in view.
+                  {NO_ITEM_IN_VIEW}
                 </td>
               </tr>
             )}

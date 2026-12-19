@@ -74,7 +74,7 @@ test("S70: a vendor is given its enterprise number, and a model its other spelli
   await expect(vendor.getByLabel("Enterprise number")).toBeFocused();
   await vendor.getByLabel("Enterprise number").fill(String(number));
   await vendor.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The vendor was saved.")).toBeVisible();
+  await expect(page.getByText("Vendor saved.")).toBeVisible();
   await expect(page.getByTestId("enterprise-number")).toHaveText(String(number));
 
   // Another vendor is refused the same number, with a link to the one that has it.

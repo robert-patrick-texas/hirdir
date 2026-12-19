@@ -9,6 +9,7 @@ import { ITEM_MAC_FIELD, ITEM_QUICK_FIELDS } from "../lib/filter";
 import { type ListRequest, queryBody } from "../lib/gridQuery";
 import { stateNames } from "../lib/lifecycle";
 import { useChoices, useRules } from "../lib/lists";
+import { LOADING } from "../lib/words";
 import { broughtForward } from "./grid/columns";
 import { DataGrid, type GridAction, type GridWithin, type Page } from "./grid/DataGrid";
 import { itemColumns, itemIsDimmed } from "./grid/itemColumns";
@@ -82,7 +83,7 @@ export function ItemsGrid({
   return (
     <>
       <Problem error={choices.error ?? rules.error} />
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && (
         <DataGrid<Item>
           id={id}

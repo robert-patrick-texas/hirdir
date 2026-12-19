@@ -103,8 +103,8 @@ export function TrendGraph({ records }: TrendGraphProps) {
       </div>
       {points.length === 0 ? (
         <p className="muted" data-testid="trend-empty">
-          No week has been recorded yet. The server records the balance by itself each Monday, and
-          it may be recorded by hand at any time.
+          No week recorded yet. The server records the balance each Monday. You can also record it
+          by hand at any time.
         </p>
       ) : (
         <>

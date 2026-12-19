@@ -10,6 +10,7 @@ import { api } from "../api";
 import { viewFilter } from "../lib/filter";
 import { useLoad } from "../lib/hooks";
 import { useChoices, useMoney } from "../lib/lists";
+import { COUNTING, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 import { CheckField } from "./Field";
 import { ItemsGrid } from "./ItemsGrid";
 import { PortfolioCounts } from "./PortfolioTables";
@@ -56,31 +57,31 @@ export function VendorPortfolio({ vendor }: { vendor: { hid: string; name: strin
       </p>
       <div className="inline">
         <CheckField
-          label="Include archived"
+          label={SHOW_ARCHIVED}
           name="include_archived"
           checked={includeArchived}
           onChange={(on) => show({ archived: on })}
         />
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={includeDrafts}
           onChange={(on) => show({ drafts: on })}
         />
       </div>
       <Problem error={portfolio.error} />
-      {portfolio.loading && !data && <UnderWay words="Counting…" />}
+      {portfolio.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <PortfolioCounts portfolio={data} money={money} choices={choices.data}>
           {/* 0.9.6: the items come before the agreements and the contracts (P-211). */}
           <section aria-labelledby="portfolio-items-heading">
             <h3 id="portfolio-items-heading">Its items</h3>
             <p className="hint">
-              The item list, for the models of {vendor.name}. What is typed in its filter narrows
-              within them, as <span className="mono">effective.ldos:lt:2027-12-31</span> for those
-              that lose support before then, with the contracts that cover each. Export CSV or
-              Export JSON writes these rows with the columns on show: add Covered until, Contracts
-              and the money columns under Columns for a renewal list.
+              The item list, for the models of {vendor.name}. Type in its filter to narrow them,
+              such as <span className="mono">effective.ldos:lt:2027-12-31</span> for those that lose
+              support before then, with the contracts that cover each. Export CSV or Export JSON
+              writes these rows with the columns on show. For a renewal list, add Covered until,
+              Contracts and the money columns under Columns.
             </p>
             <ItemsGrid
               id="vendor-items"

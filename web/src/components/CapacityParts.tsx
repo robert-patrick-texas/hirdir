@@ -36,10 +36,10 @@ export function WeightParts({ report }: { report: CapacityReport }) {
       <h3 id="capacity-parts">The support weight in its parts</h3>
       <p className="hint">
         The items, the places and the circuits together are the support weight. An item, a site or a
-        circuit that gives no weight of its own counts at the default of its kind where an Admin has
-        set one, and a weight below the minimum of its kind is raised to it: the counts say how
-        many, so that a weight set by policy is told apart from one set by hand. A region and a
-        location count their own weight alone, so the counts of the places are of the sites.
+        circuit with no weight of its own counts at the default of its kind, where an Admin set one.
+        A weight below the minimum of its kind is raised to it. The counts say how many, so you can
+        tell a weight set by policy from one set by hand. A region and a location count only their
+        own weight, so the counts of the places are of the sites.
       </p>
       <div className="scroll">
         <table data-testid="weight-parts">
