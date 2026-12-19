@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from hirdir import clock
 from hirdir.db.models import IdempotencyKey
-from hirdir.domain.errors import Conflict, Invalid
+from hirdir.domain.errors import Conflict, Invalid, not_valid
 
 HEADER = "Idempotency-Key"
 KEPT_FOR = timedelta(hours=24)
@@ -34,7 +34,7 @@ class Kept:
 
 def refuse(message: str) -> Invalid:
     """Return the error for a key that cannot be taken."""
-    return Invalid("the idempotency key is not acceptable", {HEADER: message})
+    return Invalid(not_valid("the idempotency key"), {HEADER: message})
 
 
 def fingerprint(method: str, target: str, body: bytes) -> str:
@@ -61,14 +61,14 @@ def begin(db: Session, user_hid: str, key: str, request_sha256: str) -> Kept | N
             db.flush()
         except IntegrityError:
             # Another request reserved the same key between the look and the write.
-            raise Conflict("a request with this idempotency key is being worked on") from None
+            raise Conflict("a request with this idempotency key is under way") from None
         return None
     if kept.request_sha256 != request_sha256:
         raise refuse("this key was sent with a different request; use a new key")
     if kept.status is None or kept.body is None:
         raise Conflict(
-            "a request with this idempotency key is being worked on, or its answer was lost; "
-            "read what it was to change before sending it again with a new key"
+            "a request with this idempotency key is under way, or its answer was lost. Read "
+            "the record it was to change, then send it again with a new key"
         )
     return Kept(kept.status, kept.body)
 

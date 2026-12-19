@@ -27,7 +27,16 @@ from hirdir.domain import (
     records,
 )
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "item_replacement"
 FIELDS = ("old_item_hid", "new_item_hid", "reason", "reference", "replaced_on")
@@ -37,10 +46,7 @@ MAX_REFERENCE = 200
 BACK_IN_SERVICE = "back_in_service"
 # What a refusal of a day to come says at `replaced_on`, in words a person reads in the
 # form: what a replacement changes of either item is done with the request.
-ON_THE_DAY = (
-    "what a replacement changes of either item is done on the day it is entered: a day "
-    "that has come, today or before"
-)
+ON_THE_DAY = "today or before: a replacement changes the items on the day it is recorded"
 
 
 def latest_first() -> list[Any]:
@@ -104,7 +110,7 @@ def _coming(
     if drop_identity is None:
         drop_identity = False
     if not isinstance(drop_identity, bool):
-        raise Invalid("drop_identity is not acceptable", {"drop_identity": "true or false"})
+        raise Invalid(not_valid("drop_identity"), {"drop_identity": "true or false"})
     if drop_identity and not any(
         group.type == "stack" for _, group in groups.memberships_of(db, [old.hid])[old.hid]
     ):
@@ -130,12 +136,12 @@ def _take_over(db: Session, context: AuditContext, old: Item, new: Item, day: da
         if day > groups.today(db):
             raise Invalid(
                 f"{items.shown_name(old)} is a member of {group.name}, and its place is taken "
-                "on the day the replacement is entered",
+                "on the day the replacement is recorded",
                 {"replaced_on": ON_THE_DAY},
             )
         if day < member.joined_on:
             raise Invalid(
-                "the day of the replacement is not acceptable",
+                not_valid("the day of the replacement"),
                 {
                     "replaced_on": f"the item joined {group.name} on {member.joined_on}, "
                     "after this day"
@@ -220,7 +226,7 @@ def _hand_over_circuits(
             )
             raise Invalid(
                 f"{items.shown_name(old)} is on {what}, which {go} to the new one on the day "
-                "the replacement is entered",
+                "the replacement is recorded",
                 {"replaced_on": ON_THE_DAY},
             )
     circuit_records.hand_over(db, context, old.hid, new.hid)
@@ -253,7 +259,7 @@ def _hand_over_hosted(
         )
         raise Invalid(
             f"{what} on {items.shown_name(old)}, and {goes} to the new one on the day the "
-            f"replacement is entered: choose today or before, or leave {stay}",
+            f"replacement is recorded: choose today or before, or leave {stay}",
             {"replaced_on": ON_THE_DAY},
         )
     why = hosting.why_no_host(db, new, running)
@@ -287,7 +293,7 @@ def _hand_on_registrations(
         what = "1 registration" if count == 1 else f"{count} registrations"
         raise Invalid(
             f"{what} of {items.shown_name(old)} would be handed on, which is done on the day "
-            "the replacement is entered, unless keep_registrations is true",
+            "the replacement is recorded, unless keep_registrations is true",
             {"replaced_on": ON_THE_DAY},
         )
     handover.hand_on(db, audit.because(context, "replacing", None, replacement_hid), old, new)
@@ -377,12 +383,10 @@ def replace(
             )
         found = db.get(Item, new_item_hid)
         if found is None:
-            raise Invalid(
-                "there is no such item", {"new_item_hid": f"there is no item {new_item_hid}"}
-            )
+            raise Invalid(no_such("item"), {"new_item_hid": no_such("item", new_item_hid)})
         # A replacement stays on record when either item is retired later (P-311).
         if records.refuses_retired(found, "item", kept=True):
-            raise Invalid("the item is retired", {"new_item_hid": "this item is retired"})
+            raise Invalid(is_retired("the item"), {"new_item_hid": is_retired("this item")})
         new = found
         _refuse_same_day(db, old, new, day)
     replacement = ItemReplacement(
@@ -440,7 +444,7 @@ def get_replacement(db: Session, hid: str) -> ItemReplacement:
     """Return the replacement with hid."""
     replacement = db.get(ItemReplacement, hid)
     if replacement is None:
-        raise NotFound(f"there is no replacement {hid}")
+        raise NotFound(no_such("replacement", hid))
     return replacement
 
 
@@ -518,7 +522,7 @@ def update_replacement(
     if "reason" in fields:
         given = records.clean(fields["reason"], "reason")
         if not given:
-            raise Invalid("a replacement has a reason", {"reason": "must not be blank"})
+            raise Invalid("a replacement has a reason", {"reason": REQUIRED})
         values["reason"] = (
             given
             if records.key(given) == replacement.reason

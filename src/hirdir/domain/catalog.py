@@ -18,7 +18,7 @@ from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Vendor
 from hirdir.domain import choices, held, hosting, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
 
 VENDOR_FIELDS = ("name", "aliases", "enterprise_number", "notes", "review_status")
 KINDS = settings.CATALOG_KINDS
@@ -63,7 +63,7 @@ def get_vendor(db: Session, hid: str) -> Vendor:
     """Return the vendor with hid."""
     vendor = db.get(Vendor, hid)
     if vendor is None:
-        raise NotFound(f"there is no vendor {hid}")
+        raise NotFound(no_such("vendor", hid))
     return vendor
 
 
@@ -85,7 +85,7 @@ def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) 
     if "name" in fields:
         name = records.clean(fields["name"], "name", vendor)
         if name is None:
-            raise Invalid("the name is not acceptable", {"name": "must not be blank"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED})
         values["name"] = name
         values["name_key"] = records.key(name)
         names.append(name)
@@ -99,8 +99,8 @@ def _checked_vendor(db: Session, fields: dict[str, Any], vendor: Vendor | None) 
             alias = records.clean(alias, "aliases", vendor)
             if alias is not None and ";" in alias:
                 raise Invalid(
-                    "an alias is not acceptable",
-                    {"aliases": "must not hold a semicolon, which separates aliases in a file"},
+                    not_valid("an alias"),
+                    {"aliases": "no semicolon: it separates aliases in a file"},
                 )
             if alias is not None and records.key(alias) != records.key(own):
                 aliases.setdefault(records.key(alias), alias)
@@ -136,7 +136,7 @@ def _enterprise_number(db: Session, number: Any, vendor: Vendor | None) -> int |
         or not 1 <= number <= MOST_ENTERPRISE_NUMBER
     ):
         raise Invalid(
-            "the enterprise number is not acceptable",
+            not_valid("the enterprise number"),
             {name: f"a whole number from 1 to {MOST_ENTERPRISE_NUMBER:,}"},
         )
     # Checked against the models of the vendor, so nobody else may be changing them.
@@ -170,7 +170,7 @@ def _review_status(value: Any) -> str:
     status = records.key(str(value or ""))
     if status not in REVIEW_STATUSES:
         raise Invalid(
-            "the review status is not acceptable",
+            not_valid("the review status"),
             {"review_status": f"one of {', '.join(REVIEW_STATUSES)}"},
         )
     return status
@@ -200,7 +200,7 @@ def get_entry(db: Session, hid: str) -> CatalogEntry:
     """Return the catalog entry with hid."""
     entry = db.get(CatalogEntry, hid)
     if entry is None:
-        raise NotFound(f"there is no catalog entry {hid}")
+        raise NotFound(no_such("catalog entry", hid))
     return entry
 
 
@@ -298,8 +298,8 @@ def _checked_aliases(given: Any, own_key: str, entry: CatalogEntry | None) -> li
             continue
         if ";" in alias:
             raise Invalid(
-                "an alias is not acceptable",
-                {"pid_aliases": "must not hold a semicolon, which separates aliases in a file"},
+                not_valid("an alias"),
+                {"pid_aliases": "no semicolon: it separates aliases in a file"},
             )
         aliases.setdefault(records.key(alias), alias)
     return list(aliases.values())
@@ -353,7 +353,7 @@ def _checked_identifiers(given: Any) -> list[str]:
             or any(int(arc) > MOST_OF_AN_ARC for arc in identifier.split("."))
         ):
             raise Invalid(
-                "an SNMP identifier is not acceptable",
+                not_valid("an SNMP identifier"),
                 {
                     "sys_object_ids": f"{identifier} is not an SNMP identifier of a model: "
                     f"numbers joined with dots, beginning with {ENTERPRISES}"
@@ -373,7 +373,7 @@ def _refuse_identifiers(
         beneath = f"{ENTERPRISES}{vendor.enterprise_number}"
         if vendor.enterprise_number is not None and not identifier.startswith(f"{beneath}."):
             raise Invalid(
-                "an SNMP identifier is not acceptable",
+                not_valid("an SNMP identifier"),
                 {
                     "sys_object_ids": f"{identifier} is not beneath {beneath}, the number of "
                     f"{vendor.name}"
@@ -444,9 +444,9 @@ def _amount(name: str, value: Any, highest: Decimal | None = None) -> Decimal | 
     if value is None:
         return None
     if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
-        raise Invalid(f"{name} is not acceptable", {name: "a number that is not negative"})
+        raise Invalid(not_valid(name), {name: "a number that is not negative"})
     if highest is not None and value > highest:
-        raise Invalid(f"{name} is not acceptable", {name: f"at most {highest}"})
+        raise Invalid(not_valid(name), {name: f"at most {highest}"})
     return value
 
 
@@ -456,7 +456,7 @@ def checked_inherited(fields: dict[str, Any]) -> dict[str, Any]:
     for name in DATES:
         if name in fields:
             if fields[name] is not None and not isinstance(fields[name], date):
-                raise Invalid(f"{name} is not acceptable", {name: "a date, as YYYY-MM-DD"})
+                raise Invalid(not_valid(name), {name: "a date, as YYYY-MM-DD"})
             values[name] = fields[name]
     for name in AMOUNTS:
         if name in fields:
@@ -470,15 +470,15 @@ def _checked_entry(
     values = checked_inherited(fields)
     if "vendor_hid" in fields:
         if not fields["vendor_hid"]:
-            raise Invalid("a catalog entry needs a vendor", {"vendor_hid": "must not be blank"})
+            raise Invalid("a catalog entry needs a vendor", {"vendor_hid": REQUIRED})
         try:
             values["vendor_hid"] = get_vendor(db, fields["vendor_hid"]).hid
         except NotFound as error:
-            raise Invalid(str(error), {"vendor_hid": "there is no such vendor"}) from None
+            raise Invalid(str(error), {"vendor_hid": no_such("vendor")}) from None
     if "pid" in fields:
         pid = records.clean(fields["pid"], "pid", entry)
         if pid is None:
-            raise Invalid("a catalog entry needs a PID", {"pid": "must not be blank"})
+            raise Invalid("a catalog entry needs a PID", {"pid": REQUIRED})
         values["pid"] = pid
         values["pid_key"] = records.key(pid)
     _recognized(db, fields, values, entry)
@@ -488,7 +488,7 @@ def _checked_entry(
     if "kind" in fields:
         kind = records.key(str(fields["kind"] or ""))
         if kind not in KINDS:
-            raise Invalid("the kind is not acceptable", {"kind": f"one of {', '.join(KINDS)}"})
+            raise Invalid(not_valid("the kind"), {"kind": f"one of {', '.join(KINDS)}"})
         if entry is not None and kind != entry.kind and not hosting.runs_on_a_host(kind):
             # An item of the model that names a host keeps a model of a kind that has one.
             dialect.hold_other_writers(db)
@@ -525,8 +525,8 @@ def _checked_entry(
                 raise replaces_itself()
             if db.get(CatalogEntry, successor) is None:
                 raise Invalid(
-                    "the successor is not acceptable",
-                    {"successor_hid": "there is no such catalog entry"},
+                    not_valid("the successor"),
+                    {"successor_hid": no_such("catalog entry")},
                 )
         values["successor_hid"] = successor
     if not_renewed.FIELD in fields:
@@ -544,9 +544,7 @@ def _checked_entry(
 
 def replaces_itself() -> Invalid:
     """Return the refusal of a model named as its own successor."""
-    return Invalid(
-        "the successor is not acceptable", {"successor_hid": "a model does not replace itself"}
-    )
+    return Invalid(not_valid("the successor"), {"successor_hid": "a model does not replace itself"})
 
 
 def create_entry(db: Session, context: AuditContext, fields: dict[str, Any]) -> CatalogEntry:

@@ -16,7 +16,7 @@ from typing import Any
 
 from hirdir import clock
 from hirdir.domain import records
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, not_valid
 
 CONDITION_LIST = "item_condition"
 # The conditions that health knows. A site may add others to the list: they say
@@ -148,7 +148,7 @@ def moment(value: Any, field: str, zone: str) -> datetime:
     nothing is seen in the future.
     """
     refusal = Invalid(
-        "the moment is not acceptable",
+        not_valid("the moment"),
         {field: "a date and time in ISO 8601, such as 2026-11-14T15:04:05Z, and not ahead"},
     )
     if not isinstance(value, datetime):
@@ -210,7 +210,7 @@ def observation(
             given = records.key(str(given))
             if given not in OBSERVED:
                 raise Invalid(
-                    "the observed status is not acceptable",
+                    not_valid("the observed status"),
                     {"observed_status": f"one of {', '.join(OBSERVED)}"},
                 )
         status = given

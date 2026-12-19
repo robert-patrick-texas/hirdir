@@ -516,7 +516,7 @@ def test_what_a_refused_row_gave_is_free_again(
         ],
         apart,
     )
-    no_tag = refused("tags", "there is no tag no-such-tag")
+    no_tag = refused("tags", "no tag no-such-tag")
     assert answers == [
         no_tag,
         made("SW-2", "SW-1-A", "SW-1"),
@@ -1007,7 +1007,7 @@ def test_an_identifier_is_held_by_one_model_as_the_rows_before_left_it(
         made("OPT-1", vendor=OPTICS, sys_object_ids=one),
         taken(1, f"{OPTICS} OPT-1"),
         made("SW-4", sys_object_ids=[f"{BENEATH}.3", f"{BENEATH}.11"]),
-        refused("tags", "there is no tag no-such-tag"),
+        refused("tags", "no tag no-such-tag"),
         made("OPT-2", vendor=OPTICS, sys_object_ids=[f"{BENEATH}.4"]),
         taken(2, f"{NETWORKS} SW-1"),
     ]
@@ -1046,7 +1046,7 @@ def test_what_the_first_rows_of_a_long_file_gave_and_freed_holds_for_the_last(
         made("SW-3", "SW-3-A"),
         respelled(["SW-1-A", "SW-1-B"], ["SW-1-B"]),
         updated(pid=("SW-2", "SW-9")),
-        refused("tags", "there is no tag no-such-tag"),
+        refused("tags", "no tag no-such-tag"),
         follows("SW-5", "SW-6", notes=[to_review("SW-6")]),
         twice(1),
         made("SW-7", "SW-1-A", "SW-2", "SW-4", "SW-4-A"),

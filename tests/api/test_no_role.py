@@ -132,7 +132,7 @@ def test_a_session_with_no_role_is_ended_and_a_role_given_again_does_not_bring_i
     ended = client.get(f"{API}/auth/me", headers=kim)
     assert ended.status_code == 401
     # Ended by the revocation, it is an ended session, and says no more.
-    assert ended.json()["detail"] == "the session has been ended"
+    assert ended.json()["detail"] == "session ended"
     # The grant's own event is all that is written of it.
     newest = _events(client, admin, record_hid=user["user"]["hid"])[0]
     assert newest["action"] == "revoke_role"
@@ -219,10 +219,10 @@ def test_a_live_session_with_no_role_is_told_so_and_an_ended_one_is_not(
     told = client.get(f"{API}/auth/me", headers=live)
     assert (told.status_code, told.json()["detail"]) == (
         401,
-        "the session has been ended: this account holds no role",
+        "session ended: this account holds no role",
     )
     ended = client.get(f"{API}/auth/me", headers=gone)
-    assert (ended.status_code, ended.json()["detail"]) == (401, "the session has been ended")
+    assert (ended.status_code, ended.json()["detail"]) == (401, "session ended")
 
 
 def _in_a_group(client: TestClient, admin: dict) -> tuple[dict, dict, dict, dict]:

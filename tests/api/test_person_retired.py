@@ -360,7 +360,7 @@ def test_what_is_said_of_a_record_that_is_not_linked_or_is_retired_already_is_re
         (None, "say which"),
         (kim.contact_hid, "another contact"),
         (gone["hid"], "is retired"),
-        ("no-such-contact", "there is no contact"),
+        ("no-such-contact", "no contact"),
     ):
         said = [{"hid": kim.kl["hid"], "action": "hand_over", "contact_hid": to}, both[1]]
         assert why in refused("contacts", kim.contact, operators_, user="retire", operators=said)
@@ -406,7 +406,7 @@ def test_a_refusal_of_a_plan_names_each_record_as_a_person_knows_it(kim: Kim, de
     assert said(problem, "linked.operators") == "the operator OTHER is not linked to this record"
     plan = [*both, {"hid": "no-such-operator", "action": "retire"}]
     problem = kim.retire("contacts", kim.contact, 422, user="retire", operators=plan)
-    assert said(problem, "linked.operators") == "there is no operator no-such-operator"
+    assert said(problem, "linked.operators") == "no operator no-such-operator"
 
     # What is unsaid is asked for in words.
     problem = kim.retire("contacts", kim.contact, 409)
@@ -458,7 +458,7 @@ def test_a_refusal_of_a_plan_names_each_record_as_a_person_knows_it(kim: Kim, de
     problem = bring_back(
         desk, kim.user, 422, operators=[{"hid": "no-such-operator", "action": "bring_back"}]
     )
-    assert said(problem, "linked.operators") == "there is no operator no-such-operator"
+    assert said(problem, "linked.operators") == "no operator no-such-operator"
     problem = bring_back(desk, kim.user, 409)
     assert "Kim Lee" in said(problem, "linked.contact")
     problem = kim.retire("contacts", kim.contact, 409, operators=both)

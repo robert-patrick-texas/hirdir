@@ -130,7 +130,7 @@ def not_valid(what: str) -> str:
     return f"{what} is not valid"
 
 
-def no_such(kind: str, name: str = "") -> str:
+def no_such(kind: str, name: str | None = None) -> str:
     """A record named that is not there: "no such network", or "no contact C-1"."""
     return f"no {kind} {name}" if name else f"no such {kind}"
 

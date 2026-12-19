@@ -26,7 +26,15 @@ from hirdir.db import dialect
 from hirdir.db.models import Contact, Operator, User
 from hirdir.domain import accounts, contacts, operators, records
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed
+from hirdir.domain.errors import (
+    Conflict,
+    Existing,
+    Invalid,
+    NotAllowed,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 USER = "user"
 CONTACT = contacts.RECORD_TYPE
@@ -215,7 +223,7 @@ def _no_such_agent(db: Session, hid: Any) -> str:
     username where it is an account, and as it was sent where it is none."""
     known = db.get(User, hid) if isinstance(hid, str) and hid else None
     if known is None:
-        return f"there is no agent {hid}"
+        return no_such("agent", hid)
     if not accounts.is_agent(known):
         return f"{known.username} is no agent"
     return f"the agent {known.username} is not answerable to this user"
@@ -226,14 +234,14 @@ def _not_to_person(db: Session, agent: User, hid: str | None) -> str | None:
     person who is not retired (P-316)."""
     other = db.get(User, hid) if hid else None
     if other is None:
-        return f"the agent {agent.username}: there is no user {hid}"
+        return f"the agent {agent.username}: {no_such('user', hid)}"
     if not accounts.is_person(other):
         return (
             f"the agent {agent.username}: {other.username} is "
             f"{accounts.KIND_WORDS[other.kind]}, and an agent is answerable to a person"
         )
     if other.record_status == RETIRED:
-        return f"the agent {agent.username}: the account {other.username} is retired"
+        return is_retired(f"the agent {agent.username}: the account {other.username}")
     return None
 
 
@@ -321,7 +329,7 @@ def _judged(
     wrong_of_agents, spoken_agents = _judged_agents(db, person, plan, _said_of_agents(linked))
     wrong.update(wrong_of_agents)
     if wrong:
-        raise Invalid("what is said of the linked records is not acceptable", wrong)
+        raise Invalid(not_valid("what is said of the linked records"), wrong)
 
     # Who may: a request that retires a user is an Admin's.
     if plan.user is not None and role is not Role.ADMIN:
@@ -394,7 +402,7 @@ def _no_such(db: Session, hid: Any, why: str) -> str:
     is meant, and as it was sent where it is no operator at all."""
     known = db.get(Operator, hid) if isinstance(hid, str) and hid else None
     if known is None:
-        return f"there is no operator {hid}"
+        return no_such("operator", hid)
     return f"the operator {known.label} {why}"
 
 
@@ -402,9 +410,9 @@ def _not_to(db: Session, operator: Operator, hid: str | None) -> str | None:
     """Say why an operator is not handed over to a contact, or nothing where it may be."""
     contact = db.get(Contact, hid) if hid else None
     if contact is None:
-        return f"the operator {operator.label}: there is no contact {hid}"
+        return f"the operator {operator.label}: {no_such('contact', hid)}"
     if contact.record_status == RETIRED:
-        return f"the operator {operator.label}: the contact {contact.name} is retired"
+        return is_retired(f"the operator {operator.label}: the contact {contact.name}")
     return None
 
 
@@ -549,7 +557,7 @@ def bring_back(
             continue
         wrong.setdefault("linked.operators", problem)
     if wrong:
-        raise Invalid("what is said of the linked records is not acceptable", wrong)
+        raise Invalid(not_valid("what is said of the linked records"), wrong)
     if contact is not None and not _standing(contact) and not with_contact:
         raise Conflict(
             f"the contact of this account, {contact.name}, is retired: bring it back "

@@ -28,7 +28,7 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
@@ -43,7 +43,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: must not be blank",
+        "null": "422 units_each: required",
         "value": "kept"
       }
     },
@@ -75,7 +75,7 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
@@ -90,7 +90,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: must not be blank",
+        "null": "422 units_each: required",
         "value": "kept"
       }
     },
@@ -112,7 +112,7 @@
       },
       "factor": {
         "read": "a value",
-        "null": "422 factor: must not be blank",
+        "null": "422 factor: required",
         "value": "kept"
       },
       "name": {
@@ -132,7 +132,7 @@
       },
       "share": {
         "read": "a value",
-        "null": "422 share: must not be blank",
+        "null": "422 share: required",
         "value": "kept"
       },
       "units_each": {
@@ -169,7 +169,7 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
@@ -184,7 +184,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: must not be blank",
+        "null": "422 units_each: required",
         "value": "kept"
       }
     },
@@ -216,7 +216,7 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
@@ -231,7 +231,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: must not be blank",
+        "null": "422 units_each: required",
         "value": "kept"
       }
     },
@@ -263,7 +263,7 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
@@ -278,7 +278,7 @@
       },
       "units_each": {
         "read": "a value",
-        "null": "422 units_each: must not be blank",
+        "null": "422 units_each: required",
         "value": "kept"
       }
     }
@@ -859,7 +859,7 @@
     "a cluster": {
       "managed_as": {
         "read": "a value",
-        "null": "422 managed_as: must not be blank",
+        "null": "422 managed_as: required",
         "value": "kept"
       },
       "master_observed_at": {
@@ -933,7 +933,7 @@
     "a retired cluster": {
       "managed_as": {
         "read": "a value",
-        "null": "422 managed_as: must not be blank",
+        "null": "422 managed_as: required",
         "value": "kept"
       },
       "master_observed_at": {

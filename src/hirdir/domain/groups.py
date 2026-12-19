@@ -43,7 +43,16 @@ from hirdir.domain import (
 )
 from hirdir.domain import hosting as host_rules
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "device_group"
 MEMBER_TYPE = "device_group_member"
@@ -132,7 +141,7 @@ def get_member(db: Session, group_hid: str, member_hid: str) -> DeviceGroupMembe
     """Return one membership of one group."""
     member = db.get(DeviceGroupMember, member_hid)
     if member is None or member.group_hid != group_hid:
-        raise NotFound(f"there is no membership {member_hid} of this group")
+        raise NotFound(no_such("membership", f"{member_hid} of this group"))
     return member
 
 
@@ -453,11 +462,11 @@ def _checked_parent(db: Session, value: Any, group: DeviceGroup | None) -> str |
     field = "parent_group_hid"
     parent = db.get(DeviceGroup, hid)
     if parent is None:
-        raise Invalid("there is no such group", {field: f"there is no device group {hid}"})
+        raise Invalid(no_such("group"), {field: no_such("device group", hid)})
     # A group that a file makes retired keeps its links to retired records (P-311).
     # A retired group keeps the groups within it (P-311).
     if records.refuses_retired(parent, "device group", kept=True):
-        raise Invalid("the group is retired", {field: "this group is retired"})
+        raise Invalid(is_retired("the group"), {field: is_retired("this group")})
     above, seen = [parent], {parent.hid}
     while above[-1].parent_group_hid and above[-1].parent_group_hid not in seen:
         higher = db.get(DeviceGroup, above[-1].parent_group_hid)
@@ -502,7 +511,7 @@ def _checked(
     if "type" in fields:
         kind = records.key(str(fields["type"] or ""))
         if kind not in TYPES:
-            raise Invalid("the type is not acceptable", {"type": f"one of {', '.join(TYPES)}"})
+            raise Invalid(not_valid("the type"), {"type": f"one of {', '.join(TYPES)}"})
         if group is not None and kind != group.type and _ever_had_members(db, group.hid):
             raise Invalid(
                 "the type of a group that has had members is not changed",
@@ -512,7 +521,7 @@ def _checked(
     if "name" in fields:
         name = _checked_name(fields["name"], group, made_of)
         if name is None:
-            raise Invalid("the name is not acceptable", {"name": "must not be blank"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED})
         taken = find_group(db, name)
         if taken is not None and (group is None or taken.hid != group.hid):
             raise Conflict(
@@ -532,21 +541,19 @@ def _checked(
         if hid is not None and (group is None or group.owner_hid != hid):
             owner = db.get(Owner, hid)
             if owner is None:
-                raise Invalid("there is no such owner", {"owner_hid": f"there is no owner {hid}"})
+                raise Invalid(no_such("owner"), {"owner_hid": no_such("owner", hid)})
             if records.refuses_retired(owner, "owner", kept=True):
-                raise Invalid("the owner is retired", {"owner_hid": "this owner is retired"})
+                raise Invalid(is_retired("the owner"), {"owner_hid": is_retired("this owner")})
         values["owner_hid"] = hid
     if "location_hid" in fields:
         hid = fields["location_hid"] or None
         if hid is not None and (group is None or group.location_hid != hid):
             location = db.get(Location, hid)
             if location is None:
-                raise Invalid(
-                    "there is no such location", {"location_hid": f"there is no location {hid}"}
-                )
+                raise Invalid(no_such("location"), {"location_hid": no_such("location", hid)})
             if records.refuses_retired(location):
                 raise Invalid(
-                    "the location is retired", {"location_hid": "this location is retired"}
+                    is_retired("the location"), {"location_hid": is_retired("this location")}
                 )
         values["location_hid"] = hid
     if "planned_location_hid" in fields:
@@ -567,12 +574,10 @@ def _checked(
         if hid is not None and (group is None or group.operator_hid != hid):
             operator = db.get(Operator, hid)
             if operator is None:
-                raise Invalid(
-                    "there is no such operator", {"operator_hid": f"there is no operator {hid}"}
-                )
+                raise Invalid(no_such("operator"), {"operator_hid": no_such("operator", hid)})
             if records.refuses_retired(operator, "operator", kept=True):
                 raise Invalid(
-                    "the operator is retired", {"operator_hid": "this operator is retired"}
+                    is_retired("the operator"), {"operator_hid": is_retired("this operator")}
                 )
         values["operator_hid"] = hid
     if "record_status" in fields:
@@ -600,14 +605,12 @@ def _checked(
             managed = None
         elif managed is None and group is not None and "managed_as" in fields:
             # A cluster is always managed some way: null clears nothing (P-373 (7)).
-            raise Invalid(
-                "how the cluster is managed is not acceptable", {"managed_as": "must not be blank"}
-            )
+            raise Invalid(not_valid("how the cluster is managed"), {"managed_as": REQUIRED})
         elif managed is None:
             managed = MANAGED_AS[0]
         elif managed not in MANAGED_AS:
             raise Invalid(
-                "how the cluster is managed is not acceptable",
+                not_valid("how the cluster is managed"),
                 {"managed_as": f"one of {', '.join(MANAGED_AS)}"},
             )
         values["managed_as"] = managed
@@ -619,7 +622,7 @@ def _checked(
             or not 1 <= expected <= 10_000
         ):
             raise Invalid(
-                "the number of members is not acceptable",
+                not_valid("the number of members"),
                 {"expected_members": "a whole number from 1 to 10000, or blank"},
             )
         values["expected_members"] = expected
@@ -772,7 +775,7 @@ def make_stack(
             {"item_hid": "a stack is made of a major item, and this one has a parent"},
         )
     if item.record_status == "retired":
-        raise Invalid(f"{shown} is retired", {"item_hid": "this item is retired"})
+        raise Invalid(f"{shown} is retired", {"item_hid": is_retired("this item")})
     if item.lifecycle_state in items.OUT_OF_HANDS:
         raise Invalid(
             f"{shown} has left the team's hands",
@@ -934,7 +937,7 @@ def _checked_role(group: DeviceGroup, value: Any) -> str:
     role = records.key(value) if isinstance(value, str) else ""
     if role not in allowed:
         raise Invalid(
-            "the role is not acceptable",
+            not_valid("the role"),
             {"role": f"in a {group.type.replace('_', ' ')}, one of {', '.join(allowed)}"},
         )
     return role
@@ -944,15 +947,13 @@ def _checked_position(value: Any) -> int | None:
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 10_000:
-        raise Invalid(
-            "the position is not acceptable", {"position": "a whole number from 0 to 10000"}
-        )
+        raise Invalid(not_valid("the position"), {"position": "a whole number from 0 to 10000"})
     return value
 
 
 def _checked_day(value: Any, field: str) -> date:
     if not isinstance(value, date):
-        raise Invalid(f"{field} is not acceptable", {field: "a date, as YYYY-MM-DD"})
+        raise Invalid(not_valid(field), {field: "a date, as YYYY-MM-DD"})
     return value
 
 
@@ -979,7 +980,7 @@ def _refuse_to_come(
                 continue
         wrong[field] = HAS_COME
     if wrong:
-        raise Invalid("the dates are not acceptable", wrong)
+        raise Invalid("the dates are not valid", wrong)
 
 
 def _check_joining(db: Session, group: DeviceGroup, item: Item) -> None:
@@ -1030,7 +1031,7 @@ def _joining(
     """
     drop = given.get("drop_identity")
     if drop is not None and not isinstance(drop, bool):
-        raise Invalid("drop_identity is not acceptable", {f"{where}drop_identity": "true or false"})
+        raise Invalid(not_valid("drop_identity"), {f"{where}drop_identity": "true or false"})
     named = {name: given[name] for name in STANDING if given.get(name) is not None}
     if ended and (drop or named):
         first = "drop_identity" if drop else next(iter(named))
@@ -1209,7 +1210,7 @@ def add_members(
 
     if group.record_status == "retired" and not all(ended(one) for one in members):
         raise Invalid(
-            "the group is retired", {"members": "a retired group takes no members; bring it back"}
+            is_retired("the group"), {"members": "a retired group takes no members; bring it back"}
         )
     if not members:
         raise Invalid("there is nobody to add", {"members": "name at least one item"})
@@ -1223,7 +1224,7 @@ def add_members(
         item_hid = given.get("item_hid") or ""
         item = db.get(Item, item_hid)
         if item is None:
-            raise Invalid("there is no such item", {"item_hid": f"there is no item {item_hid}"})
+            raise Invalid(no_such("item"), {"item_hid": no_such("item", item_hid)})
         # A retired item is in no group, and keeps the memberships it had, which have
         # ended: one entered by a file with its `left_on`, of an item a file made retired,
         # is that history (P-311).
@@ -1233,14 +1234,14 @@ def add_members(
             and records.made_retired_by_a_file(db, items.RECORD_TYPE, item)
         ):
             raise Invalid(
-                f"{items.shown_name(item)} is retired", {"item_hid": "this item is retired"}
+                f"{items.shown_name(item)} is retired", {"item_hid": is_retired("this item")}
             )
         if item.lifecycle_state in items.OUT_OF_HANDS and given.get("left_on") is None:
             raise Invalid(
                 f"{items.shown_name(item)} has left the team's hands",
                 {
                     "item_hid": f"an item in {item.lifecycle_state} is in no group; "
-                    "enter a membership that has ended with its left_on"
+                    "add a membership that has ended, with its left_on"
                 },
             )
         joined = (
@@ -1252,7 +1253,7 @@ def add_members(
             _check_joining(db, group, item)
         elif left < joined:
             raise Invalid(
-                "the dates are not acceptable", {"left_on": "must not be before the day it joined"}
+                "the dates are not valid", {"left_on": "must not be before the day it joined"}
             )
         drop, taken_on = _joining(group, given, left is not None, where)
         role = _checked_role(group, given.get("role"))
@@ -1376,13 +1377,13 @@ def update_member(
     if "left_on" in changing and "joined_on" not in changing and joined > day:
         # No end fits one that is held with a day to come: before it, or to come as well.
         raise Invalid(
-            "the dates are not acceptable",
+            "the dates are not valid",
             {"left_on": f"it joined on {joined}, a day to come: correct that first"},
         )
     _refuse_to_come({name: values[name] for name in DATED if name in changing}, day)
     if left is not None and left < joined:
         raise Invalid(
-            "the dates are not acceptable", {"left_on": "must not be before the day it joined"}
+            "the dates are not valid", {"left_on": "must not be before the day it joined"}
         )
     leaving = left is not None and not ended
     moved = values.get("position") if "position" in changing else None

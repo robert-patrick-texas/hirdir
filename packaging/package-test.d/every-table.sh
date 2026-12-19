@@ -1191,7 +1191,7 @@ roles_and_codes() {
     api GET /auth/me
     expect "S59 a person in a group that grants Inventory, and with no role of its own, is made by the role of the group, signs in and holds it; with the grant of the group revoked, its last role, the session is ended and refused at its next request, a 401" \
         "$made $status $(json_field detail)" \
-        "201 201 201 inventory 200 inventory 204 401 the session has been ended"
+        "201 201 201 inventory 200 inventory 204 401 session ended"
 
     sign_in pkg-stores "$stores_code"
     made="$status $(json '[d["title"], d["detail"], d["help"], "token" in d]')"

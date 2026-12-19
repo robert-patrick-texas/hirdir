@@ -120,7 +120,7 @@ def _checked_members(value: Any, before: Sequence[Mapping[str, Any]]) -> list[di
     held = {text for one in before for text in one.values()}
 
     def refuse(said: str) -> Invalid:
-        return Invalid("the members that were seen are not acceptable", {MEMBERS: said})
+        return Invalid("the members that were seen are not valid", {MEMBERS: said})
 
     listed = [] if value is None else value
     if not isinstance(listed, list) or len(listed) > MAX_MEMBERS:

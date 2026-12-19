@@ -29,6 +29,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, colours, contacts, operators, product, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    REQUIRED,
     Conflict,
     Existing,
     Invalid,
@@ -36,7 +37,10 @@ from hirdir.domain.errors import (
     NotFound,
     SignInDelayed,
     SignInRefused,
+    no_such,
+    not_valid,
 )
+from hirdir.domain.errors import is_retired as retired_text
 from hirdir.domain.records import AnySelect, Arrange
 from hirdir.domain.records import touch as _touch
 
@@ -276,7 +280,7 @@ def get_user(db: Session, hid: str) -> User:
     """Return the user with hid."""
     user = db.get(User, hid)
     if user is None:
-        raise NotFound(f"there is no user {hid}")
+        raise NotFound(no_such("user", hid))
     return user
 
 
@@ -301,7 +305,7 @@ def retired_or_not(query: AnySelect, retired: str) -> AnySelect:
     """Narrow a statement of users to those that are not retired, `no`, or to the
     retired alone, `only`; `yes` keeps them all (P-296)."""
     if retired not in RETIRED:
-        raise Invalid("retired is not acceptable", {"retired": "no, yes or only"})
+        raise Invalid(not_valid("retired"), {"retired": "no, yes or only"})
     if retired == "no":
         return query.where(User.record_status != "retired")
     if retired == "only":
@@ -321,7 +325,7 @@ def _narrowed(query: AnySelect, contact: str, operator: str) -> AnySelect:
     """
     for name, value in (("contact", contact), ("operator", operator)):
         if value not in WHICH:
-            raise Invalid(f"{name} is not acceptable", {name: "any, some or none"})
+            raise Invalid(not_valid(name), {name: "any, some or none"})
     person = and_(User.kind == PERSON, User.record_status != "retired")
     if contact == "some":
         query = query.where(~operators.nobody_behind(Contact))
@@ -495,7 +499,7 @@ def checked_kind(kind: str | None) -> str:
     if not kind:
         return PERSON
     if kind not in KINDS:
-        raise Invalid("there is no such kind of account", {"kind": "person, service or agent"})
+        raise Invalid(no_such("kind of account"), {"kind": "person, service or agent"})
     return kind
 
 
@@ -512,7 +516,7 @@ def checked_answerable(db: Session, hid: str | None, field: str = "answerable_hi
     dialect.hold_other_writers(db)
     person = db.get(User, hid)
     if person is None:
-        raise Invalid("there is no such user", {field: f"there is no user {hid}"})
+        raise Invalid(no_such("user"), {field: no_such("user", hid)})
     if not is_person(person):
         raise Invalid(
             f"{person.username} is {KIND_WORDS[person.kind]}: an agent is answerable to a person",
@@ -522,7 +526,7 @@ def checked_answerable(db: Session, hid: str | None, field: str = "answerable_hi
         raise Invalid(
             f"the account {person.username} is retired: an agent is answerable to a person "
             "who is not",
-            {field: "this account is retired"},
+            {field: retired_text("this account")},
         )
     return person
 
@@ -531,7 +535,7 @@ def _checked_username(db: Session, username: str, user: User | None) -> str:
     username = username.strip()
     if not USERNAME.fullmatch(username):
         raise Invalid(
-            "the username is not acceptable",
+            not_valid("the username"),
             {"username": "1 to 64 letters, digits, dots, hyphens or underscores"},
         )
     taken = find_user(db, username)
@@ -568,9 +572,9 @@ def _checked_contact(db: Session, hid: str, user: User | None, kind: str) -> Con
     dialect.hold_other_writers(db)
     contact = db.get(Contact, hid)
     if contact is None:
-        raise Invalid("there is no such contact", {"contact_hid": f"there is no contact {hid}"})
+        raise Invalid(no_such("contact"), {"contact_hid": no_such("contact", hid)})
     if contact.record_status == "retired":
-        raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+        raise Invalid(retired_text("the contact"), {"contact_hid": retired_text("this contact")})
     other = db.scalar(select(User).where(User.contact_hid == hid))
     if other is not None and (user is None or other.hid != user.hid):
         if is_retired(other):
@@ -633,9 +637,7 @@ def _checked_groups(db: Session, hids: Sequence[str]) -> list[UserGroup]:
     for hid in hids:
         group = db.get(UserGroup, hid)
         if group is None:
-            raise Invalid(
-                "there is no such user group", {"group_hids": f"there is no user group {hid}"}
-            )
+            raise Invalid(no_such("user group"), {"group_hids": no_such("user group", hid)})
         found[group.hid] = group
     return list(found.values())
 
@@ -648,7 +650,7 @@ def checked_role(role: str | None, kind: str = PERSON, username: str = "") -> st
     try:
         checked = Role(role).value
     except ValueError:
-        raise Invalid("there is no such role", {"role": "viewer, inventory or admin"}) from None
+        raise Invalid(no_such("role"), {"role": "viewer, inventory or admin"}) from None
     if kind == AGENT and checked == Role.ADMIN.value:
         raise _admin_to_an_agent(username)
     return checked
@@ -924,7 +926,7 @@ def is_retired(user: User) -> bool:
 def _retired(user: User, field: str | None, what: str) -> Conflict:
     """Return the refusal of what a retired account is not given (P-296)."""
     text = f"the account {user.username} is retired and {what}: bring it back first"
-    return Conflict(text, {field: "this account is retired"} if field else None)
+    return Conflict(text, {field: retired_text("this account")} if field else None)
 
 
 def _told_of_its_account(
@@ -1041,8 +1043,8 @@ def _checked_code(db: Session, code: str) -> str:
     looked at."""
     if not code or code != code.strip():
         raise Invalid(
-            "the access code is not acceptable",
-            {"access_code": "must not be empty or begin or end with a space"},
+            not_valid("the access code"),
+            {"access_code": f"{REQUIRED}, with no space at either end"},
         )
     least = settings.code_length(db)
     if len(code) < least:
@@ -1148,7 +1150,7 @@ def get_group(db: Session, hid: str) -> UserGroup:
     """Return the user group with hid."""
     group = db.get(UserGroup, hid)
     if group is None:
-        raise NotFound(f"there is no user group {hid}")
+        raise NotFound(no_such("user group", hid))
     return group
 
 
@@ -1166,7 +1168,7 @@ def groups_named(db: Session, names: Sequence[str]) -> list[UserGroup]:
     if missing:
         listed = ", ".join(missing)
         raise Invalid(
-            f"there is no user group named {listed}",
+            no_such("user group named", listed),
             {"group": "give the name of a group there is"},
         )
     return found
@@ -1197,11 +1199,11 @@ def _checked_group_name(db: Session, name: str, group: UserGroup | None = None) 
     """
     name = records.clean(name, "name", group)
     if not name or len(name) > 100:
-        raise Invalid("the group name is not acceptable", {"name": "1 to 100 characters"})
+        raise Invalid(not_valid("the group name"), {"name": "1 to 100 characters"})
     if ";" in name and (group is None or name != group.name):
         raise Invalid(
-            "the group name is not acceptable",
-            {"name": "must not hold a semicolon, which separates groups in a file"},
+            not_valid("the group name"),
+            {"name": "no semicolon: it separates groups in a file"},
         )
     except_hid = group.hid if group is not None else None
     other = db.scalar(select(UserGroup).where(UserGroup.name_key == _key(name)))
@@ -1334,7 +1336,7 @@ def grant_role(
     try:
         role = Role(role).value
     except ValueError:
-        raise Invalid("there is no such role", {"role": "viewer, inventory or admin"}) from None
+        raise Invalid(no_such("role"), {"role": "viewer, inventory or admin"}) from None
     if user_hid is not None:
         user = get_user(db, user_hid)
         if is_retired(user):
@@ -1391,7 +1393,7 @@ def revoke_grant(db: Session, context: AuditContext, hid: str) -> None:
     granted to or a member of the group, has every session ended (P-299)."""
     grant = db.get(RoleGrant, hid)
     if grant is None:
-        raise NotFound(f"there is no role grant {hid}")
+        raise NotFound(no_such("role grant", hid))
 
     def holders() -> list[User]:
         if grant.user_hid:
@@ -1443,7 +1445,7 @@ def create_service_token(
         raise _retired(user, None, "is given no token")
     name = records.clean(name, "name")
     if not name or len(name) > 100:
-        raise Invalid("the token name is not acceptable", {"name": "1 to 100 characters"})
+        raise Invalid(not_valid("the token name"), {"name": "1 to 100 characters"})
     if expires_at is not None and expires_at <= clock.now():
         raise Invalid("the expiry is in the past", {"expires_at": "must be in the future"})
     secret, token_hash = tokens.new_service_token()
@@ -1466,7 +1468,7 @@ def revoke_service_token(db: Session, context: AuditContext, hid: str) -> Servic
     """Revoke one service token. Revoking it twice changes nothing."""
     token = db.get(ServiceToken, hid)
     if token is None:
-        raise NotFound(f"there is no service token {hid}")
+        raise NotFound(no_such("service token", hid))
     if token.revoked_at is None:
         token.revoked_at = clock.now()
         audit.record(db, context, "revoke", "service_token", token.hid)
@@ -1549,14 +1551,14 @@ def authenticate(db: Session, signing_key: bytes, token: str) -> Principal:
         or is_retired(user)
         or claims.issued_ms <= user.tokens_valid_after
     ):
-        raise NotSignedIn("the session has been ended")
+        raise NotSignedIn("session ended")
     role = effective_role(db, user)
     if role is None:
         # An account with no role has no session, so a role lost while signed in takes
         # effect at the next request (P-299). It is said to a session that is live in
         # every other way alone: a token ended already tells nobody whether the account
         # holds a role.
-        raise NotSignedIn("the session has been ended: this account holds no role")
+        raise NotSignedIn("session ended: this account holds no role")
     return Principal(user=user, role=role, kind="session")
 
 

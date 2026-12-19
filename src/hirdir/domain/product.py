@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from hirdir.domain import records
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, not_valid
 
 DEFAULT_NAME = "hirdir"
 MOST_NAME = 40
@@ -41,7 +41,7 @@ _NOT_IN_A_FILE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 
 def _refuse(key: str, expected: str) -> Invalid:
-    return Invalid(f"the value of {key} is not acceptable", {"value": expected})
+    return Invalid(not_valid(f"the value of {key}"), {"value": expected})
 
 
 def _plain(value: Any) -> str | None:

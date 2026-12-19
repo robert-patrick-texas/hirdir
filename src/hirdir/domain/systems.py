@@ -32,6 +32,7 @@ from hirdir.db.models import (
 from hirdir.domain import audit, boxes, choices, health, items, records, settings
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    REQUIRED,
     AnotherKind,
     Conflict,
     Existing,
@@ -39,6 +40,9 @@ from hirdir.domain.errors import (
     NoSuchRecord,
     NotAllowed,
     NotFound,
+    is_retired,
+    no_such,
+    not_valid,
 )
 
 RECORD_TYPE = "external_system"
@@ -145,7 +149,7 @@ def get_system(db: Session, hid: str) -> ExternalSystem:
     """Return the external system with hid."""
     system = db.get(ExternalSystem, hid)
     if system is None:
-        raise NotFound(f"there is no external system {hid}")
+        raise NotFound(no_such("external system", hid))
     return system
 
 
@@ -167,9 +171,7 @@ def the_one(db: Session, text: str, field: str) -> ExternalSystem:
         )
     )
     if not found:
-        raise NoSuchRecord(
-            "there is no such external system", {field: f"there is no external system {text}"}
-        )
+        raise NoSuchRecord(no_such("external system"), {field: no_such("external system", text)})
     if len(found) > 1:
         named, short = sorted(found, key=lambda system: system.name_key != wanted)
         raise Invalid(
@@ -203,9 +205,7 @@ def _checked(
     if "name" in fields:
         name = records.clean(fields["name"], "name", system)
         if name is None or ";" in name:
-            raise Invalid(
-                "the name is not acceptable", {"name": "not blank, and with no semicolon"}
-            )
+            raise Invalid(not_valid("the name"), {"name": f"{REQUIRED}, with no semicolon"})
         taken = db.scalar(
             select(ExternalSystem).where(ExternalSystem.name_key == records.key(name))
         )
@@ -281,7 +281,7 @@ def _refuse_unmet(template: str | None, kinds: Sequence[str]) -> None:
         if not set(having) & set(kinds):
             whose = _listed([kind.replace("_", " ") for kind in having])
             raise Invalid(
-                "the link is not acceptable",
+                not_valid("the link"),
                 {
                     "link_template": f"{{{name}}} is a value of {whose}, which the system does "
                     "not show on: take it out, or change what the system shows on"
@@ -318,7 +318,7 @@ def _refuse_if_held(db: Session, system: ExternalSystem) -> None:
 def _checked_kinds(value: Any) -> list[str]:
     """Return the kinds of record a system shows on, each once and in one order."""
     if not isinstance(value, list):
-        raise Invalid("shows_on is not acceptable", {"shows_on": "a list of kinds of record"})
+        raise Invalid(not_valid("shows_on"), {"shows_on": "a list of kinds of record"})
     wanted = {records.checked_choice(one, tuple(SHOWS_ON), "shows_on") for one in value}
     return [kind for kind in SHOWS_ON if kind in wanted]
 
@@ -328,7 +328,7 @@ def _checked_short_name(db: Session, value: Any, system: ExternalSystem | None) 
     if short is None:
         return None
     if not isinstance(short, str) or not SHORT_NAME.fullmatch(short):
-        raise Invalid("the short name is not acceptable", {"short_name": SHORT_NAME_IS})
+        raise Invalid(not_valid("the short name"), {"short_name": SHORT_NAME_IS})
     dialect.hold_other_writers(db)
     taken = db.scalar(select(ExternalSystem).where(ExternalSystem.short_name == short))
     if taken is not None and (system is None or taken.hid != system.hid):
@@ -381,23 +381,23 @@ def _checked_template(value: Any, system: ExternalSystem | None) -> str | None:
     if template is None:
         return None
     if any(mark in template for mark in records.LINK_MARKS):
-        raise Invalid("the link is not acceptable", {"link_template": "an address with no < or >"})
+        raise Invalid(not_valid("the link"), {"link_template": "an address with no < or >"})
     site = SITE.search(template)
     if site is None or not _is_site(site[1]):
         raise Invalid(
-            "the link is not acceptable",
+            not_valid("the link"),
             {
-                "link_template": "the site, between // and the next /, is written out, or is "
-                "the device's own: {fqdn}, {hostname}, or {hostname} and a domain, as "
-                "{hostname}.mgmt.example.net, with a port after it or none. It holds nothing "
-                "else of the record, and no @"
+                "link_template": "the site between // and the next /: written out, or the "
+                "device's own: {fqdn}, {hostname}, or {hostname} and a domain, as "
+                "{hostname}.mgmt.example.net. A port after it, or none. No other part of "
+                "the record, and no @"
             },
         )
     unknown = [name for name in PLACEHOLDER.findall(template) if name not in PLACEHOLDERS]
     if unknown or re.search(r"[{}]", PLACEHOLDER.sub("", template)):
         found = f"{{{unknown[0]}}} is no placeholder" if unknown else "a { or } is left open"
         raise Invalid(
-            "the link is not acceptable",
+            not_valid("the link"),
             {
                 "link_template": f"{found}; the placeholders are "
                 f"{', '.join(f'{{{name}}}' for name in PLACEHOLDERS)}"
@@ -514,7 +514,7 @@ def box_of(
         # One that has retired takes nothing, whatever the record is.
         retired = system.record_status == "retired"
         why = (
-            boxes.NoBox("retired", "this external system is retired")
+            boxes.NoBox("retired", is_retired("this external system"))
             if retired
             else none[system.hid].get(record.hid)
         )
@@ -529,7 +529,7 @@ def get_registration(db: Session, hid: str) -> Registration:
     """Return the registration with hid."""
     registration = db.get(Registration, hid)
     if registration is None:
-        raise NotFound(f"there is no registration {hid}")
+        raise NotFound(no_such("registration", hid))
     return registration
 
 
@@ -672,12 +672,12 @@ def create_registration(
     system = db.get(ExternalSystem, system_hid) if isinstance(system_hid, str) else None
     if system is None:
         raise Invalid(
-            "there is no such external system",
-            {"system_hid": f"there is no external system {system_hid}"},
+            no_such("external system"),
+            {"system_hid": no_such("external system", system_hid)},
         )
     # A retired system keeps its registrations on record (P-311).
     if records.refuses_retired(system, "external system", kept=True):
-        raise Invalid("the system is retired", {"system_hid": "this external system is retired"})
+        raise Invalid(is_retired("the system"), {"system_hid": is_retired("this external system")})
     named = [name for name in HOLDERS if fields.get(name)]
     if len(named) != 1:
         raise Invalid(
@@ -688,10 +688,10 @@ def create_registration(
     model, what = HOLDERS[field]
     holder = db.get(model, fields[field]) if isinstance(fields[field], str) else None
     if holder is None:
-        raise Invalid(f"there is no such {what}", {field: f"there is no {what} {fields[field]}"})
+        raise Invalid(no_such(what), {field: no_such(what, fields[field])})
     # A retired item or group keeps its registrations (P-311).
     if records.refuses_retired(holder, what, kept=True):
-        raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
+        raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
     values = _checked_registration(db, {"status": REGISTERED, **fields}, handed_on)
     # A file brings back one that ended before the system was lowered, as an export of an
     # inventory holds it: it registers nothing.
@@ -754,7 +754,7 @@ def update_registration(
         system = get_system(db, registration.system_hid)
         if system.record_status == "retired":
             # A retired system takes no new registration, and none that begins again.
-            raise Invalid("the system is retired", {"status": "this external system is retired"})
+            raise Invalid(is_retired("the system"), {"status": is_retired("this external system")})
         refuse_unregistered(system, "system_hid")
         if by_hand:
             holding = "item_hid" if registration.item_hid else "group_hid"
@@ -824,13 +824,11 @@ def asked_for(
         for hid in dict.fromkeys(hids):
             system = db.get(ExternalSystem, hid)
             if system is None:
-                raise Invalid(
-                    "there is no such external system", {name: f"there is no external system {hid}"}
-                )
+                raise Invalid(no_such("external system"), {name: no_such("external system", hid)})
             named[name].append(system)
     for system in named["register_with"]:
         if system.record_status == "retired":
-            raise Invalid("the system is retired", {"register_with": f"{system.name} is retired"})
+            raise Invalid(is_retired("the system"), {"register_with": f"{system.name} is retired"})
         refuse_unregistered(system, "register_with")
         if system in named["unregister_from"]:
             raise Invalid(

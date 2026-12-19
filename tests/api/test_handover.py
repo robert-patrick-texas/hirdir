@@ -258,8 +258,7 @@ def test_a_day_to_come_hands_no_registration_on(make: Maker, tools: Tools) -> No
     refused = _replace(make, old, 422, new_item_hid=new["hid"], replaced_on=_ahead())
 
     assert errors(refused) == {
-        "replaced_on": "what a replacement changes of either item is done on the day it is "
-        "entered: a day that has come, today or before"
+        "replaced_on": "today or before: a replacement changes the items on the day it is recorded"
     }
     assert "1 registration of site2-sw-01" in refused["detail"]
     assert "unless keep_registrations is true" in refused["detail"]

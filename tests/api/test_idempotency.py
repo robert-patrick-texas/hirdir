@@ -109,7 +109,7 @@ def test_a_request_still_being_worked_on_is_not_started_twice(
         headers={**inventory, KEY: "k-1", "Content-Type": "application/json"},
     )
     assert waiting.status_code == 409
-    assert "being worked on" in waiting.json()["detail"]
+    assert "under way" in waiting.json()["detail"]
 
 
 def test_an_import_and_a_bulk_edit_take_a_key(

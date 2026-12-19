@@ -29,7 +29,7 @@ def test_vendor_names_and_aliases_are_unique_without_regard_to_case(make: Maker)
     make.vendor("Juniper")
     taken = make.post("/vendors", {"name": "Arista", "aliases": ["juniper"]}, 409)
     assert "Juniper" in taken["detail"]
-    assert errors(make.post("/vendors", {"name": "   "}, 422)) == {"name": "must not be blank"}
+    assert errors(make.post("/vendors", {"name": "   "}, 422)) == {"name": "required"}
 
 
 def test_a_vendor_is_found_by_an_alias_in_any_alphabet_whatever_its_case(make: Maker) -> None:
@@ -118,7 +118,7 @@ def test_catalog_entry_refuses_what_it_cannot_hold(make: Maker) -> None:
         problem = make.post("/catalog-entries", {**base, field: value}, 422)
         assert field in errors(problem), (field, problem)
     assert errors(make.post("/catalog-entries", {**base, "vendor_hid": "nobody"}, 422)) == {
-        "vendor_hid": "there is no such vendor"
+        "vendor_hid": "no such vendor"
     }
     assert make.get("/catalog-entries")["total"] == 0
 

@@ -47,7 +47,17 @@ from hirdir.domain import (
     tags,
 )
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 REGION, SITE, LOCATION = "region", "site", "location"
 Level = Literal["region", "site", "location"]
@@ -137,7 +147,7 @@ def get_region(db: Session, hid: str) -> Region:
     """Return the region with hid."""
     region = db.get(Region, hid)
     if region is None:
-        raise NotFound(f"there is no region {hid}")
+        raise NotFound(no_such("region", hid))
     return region
 
 
@@ -145,7 +155,7 @@ def get_site(db: Session, hid: str) -> Site:
     """Return the site with hid."""
     site = db.get(Site, hid)
     if site is None:
-        raise NotFound(f"there is no site {hid}")
+        raise NotFound(no_such("site", hid))
     return site
 
 
@@ -153,7 +163,7 @@ def get_location(db: Session, hid: str) -> Location:
     """Return the location with hid."""
     location = db.get(Location, hid)
     if location is None:
-        raise NotFound(f"there is no location {hid}")
+        raise NotFound(no_such("location", hid))
     return location
 
 
@@ -163,7 +173,7 @@ def get_place(db: Session, level: str, hid: str) -> Place:
     for known in LEVELS:
         if known == level:
             return Place(known, getters[known](db, hid))
-    raise NotFound(f"there is no {level} {hid}")
+    raise NotFound(no_such(level, hid))
 
 
 _BY_CODES: ContextVar[bool] = ContextVar("place_codes", default=False)
@@ -525,7 +535,7 @@ def the_place(db: Session, text: str, field_: str, level: str | None = None) -> 
     place = find_place(db, text)
     what = level or "region, site or location"
     if place is None or (level is not None and place.level != level):
-        raise NoSuchRecord(f"there is no such {what}", {field_: f"there is no {what} {text}"})
+        raise NoSuchRecord(no_such(what), {field_: no_such(what, text)})
     return place
 
 
@@ -613,8 +623,8 @@ def _name(fields: dict[str, Any], values: dict[str, Any], record: Any | None) ->
     name = records.clean(fields["name"], "name", record)
     if name is None or SEPARATOR in name:
         raise Invalid(
-            "the name is not acceptable",
-            {"name": f"must not be blank or hold '{SEPARATOR}', which separates a path"},
+            not_valid("the name"),
+            {"name": f"{REQUIRED}, with no '{SEPARATOR}': it separates a path"},
         )
     values["name"] = name
     values["name_key"] = records.key(name)
@@ -633,7 +643,7 @@ def _code(fields: dict[str, Any], values: dict[str, Any], record: Any | None) ->
         held = record.code if record is not None else None
         if code and code != held and breaks_a_line(code):
             raise Invalid(
-                "the code is not acceptable",
+                not_valid("the code"),
                 {"code": "one line, with no line break, tab or other control character"},
             )
         values["code"] = records.clean(code, "code", record)
@@ -673,7 +683,7 @@ def _coordinates(fields: dict[str, Any], values: dict[str, Any], record: Any | N
             degrees, exact = Decimal(0), False
         if not exact or not degrees.is_finite() or abs(degrees) > limit:
             raise Invalid(
-                f"the {name} is not acceptable",
+                not_valid(f"the {name}"),
                 {name: f"decimal degrees between -{limit} and {limit}, with at most six places"},
             )
         values[name] = degrees
@@ -726,7 +736,7 @@ def _same_as_address(fields: dict[str, Any], values: dict[str, Any], record: Any
         return
     if not any(final(name) for name in ADDRESS_FIELDS):
         raise Invalid(
-            "there is no street address for deliveries to go to",
+            "no street address for deliveries",
             {SAME: "give the street address first, or a shipping address of its own"},
         )
     typed = [name for name in SHIP_FIELDS if final(name)]
@@ -804,11 +814,11 @@ def _linked(db: Session, model: Any, name: str, hid: Any, record: Any | None, wh
     """Return the record a place is to be in, refusing a new link to a retired one."""
     found = db.get(model, hid) if hid else None
     if found is None:
-        raise Invalid(f"there is no such {what}", {name: f"there is no {what} {hid}"})
+        raise Invalid(no_such(what), {name: no_such(what, hid)})
     unchanged = record is not None and getattr(record, name) == hid
     # A place that a file makes retired may be in one that is retired (P-311).
     if records.refuses_retired(found) and not unchanged:
-        raise Invalid(f"the {what} is retired", {name: f"this {what} is retired"})
+        raise Invalid(is_retired(f"the {what}"), {name: is_retired(f"this {what}")})
     return found
 
 
@@ -820,12 +830,10 @@ def _operator(db: Session, fields: dict[str, Any], values: dict[str, Any], recor
     if hid is not None:
         found = db.get(Operator, hid)
         if found is None:
-            raise Invalid(
-                "there is no such operator", {"operator_hid": f"there is no operator {hid}"}
-            )
+            raise Invalid(no_such("operator"), {"operator_hid": no_such("operator", hid)})
         unchanged = record is not None and record.operator_hid == hid
         if records.refuses_retired(found, "operator", kept=True) and not unchanged:
-            raise Invalid("the operator is retired", {"operator_hid": "this operator is retired"})
+            raise Invalid(is_retired("the operator"), {"operator_hid": is_retired("this operator")})
     values["operator_hid"] = hid
 
 
@@ -851,7 +859,7 @@ def _support_weight(fields: dict[str, Any], values: dict[str, Any]) -> None:
         weight = records.checked_amount("support_weight", fields["support_weight"])
         if weight is not None and weight != weight.quantize(HUNDREDTH):
             raise Invalid(
-                "support_weight is not acceptable",
+                not_valid("support_weight"),
                 {"support_weight": "a number that is not negative, with at most two places"},
             )
         values["support_weight"] = weight
@@ -1057,7 +1065,7 @@ CHECKS: dict[str, Any] = {
     SITE: (_checked_site, SITE_FIELDS),
     LOCATION: (_checked_location, LOCATION_FIELDS),
 }
-REQUIRED: dict[str, tuple[str, ...]] = {
+REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     REGION: ("name",),
     SITE: ("name", "region_hid"),
     LOCATION: ("name",),
@@ -1071,7 +1079,7 @@ def create_place(db: Session, context: AuditContext, level: str, fields: dict[st
     """Create a region, a site or a location."""
     labels = fields.pop("tags", None) or []
     check, names = CHECKS[level]
-    record = MODELS[level](**check(db, {**dict.fromkeys(REQUIRED[level]), **fields}, None))
+    record = MODELS[level](**check(db, {**dict.fromkeys(REQUIRED_FIELDS[level]), **fields}, None))
     records.created(
         db,
         context,
@@ -1132,9 +1140,9 @@ def checked_plan(db: Session, hid: str, field_: str = "planned_location_hid") ->
     atlas = Atlas(db)
     location = atlas.location(hid)
     if location is None:
-        raise Invalid("there is no such location", {field_: f"there is no location {hid}"})
+        raise Invalid(no_such("location"), {field_: no_such("location", hid)})
     if location.record_status == "retired":
-        raise Invalid("the location is retired", {field_: "this location is retired"})
+        raise Invalid(is_retired("the location"), {field_: is_retired("this location")})
     if in_use(atlas, location):
         raise Invalid(
             "the location is in use already",

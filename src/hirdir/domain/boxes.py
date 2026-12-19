@@ -24,6 +24,7 @@ from hirdir.db.models import (
     Item,
     Vendor,
 )
+from hirdir.domain.errors import is_retired
 
 NODE = "node"
 PIECE = 500
@@ -106,7 +107,7 @@ def _no_devices(found: Sequence[Item | DeviceGroup]) -> dict[str, NoBox]:
     for record in found:
         if record.record_status == "retired":
             what = "item" if isinstance(record, Item) else "device group"
-            none[record.hid] = NoBox("retired", f"this {what} is retired")
+            none[record.hid] = NoBox("retired", is_retired(f"this {what}"))
         elif isinstance(record, DeviceGroup):
             why = _no_device(record)
             if why is not None:

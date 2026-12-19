@@ -45,7 +45,7 @@ def test_a_file_puts_minor_items_in_the_item_it_names(make: Maker, files: Files)
     preview = files.preview("items", text)
 
     assert counts(preview["job"]) == (5, 0, 0, 1)
-    assert reasons(preview["rows"][5]) == {"parent": "there is no item no-such-switch"}
+    assert reasons(preview["rows"][5]) == {"parent": "no item no-such-switch"}
     assert changes(preview["rows"][0])["parent"] == (None, "AT-000101")
     files.apply(preview, skip_rejected="true")
     children = make.get(f"/items/{switch['hid']}/children")["items"]
@@ -63,7 +63,7 @@ def test_a_new_minor_item_finds_the_item_its_file_makes(make: Maker, files: File
     text = "name,parent\nfan-9,PS-9\nPS-9,chassis-9\nchassis-9,\n"
     preview = files.preview("items", text)
     assert counts(preview["job"]) == (2, 0, 0, 1)
-    assert reasons(preview["rows"][0]) == {"parent": "there is no item PS-9"}
+    assert reasons(preview["rows"][0]) == {"parent": "no item PS-9"}
 
     # An export sorted by depth writes every parent before what is in it.
     chassis = make.item(name="chassis-1")
@@ -210,7 +210,7 @@ def test_what_a_management_address_in_a_file_must_be(make: Maker, files: Files) 
     head = "asset_tag,mgmt_address,mgmt_network\n"
     for line, field, expected in (
         ("AT-000101,192.0.2.0/24,", "mgmt_address", "no prefix length"),
-        ("AT-000101,192.0.2.10,Blue", "mgmt_network", "there is no network Blue"),
+        ("AT-000101,192.0.2.10,Blue", "mgmt_network", "no network Blue"),
         ("AT-000101,,Red", "mgmt_network", "give mgmt_address, mgmt_ipv4 or mgmt_ipv6 with it"),
     ):
         preview = files.preview("items", head + line + "\n")
@@ -294,9 +294,9 @@ def test_what_a_row_of_addresses_must_say(make: Maker, files: Files) -> None:
     for line, field, expected in (
         (",,192.0.2.10,,,", "item", "give an item or a group"),
         ("AT-000101,site2-sw-stack1,192.0.2.10,,,", "item", "and not both"),
-        ("AT-000999,,192.0.2.10,,,", "item", "there is no item AT-000999"),
-        (",no-such-group,192.0.2.10,,,", "group", "there is no device group"),
-        ("AT-000101,,192.0.2.10,Blue,,", "network", "there is no network Blue"),
+        ("AT-000999,,192.0.2.10,,,", "item", "no item AT-000999"),
+        (",no-such-group,192.0.2.10,,,", "group", "no device group"),
+        ("AT-000101,,192.0.2.10,Blue,,", "network", "no network Blue"),
         ("AT-000101,,not-an-address,,,", "address", "such as 192.0.2.10"),
         ("AT-000101,,192.0.2.10,,loopback,true", "is_primary", "role management"),
         # The item has this address twice, so only the HID says which is meant.
@@ -458,8 +458,8 @@ def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files)
     for line, field, expected in (
         ("x,ring,,,,,", "type", "one of stack"),
         ("x,,,,,,", "type", "one of stack"),
-        ("x,custom,,no-such-group,,,", "parent", "there is no device group"),
-        ("x,custom,,,Nobody,,", "owner", "there is no owner"),
+        ("x,custom,,no-such-group,,,", "parent", "no device group"),
+        ("x,custom,,,Nobody,,", "owner", "no owner"),
         # A group that is there is not retired by a file; a new one may be made retired,
         # since 0.9.17 (P-311).
         ("site2-sw-stack1,stack,site2-sw-stack1,,,retired,", "record_status", "does not retire"),
@@ -470,8 +470,8 @@ def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files)
         assert expected in reasons(preview["rows"][0])[field], line
     head = "group,item,role,position,joined_on,left_on\n"
     for line, field, expected in (
-        ("no-such-group,AT-000101,,,,", "group", "there is no device group"),
-        ("site2-wlc-ha,AT-000999,,,,", "item", "there is no item"),
+        ("no-such-group,AT-000101,,,,", "group", "no device group"),
+        ("site2-wlc-ha,AT-000999,,,,", "item", "no item"),
         ("site2-wlc-ha,AT-000101,master,,,", "role", "in a cluster"),
         ("site2-wlc-ha,,,,,", "item", "must not be blank"),
         ("site2-wlc-ha,AT-000101,,,2026-02-01,2026-01-01", "left_on", "before the day it joined"),

@@ -554,7 +554,7 @@ def test_null_leaves_a_stack_unmanaged_and_is_refused_for_a_cluster(make: Maker)
     cluster = make.group("site2-fw-edge", "cluster", managed_as="members")
     body = {"row_version": cluster["row_version"], "managed_as": None}
     problem = make.patch(f"/device-groups/{cluster['hid']}", body, 422)
-    assert errors(problem) == {"managed_as": "must not be blank"}
+    assert errors(problem) == {"managed_as": "required"}
     assert make.get(f"/device-groups/{cluster['hid']}")["managed_as"] == "members"
     stack = make.group("site2-sw-stack1", "stack")
     body = {"row_version": stack["row_version"], "managed_as": None}

@@ -258,7 +258,7 @@ def test_null_leaves_a_line_that_adds_with_no_share_and_is_refused_for_one_that_
     made = multiplier(make, "AI assistant", "1.25", [staff["engineer"]], share="0.5")
     body = {"row_version": made["row_version"], "share": None}
     problem = make.patch(f"/capacity-lines/{made['hid']}", body, 422)
-    assert errors(problem) == {"share": "must not be blank"}
+    assert errors(problem) == {"share": "required"}
     assert make.get(f"/capacity-lines/{made['hid']}")["share"] == "0.5"
     adds = staff["engineer"]
     body = {"row_version": adds["row_version"], "share": None}
@@ -283,17 +283,15 @@ def test_null_in_the_units_of_a_line_that_adds_or_the_factor_of_one_that_multipl
     adds = staff["engineer"]
     body = {"row_version": adds["row_version"], "units_each": None}
     problem = make.patch(f"/capacity-lines/{adds['hid']}", body, 422)
-    assert errors(problem) == {"units_each": "must not be blank"}
+    assert errors(problem) == {"units_each": "required"}
     cleared = files.preview(
         "capacity_lines", "side,name,units_each\nsupply,Network engineer,!clear\n", mode="update"
     )
-    assert cleared["rows"][0]["reasons"] == [
-        {"field": "units_each", "message": "must not be blank"}
-    ]
+    assert cleared["rows"][0]["reasons"] == [{"field": "units_each", "message": "required"}]
     made = multiplier(make, "AI assistant", "1.25", [adds])
     body = {"row_version": made["row_version"], "factor": None}
     problem = make.patch(f"/capacity-lines/{made['hid']}", body, 422)
-    assert errors(problem) == {"factor": "must not be blank"}
+    assert errors(problem) == {"factor": "required"}
     line = make.get(f"/capacity-lines/{made['hid']}")
     assert (line["factor"], line["row_version"]) == ("1.25", made["row_version"])
     assert make.get(f"/capacity-lines/{adds['hid']}")["units_each"] == adds["units_each"]
@@ -308,11 +306,11 @@ def test_null_leaves_a_line_that_multiplies_with_no_quantity_and_is_refused_for_
     adds = staff["engineer"]
     body = {"row_version": adds["row_version"], "quantity": None}
     problem = make.patch(f"/capacity-lines/{adds['hid']}", body, 422)
-    assert errors(problem) == {"quantity": "must not be blank"}
+    assert errors(problem) == {"quantity": "required"}
     cleared = files.preview(
         "capacity_lines", "side,name,quantity\nsupply,Network engineer,!clear\n", mode="update"
     )
-    assert cleared["rows"][0]["reasons"] == [{"field": "quantity", "message": "must not be blank"}]
+    assert cleared["rows"][0]["reasons"] == [{"field": "quantity", "message": "required"}]
     assert make.get(f"/capacity-lines/{adds['hid']}")["quantity"] == "3"
     made = multiplier(make, "AI assistant", "1.25", [adds])
     body = {"row_version": made["row_version"], "quantity": None}

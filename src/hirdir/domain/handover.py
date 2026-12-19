@@ -76,9 +76,9 @@ def _has_one(
     label = f"{systems.holder_name(to)} with {system.name}"
     known_as = f", as {known.external_id}" if known.external_id else ""
     return Conflict(
-        f"there is a registration of {label} already{known_as}, and {items.shown_name(item)} "
-        "has one to hand on: one of the two is removed first, or both are left where they "
-        "are with keep_registrations",
+        f"{systems.holder_name(to)} is registered with {system.name} already{known_as}, and "
+        f"{items.shown_name(item)} has a registration to hand on. Remove one of the two "
+        "first, or keep both where they are with keep_registrations",
         {
             "new_item_hid": f"this item is registered with {system.name} already{known_as}, and "
             "so is the item that leaves. Remove one of the two registrations first"

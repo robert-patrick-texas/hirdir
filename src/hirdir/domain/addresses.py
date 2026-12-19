@@ -16,7 +16,16 @@ from hirdir import ids
 from hirdir.db.models import Address, DeviceGroup, Item, Network
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 NETWORK_TYPE = "network"
 RECORD_TYPE = "address"
@@ -67,7 +76,7 @@ def get_network(db: Session, hid: str) -> Network:
     """Return the network with hid."""
     network = db.get(Network, hid)
     if network is None:
-        raise NotFound(f"there is no network {hid}")
+        raise NotFound(no_such("network", hid))
     return network
 
 
@@ -102,7 +111,7 @@ def _checked_network(
     if "label" in fields:
         label = records.clean(fields["label"], "label", network)
         if label is None:
-            raise Invalid("the label is not acceptable", {"label": "must not be blank"})
+            raise Invalid(not_valid("the label"), {"label": REQUIRED})
         taken = db.scalar(select(Network).where(Network.label_key == records.key(label)))
         if taken is not None and (network is None or taken.hid != network.hid):
             raise Conflict(
@@ -115,7 +124,7 @@ def _checked_network(
     if "kind" in fields:
         kind = records.key(str(records.required("kind", fields["kind"])))
         if kind not in KINDS:
-            raise Invalid("the kind is not acceptable", {"kind": f"one of {', '.join(KINDS)}"})
+            raise Invalid(not_valid("the kind"), {"kind": f"one of {', '.join(KINDS)}"})
         values["kind"] = kind
     return values
 
@@ -166,7 +175,7 @@ def get_address(db: Session, hid: str) -> Address:
     """Return the address with hid."""
     address = db.get(Address, hid)
     if address is None:
-        raise NotFound(f"there is no address {hid}")
+        raise NotFound(no_such("address", hid))
     return address
 
 
@@ -188,12 +197,12 @@ def _holder(db: Session, fields: dict[str, Any], filed: bool = False) -> dict[st
             continue
         holder = db.get(model, hid)
         if holder is None:
-            raise Invalid(f"there is no such {what}", {name: f"there is no {what} {hid}"})
+            raise Invalid(no_such(what), {name: no_such(what, hid)})
         kind = "item" if name == "item_hid" else "device_group"
         if holder.record_status == "retired" and not (
             filed and records.made_retired_by_a_file(db, kind, holder)
         ):
-            raise Invalid(f"the {what} is retired", {name: f"this {what} is retired"})
+            raise Invalid(is_retired(f"the {what}"), {name: is_retired(f"this {what}")})
     return given
 
 
@@ -203,16 +212,16 @@ def _checked(db: Session, fields: dict[str, Any], address: Address | None) -> di
         try:
             values["address"] = canonical(fields["address"])
         except ValueError as error:
-            raise Invalid("the address is not acceptable", {"address": str(error)}) from None
+            raise Invalid(not_valid("the address"), {"address": str(error)}) from None
     if "network_hid" in fields:
         hid = fields["network_hid"] or None
         if hid is not None and db.get(Network, hid) is None:
-            raise Invalid("there is no such network", {"network_hid": f"there is no network {hid}"})
+            raise Invalid(no_such("network"), {"network_hid": no_such("network", hid)})
         values["network_hid"] = hid
     if "role" in fields:
         role = records.key(str(records.required("role", fields["role"])))
         if role not in ROLES:
-            raise Invalid("the role is not acceptable", {"role": f"one of {', '.join(ROLES)}"})
+            raise Invalid(not_valid("the role"), {"role": f"one of {', '.join(ROLES)}"})
         values["role"] = role
     if "is_primary" in fields:
         values["is_primary"] = records.checked_truth("is_primary", fields["is_primary"])
@@ -352,7 +361,7 @@ def _one_primary(db: Session, context: AuditContext, address: Address) -> None:
 def create_address(db: Session, context: AuditContext, fields: dict[str, Any]) -> Address:
     """Give an item or a group an address."""
     if "address" not in fields:
-        raise Invalid("the address is not acceptable", {"address": "an IPv4 or IPv6 address"})
+        raise Invalid(not_valid("the address"), {"address": "an IPv4 or IPv6 address"})
     filed = context.via == "import"
     address = Address(**_holder(db, fields, filed), **_checked(db, fields, None))
     holder = db.get(Item, address.item_hid) if address.item_hid else None
@@ -445,7 +454,7 @@ def set_primary(
     try:
         stored = canonical(address)
     except ValueError as error:
-        raise Invalid("the address is not acceptable", {"address": str(error)}) from None
+        raise Invalid(not_valid("the address"), {"address": str(error)}) from None
     if which is not None and family(stored) != which:
         raise Invalid(
             "the address is of the other family",

@@ -22,7 +22,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
 
 LISTS = (
     "catalog_type",
@@ -68,7 +68,7 @@ USES: dict[str, tuple[tuple[Any, ...], ...]] = {
 def _checked_list(list_name: str) -> str:
     name = records.key(list_name)
     if name not in LISTS:
-        raise Invalid("there is no such list", {"list": f"one of {', '.join(LISTS)}"})
+        raise Invalid(no_such("list"), {"list": f"one of {', '.join(LISTS)}"})
     return name
 
 
@@ -84,7 +84,7 @@ def get_choice(db: Session, hid: str) -> Choice:
     """Return the choice with hid."""
     choice = db.get(Choice, hid)
     if choice is None:
-        raise NotFound(f"there is no choice {hid}")
+        raise NotFound(no_such("choice", hid))
     return choice
 
 
@@ -133,7 +133,7 @@ def create_choice(
     value = records.key(value)
     if not VALUE.fullmatch(value):
         raise Invalid(
-            "the value is not acceptable",
+            not_valid("the value"),
             {"value": "1 to 40 lower-case letters, digits, hyphens or underscores"},
         )
     taken = db.scalar(
@@ -167,12 +167,12 @@ def update_choice(
     if "label" in fields:
         label = records.clean(fields["label"], "label", choice)
         if label is None:
-            raise Invalid("the label is not acceptable", {"label": "must not be blank"})
+            raise Invalid(not_valid("the label"), {"label": REQUIRED})
         values["label"] = label
     for name in ("sort", "active"):
         if name in fields:
             if fields[name] is None:
-                raise Invalid(f"{name} is not acceptable", {name: "must not be blank"})
+                raise Invalid(not_valid(name), {name: REQUIRED})
             values[name] = fields[name]
     records.apply(db, context, "choice", choice, row_version, values)
     return choice

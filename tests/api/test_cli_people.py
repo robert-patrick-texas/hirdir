@@ -251,7 +251,7 @@ def test_each_command_takes_an_hid_where_it_takes_a_name(
     nobody = "00000000-0000-7000-8000-000000000000"
     for command in ("retire", "bring-back"):
         refused = run("users", command, nobody, *as_admin, expect=4)
-        assert f"there is no user {nobody}" in refused.output
+        assert f"no user {nobody}" in refused.output
     run("contacts", "retire", nobody, expect=4)
     run("operators", "retire", nobody, expect=4)
 

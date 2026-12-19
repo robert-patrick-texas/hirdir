@@ -8,6 +8,7 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.domain.errors import REQUIRED
 from tests.api.inventory import API, Maker
 from tests.api.test_files import Files, counts
 
@@ -102,15 +103,15 @@ CASES: list[tuple[str, str, Callable[[Maker], str], str]] = [
     ("addresses", "is_primary", _address, YES_OR_NO),
     ("catalog_entries", "do_not_renew", _entry, YES_OR_NO),
     ("circuits", "production", _circuit, YES_OR_NO),
-    ("addresses", "role", _address, BLANK),
-    ("external_systems", "kind", _system, BLANK),
-    ("capacity_lines", "effect", _line, BLANK),
+    ("addresses", "role", _address, REQUIRED),
+    ("external_systems", "kind", _system, REQUIRED),
+    ("capacity_lines", "effect", _line, REQUIRED),
     # Where a clear set a status or a kind of its own (P-381 (1), the safest reading).
-    ("networks", "kind", _network, BLANK),
-    ("agreements", "status", _agreement, BLANK),
-    ("contracts", "status", _contract, BLANK),
-    ("purchase_requests", "status", _request, BLANK),
-    ("registrations", "status", _registration, BLANK),
+    ("networks", "kind", _network, REQUIRED),
+    ("agreements", "status", _agreement, REQUIRED),
+    ("contracts", "status", _contract, REQUIRED),
+    ("purchase_requests", "status", _request, REQUIRED),
+    ("registrations", "status", _registration, REQUIRED),
 ]
 
 

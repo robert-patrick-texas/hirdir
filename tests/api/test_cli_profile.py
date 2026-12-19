@@ -262,7 +262,7 @@ def test_profile_set_says_what_it_needs_and_what_the_server_refuses(
     taken = hirdir(kim, "profile", "set", "--email", "sam.okafor@example.com", expect=5)
     assert "Sam Okafor already has the email address" in taken.output
     blank = hirdir(kim, "profile", "set", "--name", "", expect=4)
-    assert "name: must not be blank" in blank.output
+    assert "name: required" in blank.output
 
 
 def test_profile_access_code_asks_for_both_codes_and_keeps_the_new_session(

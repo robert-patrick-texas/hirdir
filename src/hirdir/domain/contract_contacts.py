@@ -22,7 +22,15 @@ from hirdir.db import dialect
 from hirdir.db.models import Agreement, Contact, Contract, ContractContact
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "contract_contact"
 ROLES = ("account_manager", "support_contact")
@@ -52,7 +60,7 @@ def holder(db: Session, field: str, hid: str) -> Any:
     """Return the agreement or the contract that a naming is of."""
     found = db.get(HOLDERS[field], hid)
     if found is None:
-        raise NotFound(f"there is no {_what(field)} {hid}")
+        raise NotFound(no_such(_what(field), hid))
     return found
 
 
@@ -64,7 +72,7 @@ def get_link(db: Session, field: str, hid: str, link_hid: str) -> ContractContac
     """Return one naming of one agreement or contract."""
     link = db.get(ContractContact, link_hid)
     if link is None or getattr(link, field) != hid:
-        raise NotFound(f"there is no contact {link_hid} of this {_what(field)}")
+        raise NotFound(no_such("contact", f"{link_hid} of this {_what(field)}"))
     return link
 
 
@@ -148,7 +156,7 @@ def _checked_role(value: Any) -> str:
 def _checked_priority(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
         raise Invalid(
-            "the priority is not acceptable",
+            not_valid("the priority"),
             {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
         )
     return value
@@ -160,12 +168,12 @@ def _checked_contact(db: Session, value: Any) -> Contact:
     contact = db.get(Contact, hid) if hid else None
     if contact is None:
         raise Invalid(
-            "there is no such contact",
-            {"contact_hid": f"there is no contact {hid}" if hid else "must not be blank"},
+            no_such("contact"),
+            {"contact_hid": no_such("contact", hid) if hid else REQUIRED},
         )
     # A retired contact stays named where it is (P-311).
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+        raise Invalid(is_retired("the contact"), {"contact_hid": is_retired("this contact")})
     return contact
 
 
@@ -204,7 +212,7 @@ def add(
     # A retired agreement or contract keeps its contacts (P-311).
     if records.refuses_retired(record, _what(field), kept=True):
         what = _what(field)
-        raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
+        raise Invalid(is_retired(f"the {what}"), {field: is_retired(f"this {what}")})
     role = _checked_role(fields.get("role"))
     contact = _checked_contact(db, fields.get("contact_hid"))
     beside = _beside(db, field, hid, role, None)

@@ -28,7 +28,15 @@ from hirdir.db import dialect
 from hirdir.db.models import ADDRESS_FIELDS, Country, Location, Region, Site, State
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed, NotFound
+from hirdir.domain.errors import (
+    Conflict,
+    Existing,
+    Invalid,
+    NotAllowed,
+    NotFound,
+    no_such,
+    not_valid,
+)
 
 US = "US"
 # The common spellings of the United States that are no name or code of the list.
@@ -111,7 +119,7 @@ def get_country(db: Session, hid: str) -> Country:
     """Return the country with hid."""
     found = db.get(Country, hid)
     if found is None:
-        raise NotFound(f"there is no country {hid}")
+        raise NotFound(no_such("country", hid))
     return found
 
 
@@ -119,7 +127,7 @@ def get_state(db: Session, hid: str) -> State:
     """Return the state with hid."""
     found = db.get(State, hid)
     if found is None:
-        raise NotFound(f"there is no state {hid}")
+        raise NotFound(no_such("state", hid))
     return found
 
 
@@ -221,7 +229,7 @@ def _name(fields: Mapping[str, Any], values: dict[str, Any], record: Any, what: 
     name = records.clean(fields["name"], "name", record)
     if not isinstance(name, str) or len(name) > NAME_LENGTH:
         raise Invalid(
-            f"the name of the {what} is not acceptable",
+            not_valid(f"the name of the {what}"),
             {"name": f"1 to {NAME_LENGTH} characters"},
         )
     values["name"] = name
@@ -235,7 +243,7 @@ def _country_code(fields: Mapping[str, Any], values: dict[str, Any]) -> None:
     code = given.upper() if isinstance(given, str) else ""
     if not COUNTRY_CODE.fullmatch(code):
         raise Invalid(
-            "the code of the country is not acceptable",
+            not_valid("the code of the country"),
             {"code": "two letters, its ISO 3166-1 alpha-2 code, kept in capitals"},
         )
     values["code"] = code
@@ -388,7 +396,7 @@ def _state_code(fields: Mapping[str, Any], values: dict[str, Any]) -> None:
     code = given.upper() if isinstance(given, str) else ""
     if not STATE_CODE.fullmatch(code):
         raise Invalid(
-            "the code of the state is not acceptable",
+            not_valid("the code of the state"),
             {
                 "code": "1 to 3 letters and digits, the part of its ISO 3166-2 code after "
                 "the hyphen, kept in capitals"
