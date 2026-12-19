@@ -31,7 +31,8 @@ import { EditForm } from "./RecordForm";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
 
-/** What the primary mark does, in the form that changes an address and the one that adds it. */
+// The hints of the form that changes an address and of the one that adds it.
+const ADDRESS_HINT = "IPv4 or IPv6, with no prefix length";
 const PRIMARY_HINT =
   "Only a management address can be primary. Each family, IPv4 and IPv6, has one: the mark moves from the address of the same family that had it.";
 
@@ -335,7 +336,7 @@ function EditAddress(props: EditAddressProps) {
         kind: "text",
         required: true,
         maxLength: 45,
-        hint: "IPv4 or IPv6, with no prefix length",
+        hint: ADDRESS_HINT,
       },
       {
         name: "network_hid",
@@ -429,7 +430,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
             maxLength={45}
             autoComplete="off"
             error={refused.address}
-            hint="IPv4 or IPv6, with no prefix length"
+            hint={ADDRESS_HINT}
           />
           <SelectField
             label="Network"
