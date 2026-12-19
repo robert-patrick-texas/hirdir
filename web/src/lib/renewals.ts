@@ -453,12 +453,13 @@ export interface Updated {
 /** What an update of several did, in a sentence or two, naming each refusal by contract. */
 export function updatedText(update: Update, outcome: Updated, label: (status: string) => string) {
   const { done, refused } = outcome;
+  const one = done.length === 1;
   const what =
     update.kind === "status"
-      ? `now ${done.length === 1 ? "says" : "say"} ${label(update.status)}`
+      ? `now ${one ? "says" : "say"} ${label(update.status)}`
       : update.kind === "take_out"
-        ? `${done.length === 1 ? "was" : "were"} removed from the agreement, and ${done.length === 1 ? "stands" : "stand"} alone`
-        : `${done.length === 1 ? "was" : "were"} retired`;
+        ? `${one ? "was" : "were"} removed from the agreement, and ${one ? "stands" : "stand"} alone`
+        : `${one ? "was" : "were"} retired`;
   const parts: string[] = [];
   if (done.length > 0) parts.push(`${done.join(", ")} ${what}.`);
   if (refused.length > 0) {
