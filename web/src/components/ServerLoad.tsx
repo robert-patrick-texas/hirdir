@@ -19,7 +19,7 @@
 
 import { Fragment, memo, useState } from "react";
 import { api } from "../api";
-import { ApiError } from "../api/client";
+import { type ApiError, unreadable } from "../api/client";
 import { useAuth } from "../auth";
 import { plural } from "../lib/format";
 import { noticeClass, sameAnswer, toApiError } from "../lib/hooks";
@@ -77,13 +77,7 @@ function useServerLoad(): Watched {
     ask: async (signal) => {
       try {
         const load = loadOf(await api.request("get", "/api/v1/about/load", { signal }));
-        if (!load) {
-          throw new ApiError({
-            status: 0,
-            title: "Unreadable answer",
-            detail: "The server's answer could not be read.",
-          });
-        }
+        if (!load) throw unreadable(0);
         setWatched((was) => ({ load: kept(was.load, load), failed: null }));
       } catch (thrown) {
         const error = toApiError(thrown);

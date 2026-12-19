@@ -467,6 +467,15 @@ const NO_ANSWER = {
   detail: "The server could not be reached. Check the connection and try again.",
 };
 
+/** An answer that came but could not be read, of the API or of what a page expected. */
+export function unreadable(status: number): ApiError {
+  return new ApiError({
+    status,
+    title: "Unreadable answer",
+    detail: "The server's answer could not be read.",
+  });
+}
+
 /**
  * 0.9.24: how long a request waits for the server to begin its answer, in milliseconds
  * (P-366). A server that has not begun it by then is out of reach, as one that is away.
@@ -643,16 +652,8 @@ export function createClient(deps: ClientDeps): Client {
     try {
       return await response.json();
     } catch {
-      throw unreadable(response);
+      throw unreadable(response.status);
     }
-  }
-
-  function unreadable(response: Response): ApiError {
-    return new ApiError({
-      status: response.status,
-      title: "Unreadable answer",
-      detail: "The server's answer could not be read.",
-    });
   }
 
   async function send(method: string, route: string, options: LooseOptions): Promise<unknown> {
@@ -661,7 +662,7 @@ export function createClient(deps: ClientDeps): Client {
     try {
       return await response.json();
     } catch {
-      throw unreadable(response);
+      throw unreadable(response.status);
     }
   }
 
@@ -680,7 +681,7 @@ export function createClient(deps: ClientDeps): Client {
     } catch {
       // The answer began and then broke off, as when the connection was lost.
       if (options.signal?.aborted) throw new ApiError({ status: 0, title: "Aborted" });
-      throw unreadable(response);
+      throw unreadable(response.status);
     }
   }
 
