@@ -61,6 +61,10 @@ export interface AccountWords {
 
 const NAME_RULE = "1 to 64 letters, digits, dots, hyphens and underscores";
 
+/** Where a retired account is left out, for every kind. */
+const RETIRED_LEFT_OUT =
+  "The users' list, every picker and the users' file leave it out unless the retired are asked for.";
+
 /**
  * 0.9.17: the words of an account's page for what the kind is (review 10). A person
  * signs in with an access code and has sessions; a service account and an agent hold
@@ -73,8 +77,7 @@ export function accountWords(kind: string): AccountWords {
       newUsernameHint: `Its name in lists and the audit trail: ${NAME_RULE}. An Admin can change it later.`,
       disabledHint:
         "A disabled account's tokens are refused until it is enabled again. If it is no longer used, retire it below.",
-      retireLead:
-        "For an account no longer used. A retired account loses its tokens, groups and role, and keeps its username. The users' list, every picker and the users' file leave it out unless the retired are asked for. To stop it for now, disable it instead.",
+      retireLead: `For an account no longer used. A retired account loses its tokens, groups and role, and keeps its username. ${RETIRED_LEFT_OUT} To stop it for now, disable it instead.`,
       retireConfirm: (username) =>
         `${username} loses its tokens, groups and role. An Admin can bring the account back, with no token: make new ones on its page.`,
       retiredAlert:
@@ -87,8 +90,7 @@ export function accountWords(kind: string): AccountWords {
     newUsernameHint: `What the person signs in with: ${NAME_RULE}. An Admin can change it later.`,
     disabledHint:
       "A disabled user cannot sign in, and all their sessions end. For someone who has left, retire the account below.",
-    retireLead:
-      "For someone who has left. A retired account cannot sign in, loses its groups and role, and keeps its username. The users' list, every picker and the users' file leave it out unless the retired are asked for. To keep someone out for now, disable the account instead.",
+    retireLead: `For someone who has left. A retired account cannot sign in, loses its groups and role, and keeps its username. ${RETIRED_LEFT_OUT} To keep someone out for now, disable the account instead.`,
     retireConfirm: (username) =>
       `${username} can no longer sign in, and loses its groups and role. An Admin can bring the account back, with a new access code.`,
     retiredAlert:
