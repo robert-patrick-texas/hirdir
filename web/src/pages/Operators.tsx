@@ -208,14 +208,12 @@ const COLUMNS: GridColumn<Operator>[] = [
  * The fields of an operator that a form sets. 0.9.3: the person behind it is chosen
  * beside them, a user, another contact or a new person (P-172).
  */
-function operatorSpecs(): FieldSpec[] {
-  return [
-    // The label and the colour, as the person behind it sets them on the Profile.
-    ...OPERATOR_SPECS,
-    { name: "record_status", label: "Record status", kind: "choice", options: SETTABLE_STATUSES },
-    { name: "description", label: "Description", kind: "longtext", maxLength: 10000 },
-  ];
-}
+const SPECS: readonly FieldSpec[] = [
+  // The label and the colour, as the person behind it sets them on the Profile.
+  ...OPERATOR_SPECS,
+  { name: "record_status", label: "Record status", kind: "choice", options: SETTABLE_STATUSES },
+  { name: "description", label: "Description", kind: "longtext", maxLength: 10000 },
+];
 
 /**
  * Operators: the labels that stand for the members of the team who look after things.
@@ -302,7 +300,6 @@ export function OperatorDetail() {
   const record = operator.data;
   const mark = markOf(record);
   useTitle(record ? record.label : "Operator");
-  const specs = useMemo(() => operatorSpecs(), []);
 
   function changed(text: string) {
     setDone(text);
@@ -426,7 +423,7 @@ export function OperatorDetail() {
               <h2 id="details">Details</h2>
               <EditForm<Operator, Schemas["OperatorPatch"]>
                 key={record.hid}
-                specs={specs}
+                specs={SPECS}
                 record={record}
                 save={(body) =>
                   api.request("patch", "/api/v1/operators/{hid}", {
@@ -626,16 +623,15 @@ interface Naming {
  * contact, or nobody for now, an open assignment.
  */
 function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
-  const specs = useMemo(() => operatorSpecs(), []);
   const [values, setValues] = useState<FormValues>(() => ({
-    ...formOf(specs),
+    ...formOf(SPECS),
     record_status: "active",
   }));
   const [person, setPerson] = useState<PersonChoice>(() => personChoice("none"));
   const [made, setMade] = useState<Option | null>(null);
   const [found, setFound] = useState<Record<string, string>>({});
   const action = useAction();
-  const names = [...specs.map((spec) => spec.name), ...PERSON_FIELDS];
+  const names = [...SPECS.map((spec) => spec.name), ...PERSON_FIELDS];
   const errors: Record<string, string> = { ...action.error?.fields, ...found };
   // 0.9.13: the colour starts at the next that no operator has, until one is chosen; a
   // colour chosen blank is no colour (P-285).
@@ -706,7 +702,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
         setWaiting(false);
       }
     }
-    const built = buildCreate<Schemas["OperatorCreate"]>(specs, ready);
+    const built = buildCreate<Schemas["OperatorCreate"]>(SPECS, ready);
     const read = readPerson(person);
     const wrong = { ...built.errors, ...(read.ok ? {} : { [read.field]: read.error }) };
     setFound(wrong);
@@ -737,7 +733,7 @@ function NewOperator({ onCreated, onCancel }: NewOperatorProps) {
           </p>
         )}
         <FormFields
-          specs={specs}
+          specs={SPECS}
           values={shown}
           onChange={change}
           errors={errors}
