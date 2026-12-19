@@ -125,6 +125,9 @@ def _reasons(which: Entity, error: Exception) -> list[dict[str, str]]:
     return [reason(which.renamed.get(name, name), message) for name, message in named.items()]
 
 
+# Why a bulk edit refuses a row whose HID finds no record.
+EXISTING_ONLY = "a bulk edit changes records that exist"
+
 # The kinds of record that an Admin deletes, as a refusal names one (P-227).
 DELETED_KINDS = {"item": "item", "device_group": "device group"}
 
@@ -181,7 +184,7 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
     """
     db = run.db
     if run.mode == "update":
-        raise Invalid(no_such("record"), {"hid": "a bulk edit changes records that exist"})
+        raise Invalid(no_such("record"), {"hid": EXISTING_ONLY})
     if not ids.is_made_hid(hid):
         raise Invalid(
             no_such("record"),
@@ -460,7 +463,7 @@ def _held(run: Run, which: Entity, values: dict[str, Any], found: _Found, claime
     tells_retired = isinstance(which, Reported) and (run.only_there or run.system_hid is not None)
     if record is None:
         if run.mode == "update":
-            raise Invalid(no_such("record"), {"hid": "a bulk edit changes records that exist"})
+            raise Invalid(no_such("record"), {"hid": EXISTING_ONLY})
         if run.system_hid is not None and says_retired(values):
             raise Invalid(
                 "a tool's report makes no retired record",
