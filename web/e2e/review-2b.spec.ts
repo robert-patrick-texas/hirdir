@@ -392,9 +392,9 @@ test("P-187: text that cannot be read never shows every item, from Find an item 
   await expect(filter).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByText(/^Words alone find a record by its/)).toBeVisible();
   await expect(page.getByTestId("grid-total")).toHaveText(
-    "No items are shown: the filter in force cannot be read",
+    "No items shown: the filter in force cannot be read",
   );
-  for (const name of ["Select all that match", "Export CSV", "Export JSON"]) {
+  for (const name of ["Tick all that match", "Export CSV", "Export JSON"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
   }
   await expect(page.getByTestId("grid-items").locator(".ag-row")).toHaveCount(0);

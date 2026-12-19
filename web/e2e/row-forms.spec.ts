@@ -103,7 +103,7 @@ test("P-171: Edit on Admin › Tags opens the tag's form beneath its row", async
   // Saved: the form closes, and the focus is on the tag's Edit again.
   await form.getByLabel("Description").fill(`The first tag of ${suffix}`);
   await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(`The tag ${first} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Tag ${first} saved.`)).toBeVisible();
   await expect(table.locator(`tr[data-tag="${first}"]`)).toContainText(
     `The first tag of ${suffix}`,
   );

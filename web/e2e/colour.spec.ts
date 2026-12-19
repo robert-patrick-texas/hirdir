@@ -194,7 +194,7 @@ test("a tag's colour is pressed, slid and typed, as one value, and saved", async
 
   // Saved, the list shows it on its chip, and its form holds it.
   await form.getByRole("button", { name: "Create tag", exact: true }).click();
-  await expect(page.getByText(`The tag ${tagLabel} was created.`)).toBeVisible();
+  await expect(page.getByText(`Tag ${tagLabel} created.`)).toBeVisible();
   const row = tagRow(page, tagLabel);
   await expect(row.locator(".colour-chip")).toHaveText("#bb9c00");
   await row.getByRole("button", { name: `Edit the tag ${tagLabel}`, exact: true }).click();
@@ -204,7 +204,7 @@ test("a tag's colour is pressed, slid and typed, as one value, and saved", async
   await expect(pressed(again)).toHaveAttribute("data-colour", "#bb9c00");
   await swatch(again, "blue, shade 6 of 8, #0169cd").click();
   await edit.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(`The tag ${tagLabel} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Tag ${tagLabel} saved.`)).toBeVisible();
   await expect(row.locator(".colour-chip")).toHaveText("#0169cd");
   expect(await row.locator(".colour-chip").evaluate((chip) => getComputedStyle(chip).color)).toBe(
     WHITE,
@@ -240,7 +240,7 @@ test("with the colours held back the box takes a colour, and the picker fits 360
   await box(colour).fill("#eeaa00");
   expect(await chipText(colour)).toBe(BLACK);
   await form.getByRole("button", { name: "Create tag", exact: true }).click();
-  await expect(page.getByText(`The tag ${heldLabel} was created.`)).toBeVisible();
+  await expect(page.getByText(`Tag ${heldLabel} created.`)).toBeVisible();
   await expect(tagRow(page, heldLabel).locator(".colour-chip")).toHaveText("#eeaa00");
   release();
 
@@ -271,7 +271,7 @@ test("with the colours held back the box takes a colour, and the picker fits 360
   for (const label of [tagLabel, heldLabel]) {
     await tagRow(page, label).getByRole("button", { name: "Remove", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Remove tag" }).click();
-    await expect(page.getByText(`The tag ${label} was removed.`)).toBeVisible();
+    await expect(page.getByText(`Tag ${label} removed.`)).toBeVisible();
   }
 
   await expectClean(page, seen);

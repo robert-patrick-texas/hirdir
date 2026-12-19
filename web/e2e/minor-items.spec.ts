@@ -5,7 +5,7 @@
 //        and moved to Prod. The minor items show the new owner and the new state, as
 //        inherited from the item they are in; the component count is one, not four.
 //
-// And what 0.4.1 added: minor items stay out of the item grid until Include minor items
+// And what 0.4.1 added: minor items stay out of the item grid until Show minor items
 // is turned on; a condition is set on an item's page, what is seen of it is recorded, and
 // its health is a mark in the grid; the summary holds no money, which is in the
 // management report.
@@ -289,7 +289,7 @@ test("S18: minor items have the owner and the standing of the item they are in",
   await page.getByLabel("Filter", { exact: true }).fill(filter);
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByTestId("grid-total")).toHaveText("1 item");
-  await page.getByLabel("Include minor items").check();
+  await page.getByLabel("Show minor items").check();
   await expect(page.getByTestId("grid-total")).toHaveText("4 items");
   const grid = page.getByTestId("grid-items");
   const gridRow = (host: string) => grid.locator("[row-id]", { hasText: host });
@@ -354,7 +354,7 @@ test("S18: minor items have the owner and the standing of the item they are in",
   await expectClean(page, seen);
 });
 
-test("minor items stay out of the grid of items until Include minor items is on", async ({
+test("minor items stay out of the grid of items until Show minor items is on", async ({
   page,
   account,
 }, testInfo) => {
@@ -364,7 +364,7 @@ test("minor items stay out of the grid of items until Include minor items is on"
   const filter = `hostname:prefix:${chassisPrefix}`;
   const typed = { field: "hostname", op: "prefix", value: chassisPrefix };
   const total = page.getByTestId("grid-total");
-  const minor = page.getByLabel("Include minor items");
+  const minor = page.getByLabel("Show minor items");
 
   // As a new reader has the grid: the switch is off, and the switch alone is in it.
   await freshGrid(page, filter);
@@ -374,9 +374,9 @@ test("minor items stay out of the grid of items until Include minor items is on"
   await expect(page.getByTestId("grid-items").getByRole("link", { name: supplyA })).toHaveCount(0);
 
   // What is exported is what the grid shows: the switch is part of the filter that is sent.
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await expect(page.getByTestId("grid-selected")).toContainText(
-    "all 1 item that match the filter selected",
+    "all 1 item that match the filter ticked",
   );
   let sent = exportsSent(page);
   let download = page.waitForEvent("download");

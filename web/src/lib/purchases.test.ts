@@ -45,12 +45,12 @@ describe("what a change of a line did", () => {
       "RITM-1/2 is of Example Networks EN-48 now, and tracked.",
     );
     expect(savedText(none, { ...after, catalog: null }, { catalog_entry_hid: null })).toContain(
-      "is not tracked any more",
+      "is no longer tracked",
     );
   });
 
   it("says only that it was saved where the model was left alone", () => {
-    expect(savedText(before, after, {})).toBe("RITM-1/2 was saved.");
+    expect(savedText(before, after, {})).toBe("RITM-1/2 saved.");
   });
 });
 

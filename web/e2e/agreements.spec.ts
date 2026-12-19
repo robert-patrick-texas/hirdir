@@ -105,7 +105,7 @@ test("D-159: an override says what the agreement gives, also where the two are t
   await made.getByRole("button", { name: "Create agreement" }).click();
   await expect(page.getByRole("heading", { level: 1, name: agreement })).toBeVisible();
   // A new agreement has no purchase history yet.
-  await expect(region(page, "Terms before this one").getByTestId("no-terms")).toBeVisible();
+  await expect(region(page, "Earlier terms").getByTestId("no-terms")).toBeVisible();
 
   // Two contracts in it: one that says nothing of its own, and one that is given, as its
   // own, the support level and the reseller the agreement gives.
@@ -182,7 +182,7 @@ test("D-159: an override says what the agreement gives, also where the two are t
   const agreementDetails = region(page, "Details");
   await agreementDetails.getByLabel("Support level").fill(laterLevel);
   await agreementDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The agreement was saved.")).toBeVisible();
+  await expect(page.getByText("Agreement saved.")).toBeVisible();
   await expect(ofAgreement(page, coTermed, "support_level")).toContainText(laterLevel);
   await expect(ofAgreement(page, sameAsAgreement, "support_level")).toContainText(otherLevel);
   await openContract(page, sameAsAgreement);
@@ -245,7 +245,7 @@ test("D-160, D-140: the dates of an earlier term, the history of the agreement, 
   await renewal.getByRole("button", { name: "Renew the agreement" }).click();
   await expect(
     page.getByText(
-      `${agreement} was renewed: ${renewedStarts} to ${renewedEnds}. The contracts that are co-termed with it follow.`,
+      `${agreement} renewed: ${renewedStarts} to ${renewedEnds}. Its co-termed contracts follow.`,
     ),
   ).toBeVisible();
   await expect(page.getByTestId("agreement-period")).toHaveText(
@@ -320,7 +320,7 @@ test("D-173: where the contracts of an agreement cannot be read, the form of its
   const renewal = page.getByTestId("renew-form");
   await renewal.getByLabel("New period: starts on").fill(earlyStarts);
   const members = renewal.getByTestId("renew-members");
-  await expect(members).toContainText("The contracts could not be read");
+  await expect(members).toContainText("Could not read the contracts");
   await expect(members).not.toContainText("Loading…");
   const send = renewal.getByRole("button", { name: "Renew the agreement" });
   await expect(send).toBeDisabled();

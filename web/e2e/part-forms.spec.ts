@@ -594,14 +594,14 @@ test("Update selected on an agreement's page says of a contract that somebody el
   const path = `/agreements/${agreement.hid}`;
   const { seen, settled } = await open(page, account);
   await page.goto(`.${path}`);
-  const box = page.getByRole("checkbox", { name: `Select ${number}` });
+  const box = page.getByRole("checkbox", { name: `Tick ${number}` });
   await expect(box).toBeVisible();
   await settled();
   const contractPath = `/contracts/${contract.hid}`;
   await changePart(request, headers, contractPath, contractPath, { notes: `Changed ${id}` });
   await box.check();
   const refused = answer(page, "PATCH", contractPath);
-  await page.getByRole("button", { name: "Update selected (1)" }).click();
+  await page.getByRole("button", { name: "Change those ticked (1)" }).click();
   expect((await refused).status()).toBe(409);
   await expect(page.locator(".alert-ok")).toContainText(
     `Refused: ${number}, someone else changed it first.`,

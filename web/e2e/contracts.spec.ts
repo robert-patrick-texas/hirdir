@@ -184,7 +184,7 @@ test("D-139: an agreement, a contract in it, what the contract has from it and w
   await expect(page.getByTestId("agreement-period")).toHaveText(
     `${agreementStarts} to ${agreementEnds}`,
   );
-  await expect(region(page, "Its contracts")).toContainText("No contract is grouped into it yet.");
+  await expect(region(page, "Its contracts")).toContainText("No contract in it yet.");
 
   // A contract made in the agreement: only its number is said. It is with the
   // agreement's vendor, and everything else it has from the agreement.
@@ -309,7 +309,7 @@ test("D-139: an agreement, a contract in it, what the contract has from it and w
     .getByRole("button", { name: `Take out of ${agreement}` })
     .click();
   await expect(
-    page.getByText(`${aloneNumber} was taken out of ${agreement}: it stands by itself.`),
+    page.getByText(`${aloneNumber} removed from ${agreement}. It stands alone now.`),
   ).toBeVisible();
   await expect(page.getByTestId("contract-agreement")).toHaveText("None: it stands by itself");
   await expect(inForce(page, "ends_on")).toHaveAttribute("data-standing", "none");
@@ -332,7 +332,7 @@ test("D-137: rows of the item grid covered by one contract, the contract renewed
   await gridRow(page, "grid-items", archived)
     .locator('[col-id="serial_number"]')
     .click({ modifiers: ["ControlOrMeta"] });
-  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
   await page.getByRole("button", { name: "Cover with a contract" }).click();
   const cover = page.getByTestId("cover-items");
   await expect(cover.getByRole("heading", { name: "Cover 2 items with a contract" })).toBeVisible();
@@ -628,7 +628,7 @@ test("S29, S30: cover on an archived item, an item with no cover, and the end of
   // The count leads to the same rows in the item grid, with archived items included.
   await page.getByTestId("grid-link-out_of_service").click();
   await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
-  await expect(page.getByLabel("Include archived")).toBeChecked();
+  await expect(page.getByLabel("Show archived")).toBeChecked();
   await expect(page.getByTestId("grid-total")).toHaveText("1 item");
   await expect(
     page.getByTestId("grid-items").getByRole("link", { name: archived, exact: true }),
@@ -668,7 +668,7 @@ test("S29, S30: cover on an archived item, an item with no cover, and the end of
   await expect(
     gridRow(page, "grid-end-of-life-approaching", covered).locator('[col-id="effective.ldos"]'),
   ).toHaveText(`${year + 1}-06-30`);
-  await page.getByLabel("Include archived").check();
+  await page.getByLabel("Show archived").check();
   await expect(ldos.getByTestId("approaching-items")).toHaveText("3");
   await expect(page.getByTestId("grid-total")).toHaveText("3 items");
 

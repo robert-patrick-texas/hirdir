@@ -48,7 +48,7 @@ test("P-314: Show offers Active users, every account that is not retired, beside
   await expect(active).toHaveAttribute("aria-current", "page");
   await expect(show.getByRole("link", { name: "Every user" })).toHaveCount(0);
   await expect(
-    page.getByText("Active users are every account that is not retired, those disabled among them"),
+    page.getByText("Active users lists every account not retired, the disabled too"),
   ).toBeVisible();
   const rows = page.getByTestId("users").locator("tbody tr[data-user]");
   const row = (name: string) => rows.and(page.locator(`[data-user="${name}"]`));

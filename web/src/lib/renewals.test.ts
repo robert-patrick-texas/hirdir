@@ -219,13 +219,13 @@ describe("several contracts of an agreement updated at once", () => {
       updatedText({ kind: "status", status: "active" }, { done: ["CON-1"], refused: [] }, label),
     ).toBe("CON-1 now says Active.");
     expect(updatedText({ kind: "take_out" }, { done: ["CON-1"], refused: [] }, label)).toBe(
-      "CON-1 was taken out of the agreement, and stands by itself.",
+      "CON-1 was removed from the agreement, and stands alone.",
     );
     expect(updatedText({ kind: "retire" }, { done: ["CON-1", "CON-2"], refused: [] }, label)).toBe(
       "CON-1, CON-2 were retired.",
     );
     expect(updatedText({ kind: "retire" }, { done: [], refused: [] }, label)).toBe(
-      "Nothing was selected.",
+      "Nothing ticked.",
     );
   });
 });

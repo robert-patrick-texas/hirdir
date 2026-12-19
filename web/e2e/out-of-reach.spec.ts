@@ -575,7 +575,7 @@ test("the panel of a bulk edit says it as the Import page does, once, and lets g
 
   for (const end of ["applied", "gone"]) {
     reads.job = "under way";
-    await page.getByRole("button", { name: "Select all that match" }).click();
+    await page.getByRole("button", { name: "Tick all that match" }).click();
     await page.getByRole("button", { name: "Bulk edit" }).click();
     await bulk.getByLabel("Field to change").selectOption({ label: "Comments" });
     await bulk.getByRole("button", { name: "Add", exact: true }).click();

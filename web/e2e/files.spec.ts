@@ -41,7 +41,7 @@ const prefix = `site2-sw-dist-${suffix}`;
 const hosts = [`${prefix}-01`, `${prefix}-02`, `${prefix}-03`];
 const serials = hosts.map((_, place) => `ENX${suffix.toUpperCase()}${place + 1}`);
 const filter = `hostname:prefix:${prefix}`;
-// What the grid sends for that filter while Include minor items is off, as it is for a
+// What the grid sends for that filter while Show minor items is off, as it is for a
 // new reader: the switch is part of the filter, so what is exported or edited in bulk is
 // what the grid shows.
 const SENT = {
@@ -351,7 +351,7 @@ test("S16: the clipboard and the exported files hold the same rows and columns",
   await gridRow(page, hosts[2] ?? "")
     .locator('[col-id="serial_number"]')
     .click({ modifiers: ["ControlOrMeta"] });
-  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
 
   // Copy: tab-separated text with a header row.
   let sent = exportsSent(page);
@@ -405,9 +405,9 @@ test("S16: the clipboard and the exported files hold the same rows and columns",
   await page.getByText("Columns", { exact: true }).click();
 
   // All that match the filter: shown as a count, and sent as the filter, never as rows.
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await expect(page.getByTestId("grid-selected")).toContainText(
-    "all 3 items that match the filter selected",
+    "all 3 items that match the filter ticked",
   );
   sent = exportsSent(page);
   await page.getByRole("button", { name: /^Copy( \(|$)/ }).click();
@@ -433,8 +433,8 @@ test("S16: the clipboard and the exported files hold the same rows and columns",
   await gridRow(page, hosts[1] ?? "")
     .locator('[col-id="serial_number"]')
     .click();
-  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
-  await page.getByRole("button", { name: "Clear selection" }).click();
+  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
+  await page.getByRole("button", { name: "Untick all" }).click();
   await expect(page.getByTestId("grid-selected")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Copy( \(|$)/ })).toBeDisabled();
 
@@ -456,7 +456,7 @@ test("a clipboard that refuses: the rows are shown, selected, to be copied by ha
   });
   await signIn(page, account);
   await openGrid(page);
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await page.getByRole("button", { name: /^Copy( \(|$)/ }).click();
   await expect(page.getByRole("heading", { name: "Copy by hand" })).toBeVisible();
   const box = page.getByRole("textbox", { name: "Copy by hand" });
@@ -484,7 +484,7 @@ test("S17: a bulk edit shows before and after, and leaves an item changed since 
   const comment = `Refresh candidate ${suffix}`;
 
   // All that match the filter, edited at once: the rows go to the server as the filter.
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const form = page.getByTestId("bulk-edit");
   await expect(form).toContainText("all 3 items that match the filter");
@@ -546,9 +546,9 @@ test("S17: a bulk edit shows before and after, and leaves an item changed since 
   await gridRow(page, hosts[1] ?? "")
     .locator('[col-id="serial_number"]')
     .click({ modifiers: ["Shift"] });
-  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
   await page.getByRole("button", { name: "Bulk edit" }).click();
-  await expect(form).toContainText("the 2 selected items");
+  await expect(form).toContainText("the 2 items ticked");
   await form.getByLabel("Field to change").selectOption({ label: "Comments" });
   await form.getByRole("button", { name: "Add", exact: true }).click();
   await form.getByRole("group", { name: "Comments" }).getByLabel("Clear it instead").check();

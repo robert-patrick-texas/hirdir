@@ -50,6 +50,7 @@ import { fieldErrors } from "../lib/problems";
 import { dateValue } from "../lib/sort";
 import { countText } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
+import { COUNTING, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 
 /** What the address of a report page asks for. */
 interface View {
@@ -96,7 +97,7 @@ interface ViewFormProps {
   /** The days the report has when none are asked for. */
   defaultDays: number;
   daysLabel: string;
-  /** Whether the report takes Include archived: the coverage report does not. */
+  /** Whether the report takes Show archived: the coverage report does not. */
   archived: boolean;
   /** What the server said of the filter, if it refused it. */
   filterRefused: string | undefined;
@@ -152,14 +153,14 @@ function ViewForm(props: ViewFormProps) {
       <div className="inline">
         {archived && (
           <CheckField
-            label="Include archived"
+            label={SHOW_ARCHIVED}
             name="include_archived"
             checked={view.includeArchived}
             onChange={(on) => onShow({ ...view, includeArchived: on })}
           />
         )}
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={view.includeDrafts}
           onChange={(on) => onShow({ ...view, includeDrafts: on })}
@@ -284,8 +285,8 @@ export function CoverageReport() {
         Which items a contract covers today, and where the gaps are. An item is in service when the
         lifecycle state in force for it is one of the <span className="mono">service_states</span>{" "}
         setting
-        {data ? `: ${data.service_states.join(", ")}` : ""}. Minor items are left out of what is not
-        covered: a power supply is covered with its switch.
+        {data ? `: ${data.service_states.join(", ")}` : ""}. Not covered leaves out minor items: a
+        power supply is covered with its switch.
       </p>
       <ViewForm
         key={`${view.filter} ${view.days}`}
@@ -298,7 +299,7 @@ export function CoverageReport() {
         onShow={(next) => show(next)}
       />
       <Problem error={report.error} shown={["filter", "within_days"]} />
-      {report.loading && !data && <UnderWay words="Counting…" />}
+      {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <section aria-labelledby="coverage-totals">
@@ -365,7 +366,7 @@ export function CoverageReport() {
                   expired or that its renewal is pending.
                 </>
               ) : (
-                "No contract has lapsed: none has a period that has ended while its status still says Active."
+                "No contract has lapsed: none has ended while its status still says Active."
               )}
             </p>
           </section>
@@ -409,9 +410,9 @@ export function CoverageReport() {
                 // server gives none for the list, and reads its items itself.
                 <>
                   <p className="hint">
-                    The filter of this report is as large as a filter may be, so the list cannot be
-                    handed on to the item grid or exported from here: it is read as the report gives
-                    it, and its columns do not filter. A shorter filter gives the whole grid.
+                    This report's filter is at the largest size allowed. So this list cannot go to
+                    the item grid or be exported from here. It shows what the report gives, and its
+                    columns do not filter. A shorter filter gives the whole grid.
                   </p>
                   <ItemsGrid
                     key={`${shown} section`}
@@ -459,8 +460,8 @@ function NotRenewedByModel({ section }: { section: CoverageReportSection | undef
     <section aria-labelledby="not-renewed-by-model">
       <h2 id="not-renewed-by-model">Not to be renewed, by model</h2>
       <p className="hint">
-        What has been left out of support on purpose: each model with how many of its items in
-        service no contract covers while their flag not to renew is in force.
+        What is left out of support on purpose. Each model, with how many of its items in service
+        are marked not to renew and no contract covers.
       </p>
       <div className="scroll">
         <table data-testid="not-renewed-by-model">
@@ -625,7 +626,7 @@ export function EndOfLifeReport() {
           name="date"
           value={date}
           onChange={(next) => show(view, { date: isEndOfLifeDate(next) ? next : "ldos" })}
-          hint="The date the two lists and the fiscal years are of. The counts beneath are of all four."
+          hint="The date for the two lists and the fiscal years. The counts below cover all four."
         >
           {END_OF_LIFE_DATES.map((option) => (
             <option key={option.value} value={option.value}>
@@ -645,7 +646,7 @@ export function EndOfLifeReport() {
         onShow={(next) => show(next)}
       />
       <Problem error={report.error} shown={["filter", "within_days"]} />
-      {report.loading && !data && <UnderWay words="Counting…" />}
+      {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <section aria-labelledby="eol-dates">
@@ -920,20 +921,20 @@ export function Replacements() {
       <ReportsNav />
       <h1>Replacements</h1>
       <p>
-        An item is replaced on its own page: the replacement links the item that left and the item
-        that took its place, with the reason and the day. They are listed here, the newest first.
+        Replace an item on its own page. A replacement links the item that left and the item that
+        took its place, with the reason and the day. This list shows them, newest first.
       </p>
       <Problem error={choices.error} />
       <section aria-labelledby="by-reason">
         <h2 id="by-reason">By reason</h2>
         {reasons === null ? (
-          <UnderWay words="Counting…" />
+          <UnderWay words={COUNTING} />
         ) : reasons.length === 0 ? (
           <p className="muted">No replacement matches.</p>
         ) : (
           <div className="scroll">
             <table className="narrow" data-testid="replacement-reasons">
-              <caption>Of the replacements the filter of the grid keeps</caption>
+              <caption>Of the replacements the grid's filter keeps</caption>
               <thead>
                 <tr>
                   <SortTh sort={sorting} column="reason">

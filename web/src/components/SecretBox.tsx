@@ -32,7 +32,7 @@ export function SecretBox({ title, secret, note, onDone }: SecretBoxProps) {
       // No clipboard access, as on a page not served over HTTPS: leave it selected.
       input.current?.focus();
       input.current?.select();
-      setCopied("Could not copy. The text is selected: copy it with Ctrl+C.");
+      setCopied("Not copied. Copy the highlighted text with Ctrl+C.");
     }
   }
 

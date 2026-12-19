@@ -117,7 +117,7 @@ test("View-only: the rows are ticked, and no Retire or Delete is offered", async
   const { context, page, seen } = await signInAs(browser, others.viewer as Account);
   await openItems(page, hosts.length);
   await rowBox(page, "grid-items", host(0)).check();
-  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
   await expect(page.getByRole("button", { name: /^Retire/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   await openGroups(page, groupNames.length);
@@ -145,7 +145,7 @@ test("Inventory: the items ticked are retired at once, after saying how many, an
   // Cancel retires nothing, and leaves the rows ticked.
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
 
   await retire.click();
   await dialog.getByRole("button", { name: "Retire 2 items" }).click();
@@ -153,15 +153,15 @@ test("Inventory: the items ticked are retired at once, after saying how many, an
   // What is retired is hidden as before, and shown again with archived records.
   await expect(page.getByTestId("grid-total")).toHaveText("3 items");
   await expect(gridRow(page, "grid-items", host(0))).toHaveCount(0);
-  await page.getByLabel("Include archived").check();
+  await page.getByLabel("Show archived").check();
   await expect(page.getByTestId("grid-total")).toHaveText("5 items");
 
   // All that match is a count, not particular rows: Retire is not for it.
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await expect(retire).toBeDisabled();
   await expect(retire).toHaveText("Retire");
-  await page.getByRole("button", { name: "Clear selection" }).click();
-  await page.getByLabel("Include archived").uncheck();
+  await page.getByRole("button", { name: "Untick all" }).click();
+  await page.getByLabel("Show archived").uncheck();
   // Nor on an item's page.
   await gridRow(page, "grid-items", host(4))
     .getByRole("link", { name: host(4) })
@@ -178,7 +178,7 @@ test("Inventory: one retired already is counted, and one refused is named with w
 }) => {
   const { context, page, seen } = await signInAs(browser, others.inventory as Account);
   await openItems(page, 3);
-  await page.getByLabel("Include archived").check();
+  await page.getByLabel("Show archived").check();
   await expect(page.getByTestId("grid-total")).toHaveText("5 items");
   // The rules of the server refuse little when an item is retired: the answer is made
   // to refuse the last row ticked, as one that the rules refused, and the others go. 0.9.8:
@@ -216,10 +216,10 @@ test("Inventory: one retired already is counted, and one refused is named with w
   await expect(outcome.getByRole("listitem")).toHaveText(`${host(3)}: an example refusal`);
   await expect(outcome.getByRole("link", { name: host(3) })).toBeVisible();
   // The row refused stays ticked, and the others are let go.
-  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
   await expect(rowBox(page, "grid-items", host(3))).toBeChecked();
   await expect(rowBox(page, "grid-items", host(2))).not.toBeChecked();
-  await page.getByLabel("Include archived").uncheck();
+  await page.getByLabel("Show archived").uncheck();
   await expectClean(page, seen);
   await context.close();
 });
@@ -246,7 +246,7 @@ test("Admin: the items ticked that were a mistake are deleted, after the dry run
   const seen = await watch(page.context());
   await signIn(page, account);
   await openItems(page, 2);
-  await page.getByLabel("Include archived").check();
+  await page.getByLabel("Show archived").check();
   await expect(page.getByTestId("grid-total")).toHaveText("5 items");
   await rowBox(page, "grid-items", host(0)).check();
   await rowBox(page, "grid-items", host(1)).check();
@@ -264,7 +264,7 @@ test("Admin: the items ticked that were a mistake are deleted, after the dry run
   await expect(page.getByTestId("removal-outcome")).toHaveText("Deleted 2 items.");
   await expect(page.getByTestId("grid-total")).toHaveText("3 items");
   await expect(gridRow(page, "grid-items", host(0))).toHaveCount(0);
-  await page.getByLabel("Include archived").uncheck();
+  await page.getByLabel("Show archived").uncheck();
   await expectClean(page, seen);
 });
 
@@ -340,7 +340,7 @@ test("Admin: a group that a group is nested in is refused, naming it as a link, 
   await expect(outcome).toContainText("Deleted 1 group. 1 group refused, still ticked:");
   await expect(outcome.getByRole("link", { name: groupName(3) })).toBeVisible();
   await expect(page.getByTestId("grid-total")).toHaveText("3 groups");
-  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
   await expect(rowBox(page, "grid-device-groups", groupName(2))).toBeChecked();
   await page.getByLabel("Include retired").uncheck();
 

@@ -57,7 +57,7 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
 
   await page.goto(`./items?filter=${encodeURIComponent(`hostname:prefix:${prefix}-`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText(`${MANY} items`);
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await expect(bulk).toContainText(`all ${MANY} items that match the filter`);
@@ -124,7 +124,7 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
   await expect(shown.getByTestId("preview-rows")).toHaveCount(0);
   await expect(shown.getByRole("button", { name: "Close" })).toBeVisible();
   await expect(shown.getByTestId("bulk-change-hint")).toHaveText(
-    "Changed now, this preview is still worked out to its end and kept among the imports, not applied, and the changed edit is previewed after it.",
+    "Change the edit now, and this preview still runs to its end. It stays among the imports, not applied, and the new edit is previewed next.",
   );
 
   // Among the bulk edits of the Import page, in another tab: its items, and how far.

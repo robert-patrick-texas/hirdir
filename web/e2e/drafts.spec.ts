@@ -116,18 +116,18 @@ test("S34: a draft site with draft items is left out of every count until made a
   // The grid leaves drafts out until they are asked for, and then shows them greyed.
   await page.goto(`./items?filter=${encodeURIComponent(ofDrafts)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("No items");
-  await page.getByLabel("Include drafts").check();
+  await page.getByLabel("Show drafts").check();
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
   await expect(gridRow(page, drafts[0])).toHaveClass(/row-dim/);
   await expect(gridRow(page, drafts[1])).toHaveClass(/row-dim/);
-  await page.getByLabel("Include drafts").uncheck();
+  await page.getByLabel("Show drafts").uncheck();
   await expect(page.getByTestId("grid-total")).toHaveText("No items");
 
   // The summary counts none of them, and both when drafts are asked for.
   await summary(page, ofDrafts);
   await expect(page.getByTestId("total-items")).toHaveText("0");
   await expect(page.getByTestId("total-components")).toHaveText("0");
-  await page.getByLabel("Include drafts").check();
+  await page.getByLabel("Show drafts").check();
   await expect(page.getByTestId("total-items")).toHaveText("2");
   await expect(page.getByTestId("total-components")).toHaveText("2");
 
@@ -159,7 +159,7 @@ test("S34: a draft site with draft items is left out of every count until made a
     await page.goto(
       `./items?${new URLSearchParams({ filter: `hostname:eq:${host}`, drafts: "1" }).toString()}`,
     );
-    await expect(page.getByLabel("Include drafts")).toBeChecked();
+    await expect(page.getByLabel("Show drafts")).toBeChecked();
     await page.getByTestId("grid-items").getByRole("link", { name: host, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: host })).toBeVisible();
     const details = region(page, "Details");
@@ -179,7 +179,7 @@ test("S34: a draft site with draft items is left out of every count until made a
   await expect(treeRow(page, site).locator('[data-count="items"]')).toHaveText("2");
   await expect(treeRow(page, site).locator('[data-count="components"]')).toHaveText("2");
   await page.goto(`./items?filter=${encodeURIComponent(ofDrafts)}`);
-  await page.getByLabel("Include drafts").uncheck();
+  await page.getByLabel("Show drafts").uncheck();
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
   await expect(gridRow(page, drafts[0])).not.toHaveClass(/row-dim/);
 
@@ -211,11 +211,11 @@ test("S35: an archived item is hidden, greyed when included, reached by its HID,
   await page.goto(`./items?filter=${encodeURIComponent(only)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("No items");
   // Greyed when it is included.
-  await page.getByLabel("Include archived").check();
+  await page.getByLabel("Show archived").check();
   await expect(page.getByTestId("grid-total")).toHaveText("1 item");
   await expect(gridRow(page, old)).toHaveClass(/row-dim/);
   await expect(gridRow(page, old).locator('[col-id="lifecycle_state"]')).toHaveText("Archived");
-  await page.getByLabel("Include archived").uncheck();
+  await page.getByLabel("Show archived").uncheck();
   await expect(page.getByTestId("grid-total")).toHaveText("No items");
   // The summary counts it no longer.
   await summary(page, only);

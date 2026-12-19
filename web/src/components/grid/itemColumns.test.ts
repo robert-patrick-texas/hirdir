@@ -1157,7 +1157,9 @@ describe("what still counts an item out of service, and a line of another model,
 
   it("says where an item is on a line of another model, and filters by it", () => {
     expect(column("purchase_line_mismatch").value(archived)).toBe("Yes");
-    expect(cellHint(column("purchase_line_mismatch"), archived)).toContain("0.6.0 let in");
+    expect(cellHint(column("purchase_line_mismatch"), archived)).toContain(
+      "another model than its own",
+    );
     expect(column("purchase_line_mismatch").value(inService)).toBe("");
     expect(asked("purchase_line_mismatch")).toMatchObject({
       field: "purchase_line_mismatch",

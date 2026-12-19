@@ -109,7 +109,7 @@ function bulkFields(
       kind: "operator",
       blank: "None chosen",
       clearable: true,
-      hint: "The label of who of the team looks after each item. Cleared, an item has the operator it has from above again: of the item it is in, of its group or of where it is.",
+      hint: "Who of the team looks after each item. Cleared, an item takes its operator from above again: the item it is in, its group or its place.",
     },
     {
       name: "location",
@@ -117,7 +117,7 @@ function bulkFields(
       kind: "location",
       blank: "None chosen",
       clearable: true,
-      hint: "Cleared, an item is where the item it is in is, or its group, and nowhere if those have no location.",
+      hint: "Cleared, an item takes the location of the item it is in, or of its group, or none.",
     },
     {
       name: "planned_location",
@@ -125,7 +125,7 @@ function bulkFields(
       kind: "planned_location",
       blank: "None chosen",
       clearable: true,
-      hint: "Where the items are going, when that place is not in use yet. They stay where they are until the place is made active, and are then moved there by that change. Cleared, an item has the plan of the item it is in or of its group, if there is one.",
+      hint: "Where the items go once that place is active. Until then they stay where they are. Cleared, an item takes the plan of the item it is in, or of its group.",
     },
     {
       name: LIFECYCLE_STATE,
@@ -133,7 +133,7 @@ function bulkFields(
       kind: "choice",
       blank: "Choose a state",
       options: states.map((state) => ({ value: state, label: state })),
-      hint: "Each item moves as the lifecycle rules allow. One that may not is rejected.",
+      hint: "Each item moves as the lifecycle rules allow. The preview refuses one that may not.",
     },
     {
       name: "disposition",
@@ -207,7 +207,7 @@ function bulkFields(
       kind: "tristate",
       blank: "Choose yes or no",
       clearable: true,
-      hint: "Yes leaves each item behind when its contract is renewed, its coverage ending with the present term. Cleared, an item has its model's word again.",
+      hint: "Yes leaves each item out when its contract is renewed: its coverage ends with the present term. Cleared, an item takes its model's value again.",
     },
     {
       name: "record_status",
@@ -215,7 +215,7 @@ function bulkFields(
       kind: "choice",
       blank: "Choose a status",
       options: SETTABLE_STATUSES,
-      hint: "Retiring is done on an item's own page",
+      hint: "Retire an item on its own page",
     },
   ];
 }
@@ -395,7 +395,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
 
   const what =
     rows.kind === "rows"
-      ? `the ${plural(count, "selected item")}`
+      ? `the ${plural(count, "item")} ticked`
       : `all ${plural(count, "item")} that match the filter`;
 
   return (
@@ -405,8 +405,8 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
       {!preview && (
         <form onSubmit={submit} className="stack" noValidate ref={form}>
           <p>
-            This changes <strong>{what}</strong>. Add each field to change. A field that is not
-            added is left as it is.
+            This changes <strong>{what}</strong>. Add each field to change. Fields not added stay as
+            they are.
           </p>
           {whole && (
             <p className="alert alert-info">
@@ -494,7 +494,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
               }}
               disabled={busy}
               error={said.add_tags}
-              empty="There are no tags yet."
+              empty="No tag yet."
             />
             <CheckGroupField
               label="Remove tags"
@@ -507,7 +507,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
               }}
               disabled={busy}
               error={said.remove_tags}
-              empty="There are no tags yet."
+              empty="No tag yet."
             />
             {register.length > 0 && (
               <CheckGroupField
@@ -530,7 +530,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
                 onChange={setUnregisterFrom}
                 disabled={busy}
                 error={said.unregister_from}
-                hint="Takes the items out of each system ticked. Their registrations stay on record, with the status Removed."
+                hint="Removes the items from each system ticked. Their registrations stay on record, with the status Removed."
               />
             )}
           </div>
@@ -665,8 +665,8 @@ function BulkPreview(props: BulkPreviewProps) {
           (review R6). */}
       {isPreviewing(job) && (
         <p className="hint" data-testid="bulk-change-hint">
-          Changed now, this preview is still worked out to its end and kept among the imports, not
-          applied, and the changed edit is previewed after it.
+          Change the edit now, and this preview still runs to its end. It stays among the imports,
+          not applied, and the new edit is previewed next.
         </p>
       )}
       <LeftOutOf job={job} turn={turn} />

@@ -572,7 +572,7 @@ test("a value of a list of choices keeps what was typed while another is removed
     const saved = answer(page, "PATCH", path);
     await row.getByRole("button", { name: "Save", exact: true }).click();
     expect((await saved).status()).toBe(200);
-    await expect(page.getByText(`${id}-a was saved.`)).toBeVisible();
+    await expect(page.getByText(`${id}-a saved.`)).toBeVisible();
     await expect(box).toHaveValue(`Last ${id}`);
     await expect(row).not.toContainText("Changed, now");
     await expectClean(page, seen, ["409 PATCH"]);

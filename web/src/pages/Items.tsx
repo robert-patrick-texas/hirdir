@@ -19,6 +19,7 @@ import { useChoices, useRules } from "../lib/lists";
 import { allows } from "../lib/roles";
 import { groupWords, sameWords } from "../lib/stacks";
 import type { Chosen, GridView } from "../lib/transfer";
+import { LOADING, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 
 type Item = Schemas["ItemOut"];
 
@@ -126,7 +127,7 @@ export function Items() {
           onClose={() => setCover(null)}
         />
       )}
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && (
         <DataGrid<Item>
           // Made anew on every visit, the same address asked again among them: Find an
@@ -172,8 +173,8 @@ export function Items() {
                 }
               : null
           }
-          switches={{ archived: "Include archived", drafts: "Include drafts" }}
-          minor={{ label: "Include minor items", without: MAJOR_ITEMS, start: withMinor }}
+          switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
+          minor={{ label: "Show minor items", without: MAJOR_ITEMS, start: withMinor }}
         >
           {mayChange && !adding && (
             <button type="button" className="primary" onClick={() => setAdding(true)}>

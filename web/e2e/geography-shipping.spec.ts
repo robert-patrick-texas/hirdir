@@ -286,7 +286,7 @@ test("a room is rebuilt under a project name: a draft beside it, the cut-over, t
   // What is live in the old room is planned for the new one, by one bulk edit.
   await page.goto(`./items?filter=${encodeURIComponent(liveFilter)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await bulk.getByLabel("Field to change").selectOption({ label: "Planned location" });

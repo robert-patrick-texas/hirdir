@@ -104,9 +104,7 @@ test("P-121: a line of what is not tracked, with its part number, takes nothing 
   // Cable ties are bought on the request: the part number and the description as
   // procurement gave them, and no model.
   await addLine(page, { partNumber, description, quantity: "5" });
-  await expect(
-    page.getByText(`${untracked} was added: 5 × ${partNumber}, not tracked.`),
-  ).toBeVisible();
+  await expect(page.getByText(`${untracked} added: 5 × ${partNumber}, not tracked.`)).toBeVisible();
   const row = lineRow(page, untracked);
   await expect(row).toHaveAttribute("data-tracked", "false");
   await expect(row.getByTestId("line-not-tracked")).toHaveText("Not tracked");
@@ -152,7 +150,7 @@ test("P-120: a line's model is corrected after items arrived, and the items foll
 
   // A line of the first model, and two switches received on it.
   await addLine(page, { model: pid, quantity: "2" });
-  await expect(page.getByText(`${corrects} was added: 2 × ${vendor} ${pid}.`)).toBeVisible();
+  await expect(page.getByText(`${corrects} added: 2 × ${vendor} ${pid}.`)).toBeVisible();
   const row = lineRow(page, corrects);
   await expect(row).toHaveAttribute("data-tracked", "true");
   await row.getByRole("button", { name: `Receive on ${corrects}` }).click();
@@ -207,7 +205,7 @@ test("P-135: a model is taken off a line on which nothing has arrived", async ({
   await openRequest(page);
 
   await addLine(page, { model: pid, partNumber: `${pid}=`, quantity: "1" });
-  await expect(page.getByText(`${takenOff} was added: 1 × ${vendor} ${pid}.`)).toBeVisible();
+  await expect(page.getByText(`${takenOff} added: 1 × ${vendor} ${pid}.`)).toBeVisible();
   const row = lineRow(page, takenOff);
   await expect(row).toHaveAttribute("data-tracked", "true");
   await row.getByRole("button", { name: `Change ${takenOff}` }).click();
