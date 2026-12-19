@@ -106,6 +106,12 @@ def _sqlite_path(config: Config) -> Path:
     return path
 
 
+def _need_database(path: Path) -> Path:
+    if not path.is_file():
+        raise _fail(f"no database at {path}")
+    return path
+
+
 @admin.command()
 def serve(
     dev: Annotated[
@@ -553,9 +559,7 @@ def _backup(config: Config) -> Path:
     """Copy the database into the backup directory with the content of the reference
     files it names, keep only the newest few, and return the copy (P-161). One backup
     is taken at a time."""
-    source = _sqlite_path(config)
-    if not source.is_file():
-        raise _fail(f"no database at {source}")
+    source = _need_database(_sqlite_path(config))
     with _backups_held(config):
         return _backup_held(config, source)
 
@@ -904,9 +908,7 @@ def reset(
     is taken first, with the files.
     """
     config = _load()
-    target = _sqlite_path(config)
-    if not target.is_file():
-        raise _fail(f"no database at {target}")
+    target = _need_database(_sqlite_path(config))
     _need_stopped(config, "nobody is at work while the inventory goes")
     engine = make_engine(config.database_url)
     with make_sessions(engine)() as db:
@@ -974,9 +976,8 @@ def load_examples() -> None:
     any record. It leaves accounts and settings alone.
     """
     config = _load()
-    path = config.database_path
-    if path is not None and not path.is_file():
-        raise _fail(f"no database at {path}")
+    if config.database_path is not None:
+        _need_database(config.database_path)
     _need_stopped(config, "nobody is at work while the examples load")
     loaded: list[examples.Loaded] = []
 
