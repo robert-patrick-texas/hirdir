@@ -4899,10 +4899,7 @@ class CapacityLines(Entity):
         given = {**_plain_fields(values, self._direct), **_status(values, record)}
         if "vendor" in values:
             named = values["vendor"]
-            vendor = run.vendor(named) if named is not None else None
-            if named is not None and vendor is None:
-                raise Invalid(no_such("vendor"), {"vendor": no_such("vendor", named)})
-            given["vendor_hid"] = vendor.hid if vendor is not None else None
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         for name, level in (("region", geography.REGION), ("site", geography.SITE)):
             if name in values:
                 named = values[name]
@@ -6189,10 +6186,7 @@ class CircuitCosts(Entity):
         if "vendor" in values:
             named = values["vendor"]
             # The carrier that bills the line is one of the circuit's: none is made here.
-            vendor = run.vendor(named) if named is not None else None
-            if named is not None and vendor is None:
-                raise Invalid(no_such("vendor"), {"vendor": no_such("vendor", named)})
-            given["vendor_hid"] = vendor.hid if vendor is not None else None
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         if record is not None:
             return circuit_records.update_cost(
                 run.db, run.context, record.circuit_hid, record.hid, record.row_version, given
