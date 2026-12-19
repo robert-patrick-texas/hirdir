@@ -48,26 +48,27 @@ import {
 import { DUPLICATES_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
 import { useSorting } from "../lib/useSorting";
+import { COUNTING, LOADING, NO_ITEM_IN_VIEW, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 
 const DUPLICATES_PAGE = 50;
 
 // What to say beneath a report whose rows are places.
 const PLACE_ROWS = {
-  site: "A site is named by its path, and holds the items whose location in force is in it. The items that are nowhere are in a row of their own.",
+  site: "Each site is named by its path. Its row holds the items whose location in force is in it. Items that are nowhere have a row of their own.",
   region:
-    "A region is named by its path, and its row holds everything at or beneath it: an item is in the row of each region above it, and the totals count it once. The items that are nowhere are in a row of their own.",
+    "Each region is named by its path. Its row holds everything at or under it: an item is in the row of each region above it, and the totals count it once. Items that are nowhere have a row of their own.",
 } as const;
 
 // What to say beneath a report whose rows are contracts.
 const CONTRACT_ROWS =
-  "An item is in the row of each contract that covers it today, and the totals count it once. The items that no contract covers are in a row of their own.";
+  "An item is in the row of each contract that covers it today, and the totals count it once. Items that no contract covers have a row of their own.";
 
 // 0.9.4: what to say beneath a report by group and by model (P-178, P-180).
 const OTHER_ROWS = {
   group:
-    "A group's row holds its current members, those of every group nested in it at any depth, and the minor items of all of them. An item in several groups is in the row of each, and the totals count it once. The items in no group are in a row of their own.",
+    "A group's row holds its members, the members of each group in it at any depth, and all their minor items. An item in several groups is in the row of each, and the totals count it once. Items in no group have a row of their own.",
   model:
-    "A model is a vendor's product, named by its vendor and its PID, so that the models of every vendor are ranked against each other; by type counts what is of one type whatever its vendor. The items with no catalog entry are in a row of their own.",
+    "A model is a vendor's product, named by its vendor and its PID, so the models of all vendors rank together. By type counts the items of one type, whatever the vendor. Items with no catalog entry have a row of their own.",
 } as const;
 
 function otherRows(by: string): string | null {
@@ -260,13 +261,13 @@ function ViewForm<B extends string>(props: ViewFormProps<B>) {
       </div>
       <div className="inline">
         <CheckField
-          label="Include archived"
+          label={SHOW_ARCHIVED}
           name="include_archived"
           checked={view.includeArchived}
           onChange={(on) => onShow({ ...view, includeArchived: on })}
         />
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={view.includeDrafts}
           onChange={(on) => onShow({ ...view, includeDrafts: on })}
@@ -339,9 +340,9 @@ export function Summary() {
       <ReportsNav />
       <h1>Summary</h1>
       <p>
-        The component count beside the managed-node count, the support weight, and the components by
-        health and by condition, for the items in view: every item the filter keeps, major and
-        minor. Estimated value and annual support cost are in the{" "}
+        The counts of components and managed nodes, the support weight, and the components by health
+        and by condition. They cover the items in view: every item the filter keeps, major and
+        minor. The estimated value and the annual support cost are in the{" "}
         <Link to="/reports/management">management report</Link>.
       </p>
       <ViewForm
@@ -354,7 +355,7 @@ export function Summary() {
       />
       <Problem error={summary.error} shown={["filter"]} />
       <Problem error={choices.error} />
-      {summary.loading && !data && <UnderWay words="Counting…" />}
+      {summary.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <section aria-labelledby="summary-totals">
@@ -371,9 +372,9 @@ export function Summary() {
               countHref={hrefOf}
             />
             <p className="hint">
-              Health is worked out from the condition of an item, what is observed of it and whether
-              it is expected online. The counts by health and by condition are of the components:
-              the major items in hand.
+              Health comes from an item's condition, what is observed of it, and whether it is
+              expected online. The counts by health and by condition cover the components: the major
+              items in hand.
             </p>
           </section>
           {by !== "" && (
@@ -467,7 +468,7 @@ export function Summary() {
                     {data.rows.length === 0 && (
                       <tr>
                         <td colSpan={10} className="muted">
-                          No item is in view.
+                          {NO_ITEM_IN_VIEW}
                         </td>
                       </tr>
                     )}
@@ -554,7 +555,7 @@ export function ManagementReport() {
       />
       <Problem error={report.error} shown={["filter"]} />
       <Problem error={choices.error} />
-      {report.loading && !data && <UnderWay words="Counting…" />}
+      {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <section aria-labelledby="management-totals">
@@ -629,7 +630,7 @@ export function ManagementReport() {
                     {data.rows.length === 0 && (
                       <tr>
                         <td colSpan={6} className="muted">
-                          No item is in view.
+                          {NO_ITEM_IN_VIEW}
                         </td>
                       </tr>
                     )}
@@ -707,26 +708,26 @@ export function Duplicates() {
       <ReportsNav />
       <h1>Addresses held more than once</h1>
       <p>
-        The same address twice under one network is accepted, because shared and virtual addresses
-        are real, and is listed here. Addresses with no network are in one address space of their
-        own. The same address under two networks is two addresses, and is not listed.
+        hirdir accepts the same address twice under one network, as shared and virtual addresses are
+        real, and lists it here. Addresses with no network share one address space of their own. The
+        same address under two networks is two addresses, and is not listed.
       </p>
       <div className="inline">
         <CheckField
-          label="Include archived and retired"
+          label="Show archived and retired"
           name="include_archived"
           checked={includeArchived}
           onChange={(on) => show({ archived: on })}
         />
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={includeDrafts}
           onChange={(on) => show({ drafts: on })}
         />
       </div>
       <Problem error={found.error} />
-      {found.loading && !found.data && <UnderWay words="Loading…" />}
+      {found.loading && !found.data && <UnderWay words={LOADING} />}
       {found.data && (
         <>
           <div className="scroll">

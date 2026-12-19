@@ -140,6 +140,14 @@ import {
 import { MEMBERS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
 import { oneLink, page, systemLinks } from "../lib/valueLinks";
+import {
+  DRAFTS_LEFT_OUT,
+  LOADING,
+  retireWhat,
+  SHOW_DRAFTS,
+  SHOW_RETIRED,
+  saved,
+} from "../lib/words";
 
 const MEMBERS_PAGE = 100;
 
@@ -635,7 +643,7 @@ export function DeviceGroups() {
               }
             : null
         }
-        switches={{ archived: "Include retired", drafts: "Include drafts" }}
+        switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
       >
         {mayEdit && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -667,7 +675,7 @@ function groupSpecs(
             kind: "choice",
             options: MANAGED_AS,
             ...(current ? {} : { blank: "Not said: one managed node" }),
-            hint: "What the cluster is on the network. The three ways are explained above the form.",
+            hint: "What the cluster is on the network. The text above the form explains the three ways.",
           },
         ]
       : [];
@@ -696,10 +704,10 @@ function groupSpecs(
       kind: "integer",
       hint:
         type === "stack"
-          ? "How many members it is meant to have. With fewer it shows as degraded, also once a failed switch has been taken out. Left blank, a stack that is one switch alone is degraded: say 1 for a stack that is meant to be one."
+          ? "How many members it should have. With fewer, it shows as degraded, also after a failed switch is taken out. Left blank, a stack of one switch is degraded: type 1 for a stack meant to be one."
           : type === "cluster"
-            ? "How many members it is meant to have. With fewer it shows as degraded."
-            : "How many members it is meant to have. Optional.",
+            ? "How many members it should have. With fewer, it shows as degraded."
+            : "How many members it should have. Optional.",
     },
     {
       name: "parent_group_hid",
@@ -733,7 +741,7 @@ function groupSpecs(
       options: current?.operator
         ? [{ value: current.operator.hid, label: operatorOptionLabel(current.operator) }]
         : [],
-      hint: "The label of who of the team looks after it. Its members have this operator unless they have their own.",
+      hint: "Who in the team looks after it. Its members have this operator unless they have their own.",
     },
     {
       name: "location_hid",
@@ -751,7 +759,7 @@ function groupSpecs(
       options: current?.planned_location
         ? [{ value: current.planned_location.hid, label: current.planned_location.path }]
         : [],
-      hint: "Where the group is going, when that place is not in use yet. It stays where it is until the place is made active, and is then moved there by that change. Its members with no plan of their own go with it.",
+      hint: "Where the group goes, when that place is not in use yet. It moves there when the place becomes active. Its members with no plan of their own go with it.",
     },
     {
       name: "record_status",
@@ -761,7 +769,7 @@ function groupSpecs(
       hint:
         type === "stack" || type === "cluster"
           ? `A draft ${type} is not yet one managed node: its members count as the items they are`
-          : "A draft is left out of default views",
+          : DRAFTS_LEFT_OUT,
     },
     {
       name: "tags",
@@ -911,10 +919,10 @@ function NewGroup({ onCancel, onCreated }: NewGroupProps) {
         <fieldset className="plain">
           <legend>Its first members</legend>
           <p className="hint">
-            They are added together with the group, by one request. A group may also be made with
-            none, and given its members later.
+            They are added with the group, in one request. A group can also start with none and get
+            its members later.
             {type === "stack" &&
-              " A stack may be one switch alone. The role Intended master marks the member given the priority: it is optional, and at most one member has it. Which member is seen to be master is recorded on the page of the stack."}
+              " A stack may be one switch alone. The role Intended master marks the member given the priority. It is optional, and at most one member has it. Record the master seen on the page of the stack."}
           </p>
           <MemberPicker
             type={type}
@@ -989,7 +997,7 @@ export function DeviceGroupDetail() {
       </h1>
       <Problem error={group.error} />
       <Notice {...done} />
-      {group.loading && !record && <UnderWay words="Loading…" />}
+      {group.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <GroupFacts group={record} />
@@ -1002,9 +1010,9 @@ export function DeviceGroupDetail() {
               version={`${record.row_version} ${JSON.stringify(record.effective)}`}
             >
               <p className="hint">
-                Why the group has its location, planned location, operator and owner: its own first,
-                then the group it is nested in and each group above that. The first that holds a
-                value decides, and those after it are passed over.
+                Why the group has its location, planned location, operator and owner. Its own value
+                comes first, then the group it is in, then each group above. The first value found
+                decides.
               </p>
             </WhyEachValue>
           </section>
@@ -1042,7 +1050,7 @@ export function DeviceGroupDetail() {
             whose={record.name}
             note={
               record.type === "stack"
-                ? "A stack that a system knows as one device is registered here, as the stack: the registration is on the stack, and is not listed on its members."
+                ? "Register here a stack that a system knows as one device. The registration is on the stack, not on its members."
                 : "The registrations of the group itself, as one device. Those of its members are on their own pages."
             }
             // 0.9.20: one that its system reports no more is marked, with the two ways on.
@@ -1057,7 +1065,7 @@ export function DeviceGroupDetail() {
             <GroupDetails
               key={`details ${record.hid}`}
               group={record}
-              onSaved={() => changed("The group was saved.")}
+              onSaved={() => changed(saved("Group"))}
               onReload={group.reload}
             />
           )}
@@ -1311,9 +1319,9 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
       </dl>
       {group.master_as_intended === false && (
         <p className="note" data-testid="master-differs">
-          The master that is seen is not the one intended. A stack chooses its master as it boots,
-          and the choice may move from one member to another, so the two may differ: this is no
-          fault. The serial number of the stack is that of the master that is seen.
+          The master seen is not the intended one. A stack chooses its master as it boots, and the
+          choice may move between members. This is no fault. The stack's serial number is that of
+          the master seen.
         </p>
       )}
       {disputed && (
@@ -1366,13 +1374,12 @@ function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealt
         </dd>
       </dl>
       <p className="hint">
-        The health of a {what} is worked out from its current members each time it is read: from the
-        health of each, from a member that is in Down or Pending-Removal, from whether it has the
-        members it is expected to have, and from what is observed of the {what} itself as one
-        device.
+        hirdir works out the health of a {what} each time it is read. It reads each member's health,
+        and any member in Down or Pending-Removal. It also reads whether it has the members it
+        should, and what is observed of the {what} as one device.
         {group.type === "stack" &&
           " A stack that names no number of expected members is degraded when it is one switch alone."}{" "}
-        The number of expected members is set under Details.
+        Set the number of expected members under Details.
       </p>
       {mayEdit && (
         <section aria-labelledby="set-observed" className="panel">
@@ -1483,7 +1490,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           key={member.hid}
           group={group}
           member={member}
-          onSaved={() => changed(`The membership of ${itemName(member.item)} was saved.`)}
+          onSaved={() => changed(saved(`Membership of ${itemName(member.item)}`))}
           // 0.9.27: with the rows on show, so that the form stays through Reload (P-386 (4)).
           onReload={members.reload}
           onRemoved={removed.heard}
@@ -1558,7 +1565,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
       </div>
       <Problem error={members.error} />
       <Problem error={removed.error} />
-      {members.loading && !members.data && <UnderWay words="Loading…" />}
+      {members.loading && !members.data && <UnderWay words={LOADING} />}
       {members.data && rows.length === 0 && (
         <p className="muted">
           {group.name} has no {past ? "" : "current "}member.
@@ -1569,7 +1576,7 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
           <table data-testid="members">
             <caption className="visually-hidden">
               The members of {group.name}, by position, the current ones first, until a header is
-              clicked
+              pressed
             </caption>
             <thead>
               <tr>
@@ -1857,7 +1864,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
     if (!picked) return;
     send(
       { observed_master_hid: picked.item_hid },
-      `${picked.item.name} is recorded as the master that is seen of ${group.name}.`,
+      `${picked.item.name} recorded as the master seen of ${group.name}.`,
     );
   }
 
@@ -1865,10 +1872,9 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
     <section className="panel" aria-labelledby="observed-master">
       <h3 id="observed-master">The master that is seen</h3>
       <p className="hint">
-        A stack decides which member is master as it boots, and that may move from one member to
-        another over time, so it is an observation, recorded here with the moment it was seen. It
-        need not be the intended master, and nothing depends on it but the serial number the stack
-        shows.
+        A stack chooses its master as it boots, and the choice may move between members over time.
+        So this is what was seen, with the time it was seen. It need not be the intended master.
+        Only the serial number the stack shows depends on it.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem
@@ -1924,9 +1930,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
             <button
               type="button"
               disabled={action.busy}
-              onClick={() =>
-                send({ observed_master_hid: null }, "The master that was seen was cleared.")
-              }
+              onClick={() => send({ observed_master_hid: null }, "Master seen cleared.")}
             >
               Clear the master that is seen
             </button>
@@ -2088,8 +2092,8 @@ function ChangeMember({
       <h3 id="change-member">The membership of {itemName(member.item)}</h3>
       {ended && (
         <p className="hint">
-          This membership has ended: only its dates are corrected. An item that is back is added
-          again, with a new membership.
+          This membership has ended: only its dates can change. An item that comes back is added
+          again, as a new membership.
         </p>
       )}
       <EditForm<Member, Schemas["MemberPatch"]>
@@ -2154,9 +2158,9 @@ function EndMembership({
     <section className="panel" aria-labelledby="end-member">
       <h3 id="end-member">End the membership of {name}</h3>
       <p className="hint">
-        The membership is kept with the day it ended, and {name} is free to join again.
+        The membership stays, with the day it ended, and {name} can join again.
         {group.type === "stack" &&
-          " Any member may leave, the master among them: the stack is then without the mark, or without a master that is seen, until one is recorded again."}
+          " Any member may leave, the master too. The stack then has no intended master, or no master seen, until one is recorded again."}
       </p>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={known} onReload={onReload} />
@@ -2201,7 +2205,7 @@ function Nested({ group }: { group: DeviceGroup }) {
     <section aria-labelledby="nested">
       <h2 id="nested">Groups in this group</h2>
       {group.groups.length === 0 ? (
-        <p className="muted">No group is nested in {group.name}.</p>
+        <p className="muted">No group in {group.name}.</p>
       ) : (
         <ul data-testid="nested-groups">
           {group.groups.map((inner) => (
@@ -2214,10 +2218,10 @@ function Nested({ group }: { group: DeviceGroup }) {
       )}
       {group.type === "controller_domain" && (
         <p className="hint">
-          The controllers of an endpoint of this domain are its members with the role Controller,
-          and the current members of every cluster nested here, at any depth. A domain may hold
-          several clusters: an endpoint that fails over between them is a member of the domain
-          alone, and its page lists each controller with the cluster it is in.
+          An endpoint's controllers in this domain are its members with the role Controller, and the
+          members of each cluster in it, at any depth. A domain may hold several clusters. An
+          endpoint that fails over between them is a member of the domain alone. Its page lists each
+          controller with its cluster.
         </p>
       )}
     </section>
@@ -2253,7 +2257,7 @@ function GroupDetails({ group, onSaved, onReload }: GroupDetailsProps) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <Problem error={error} />
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && group.type === "cluster" && <ManagedAsHelp />}
       {ready && (
         <EditForm<DeviceGroup, Schemas["DeviceGroupPatch"]>
@@ -2319,7 +2323,7 @@ function GroupStatus({ group, onChanged, onReload }: GroupStatusProps) {
         body: { row_version: group.row_version },
       }),
     );
-    if (result.ok) onChanged("The group was retired, and its memberships ended today.");
+    if (result.ok) onChanged("Group retired. Its memberships ended today.");
   }
 
   /** Bring the group back: as it was, or with another location, or none, in the same change. */
@@ -2344,8 +2348,8 @@ function GroupStatus({ group, onChanged, onReload }: GroupStatusProps) {
       {group.record_status === "retired" ? (
         <>
           <p>
-            This group is retired. Its record and its past memberships are kept. Brought back, it
-            has no current member until members are added again.
+            This group is retired. Its record and past memberships stay. Brought back, it has no
+            member until members are added again.
           </p>
           <p className="actions">
             <button type="button" onClick={() => bringBack()} disabled={action.busy}>
@@ -2364,13 +2368,13 @@ function GroupStatus({ group, onChanged, onReload }: GroupStatusProps) {
       ) : (
         <>
           <p>
-            Retiring a group ends its current memberships today, so that its items are free to join
-            another. The record and the memberships are kept, and the group can be brought back.
+            Retiring a group ends its memberships today, so its items can join another. The record
+            and the memberships stay, and the group can be brought back.
           </p>
           <p className="actions">
             <ConfirmButton
               label="Retire group"
-              title={`Retire ${group.name}?`}
+              title={retireWhat(group.name)}
               confirmLabel="Retire group"
               onConfirm={retire}
               disabled={action.busy}

@@ -885,7 +885,7 @@ test("what is retired is not brought back into what is retired", async ({ page, 
   const itemPage = page.url();
   await page.getByRole("button", { name: "Retire item" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Retire item" }).click();
-  await expect(page.getByText("The item was retired.")).toBeVisible();
+  await expect(page.getByText("Item retired.")).toBeVisible();
   await geography(page, closet);
   await retirePlace("location");
 

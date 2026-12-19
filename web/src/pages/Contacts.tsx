@@ -42,6 +42,7 @@ import type { FieldSpec } from "../lib/patch";
 import { kindPath } from "../lib/preview";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved } from "../lib/words";
 
 type Contact = Schemas["ContactOut"];
 type Choice = Schemas["ChoiceOut"];
@@ -227,9 +228,9 @@ export function Contacts() {
     <>
       <h1>Contacts</h1>
       <p>
-        The one list of people, and of shared mailboxes: each once, with what is true of them
-        whatever part they play. A user, who signs in, and the person behind an operator are
-        contacts, so that a number changed here shows wherever that person is named.
+        One list of people and shared mailboxes, each once, with what is true of them in every part
+        they play. Users and the people behind operators are contacts too, so a number changed here
+        shows wherever the person is named.
       </p>
       {adding && (
         <CreateForm<Schemas["ContactCreate"], Contact>
@@ -246,8 +247,8 @@ export function Contacts() {
         >
           <Problem error={tags.error} />
           <p className="hint">
-            One record for each person or shared mailbox. A contact is then assigned to a region, a
-            site or a location in a role, under Geography, or made one of the people of an owner.
+            One record for each person or shared mailbox. Then, under Geography, give it a role at a
+            region, site or location, or add it to the people of an owner.
           </p>
         </CreateForm>
       )}
@@ -286,7 +287,7 @@ export function Contacts() {
               }
             : null
         }
-        switches={{ archived: "Include retired", drafts: "Include drafts" }}
+        switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -344,7 +345,7 @@ export function ContactDetail() {
       <Problem error={tags.error} />
       <Notice text={done} />
       <Created made={created} />
-      {contact.loading && !record && <UnderWay words="Loading…" />}
+      {contact.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           {/* 0.9.17: a name another contact has is said, after a save too (P-315). */}
@@ -378,7 +379,7 @@ export function ContactDetail() {
                   {record.user.record_status === "retired" ? (
                     <>
                       <span className="badge">Retired</span>
-                      <span className="muted"> · this person signs in to hirdir no longer</span>
+                      <span className="muted"> · no longer signs in to hirdir</span>
                     </>
                   ) : (
                     <span className="muted"> · this person signs in to hirdir as this user</span>
@@ -436,7 +437,7 @@ export function ContactDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The contact was saved.")}
+                onSaved={() => changed(saved("Contact"))}
                 onReload={contact.reload}
               />
             </section>
@@ -471,7 +472,7 @@ function Assigned({ contact }: { contact: Contact }) {
     <section aria-labelledby="assigned">
       <h2 id="assigned">Where it is named</h2>
       <Problem error={uses.error ?? choices.error} />
-      {!data && !uses.error && <UnderWay words="Loading…" />}
+      {!data && !uses.error && <UnderWay words={LOADING} />}
       {data && data.total === 0 && <p className="muted">This contact is assigned nowhere.</p>}
       {data &&
         USES_KINDS.map(({ kind, heading }) =>
@@ -631,16 +632,16 @@ function ContactStatus({ contact, onChanged, onReload }: ContactStatusProps) {
       ) : (
         <>
           <p>
-            A retired contact is given no further assignment. The ones it has stay, and show it as
-            retired, until they are removed where they are. Its account and its labels are retired
-            with it, or parted from it: the confirmation asks what becomes of each.
+            A retired contact gets no new assignment. Its assignments stay, and show it as retired,
+            until someone removes them. Its account and its labels retire with it, or are parted
+            from it: the confirmation asks which.
           </p>
           <div className="actions">
             <RetirePerson
               on={{ kind: "contact", hid: contact.hid }}
               rowVersion={contact.row_version}
               label="Retire contact"
-              title={`Retire ${contact.name}?`}
+              title={retireWhat(contact.name)}
               onRetired={onChanged}
               disabled={action.busy}
             >

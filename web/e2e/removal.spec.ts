@@ -309,7 +309,7 @@ test("Admin: a group that a group is nested in is refused, naming it as a link, 
   const seen = await watch(page.context());
   await signIn(page, account);
   await openGroups(page, 2);
-  await page.getByLabel("Include retired").check();
+  await page.getByLabel("Show retired").check();
   await expect(page.getByTestId("grid-total")).toHaveText("4 groups");
   const dialog = page.getByTestId("removal-dialog");
 
@@ -342,7 +342,7 @@ test("Admin: a group that a group is nested in is refused, naming it as a link, 
   await expect(page.getByTestId("grid-total")).toHaveText("3 groups");
   await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
   await expect(rowBox(page, "grid-device-groups", groupName(2))).toBeChecked();
-  await page.getByLabel("Include retired").uncheck();
+  await page.getByLabel("Show retired").uncheck();
 
   // On the group's own page the same: what is in its way, and Close alone.
   await gridRow(page, "grid-device-groups", groupName(2))

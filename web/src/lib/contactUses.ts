@@ -76,7 +76,7 @@ export function namedLevel(record: Pick<NamedRecord, "record_type">): string {
 export function namedMore(named: Pick<NamedRecords, "total" | "records">): string | null {
   const shown = named.records.length;
   if (named.total <= shown) return null;
-  return `The first ${shown.toLocaleString("en-US")} of ${named.total.toLocaleString("en-US")}, by name, are listed.`;
+  return `The list shows the first ${shown.toLocaleString("en-US")} of ${named.total.toLocaleString("en-US")}, by name.`;
 }
 
 /** The mark of an operator that a contact stands behind, which the contact is the person of. */

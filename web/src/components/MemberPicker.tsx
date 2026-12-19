@@ -333,7 +333,7 @@ export function JoinBox({ row, rules, onChange, disabled, fix }: JoinBoxProps) {
       <p className="hint" data-testid="drops">
         {drop
           ? dropsText(row.name, has)
-          : `${row.name} keeps its own name, addresses and place: nothing of it is changed.`}
+          : `${row.name} keeps its own name, addresses and place: nothing of it changes.`}
       </p>
       {/* 0.9.8: what runs on it goes to the stack, ticked or not (P-252). */}
       {hostedText(has.hosted_count) && (

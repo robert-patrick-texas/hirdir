@@ -234,7 +234,7 @@ test("labels are made; a site, a stack and a switch are given one, and what is b
   // An item that is nowhere, with none, is nobody's.
   await openItem(page, nowhere);
   await expect(operator(page)).toHaveAttribute("data-source", "none");
-  await expect(operator(page)).toHaveText("Nobody is assigned");
+  await expect(operator(page)).toHaveText("Nobody assigned");
 
   // The stack, with its three switches, and its operator chosen by the label.
   await main(page).getByRole("link", { name: "Groups" }).click();

@@ -101,7 +101,7 @@ export function ObservedHardware({
     if (!result.ok) return;
     setOpen(false);
     openers.closed(RECORD, true);
-    onChanged("The hardware that was seen was recorded.");
+    onChanged("Hardware seen recorded.");
   }
 
   if (!seen && !mayEdit) return null;
@@ -120,7 +120,7 @@ export function ObservedHardware({
       <Problem error={action.error} labels={TAKEN_LABELS} onReload={read.reload} />
       {differs && (
         <p data-testid="hardware-differs">
-          <ReviewMark /> What was seen is not what the record says.
+          <ReviewMark /> What was seen differs from the record.
         </p>
       )}
       {seen ? <SeenBesideRecord item={item} /> : <p className="muted">Nobody has looked.</p>}
@@ -206,7 +206,7 @@ export function ObservedHardware({
                 onClick={() =>
                   send(
                     { observed_vendor: null, observed_pid: null, observed_serial_number: null },
-                    "What was seen of the hardware was cleared.",
+                    "Hardware seen cleared.",
                     CLEAR,
                     HEADING,
                   )
@@ -462,7 +462,7 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
     );
     if (!result.ok) return;
     onCleared();
-    onChanged("What was seen of the members was cleared.");
+    onChanged("Members seen cleared.");
   }
 
   return (
@@ -476,7 +476,7 @@ export function MembersSeen({ group, mayEdit, onChanged, onReload, onCleared }: 
       <Problem error={action.error} onReload={onReload} />
       {differs && (
         <p data-testid="members-differ">
-          <ReviewMark /> The members that were seen are not those on record.
+          <ReviewMark /> The members seen differ from those on record.
         </p>
       )}
       <div className="scroll">

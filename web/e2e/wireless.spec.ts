@@ -230,7 +230,7 @@ test("S22: a controller domain, a cluster of controllers and forty access points
     await openGroup(page, cluster);
     await region(page, "Details").getByLabel("Managed as").selectOption(way);
     await region(page, "Details").getByRole("button", { name: "Save" }).click();
-    await expect(page.getByText("The group was saved.")).toBeVisible();
+    await expect(page.getByText("Group saved.")).toBeVisible();
     await expect(page.getByTestId("managed-as")).toHaveAttribute("data-managed-as", way);
     await expect(page.getByTestId("managed-as")).toHaveText(text);
     await summary(page, `hostname:prefix:${wirelessPrefix}`);

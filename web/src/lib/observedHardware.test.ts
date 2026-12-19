@@ -190,7 +190,7 @@ describe("what was seen of a stack's members (P-336)", () => {
     expect(memberAdvice(memberRows(stack))).toEqual([
       "Where another device stands at a number now, press Replace on the row of its member. Where the serial number on record is wrong, correct it on the page of the item.",
       "Where a member has left, press End on its row.",
-      "One that is no member of this stack is added with Add members.",
+      "Add one that is not a member of this stack with Add members.",
     ]);
     expect(memberAdvice(memberRows({ ...stack, members_differ: [] }))).toEqual([]);
   });
@@ -210,7 +210,7 @@ describe("what was seen of a stack's members (P-336)", () => {
         },
       ],
     });
-    const add = "One that is no member of this stack is added with Add members.";
+    const add = "Add one that is not a member of this stack with Add members.";
     expect(memberAdvice(memberRows(come(null)))).toEqual([add]);
     expect(
       memberAdvice(memberRows(come({ hid: "g-2", name: "site-9-stack", type: "stack" }))),

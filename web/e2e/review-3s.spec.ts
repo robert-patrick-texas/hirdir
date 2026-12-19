@@ -414,7 +414,7 @@ test("a position that a current member holds is refused beside its row, naming t
     .getByLabel("It takes the stack's name and place")
     .uncheck();
   await expect(form.getByRole("group", { name: standalone }).getByTestId("drops")).toHaveText(
-    `${standalone} keeps its own name, addresses and place: nothing of it is changed.`,
+    `${standalone} keeps its own name, addresses and place: nothing of it changes.`,
   );
   await addMember(page, form, 409);
   const refused = form.getByTestId("member-error");

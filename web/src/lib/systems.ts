@@ -43,7 +43,7 @@ export function leftOutHint(choices: readonly Choice[] | undefined): string {
   );
   return other?.active
     ? `Left out, it is ${other.label}.`
-    : "A kind is needed: the list does not offer other, which a system made with none is given.";
+    : "Choose a kind. The list leaves out other, which a system made with none gets.";
 }
 
 export const REGISTRATION_STATUSES: readonly Option[] = [
@@ -203,7 +203,7 @@ export const INTEGRATIONS: readonly Option[] = [
   {
     value: "registered",
     label: "Registered",
-    note: "The page of an item and of a device group has a box that asks it to take them. It shows links as well.",
+    note: "The page of each item and device group has a box that asks it to take them, and shows links.",
   },
 ];
 export const GENERAL = "general";

@@ -20,6 +20,7 @@ import {
 } from "../lib/registerGroups";
 import { MOST_AT_ONCE } from "../lib/removal";
 import { takers } from "../lib/systems";
+import { LOADING, removeFrom } from "../lib/words";
 import { AskFirst } from "./AskFirst";
 import { CheckGroupField } from "./Field";
 import { Problem } from "./Problem";
@@ -54,7 +55,7 @@ export function RegisterGroups({ rows, onDone }: RegisterGroupsProps) {
   return (
     <section className="panel" data-testid="register-groups">
       <Problem error={systems.error} />
-      {!systems.error && <UnderWay words="Loading…" />}
+      {!systems.error && <UnderWay words={LOADING} />}
       <p className="actions">
         <button type="button" onClick={onDone}>
           Close
@@ -117,7 +118,7 @@ function Panel({ rows, onDone, systems }: PanelProps) {
       <h2 id="register-groups">External systems of {plural(rows.length, "group")}</h2>
       <p data-testid="register-groups-names" className={rows.length === 0 ? "muted" : undefined}>
         {rows.length === 0
-          ? "No group is ticked. Tick the groups in the list below."
+          ? "No group ticked. Tick groups in the list below."
           : `${namesText(rows.map((row) => row.name))}.`}
       </p>
       {tooMany && <p className="hint">{tooMany}</p>}
@@ -133,8 +134,8 @@ function Panel({ rows, onDone, systems }: PanelProps) {
           value={ticked}
           onChange={setTicked}
           error={refused || undefined}
-          empty="No external system has the integration Registered. It is set on the page of a system."
-          hint="Register with asks each system ticked to take the groups. Leave takes the groups out of it: their registrations stay on record, with the status Removed."
+          empty="No external system has the integration Registered. Set it on the page of a system."
+          hint="Register with asks each ticked system to take the groups. Leave removes the groups from it: their registrations stay, with the status Removed."
         />
         <p className="actions">
           <button
@@ -159,8 +160,8 @@ function Panel({ rows, onDone, systems }: PanelProps) {
       </form>
       {asking && (
         <AskFirst
-          title={`Take ${plural(rows.length, "group")} out of ${listed(chosen.map((one) => one.label))}?`}
-          confirmLabel={rows.length === 1 ? "Take it out" : "Take them out"}
+          title={removeFrom(plural(rows.length, "group"), listed(chosen.map((one) => one.label)))}
+          confirmLabel="Remove"
           onConfirm={() => {
             setAsking(false);
             send("leave");
@@ -169,9 +170,8 @@ function Panel({ rows, onDone, systems }: PanelProps) {
         >
           {has.map(({ system, groups }) => (
             <p key={system}>
-              {system} has {namesText(groups)}. It is asked to let go of{" "}
-              {groups.length === 1 ? "it" : "them"} at its next exchange, and keeps the history it
-              has.
+              {system} has {namesText(groups)}. At its next exchange, it is asked to let go of{" "}
+              {groups.length === 1 ? "it" : "them"}, and keeps its history.
             </p>
           ))}
           <p>Each registration stays on record, with the status Removed.</p>

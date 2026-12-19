@@ -103,8 +103,8 @@ interface Change {
   touched: boolean;
 }
 
-const BLANK = { error: "Must not be blank." };
-const WHOLE = { error: "A whole number, with digits only." };
+const BLANK = { error: "Required." };
+const WHOLE = { error: "A whole number." };
 const AMOUNT = { error: "A number that is not negative, with at most 2 digits after the point." };
 const DATE = { error: "A date, as YYYY-MM-DD." };
 const MOMENT = { error: "A day and a time of day." };
@@ -928,12 +928,7 @@ describe("whether a form holds something to save or to undo (holdsChange)", () =
   it.each([
     ["nothing changed", [], {}, false],
     ["a field changed", ["name"], {}, true],
-    [
-      "a field that cannot be sent as typed",
-      [],
-      { size: "A whole number, with digits only." },
-      true,
-    ],
+    ["a field that cannot be sent as typed", [], { size: "A whole number." }, true],
   ] as const)("%s: %s", (_, changed, errors, holds) => {
     expect(holdsChange({ changed: [...changed], errors })).toBe(holds);
   });

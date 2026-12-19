@@ -44,7 +44,7 @@ describe("what a live region says (review R1, R2, D1)", () => {
   });
 
   it("does not say again what had ended before the page came, until something else is said", () => {
-    const old = "Nothing was applied: a record was changed after this preview was made.";
+    const old = "Nothing was applied: a record changed after this preview.";
     expect(announced(old, false, saying(true, old))).toBe("");
     expect(announced("Waiting to be applied, in its turn.", false, saying(true, old, true))).toBe(
       "Waiting to be applied, in its turn.",

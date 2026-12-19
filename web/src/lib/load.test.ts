@@ -269,7 +269,7 @@ describe("words", () => {
   });
 
   const FEW_OR_NOT_READS =
-    "Nothing is refused for it: it is not the reads that are slow, or there are too few of them for it to be load.";
+    "Nothing is refused for it: the reads are not slow, or too few to count as load.";
 
   it("say one thing that is true of red or orange that refuses nothing, few requests or many", () => {
     const slow = {

@@ -484,7 +484,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
   const seeing = region(page, "Record what is seen");
   await seeing.getByLabel("Observed status").selectOption("unreachable");
   await seeing.getByRole("button", { name: "Record what is seen" }).click();
-  await expect(page.getByText(`What is seen of ${chassis} was recorded.`)).toBeVisible();
+  await expect(page.getByText(`Observed status of ${chassis} recorded.`)).toBeVisible();
   await expect(observed).toHaveAttribute("data-observed", "unreachable");
   await expect(observed).toContainText("Unreachable · seen");
   await expect(health).toHaveAttribute("data-health", "failed");
@@ -603,7 +603,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
   await region(page, "Record what is seen")
     .getByRole("button", { name: "Clear what is seen" })
     .click();
-  await expect(page.getByText(`What was seen of ${chassis} was cleared.`)).toBeVisible();
+  await expect(page.getByText(`Observed status of ${chassis} cleared.`)).toBeVisible();
   await expect(observed).toHaveText("Nobody has looked");
   await expect(health).toHaveAttribute("data-health", "degraded");
   // The condition is cleared in turn: nobody says anything of the switch again.

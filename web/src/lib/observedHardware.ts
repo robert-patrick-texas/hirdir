@@ -237,7 +237,7 @@ export function memberAdvice(rows: readonly MemberRow[]): string[] {
     advice.push("Where a member has left, press End on its row.");
   }
   if (are((row) => !isMember(row) && reason(row) === "not_recorded")) {
-    advice.push("One that is no member of this stack is added with Add members.");
+    advice.push("Add one that is not a member of this stack with Add members.");
   }
   return advice;
 }

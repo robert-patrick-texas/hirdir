@@ -824,7 +824,7 @@ test("the status chosen under what is seen of a stack stays while Details reads 
   await details.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
   expect((await reread).status()).toBe(200);
-  await expect(page.getByText("The group was saved.")).toBeVisible();
+  await expect(page.getByText("Group saved.")).toBeVisible();
   await expect(status).toHaveValue("degraded");
   const recorded = answer(page, "PATCH", path);
   await part.getByRole("button", { name: "Record what is seen" }).click();

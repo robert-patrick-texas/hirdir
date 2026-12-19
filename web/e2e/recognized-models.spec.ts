@@ -70,7 +70,7 @@ test("S70: a vendor is given its enterprise number, and a model its other spelli
   // One that is no whole number is said so as Save is pressed.
   await vendor.getByLabel("Enterprise number").fill("nine");
   await vendor.getByRole("button", { name: "Save" }).click();
-  await expect(vendor.getByText("A whole number, with digits only.")).toBeVisible();
+  await expect(vendor.getByText("A whole number.")).toBeVisible();
   await expect(vendor.getByLabel("Enterprise number")).toBeFocused();
   await vendor.getByLabel("Enterprise number").fill(String(number));
   await vendor.getByRole("button", { name: "Save" }).click();

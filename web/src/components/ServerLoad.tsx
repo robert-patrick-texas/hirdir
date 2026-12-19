@@ -52,6 +52,7 @@ import { againText } from "../lib/readAgain";
 import { allows } from "../lib/roles";
 import { bandHealth, bandLabels, healthWords, speedWords } from "../lib/serverHealth";
 import { useWatch } from "../lib/useWatch";
+import { LOADING } from "../lib/words";
 import { HealthShape } from "./HealthMark";
 import { LoadGraph } from "./LoadGraph";
 import { Time } from "./Time";
@@ -335,8 +336,8 @@ const Totals = memo(function Totals({
         </table>
       </div>
       <p className="muted">
-        The lowest, the average and the highest are of every answer. The percentiles are of the
-        reads and the changes: reports, exports and previews, which are long by nature, are in none.
+        The lowest, the average and the highest cover every answer. The percentiles cover reads and
+        changes only: they leave out reports, exports and previews, which take long by nature.
       </p>
       {labels.length > 0 && (
         <div className="scroll">
@@ -616,15 +617,15 @@ export function ServerLoad() {
   return (
     <section aria-labelledby="server-load" data-testid="load">
       <h2 id="server-load">The server's own measures</h2>
-      {!load && !failed && <UnderWay words="Loading…" />}
+      {!load && !failed && <UnderWay words={LOADING} />}
       {!load && <NotRead error={failed?.error ?? null} />}
       {load && (
         <>
           <Since at={load.at} failed={failed} />
           {workerWords(load.worker).notice && (
             <p className="alert alert-warn" data-testid="load-worker-stopped">
-              <strong>The background work is not running.</strong> Imports and bulk edits wait to be
-              applied until it is started.
+              <strong>Background work not running.</strong> Imports and bulk edits wait until it
+              starts.
             </p>
           )}
           <Health
@@ -652,8 +653,8 @@ export function ServerLoad() {
           />
           <h3 id="server-load-slowest">The slowest requests</h3>
           <p className="muted">
-            The slowest reads and changes of the last ten minutes, the slowest first: each by its
-            route, never by what was asked for. The request ID finds it in the server's log.
+            The slowest reads and changes of the last ten minutes, slowest first. Each shows its
+            route, never what was asked. Find it in the server's log by its request ID.
           </p>
           <Slowest
             rows={load.slowest}
@@ -663,8 +664,8 @@ export function ServerLoad() {
           />
           <h4 id="server-load-long">Long by nature</h4>
           <p className="muted">
-            The slowest reports, exports and previews. They take long by what they are, and are in
-            neither the health nor the percentiles.
+            The slowest reports, exports and previews. They take long by nature, so the health and
+            the percentiles leave them out.
           </p>
           <Slowest
             rows={load.slowest_long}
@@ -674,8 +675,7 @@ export function ServerLoad() {
           />
           <h3 id="server-load-people">Who is active</h3>
           <p className="muted">
-            Everyone who asked anything in the last ten minutes, and what each met, whoever had it
-            worst first.
+            Everyone who asked anything in the last ten minutes, and what each got, the worst first.
           </p>
           <People people={load.people} bounds={load.totals.bands.bounds_ms} admin={admin} />
         </>

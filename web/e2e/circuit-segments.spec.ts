@@ -170,7 +170,7 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   for (const typed of ["abc", "1.5", "-1"]) {
     await priority.fill(typed);
     await save.click();
-    await expect(order.getByText("A whole number, with digits only.")).toBeVisible();
+    await expect(order.getByText("A whole number.")).toBeVisible();
     await expect(priority).toBeFocused();
     await undo.click();
     await expect(priority).toHaveValue("3");
@@ -181,7 +181,7 @@ test("S71: one carrier has the last mile at both ends, and a twin with no ID is 
   // page, before anything is sent, as a field marked required is (P-383 (1)).
   await priority.fill("");
   await save.click();
-  await expect(order.getByText("Must not be blank.")).toBeVisible();
+  await expect(order.getByText("Required.")).toBeVisible();
   await expect(priority).toHaveAttribute("aria-invalid", "true");
   await order.getByRole("button", { name: "Close" }).click();
 

@@ -156,7 +156,7 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
   return (
     <form onSubmit={submit} className="stack make-operator-form" noValidate>
       <p className="hint" id={`${id}-why`}>
-        The operator of {who} is made with this label and colour once they are put right.
+        Correct the label and colour, and the operator of {who} is made with them.
       </p>
       <TextField
         label="Label"
@@ -165,7 +165,7 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
         onChange={onLabel}
         required
         autoComplete="off"
-        hint="Short, and of your choosing: at most 40 characters, with no semicolon. It is what lists and reports show."
+        hint="Short, your choice: 40 characters at most, no semicolon. Lists and reports show it."
         error={labelError}
         disabled={busy}
       />
@@ -175,7 +175,7 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
         value={shown}
         onChange={onColour}
         sample={label}
-        hint="The next colour that no operator has, unless another is chosen. Blank is no colour."
+        hint="The next colour no operator has, unless you choose another. Blank is no colour."
         error={colourFault ?? refused.colour}
         disabled={busy}
       />

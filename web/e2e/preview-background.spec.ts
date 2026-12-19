@@ -114,11 +114,11 @@ test("a file of more than a hundred rows is followed while it waits and is previ
   );
   await expect(progress.getByTestId("preview-progress-text")).toHaveCount(0);
   await expect(progress.getByTestId("worker-note")).toHaveText(
-    "The background work is not running: the preview waits for it to be started.",
+    "Background work not running: the preview waits until it starts.",
   );
   const heardSay = page.getByTestId("job-said");
   await expect(heardSay).toHaveText(
-    "Waiting to be previewed, in its turn. The background work is not running: the preview waits for it to be started.",
+    "Waiting to be previewed, in its turn. Background work not running: the preview waits until it starts.",
   );
   // 0.9.25: the past imports read the same of the job, from the job itself (P-374).
   await expect(pastRow(page, name).getByTestId("job-status")).toHaveText("Waiting to be previewed");

@@ -50,7 +50,7 @@ describe("the forms of a person's own profile (P-294)", () => {
       phone2: "",
       organization: "",
     });
-    expect(built.errors).toEqual({ name: "Must not be blank." });
+    expect(built.errors).toEqual({ name: "Required." });
     expect(built.body).toEqual({ row_version: 1 });
   });
 

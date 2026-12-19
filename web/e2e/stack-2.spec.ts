@@ -244,7 +244,7 @@ test("a stack made of two spares by New group: each has the box, ticked, and Pro
     // Its own host name and address are gone: the history alone still names them.
     await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(one);
     await expect(page.getByRole("region", { name: "Addresses" })).toContainText(
-      `There is no address on ${spareSerials[index]}.`,
+      `No address on ${spareSerials[index]}.`,
     );
   }
   // Who made each change is a link to the user's page, for an Admin (P-240).
@@ -565,7 +565,7 @@ test("a switch that stands alone is made a stack from its page with a spare: the
   await expect(page.getByTestId("stack-addresses")).toContainText(standaloneAddress);
   await expect(page.getByTestId("location")).toHaveAttribute("data-source", "device_group");
   await expect(page.getByRole("region", { name: "Addresses" })).toContainText(
-    `There is no address on ${standaloneSerial}.`,
+    `No address on ${standaloneSerial}.`,
   );
   await expectClean(page, seen);
 });

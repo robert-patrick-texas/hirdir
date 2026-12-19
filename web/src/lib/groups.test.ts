@@ -84,7 +84,7 @@ describe("memberSpecs", () => {
     ] as const) {
       const specs = memberSpecs(type, ended);
       const values = { ...formOf(specs, member), joined_on: "" };
-      expect(buildPatch(specs, member, values).errors).toEqual({ joined_on: "Must not be blank." });
+      expect(buildPatch(specs, member, values).errors).toEqual({ joined_on: "Required." });
     }
   });
 });

@@ -79,7 +79,7 @@ describe("where a contact is named (P-205)", () => {
   it("says how many are listed where there are more than a page", () => {
     expect(namedMore({ total: 2, records: [named({}), named({})] })).toBeNull();
     expect(namedMore({ total: 1250, records: [named({})] })).toBe(
-      "The first 1 of 1,250, by name, are listed.",
+      "The list shows the first 1 of 1,250, by name.",
     );
   });
 

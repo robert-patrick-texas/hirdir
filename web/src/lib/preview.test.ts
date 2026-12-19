@@ -525,7 +525,7 @@ describe("the jobs ahead of a preview (0.9.24, P-366)", () => {
       "Being previewed",
     );
     expect(workerNote(begun({ worker: "not_running" }))).toBe(
-      "The background work is not running: the preview waits for it to be started.",
+      "Background work not running: the preview waits until it starts.",
     );
   });
 
@@ -618,10 +618,10 @@ describe("the review of the preview in the background (0.9.19)", () => {
   it("R1: says once that the background work is not running, of a job that waits for it", () => {
     const stopped = "not_running" as const;
     expect(workerNote(big({ worker: stopped }))).toBe(
-      "The background work is not running: the preview waits for it to be started.",
+      "Background work not running: the preview waits until it starts.",
     );
     expect(workerNote(job({ status: "queued", worker: stopped }))).toBe(
-      "The background work is not running: the apply waits for it to be started.",
+      "Background work not running: the apply waits until it starts.",
     );
     for (const worker of ["running", "in_process"] as const) {
       expect(workerNote(big({ worker }))).toBe("");
@@ -684,7 +684,7 @@ describe("the review of the preview in the background (0.9.19)", () => {
       "The preview failed, and nothing was applied: an error nobody foresaw ended it.",
     );
     expect(jobAlarm(job({ status: "failed" }))).toBe(
-      "Nothing was applied: a record was changed after this preview was made.",
+      "Nothing was applied: a record changed after this preview.",
     );
   });
 
@@ -703,10 +703,10 @@ describe("the review of the preview in the background (0.9.19)", () => {
       return `${before}all 160 items${after}`;
     };
     expect(of({ status: "previewed" })).toBe(
-      "What the change would do to all 160 items, row by row. Nothing has been changed yet.",
+      "What the change would do to all 160 items, row by row. Nothing changed yet.",
     );
     expect(of({ status: "previewing", rows_previewed: 0, row_count: 160 })).toBe(
-      "What the change would do to all 160 items, row by row, once it is previewed. Nothing has been changed yet.",
+      "What the change would do to all 160 items, row by row, once previewed. Nothing changed yet.",
     );
     expect(
       of({
@@ -718,7 +718,7 @@ describe("the review of the preview in the background (0.9.19)", () => {
         unchanged: 0,
         rejected: 0,
       }),
-    ).toBe("The change to all 160 items could not be previewed. Nothing has been changed.");
+    ).toBe("The change to all 160 items could not be previewed. Nothing changed.");
     expect(of({ status: "applied" })).toBe(
       "What the change would do to all 160 items, row by row.",
     );

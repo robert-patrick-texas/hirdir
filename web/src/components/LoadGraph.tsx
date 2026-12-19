@@ -45,7 +45,7 @@ function stepTitle(step: Step): string {
   if (step.line !== null) said.push(`${TIME_SERIES.line.said} ${msText(step.line)}`);
   if (step.behind !== null) said.push(`${TIME_SERIES.behind.said} ${msText(step.behind)}`);
   said.push(`processor ${percentText(step.cpu, "not known yet")}`);
-  if (step.busy > 0) said.push(`${plural(step.busy, "answer")} of busy`);
+  if (step.busy > 0) said.push(plural(step.busy, "busy answer"));
   return `${step.at === null ? "" : `${clockText(step.at)}: `}${said.join(", ")}`;
 }
 
@@ -111,8 +111,8 @@ export const LoadGraph = memo(function LoadGraph({
       : `From ${clockText(graph.from)} to ${clockText(graph.to)}. `;
   const busySaid =
     graph.busy.length === 0
-      ? "No answer of busy was given in the time the graph shows."
-      : `An answer of busy was given in ${graph.busy.length} of the graph's ${plural(graph.steps.length, "step")} of ${plural(stepSeconds, "second")}${
+      ? "No busy answer in the time the graph shows."
+      : `Busy answers in ${graph.busy.length} of the graph's ${plural(graph.steps.length, "step")} of ${plural(stepSeconds, "second")}${
           lastBusy?.at ? `, the last at ${clockText(lastBusy.at)}` : ""
         }.`;
   const lines = [...times.lines, ...cpu.lines];
@@ -129,7 +129,7 @@ export const LoadGraph = memo(function LoadGraph({
         aria-describedby={`${id}-desc`}
       >
         <title id={`${id}-title`}>
-          {`The server's last ${plural(minutes, "minute")} in steps of ${plural(stepSeconds, "second")}: the time of an answer in milliseconds, and beneath it the processor time the server uses in percent of one processor, with a mark at each step in which an answer of busy was given`}
+          {`The server's last ${plural(minutes, "minute")}, in steps of ${plural(stepSeconds, "second")}. Above, the time of an answer, in milliseconds. Below, the processor time the server uses, in percent of one processor. A mark shows each step with a busy answer.`}
         </title>
         <desc id={`${id}-desc`}>
           {`${span}${busySaid} The percentiles of the ten minutes, and the lowest, the average and the highest, are in the table above the graph.`}
@@ -215,8 +215,7 @@ export const LoadGraph = memo(function LoadGraph({
           uses
         </li>
         <li>
-          <span className="load-key load-key-busy" aria-hidden="true" /> A step in which an answer
-          of busy was given
+          <span className="load-key load-key-busy" aria-hidden="true" /> A step with a busy answer
         </li>
         {ceilingDrawn && (
           <li>

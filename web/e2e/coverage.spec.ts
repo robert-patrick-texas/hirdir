@@ -129,7 +129,7 @@ async function retire(page: Page) {
   await page.getByRole("dialog").getByRole("button", { name: "Retire item" }).click();
   expect((await retired).status(), "the item is retired").toBe(200);
   await read;
-  await expect(page.getByText("The item was retired.")).toBeVisible();
+  await expect(page.getByText("Item retired.")).toBeVisible();
 }
 
 /**

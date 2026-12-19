@@ -98,7 +98,7 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
   const intro = shown.getByTestId("bulk-intro");
   await expect(intro).toBeFocused();
   await expect(intro).toHaveText(
-    `What the change would do to all ${MANY} items that match the filter, row by row, once it is previewed. Nothing has been changed yet.`,
+    `What the change would do to all ${MANY} items that match the filter, row by row, once previewed. Nothing changed yet.`,
   );
   const progress = shown.getByTestId("preview-progress");
   // 0.9.24: nothing ahead of it, it has begun, though none of its items is counted yet

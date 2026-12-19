@@ -12,6 +12,7 @@ import {
   operatorPath,
   operatorSource,
 } from "../lib/operators";
+import { NOBODY_ASSIGNED } from "../lib/words";
 
 interface OperatorMarkProps {
   mark: Mark;
@@ -67,7 +68,7 @@ export function Operator({ effective, testId }: OperatorProps) {
   if (!mark) {
     return (
       <span className="muted" data-testid={testId} data-source="none">
-        Nobody is assigned
+        {NOBODY_ASSIGNED}
       </span>
     );
   }
@@ -104,7 +105,7 @@ export function OperatorNote({ effective, what }: OperatorNoteProps) {
   if (!mark) {
     return (
       <p className="form-note" data-testid="operator-note" data-source="none">
-        Nobody is assigned: this {what} has no operator of its own, and none from above.
+        {NOBODY_ASSIGNED}: this {what} has no operator of its own, and none from above.
       </p>
     );
   }

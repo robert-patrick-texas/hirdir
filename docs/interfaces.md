@@ -4865,7 +4865,7 @@ What 0.9.17 adds of contacts, a name that another contact has (P-315):
   a file then tells them apart by the email or the HID: "Another contact is named Kim
   Lee: a file tells them apart by the email or the HID.", or "2 other contacts are
   named Kim Lee: …", with a link, "The contacts named Kim Lee", to the list of contacts
-  with that name, a filter `name:eq:` on it, Include retired and Include drafts on. So it is said after New contact, which
+  with that name, a filter `name:eq:` on it, Show retired and Show drafts on. So it is said after New contact, which
   opens the contact's page, after each save on it, and whenever the page is opened.
   Nothing is held back: the name is saved as typed.
 - **The Profile.** After Save details that sent the name, where the name is one that
@@ -5590,7 +5590,7 @@ Reading the file… on the Import page is said the same way. On a user's page, a
 refusal goes from the forms of its contact and from Answerable to once the user is read
 again. Once the form has read the record again, a stale refusal after a lost answer
 says that someone else changed the record. A required field left blank is refused at the
-field before anything is sent, "Must not be blank.", in a change as in a new record.
+field before anything is sent, "Required.", in a change as in a new record.
 
 0.9.25: the forms written by hand on a record's page take in the record read again, as a
 form of details does (P-374 (1)). They are, on an item's page, its condition, now a form
