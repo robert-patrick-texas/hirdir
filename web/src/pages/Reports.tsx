@@ -708,9 +708,9 @@ export function Duplicates() {
       <ReportsNav />
       <h1>Addresses held more than once</h1>
       <p>
-        hirdir accepts the same address twice under one network, as shared and virtual addresses are
-        real, and lists it here. Addresses with no network share one address space of their own. The
-        same address under two networks is two addresses, and is not listed.
+        One network may hold the same address twice, as shared and virtual addresses are real. This
+        report lists each such address. Addresses with no network share one address space of their
+        own. The same address under two networks is two addresses, and is not listed.
       </p>
       <div className="inline">
         <CheckField

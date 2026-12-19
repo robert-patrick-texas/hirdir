@@ -84,7 +84,7 @@ const COLUMNS: GridColumn<Contact>[] = [
     // leave theirs blank; Show narrows the list to them (P-302).
     value: (contact) => (contact.is_user ? (contact.user?.username ?? "A user") : ""),
     choices: [
-      { value: "true", label: "A user: signs in to hirdir" },
+      { value: "true", label: "A user: signs in" },
       { value: "false", label: "No user" },
     ],
     width: 160,
@@ -379,16 +379,16 @@ export function ContactDetail() {
                   {record.user.record_status === "retired" ? (
                     <>
                       <span className="badge">Retired</span>
-                      <span className="muted"> · no longer signs in to hirdir</span>
+                      <span className="muted"> · no longer signs in</span>
                     </>
                   ) : (
-                    <span className="muted"> · this person signs in to hirdir as this user</span>
+                    <span className="muted"> · this person signs in as this user</span>
                   )}
                 </>
               ) : record.is_user ? (
-                <>A user: this person signs in to hirdir</>
+                <>A user: this person signs in</>
               ) : (
-                <span className="muted">None: this person does not sign in to hirdir</span>
+                <span className="muted">None: this person does not sign in</span>
               )}
             </dd>
             {/* 0.9.13: the operators it stands behind, as links, and one made in one press

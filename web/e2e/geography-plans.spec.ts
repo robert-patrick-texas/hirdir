@@ -134,7 +134,7 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
   // Its page says that this reason is what everything it has shows.
   await expect(page.getByTestId("owner-reason")).toHaveText(why);
   await expect(page.getByTestId("owner-reason-shown")).toContainText(
-    "every item and group of this owner shows it as an exception",
+    "every item and group of this owner shows as an exception, with this reason",
   );
   const ownerPage = page.url();
 

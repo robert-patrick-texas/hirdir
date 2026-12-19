@@ -654,7 +654,7 @@ export function ServerLoad() {
             rows={load.slowest}
             admin={admin}
             testId="load-slowest"
-            none="No read or change was answered in the last ten minutes."
+            none="No read or change answered in the last ten minutes."
           />
           <h4 id="server-load-long">Long by nature</h4>
           <p className="muted">
@@ -665,7 +665,7 @@ export function ServerLoad() {
             rows={load.slowest_long}
             admin={admin}
             testId="load-slowest-long"
-            none="No report, export or preview was answered in the last ten minutes."
+            none="No report, export or preview answered in the last ten minutes."
           />
           <h3 id="server-load-people">Who is active</h3>
           <p className="muted">

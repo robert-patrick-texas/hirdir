@@ -5550,7 +5550,7 @@ disabled while their change is under way. Pressed by the keyboard, each leaves i
 foot of their buttons, as Save does. 0.9.27: so do Record under Record the hardware seen,
 and Make the stack under Make it a stack. Make <item> its host and Make it its host, among
 the first facts of an item, leave it on Runs on, which then names the host (P-384). So do
-Record the master that is seen, Seen now and Clear on a stack's page (P-386). Their form
+Record master seen, Seen now and Clear master seen on a stack's page (P-386). Their form
 stays while the members are read again, where it went for a moment and the keyboard with it.
 
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
@@ -5910,9 +5910,9 @@ no mark either, and no fault.
 | `busy` | red, a square | Answers are slower than the server's ceiling. |
 
 The words are of speed where `refusing` is `nothing`, and say busy only where something
-is refused, with what: "The server is busy: reports, exports and previews are not
-answered for now." for `long`, and "The server is busy: lists and everything else that
-only reads are not answered for now." for `reads`; the mark is then framed in its red.
+is refused, with what: "Server busy: no reports, exports or previews for now." for
+`long`, and "Server busy: no lists or other reads for now." for `reads`; the mark is then
+framed in its red.
 So red on a quiet server, which is one slow answer, is said as slow and never as busy.
 The words are the mark's name for a reader of the page aloud, after "Server health:",
 and what pointing at it shows, where they are followed, while answers are very slow or

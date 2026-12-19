@@ -89,9 +89,9 @@ describe("the grid and the slider", () => {
 
   it("say the step in words, and that a value is none of them", () => {
     expect(stepWords(GRID, SLIDER, "#fb9d59")).toBe("Step 5 of 32: orange, shade 3 of 8, #fb9d59");
-    expect(stepWords(GRID, SLIDER, "")).toBe("No step: no colour is chosen");
+    expect(stepWords(GRID, SLIDER, "")).toBe("No step: no colour chosen");
     expect(stepWords(GRID, SLIDER, "#eeaa00")).toBe("No step: #eeaa00 is not one of the 32");
-    expect(stepWords(GRID, SLIDER, "#ee")).toBe("No step: what is typed is not a colour");
+    expect(stepWords(GRID, SLIDER, "#ee")).toBe("No step: not a colour");
   });
 
   it("rest the slider near a value that is none of its steps", () => {

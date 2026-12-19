@@ -68,9 +68,8 @@ describe("healthOfHeader", () => {
 });
 
 describe("the words of the health", () => {
-  const BUSY_LONG = "The server is busy: reports, exports and previews are not answered for now.";
-  const BUSY_READS =
-    "The server is busy: lists and everything else that only reads are not answered for now.";
+  const BUSY_LONG = "Server busy: no reports, exports or previews for now.";
+  const BUSY_READS = "Server busy: no lists or other reads for now.";
   // Each health with each thing refused. Eight of them occur: nothing is refused while
   // the health is good or slow, and reads only while it is busy.
   const all: Array<[Health, Refusing, string]> = [

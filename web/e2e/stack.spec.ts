@@ -212,9 +212,9 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
 
   // Another member is recorded as the master that is seen: the serial number is that
   // one's at once. The intended master keeps its mark, and the page says the two differ.
-  const seenMaster = region(page, "The master that is seen");
+  const seenMaster = region(page, "Master seen");
   await seenMaster.getByLabel("Member seen as master").selectOption({ label: `2: ${two}` });
-  await seenMaster.getByRole("button", { name: "Record the master that is seen" }).click();
+  await seenMaster.getByRole("button", { name: "Record master seen" }).click();
   await expect(page.getByText(`${two} recorded as the master seen of ${stack}.`)).toBeVisible();
   await expect(serial).toHaveText(stackSerials[1] ?? "");
   await expect(source).toHaveAttribute("data-source", "observed");
@@ -230,7 +230,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await expect(differs).toContainText("The master seen is not the intended one.");
   await expect(differs).toContainText("This is no fault.");
   // Seen again, with the present moment.
-  await region(page, "The master that is seen").getByRole("button", { name: "Seen now" }).click();
+  await region(page, "Master seen").getByRole("button", { name: "Seen now" }).click();
   await expect(page.getByText(`${two} was seen as the master again, now.`)).toBeVisible();
 
   // The stack is found by the serial number of any of its current members.
@@ -266,18 +266,16 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await change.getByLabel("Role").selectOption("member");
   await change.getByRole("button", { name: "Save membership" }).click();
   await expect(page.getByText(`Membership of ${two} saved.`)).toBeVisible();
-  await expect(page.getByTestId("group-master")).toHaveText("None is marked");
+  await expect(page.getByTestId("group-master")).toHaveText("None marked");
   await expect(page.getByTestId("members").locator('tbody tr[data-role="master"]')).toHaveCount(0);
   // The serial number is still read from the master that is seen.
   await expect(serial).toHaveText(stackSerials[1] ?? "");
   // The master that is seen is cleared: with neither, there is none to read it from.
-  await region(page, "The master that is seen")
-    .getByRole("button", { name: "Clear the master that is seen" })
-    .click();
+  await region(page, "Master seen").getByRole("button", { name: "Clear master seen" }).click();
   await expect(page.getByText("Master seen cleared.")).toBeVisible();
   await expect(page.getByTestId("group-observed-master")).toHaveText("Nobody has recorded one");
   await expect(serial).toHaveCount(0);
-  await expect(source).toContainText("no master is recorded to read it from");
+  await expect(source).toContainText("no master to read it from");
   // The first switch is the intended master again.
   await memberRow(page, one)
     .getByRole("button", { name: `Mark ${one} as the intended master` })

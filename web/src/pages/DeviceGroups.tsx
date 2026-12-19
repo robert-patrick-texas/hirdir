@@ -1129,9 +1129,7 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
                 data-testid="serial-source"
                 data-source={group.serial_source ?? ""}
               >
-                {source
-                  ? ` · ${source}, and stored nowhere`
-                  : " · no master is recorded to read it from"}
+                {source ? ` · ${source}, and stored nowhere` : " · no master to read it from"}
               </span>
             </dd>
             <dt>Intended master</dt>
@@ -1139,7 +1137,7 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
               {master ? (
                 <Link to={itemPath(master.hid)}>{pickLabel(master)}</Link>
               ) : (
-                <span className="muted">None is marked</span>
+                <span className="muted">None marked</span>
               )}
             </dd>
             <dt>Master seen</dt>
@@ -1366,7 +1364,7 @@ function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealt
         <dt>Expected members</dt>
         <dd>
           {group.expected_members === null ? (
-            <span className="muted">No number is named</span>
+            <span className="muted">No number set</span>
           ) : (
             String(group.expected_members)
           )}
@@ -1374,9 +1372,9 @@ function GroupHealth({ group, health, mayEdit, onChanged, onReload }: GroupHealt
         </dd>
       </dl>
       <p className="hint">
-        hirdir works out the health of a {what} each time it is read. It reads each member's health,
-        and any member in Down or Pending-Removal. It also reads whether it has the members it
-        should, and what is observed of the {what} as one device.
+        The server works out the health of a {what} each time it is read. It reads each member's
+        health, and any member in Down or Pending-Removal. It also reads whether the {what} has the
+        members it should, and what is observed of the {what} as one device.
         {group.type === "stack" &&
           " A stack that names no number of expected members is degraded when it is one switch alone."}{" "}
         Set the number of expected members under Details.
@@ -1870,7 +1868,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
 
   return (
     <section className="panel" aria-labelledby="observed-master">
-      <h3 id="observed-master">The master that is seen</h3>
+      <h3 id="observed-master">Master seen</h3>
       <p className="hint">
         A stack chooses its master as it boots, and the choice may move between members over time.
         So this is what was seen, with the time it was seen. It need not be the intended master.
@@ -1910,7 +1908,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
             className="primary"
             disabled={action.busy || !picked || chosen === group.observed_master_hid}
           >
-            Record the master that is seen
+            Record master seen
           </button>
           {seen && (
             <button
@@ -1932,7 +1930,7 @@ function ObservedMaster({ group, current, onChanged, onReload }: ObservedMasterP
               disabled={action.busy}
               onClick={() => send({ observed_master_hid: null }, "Master seen cleared.")}
             >
-              Clear the master that is seen
+              Clear master seen
             </button>
           )}
         </p>

@@ -34,7 +34,7 @@ import { UnderWay } from "./UnderWay";
 // The hints of the form that changes an address and of the one that adds it.
 const ADDRESS_HINT = "IPv4 or IPv6, with no prefix length";
 const PRIMARY_HINT =
-  "Only a management address can be primary. Each family, IPv4 and IPv6, has one: the mark moves from the address of the same family that had it.";
+  "Only a management address can be primary. Each family, IPv4 and IPv6, has one at most: the mark moves from the address of the same family that had it.";
 
 /** The item or the device group whose addresses these are. */
 export type AddressHolder = { item_hid: string } | { group_hid: string };
@@ -165,12 +165,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       <Notice text={done} />
       {addresses.loading && !addresses.data && <UnderWay words={LOADING} />}
       {addresses.data && rows.length === 0 && <p className="muted">No address on {whose}.</p>}
-      {rows.length > 0 && (
-        <p className="hint">
-          There may be one primary management address of each family, IPv4 and IPv6. Marking another
-          takes the mark off the one of its own family, and leaves the other family&apos;s alone.
-        </p>
-      )}
+      {rows.length > 0 && <p className="hint">{PRIMARY_HINT}</p>}
       {rows.length > 0 && (
         <div className="scroll">
           <table className="narrow" data-testid="addresses">

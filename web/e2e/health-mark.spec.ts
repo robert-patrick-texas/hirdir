@@ -154,7 +154,7 @@ test("the mark shows what the newest answer said, each health by its shape and i
       "very_slow; refusing=long",
       "very_slow",
       "long",
-      "Server health: The server is busy: reports, exports and previews are not answered for now.",
+      "Server health: Server busy: no reports, exports or previews for now.",
       "polygon",
     ],
     [
@@ -168,7 +168,7 @@ test("the mark shows what the newest answer said, each health by its shape and i
       "busy; refusing=reads",
       "busy",
       "reads",
-      "Server health: The server is busy: lists and everything else that only reads are not answered for now.",
+      "Server health: Server busy: no lists or other reads for now.",
       "rect",
     ],
   ];

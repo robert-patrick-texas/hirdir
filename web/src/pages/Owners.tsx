@@ -115,7 +115,7 @@ function ownerSpecs(tags: readonly string[], current: Owner | null = null): Fiel
       label: "Reason for the exception",
       kind: "longtext",
       maxLength: 10000,
-      hint: "Required for an owner outside the operations team. Give it here once: every item and group of this owner shows it as an exception.",
+      hint: "Required for an owner outside the operations team. Give it here once: every item and group of this owner shows as an exception, with this reason.",
     },
     { name: "record_status", label: "Record status", kind: "choice", options: SETTABLE_STATUSES },
     {
@@ -250,8 +250,8 @@ export function OwnerDetail() {
               {record.is_external && (
                 <span className="muted" data-testid="owner-reason-shown">
                   {" "}
-                  · every item and group of this owner shows it as an exception. Change it here
-                  only.
+                  · every item and group of this owner shows as an exception, with this reason.
+                  Change it here only.
                 </span>
               )}
             </dd>

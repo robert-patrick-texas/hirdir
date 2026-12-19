@@ -26,7 +26,7 @@ test.beforeEach(() => {
   id = mark("part-forms");
 });
 
-test("Record the master that is seen, pressed with the keyboard, leaves it at the foot of its buttons while the members are read again", async ({
+test("Record master seen, pressed with the keyboard, leaves it at the foot of its buttons while the members are read again", async ({
   page,
   account,
   request,
@@ -50,7 +50,7 @@ test("Record the master that is seen, pressed with the keyboard, leaves it at th
   await page.goto(`./groups/${stack.hid}`);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await settled();
-  const part = region(page, "The master that is seen");
+  const part = region(page, "Master seen");
   const foot = part.locator(".actions");
   // The first master seen, then another: each by the keyboard, and each time the members
   // are read again beneath the form.
@@ -60,7 +60,7 @@ test("Record the master that is seen, pressed with the keyboard, leaves it at th
       .selectOption({ label: `${at + 1}: ${hostname}` });
     const recorded = answer(page, "PATCH", path);
     const reread = answer(page, "GET", `${path}/members`);
-    await press(part.getByRole("button", { name: "Record the master that is seen" }));
+    await press(part.getByRole("button", { name: "Record master seen" }));
     expect((await recorded).status()).toBe(200);
     expect((await reread).status()).toBe(200);
     await expectKeyboardOn(page, settled, foot);

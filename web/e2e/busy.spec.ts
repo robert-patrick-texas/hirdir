@@ -46,8 +46,7 @@ const list = `./items?filter=${encodeURIComponent(`hostname:eq:${hostname}`)}`;
 
 const BUSY = "The server is busy and did not answer this. Try again in 5 seconds.";
 const SLOWER = "Answers are slower than the server's ceiling.";
-const BUSY_READS =
-  "The server is busy: lists and everything else that only reads are not answered for now.";
+const BUSY_READS = "Server busy: no lists or other reads for now.";
 const UNREFUSED = "Nothing is refused for it: the reads are not slow, or too few to count as load.";
 // A ceiling of a millisecond, which any request is past; the processor is not looked at,
 // so that what is refused is for time alone. The measure reaches back ten seconds while

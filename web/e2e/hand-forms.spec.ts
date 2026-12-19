@@ -465,10 +465,10 @@ test("a stack's master that is seen: refused as stale over another's change, and
   const path = `/device-groups/${stack.hid}`;
   await page.goto(`./groups/${stack.hid}`);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-  const part = region(page, "The master that is seen");
+  const part = region(page, "Master seen");
   const record = async () => {
     await part.getByLabel("Member seen as master").selectOption({ label: `2: ${members[1]}` });
-    await part.getByRole("button", { name: "Record the master that is seen" }).click();
+    await part.getByRole("button", { name: "Record master seen" }).click();
   };
   await settled();
   await change(request, headers, "patch", path, { expected_members: 2 });
