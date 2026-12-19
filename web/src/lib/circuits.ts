@@ -8,6 +8,7 @@
 
 import type { Schemas } from "../api/client";
 import type { FilterNode } from "./filter";
+import { plural } from "./format";
 import { choiceLabel, choiceOptions } from "./options";
 import type { FieldSpec, FormValue, FormValues, Option } from "./patch";
 import { placePath } from "./places";
@@ -635,7 +636,7 @@ export function takenOutText(group: string, taken: number, stay: readonly string
   const said =
     taken === 0
       ? `No circuit removed from ${group}.`
-      : `${taken} ${taken === 1 ? "circuit" : "circuits"} removed from ${group}.`;
+      : `${plural(taken, "circuit")} removed from ${group}.`;
   if (stay.length === 0) return said;
   const named = stay.length <= 3 ? stay.join(", ") : `${stay.length} circuits`;
   const verb = stay.length === 1 ? "stays" : "stay";
