@@ -16,7 +16,7 @@ import { CAPACITY_RECORDS_SORT } from "../lib/tableSorts";
 import type { CapacityRecord } from "../lib/trend";
 import { useServerSort } from "../lib/useServerSort";
 import { LOADING } from "../lib/words";
-import { TrendGraph } from "./CapacityTrend";
+import { NO_WEEK, TrendGraph } from "./CapacityTrend";
 import { ConfirmButton } from "./ConfirmButton";
 import { TextAreaField, TextField } from "./Field";
 import { Pager } from "./Pager";
@@ -264,7 +264,7 @@ function Records({ mayEdit, turn, onChanged }: RecordsProps) {
                 {items.length === 0 && (
                   <tr>
                     <td colSpan={COLUMNS.length + (mayEdit ? 1 : 0)} className="muted">
-                      No week recorded yet.
+                      {NO_WEEK}
                     </td>
                   </tr>
                 )}

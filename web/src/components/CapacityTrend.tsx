@@ -27,6 +27,9 @@ import {
 } from "../lib/trend";
 import { CheckField, SelectField } from "./Field";
 
+/** Said where no week is recorded: beneath the graph, and in the table of the records. */
+export const NO_WEEK = "No week recorded yet.";
+
 const WIDTH = 720;
 const HEIGHT = 300;
 const MARGIN = { top: 16, right: 20, bottom: 40, left: 52 };
@@ -103,8 +106,8 @@ export function TrendGraph({ records }: TrendGraphProps) {
       </div>
       {points.length === 0 ? (
         <p className="muted" data-testid="trend-empty">
-          No week recorded yet. The server records the balance each Monday. You can also record it
-          by hand at any time.
+          {NO_WEEK} The server records the balance each Monday. You can also record it by hand at
+          any time.
         </p>
       ) : (
         <>
