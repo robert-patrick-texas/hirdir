@@ -1568,10 +1568,6 @@ interface RecordStatusProps {
   onReload: () => void;
 }
 
-// What retiring an item does, said before it and after.
-const RETIRED_ITEM =
-  "Counts and default views leave out a retired item. Its record and history stay.";
-
 /** Retire an item, or bring a retired one back. Nothing is ever deleted. */
 function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
   const action = useAction(item.row_version, item.hid);
@@ -1606,7 +1602,10 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
       <Problem error={action.error} onReload={onReload} labels={{ record_status: "" }} />
       {item.record_status === "retired" ? (
         <>
-          <p>This item is retired. {RETIRED_ITEM}</p>
+          <p>
+            This item is retired. Counts and default views leave it out. Its record and history
+            stay.
+          </p>
           <p className="actions">
             <button type="button" onClick={() => bringBack()} disabled={action.busy}>
               Bring back as active
@@ -1623,7 +1622,10 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
         </>
       ) : (
         <>
-          <p>{RETIRED_ITEM} It can be brought back.</p>
+          <p>
+            Counts and default views leave out a retired item. Its record and history stay. It can
+            be brought back.
+          </p>
           <p className="actions">
             <ConfirmButton
               label="Retire item"
