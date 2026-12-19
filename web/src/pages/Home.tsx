@@ -175,8 +175,8 @@ function Headline() {
       </p>
       <p>
         <Link to="/reports">The summary</Link>, by vendor, owner, state, health and more, for any
-        filter of the items. It leaves out drafts, retired records and archived items. Estimated
-        value and annual support cost are in the{" "}
+        filter of the items. The numbers here leave out drafts, retired records and archived items.
+        Estimated value and annual support cost are in the{" "}
         <Link to="/reports/management">management report</Link>.
       </p>
     </section>
