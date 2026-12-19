@@ -68,7 +68,7 @@ def rule_of(db: Session, state: str) -> LifecycleRule:
         lambda: db.scalar(select(LifecycleRule).where(LifecycleRule.state == state)),
     )
     if rule is None:
-        raise NotFound(no_such("lifecycle rule for", state))
+        raise NotFound(no_such("lifecycle rule", f"for {state}"))
     return rule
 
 

@@ -1168,7 +1168,7 @@ def groups_named(db: Session, names: Sequence[str]) -> list[UserGroup]:
     if missing:
         listed = ", ".join(missing)
         raise Invalid(
-            no_such("user group named", listed),
+            no_such("user group", f"named {listed}"),
             {"group": "give the name of a group there is"},
         )
     return found
