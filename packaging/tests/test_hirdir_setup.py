@@ -684,13 +684,23 @@ URL_COMMENT = "# The database, as a SQLAlchemy URL. Left out, hirdir.db in the s
 # one of the background work (P-267). A file that has the key keeps its own lines here
 # too, which name two: docs/install.md tells such a site of the third.
 UNITS_NOW = (
-    "# the same change to ReadWritePaths in a drop-in for hirdir.service,\n"
-    "# hirdir-worker.service and hirdir-backup.service. A relative path is taken from this\n"
-    "# file's directory.\n"
+    "# let the service write to /var/lib/hirdir alone. So a change here needs the same\n"
+    "# change to ReadWritePaths, in a drop-in for hirdir.service, hirdir-worker.service and\n"
+    "# hirdir-backup.service. A relative path is from this file's directory.\n"
 )
 UNITS_BEFORE = (
+    "# let the service write to /var/lib/hirdir and nowhere else, so a change here needs\n"
     "# the same change to ReadWritePaths in a drop-in for hirdir.service and\n"
     "# hirdir-backup.service. A relative path is taken from this file's directory.\n"
+)
+# 0.9.28 says the words at the head of the file plainly (P-290). A file keeps its own.
+HEAD_NOW = (
+    "# Settings that change in daily work are in the database, not in this file. An Admin\n"
+    "# edits them in the web UI.\n"
+)
+HEAD_BEFORE = (
+    "# Values that people change in the course of work are settings in the database,\n"
+    "# edited in the web UI by an Admin. They are not in this file.\n"
 )
 
 
@@ -700,7 +710,13 @@ def test_a_settings_file_nobody_edited_becomes_the_one_this_version_ships() -> N
     assert URL_COMMENT in SETTINGS_NOW
     assert UNITS_NOW in SETTINGS_NOW
     assert UNITS_BEFORE in SETTINGS_OF_0_2_1
-    assert merged == SETTINGS_NOW.replace(URL_COMMENT, "").replace(UNITS_NOW, UNITS_BEFORE)
+    assert HEAD_NOW in SETTINGS_NOW
+    assert HEAD_BEFORE in SETTINGS_OF_0_2_1
+    assert merged == (
+        SETTINGS_NOW.replace(URL_COMMENT, "")
+        .replace(UNITS_NOW, UNITS_BEFORE)
+        .replace(HEAD_NOW, HEAD_BEFORE)
+    )
 
 
 def test_new_settings_are_put_in_and_nothing_a_site_wrote_is_changed() -> None:

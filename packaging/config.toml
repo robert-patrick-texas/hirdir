@@ -4,8 +4,8 @@
 #
 #     sudo systemctl restart hirdir
 #
-# Values that people change in the course of work are settings in the database,
-# edited in the web UI by an Admin. They are not in this file.
+# Settings that change in daily work are in the database, not in this file. An Admin
+# edits them in the web UI.
 
 [server]
 # The address and port the service listens on. nginx reaches it here: keep
@@ -16,10 +16,9 @@
 # trusted_proxies = ["127.0.0.1", "::1"]
 
 # Where the database, the signing key and the backups are kept. The systemd units
-# let the service write to /var/lib/hirdir and nowhere else, so a change here needs
-# the same change to ReadWritePaths in a drop-in for hirdir.service,
-# hirdir-worker.service and hirdir-backup.service. A relative path is taken from this
-# file's directory.
+# let the service write to /var/lib/hirdir alone. So a change here needs the same
+# change to ReadWritePaths, in a drop-in for hirdir.service, hirdir-worker.service and
+# hirdir-backup.service. A relative path is from this file's directory.
 # state_dir = "/var/lib/hirdir"
 
 [database]
@@ -50,10 +49,10 @@
 # max_reference_megabytes = 100
 
 [upgrades]
-# "hirdir-setup --check" and "hirdir-setup --upgrade" ask GitHub for the latest release,
-# and so does hirdir-upgrade.timer each night where a site has turned it on. Where the
-# way out is through a proxy, name it here, as in "http://proxy.example.com:2025/". It
-# is used whenever --proxy is not given. Every user of the host can read this file: for
-# a proxy that takes a password, first make the file readable by root and the hirdir
-# group alone (chgrp hirdir and chmod 640).
+# "hirdir-setup --check" and "hirdir-setup --upgrade" ask GitHub for the latest release.
+# So does hirdir-upgrade.timer each night, where a site turned it on. Where the way out
+# is through a proxy, name it here, as in "http://proxy.example.com:2025/". It is used
+# when --proxy is not given. Every user of the host can read this file. For a proxy that
+# takes a password, first make the file readable by root and the hirdir group alone
+# (chgrp hirdir and chmod 640).
 # proxy = ""

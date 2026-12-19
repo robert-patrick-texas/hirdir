@@ -157,7 +157,7 @@ def test_depth_and_size_are_bounded() -> None:
     for _ in range(filters.MAX_DEPTH):
         deep = {"and": [deep]}
     assert filters.parse(deep) is not None
-    with pytest.raises(Invalid, match="not acceptable") as refused:
+    with pytest.raises(Invalid, match="not valid") as refused:
         filters.parse({"or": [deep]})
     assert "nests at most" in refused.value.fields["filter"]
     with pytest.raises(Invalid) as refused:

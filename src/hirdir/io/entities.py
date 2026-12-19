@@ -3657,9 +3657,9 @@ class ItemReplacements(Entity):
             raise Invalid(
                 "a replacement that is made now has not been followed by anything",
                 {
-                    replacements.BACK_IN_SERVICE: "leave it blank for a replacement that is "
-                    "made now, so that what the old item has is handed on; it is for one of "
-                    "an earlier day, and then hands nothing on"
+                    replacements.BACK_IN_SERVICE: "leave it blank for a replacement made now, "
+                    "so that what the old item has is handed on. Give it for one of an "
+                    "earlier day, which hands nothing on"
                 },
             )
         stays = replacements.what_stays(run.db, old)

@@ -406,7 +406,7 @@ def _converted(field: Field, name: str, value: Any, zone: str) -> Any:
     except ValueError, InvalidOperation, ArithmeticError:
         places = getattr(field.expression.type, "places", None)
         expected = {
-            "number": f"a number of at most {places} decimal places" if places else "a number",
+            "number": f"a number with at most {places} decimal places" if places else "a number",
             "integer": "a whole number",
             "date": "a date, as YYYY-MM-DD",
             "timestamp": "a date and time in ISO 8601",
