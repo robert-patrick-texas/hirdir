@@ -2273,7 +2273,8 @@ hirdir counts as [managed nodes](data-model.md#counting-and-weight), by the sett
 cleared. So an Admin who changes one of those two settings changes what the other tools
 get. An item that was replaced, and has not been moved yet, is counted and is not a
 device: what took its place is (see `replaced` below). A draft is not
-in it, but for a draft place that an active record is at, which is sent as a `draft`.
+in it, but for a draft place that an active record is at, which is sent as a `draft`,
+and a draft model, which the catalog holds (below).
 
 **What it holds for one system.** The items and device groups registered with that
 system, whatever the settings say, those whose box was cleared included, each with its

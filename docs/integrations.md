@@ -203,10 +203,14 @@ name, kind, type and function, and names its entry in `catalog_entry_hid`.
 The lists hold the whole catalog, not only the models of the bundle's devices. A tool
 recognizes a model by what a device reports, and a switch may be swapped for a model
 that its record does not name. So every vendor goes in, and every model that is not
-retired. A model not yet reviewed goes in too: a tool needs every spelling that a person
-entered. A retired model goes in only where a device of the bundle, or a unit of a
-stack, still names it. So each `catalog_entry_hid` and each `vendor_id` names a record
-of the lists. No cost, support date, description, note, successor or contact goes in.
+retired. A draft model and a model not yet reviewed go in too: a tool needs every
+spelling that a person entered. A retired model goes in only where a device of the
+bundle, or a unit of a stack, still names it. So each `catalog_entry_hid` and each
+`vendor_id` names a record of the lists. No cost, support date, description, note,
+successor or contact goes in.
+
+The catalog has no tombstones. A tool replaces its whole copy of the catalog with the
+lists of each bundle: a vendor or a model that is not in them is gone.
 
 **How a model is recognized.** vakr takes the model name that the chassis reports in
 ENTITY-MIB (`entPhysicalModelName`) and looks for a catalog entry of that vendor with
@@ -454,7 +458,8 @@ copy of a released version, and runs without the others.
 - **Missing is never zero, never down and never deleted.** A field left out says
   nothing. A record left out is not reported. Only a tombstone, or a record marked
   `retired`, ends a record. hirdir sends a tombstone for good, with why: `retired`,
-  `replaced`, `merged`, `deleted` or `not_shared`.
+  `replaced`, `merged`, `deleted` or `not_shared`. The catalog is the one exception: see
+  [One catalog for the three](#one-catalog-for-the-three).
 - **One address is primary.** Where a device has a primary address of each family, the
   IPv4 one is marked. vakr's `address` and sunstone's `mgmt_ip` are filled from it.
 - **What hirdir cannot share is named.** A site with no code is left out, and what is at
