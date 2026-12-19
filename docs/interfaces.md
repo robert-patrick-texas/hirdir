@@ -1609,7 +1609,7 @@ Retry-After: 5
 X-Hirdir-Health: very_slow; refusing=long
 
 { "type": "about:blank", "title": "Busy", "status": 503,
-  "detail": "the server is busy and this request was not answered; try again shortly",
+  "detail": "server busy, request not answered; try again shortly",
   "errors": [],
   "busy": { "health": "very_slow", "because": ["response_ms"], "refusing": "long",
             "retry_after": 5 } }
