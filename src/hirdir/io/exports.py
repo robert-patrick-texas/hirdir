@@ -19,7 +19,7 @@ from hirdir import clock
 from hirdir.db import dialect
 from hirdir.domain import audit, geography, product, settings
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Invalid, not_valid
+from hirdir.domain.errors import Invalid
 from hirdir.io import columns as cells
 from hirdir.io import examples, files, filters
 from hirdir.io.columns import Column
@@ -91,8 +91,7 @@ def plan(
     place_codes: bool = False,
 ) -> Export:
     """Check what an export asks for, and return it ready to be written."""
-    if format_ not in files.FORMATS:
-        raise Invalid(not_valid("the format"), {"format": f"one of {', '.join(files.FORMATS)}"})
+    files.checked_format(format_)
     found = entity(which)
     listing = found.listing
     where = [filters.to_sql(filters.parse(filter_), listing.fields, settings.time_zone(db), db)]
@@ -293,8 +292,7 @@ def asked(db: Session, which: str, format_: str, whole_: bool, **narrowed: Any) 
 
 def everything(db: Session, format_: str) -> list[Export]:
     """Return the export of every table, whole, in the order files are loaded."""
-    if format_ not in files.FORMATS:
-        raise Invalid(not_valid("the format"), {"format": f"one of {', '.join(files.FORMATS)}"})
+    files.checked_format(format_)
     return [whole(db, name, format_) for name in LOAD_ORDER]
 
 

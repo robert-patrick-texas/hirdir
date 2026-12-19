@@ -65,6 +65,13 @@ def checked_mode(mode: Any) -> str:
     return mode
 
 
+def checked_format(format_: Any) -> str:
+    """Return a format a file may be in."""
+    if format_ not in FORMATS:
+        raise Invalid(not_valid("the format"), {"format": f"one of {', '.join(FORMATS)}"})
+    return format_
+
+
 def _known(which: Entity, names: Iterable[str]) -> list[Column]:
     """Return the column of each name, refusing a name the entity does not know."""
     found: list[Column] = []
@@ -175,8 +182,7 @@ def read(
             raise Invalid("a CSV file needs its entity", {"entity": "say which records it holds"})
         which = entity(entity_name)
         return Parsed(which, checked_mode(mode or "upsert"), _read_csv(which, text))
-    if format_ != "json":
-        raise Invalid(not_valid("the format"), {"format": f"one of {', '.join(FORMATS)}"})
+    checked_format(format_)
     try:
         envelope = json.loads(text)
     except ValueError, RecursionError:
