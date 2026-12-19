@@ -274,7 +274,7 @@ test("P-130: a contract's history in parts, by a renewal, by joining and by leav
 
   // Taken out again, it began its present part by leaving.
   await region(page, "Support agreement")
-    .getByRole("button", { name: `Take out of ${agreement}` })
+    .getByRole("button", { name: `Remove from ${agreement}` })
     .click();
   await expect(page.getByTestId("contract-part")).toHaveAttribute("data-began-by", "left");
   await expect(page.getByTestId("contract-part")).toHaveAttribute("data-began-on", /^\d{4}-/);
