@@ -255,13 +255,16 @@ def _pieces(path: Path) -> Iterator[bytes]:
             yield piece
 
 
-def _upload(target: Target, path: Path, params: dict[str, Any]) -> dict[str, Any]:
+def _upload(
+    target: Target, method: str, route: str, path: Path, params: dict[str, Any]
+) -> dict[str, Any]:
+    """Send the content of a file at path, with its name."""
     if not path.is_file():
         raise client.fail(f"no file {path}", 2)
     return client.call(
         target,
-        "POST",
-        "/reference-files",
+        method,
+        route,
         params={**params, "file_name": path.name},
         content=_pieces(path),
         content_type="application/octet-stream",
@@ -293,7 +296,7 @@ def add_files(
     for path in files:
         params = {"title": title or path.stem, "kind": kind, "attach_to": records}
         try:
-            made = _upload(target, path, params)
+            made = _upload(target, "POST", "/reference-files", path, params)
             if notes:
                 # Notes may be long, and the address of an upload holds little: they
                 # are given to the reference once it is there.
@@ -419,17 +422,12 @@ def replace_file(
     had is erased."""
     target = client.load_target(url, token)
     found = _get(target, reference)
-    if not file.is_file():
-        raise client.fail(f"no file {file}", 2)
-    changed = client.call(
+    changed = _upload(
         target,
         "PUT",
         f"/reference-files/{found['hid']}/content",
-        params={"file_name": file.name, "row_version": found["row_version"]},
-        content=_pieces(file),
-        content_type="application/octet-stream",
-        length=file.stat().st_size,
-        timeout=UPLOAD_SECONDS,
+        file,
+        {"row_version": found["row_version"]},
     )
     client.say(
         f"{changed['title']}: now {changed['file_name']}, {_size(changed['size_bytes'])}, "
