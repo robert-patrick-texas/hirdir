@@ -441,17 +441,9 @@ KEPT_WHEN_RETIRED = ("catalog_entry_hid", "owner_hid", "operator_hid")
 def _reference(
     db: Session, model: Any, field: str, value: Any, item: Item | None, what: str
 ) -> str | None:
-    """Return the HID of a record an item refers to, refusing a new link to a retired one."""
-    hid = value or None
-    if hid is None or (item is not None and getattr(item, field) == hid):
-        return hid
-    record = db.get(model, hid)
-    if record is None:
-        raise Invalid.no_such(what, field, hid)
-    # An item that a file makes retired may keep its links to retired records (P-311).
-    if records.refuses_retired(record, what, kept=field in KEPT_WHEN_RETIRED):
-        raise Invalid.retired(what, field)
-    return hid
+    """Return the HID of a record an item refers to, refusing a new link to a retired one.
+    An item that a file makes retired may keep its links to retired records (P-311)."""
+    return records.linked(db, model, field, value, item, what, kept=field in KEPT_WHEN_RETIRED)
 
 
 def _checked(
