@@ -450,7 +450,7 @@ function Erase({ reference, onChanged, onReload, onRemoved }: ReferenceChangesPr
     <div className="stack">
       <Problem error={action.error} onReload={onReload} />
       <p className="hint">
-        Delete removes it from {plural(reference.attachment_count, "record")} at once.
+        Deletes it from {plural(reference.attachment_count, "record")} at once.
       </p>
       <div className="actions">
         <ConfirmButton

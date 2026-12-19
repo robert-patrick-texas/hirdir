@@ -302,7 +302,7 @@ function entrySpecs(lists: {
       name: "do_not_renew",
       label: "Not to be renewed",
       kind: "boolean",
-      hint: "For a model whose support came with its purchase and is not bought again, such as a telephone of a low price with spares kept. Every item of the model has it, unless the item says otherwise; a renewal of a contract leaves such an item behind, its coverage ending with the present term, and with no cover it is no gap.",
+      hint: "For a model whose support came with its purchase and is not bought again, such as a telephone of a low price with spares kept. Every item of the model has it, unless the item says otherwise. A renewal of a contract leaves such an item behind: its coverage ends with the present term. With no cover, it is no gap.",
     },
     {
       name: "stack_discount_pct",
@@ -719,8 +719,8 @@ function EntryStatus({ entry, onChanged, onReload }: EntryStatusProps) {
       ) : (
         <>
           <p>
-            New items cannot choose a retired catalog entry. Items of the model keep it, and what
-            they inherit from it.
+            The form of a new item does not offer a retired catalog entry. Items of the model keep
+            it, and what they inherit from it.
           </p>
           <p className="actions">
             <ConfirmButton

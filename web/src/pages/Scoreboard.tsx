@@ -54,7 +54,7 @@ const MOST_GIVEN = { column: "own", descending: true } as const;
 
 // What is said of the column of health, beneath each table that has one.
 const HEALTH_HINT =
-  "Health is the components of a row that are good, degraded, failed and unknown, in that order: a bar in four parts, each as long as its share of the row's components, with the four numbers beneath it. It sorts by what failed, then what is degraded, the worst first; the file that is saved has the four as columns of their own.";
+  "Health shows the components of a row that are good, degraded, failed and unknown, in that order. A bar has four parts, each as long as its share of the row's components, with the four numbers beneath it. Health sorts the worst first: by what failed, then by what is degraded. The saved file has the four as columns of their own.";
 
 // The tables of the page, as its links name them.
 const TABLES = [
@@ -109,7 +109,8 @@ function useToTable(ready: boolean) {
 const NOWHERE = "Nowhere: no location";
 const NO_GROUP = "In no group";
 // How each table is sorted, as its caption says.
-const SORTED = "Sorted by support weight first. A header sorts by its column.";
+const BY_HEADER = "A header sorts by its column.";
+const SORTED = `Sorted by support weight first. ${BY_HEADER}`;
 
 /** The query of the summary for a view, by one thing, with the operators of each row. */
 function scoreQuery(view: ItemView, by: "operator" | "site" | "group") {
@@ -206,13 +207,13 @@ export function Scoreboard() {
       <h1>Scoreboard</h1>
       <TablesNav />
       <p>
-        Who looks after how much, and where: the operators in force for the items in view, each with
-        its components, managed nodes and support weight, the most support weight first, and how its
-        items have it; the device groups in the same way, each with what is under it; and the sites,
-        each with the operators involved there. Each table is ranked and sorted by any column of
-        counts by its header, and a file that is saved follows the order on show. Every item the
-        filter keeps is counted, major and minor. The counts by owner, state and the rest are in the{" "}
-        <Link to="/reports">summary</Link>.
+        Who looks after how much, and where. Operators: those in force for the items in view, the
+        most support weight first. Each has its components, managed nodes and support weight, and
+        how its items have it. Groups: the device groups in the same way, each with what is under
+        it. Sites: each site, with the operators involved there. Each table is ranked, and its
+        headers sort it by any column of counts. A saved file follows the order on show. The page
+        counts every item the filter keeps, major and minor. The counts by owner, state and the rest
+        are in the <Link to="/reports">summary</Link>.
       </p>
       <ItemViewForm
         key={view.filter}
@@ -407,9 +408,9 @@ function SplitBoard({ view, rows, whole }: { view: ItemView; rows: ScoreRow[]; w
       <div className="scroll">
         <table data-testid="score-split">
           <caption className="visually-hidden">
-            How each operator in force for the items in view has them: given it, from the item they
-            are in, from a group and from a place, and the groups and places given it; the most
-            given it first, and sorted by any column by its header
+            How each operator in force for the items in view has them. Its items are given it, or
+            have it from the item they are in, a group or a place. It also has the groups and places
+            given it. Sorted by the most given it first. {BY_HEADER}
           </caption>
           <thead>
             <tr>
@@ -479,9 +480,10 @@ function SplitBoard({ view, rows, whole }: { view: ItemView; rows: ScoreRow[]; w
       </p>
       <p className="hint">
         Own, From item, From group and From place say how many of an operator&apos;s items have it
-        each way, and add up to its items; each leads to those items. Groups given and Places given
-        are the groups and the places given it as their own: Groups given leads to the groups, and
-        the places are no one list. What nobody is assigned to has none of these.
+        each way. They add up to its items, and each leads to those items. Groups given and Places
+        given count the groups and places given it as their own. Groups given leads to the groups.
+        Places given leads nowhere: the places are in no one list. What nobody is assigned to has
+        none of these.
       </p>
     </>
   );
@@ -643,9 +645,9 @@ function GroupsBoard({ view, summary }: { view: ItemView; summary: Summary }) {
           </p>
           <p className="hint">
             A group holds its current members, those of every group nested in it at any depth, and
-            the minor items of all of them: an item in several groups is counted under each, and the
-            totals of the view count it once. The count of items leads to exactly those items, and
-            the members to the group&apos;s own members, whatever the view. {HEALTH_HINT}
+            the minor items of all of them. An item in several groups counts under each, but once in
+            the totals of the view. The count of items leads to exactly those items. The count of
+            members leads to the group&apos;s own members, whatever the view. {HEALTH_HINT}
           </p>
         </>
       )}
@@ -795,9 +797,9 @@ function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
             </button>
           </p>
           <p className="hint">
-            Each site shows its path, and links to its place under Geography. Its operators involved
-            are those in force for its items: the most support weight first, and {NOBODY_ASSIGNED}{" "}
-            last.
+            Each site shows its path, and links to its place under Geography. The operators involved
+            are those in force for its items: the most support weight first, and the row “
+            {NOBODY_ASSIGNED}” last.
           </p>
         </>
       )}

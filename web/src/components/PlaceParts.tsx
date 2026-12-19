@@ -1098,7 +1098,7 @@ function PlaceStatus({ level, place, onChanged, onReload }: PlaceStatusProps) {
       ) : (
         <>
           <p>
-            Before you retire a {what}, retire what is in it:{" "}
+            Before you retire a {what}, move or retire what is in it:{" "}
             {level === "region"
               ? "its regions and sites"
               : level === "site"

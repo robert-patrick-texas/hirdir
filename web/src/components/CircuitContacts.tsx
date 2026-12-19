@@ -148,10 +148,10 @@ function CarrierInForce({ circuit }: { circuit: Circuit }) {
     <section aria-labelledby="carrier-contacts">
       <h3 id="carrier-contacts">The carrier&apos;s account team and support desk</h3>
       <p className="hint">
-        For each role by itself: where the circuit names nobody of its own, it has those its primary
-        carrier names, shown lighter; where it names anybody, it has its own, all of them, in place
-        of the carrier&apos;s. A support desk&apos;s number and address are the telephone and the
-        email of its contact record.
+        Each role is taken by itself. Where the circuit names nobody of its own, it has those its
+        primary carrier names, shown lighter. Where it names anybody, it has all of its own, in
+        place of the carrier&apos;s. A support desk&apos;s number and address are the telephone and
+        the email of its contact record.
       </p>
       <ul className="plain-list" data-testid="carrier-contact-sources">
         {CARRIER_CONTACT_ROLES.map(({ value, label }) => (
@@ -263,8 +263,9 @@ function SiteContacts(props: {
       <h3 id={id}>Site contacts of the {sideLabel(side)}</h3>
       {at ? (
         <p className="hint">
-          Those of its location, {at.path}, for each role as the location has them, with the level
-          they came from; or, for a role, those the circuit names of its own for this side.
+          For each role, those of its location, {at.path}, as the location has them, with the level
+          they came from. Where the circuit names its own for this side in a role, it has those
+          instead.
         </p>
       ) : (
         <p className="hint">
@@ -386,7 +387,7 @@ function OwnNamings(props: CircuitContactsProps) {
       <h3 id="own-contacts">Named of its own</h3>
       <p className="hint">
         A contact named here for the carrier&apos;s role stands in place of the carrier&apos;s in
-        that role; one named for a side and a role stands in place of what the location gives that
+        that role. One named for a side and a role stands in place of what the location gives that
         side in that role.
       </p>
       <Problem error={removing.error} />

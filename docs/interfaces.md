@@ -5001,9 +5001,9 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   of the circuit. The words of a circuit that is not in service follow the dates of the
   side `cost_side` names, the Z side's in force where it is `z`: `It is not in service
   until its Z side is activated on 2026-04-01.`, `Its Z side was disconnected on
-  2026-03-31.`; so do those of a retired circuit, `with no day its Z side, whose dates
-  decide, was disconnected`. A refusal to bring a circuit back, of a place or a carrier
-  network that is retired, is shown as a refusal of the record as a whole.
+  2026-03-31.`; so do those of a retired circuit, `with no day its Z side was
+  disconnected. The Z side's dates decide`. A refusal to bring a circuit back, of a place
+  or a carrier network that is retired, is shown as a refusal of the record as a whole.
 - **Where it counts.** It says beside the site that the dates of the side named say
   whether it is in service. Count it at the Z side, and Count it at the A side, say what
   the switch does: where its cost and its weight would count, and, where the two sides'
