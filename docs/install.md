@@ -3155,6 +3155,25 @@ schema changed: what was entered since is lost, every import previewed or applie
 among it. Then run `vakr inventory pull` where vakr reads hirdir. Until it has read a
 bundle of 0.9.26, vakr sends the column `own_admin_state`, and 0.9.26 refuses the file.
 
+### From 0.9.27 to 0.9.28
+
+The schema stays at revision `0023`: 0.9.28 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+tools that read this:
+
+- **The bundle holds the catalog** (P-391). Every bundle, the one for one tool too, has
+  two more lists, `vendors` and `catalog_entries`, and says `contract_version` `1.2.0`.
+  vakr 0.13.0 takes them. A tool with an older copy of the format passes over the fields
+  that it does not know, and refuses nothing. A catalog of 10,000 models adds about 3.5 MB
+  to a bundle, 0.3 MB as it is sent compressed.
+
+Going back to 0.9.27 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.27_amd64.deb
+```
+
 ## Remove
 
 ```bash

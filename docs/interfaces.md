@@ -2282,6 +2282,11 @@ carrier networks that all of those name. The device at the far side of a circuit
 out where the system is not told of it, and its place stays. No other system's
 registrations or IDs are in it.
 
+**The catalog.** Every bundle, whole or for one system, holds `vendors` and
+`catalog_entries`: the whole catalog, by which a tool recognizes a model. Which vendors and
+models go in, and their fields, are in
+[One catalog for the three](integrations.md#one-catalog-for-the-three) (P-391).
+
 | In hirdir | In the bundle |
 |---|---|
 | An item that stands alone | a device, `form` `single` |
