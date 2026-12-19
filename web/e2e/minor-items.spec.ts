@@ -628,7 +628,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
     "failed",
     "dead",
   ]);
-  await expect(page.getByText("says nothing about health either way")).toBeVisible();
+  await expect(page.getByText("says nothing about health")).toBeVisible();
 
   await expectClean(page, seen);
 });

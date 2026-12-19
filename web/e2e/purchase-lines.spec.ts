@@ -173,8 +173,10 @@ test("P-120: a line's model is corrected after items arrived, and the items foll
   await expect(question).toHaveCount(0);
   await chooseModel(change, correctedPid);
   await expect(question).toBeVisible();
-  await expect(change).toContainText("Follow gives every item on the line that is not retired");
-  await expect(change).toContainText("Stay leaves each item with the model it has");
+  await expect(change).toContainText(
+    "Follow gives the corrected model to every item on the line that is not retired",
+  );
+  await expect(change).toContainText("Stay leaves each item its model");
   await question.selectOption("follow");
   await change.getByRole("button", { name: "Save" }).click();
   await expect(

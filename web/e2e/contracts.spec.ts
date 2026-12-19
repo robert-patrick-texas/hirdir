@@ -309,7 +309,7 @@ test("D-139: an agreement, a contract in it, what the contract has from it and w
     .getByRole("button", { name: `Take out of ${agreement}` })
     .click();
   await expect(
-    page.getByText(`${aloneNumber} removed from ${agreement}. It stands alone now.`),
+    page.getByText(`${aloneNumber} was taken out of ${agreement}: it stands by itself.`),
   ).toBeVisible();
   await expect(page.getByTestId("contract-agreement")).toHaveText("None: it stands by itself");
   await expect(inForce(page, "ends_on")).toHaveAttribute("data-standing", "none");
