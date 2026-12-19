@@ -165,6 +165,12 @@ def _keys(record: Any) -> Record:
     return {"id": record.hid, "hid": record.hid}
 
 
+def _by_hid(db: Session, model: Any, names: Iterable[str], *where: Any) -> dict[str, Any]:
+    """Read the HID and the fields named of each record of a table, by HID in HID order."""
+    wanted = select(model.hid, *(getattr(model, name) for name in names)).where(*where)
+    return {row.hid: row for row in db.execute(wanted.order_by(model.hid))}
+
+
 def _standing(record: Any) -> Record:
     return {"updated_at": moment_text(record.updated_at), "record_status": record.record_status}
 
@@ -230,14 +236,12 @@ class _Places:
     @classmethod
     def read(cls, db: Session) -> _Places:
         """Read every place that is not retired, the fields a bundle holds of each."""
-        both = ("hid", "name", "code", "record_status", "updated_at")
+        both = ("name", "code", "record_status", "updated_at")
         of_sites = ("region_hid", "latitude", "longitude", "time_zone")
         of_locations = ("site_hid", "parent_location_hid", "latitude", "longitude")
 
         def rows(model: Any, names: tuple[str, ...]) -> dict[str, Any]:
-            wanted = select(*(getattr(model, name) for name in names))
-            found = db.execute(wanted.where(model.record_status != "retired").order_by(model.hid))
-            return {row.hid: row for row in found}
+            return _by_hid(db, model, names, model.record_status != "retired")
 
         return cls(
             rows(Region, (*both, "parent_region_hid")),
@@ -325,22 +329,13 @@ class Bundle:
         # The HIDs of the records of each list, as they are written.
         self.sent: dict[str, set[str]] = {}
         self._read_names()
-        self.carrier_networks = {
-            row.hid: row
-            for row in db.execute(
-                select(
-                    CircuitGroup.hid,
-                    CircuitGroup.name,
-                    CircuitGroup.carrier_hid,
-                    CircuitGroup.record_status,
-                    CircuitGroup.updated_at,
-                )
-                .where(
-                    CircuitGroup.kind == circuits.NETWORK, CircuitGroup.record_status != "retired"
-                )
-                .order_by(CircuitGroup.hid)
-            )
-        }
+        self.carrier_networks = _by_hid(
+            db,
+            CircuitGroup,
+            ("name", "carrier_hid", "record_status", "updated_at"),
+            CircuitGroup.kind == circuits.NETWORK,
+            CircuitGroup.record_status != "retired",
+        )
 
     def _choose(self) -> None:
         """Say which records are devices, and which item another took the place of."""
@@ -364,24 +359,9 @@ class Bundle:
         """Read what many records name, each once: the catalog, the networks and the IDs
         that other systems have."""
         db = self.db
-        self.vendors = {
-            row.hid: row
-            for row in db.execute(
-                select(Vendor.hid, *(getattr(Vendor, name) for name in VENDOR)).order_by(Vendor.hid)
-            )
-        }
+        self.vendors = _by_hid(db, Vendor, VENDOR)
         self.networks = dict(db.execute(select(Network.hid, Network.label)).all())
-        self.catalog = {
-            row.hid: row
-            for row in db.execute(
-                select(
-                    CatalogEntry.hid,
-                    CatalogEntry.vendor_hid,
-                    CatalogEntry.record_status,
-                    *(getattr(CatalogEntry, name) for name in ENTRY),
-                ).order_by(CatalogEntry.hid)
-            )
-        }
+        self.catalog = _by_hid(db, CatalogEntry, ("vendor_hid", "record_status", *ENTRY))
         self.models = {
             hid: {
                 "vendor": self.vendors[row.vendor_hid].name,
