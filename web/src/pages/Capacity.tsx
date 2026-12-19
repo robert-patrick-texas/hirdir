@@ -261,7 +261,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
             kind: "choice",
             required: true,
             options: SIDES,
-            hint: "Supply is a source of resource units. Demand is work that is not the infrastructure: a project, a transition. hirdir counts the infrastructure from the inventory.",
+            hint: "Supply is a source of resource units. Demand is work that is not the infrastructure: a project, a transition. The inventory gives the demand of the infrastructure.",
           } satisfies FieldSpec,
         ]),
     {
@@ -279,7 +279,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       kind: "choice",
       options: EFFECTS,
       when: supply,
-      hint: "A line adds its units. A tool or a service that makes people more effective can multiply the staff lines it applies to instead. Such a line has no quantity of its own.",
+      hint: "A line adds its units. A line of the category Tools or Services that makes people more effective can instead multiply the staff lines it applies to. A line that multiplies has no quantity of its own.",
     },
     {
       name: "name",
@@ -357,7 +357,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       kind: "choice",
       options: lists.regions,
       blank: "Everywhere",
-      hint: "A region or a site, not both. hirdir keeps and shows it, but it narrows nothing yet: the balance is of the whole installation.",
+      hint: "A region or a site, not both. It shows on the line but narrows nothing yet: the balance is of the whole installation.",
     },
     {
       name: "site_hid",
