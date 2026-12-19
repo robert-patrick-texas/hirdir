@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from hirdir import __version__
@@ -25,6 +24,7 @@ from hirdir.db.models import (
 from hirdir.io import bundle as bundles
 from tests.api.inventory import API, Maker, errors
 from tests.api.sharing import SEEN, Sharing, by_name, check, ends
+from tests.api.test_read_once import sent
 
 PROD: dict[str, Any] = {
     "lifecycle_state": "Prod",
@@ -1712,19 +1712,12 @@ def test_the_catalog_is_read_once_whatever_its_size(
     make.item(name="sw-1", catalog_entry_hid=make.entry(vendor)["hid"], **PROD)
 
     def statements() -> int:
-        sent: list[str] = []
-
-        def note(*arguments: Any) -> None:
-            sent.append(arguments[2])
-
-        event.listen(db.get_bind(), "before_cursor_execute", note)
-        try:
-            found = check("".join(bundles.Bundle(db).written()), share.folder)
-        finally:
-            event.remove(db.get_bind(), "before_cursor_execute", note)
-            db.rollback()
+        with sent(db) as seen:
+            text = "".join(bundles.Bundle(db).written())
+        db.rollback()
+        found = check(text, share.folder)
         assert len(found["catalog_entries"]) == len(found["vendors"])
-        return len(sent)
+        return len(seen)
 
     few = statements()
     for number in range(10):
