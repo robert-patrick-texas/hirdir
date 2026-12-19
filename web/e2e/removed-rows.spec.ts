@@ -461,8 +461,8 @@ test("on an item's page, an address, a registration, a coverage and a reference 
     reread,
     row: fileRow(1),
     path: `/reference-files/${links[1]?.hid}`,
-    button: files.getByRole("button", { name: "Erase", exact: true }),
-    confirm: "Erase it",
+    button: files.getByRole("button", { name: "Delete", exact: true }),
+    confirm: "Delete it",
   });
   const listed = await read<{ items: Array<{ hid: string; attachment_hid: string }> }>(
     request,
@@ -476,7 +476,7 @@ test("on an item's page, an address, a registration, a coverage and a reference 
     reread,
     row: fileRow(2),
     path: `/reference-files/${links[2]?.hid}/attachments/${plan?.attachment_hid}`,
-    button: files.getByRole("button", { name: "Take off this item", exact: true }),
+    button: files.getByRole("button", { name: "Remove from this item", exact: true }),
   });
   const each = ["404 PATCH", "404 DELETE"];
   await expectClean(page, seen, [...each, ...each, ...each, ...each, "404 DELETE"]);

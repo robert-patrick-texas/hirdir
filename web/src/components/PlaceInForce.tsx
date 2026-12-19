@@ -27,6 +27,7 @@ import {
 import { mailtoHref, telHref } from "../lib/product";
 import type { SortColumns } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING } from "../lib/words";
 import { OperatorMark } from "./Operator";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
@@ -186,7 +187,7 @@ export function InForce(props: InForceProps) {
       </p>
       <Problem error={effective.error} />
       <Problem error={action.error} onReload={onReload} />
-      {effective.loading && !data && <UnderWay words="Loading…" />}
+      {effective.loading && !data && <UnderWay words={LOADING} />}
       {data && (
         <>
           <div className="scroll">
@@ -374,7 +375,7 @@ export function ShippingNote(props: ShippingNoteProps) {
   if (standing === "none") {
     return (
       <p className="form-note" data-testid="shipping-note" data-standing="none">
-        No shipping address is in force: there is none above to inherit.
+        No shipping address in force: none above to inherit.
       </p>
     );
   }
@@ -386,8 +387,8 @@ export function ShippingNote(props: ShippingNoteProps) {
         {from}
         {address.same_as_address && ": the street address of that place"}.{" "}
         {level === "region"
-          ? "Enter an address here to override it."
-          : "Enter an address here, or tick the box, to override it."}
+          ? "Type an address here to override it."
+          : "Type an address here, or tick the box, to override it."}
       </p>
     );
   }
@@ -473,7 +474,7 @@ export function InstructionsNote(props: {
         <Link to={to(instructions.source, instructions.source_hid)}>
           {instructions.source_path ?? instructions.source_hid}
         </Link>
-        . Enter instructions here to override them.
+        . Type instructions here to override them.
       </p>
     );
   }

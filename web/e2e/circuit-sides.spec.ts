@@ -226,7 +226,7 @@ test("P-320: going through the carrier networks with the keyboard leaves a Z sid
   await expect(details.getByTestId("chosen-z_location_hid")).toHaveText(roomPath);
   await details.getByLabel("Description").fill("Moved to rack 2");
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("The circuit was saved.")).toBeVisible();
+  await expect(page.getByText("Circuit saved.")).toBeVisible();
   await expect(page.getByTestId("side-z")).toContainText(roomPath);
   await expect(page.getByTestId("side-z")).toContainText("patch panel 4");
   await expectClean(page, seen);
@@ -301,8 +301,8 @@ test("P-320: a network lists the circuits its Z side brings, marked so, and is n
   await row(branch).getByRole("checkbox").check();
   await row(other).getByRole("checkbox").check();
   await takeOut.click();
-  await expect(page.getByRole("status").filter({ hasText: "taken out of" })).toContainText(
-    `1 circuit was taken out of ${network}. ${branch} stays in it by its Z side`,
+  await expect(page.getByRole("status").filter({ hasText: "removed from" })).toContainText(
+    `1 circuit removed from ${network}. ${branch} stays in it by its Z side`,
   );
   await expect(grid.locator("[row-id]")).toHaveCount(2);
   await expect(row(branch)).toHaveCount(1);

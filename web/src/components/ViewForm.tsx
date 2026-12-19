@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ITEM_WORDS, parseFilter } from "../lib/filter";
+import { SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 import { CheckField, TextField } from "./Field";
 
 /** A view of the items, as the item list has it: a filter and the two switches. */
@@ -93,14 +94,14 @@ export function ItemViewForm(props: ItemViewFormProps) {
       </div>
       <div className="inline">
         <CheckField
-          label="Include archived"
+          label={SHOW_ARCHIVED}
           name="include_archived"
           checked={view.includeArchived}
           onChange={(on) => onShow({ ...view, includeArchived: on })}
           {...(archivedHint ? { hint: archivedHint } : {})}
         />
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={view.includeDrafts}
           onChange={(on) => onShow({ ...view, includeDrafts: on })}

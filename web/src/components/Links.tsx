@@ -181,8 +181,8 @@ function LinksEditor({ links, record, save, onSaved, onCancel, onReload }: Links
         }}
       />
       <p className="hint">
-        Each link is an address that begins with https:// or http://, and the text to show for it;
-        with no text, the address itself is shown. They are listed in this order, {MAX_LINKS} at
+        Each link is an address that begins with https:// or http://, and the text to show for it.
+        With no text, the page shows the address. The page lists them in this order, {MAX_LINKS} at
         most.
       </p>
       {refused && sentPlace === null && (

@@ -50,6 +50,7 @@ import {
 } from "../lib/renewals";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
+import { COUNTING, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 
 /** The columns of a list of contracts on the worklist: what each must be acted on by. */
 const COLUMNS: GridColumn<Contract>[] = [
@@ -292,11 +293,10 @@ export function Renewals() {
       <ContractsNav />
       <h1>Renewals</h1>
       <p>
-        What must be acted on to keep the cover going, as of today: the contracts that have lapsed,
-        those whose renewal is pending and of them those pending too long, those that end soon with
-        no renewal entered, those the team marked not to renew, the members to review after a
-        renewal of their agreement, and the items under more than one contract. Each count leads to
-        its rows, which are read when the list is opened.
+        What to act on today to keep the cover going. The lists hold the contracts that lapsed,
+        whose renewal is pending or overdue, and that end soon with no renewal entered. They also
+        hold those marked not to renew, the members to review after their agreement's renewal, and
+        the items under more than one contract. Open a count to read its rows.
       </p>
       <ViewForm
         key={`${view.filter} ${view.days}`}
@@ -307,13 +307,13 @@ export function Renewals() {
         onShow={show}
       />
       <Problem error={report.error} shown={["filter", "within_days"]} />
-      {report.loading && !data && <UnderWay words="Counting…" />}
+      {report.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <p className="hint" data-testid="renewals-as-of">
-            As of {data.as_of}. Ending soon is within {plural(data.within_days, "day")}, and a
-            renewal is overdue once it has been pending for more than{" "}
-            {plural(data.overdue_after, "day")}, as the settings say.
+            As of {data.as_of}. By the settings, ending soon is within{" "}
+            {plural(data.within_days, "day")}, and a renewal is overdue after{" "}
+            {plural(data.overdue_after, "day")} pending.
           </p>
           <Lists report={data} opened={opened} keep={kept} />
           <Groups report={data} opened={opened} keep={kept} />
@@ -386,13 +386,13 @@ function ViewForm({ view, defaultDays, filterRefused, daysRefused, onShow }: Vie
       </div>
       <div className="inline">
         <CheckField
-          label="Include archived"
+          label={SHOW_ARCHIVED}
           name="include_archived"
           checked={view.includeArchived}
           onChange={(on) => onShow({ ...view, includeArchived: on })}
         />
         <CheckField
-          label="Include drafts"
+          label={SHOW_DRAFTS}
           name="include_drafts"
           checked={view.includeDrafts}
           onChange={(on) => onShow({ ...view, includeDrafts: on })}
@@ -485,7 +485,7 @@ function Groups({ report, opened, keep }: PartProps) {
       <h2 id="renewal-groups">By vendor and agreement</h2>
       {report.groups.length === 0 ? (
         <p className="muted" data-testid="renewal-groups-none">
-          Nothing is on any list.
+          Nothing on any list.
         </p>
       ) : (
         <div className="scroll">
@@ -584,9 +584,8 @@ function Agreements({ report }: { report: RenewalsReport }) {
     <section aria-labelledby="renewal-agreements">
       <h2 id="renewal-agreements">Agreements</h2>
       <p className="hint">
-        An agreement is on the lists by the same tests. Renewing one renews every contract that
-        shares its period, each kept under its number, given a new one, or let go: see the
-        agreement.
+        The same tests put an agreement on the lists. Renewing one renews every contract that shares
+        its period. Each keeps its number, takes a new one, or is let go: see the agreement.
       </p>
       <div className="scroll">
         <table className="narrow" data-testid="renewal-agreements">
@@ -705,7 +704,7 @@ function OpenList({ report, opened, query, keep }: OpenListProps) {
         )}
       </p>
       {narrowed && !group && (
-        <p className="warning">That vendor and agreement have nothing on this list any more.</p>
+        <p className="warning">That vendor and agreement have nothing left on this list.</p>
       )}
       {(!narrowed || group) && filter && info.of === "contracts" && (
         <DataGrid<Contract>
@@ -732,8 +731,8 @@ function OpenList({ report, opened, query, keep }: OpenListProps) {
         // the list, and reads its rows itself, the whole list and not one group of it.
         <>
           <p className="hint">
-            The filter of this view is as large as a filter may be, so the list cannot be handed on
-            to a grid or exported from here: it is read as the worklist gives it
+            This view's filter is at the largest size allowed. So you cannot open this list in a
+            grid or export it from here. It shows as the worklist gives it
             {narrowed ? ", the whole list and not this vendor and agreement alone" : ""}. A shorter
             filter gives the whole grid.
           </p>

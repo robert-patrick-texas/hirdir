@@ -21,6 +21,7 @@ import {
 } from "../lib/places";
 import { nextSort, type SortState } from "../lib/sort";
 import type { SortControl } from "../lib/useSorting";
+import { DRAFTS_LEFT_OUT, LOADING } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
@@ -121,8 +122,8 @@ function PlannedItems({ place, count }: { place: Place; count: number }) {
       <div className="scroll">
         <table className="narrow" data-testid="planned-items">
           <caption className="visually-hidden">
-            The first items planned for this place, each with the location it is at now and the path
-            of that. A header sorts all of them, on the server, by the name.
+            The first items planned for this place, each with its location now and that location's
+            path. A header sorts all of them by name, on the server.
           </caption>
           <thead>
             <tr>
@@ -157,8 +158,7 @@ function PlannedItems({ place, count }: { place: Place; count: number }) {
       </div>
       {total > items.length && listed.data && (
         <p className="muted" data-testid="planned-more">
-          and {plural(total - items.length, "more")}: all of them are in the grid, by the link
-          above.
+          and {plural(total - items.length, "more")}: the link above shows them all in the grid.
         </p>
       )}
     </>
@@ -177,11 +177,11 @@ export function PlannedHere({ level, place, planned }: PlannedHereProps) {
     <section aria-labelledby="planned-here" data-testid="planned-here">
       <h3 id="planned-here">Planned for this place</h3>
       <Problem error={planned.error} />
-      {planned.loading && !data && <UnderWay words="Loading…" />}
+      {planned.loading && !data && <UnderWay words={LOADING} />}
       {data && data.count + data.groups === 0 && (
         <p className="muted">
-          Nothing is planned for this {level}. An item or a device group is given a planned location
-          on its own page, and items by a bulk edit too.
+          Nothing planned for this {level}. Give an item or device group a planned location on its
+          page, or items by a bulk edit.
         </p>
       )}
       {data && data.groups > 0 && (
@@ -189,8 +189,8 @@ export function PlannedHere({ level, place, planned }: PlannedHereProps) {
           <Link to={plannedGroupsWithin(place.hid)} data-testid="planned-groups">
             {plural(data.groups, "device group")}
           </Link>{" "}
-          planned for this {level} or for a place within it. The members of a group that have no
-          plan of their own go with it, and are among the items below.
+          planned for this {level} or a place within it. Group members with no plan of their own go
+          with their group, and are among the items below.
         </p>
       )}
       {data && data.count > 0 && (
@@ -199,9 +199,8 @@ export function PlannedHere({ level, place, planned }: PlannedHereProps) {
             <Link to={plannedWithin(place.hid)} data-testid="planned-count">
               {plural(data.count, "item")}
             </Link>{" "}
-            planned for this {level} or for a place within it, by their own plan or by that of the
-            item or the group they are in. Each stays where it is, and is counted there, until the
-            place it is planned for is in use.
+            planned for this {level} or a place within it, by their own plan or that of their item
+            or group. Each stays and counts where it is until its planned place is in use.
           </p>
           <PlannedItems place={place} count={data.count} />
         </>
@@ -247,9 +246,9 @@ export function MakeActive({ level, place, activate, action, onReload }: MakeAct
       <h3 id="make-active">Make active</h3>
       <Problem error={action.error} onReload={onReload} />
       <p>
-        This {what} is a draft: it is left out of default views. Made active, it is in use once
-        everything it is in is active too, and the items and the device groups that are planned for
-        it are moved in by that same change. The action asks first, and shows what it brings about.
+        This {what} is a draft. {DRAFTS_LEFT_OUT} Once active, it is in use when everything it is in
+        is active too. The same change moves in the items and device groups planned for it. Make
+        active asks first, and shows what it will do.
       </p>
       <p className="actions">
         <ConfirmButton
@@ -261,13 +260,13 @@ export function MakeActive({ level, place, activate, action, onReload }: MakeAct
           confirmDisabled={answer === null}
           disabled={action.busy}
         >
-          {opening.loading && <UnderWay words="Reading what this brings about…" />}
+          {opening.loading && <UnderWay words="Reading what this does…" />}
           {!opening.loading && opening.error && (
             <div data-testid="activation-failed">
               <Problem error={opening.error} />
               <p>
-                What making {place.name} active brings about could not be read, so it is not made
-                active from here. Close this, and try again.
+                Not sent: the page could not read what making {place.name} active does. Close this,
+                then try again.
               </p>
             </div>
           )}
@@ -283,8 +282,8 @@ export function MakeActive({ level, place, activate, action, onReload }: MakeAct
                 {openingText(place.name, answer)}
               </p>
               <p className="hint">
-                What is planned for a place within it that is itself still a draft moves when that
-                place is made active. Nobody moves anything one by one.
+                What is planned for a draft place within it moves when that place is made active.
+                Nobody moves anything one by one.
               </p>
             </>
           )}

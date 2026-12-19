@@ -518,7 +518,7 @@ test("P-339: a site has the application's time zone until it is given its own, w
   await expect(details.getByText("the name of a time zone", { exact: false })).toBeVisible();
   await box.fill("america/chicago");
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(zone).toHaveText("America/Chicago");
   await expect(zone).toHaveAttribute("data-source", "own");
 
@@ -594,7 +594,7 @@ test("S25: a contact on the region and one on the site are both shown on the roo
   const regionDetails = region(page, "Details");
   await regionDetails.getByLabel("Shipping instructions").fill("Dock B, weekdays 08:00 to 15:00");
   await regionDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The region was saved.")).toBeVisible();
+  await expect(page.getByText("Region saved.")).toBeVisible();
   await geography(page, site);
   const siteDetails = region(page, "Details");
   await siteDetails.getByLabel("Shipping address line 1").fill("100 Example Way");
@@ -614,7 +614,7 @@ test("S25: a contact on the region and one on the site are both shown on the roo
     ship_city: "Springfield",
     ship_country: "US",
   });
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
 
   // The room has neither of its own: it shows both, each with the level it came from,
   // in the lighter style of an inherited value.
@@ -775,7 +775,7 @@ test("S27: the site is moved to another region, and the paths and the counts fol
   const move = region(page, "Move");
   await move.getByLabel("Region").selectOption({ label: east });
   await move.getByRole("button", { name: "Move site" }).click();
-  await expect(page.getByText(`${siteName} was moved: it is now ${movedSite}.`)).toBeVisible();
+  await expect(page.getByText(`${siteName} moved: now ${movedSite}.`)).toBeVisible();
   expect(Object.keys((await moved).postDataJSON()).sort()).toEqual(["region_hid", "row_version"]);
   await expect(page.getByTestId("place-path")).toHaveText(movedSite);
 
@@ -843,7 +843,9 @@ test("what is retired is not brought back into what is retired", async ({ page, 
       .getByRole("dialog")
       .getByRole("button", { name: `Retire ${what}` })
       .click();
-    await expect(page.getByText(`The ${what} was retired.`)).toBeVisible();
+    await expect(
+      page.getByText(`${what === "region" ? "Region" : "Location"} retired.`),
+    ).toBeVisible();
   }
 
   // A region with a region in it. Both are retired, the inner one first.
@@ -866,10 +868,10 @@ test("what is retired is not brought back into what is retired", async ({ page, 
   await expect(retired).not.toContainText("record_status");
   await geography(page, west);
   await region(page, "Retired").getByRole("button", { name: "Bring back as active" }).click();
-  await expect(page.getByText("The region is active again.")).toBeVisible();
+  await expect(page.getByText("Region brought back.")).toBeVisible();
   await geography(page, coast);
   await region(page, "Retired").getByRole("button", { name: "Bring back as active" }).click();
-  await expect(page.getByText("The region is active again.")).toBeVisible();
+  await expect(page.getByText("Region brought back.")).toBeVisible();
   await expect(treeRow(page, coast)).toBeVisible();
 
   // An item in a location, the item retired and then the location.

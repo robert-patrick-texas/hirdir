@@ -32,6 +32,7 @@ import { useAction, useRemoved } from "../lib/hooks";
 import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
+import { NO_CONTACT_CHOSEN, WHOLE_NUMBER } from "../lib/words";
 import { Dash } from "./CircuitParts";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
@@ -536,7 +537,7 @@ function NameCircuitContact(props: {
             name="contact_hid"
             value={contact}
             onChange={setContact}
-            blank="No contact chosen"
+            blank={NO_CONTACT_CHOSEN}
             disabled={action.busy}
             error={refused.contact_hid}
             hint="A contact record, made under Contacts. A retired one is not offered."
@@ -584,7 +585,7 @@ function NameCircuitContact(props: {
             maxLength={4}
             autoComplete="off"
             disabled={action.busy}
-            error={refused.priority ?? (badPriority ? "A whole number." : undefined)}
+            error={refused.priority ?? (badPriority ? WHOLE_NUMBER : undefined)}
             hint="1 is listed first. Left blank, after the last one of the side and role."
           />
         </div>
@@ -650,7 +651,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
       <Problem error={removing.error} />
       <Problem error={removed.error} />
       {vendor.contacts.length === 0 ? (
-        <p className="muted">Nobody is named.</p>
+        <p className="muted">Nobody named.</p>
       ) : (
         <div className="scroll">
           <table>
@@ -770,7 +771,7 @@ function NameVendorContact(props: {
             name="contact_hid"
             value={contact}
             onChange={setContact}
-            blank="No contact chosen"
+            blank={NO_CONTACT_CHOSEN}
             disabled={action.busy}
             error={refused.contact_hid}
             hint="A contact record, made under Contacts. A retired one is not offered."
@@ -802,7 +803,7 @@ function NameVendorContact(props: {
             maxLength={4}
             autoComplete="off"
             disabled={action.busy}
-            error={refused.priority ?? (badPriority ? "A whole number." : undefined)}
+            error={refused.priority ?? (badPriority ? WHOLE_NUMBER : undefined)}
             hint="1 is listed first. Left blank, after the last one of the role."
           />
         </div>

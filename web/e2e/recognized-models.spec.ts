@@ -96,7 +96,7 @@ test("S70: a vendor is given its enterprise number, and a model its other spelli
   await expect(details.getByText(`the number of ${maker}`, { exact: false })).toBeVisible();
   await box.fill(`.${identifier}`);
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The catalog entry was saved.")).toBeVisible();
+  await expect(page.getByText("Catalog entry saved.")).toBeVisible();
   const facts = region(page, "Catalog entry");
   await expect(facts.getByText(`${spelled}, ${short}`, { exact: true })).toBeVisible();
   await expect(facts.getByText(identifier, { exact: true })).toBeVisible();

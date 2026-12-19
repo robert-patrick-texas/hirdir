@@ -135,7 +135,7 @@ test("a shipping address is typed once: inherited, the street address by a tick,
   const note = sharingForm.getByTestId("shipping-note");
   await expect(note).toHaveAttribute("data-standing", "inherited");
   await expect(note).toContainText(`Inherited from ${north}`);
-  await expect(note).toContainText("Enter an address here, or tick the box, to override it.");
+  await expect(note).toContainText("Type an address here, or tick the box, to override it.");
   await expect(sharingForm.getByLabel("Shipping address line 1")).toHaveValue("");
   // The tick needs a street address: without one it is refused, at the tick.
   const tick = sharingForm.getByLabel("Deliveries go to the street address");
@@ -178,7 +178,7 @@ test("a shipping address is typed once: inherited, the street address by a tick,
   await form.getByLabel("Shipping address line 1").fill("300 Example Avenue");
   await form.getByLabel("Shipping city").fill("Capital City");
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(address()).toHaveAttribute("data-standing", "override");
   await expect(address()).not.toHaveClass(/inherited/);
   await expect(address()).toContainText("300 Example Avenue, Capital City");
@@ -208,7 +208,7 @@ test("a shipping address is typed once: inherited, the street address by a tick,
     ship_address1: null,
     ship_city: null,
   });
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(address()).toHaveAttribute("data-same-as-address", "true");
   await expect(address()).toContainText("301 Example Avenue");
   await expect(address()).toHaveAttribute("data-standing", "override");
@@ -319,7 +319,7 @@ test("a room is rebuilt under a project name: a draft beside it, the cut-over, t
   await geography(page, oldRoom);
   await page.getByRole("button", { name: "Retire location" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Retire location" }).click();
-  await expect(page.getByText("The location was retired.")).toBeVisible();
+  await expect(page.getByText("Location retired.")).toBeVisible();
 
   // So the new room is refused the real name for now: the refusal is at the name, in
   // words.
@@ -338,7 +338,7 @@ test("a room is rebuilt under a project name: a draft beside it, the cut-over, t
   const rename = region(page, "Rename");
   await rename.getByLabel("Name (required)").fill(retiredName);
   await rename.getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByText("The location was renamed.")).toBeVisible();
+  await expect(page.getByText("Location renamed.")).toBeVisible();
   await expect(page.getByTestId("place-path")).toHaveText(path(worksSite, retiredName));
   await expect(region(page, "Retired")).toBeVisible();
 
@@ -347,7 +347,7 @@ test("a room is rebuilt under a project name: a draft beside it, the cut-over, t
   await geography(page, projectRoom);
   await region(page, "Details").getByLabel("Name (required)").fill(oldRoomName);
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The location was saved.")).toBeVisible();
+  await expect(page.getByText("Location saved.")).toBeVisible();
   await expect(page.getByTestId("place-path")).toHaveText(oldRoom);
   await openItem(page, live);
   await expect(page.getByTestId("location")).toContainText(oldRoom);

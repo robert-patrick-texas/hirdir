@@ -330,10 +330,10 @@ describe("a download", () => {
 describe("erasing a reference", () => {
   it("says first how many records it goes from, and that the backups keep a copy", () => {
     expect(erasureText("file", 1)).toMatch(
-      /^The file and its content are erased at once, from the record it is on\./,
+      /^This deletes the file and its content at once, from the record it is on\./,
     );
     expect(erasureText("file", 6)).toMatch(/from all 6 records it is on/);
-    expect(erasureText("link", 2)).toMatch(/^The link is erased at once, from all 2 records/);
+    expect(erasureText("link", 2)).toMatch(/^This deletes the link at once, from all 2 records/);
     expect(erasureText("file", 1)).toMatch(
       /backups on the server keep a copy until they rotate out: 14 days/,
     );

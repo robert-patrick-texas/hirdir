@@ -7,6 +7,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { ApiError } from "../api";
 import { toApiError } from "../lib/hooks";
 import type { Listed } from "../lib/references";
+import { LOADING } from "../lib/words";
 import { Problem } from "./Problem";
 import { pictureOf } from "./referenceFiles";
 import { UnderWay } from "./UnderWay";
@@ -87,7 +88,7 @@ export function PictureViewer({ pictures, at, onMove, onClose }: PictureViewerPr
             {shown && shown.hid === picture.hid ? (
               <img src={shown.url} alt={picture.title} />
             ) : (
-              !error && <UnderWay words="Loading…" />
+              !error && <UnderWay words={LOADING} />
             )}
           </div>
           {picture.notes && <p>{picture.notes}</p>}

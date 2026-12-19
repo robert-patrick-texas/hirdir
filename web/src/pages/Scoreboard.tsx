@@ -44,6 +44,7 @@ import {
 import type { SortState } from "../lib/sort";
 import { amountText } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
+import { COUNTING, NO_ITEM_IN_VIEW, NOBODY_ASSIGNED } from "../lib/words";
 
 // The health of a row sorts by what failed, then what is degraded: the worst first at once.
 const WORST_FIRST = ["health"] as const;
@@ -105,9 +106,11 @@ function useToTable(ready: boolean) {
 }
 
 // What the blank row of each table is called: it is a row like the others.
-const NOBODY = "Nobody is assigned";
+const NOBODY = NOBODY_ASSIGNED;
 const NOWHERE = "Nowhere: no location";
 const NO_GROUP = "In no group";
+// How each table is sorted, as its caption says.
+const SORTED = "Sorted by support weight first. A header sorts by its column.";
 
 /** The query of the summary for a view, by one thing, with the operators of each row. */
 function scoreQuery(view: ItemView, by: "operator" | "site" | "group") {
@@ -251,15 +254,14 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
         Operators
       </h2>
       <Problem error={summary.error} />
-      {summary.loading && !data && <UnderWay words="Counting…" />}
+      {summary.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <div className="scroll">
             <table data-testid="score-operators">
               <caption className="visually-hidden">
-                The operators in force for the items in view, and what nobody is assigned to, each
-                with its components, managed nodes, items, support weight and share: by support
-                weight at first, and sorted by any column by its header
+                Operators in force for the items in view, and the items with nobody assigned. Each
+                has its components, managed nodes, items, support weight and share. {SORTED}
               </caption>
               <thead>
                 <tr>
@@ -320,7 +322,7 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={9} className="muted">
-                      No item is in view.
+                      {NO_ITEM_IN_VIEW}
                     </td>
                   </tr>
                 )}
@@ -363,10 +365,10 @@ function OperatorsBoard({ view, summary }: { view: ItemView; summary: Summary })
             </button>
           </p>
           <p className="hint">
-            An operator is in force for an item that is given it, or that has it from the item it is
-            in, from its group or from where it is. The share is of the support weight of all items
-            in view, {amountText(whole)}. A stack whose members have two operators is a managed node
-            of both. {HEALTH_HINT}
+            An item has an operator when it is given one, or takes it from the item it is in, its
+            group or its place. The share is of the support weight of all items in view,{" "}
+            {amountText(whole)}. A stack whose members have two operators is a managed node of both.{" "}
+            {HEALTH_HINT}
           </p>
           <SplitBoard view={view} rows={data.rows} whole={whole} />
         </>
@@ -520,16 +522,15 @@ function GroupsBoard({ view, summary }: { view: ItemView; summary: Summary }) {
         Groups
       </h2>
       <Problem error={summary.error} />
-      {summary.loading && !data && <UnderWay words="Counting…" />}
+      {summary.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <div className="scroll">
             <table data-testid="score-groups" className="wrap-heads">
               <caption className="visually-hidden">
-                The device groups of the items in view, and the items in no group, each with its
-                type, members, nested groups, the items, components, managed nodes and support
-                weight under it, its health and the operators involved: by support weight at first,
-                and sorted by any column by its header
+                Device groups of the items in view, and the items in no group. Each has its type,
+                members and nested groups. It has the items, components, managed nodes, support
+                weight and health under it, and the operators involved. {SORTED}
               </caption>
               <thead>
                 <tr>
@@ -614,7 +615,7 @@ function GroupsBoard({ view, summary }: { view: ItemView; summary: Summary }) {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={11} className="muted">
-                      No item is in view.
+                      {NO_ITEM_IN_VIEW}
                     </td>
                   </tr>
                 )}
@@ -658,9 +659,7 @@ function Involved({ row }: { row: ScoreRow }) {
   const named = operators.filter((operator) => markOf(operator) !== null).length;
   const nobody = named < operators.length;
   const count =
-    named === 0
-      ? "Nobody is assigned"
-      : `${plural(named, "operator")}${nobody ? ", and nobody for some" : ""}`;
+    named === 0 ? NOBODY : `${plural(named, "operator")}${nobody ? ", and nobody for some" : ""}`;
   return (
     <details className="involved-of">
       <summary data-testid="involved-count">{count}</summary>
@@ -677,11 +676,7 @@ function InvolvedList({ row }: { row: ScoreRow }) {
         const mark = markOf(operator);
         return (
           <li key={operator.hid ?? ""} data-operator={operator.hid ?? ""}>
-            {mark ? (
-              <OperatorMark mark={mark} />
-            ) : (
-              <span className="muted">Nobody is assigned</span>
-            )}
+            {mark ? <OperatorMark mark={mark} /> : <span className="muted">{NOBODY}</span>}
             <span className={mark ? undefined : "muted"}>
               {" "}
               · {plural(operator.component_count, "component")}, weight{" "}
@@ -710,15 +705,14 @@ function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
         Sites
       </h2>
       <Problem error={summary.error} />
-      {summary.loading && !data && <UnderWay words="Counting…" />}
+      {summary.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <>
           <div className="scroll">
             <table data-testid="score-sites">
               <caption className="visually-hidden">
-                The sites of the items in view, and the items that are nowhere, each with its
-                components, managed nodes, items, support weight and the operators involved: by
-                support weight at first, and sorted by any column by its header
+                Sites of the items in view, and the items that are nowhere. Each has its components,
+                managed nodes, items, support weight and the operators involved. {SORTED}
               </caption>
               <thead>
                 <tr>
@@ -772,7 +766,7 @@ function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={8} className="muted">
-                      No item is in view.
+                      {NO_ITEM_IN_VIEW}
                     </td>
                   </tr>
                 )}
@@ -794,9 +788,8 @@ function SitesBoard({ view, summary }: { view: ItemView; summary: Summary }) {
             </button>
           </p>
           <p className="hint">
-            A site is named by its path, and is the way to its place under Geography. The operators
-            involved are those in force for the items there, the one with the most support weight
-            first, and what nobody is assigned to last.
+            Each site shows its path, and links to its place under Geography. Its operators involved
+            are those in force for its items: the most support weight first, and {NOBODY} last.
           </p>
         </>
       )}

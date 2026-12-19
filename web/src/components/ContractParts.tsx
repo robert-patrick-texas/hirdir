@@ -101,7 +101,11 @@ export function StatusMarks({ record, always = false }: StatusMarksProps) {
 
 /** What is said of a contract the team marked not to renew (D-180). */
 export const ENDS_WITH_TERM_NOTE =
-  "Marked not to renew: the team's own note, which may not have reached procurement or the vendor. It changes no date, no status and no coverage by itself: it is not lapsed, and it stays on the worklist's list of what is let go, also once its period has passed, until a person says it has expired or retires it. It stays through a renewal, and goes when it is taken off or the contract leaves its agreement.";
+  "Marked not to renew: the team's own note. Procurement or the vendor may not know of it. It changes no date, status or coverage, and the contract is not lapsed. The worklist lists it with what is let go, also after its period, until someone sets it to expired or retires it. It stays through a renewal. It goes when someone removes the mark or the contract leaves its agreement.";
+
+/** What the team's note not to renew does, as the form says it. */
+const NOTE_DOES =
+  "The team's own note, as when a site closes. It changes no date, status or coverage. The worklist lists the contract with what is let go, until someone sets it to expired or retires it. It stays through a renewal.";
 
 /** The mark of a contract that the team marked not to renew. Nothing for any other. */
 export function EndsWithTermMark({
@@ -249,7 +253,7 @@ export function agreementSpecs(
       label: "Status",
       kind: "choice",
       options: CONTRACT_STATUSES,
-      hint: "What you say of it. It gates nothing: a contract covers by its own status.",
+      hint: "You set it. It controls nothing: each contract covers by its own status.",
     },
     {
       name: "reseller_hid",
@@ -341,7 +345,7 @@ export function contractSpecs(lists: ContractLists, current: Contract | null = n
       label: "Status",
       kind: "choice",
       options: CONTRACT_STATUSES,
-      hint: "What you say of it: the clock never changes it. An active contract covers within its period. Renewal pending is for a term that has ended while the renewal is in procurement: the contract covers on, and support goes through the account manager.",
+      hint: "You set it; the clock never changes it. An active contract covers within its period. Renewal pending: the term ended and procurement has the renewal. The contract still covers, and support goes through the account manager.",
     },
     {
       name: "reseller_hid",
@@ -394,8 +398,8 @@ export function contractSpecs(lists: ContractLists, current: Contract | null = n
       label: "Not to be renewed: the team's note",
       kind: "boolean",
       hint: current?.agreement
-        ? `The team's own note, as when a site closes: it changes no date, status or coverage by itself, and the contract is listed with what is let go on the worklist until a person says it has expired or retires it. It stays through a renewal, and goes when the contract is taken out of ${current.agreement.name}. Choosing End with this term for it when the agreement is renewed gives it the agreement's present end as its own and marks it so.`
-        : "The team's own note, as when a site closes: it changes no date, status or coverage by itself, and the contract is listed with what is let go on the worklist until a person says it has expired or retires it. It stays through a renewal.",
+        ? `${NOTE_DOES} It goes when the contract leaves ${current.agreement.name}. At the agreement's renewal, End with this term gives it the agreement's present end, with this mark.`
+        : NOTE_DOES,
     },
     {
       name: "purchase_reference",

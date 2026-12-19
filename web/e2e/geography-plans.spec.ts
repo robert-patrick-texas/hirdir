@@ -298,7 +298,7 @@ test("a new site is planned: spares and a stack are given a planned location the
   // does not offer the status.
   await expect(region(page, "Make active")).toBeVisible();
   await expect(region(page, "Details").getByLabel("Record status")).toHaveCount(0);
-  await expect(page.getByTestId("planned-here")).toContainText("Nothing is planned for this site");
+  await expect(page.getByTestId("planned-here")).toContainText("Nothing planned for this site");
   // With nothing planned the action says so, and still asks. It is not gone ahead with.
   await region(page, "Make active").getByRole("button", { name: "Make site active" }).click();
   await expect(page.getByTestId("activation-text")).toHaveText(

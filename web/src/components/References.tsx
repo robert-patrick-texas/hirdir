@@ -45,6 +45,7 @@ import {
   tooLarge,
   withFirstKinds,
 } from "../lib/references";
+import { LOADING } from "../lib/words";
 import { TextAreaField, TextField } from "./Field";
 import { PictureViewer } from "./PictureViewer";
 import { Notice, Problem } from "./Problem";
@@ -257,7 +258,7 @@ export function References({ holder, mayEdit, level = 2, children }: ReferencesP
       <Problem error={fetching.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {listed.loading && !listed.data && <UnderWay words="Loading…" />}
+      {listed.loading && !listed.data && <UnderWay words={LOADING} />}
       {listed.data && (
         <>
           <section aria-label="Its own" data-testid="references-own" data-source="own">

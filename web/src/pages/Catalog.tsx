@@ -31,6 +31,7 @@ import {
 import type { FieldSpec, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved } from "../lib/words";
 
 type Entry = Schemas["CatalogEntryOut"];
 type Choice = Schemas["ChoiceOut"];
@@ -254,7 +255,7 @@ function entrySpecs(lists: {
       kind: "choice",
       options: CATALOG_KINDS,
       // 0.9.8: the three kinds that run on a host, and what may host them (P-246).
-      hint: "An item of a virtual machine, a virtual context or a container runs on a host, which its form names: an item of hardware or a virtual machine, or a stack or a cluster.",
+      hint: "A virtual machine, a virtual context or a container runs on a host. Its item's form names the host: hardware, a virtual machine, a stack or a cluster.",
     },
     {
       name: "type",
@@ -359,7 +360,7 @@ export function Catalog() {
           }}
         />
       )}
-      {choices.loading && <UnderWay words="Loading…" />}
+      {choices.loading && <UnderWay words={LOADING} />}
       {!choices.loading && (
         <DataGrid<Entry>
           key={startFilter ?? ""}
@@ -379,7 +380,7 @@ export function Catalog() {
           shortFilter="vendor:eq:Cisco pid:glob:C93*"
           quickFields={["pid", "pid_aliases", "model_name"]}
           startFilter={startFilter}
-          switches={{ archived: "Include retired", drafts: "Include drafts" }}
+          switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
         >
           {allows(user.role, "inventory") && !adding && (
             <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -424,7 +425,7 @@ function NewEntry({ choices, onCancel, onCreated }: NewEntryProps) {
       <Problem error={vendors.error ?? tags.error} />
       {vendors.data?.length === 0 && (
         <p className="alert alert-info">
-          There are no vendors yet. <Link to="/vendors">Create a vendor</Link> first.
+          No vendor yet. <Link to="/vendors">Create a vendor</Link> first.
         </p>
       )}
     </CreateForm>
@@ -465,7 +466,7 @@ export function CatalogEntryDetail() {
       <Problem error={choices.error} />
       <Notice text={done} />
       <Created made={created} />
-      {entry.loading && !record && <UnderWay words="Loading…" />}
+      {entry.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <EntryFacts entry={record} choices={choices.data} />
@@ -485,7 +486,7 @@ export function CatalogEntryDetail() {
                   body: { row_version: record.row_version, links },
                 })
               }
-              onSaved={() => changed("The links were saved.")}
+              onSaved={() => changed(saved("Links"))}
               onReload={entry.reload}
             />
           </References>
@@ -494,7 +495,7 @@ export function CatalogEntryDetail() {
               key={`details ${record.hid}`}
               entry={record}
               choices={choices.data}
-              onSaved={() => changed("The catalog entry was saved.")}
+              onSaved={() => changed(saved("Catalog entry"))}
               onReload={entry.reload}
             />
           )}
@@ -653,7 +654,7 @@ function EntryDetails({ entry, choices, onSaved, onReload }: EntryDetailsProps) 
         set its own.
       </p>
       <Problem error={vendors.error ?? tags.error} />
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && (
         <EditForm<Entry, Schemas["CatalogEntryPatch"]>
           specs={specs}
@@ -689,7 +690,7 @@ function EntryStatus({ entry, onChanged, onReload }: EntryStatusProps) {
         body: { row_version: entry.row_version },
       }),
     );
-    if (result.ok) onChanged("The catalog entry was retired.");
+    if (result.ok) onChanged("Catalog entry retired.");
   }
 
   async function bringBack() {
@@ -699,7 +700,7 @@ function EntryStatus({ entry, onChanged, onReload }: EntryStatusProps) {
         body: { row_version: entry.row_version, record_status: "active" },
       }),
     );
-    if (result.ok) onChanged("The catalog entry is active again.");
+    if (result.ok) onChanged("Catalog entry brought back.");
   }
 
   return (
@@ -718,13 +719,13 @@ function EntryStatus({ entry, onChanged, onReload }: EntryStatusProps) {
       ) : (
         <>
           <p>
-            A retired catalog entry is no longer offered for new items. Items of the model keep it,
-            and what they inherit from it.
+            New items cannot choose a retired catalog entry. Items of the model keep it, and what
+            they inherit from it.
           </p>
           <p className="actions">
             <ConfirmButton
               label="Retire catalog entry"
-              title={`Retire ${entry.vendor.name} ${entry.pid}?`}
+              title={retireWhat(`${entry.vendor.name} ${entry.pid}`)}
               confirmLabel="Retire catalog entry"
               onConfirm={retire}
               disabled={action.busy}

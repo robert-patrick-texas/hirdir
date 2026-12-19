@@ -652,7 +652,7 @@ test("the scoreboard: who looks after how much, and where", async ({ page, accou
   // and what is under an open label is said.
   const nobody = page.getByTestId("score-nobody");
   await expect(ranked.nth(2)).toHaveAttribute("data-testid", "score-nobody");
-  await expect(nobody).toContainText("Nobody is assigned");
+  await expect(nobody).toContainText("Nobody assigned");
   await expect(nobody.locator('[data-measure="components"]')).toHaveText("1");
   await expect(nobody.locator('[data-measure="weight"]')).toHaveText(/^1\.50?$/);
   // The blank row has no rank, and its count is drawn as any other.
@@ -685,7 +685,7 @@ test("the scoreboard: who looks after how much, and where", async ({ page, accou
   await expect(there.nth(1)).toContainText("1 component");
   const nowhereRow = page.getByTestId("score-nowhere");
   await expect(nowhereRow.locator('[data-measure="components"]')).toHaveText("1");
-  await expect(nowhereRow.getByTestId("involved")).toHaveText(/Nobody is assigned · 1 component/);
+  await expect(nowhereRow.getByTestId("involved")).toHaveText(/Nobody assigned · 1 component/);
 
   // A table is saved as a file, from what the page holds, in the order it is shown.
   const saved = page.waitForEvent("download");

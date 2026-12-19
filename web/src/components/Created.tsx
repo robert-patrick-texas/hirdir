@@ -37,7 +37,7 @@ export function useCreated(): Made | null {
 }
 
 /**
- * "<Kind> <name> was created.", the name a link to the record. The words are taken away
+ * "<Kind> <name> created.", the name a link to the record. The words are taken away
  * while the next change is sent, as the page's other answers are.
  */
 export function Created({ made }: { made: Made | null }) {
@@ -51,7 +51,7 @@ export function Created({ made }: { made: Made | null }) {
     <div className="live" role="status" aria-live="polite">
       {shown && (
         <p className="alert alert-ok">
-          {shown.kind} <Link to={shown.to}>{shown.name}</Link> was created.
+          {shown.kind} <Link to={shown.to}>{shown.name}</Link> created.
         </p>
       )}
     </div>
