@@ -491,24 +491,14 @@ export function jobAlarm(job: Job): string {
  */
 export function bulkIntro(job: Job): { before: string; after: string } {
   if (previewFailed(job)) {
-    return {
-      before: "The change to ",
-      after: " could not be previewed. Nothing changed.",
-    };
+    return { before: "The change to ", after: " could not be previewed. Nothing changed." };
   }
+  const before = "What the change would do to ";
   if (isPreviewing(job)) {
-    return {
-      before: "What the change would do to ",
-      after: ", row by row, once previewed. Nothing changed yet.",
-    };
+    return { before, after: ", row by row, once previewed. Nothing changed yet." };
   }
-  if (!applyBegun(job)) {
-    return {
-      before: "What the change would do to ",
-      after: ", row by row. Nothing changed yet.",
-    };
-  }
-  return { before: "What the change would do to ", after: ", row by row." };
+  if (!applyBegun(job)) return { before, after: ", row by row. Nothing changed yet." };
+  return { before, after: ", row by row." };
 }
 
 // --- the apply, in the background -----------------------------------------------------
