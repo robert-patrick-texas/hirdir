@@ -53,6 +53,9 @@ const ROW_LABELS = { code: "", name: "" } as const;
 /** The hint of the name of a country or a state. */
 const NAME_HINT = "As the forms of an address offer it, and as an address shows it";
 
+/** Said in the hint of the code of a country and of a state. */
+const CODE_HELD = "A code that an address holds cannot change.";
+
 /** The fields of a country, in its form. The United States' code is shown, and kept. */
 function countrySpecs(country: Country | null): FieldSpec[] {
   return [
@@ -62,7 +65,7 @@ function countrySpecs(country: Country | null): FieldSpec[] {
       kind: "text",
       required: true,
       maxLength: 2,
-      hint: "Its ISO 3166-1 alpha-2 code, two letters, such as MX, kept in capitals. A code that an address holds cannot change.",
+      hint: `Its ISO 3166-1 alpha-2 code, two letters, such as MX, kept in capitals. ${CODE_HELD}`,
       ...(country?.code === US
         ? { shownAs: () => "US, which the United States keeps: it can be renamed" }
         : {}),
@@ -86,7 +89,7 @@ const STATE_SPECS: FieldSpec[] = [
     kind: "text",
     required: true,
     maxLength: 3,
-    hint: "The part of its ISO 3166-2 code after the hyphen, 1 to 3 letters and digits, such as TX of US-TX, kept in capitals. A code that an address holds cannot change.",
+    hint: `The part of its ISO 3166-2 code after the hyphen, 1 to 3 letters and digits, such as TX of US-TX, kept in capitals. ${CODE_HELD}`,
   },
   {
     name: "name",
