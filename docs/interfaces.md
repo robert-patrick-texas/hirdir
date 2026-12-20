@@ -4871,7 +4871,7 @@ What 0.9.17 adds of contacts, a name that another contact has (P-315):
   a file then tells them apart by the email or the HID: "Another contact is named Kim
   Lee: a file tells them apart by the email or the HID.", or "2 other contacts are
   named Kim Lee: …", with a link, "The contacts named Kim Lee", to the list of contacts
-  with that name, a filter `name:eq:` on it, Include retired and Include drafts on. So it is said after New contact, which
+  with that name, a filter `name:eq:` on it, Show retired and Show drafts on. So it is said after New contact, which
   opens the contact's page, after each save on it, and whenever the page is opened.
   Nothing is held back: the name is saved as typed.
 - **The Profile.** After Save details that sent the name, where the name is one that
@@ -5556,7 +5556,7 @@ disabled while their change is under way. Pressed by the keyboard, each leaves i
 foot of their buttons, as Save does. 0.9.27: so do Record under Record the hardware seen,
 and Make the stack under Make it a stack. Make <item> its host and Make it its host, among
 the first facts of an item, leave it on Runs on, which then names the host (P-384). So do
-Record the master that is seen, Seen now and Clear on a stack's page (P-386). Their form
+Record master seen, Seen now and Clear master seen on a stack's page (P-386). Their form
 stays while the members are read again, where it went for a moment and the keyboard with it.
 
 0.9.27: Reload goes with the stale refusal it stands in, in every form (P-384). Pressed by
@@ -5596,7 +5596,7 @@ Reading the file… on the Import page is said the same way. On a user's page, a
 refusal goes from the forms of its contact and from Answerable to once the user is read
 again. Once the form has read the record again, a stale refusal after a lost answer
 says that someone else changed the record. A required field left blank is refused at the
-field before anything is sent, "Must not be blank.", in a change as in a new record.
+field before anything is sent, "Required.", in a change as in a new record.
 
 0.9.25: the forms written by hand on a record's page take in the record read again, as a
 form of details does (P-374 (1)). They are, on an item's page, its condition, now a form
@@ -5916,9 +5916,9 @@ no mark either, and no fault.
 | `busy` | red, a square | Answers are slower than the server's ceiling. |
 
 The words are of speed where `refusing` is `nothing`, and say busy only where something
-is refused, with what: "The server is busy: reports, exports and previews are not
-answered for now." for `long`, and "The server is busy: lists and everything else that
-only reads are not answered for now." for `reads`; the mark is then framed in its red.
+is refused, with what: "Server busy: no reports, exports or previews for now." for
+`long`, and "Server busy: no lists or other reads for now." for `reads`; the mark is then
+framed in its red.
 So red on a quiet server, which is one slow answer, is said as slow and never as busy.
 The words are the mark's name for a reader of the page aloud, after "Server health:",
 and what pointing at it shows, where they are followed, while answers are very slow or

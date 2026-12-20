@@ -23,12 +23,18 @@ import type { FieldSpec } from "../lib/patch";
 import { fieldErrors } from "../lib/problems";
 import type { SortColumns } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, saved } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
 import { EditForm } from "./RecordForm";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
+
+// The hints of the form that changes an address and of the one that adds it.
+const ADDRESS_HINT = "IPv4 or IPv6, with no prefix length";
+const PRIMARY_HINT =
+  "Only a management address can be primary. Each family, IPv4 and IPv6, has one at most: the mark moves from the address of the same family that had it.";
 
 /** The item or the device group whose addresses these are. */
 export type AddressHolder = { item_hid: string } | { group_hid: string };
@@ -146,7 +152,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
     const result = await action.run(() =>
       api.request("delete", "/api/v1/addresses/{hid}", { path: { hid: address.hid } }),
     );
-    if (result.ok) changed(`The address ${address.address} was removed.`);
+    if (result.ok) changed(`Address ${address.address} removed.`);
   }
 
   return (
@@ -157,16 +163,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
       <Problem error={action.refusal(null)} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {addresses.loading && !addresses.data && <UnderWay words="Loading…" />}
-      {addresses.data && rows.length === 0 && (
-        <p className="muted">There is no address on {whose}.</p>
-      )}
-      {rows.length > 0 && (
-        <p className="hint">
-          There may be one primary management address of each family, IPv4 and IPv6. Marking another
-          takes the mark off the one of its own family, and leaves the other family&apos;s alone.
-        </p>
-      )}
+      {addresses.loading && !addresses.data && <UnderWay words={LOADING} />}
+      {addresses.data && rows.length === 0 && <p className="muted">No address on {whose}.</p>}
+      {rows.length > 0 && <p className="hint">{PRIMARY_HINT}</p>}
       {rows.length > 0 && (
         <div className="scroll">
           <table className="narrow" data-testid="addresses">
@@ -243,8 +242,8 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
                           disabled={action.busy}
                         >
                           <p>
-                            The address is taken off {whose} for good. The audit trail keeps what it
-                            was.
+                            This removes the address from {whose} for good. The audit trail keeps
+                            what it was.
                           </p>
                         </ConfirmButton>
                         <Problem error={action.refusal(address.hid)} onReload={addresses.reload} />
@@ -264,7 +263,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           networks={networks.data ?? []}
           onSaved={() => {
             setEditing("");
-            changed(`The address ${open.address} was saved.`);
+            changed(saved(`Address ${open.address}`));
           }}
           onReload={addresses.reload}
           onRemoved={removed.heard}
@@ -295,7 +294,7 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           onCancel={() => setAdding(false)}
           onCreated={(address) => {
             setAdding(false);
-            changed(`The address ${address.address} was added.`);
+            changed(`Address ${address.address} added.`);
           }}
         />
       )}
@@ -332,7 +331,7 @@ function EditAddress(props: EditAddressProps) {
         kind: "text",
         required: true,
         maxLength: 45,
-        hint: "IPv4 or IPv6, with no prefix length",
+        hint: ADDRESS_HINT,
       },
       {
         name: "network_hid",
@@ -346,7 +345,7 @@ function EditAddress(props: EditAddressProps) {
         name: "is_primary",
         label: `The primary ${familyLabel(address.family)} management address`,
         kind: "boolean",
-        hint: "Only a management address may be. There is one of each family, IPv4 and IPv6: the mark is taken off the one of the same family that had it.",
+        hint: PRIMARY_HINT,
       },
     ],
     [networks, address.family],
@@ -426,7 +425,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
             maxLength={45}
             autoComplete="off"
             error={refused.address}
-            hint="IPv4 or IPv6, with no prefix length"
+            hint={ADDRESS_HINT}
           />
           <SelectField
             label="Network"
@@ -464,7 +463,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
           disabled={!mayBePrimary(role)}
           onChange={setMarked}
           error={refused.is_primary}
-          hint="Only a management address may be. There is one of each family, IPv4 and IPv6: the mark is taken off the one of the same family that had it."
+          hint={PRIMARY_HINT}
         />
         <p className="actions">
           <button type="submit" className="primary" disabled={action.busy || address.trim() === ""}>
@@ -475,7 +474,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
           </button>
         </p>
         <p className="hint">
-          A network is made under <Link to="/networks">Networks</Link> before it is used here.
+          Add a network under <Link to="/networks">Networks</Link> before you use it here.
         </p>
       </form>
     </section>

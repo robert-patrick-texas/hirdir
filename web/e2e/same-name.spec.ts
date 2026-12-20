@@ -85,7 +85,7 @@ test("P-315: a contact with the name of another is made and saved, and its page 
   const details = region(page, "Details");
   await details.getByLabel("Name (required)").fill(titled(`Sam A. Roe ${suffix}`));
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("The contact was saved.")).toBeVisible();
+  await expect(page.getByText("Contact saved.")).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 1, name: titled(`Sam A. Roe ${suffix}`) }),
   ).toBeVisible();

@@ -294,7 +294,7 @@ test("on a stack's page the master seen and the status seen, and on a cluster's 
   await page.goto(`./groups/${stack.hid}`);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await settled();
-  const master = region(page, "The master that is seen");
+  const master = region(page, "Master seen");
   await master.getByLabel("Member seen as master").selectOption({ label: `2: ${members[1]}` });
   const observed = region(page, "Record what is seen of the stack");
   await observed.getByLabel("Observed status").selectOption("degraded");
@@ -401,12 +401,12 @@ test("what a form written by hand sent stays in its field while the record is re
   await page.goto(`./groups/${stack.hid}`);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await settled();
-  const master = region(page, "The master that is seen");
+  const master = region(page, "Master seen");
   const member = master.getByLabel("Member seen as master");
   await member.selectOption(second.hid);
   const stackReading = await hold(page, "GET", `**/api/v1${stackPath}`);
   const masterSaved = answer(page, "PATCH", stackPath);
-  await master.getByRole("button", { name: "Record the master that is seen" }).click();
+  await master.getByRole("button", { name: "Record master seen" }).click();
   expect((await masterSaved).status()).toBe(200);
   await expect.poll(stackReading.asked).toBeGreaterThan(0);
   await expect(member).toHaveValue(second.hid);

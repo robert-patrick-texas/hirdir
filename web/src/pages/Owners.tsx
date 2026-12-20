@@ -24,6 +24,7 @@ import { fieldErrors } from "../lib/problems";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved } from "../lib/words";
 
 type Owner = Schemas["OwnerOut"];
 
@@ -107,14 +108,14 @@ function ownerSpecs(tags: readonly string[], current: Owner | null = null): Fiel
       name: "is_external",
       label: "Outside the operations team",
       kind: "boolean",
-      hint: "An owner outside the team is an exception, and says why: the reason below is needed",
+      hint: "An owner outside the team is an exception: give the reason below",
     },
     {
       name: "exception_reason",
       label: "Reason for the exception",
       kind: "longtext",
       maxLength: 10000,
-      hint: "Required for an owner outside the operations team. It is said here once: every item and group that has this owner is marked as an exception and shows this reason.",
+      hint: "Required for an owner outside the operations team. Give it here once: every item and group of this owner shows as an exception, with this reason.",
     },
     { name: "record_status", label: "Record status", kind: "choice", options: SETTABLE_STATUSES },
     {
@@ -171,7 +172,7 @@ export function Owners() {
         shortFilter="is_external:eq:true label:prefix:Ops"
         quickFields={["label", "organization"]}
         startFilter={startFilter}
-        switches={{ archived: "Include retired", drafts: "Include drafts" }}
+        switches={{ archived: SHOW_RETIRED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -228,7 +229,7 @@ export function OwnerDetail() {
       <Problem error={owner.error} />
       <Problem error={tags.error} />
       <Notice text={done} />
-      {owner.loading && !record && <UnderWay words="Loading…" />}
+      {owner.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <p>
@@ -249,8 +250,8 @@ export function OwnerDetail() {
               {record.is_external && (
                 <span className="muted" data-testid="owner-reason-shown">
                   {" "}
-                  · every item and group that has this owner is marked as an exception, and shows
-                  this reason. It is changed here, and nowhere else.
+                  · every item and group of this owner shows as an exception, with this reason.
+                  Change it here only.
                 </span>
               )}
             </dd>
@@ -281,7 +282,7 @@ export function OwnerDetail() {
                 save={(body) =>
                   api.request("patch", "/api/v1/owners/{hid}", { path: { hid: record.hid }, body })
                 }
-                onSaved={() => changed("The owner was saved.")}
+                onSaved={() => changed(saved("Owner"))}
                 onReload={owner.reload}
               />
             </section>
@@ -316,7 +317,7 @@ function OwnerStatus({ owner, onChanged, onReload }: OwnerStatusProps) {
         body: { row_version: owner.row_version },
       }),
     );
-    if (result.ok) onChanged("The owner was retired.");
+    if (result.ok) onChanged("Owner retired.");
   }
 
   async function bringBack() {
@@ -348,7 +349,7 @@ function OwnerStatus({ owner, onChanged, onReload }: OwnerStatusProps) {
           <p className="actions">
             <ConfirmButton
               label="Retire owner"
-              title={`Retire ${owner.label}?`}
+              title={retireWhat(owner.label)}
               confirmLabel="Retire owner"
               onConfirm={retire}
               disabled={action.busy}
@@ -412,7 +413,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
       <Problem error={action.refusal(null)} />
       <Problem error={removed.error} />
       {members.length === 0 ? (
-        <p className="muted">This owner has no people yet. The first one added is its primary.</p>
+        <p className="muted">No people yet. The first one added is the primary.</p>
       ) : (
         <div className="scroll">
           <table data-testid="owner-people">
@@ -586,7 +587,7 @@ function AddPerson({ owner, onChanged }: { owner: Owner; onChanged: (text: strin
             required
             disabled={action.busy}
             error={refused.contact_hid}
-            hint="A contact is made under Contacts, then added here"
+            hint="Make the contact under Contacts, then add it here"
           >
             <option value="">Choose a contact</option>
             {offered.map((option) => (

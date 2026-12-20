@@ -319,7 +319,7 @@ test("what a person saw is recorded by hand, seen again and cleared (P-336)", as
   await page.keyboard.press("Enter");
   await form.getByLabel("Serial number seen").fill(serial("by-hand-2"));
   await page.keyboard.press("Enter");
-  await expect(page.locator(".alert-ok")).toHaveText("The hardware that was seen was recorded.");
+  await expect(page.locator(".alert-ok")).toHaveText("Hardware seen recorded.");
   await expect(hardware(page)).toHaveAttribute("data-differs", "true");
   await expect(open).toBeFocused();
   // A blank model is no difference: only the serial number is offered.
@@ -339,7 +339,7 @@ test("what a person saw is recorded by hand, seen again and cleared (P-336)", as
   await expect(page.locator(".alert-ok")).toHaveText("The hardware was seen again, now.");
   await expect(again).toBeFocused();
   await hardware(page).getByRole("button", { name: "Clear the hardware seen" }).click();
-  await expect(page.locator(".alert-ok")).toHaveText("What was seen of the hardware was cleared.");
+  await expect(page.locator(".alert-ok")).toHaveText("Hardware seen cleared.");
   await expect(hardware(page)).toContainText("Nobody has looked.");
   await expect(page.getByRole("heading", { name: "Hardware seen" })).toBeFocused();
   await expectClean(page, seen);
@@ -468,7 +468,7 @@ test("a stack shows what was seen at each member number beside the member on rec
     const change = page.getByRole("region", { name: `The membership of ${name}` });
     await change.getByLabel("Position").fill(position);
     await change.getByRole("button", { name: /^Save/ }).click();
-    await expect(page.locator(".alert-ok")).toHaveText(`The membership of ${name} was saved.`);
+    await expect(page.locator(".alert-ok")).toHaveText(`Membership of ${name} saved.`);
     await expect(change).toHaveCount(0);
   };
   await move(members[0], "");
@@ -478,7 +478,7 @@ test("a stack shows what was seen at each member number beside the member on rec
   await expect(rows.nth(1)).toContainText("The same");
 
   await part.getByRole("button", { name: "Clear the members seen" }).click();
-  await expect(page.locator(".alert-ok")).toHaveText("What was seen of the members was cleared.");
+  await expect(page.locator(".alert-ok")).toHaveText("Members seen cleared.");
   await expect(part).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 2, name: "Members", exact: true })).toBeFocused();
   await expectClean(page, seen);

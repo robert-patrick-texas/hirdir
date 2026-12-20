@@ -11,6 +11,7 @@ import { isMemberSeen, memberSeenText } from "./observedHardware";
 import { optionLabel } from "./options";
 import type { Option } from "./patch";
 import { REGISTRATION_STATUSES } from "./systems";
+import { CHANGED_SINCE_PREVIEW } from "./words";
 
 export type Job = Schemas["ImportJobOut"];
 export type PreviewRow = Schemas["ImportRowOut"];
@@ -408,7 +409,7 @@ export function waitsItsTurn(job: Pick<Job, "status" | "rows_previewed">): boole
 export function workerNote(job: Pick<Job, "status" | "rows_previewed" | "worker">): string {
   if (job.worker !== "not_running" || !waitsItsTurn(job)) return "";
   const what = isPreviewing(job) ? "preview" : "apply";
-  return `The background work is not running: the ${what} waits for it to be started.`;
+  return `Background work not running: the ${what} waits until it starts.`;
 }
 
 /** How far a job has got, in quarters, from 0 to 4: none until a row is done. */
@@ -473,7 +474,7 @@ export const PREVIEW_FAILED_LEAD = "The preview failed, and nothing was applied"
 export const NOT_APPLIED_LEAD = "Nothing was applied";
 export const NO_REASON = "the server did not say why.";
 /** Why a job of a release before 0.7.0 failed, where it does not say. */
-export const OLD_FAILURE = "a record was changed after this preview was made.";
+export const OLD_FAILURE = "a record changed after this preview.";
 
 /** What the page says at once of a job that stopped or failed, and nothing of another. */
 export function jobAlarm(job: Job): string {
@@ -490,24 +491,14 @@ export function jobAlarm(job: Job): string {
  */
 export function bulkIntro(job: Job): { before: string; after: string } {
   if (previewFailed(job)) {
-    return {
-      before: "The change to ",
-      after: " could not be previewed. Nothing has been changed.",
-    };
+    return { before: "The change to ", after: " could not be previewed. Nothing changed." };
   }
+  const before = "What the change would do to ";
   if (isPreviewing(job)) {
-    return {
-      before: "What the change would do to ",
-      after: ", row by row, once it is previewed. Nothing has been changed yet.",
-    };
+    return { before, after: ", row by row, once previewed. Nothing changed yet." };
   }
-  if (!applyBegun(job)) {
-    return {
-      before: "What the change would do to ",
-      after: ", row by row. Nothing has been changed yet.",
-    };
-  }
-  return { before: "What the change would do to ", after: ", row by row." };
+  if (!applyBegun(job)) return { before, after: ", row by row. Nothing changed yet." };
+  return { before, after: ", row by row." };
 }
 
 // --- the apply, in the background -----------------------------------------------------
@@ -582,7 +573,7 @@ const APPLIED_LABELS: Readonly<Record<AppliedOutcome, string>> = {
   update: "Updated",
   unchanged: "Unchanged",
   unmatched: "Not found here",
-  stale: "Changed since the preview",
+  stale: CHANGED_SINCE_PREVIEW,
   rejected: "Refused",
 };
 

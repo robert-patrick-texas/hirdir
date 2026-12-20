@@ -156,8 +156,8 @@ export function colourWords(grid: Grid, value: string): string {
 export function stepWords(grid: Grid, slider: readonly string[], value: string): string {
   const step = stepOf(slider, value);
   if (step >= 0) return `Step ${step + 1} of ${slider.length}: ${colourWords(grid, value)}`;
-  if (value.trim() === "") return `No step: no colour is chosen`;
-  if (!isColour(value)) return `No step: what is typed is not a colour`;
+  if (value.trim() === "") return `No step: no colour chosen`;
+  if (!isColour(value)) return `No step: not a colour`;
   return `No step: ${value.trim()} is not one of the ${slider.length}`;
 }
 

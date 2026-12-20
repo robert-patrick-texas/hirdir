@@ -328,7 +328,7 @@ export function parseFilter(text: string, quick?: QuickFields): ShortResult {
   const trimmed = text.trim();
   if (quick && isWords(trimmed)) {
     if (wordsOf(trimmed).length > MOST_WORDS) {
-      return { ok: false, error: `At most ${MOST_WORDS} words are looked for at once.` };
+      return { ok: false, error: `The search takes at most ${MOST_WORDS} words.` };
     }
     return { ok: true, filter: wordsFilter(trimmed, quick.fields, quick.mac) };
   }

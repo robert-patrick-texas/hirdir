@@ -262,7 +262,7 @@ describe("the kinds of external system, an editable list (P-170)", () => {
       one.list === SYSTEM_KIND_LIST && one.value === "other" ? { ...one, active: false } : one,
     );
     expect(startingKind(otherOff)).toBe("");
-    expect(leftOutHint(otherOff)).toMatch(/^A kind is needed/);
+    expect(leftOutHint(otherOff)).toMatch(/^Choose a kind\./);
     // Other of another list is not the kind of a system.
     expect(startingKind(kinds.filter((one) => one.list !== SYSTEM_KIND_LIST))).toBe("");
     expect(startingKind(undefined)).toBe("");

@@ -128,7 +128,7 @@ test("S43: the contacts in force, own or from the agreement, with their source",
   await openContact(page, manager);
   await region(page, "Details").getByLabel("Phone", { exact: true }).fill("555 0109");
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The contact was saved.")).toBeVisible();
+  await expect(page.getByText("Contact saved.")).toBeVisible();
   await openAgreement(page, agreement);
   await expect(inForceRow(page, manager).getByTestId("contact-phone")).toHaveText("555 0109");
   await openContract(page, inherits);

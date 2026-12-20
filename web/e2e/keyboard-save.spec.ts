@@ -557,7 +557,7 @@ test("a save that changes which fields the form has keeps the keyboard in its fi
   await form.locator('[name="type"]').selectOption("cluster");
   await form.locator('[name="hostname"]').fill(`${suffix}-cluster`);
   await press(form.locator('[name="hostname"]'));
-  await expect(page.getByText("The group was saved.")).toBeVisible();
+  await expect(page.getByText("Group saved.")).toBeVisible();
   await expectKeyboardOn(page, settled, form.locator('[name="hostname"]'));
 
   // Somebody else moves the site to a country whose states are a list, as it is saved.

@@ -75,14 +75,14 @@ test("a priority that is no number is said under its box, wherever a contact has
     await expect(set).toBeDisabled();
     await box.fill("abc");
     await set.click();
-    await expect(form).toContainText("A whole number, with digits only.");
+    await expect(form).toContainText("A whole number.");
     await expect(box).toHaveAttribute("aria-invalid", "true");
     await expect(box).toBeFocused();
     // Typed again, it is said no more, until Enter asks again.
     await box.fill("");
     await expect(form).not.toContainText("A whole number");
     await box.press("Enter");
-    await expect(form).toContainText("Must not be blank.");
+    await expect(form).toContainText("Required.");
     await expect(box).toBeFocused();
     // The server's refusal is said there too.
     await box.fill("0");

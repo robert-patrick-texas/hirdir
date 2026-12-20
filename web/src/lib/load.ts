@@ -180,7 +180,7 @@ export function whyNothingRefused(load: Pick<Load, "health" | "refusing" | "ceil
   if (!(load.ceiling.response_ms > 0)) {
     return "Nothing is refused for it: no ceiling is set for how long requests take.";
   }
-  return "Nothing is refused for it: it is not the reads that are slow, or there are too few of them for it to be load.";
+  return "Nothing is refused for it: the reads are not slow, or too few to count as load.";
 }
 
 /** What a busy server still answers, said beside what it refuses. */
@@ -255,7 +255,7 @@ export function workerWords(worker: unknown): WorkerWords {
       return { text: "Done by the server itself.", notice: false };
     case "not_running":
       return {
-        text: "Not running. Imports and bulk edits wait to be applied, and nothing is done by the clock, until it is started.",
+        text: "Not running. Imports and bulk edits wait until it starts, and no timed work runs.",
         notice: true,
       };
     default:

@@ -100,7 +100,7 @@ test("a tag's colour is pressed, slid and typed, as one value, and saved", async
   await expect(colour.locator(".colour-sample")).toHaveText(tagLabel);
   await expect(colour.locator(".colour-swatch")).toHaveCount(64);
   await expect(pressed(colour)).toHaveCount(0);
-  await expect(slider(colour)).toHaveAttribute("aria-valuetext", "No step: no colour is chosen");
+  await expect(slider(colour)).toHaveAttribute("aria-valuetext", "No step: no colour chosen");
 
   // A swatch is one press: the box and the slider follow.
   await swatch(colour, "orange, shade 3 of 8, #fb9d59").click();

@@ -235,7 +235,7 @@ test("About shows the server's own measures and one graph, and is no wider than 
   // One graph, drawn by the page: named by what it shows, with a legend of how each
   // line is drawn, and the words of what it marks beneath it.
   const graph = page.getByRole("img", {
-    name: /The server's last 10 minutes in steps of 5 seconds: the time of an answer in milliseconds, and beneath it the processor time the server uses in percent of one processor, with a mark at each step in which an answer of busy was given/,
+    name: /The server's last 10 minutes, in steps of 5 seconds\. Above, the time of an answer, in milliseconds\. Below, the processor time the server uses, in percent of one processor\. A mark shows each step with a busy answer\./,
   });
   await expect(graph).toBeVisible();
   await expect(graph).toHaveAccessibleDescription(
@@ -253,12 +253,12 @@ test("About shows the server's own measures and one graph, and is no wider than 
     "Time of an answer: the 95th percentile of each 5 seconds",
     "Time of an answer: the median of each 5 seconds",
     "Processor time the server uses",
-    "A step in which an answer of busy was given",
+    "A step with a busy answer",
   ].entries()) {
     await expect(legend.getByRole("listitem").nth(place)).toHaveText(words);
   }
   const steps = page.getByTestId("load-busy-steps");
-  await expect(steps).toContainText(/answer of busy was given in/i);
+  await expect(steps).toContainText(/busy answers? in/i);
   // As many marks on the graph as the words say steps.
   const marked = Number(await steps.getAttribute("data-steps"));
   await expect(page.getByTestId("load-busy-mark")).toHaveCount(marked);
@@ -285,7 +285,7 @@ test("About shows the server's own measures and one graph, and is no wider than 
   await expect(
     page.getByRole("heading", { level: 4, name: "Long by nature", exact: true }),
   ).toBeVisible();
-  await expect(load).toContainText("are in neither the health nor the percentiles");
+  await expect(load).toContainText("so the health and the percentiles leave them out");
   await expect(
     page.getByTestId("load-slowest-long").or(page.getByTestId("load-slowest-long-none")),
   ).toBeVisible();

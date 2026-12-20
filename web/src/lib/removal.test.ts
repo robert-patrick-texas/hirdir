@@ -152,8 +152,8 @@ describe("what goes with a Retire because it runs on what is retired (P-247)", (
     expect(goesWithItText(3, true)).toBe(
       "3 items run on it, or on what runs on it, and are retired with it, each as its own page retires it:",
     );
-    expect(itemRetiredText(0)).toBe("The item was retired.");
-    expect(itemRetiredText(2)).toBe("The item was retired, and with it 2 items that ran on it.");
+    expect(itemRetiredText(0)).toBe("Item retired.");
+    expect(itemRetiredText(2)).toBe("Item retired, with 2 items that ran on it.");
     expect(runOnItLead(1)).toBe("What runs on it:");
     expect(runOnItLead(12)).toBe("The 12 that run on it:");
   });

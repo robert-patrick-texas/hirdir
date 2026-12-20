@@ -46,10 +46,8 @@ const list = `./items?filter=${encodeURIComponent(`hostname:eq:${hostname}`)}`;
 
 const BUSY = "The server is busy and did not answer this. Try again in 5 seconds.";
 const SLOWER = "Answers are slower than the server's ceiling.";
-const BUSY_READS =
-  "The server is busy: lists and everything else that only reads are not answered for now.";
-const UNREFUSED =
-  "Nothing is refused for it: it is not the reads that are slow, or there are too few of them for it to be load.";
+const BUSY_READS = "Server busy: no lists or other reads for now.";
+const UNREFUSED = "Nothing is refused for it: the reads are not slow, or too few to count as load.";
 // A ceiling of a millisecond, which any request is past; the processor is not looked at,
 // so that what is refused is for time alone. The measure reaches back ten seconds while
 // the server is quiet, so that a short rest empties it, and two minutes under load.
@@ -360,11 +358,11 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
     await expect(page.getByTestId("load-count-busy")).toHaveText(/^[1-9][\d,]*$/);
     await expect(page.getByTestId("load-busy-mark").first()).toBeAttached();
     const steps = page.getByTestId("load-busy-steps");
-    await expect(steps).toContainText(/An answer of busy was given in [1-9]\d* of the graph's/);
+    await expect(steps).toContainText(/Busy answers in [1-9]\d* of the graph's/);
     await expect(steps).toContainText(/the last at \d\d:\d\d:\d\d \S+\./);
     await expect(
       page.getByRole("img", { name: /The server's last 10 minutes/ }),
-    ).toHaveAccessibleDescription(/An answer of busy was given in [1-9]/);
+    ).toHaveAccessibleDescription(/Busy answers in [1-9]/);
     // Whoever met them is told of: this account was answered as busy.
     await expect(me.locator("td").nth(6)).toHaveText(/^[1-9][\d,]*$/);
     // And it goes on answering: the numbers are read again, and are not stale.

@@ -455,7 +455,7 @@ describe("the segments of a circuit (P-347)", () => {
     const record = segment as unknown as Record<string, unknown> & { row_version: number };
     const specs = specsOf(telecom, segment);
     expect(buildPatch(specs, record, { ...formOf(specs, record), priority: "" }).errors).toEqual({
-      priority: "Must not be blank.",
+      priority: "Required.",
     });
     const fresh = specsOf(telecom);
     const typed = { ...formOf(fresh), vendor_hid: "telecom", role: "last_mile" };

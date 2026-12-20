@@ -212,12 +212,10 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
 
   // Another member is recorded as the master that is seen: the serial number is that
   // one's at once. The intended master keeps its mark, and the page says the two differ.
-  const seenMaster = region(page, "The master that is seen");
+  const seenMaster = region(page, "Master seen");
   await seenMaster.getByLabel("Member seen as master").selectOption({ label: `2: ${two}` });
-  await seenMaster.getByRole("button", { name: "Record the master that is seen" }).click();
-  await expect(
-    page.getByText(`${two} is recorded as the master that is seen of ${stack}.`),
-  ).toBeVisible();
+  await seenMaster.getByRole("button", { name: "Record master seen" }).click();
+  await expect(page.getByText(`${two} recorded as the master seen of ${stack}.`)).toBeVisible();
   await expect(serial).toHaveText(stackSerials[1] ?? "");
   await expect(source).toHaveAttribute("data-source", "observed");
   await expect(source).toContainText("read from the master that is seen");
@@ -229,10 +227,10 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await expect(memberRow(page, two)).toHaveAttribute("data-seen-master", "true");
   await expect(memberRow(page, two)).toContainText("Seen as master");
   const differs = page.getByTestId("master-differs");
-  await expect(differs).toContainText("The master that is seen is not the one intended.");
-  await expect(differs).toContainText("this is no fault");
+  await expect(differs).toContainText("The master seen is not the intended one.");
+  await expect(differs).toContainText("This is no fault.");
   // Seen again, with the present moment.
-  await region(page, "The master that is seen").getByRole("button", { name: "Seen now" }).click();
+  await region(page, "Master seen").getByRole("button", { name: "Seen now" }).click();
   await expect(page.getByText(`${two} was seen as the master again, now.`)).toBeVisible();
 
   // The stack is found by the serial number of any of its current members.
@@ -267,19 +265,17 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   const change = region(page, `The membership of ${two}`);
   await change.getByLabel("Role").selectOption("member");
   await change.getByRole("button", { name: "Save membership" }).click();
-  await expect(page.getByText(`The membership of ${two} was saved.`)).toBeVisible();
-  await expect(page.getByTestId("group-master")).toHaveText("None is marked");
+  await expect(page.getByText(`Membership of ${two} saved.`)).toBeVisible();
+  await expect(page.getByTestId("group-master")).toHaveText("None marked");
   await expect(page.getByTestId("members").locator('tbody tr[data-role="master"]')).toHaveCount(0);
   // The serial number is still read from the master that is seen.
   await expect(serial).toHaveText(stackSerials[1] ?? "");
   // The master that is seen is cleared: with neither, there is none to read it from.
-  await region(page, "The master that is seen")
-    .getByRole("button", { name: "Clear the master that is seen" })
-    .click();
-  await expect(page.getByText("The master that was seen was cleared.")).toBeVisible();
+  await region(page, "Master seen").getByRole("button", { name: "Clear master seen" }).click();
+  await expect(page.getByText("Master seen cleared.")).toBeVisible();
   await expect(page.getByTestId("group-observed-master")).toHaveText("Nobody has recorded one");
   await expect(serial).toHaveCount(0);
-  await expect(source).toContainText("no master is recorded to read it from");
+  await expect(source).toContainText("no master to read it from");
   // The first switch is the intended master again.
   await memberRow(page, one)
     .getByRole("button", { name: `Mark ${one} as the intended master` })
@@ -291,7 +287,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
     .getByRole("button", { name: `End the membership of ${one}` })
     .click();
   const ending = region(page, `End the membership of ${one}`);
-  await expect(ending).toContainText("Any member may leave, the master among them");
+  await expect(ending).toContainText("Any member may leave, the master too.");
   // It leaves as the request is done: a day to come is refused at the field (P-354).
   const left = ending.getByLabel("Left on");
   await expect(left).toHaveAccessibleDescription(/^Today or before/);
@@ -317,7 +313,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   const groupDetails = region(page, "Details");
   await groupDetails.getByLabel("Expected members").fill("5");
   await groupDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The group was saved.")).toBeVisible();
+  await expect(page.getByText("Group saved.")).toBeVisible();
   await expect(health).toHaveAttribute("data-health", "degraded");
   await expect(health).toContainText("it has 4 of the 5 members it is to have");
   await expect(page.getByTestId("expected-members")).toContainText("5 expected");
@@ -328,7 +324,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   const seeing = region(page, "Record what is seen of the stack");
   await seeing.getByLabel("Observed status").selectOption("online");
   await seeing.getByRole("button", { name: "Record what is seen" }).click();
-  await expect(page.getByText(`What is seen of ${stack} was recorded.`)).toBeVisible();
+  await expect(page.getByText(`Observed status of ${stack} recorded.`)).toBeVisible();
   await expect(region(page, "Health").getByTestId("observed")).toContainText("Online · seen");
   await expect(health).toHaveAttribute("data-health", "good");
   await expect(health).toContainText("it is observed online");
@@ -581,7 +577,7 @@ test("S21: the master of the stack is replaced, and the stack stays the stack", 
   const change = region(page, `The membership of ${stackHosts[3]}`);
   await change.getByLabel("Position").fill("8");
   await change.getByRole("button", { name: "Save membership" }).click();
-  await expect(page.getByText(`The membership of ${stackHosts[3]} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Membership of ${stackHosts[3]} saved.`)).toBeVisible();
   await expect(
     memberRow(page, stackHosts[3] ?? "")
       .locator("td")
@@ -634,14 +630,14 @@ test("S23: the same address under two networks, and twice under one", async ({ p
     await form.getByLabel("Network").selectOption({ label: network });
     await expect(form.getByLabel("Role")).toHaveValue("management");
     await form.getByRole("button", { name: "Add address" }).click();
-    await expect(page.getByText(`The address ${stored} was added.`)).toBeVisible();
+    await expect(page.getByText(`Address ${stored} added.`)).toBeVisible();
   }
   const addressRow = (address: string) =>
     page.getByTestId("addresses").locator(`tbody tr[data-address="${address}"]`);
 
   // The same address under Red on one switch and under Black on another: two addresses.
   await openItem(page, first);
-  await expect(region(page, "Addresses")).toContainText(`There is no address on ${first}.`);
+  await expect(region(page, "Addresses")).toContainText(`No address on ${first}.`);
   // Written in upper case and with leading zeros: the server stores the canonical form.
   await addAddress(shared.toUpperCase().replace("::10", "::0010"), red, shared);
   await expect(addressRow(shared)).toContainText(red);
@@ -697,7 +693,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
   await expect(newAddress.getByLabel("The primary IPv4 management address")).toBeChecked();
   await newAddress.getByLabel("Network").selectOption({ label: red });
   await newAddress.getByRole("button", { name: "Add address" }).click();
-  await expect(page.getByText(`The address ${fourth} was added.`)).toBeVisible();
+  await expect(page.getByText(`Address ${fourth} added.`)).toBeVisible();
   await expect(addressRow(fourth).locator("td").nth(2)).toHaveText("Primary IPv4");
   await expect(addressRow(second).locator("td").nth(2)).toHaveText("Primary IPv6");
   await expect(page.getByTestId("addresses").locator("tbody td[data-primary]")).toHaveCount(2);
@@ -740,7 +736,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
   const change = region(page, `The address ${shared}`);
   await change.getByLabel("Role").selectOption("loopback");
   await change.getByRole("button", { name: "Save address" }).click();
-  await expect(page.getByText(`The address ${shared} was saved.`)).toBeVisible();
+  await expect(page.getByText(`Address ${shared} saved.`)).toBeVisible();
   await expect(addressRow(shared)).toContainText("Loopback");
   await expect(
     addressRow(shared).getByRole("button", { name: /the primary management address$/ }),
@@ -767,7 +763,7 @@ test("S23: the same address under two networks, and twice under one", async ({ p
   await openItem(page, third);
   await addressRow(second).getByRole("button", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove address" }).click();
-  await expect(page.getByText(`The address ${second} was removed.`)).toBeVisible();
+  await expect(page.getByText(`Address ${second} removed.`)).toBeVisible();
   await expect(addressRow(second)).toHaveCount(0);
   await page.goto("./reports/duplicates");
   await expect(page.getByTestId("duplicates").locator(`tr[data-address="${shared}"]`)).toHaveCount(

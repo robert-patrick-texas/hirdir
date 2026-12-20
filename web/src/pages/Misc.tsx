@@ -34,7 +34,7 @@ export function NotFound() {
   return (
     <>
       <h1>Not found</h1>
-      <p>There is no page at this address.</p>
+      <p>No page at this address.</p>
       <p>
         <Link to="/">Go to the first page</Link>
       </p>

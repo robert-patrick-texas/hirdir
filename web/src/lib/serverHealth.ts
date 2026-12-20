@@ -45,8 +45,8 @@ const SPEED: Readonly<Record<Health, string>> = {
 };
 
 const REFUSED: Readonly<Record<Exclude<Refusing, "nothing">, string>> = {
-  long: "The server is busy: reports, exports and previews are not answered for now",
-  reads: "The server is busy: lists and everything else that only reads are not answered for now",
+  long: "Server busy: no reports, exports or previews for now",
+  reads: "Server busy: no lists or other reads for now",
 };
 
 /** How quick answers are, in words of speed. */

@@ -179,7 +179,7 @@ test("P-206: each count of the summary opens the items it counts", async ({
     await later;
     await route.continue();
   });
-  await page.getByLabel("Include drafts").check();
+  await page.getByLabel("Show drafts").check();
   await expect.poll(() => asked, "the summary of the new view is asked for").toBe(1);
   await expect(page.getByText("Counting…")).toBeVisible();
   const counts = page.getByTestId("summary-rows").locator("[data-measure], [data-health]");

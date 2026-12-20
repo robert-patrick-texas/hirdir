@@ -9,6 +9,7 @@ import { HelpList } from "../components/WhomToAsk";
 import { useLoad, useTitle } from "../lib/hooks";
 import { helpOf, site, siteOfAbout } from "../lib/product";
 import { allows } from "../lib/roles";
+import { LOADING } from "../lib/words";
 
 /**
  * What is running: the product, by the name the site gives it, and the software, which is
@@ -32,7 +33,7 @@ export function About() {
     <>
       <h1>About</h1>
       <Problem error={about.error} />
-      {about.loading && !data && <UnderWay words="Loading…" />}
+      {about.loading && !data && <UnderWay words={LOADING} />}
       {data && (
         <>
           <dl className="facts" data-testid="about">

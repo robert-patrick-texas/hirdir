@@ -127,7 +127,7 @@ test("S34: a draft site with draft items is left out of every count until made a
   await summary(page, ofDrafts);
   await expect(page.getByTestId("total-items")).toHaveText("0");
   await expect(page.getByTestId("total-components")).toHaveText("0");
-  await page.getByLabel("Include drafts").check();
+  await page.getByLabel("Show drafts").check();
   await expect(page.getByTestId("total-items")).toHaveText("2");
   await expect(page.getByTestId("total-components")).toHaveText("2");
 

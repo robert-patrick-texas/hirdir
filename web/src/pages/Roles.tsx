@@ -15,6 +15,7 @@ import { useAction, useLoad, useTitle } from "../lib/hooks";
 import { ROLES, roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING } from "../lib/words";
 
 type Grant = Schemas["GrantOut"];
 type Target = "user" | "group";
@@ -57,7 +58,7 @@ export function Roles() {
       api.request("delete", "/api/v1/role-grants/{hid}", { path: { hid: grant.hid } }),
     );
     if (result.ok) {
-      changed(`${roleLabel(grant.role)} was taken back from ${grant.target_name}.`);
+      changed(`${roleLabel(grant.role)} revoked from ${grant.target_name}.`);
     }
   }
 
@@ -72,7 +73,7 @@ export function Roles() {
       <Problem error={grants.error} />
       <Problem error={revoke.error} />
       <Notice text={done} />
-      {grants.loading && !grants.data && <UnderWay words="Loading…" />}
+      {grants.loading && !grants.data && <UnderWay words={LOADING} />}
       {grants.data && (
         <div className="scroll">
           <table>
@@ -116,7 +117,7 @@ export function Roles() {
                     <td>
                       <ConfirmButton
                         label="Revoke"
-                        title={`Take ${roleLabel(grant.role)} back from ${grant.target_name}?`}
+                        title={`Revoke ${roleLabel(grant.role)} from ${grant.target_name}?`}
                         confirmLabel="Revoke role"
                         onConfirm={() => revokeGrant(grant)}
                         disabled={revoke.busy}
@@ -140,7 +141,7 @@ export function Roles() {
               {grants.data.length === 0 && (
                 <tr>
                   <td colSpan={5} className="muted">
-                    No role has been granted.
+                    No role granted.
                   </td>
                 </tr>
               )}
@@ -151,9 +152,7 @@ export function Roles() {
       <Problem error={users.error} />
       <GrantForm
         users={users.data?.items ?? null}
-        onGranted={(grant) =>
-          changed(`${roleLabel(grant.role)} was granted to ${grant.target_name}.`)
-        }
+        onGranted={(grant) => changed(`${roleLabel(grant.role)} granted to ${grant.target_name}.`)}
       />
     </>
   );

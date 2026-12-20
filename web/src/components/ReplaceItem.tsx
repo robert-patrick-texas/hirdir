@@ -268,10 +268,10 @@ export function ReplaceItem({
     <section className="panel replace-item" aria-labelledby={`replace-${item.hid}`}>
       <h3 id={`replace-${item.hid}`}>Replace {name}</h3>
       <p className="hint">
-        Both records stay, linked by the replacement. The item that takes the place takes over the
-        current memberships of {name}, with the same role and position, and its circuits, from the
-        day of the replacement. Nothing of either changes by a rule: each has what this form says,
-        in the same change.
+        Both records stay, linked by the replacement. The item that takes the place gets the
+        memberships of {name}, with the same role and position, and its circuits. This holds from
+        the day of the replacement. No rule changes either record: each gets what this form says, in
+        the same change.
       </p>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={outdated ? null : refusal} shown={shown} onReload={onReload} />
@@ -409,7 +409,7 @@ export function ReplaceItem({
               clear("replaced_on", "hand_over_hosted", "keep_registrations");
             }}
             error={refused.replaced_on}
-            hint={`Left blank, today: ${today()}. What becomes of ${name} is done with a day that has come.`}
+            hint={`Left blank, today: ${today()}. To set what becomes of ${name}, give today or a day before.`}
           />
         </div>
         {runsOnIt > 0 && (
@@ -429,7 +429,7 @@ export function ReplaceItem({
                 handHint ||
                 (handOver
                   ? "Each names the item that takes the place as its host, from the replacement on. Unticked, each stays on this one."
-                  : "Each stays on this one, which is no fault: it is given another host on its own page.")
+                  : "Each stays on this one. This is no fault: give it another host on its own page.")
               }
             />
             <HostedNames hid={item.hid} />

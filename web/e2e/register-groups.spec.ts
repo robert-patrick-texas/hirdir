@@ -80,7 +80,7 @@ test("the groups ticked now are registered with a system, and leave it, by two b
   await expect(outcome).not.toContainText(stacks[0]);
   // With none ticked there is nothing to press.
   await box(stacks[1]).uncheck();
-  await expect(names).toHaveText("No group is ticked. Tick the groups in the list below.");
+  await expect(names).toHaveText("No group ticked. Tick groups in the list below.");
   await expect(join).toBeDisabled();
   await expect(leave).toBeDisabled();
   await panel.getByRole("button", { name: "Close" }).click();
@@ -107,7 +107,7 @@ test("the groups ticked now are registered with a system, and leave it, by two b
   await asks.getByRole("button", { name: "Cancel" }).click();
   await expect(outcome).toHaveCount(0);
   await leave.click();
-  await asks.getByRole("button", { name: "Take it out" }).click();
+  await asks.getByRole("button", { name: "Remove" }).click();
   await expect(outcome).toContainText(`${stacks[0]} left ${monitor}.`);
 
   await openGroup(page, stacks[0]);

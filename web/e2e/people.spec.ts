@@ -219,7 +219,7 @@ test("P-173: an Admin renames a user, who signs in under the new name and not th
   await field.fill("");
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  await expect(details).toContainText("Must not be blank.");
+  await expect(details).toContainText("Required.");
   await field.fill("not a name");
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(field).toHaveAttribute("aria-invalid", "true");

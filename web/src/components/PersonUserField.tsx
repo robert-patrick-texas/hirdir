@@ -43,7 +43,7 @@ export function PersonUserField({ leaveOut = [], ...props }: PersonUserFieldProp
     <PickField
       {...props}
       noun={["person", "people"]}
-      how="To choose one, type a part of the username or of the name. Only a person who is not retired is offered."
+      how="Type part of the username or the name, then choose. Retired people are left out."
       find={(typed, signal) => findPeople(typed, leaveOut, signal)}
     />
   );

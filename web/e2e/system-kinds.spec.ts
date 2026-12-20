@@ -159,7 +159,7 @@ test("P-170: the kinds of external system are a list of Admin › Choices", asyn
     await offer(page, "other", false);
     form = await newSystemForm(page);
     await expect(form.getByLabel("Kind")).toHaveValue("");
-    await expect(form).toContainText("A kind is needed");
+    await expect(form).toContainText("Choose a kind.");
     await form.getByLabel("Name (required)").fill(kindless);
     await form.getByRole("button", { name: "Create system" }).click();
     await expect(form.getByLabel("Kind")).toHaveAttribute("aria-invalid", "true");

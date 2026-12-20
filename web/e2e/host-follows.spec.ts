@@ -199,9 +199,7 @@ test("Retire on a server names what runs on it, and on that, before it asks, and
     host_item_hid: hidOf(esx(1)),
   });
   await dialog.getByRole("button", { name: "Retire item" }).click();
-  await expect(page.locator(".alert-ok")).toHaveText(
-    "The item was retired, and with it 4 items that ran on it.",
-  );
+  await expect(page.locator(".alert-ok")).toHaveText("Item retired, with 4 items that ran on it.");
   // What ran on it is retired, its own page says. While the page reads it, the page says
   // Loading…, heard as it comes (P-375).
   const releaseItem = await hold(page, "GET", `**/api/v1/items/${hidOf(container)}*`);

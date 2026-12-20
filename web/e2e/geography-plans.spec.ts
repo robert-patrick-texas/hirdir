@@ -134,13 +134,13 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
   // Its page says that this reason is what everything it has shows.
   await expect(page.getByTestId("owner-reason")).toHaveText(why);
   await expect(page.getByTestId("owner-reason-shown")).toContainText(
-    "every item and group that has this owner is marked as an exception",
+    "every item and group of this owner shows as an exception, with this reason",
   );
   const ownerPage = page.url();
 
   // The first of its people is the primary; another is added, and made the primary,
   // which makes the first an alternate in the same change.
-  await expect(page.getByText("This owner has no people yet.")).toBeVisible();
+  await expect(page.getByText("No people yet.")).toBeVisible();
   const add = region(page, "Add a person");
   await add.getByLabel("Contact").selectOption({ label: offered(dana, danaMail) });
   await add.getByRole("button", { name: "Add person" }).click();
@@ -242,7 +242,7 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
   const ownerDetails = region(page, "Details");
   await ownerDetails.getByLabel("Reason for the exception").fill(whyNow);
   await ownerDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The owner was saved.")).toBeVisible();
+  await expect(page.getByText("Owner saved.")).toBeVisible();
   await page.goto(itemPage);
   await expect(page.getByTestId("owner-exception-reason")).toHaveText(whyNow);
 

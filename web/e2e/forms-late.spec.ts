@@ -460,7 +460,7 @@ test("what is typed in a group's name and description stays while the group is r
   await name.fill("");
   await save.click();
   await expect(name).toHaveAttribute("aria-invalid", "true");
-  await expect(form).toContainText("Must not be blank.");
+  await expect(form).toContainText("Required.");
   await settled();
   expect(sent, "a blank name was sent").toEqual([]);
   expect(await read(request, headers, path)).toMatchObject({

@@ -162,7 +162,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (set) send(set, `What is seen of ${whose} was recorded.`);
+        if (set) send(set, `Observed status of ${whose} recorded.`);
       }}
     >
       <Problem
@@ -183,7 +183,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
           disabled={busy}
           hint={withNote(
             meanwhile,
-            "Online, Degraded and Unreachable are seen on the network. Present is what a person saw of something that is never on the network, such as a fibre tester, a power unit with no management connection or a spare on a shelf: it is where it should be and in order, and the moment says when it was last checked.",
+            "Online, Degraded and Unreachable are seen on the network. Present is for a thing never on the network: a fibre tester, a power unit with no management connection, a spare on a shelf. A person saw it in place and in order. The time says when they last checked.",
           )}
         >
           <option value="">Choose what is seen</option>
@@ -217,7 +217,7 @@ export function Observation({ whose, status, busy, error, onChange, onReload }: 
             disabled={busy}
             onClick={() => {
               const clear = observationPatch("clear", status);
-              if (clear) send(clear, `What was seen of ${whose} was cleared.`);
+              if (clear) send(clear, `Observed status of ${whose} cleared.`);
             }}
           >
             Clear what is seen

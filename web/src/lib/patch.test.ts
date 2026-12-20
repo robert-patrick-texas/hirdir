@@ -229,7 +229,7 @@ describe("buildPatch", () => {
     ];
     const user = { row_version: 3, username: "kim-lee", notes: "Night shift" };
     const built = buildPatch(specs, user, { username: "  ", notes: "" });
-    expect(built.errors).toEqual({ username: "Must not be blank." });
+    expect(built.errors).toEqual({ username: "Required." });
     expect(built.body).toEqual({ row_version: 3, notes: null });
     expect(holdsChange(built)).toBe(true);
     // A record that holds none is no change while the field is left blank.
@@ -258,7 +258,7 @@ describe("buildCreate", () => {
 
   it("asks for a required field before sending", () => {
     const specs: FieldSpec[] = [{ name: "label", label: "Label", kind: "text", required: true }];
-    expect(buildCreate(specs, formOf(specs)).errors).toEqual({ label: "Must not be blank." });
+    expect(buildCreate(specs, formOf(specs)).errors).toEqual({ label: "Required." });
     expect(buildCreate(specs, { label: "Network Engineering" }).errors).toEqual({});
   });
 
@@ -360,7 +360,7 @@ describe("a field that is asked for only sometimes", () => {
 
   it("is required of a new record only while it is asked for", () => {
     expect(buildCreate(specs, { type: "cluster", managed_as: "" }).errors).toEqual({
-      managed_as: "Must not be blank.",
+      managed_as: "Required.",
     });
     const stack = buildCreate(specs, { type: "stack", managed_as: "" });
     expect(stack.errors).toEqual({});

@@ -9,6 +9,7 @@
 
 import { colourProblem } from "./colour";
 import type { TextFormat } from "./formats";
+import { WHOLE_NUMBER } from "./words";
 
 export type FieldKind =
   /** One line of text. */
@@ -287,7 +288,7 @@ function sameSet(one: readonly string[], other: readonly string[]): boolean {
 export type Read = { value: unknown } | { error: string };
 
 /** What a required field says when it is left blank, in a new record and in a change. */
-const BLANK = "Must not be blank.";
+const BLANK = "Required.";
 
 /**
  * Whether a value read from a field is one: not blank and not an empty list. 0.9.25: No is
@@ -327,7 +328,7 @@ function readValue(spec: FieldSpec, value: FormValue | undefined): Read {
     return { error: `At most ${spec.maxLength} characters: this has ${length}.` };
   }
   if (spec.kind === "integer") {
-    if (!/^\d{1,15}$/.test(typed)) return { error: "A whole number, with digits only." };
+    if (!/^\d{1,15}$/.test(typed)) return { error: WHOLE_NUMBER };
     return { value: Number.parseInt(typed, 10) };
   }
   if (spec.kind === "decimal") {

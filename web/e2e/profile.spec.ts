@@ -331,7 +331,7 @@ test("P-294, P-295: a View-only person changes their details, their operator and
   await name.fill("");
   await email.fill(kim.email);
   await saveDetails.click();
-  await expect(details.locator(".field-error")).toHaveText("Must not be blank.");
+  await expect(details.locator(".field-error")).toHaveText("Required.");
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await expect(name).toBeFocused();
   await expect(email).not.toHaveAttribute("aria-invalid", "true");

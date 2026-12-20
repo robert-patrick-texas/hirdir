@@ -5,6 +5,7 @@
 import type { Schemas } from "../api";
 import { plural } from "./format";
 import { kindPath } from "./preview";
+import { retireWhat } from "./words";
 
 export type RetiredMany = Schemas["RetiredMany"];
 export type DeletedMany = Schemas["DeletedMany"];
@@ -183,8 +184,8 @@ export function goesWithItText(count: number, deeper: boolean): string {
 
 /** 0.9.8: what the page of an item says once it is retired, with what went with it. */
 export function itemRetiredText(hosted: number): string {
-  if (hosted === 0) return "The item was retired.";
-  return `The item was retired, and with it ${plural(hosted, "item that ran", "items that ran")} on it.`;
+  if (hosted === 0) return "Item retired.";
+  return `Item retired, with ${plural(hosted, "item that ran", "items that ran")} on it.`;
 }
 
 /**
@@ -221,7 +222,7 @@ export function deletedText(kind: RemovalKind, answer: DeletedMany, ticked = tru
 
 /** The question before a Retire of the rows ticked. */
 export function retireQuestion(kind: RemovalKind, count: number): string {
-  return `Retire ${countOf(kind, count)}?`;
+  return retireWhat(countOf(kind, count));
 }
 
 /** How many records one request retires or deletes, at most, as the server takes them. */
