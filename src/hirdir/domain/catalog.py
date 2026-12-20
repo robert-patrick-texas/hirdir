@@ -519,8 +519,16 @@ def _checked_entry(
     ):
         if name in fields:
             given = records.clean(fields[name], name)
-            unchanged = entry is not None and given == getattr(entry, name)
-            if given is not None and not unchanged:
+            held_now = getattr(entry, name) if entry is not None else None
+            if (
+                given is not None
+                and held_now is not None
+                and records.key(given) == records.key(held_now)
+            ):
+                # The value it has, in any case, stays as the list spells it, though the
+                # list offers it no more (P-393).
+                given = held_now
+            elif given is not None:
                 # Looked up once while a file of models is worked, which changes no choice.
                 given = held.kept(
                     db,
