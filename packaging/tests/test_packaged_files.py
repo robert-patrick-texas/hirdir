@@ -1684,6 +1684,84 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
         assert "own_admin_state" not in shown[name]["properties"]
 
 
+def test_the_install_page_and_the_package_test_say_of_the_platform_as_the_code() -> None:
+    """The notes of the upgrade to 0.9.30, the newest, and what the package test asks for
+    it: migration 0024 adds `catalog_entries.platform` and `items.platform`, blank, and
+    loads the list `platform` with six values, creates no table and writes no event; the
+    file of the package test declares each column as the model does, and looks for the list
+    as the migration loads it; the notes say what the file looks for (P-393)."""
+    import importlib.util
+
+    from sqlalchemy.dialects import sqlite
+
+    from hirdir.db.models import CatalogEntry, Item
+    from hirdir.domain import catalog, choices
+    from hirdir.io import bundle
+
+    versions = ROOT / "src/hirdir/db/migrations/versions"
+    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
+    assert revision == "0024"
+    (migration,) = versions.glob(f"{revision}_*.py")
+    source = migration.read_text(encoding="utf-8")
+    assert 'down_revision = "0023"' in source
+    # Columns and a list, no table and no event: the pass whose migration fails puts the
+    # trigger in its way, and the upgrade is to leave the audit trail as it was.
+    assert "op.create_table" not in source
+    assert "audit_events" not in source
+    assert source.count('add_column(sa.Column("platform", sa.String(40)))') == 2
+    spec = importlib.util.spec_from_file_location("migration_0024", migration)
+    assert spec is not None
+    assert spec.loader is not None
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    assert loaded.LIST == catalog.PLATFORMS == "platform"
+    assert loaded.LIST in choices.LISTS
+    values = [value for value, _ in loaded.PLATFORMS]
+    assert values == ["cisco_ios", "cisco_nxos", "cisco_xr", "juniper_junos", "arista_eos", "linux"]
+
+    hook = (PACKAGING / "package-test.d" / f"migration-{revision}.sh").read_text(encoding="utf-8")
+    assert "\nwrites_no_event=yes\n" in hook
+    assert "upgrade_events" not in hook
+    assert "fail_by" not in hook
+    assert "\nmay_add[choices]=yes\n" in hook
+    for model in (CatalogEntry, Item):
+        column = model.__table__.c["platform"]
+        declared = column.type.compile(dialect=sqlite.dialect())
+        said = f"platform {declared} {'NULL' if column.nullable else 'NOT NULL'} -"
+        assert f"\nalso new_columns {model.__tablename__} '{said}'\n" in hook
+    for function in ("before_0024", "changed_0024", "after_0024"):
+        assert f"\n{function}() {{\n" in hook
+    # The list as the migration loads it: each value with its label, ten apart, offered.
+    listed = ", ".join(
+        f'["{value}", "{label}", {(place + 1) * 10}, true]'
+        for place, (value, label) in enumerate(loaded.PLATFORMS)
+    )
+    assert f"'200 [{listed}]'" in hook
+    # The version of the bundle, 1.4.0 or a later one in a later release, and the columns of
+    # the files, each after the column the notes name.
+    assert '[[int(n) for n in d["contract_version"].split(".")] >= [1, 4, 0], ' in hook
+    assert [int(n) for n in bundle.CONTRACT_VERSION.split(".")] >= [1, 4, 0]
+    assert "local after=function first=$witness_entry second=$witness_second" in hook
+    assert "after=do_not_renew" in hook
+    assert '[["hid", "serial_number", "platform", "platform_source"], ' in hook
+
+    # The notes.
+    assert "### From 0.9.29 to 0.9.30" in INSTALL
+    notes = INSTALL.split("### From 0.9.29 to 0.9.30\n", 1)[1].split("\n### ", 1)[0]
+    page = " ".join(notes.split("\n## ", 1)[0].split())
+    assert f"The schema goes from revision `0023` to `{revision}`." in page
+    assert "Two columns are added (P-393): `platform` of the catalog entries" in page
+    assert "and `platform` of the items, an item's own. Both are blank" in page
+    named = ", ".join(f"`{value}`" for value in values[:-1]) + f" and `{values[-1]}`"
+    assert f"The list `platform` is added, with six values: {named}." in page
+    assert "the upgrade writes no audit event" in page
+    assert f"says `contract_version` `{bundle.CONTRACT_VERSION}`" in page
+    assert "gives `platform` on each catalog entry and on each device" in page
+    assert "**A file of models has the column `platform`**, after `function`" in page
+    assert "has `platform`**, after `do_not_renew`, with `platform_source`" in page
+    assert "Going back to 0.9.29 is by the backup the upgrade took" in page
+
+
 def test_the_searches_of_the_install_page_find_each_character_that_cannot_be_seen(
     tmp_path: Path,
 ) -> None:

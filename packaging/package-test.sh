@@ -137,7 +137,8 @@
 # sides of a circuit and the network it reaches, the lists of countries and states, and
 # the input formats, and S66, S67, S69, S72, S73 and S78 for the levels of an external system
 # and the box, what a tool reports, the bundle that another tool reads, and what an upgrade
-# makes of the systems and the files of 0.9.19. The others, marked pkg, are about the package alone, or about a record that has no
+# makes of the systems and the files of 0.9.19, and S80 for the platform of a model and of
+# an item. The others, marked pkg, are about the package alone, or about a record that has no
 # scenario of its own yet, such as the condition of an item and the health of a stack.
 #
 # The files are sent with curl, as the API takes them. The client commands of the
