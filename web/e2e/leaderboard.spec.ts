@@ -319,7 +319,7 @@ test("the scoreboard: how an operator's items have it, and the groups ranked", a
   // The groups: G, with its two members, G2 nested in it and three items under it; G2 with
   // one; and the items under no group, a row with no rank.
   const groups = page.getByTestId("score-groups");
-  await expect(groups.getByRole("caption")).toContainText("The device groups of the items in view");
+  await expect(groups.getByRole("caption")).toContainText("Device groups of the items in view");
   await groups.getByRole("button", { name: "Items", exact: true }).click();
   const g = groups.locator(`tbody tr[data-group="${ids.g}"]`);
   const g2 = groups.locator(`tbody tr[data-group="${ids.g2}"]`);

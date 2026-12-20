@@ -119,10 +119,10 @@ describe("the dates of each side (P-320)", () => {
       effective: zInForce({ disconnected_on: "2027-04-30" }),
     };
     expect(retiredText({ ...zOwn, cost_side: "z" })).toMatch(
-      /until 2027-04-30, when its Z side, whose dates decide, was disconnected,/,
+      /until 2027-04-30, when its Z side was disconnected\. The Z side's dates decide\./,
     );
     expect(retiredText({ ...NO_DATES, cost_side: "z" })).toMatch(
-      /^This circuit is retired, with no day its Z side, whose dates decide, was disconnected:/,
+      /^This circuit is retired, with no day its Z side was disconnected\. The Z side's dates decide,/,
     );
   });
 });
@@ -678,11 +678,11 @@ describe("a carrier network offered for a Z side", () => {
 describe("what the take-out of circuits from a carrier network says", () => {
   it("counts those that left, and names those that stay by their Z side", () => {
     expect(takenOutText("Example MPLS", 1, ["Site-1 MPLS"])).toBe(
-      "1 circuit was taken out of Example MPLS. Site-1 MPLS stays in it by its Z side: a circuit leaves a carrier network by a change of its Z side.",
+      "1 circuit removed from Example MPLS. Site-1 MPLS stays in it by its Z side. To move a circuit out of a carrier network, change its Z side.",
     );
-    expect(takenOutText("Example MPLS", 2, [])).toBe("2 circuits were taken out of Example MPLS.");
+    expect(takenOutText("Example MPLS", 2, [])).toBe("2 circuits removed from Example MPLS.");
     expect(takenOutText("Example MPLS", 0, ["A", "B"])).toBe(
-      "No circuit was taken out of Example MPLS. A, B stay in it by their Z side: a circuit leaves a carrier network by a change of its Z side.",
+      "No circuit removed from Example MPLS. A, B stay in it by their Z side. To move a circuit out of a carrier network, change its Z side.",
     );
   });
 });

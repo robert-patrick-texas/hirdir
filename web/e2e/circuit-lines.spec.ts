@@ -326,7 +326,7 @@ test("S48: both circuits in one group, whose cost is one sum", async ({ page, ac
     .locator("[row-id]", { hasText: second });
   await secondRow.locator('[col-id="enterprise_circuit_id"]').click();
   await page.getByRole("button", { name: "Take out of the group" }).click();
-  await expect(page.getByText(`1 circuit was taken out of ${group}.`)).toBeVisible();
+  await expect(page.getByText(`1 circuit removed from ${group}.`)).toBeVisible();
   await expect(page.getByTestId("group-circuits")).toHaveText("1");
   await expect(page.getByTestId("group-monthly-cost")).toHaveText("1,000.00");
   await expect(page.getByTestId("group-annual-cost")).toHaveText("12,000.00");

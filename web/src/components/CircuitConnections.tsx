@@ -18,6 +18,7 @@ import { plural } from "../lib/format";
 import { useLoad } from "../lib/hooks";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { useSorting } from "../lib/useSorting";
+import { LOADING } from "../lib/words";
 import { Problem } from "./Problem";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
@@ -155,7 +156,7 @@ export function CircuitsHere(props: { place: { hid: string; path: string; name: 
         <Link to={grid}>In the grid of circuits</Link>
       </p>
       <Problem error={found.error} />
-      {found.loading && !found.data && <UnderWay words="Loading…" />}
+      {found.loading && !found.data && <UnderWay words={LOADING} />}
       {found.data && circuits.length === 0 && <p className="muted">No circuit has a side here.</p>}
       {found.data && !whole && (
         <p className="hint">

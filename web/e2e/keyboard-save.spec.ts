@@ -567,7 +567,7 @@ test("a save that changes which fields the form has keeps the keyboard in its fi
   await state.fill("Pembroke");
   const letGo = await hold(page, "GET", `**/api/v1/sites/${site.hid}`);
   await press(state);
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await change(request, headers, "patch", `/sites/${site.hid}`, { country: "US", state: null });
   letGo();
   await expect(page.locator('select[name="state"]')).toBeVisible();

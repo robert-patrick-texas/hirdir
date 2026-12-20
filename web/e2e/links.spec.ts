@@ -141,7 +141,7 @@ test("S46: links on a site, a location, a catalog entry and the item of that mod
   await siteLinks.getByRole("button", { name: "Add links" }).click();
   await fillLink(siteLinks, 1, SITE_PAGE.url, SITE_PAGE.text);
   await siteLinks.getByRole("button", { name: "Save the links" }).click();
-  await expect(page.getByText("The links were saved.")).toBeVisible();
+  await expect(page.getByText("Links saved.")).toBeVisible();
   await expect(shown(page)).toHaveCount(1);
   await expect(shown(page).first()).toHaveText(SITE_PAGE.text);
   await expect(shown(page).first()).toHaveAttribute("href", SITE_PAGE.url);
@@ -177,7 +177,7 @@ test("S46: links on a site, a location, a catalog entry and the item of that mod
     .click();
   await expect(roomLinks.getByRole("group", { name: "Link 3", exact: true })).toHaveCount(0);
   await roomLinks.getByRole("button", { name: "Save the links" }).click();
-  await expect(page.getByText("The links were saved.")).toBeVisible();
+  await expect(page.getByText("Links saved.")).toBeVisible();
   // In the order given: the one with no text shows its address.
   await expect(shown(page)).toHaveText([RACKS, PLAN.text]);
   await expect(shown(page).nth(1)).toHaveAttribute("href", PLAN.url);
@@ -201,7 +201,7 @@ test("S46: links on a site, a location, a catalog entry and the item of that mod
     .getByRole("button", { name: "Up" })
     .click();
   await entryLinks.getByRole("button", { name: "Save the links" }).click();
-  await expect(page.getByText("The links were saved.")).toBeVisible();
+  await expect(page.getByText("Links saved.")).toBeVisible();
   await expect(shown(page)).toHaveText([GUIDE.text, SHEET.text]);
   await expectSafe(shown(page));
 

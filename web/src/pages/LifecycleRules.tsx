@@ -13,6 +13,7 @@ import { useRules } from "../lib/lists";
 import type { FieldSpec } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, saved } from "../lib/words";
 
 function listed(values: readonly string[]): string {
   return values.length > 0 ? values.join(", ") : "—";
@@ -75,7 +76,7 @@ export function LifecycleRules() {
       <Problem error={rules.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {rules.loading && !rules.data && <UnderWay words="Loading…" />}
+      {rules.loading && !rules.data && <UnderWay words={LOADING} />}
       {rules.data && (
         <div className="scroll">
           <table>
@@ -148,7 +149,7 @@ export function LifecycleRules() {
                         states={stateNames(rows)}
                         onClose={() => close(rule.hid)}
                         onSaved={() => {
-                          setDone(`The rule of ${rule.state} was saved.`);
+                          setDone(saved(`Rule of ${rule.state}`));
                           close(rule.hid, true);
                           rules.reload();
                         }}

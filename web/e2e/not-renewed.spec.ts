@@ -84,7 +84,7 @@ test("S42: the flag on a model and on an item, the coverage report, and a renewa
   await expect(page.getByTestId("entry-do-not-renew")).toHaveAttribute("data-value", "false");
   await region(page, "Details").getByLabel("Not to be renewed").check();
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The catalog entry was saved.")).toBeVisible();
+  await expect(page.getByText("Catalog entry saved.")).toBeVisible();
   await expect(page.getByTestId("entry-do-not-renew")).toHaveAttribute("data-value", "true");
 
   // One telephone says No of its own; the first has the model's, with that source.

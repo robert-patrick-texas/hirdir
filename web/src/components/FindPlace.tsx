@@ -13,6 +13,7 @@ import { plural } from "../lib/format";
 import { useAsked, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { locationSearch, placePath, siteSearch } from "../lib/places";
+import { SEARCHING } from "../lib/words";
 import { TextField } from "./Field";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
@@ -77,7 +78,7 @@ function Matches({
   return (
     <div className="find-place-level">
       <Problem error={found.error} />
-      {found.loading && !found.data && <UnderWay words="Looking…" />}
+      {found.loading && !found.data && <UnderWay words={SEARCHING} />}
       <h3 id={heading} className="find-place-heading">
         {name}
       </h3>

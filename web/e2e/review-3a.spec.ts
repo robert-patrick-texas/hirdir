@@ -678,8 +678,8 @@ test("small words: a create says so with a link, a bulk edit's preview speaks of
   const regionMade = answer(page, "POST", "/regions");
   await newRegion.getByRole("button", { name: "Create region" }).click();
   expect((await regionMade).status(), "the region is made").toBe(201);
-  const said = page.getByRole("status").filter({ hasText: "was created." });
-  await expect(said).toHaveText(`Region ${label("Northreach")} was created.`);
+  const said = page.getByRole("status").filter({ hasText: "created." });
+  await expect(said).toHaveText(`Region ${label("Northreach")} created.`);
   await expect(said).toBeInViewport();
   const link = said.getByRole("link", { name: label("Northreach") });
   await expect(link).toHaveAttribute("href", /\/geography\/region\//);
@@ -696,9 +696,7 @@ test("small words: a create says so with a link, a bulk edit's preview speaks of
   await newEntry.getByRole("button", { name: "Create catalog entry" }).click();
   expect((await entryMade).status(), "the catalog entry is made").toBe(201);
   await entryOpened;
-  await expect(said).toHaveText(
-    `Catalog entry ${label("Sample Networks")} SN-4X-${id} was created.`,
-  );
+  await expect(said).toHaveText(`Catalog entry ${label("Sample Networks")} SN-4X-${id} created.`);
 
   // A bulk edit's preview: nothing to create, and the rows in the order of the items.
   const tenListed = () => queried(page, "/items/query", host("row-0"));

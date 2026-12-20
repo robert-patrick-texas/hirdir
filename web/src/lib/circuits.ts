@@ -8,6 +8,7 @@
 
 import type { Schemas } from "../api/client";
 import type { FilterNode } from "./filter";
+import { plural } from "./format";
 import { choiceLabel, choiceOptions } from "./options";
 import type { FieldSpec, FormValue, FormValues, Option } from "./patch";
 import { placePath } from "./places";
@@ -582,7 +583,7 @@ export function notInServiceText(
     return `${It} was disconnected on ${disconnected}. ${then}`;
   }
   if (circuit.record_status === "retired") {
-    return `It was retired with no day ${it} was disconnected: taken out, it is in service on no day. ${then}`;
+    return `It was retired with no day ${it} was disconnected, so it is in service on no day. ${then}`;
   }
   return `It is not in service today. ${then}`;
 }
@@ -597,11 +598,11 @@ export function retiredText(circuit: CircuitDates & Pick<Circuit, "cost_side">):
   if (side === "a") {
     return disconnected
       ? `This circuit is retired. It was in service until ${disconnected}, and counts for that time in what circuits cost.`
-      : "This circuit is retired, with no day it was disconnected: it was taken out, and is in service on no day.";
+      : "This circuit is retired, with no day it was disconnected. So it is in service on no day.";
   }
   return disconnected
-    ? `This circuit is retired. It was in service until ${disconnected}, when its Z side, whose dates decide, was disconnected, and counts for that time in what circuits cost.`
-    : "This circuit is retired, with no day its Z side, whose dates decide, was disconnected: it was taken out, and is in service on no day.";
+    ? `This circuit is retired. It was in service until ${disconnected}, when its Z side was disconnected. The Z side's dates decide. It counts for that time in what circuits cost.`
+    : "This circuit is retired, with no day its Z side was disconnected. The Z side's dates decide, so it is in service on no day.";
 }
 
 // --- the network a Z side reaches (P-319, P-320) ----------------------------------------
@@ -634,13 +635,13 @@ export function byZSide(circuit: Pick<Circuit, "z_group_hid">, groupHid: string)
 export function takenOutText(group: string, taken: number, stay: readonly string[]): string {
   const said =
     taken === 0
-      ? `No circuit was taken out of ${group}.`
-      : `${taken} ${taken === 1 ? "circuit" : "circuits"} ${taken === 1 ? "was" : "were"} taken out of ${group}.`;
+      ? `No circuit removed from ${group}.`
+      : `${plural(taken, "circuit")} removed from ${group}.`;
   if (stay.length === 0) return said;
   const named = stay.length <= 3 ? stay.join(", ") : `${stay.length} circuits`;
   const verb = stay.length === 1 ? "stays" : "stay";
   const their = stay.length === 1 ? "its" : "their";
-  return `${said} ${named} ${verb} in it by ${their} Z side: a circuit leaves a carrier network by a change of its Z side.`;
+  return `${said} ${named} ${verb} in it by ${their} Z side. To move a circuit out of a carrier network, change its Z side.`;
 }
 
 /** The networks a vendor is the carrier of. */

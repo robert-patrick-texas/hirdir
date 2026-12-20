@@ -21,6 +21,7 @@ import {
   refusedText,
   sizeText,
 } from "../lib/references";
+import { removeFrom, saved as savedText } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField } from "./Field";
 import { Problem } from "./Problem";
@@ -135,8 +136,8 @@ export function ReferenceChanges(props: ReferenceChangesProps) {
       <EditReference {...props} level={sub} />
       {reference.form === "file" && <NewEdition {...props} level={sub} />}
       <PutOn {...props} level={sub} />
-      <section aria-label="Take off or erase">
-        <Heading level={sub}>Take off or erase</Heading>
+      <section aria-label="Remove or delete">
+        <Heading level={sub}>Remove or delete</Heading>
         {here && <TakeOff {...props} here={here} />}
         <Erase {...props} />
       </section>
@@ -196,7 +197,7 @@ function EditReference(props: PartProps) {
             path: { hid: reference.hid },
             body,
           });
-          said.current = `${saved.title} was saved.`;
+          said.current = savedText(saved.title);
           return saved;
         }}
         onSaved={() => onChanged(said.current)}
@@ -258,8 +259,8 @@ function NewEdition(props: PartProps) {
     <section aria-label="New edition">
       <Heading level={level}>New edition</Heading>
       <p>
-        A new edition replaces {now} on {where}, at once, and keeps its title and kind. The content
-        it has now is erased.
+        A new edition replaces {now} on {where}, at once, and keeps its title and kind. It deletes
+        the content the file has now.
       </p>
       <RecordsOf reference={reference} />
       <form onSubmit={submit} className="stack" noValidate>
@@ -387,7 +388,7 @@ function PutOn({ reference, level, onChanged, onRemoved }: PartProps) {
 function TakeOff(props: ReferenceChangesProps & { here: Here }) {
   const { reference, here, onChanged, onReload, onRemoved } = props;
   const action = useAction(undefined, undefined, onRemoved);
-  const label = `Take off this ${here.what}`;
+  const label = `Remove from this ${here.what}`;
 
   async function takeOff() {
     const result = await action.run(() =>
@@ -398,8 +399,8 @@ function TakeOff(props: ReferenceChangesProps & { here: Here }) {
     if (!result.ok) return;
     onChanged(
       result.value.erased
-        ? `${reference.title} was taken off this ${here.what}, the last record it was on, and erased.`
-        : `${reference.title} was taken off this ${here.what}.`,
+        ? `${reference.title} removed from this ${here.what}, the last record it was on, and deleted.`
+        : `${reference.title} removed from this ${here.what}.`,
       true,
     );
   }
@@ -416,12 +417,12 @@ function TakeOff(props: ReferenceChangesProps & { here: Here }) {
         {reference.attachment_count <= 1 ? (
           <ConfirmButton
             label={label}
-            title={`Take ${reference.title} off the last record it is on?`}
-            confirmLabel="Take it off and erase it"
+            title={removeFrom(reference.title, "the last record it is on")}
+            confirmLabel="Remove and delete it"
             onConfirm={takeOff}
             disabled={action.busy}
           >
-            <p>This {here.what} is the only record it is on: taken off, it is erased.</p>
+            <p>This {here.what} is the only record it is on, so removing it deletes it.</p>
             <p>{erasureText(reference.form, 1)}</p>
           </ConfirmButton>
         ) : (
@@ -442,20 +443,20 @@ function Erase({ reference, onChanged, onReload, onRemoved }: ReferenceChangesPr
     const result = await action.run(() =>
       api.request("delete", "/api/v1/reference-files/{hid}", { path: { hid: reference.hid } }),
     );
-    if (result.ok) onChanged(`${reference.title} was erased from every record it was on.`, true);
+    if (result.ok) onChanged(`${reference.title} deleted from every record it was on.`, true);
   }
 
   return (
     <div className="stack">
       <Problem error={action.error} onReload={onReload} />
       <p className="hint">
-        Erased, it goes from {plural(reference.attachment_count, "record")} at once.
+        Deletes it from {plural(reference.attachment_count, "record")} at once.
       </p>
       <div className="actions">
         <ConfirmButton
-          label="Erase"
-          title={`Erase ${reference.title}?`}
-          confirmLabel="Erase it"
+          label="Delete"
+          title={`Delete ${reference.title}?`}
+          confirmLabel="Delete it"
           onConfirm={erase}
           disabled={action.busy}
         >

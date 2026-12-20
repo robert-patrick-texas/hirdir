@@ -325,7 +325,7 @@ test("an address in a country with no states takes its state as text, and a stat
   expect(kept).not.toHaveProperty("state");
   expect(kept).not.toHaveProperty("country");
   expect(kept).not.toHaveProperty("time_zone");
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(chosen(held)).toHaveText(`${typed} (not in the list)`);
   await held.selectOption({ label: northern });
   const patched = page.waitForRequest(
@@ -335,7 +335,7 @@ test("an address in a country with no states takes its state as text, and a stat
   const change = (await patched).postDataJSON() as Record<string, unknown>;
   expect(change).toMatchObject({ state: "NP" });
   expect(change).not.toHaveProperty("country");
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(facts).toContainText(`1 Example Way, Exampleton, ${northern}, ${land}`);
 
   // It is no longer among the addresses not in the lists, once the server has said what is.
@@ -385,7 +385,7 @@ test("a blank country is the United States, sent beside an address and not alone
   const change = (await patched).postDataJSON() as Record<string, unknown>;
   expect(change).toMatchObject({ city: "Springfield", state: "TX", country: "US" });
   expect(change).not.toHaveProperty("ship_country");
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(page.getByTestId("place-facts")).toContainText("Springfield, Texas, United States");
   // The site still inherits its shipping address: none is in force.
   await expect(page.getByTestId("ship-address")).toHaveAttribute("data-standing", "none");
@@ -508,7 +508,7 @@ test("a country an address holds is not removed; once none does, it is removed w
   );
   await details.getByRole("button", { name: "Save" }).click();
   expect((await patched).postDataJSON()).toMatchObject({ country: "US", state: "TX" });
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(page.getByTestId("place-facts")).toContainText(
     "1 Example Way, Exampleton, Texas, United States",
   );

@@ -13,6 +13,7 @@ import { queryBody } from "../lib/gridQuery";
 import { groupTypeLabel } from "../lib/groups";
 import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import { PICK_LIMIT } from "../lib/pick";
+import { SEARCHING } from "../lib/words";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -111,9 +112,7 @@ export function SearchPicker(props: SearchPickerProps) {
                 : `Every ${noun[0]} that matches is taken.`}
             </p>
           )}
-          {searching && found.loading && !found.data && (
-            <UnderWay words="Searching…" live={false} />
-          )}
+          {searching && found.loading && !found.data && <UnderWay words={SEARCHING} live={false} />}
         </div>
         {offers.length > 0 && (
           <ul className="pick-results" aria-label={`${capital} that match`}>

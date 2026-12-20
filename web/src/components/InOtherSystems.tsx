@@ -150,7 +150,7 @@ export function LinkedSystems(props: LinkedSystemsProps) {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/external-ids/{hid}", { path: { hid: held.hid } }),
     );
-    if (result.ok) changed(row, `The ID of ${whose} in ${row.system.name} was removed.`);
+    if (result.ok) changed(row, `ID of ${whose} in ${row.system.name} removed.`);
   }
 
   return (
@@ -218,8 +218,8 @@ export function LinkedSystems(props: LinkedSystemsProps) {
                             onConfirm={() => remove(row)}
                           >
                             <p>
-                              The ID {held.external_id} is taken off the record, and a link made of
-                              it goes. The audit trail holds what it was.
+                              This removes the ID {held.external_id} from the record, and the link
+                              made from it. The audit trail keeps what it was.
                             </p>
                           </ConfirmButton>
                         )}

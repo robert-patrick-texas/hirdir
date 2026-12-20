@@ -319,8 +319,8 @@ test("a file dropped, put on more records, taken off one, then erased from every
   await openPlace(page, "location", ids.building ?? "", buildingPath);
   panel = await openChanges(page, title);
   await expect(panel).toContainText("It stays on the 2 other records it is on.");
-  await panel.getByRole("button", { name: "Take off this location" }).click();
-  await expect(filesOf(page).getByText(`${title} was taken off this location.`)).toBeVisible();
+  await panel.getByRole("button", { name: "Remove from this location" }).click();
+  await expect(filesOf(page).getByText(`${title} removed from this location.`)).toBeVisible();
   await expect(
     row(filesOf(page).getByRole("region", { name: "Its own", exact: true }), title),
   ).toHaveCount(0);
@@ -330,19 +330,19 @@ test("a file dropped, put on more records, taken off one, then erased from every
   // Erased from the rack: it says first what that does, and the backups keep a copy.
   await openPlace(page, "location", ids.rack ?? "", rackPath);
   panel = await openChanges(page, title);
-  await panel.getByRole("button", { name: "Erase", exact: true }).click();
-  const ask = page.getByRole("dialog", { name: `Erase ${title}?` });
+  await panel.getByRole("button", { name: "Delete", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: `Delete ${title}?` });
   await expect(ask).toContainText(
-    "The file and its content are erased at once, from all 2 records it is on.",
+    "This deletes the file and its content at once, from all 2 records it is on.",
   );
   await expect(ask).toContainText(
     "The backups on the server keep a copy until they rotate out: 14 days, unless the server is set otherwise.",
   );
   await expect(ask.getByRole("link", { name: rackPath, exact: true })).toBeVisible();
   await expect(ask.getByRole("link", { name: sitePath, exact: true })).toBeVisible();
-  await ask.getByRole("button", { name: "Erase it" }).click();
+  await ask.getByRole("button", { name: "Delete it" }).click();
   await expect(
-    filesOf(page).getByText(`${title} was erased from every record it was on.`),
+    filesOf(page).getByText(`${title} deleted from every record it was on.`),
   ).toBeVisible();
   await expect(row(filesOf(page), title)).toHaveCount(0);
   // Gone from the site as well.
@@ -380,7 +380,7 @@ test("a link opens in a new tab, and taken off its last record it is erased, aft
   const panel = await openChanges(page, title);
   await panel.getByLabel("Address").fill(`${address}-2027`);
   await panel.getByRole("button", { name: "Save" }).click();
-  await expect(section.getByText(`${title} was saved.`)).toBeVisible();
+  await expect(section.getByText(`${title} saved.`)).toBeVisible();
   await expect(row(section, title).getByRole("link", { name: title })).toHaveAttribute(
     "href",
     `${address}-2027`,
@@ -388,16 +388,16 @@ test("a link opens in a new tab, and taken off its last record it is erased, aft
   await expect(panel.getByLabel("Address")).toHaveValue(`${address}-2027`);
 
   // The site is the only record it is on: taking it off erases it, which is asked first.
-  await panel.getByRole("button", { name: "Take off this site" }).click();
-  const ask = page.getByRole("dialog", { name: `Take ${title} off the last record it is on?` });
+  await panel.getByRole("button", { name: "Remove from this site" }).click();
+  const ask = page.getByRole("dialog", { name: `Remove ${title} from the last record it is on?` });
   await expect(ask).toContainText(
-    "This site is the only record it is on: taken off, it is erased.",
+    "This site is the only record it is on, so removing it deletes it.",
   );
-  await expect(ask).toContainText("The link is erased at once, from the record it is on.");
+  await expect(ask).toContainText("This deletes the link at once, from the record it is on.");
   await expect(ask).toContainText("The backups on the server keep a copy until they rotate out");
-  await ask.getByRole("button", { name: "Take it off and erase it" }).click();
+  await ask.getByRole("button", { name: "Remove and delete it" }).click();
   await expect(
-    section.getByText(`${title} was taken off this site, the last record it was on, and erased.`),
+    section.getByText(`${title} removed from this site, the last record it was on, and deleted.`),
   ).toBeVisible();
   await expect(row(section, title)).toHaveCount(0);
   await expectClean(page, seen);

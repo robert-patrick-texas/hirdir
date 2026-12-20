@@ -140,7 +140,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   const entryDetails = region(page, "Details");
   await entryDetails.getByLabel("Last day of support (LDoS)").fill("2035-06-30");
   await entryDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The catalog entry was saved.")).toBeVisible();
+  await expect(page.getByText("Catalog entry saved.")).toBeVisible();
 
   // The link from the entry to its items: the grid, filtered by the server.
   await page.getByRole("link", { name: "Items of this entry" }).click();

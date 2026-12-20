@@ -20,6 +20,7 @@ import type { FieldSpec, Option } from "./patch";
 import type { Level, Place } from "./places";
 // 0.8.0: the support weight of a place (P-139, P-155).
 import { siteWeightHint } from "./weights";
+import { DRAFTS_LEFT_OUT } from "./words";
 
 /**
  * The fields of an address in a form, in their order. 0.9.18: the country before the
@@ -205,7 +206,7 @@ export function placeSpecs(
       label: "Record status",
       kind: "choice",
       options: SETTABLE_STATUSES,
-      hint: "A draft is left out of default views",
+      hint: DRAFTS_LEFT_OUT,
     },
     { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
     {
@@ -225,7 +226,7 @@ export function placeSpecs(
       kind: "decimal",
       places: 2,
       hint: [
-        "The work supporting the network here adds by itself, beside what its devices weigh: distance, a language the team does not speak, a campus spread across a city, a restricted site. The places beneath do not take it.",
+        "The extra work to support the network here, beyond what its devices weigh. Examples: distance, a language the team does not speak, a campus across a city, a restricted site. Places beneath do not take it.",
         current && "effective" in current && "support_weight" in current.effective
           ? siteWeightHint(current.support_weight, current.effective.support_weight)
           : level === "site"
@@ -244,7 +245,7 @@ export function placeSpecs(
       options: current?.operator
         ? [{ value: current.operator.hid, label: operatorOptionLabel(current.operator) }]
         : [],
-      hint: `The label of who of the team looks after what is at this ${level}. An item or a group here has it when it has none of its own, of the item it is in or of its group, so that a new device is never nobody's.`,
+      hint: `Who on the team looks after what is at this ${level}. An item or a group here takes it when it has none of its own, from its item or its group. So a new device always has one.`,
     },
     ...street,
     ...(level === "region"
@@ -255,7 +256,7 @@ export function placeSpecs(
             label: "Deliveries go to the street address",
             kind: "boolean",
             heading: "Shipping address",
-            hint: "Ticked, the shipping address is the street address above, for this place and every place beneath it: nothing is typed a second time. It needs a street address.",
+            hint: "Ticked: the street address above is the shipping address, for this place and every place beneath it. Nobody types it twice. It needs a street address.",
           } satisfies FieldSpec,
         ]),
     ...STREET.map(
@@ -269,7 +270,7 @@ export function placeSpecs(
         ...(place === 0
           ? {
               ...(level === "region" ? { heading: "Shipping address" } : {}),
-              hint: `Where deliveries go. Left blank in all six fields, the address is that of ${shipFrom}, taken whole.`,
+              hint: `Where deliveries go. Leave all six fields blank to use the whole address of ${shipFrom}.`,
             }
           : {}),
       }),
@@ -279,7 +280,7 @@ export function placeSpecs(
       label: "Shipping instructions",
       kind: "longtext",
       maxLength: 10000,
-      hint: "Left blank, the instructions of the nearest place above that has any",
+      hint: "Blank: the instructions of the nearest place above that has any",
     },
   ];
 }

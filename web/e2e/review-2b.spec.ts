@@ -561,7 +561,7 @@ test("P-196: the Scoreboard links to its tables, shows twenty rows of a long one
   await expect(rows.first()).toHaveAttribute("data-label", label("Ring 01"));
   await expect(rows.first().locator('[data-measure="rank"]')).toHaveText("1");
   // The operators involved are a number, with the list behind it.
-  await expect(rows.first().getByTestId("involved-count")).toHaveText("Nobody is assigned");
+  await expect(rows.first().getByTestId("involved-count")).toHaveText("Nobody assigned");
   await expect(rows.first().getByTestId("involved")).toBeHidden();
   await rows.first().getByTestId("involved-count").click();
   await expect(rows.first().getByTestId("involved")).toBeVisible();

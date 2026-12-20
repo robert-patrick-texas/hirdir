@@ -343,7 +343,7 @@ export function saveReference(content: Blob, fileName: string, deps: SaveDeps = 
 }
 
 /**
- * What erasing a reference says first: that it goes at once from every record it is on,
+ * What deleting a reference says first: that it goes at once from every record it is on,
  * naming how many, and that the backups on the server keep a copy until they rotate out
  * (P-160). The page cannot read how many backups the server keeps: it says the default.
  */
@@ -351,7 +351,7 @@ export function erasureText(form: Reference["form"], records: number): string {
   const where = records <= 1 ? "from the record it is on" : `from all ${records} records it is on`;
   const what =
     form === "file"
-      ? `The file and its content are erased at once, ${where}.`
-      : `The link is erased at once, ${where}.`;
+      ? `This deletes the file and its content at once, ${where}.`
+      : `This deletes the link at once, ${where}.`;
   return `${what} Nothing can bring it back here. The backups on the server keep a copy until they rotate out: 14 days, unless the server is set otherwise.`;
 }

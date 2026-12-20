@@ -56,6 +56,7 @@ import { choiceOptions, optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "
 import { ownerOption } from "../lib/owners";
 import type { FieldSpec, FormValues, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
+import { LOADING, saved } from "../lib/words";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -303,7 +304,7 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
             kind: "choice",
             blank: `As the setting says: the ${sideLabel(settingSide === "z" ? "z" : "a")}`,
             options: SIDES,
-            hint: "The side whose site its cost and its support weight count at. It can be switched on its page.",
+            hint: "The side whose site its cost and support weight count at. Switch it on the circuit's page.",
             heading: "Where it counts",
           } satisfies FieldSpec,
         ]
@@ -317,7 +318,7 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
         lists.vendors,
         record?.carrier ? { value: record.carrier.hid, label: record.carrier.name } : null,
       ),
-      hint: "The primary carrier, or the other party that provides it: a vendor. The segments of its path, each with its carrier, are recorded on its page.",
+      hint: "The primary carrier, or another vendor that provides it. The circuit's page holds the segments of its path, each with its carrier.",
       heading: "Carrier and billing",
     },
     {
@@ -361,14 +362,14 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
       kind: "choice",
       blank: "No owner",
       options: withCurrent(lists.owners, owner),
-      hint: "The person or team responsible for it, its primary stakeholder. Who pays for it is said by a tag or in the notes.",
+      hint: "The person or team responsible for it, its main stakeholder. A tag or the notes say who pays for it.",
     },
     {
       name: "record_status",
       label: "Record status",
       kind: "choice",
       options: SETTABLE_STATUSES,
-      hint: "A draft is left out of counts and default views",
+      hint: "Counts and default views leave out drafts.",
     },
     {
       name: "tags",
@@ -401,7 +402,7 @@ function NewCircuit({
   );
   const specs = useMemo(() => circuitSpecs(lists, null, settingSide), [lists, settingSide]);
   if (!ready || settings.loading) {
-    return <UnderWay words="Loading…" />;
+    return <UnderWay words={LOADING} />;
   }
   return (
     <>
@@ -517,7 +518,7 @@ export function CircuitDetail() {
       <Problem error={circuit.error} />
       <Problem error={choices.error} />
       <Notice text={done} />
-      {circuit.loading && !record && <UnderWay words="Loading…" />}
+      {circuit.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <CircuitFacts circuit={record} choices={choices.data} />
@@ -564,7 +565,7 @@ export function CircuitDetail() {
             <CircuitDetails
               key={`details ${record.hid}`}
               circuit={record}
-              onSaved={() => changed("The circuit was saved.")}
+              onSaved={() => changed(saved("Circuit"))}
               onReload={circuit.reload}
             />
           )}
@@ -575,7 +576,7 @@ export function CircuitDetail() {
               what="circuit"
               name={record.name}
               retired={record.record_status === "retired"}
-              about="A retired circuit is left out of lists and of what circuits cost, unless they are asked for it. Its segments, cost lines, devices and contacts stay on record, and it stays listed in its groups."
+              about="Lists and circuit costs leave out a retired circuit, unless asked to show it. Its segments, cost lines, devices and contacts stay on record, and its groups still list it."
               // 0.9.18: by the dates of the side its cost counts at (P-320 (4)).
               retiredAbout={retiredText(record)}
               // A refusal to bring it back, of a place or a carrier network that is
@@ -628,7 +629,7 @@ function CircuitDetails({ circuit, onSaved, onReload }: CircuitDetailsProps) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <Problem error={error} />
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && (
         <EditForm<Circuit, Schemas["CircuitPatch"]>
           specs={specs}

@@ -28,6 +28,7 @@ import {
 } from "../lib/places";
 import { allows } from "../lib/roles";
 import { countText } from "../lib/summary";
+import { COUNTING, LOADING } from "../lib/words";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -83,9 +84,9 @@ export function Geography() {
       {/* 0.9.6: a place made here is said to be, with a link to it (P-204). */}
       <Created made={created} />
       <p>
-        Where things are: regions, the sites in them, and the locations within a site. Each place
-        shows the items and the components at or beneath it, and a place that is chosen shows what
-        it has in force: its contacts and where deliveries go, each with the level it came from.
+        Where things are: regions, their sites, and the locations in each site. Each place shows the
+        items and components at or beneath it. A chosen place shows what it has in force: its
+        contacts and where deliveries go, each with the level it came from.
       </p>
       {/* 0.9.13: the three tables, each as CSV and as JSON, to be corrected and loaded back (P-287). */}
       <GeographyExport />
@@ -201,7 +202,7 @@ function PlaceTree({ view, turn, search, chosen, opened, onOpen }: PlaceTreeProp
       {/* A filter the server refused is named in the refusal, as its field. */}
       <Problem error={tree.error} />
       <Problem error={choices.error} />
-      {tree.loading && !data && <UnderWay words="Counting…" />}
+      {tree.loading && !data && <UnderWay words={COUNTING} />}
       {data && (
         <div className="scroll">
           <table data-testid="geography-tree" className="tree">
@@ -259,7 +260,7 @@ function PlaceTree({ view, turn, search, chosen, opened, onOpen }: PlaceTreeProp
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={4} className="muted">
-                    There is no region yet.
+                    No region yet.
                   </td>
                 </tr>
               )}
@@ -290,10 +291,10 @@ function PlaceTree({ view, turn, search, chosen, opened, onOpen }: PlaceTreeProp
         </div>
       )}
       <p className="hint">
-        Items counts every item whose location in force is at or beneath the place, major and minor:
-        a minor item is where the item it is in is, unless it has a location of its own. Components
-        are the items that count, as the summary counts them. The places at the top, the items that
-        are nowhere and those in places the view leaves out come to the items in view.
+        Items counts every item, major and minor, whose location in force is at or beneath the
+        place. A minor item is where the item it is in is, unless it has a location of its own.
+        Components are the items that count, as in the summary. The top places, the items that are
+        nowhere and those in places the view leaves out add up to the items in view.
       </p>
     </>
   );
@@ -346,7 +347,7 @@ function PlaceRow({ node, depth, search, chosen, choices, toggle }: PlaceRowProp
           <span
             className="muted tree-planned"
             data-testid="planned"
-            title="Items planned for this place or for a place within it, by their own plan or by that of the item or the group they are in: they are there once it is in use"
+            title="Items planned for this place or a place within it, by their own plan or that of their item or group. They move in once it is in use."
           >
             {plannedText({ items: node.planned, groups: 0 })} planned
           </span>
@@ -355,7 +356,7 @@ function PlaceRow({ node, depth, search, chosen, choices, toggle }: PlaceRowProp
           <span
             className="muted tree-planned"
             data-testid="planned-groups"
-            title="Device groups planned for this place or for a place within it, whatever the filter keeps. Their members are among the items planned, and are not counted twice here"
+            title="Device groups planned for this place or a place within it, whatever the filter keeps. Their members are among the items planned, and count once."
           >
             {plannedText({ items: 0, groups: node.planned_groups })} planned
           </span>
@@ -411,8 +412,8 @@ function SiteInside({ site, depth, view, turn, search, chosen, choices }: SiteIn
     );
   }
   // The cell stays a cell: the line in it says that the locations are being read (P-375).
-  if (!inside.data) return note(<UnderWay words="Loading…" inline />);
-  if (rows.length === 0) return note(`No location is in ${site.name} in this view.`);
+  if (!inside.data) return note(<UnderWay words={LOADING} inline />);
+  if (rows.length === 0) return note(`No location in ${site.name} in this view.`);
   return rows.map((row) => (
     <PlaceRow
       key={row.node.hid}

@@ -58,6 +58,7 @@ import {
 import { fieldErrors } from "../lib/problems";
 import type { SortColumns } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, retireWhat, saved, WHOLE_NUMBER } from "../lib/words";
 import { CircuitsHere } from "./CircuitConnections";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckField, SelectField, TextField } from "./Field";
@@ -338,7 +339,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
         <Problem error={place.error} />
         <Problem error={listsError} />
         <Notice text={done} />
-        {place.loading && !record && <UnderWay words="Loading…" />}
+        {place.loading && !record && <UnderWay words={LOADING} />}
         {record && (
           <>
             <p className="place-path" data-testid="place-path">
@@ -393,7 +394,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                 save={(links) =>
                   patchPlace(level, record.hid, { row_version: record.row_version, links })
                 }
-                onSaved={() => changed("The links were saved.", false)}
+                onSaved={() => changed(saved("Links"), false)}
                 onReload={reload}
               />
             </References>
@@ -435,7 +436,7 @@ export function PlaceDetail(props: PlaceDetailProps) {
                   record={record}
                   {...(notes ? { notes } : {})}
                   save={(body) => patchPlace(level, record.hid, body)}
-                  onSaved={() => changed(`The ${level} was saved.`)}
+                  onSaved={() => changed(saved(levelLabel(level)))}
                   onReload={reload}
                 />
               </section>
@@ -444,16 +445,16 @@ export function PlaceDetail(props: PlaceDetailProps) {
               <section aria-labelledby="place-rename">
                 <h3 id="place-rename">Rename</h3>
                 <p className="hint">
-                  A retired {level} keeps its name, and two places in one place may not have one
-                  name. Renamed, it leaves that name to another place. Nothing else of a retired
-                  place is changed here.
+                  A retired {level} keeps its name, and two places in one place cannot share a name.
+                  Rename it to free its name for another place. Nothing else of a retired place
+                  changes here.
                 </p>
                 <EditForm<Place, PlacePatch>
                   key={`rename ${record.hid}`}
                   specs={specs.filter((spec) => spec.name === "name")}
                   record={record}
                   save={(body) => patchPlace(level, record.hid, body)}
-                  onSaved={() => changed(`The ${level} was renamed.`)}
+                  onSaved={() => changed(`${levelLabel(level)} renamed.`)}
                   onReload={reload}
                   submitLabel="Rename"
                 />
@@ -690,14 +691,13 @@ function AssignedHere({ level, place, choices, mayEdit, turn, onChanged }: Assig
       <h3 id="assigned-here">Contacts assigned here</h3>
       <p className="hint">
         The contacts of this {level} itself. A role with none here takes those of the nearest level
-        above that has any, unless this {level} says that it has none and that nothing further up is
-        to be looked at.
+        above that has any. Say there is none here to stop that.
       </p>
       <Problem error={assignments.error} />
       <Problem error={removing.error} />
       <Problem error={removed.error} />
-      {assignments.loading && !assignments.data && <UnderWay words="Loading…" />}
-      {assignments.data && !any && <p className="muted">No contact is assigned here.</p>}
+      {assignments.loading && !assignments.data && <UnderWay words={LOADING} />}
+      {assignments.data && !any && <p className="muted">No contact assigned here.</p>}
       {any && (
         <div className="scroll">
           <table data-testid="own-contacts">
@@ -910,9 +910,7 @@ function Assign(props: {
             maxLength={4}
             autoComplete="off"
             disabled={action.busy || none}
-            error={
-              refused.priority ?? (typed !== "" && order === null ? "A whole number." : undefined)
-            }
+            error={refused.priority ?? (typed !== "" && order === null ? WHOLE_NUMBER : undefined)}
             hint="1 is asked first. Left blank, after the last one of the role."
           />
         </div>
@@ -1013,7 +1011,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
         [field]: wanted === "" ? null : wanted,
       }),
     );
-    if (result.ok) onMoved(`${place.name} was moved: it is now ${result.value.path}.`);
+    if (result.ok) onMoved(`${place.name} moved: now ${result.value.path}.`);
   }
 
   return (
@@ -1072,14 +1070,14 @@ function PlaceStatus({ level, place, onChanged, onReload }: PlaceStatusProps) {
 
   async function retire() {
     const result = await action.run(() => retirePlace(level, place.hid, place.row_version));
-    if (result.ok) onChanged(`The ${what} was retired.`);
+    if (result.ok) onChanged(`${levelLabel(level)} retired.`);
   }
 
   async function bringBack() {
     const result = await action.run(() =>
       patchPlace(level, place.hid, { row_version: place.row_version, record_status: "active" }),
     );
-    if (result.ok) onChanged(`The ${what} is active again.`);
+    if (result.ok) onChanged(`${levelLabel(level)} brought back.`);
   }
 
   return (
@@ -1100,25 +1098,25 @@ function PlaceStatus({ level, place, onChanged, onReload }: PlaceStatusProps) {
       ) : (
         <>
           <p>
-            A {what} is retired only when nothing that is not retired is in it:{" "}
+            Before you retire a {what}, move or retire what is in it:{" "}
             {level === "region"
-              ? "no region and no site."
+              ? "its regions and sites"
               : level === "site"
-                ? "no location."
-                : "no location, no item and no device group."}{" "}
-            A retired {what} is left out of the tree and is given to nothing further.
+                ? "its locations"
+                : "its locations, items and device groups"}
+            . The tree leaves out a retired {what}, and nothing new can go in it.
           </p>
           <p className="actions">
             <ConfirmButton
               label={`Retire ${what}`}
-              title={`Retire ${place.name}?`}
+              title={retireWhat(place.name)}
               confirmLabel={`Retire ${what}`}
               onConfirm={retire}
               disabled={action.busy}
             >
               <p>
-                The {what} stays on record and can be brought back. It is refused while something is
-                still in it.
+                The {what} stays on record and can be brought back. Retire is refused while
+                something is still in it.
               </p>
             </ConfirmButton>
           </p>
@@ -1197,7 +1195,7 @@ export function NewPlace({ level, within, search = "", onCancel, onCreated }: Ne
       <Problem error={above.error} />
       <p className="hint" data-testid="new-place-within">
         {within ? `In ${within.place.path}.` : "A region at the top, in no other region."} Its path
-        is worked out from where it is, and follows when anything above it moves or is renamed.
+        comes from where it is, and changes when anything above it moves or is renamed.
       </p>
     </CreateForm>
   );

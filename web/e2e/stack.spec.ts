@@ -460,7 +460,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   const entry = region(page, "Details");
   await entry.getByLabel("Stack discount %").fill("30");
   await entry.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The catalog entry was saved.")).toBeVisible();
+  await expect(page.getByText("Catalog entry saved.")).toBeVisible();
   await expect(page.getByTestId("stack-discount")).toHaveAttribute("data-source", "own");
   await summary(page, filter);
   await expect(page.getByTestId("total-weight")).toHaveText(/^2\.80?$/);

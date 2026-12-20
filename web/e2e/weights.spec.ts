@@ -282,7 +282,7 @@ test("a place shows its own weight, and a site the default where it has none, ra
   const regionDetails = region(page, "Details");
   await regionDetails.getByLabel("Support weight").fill("2");
   await regionDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The region was saved.")).toBeVisible();
+  await expect(page.getByText("Region saved.")).toBeVisible();
   await expect(page.getByTestId("place-weight")).toHaveAttribute("data-value", "2");
   await expect(page.getByTestId("place-weight-in-force")).toHaveCount(0);
 
@@ -315,7 +315,7 @@ test("a place shows its own weight, and a site the default where it has none, ra
   // Its own, set and taken away again: the default is in force once more.
   await siteDetails.getByLabel("Support weight").fill("4");
   await siteDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The site was saved.")).toBeVisible();
+  await expect(page.getByText("Site saved.")).toBeVisible();
   await expect(fromDefault).toHaveAttribute("data-source", "own");
   await expect(fromDefault).toHaveAttribute("data-value", "4");
   await region(page, "Details").getByLabel("Support weight").fill("");
@@ -331,7 +331,7 @@ test("a place shows its own weight, and a site the default where it has none, ra
   const locationDetails = region(page, "Details");
   await locationDetails.getByLabel("Support weight").fill("1.5");
   await locationDetails.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The location was saved.")).toBeVisible();
+  await expect(page.getByText("Location saved.")).toBeVisible();
   await expect(page.getByTestId("place-weight")).toHaveAttribute("data-value", "1.5");
   await expect(page.getByTestId("place-weight-in-force")).toHaveCount(0);
 
