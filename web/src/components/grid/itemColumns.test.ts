@@ -1339,3 +1339,75 @@ describe("the links of the item grid", () => {
     expect(cellPath(column("serial_number"), linked)).toBeNull();
   });
 });
+
+// 0.9.30: the platform in force, its own or its model's (P-393).
+describe("the platform in the item grid", () => {
+  const MODEL = "0193a1f4-0000-7000-8000-0000000000e1";
+  const PLATFORMS = [
+    ["cisco_ios", "Cisco IOS and IOS XE"],
+    ["cisco_nxos", "Cisco NX-OS"],
+  ].map(([value, label], place) => ({
+    hid: `p-${place}`,
+    list: "platform",
+    value: value ?? "",
+    label: label ?? "",
+    sort: place,
+    active: true,
+    row_version: 1,
+    created_at: "2026-01-31T19:05:09Z",
+    updated_at: "2026-01-31T19:05:09Z",
+  }));
+  const WITH_PLATFORMS = itemColumns([...CONDITIONS, ...PLATFORMS], ["Prod"]);
+  const platform = WITH_PLATFORMS.find((one) => one.id === "effective.platform");
+  if (!platform) throw new Error("no column effective.platform");
+  const running = (own: string | null, inForce: InForce) =>
+    ({
+      ...chassis,
+      platform: own,
+      effective: { ...chassis.effective, platform: inForce },
+    }) as unknown as Item;
+  const fromModel = running(null, from("cisco_ios", "catalog", MODEL));
+  const ownOne = running("cisco_nxos", from("cisco_nxos", "own", SWITCH));
+  const neither = running(null, none);
+
+  it("shows the platform in force by the label of its list, its model's lighter and said so", () => {
+    expect(platform.header).toBe("Platform");
+    expect(platform.value(fromModel)).toBe("Cisco IOS and IOS XE");
+    expect(platform.effective?.(fromModel)?.source).toBe("catalog");
+    expect(cellHint(platform, fromModel)).toBe("Inherited from the catalog entry");
+    expect(platform.value(ownOne)).toBe("Cisco NX-OS");
+    expect(platform.effective?.(ownOne)?.source).toBe("own");
+    expect(cellHint(platform, ownOne)).toBe("");
+    expect(platform.value(neither)).toBe("");
+  });
+
+  it("is hidden until asked for, and stands beside the type and the function of its model", () => {
+    expect(platform.hide).toBe(true);
+    const ids = WITH_PLATFORMS.map((one) => one.id);
+    expect(ids.slice(ids.indexOf("catalog.type"), ids.indexOf("catalog.type") + 3)).toEqual([
+      "catalog.type",
+      "catalog.function",
+      "effective.platform",
+    ]);
+  });
+
+  it("filters and sorts by the platform in force, offering every value of its list", () => {
+    expect(queryColumns(WITH_PLATFORMS).find((one) => one.id === "effective.platform")).toEqual({
+      id: "effective.platform",
+      field: "effective.platform",
+      sortField: "effective.platform",
+      kind: "choice",
+    });
+    expect(platform.choices).toEqual([
+      { value: "cisco_ios", label: "Cisco IOS and IOS XE" },
+      { value: "cisco_nxos", label: "Cisco NX-OS" },
+    ]);
+  });
+
+  it("exports it under the column a file of items has", () => {
+    expect(exportColumns(WITH_PLATFORMS, [{ colId: "effective.platform" }])).toEqual([
+      "hid",
+      "platform",
+    ]);
+  });
+});

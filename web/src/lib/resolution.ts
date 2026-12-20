@@ -28,6 +28,8 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   end_of_hw_support: "End of hardware support",
   ldos: "Last day of support (LDoS)",
   do_not_renew: "Not to be renewed",
+  // 0.9.30: its own platform, or its model's (P-393).
+  platform: "Platform",
 };
 
 /** What a field of the walk is called; one this build does not know is shown as sent. */
