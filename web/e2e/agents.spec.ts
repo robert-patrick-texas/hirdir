@@ -264,7 +264,7 @@ test("P-316: a person's retirement says what becomes of each agent, named on the
   await expect(go).toContainText(`hand ${two.username} to ${ben.name}`);
   await go.click();
   await expect(ask).toHaveCount(0);
-  await expect(page.getByText(`${two.username} was handed to ${ben.name}`)).toBeVisible();
+  await expect(page.getByText(`${two.username} handed to ${ben.name}`)).toBeVisible();
   expect(
     (await read<{ record_status: string }>(request, headers, `/users/${one.hid}`)).record_status,
   ).toBe("retired");

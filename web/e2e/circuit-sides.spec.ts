@@ -297,7 +297,7 @@ test("P-320: a network lists the circuits its Z side brings, marked so, and is n
   await expect(row(other).locator('[col-id="in_group"]')).toHaveText("Put in it");
 
   // Review of 0.9.18, finding 7: only what leaves is counted, what stays is named.
-  const takeOut = page.getByRole("button", { name: /^Take out of the group/ });
+  const takeOut = page.getByRole("button", { name: /^Remove from the group/ });
   await row(branch).getByRole("checkbox").check();
   await row(other).getByRole("checkbox").check();
   await takeOut.click();

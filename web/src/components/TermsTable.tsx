@@ -63,7 +63,7 @@ function TermDay({
       </td>
     );
   }
-  const hint = `Inherited from ${from}: the date of the agreement's term this term began in, the contract having none of its own`;
+  const hint = `Inherited from ${from}: the date of the agreement's term this term began in, as the contract has none of its own`;
   return (
     <td className="nowrap inherited" data-source="agreement" title={hint}>
       {day}

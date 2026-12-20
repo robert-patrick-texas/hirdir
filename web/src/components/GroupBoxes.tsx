@@ -11,6 +11,7 @@ import { api, type Schemas } from "../api";
 import { noRoleWords } from "../lib/accounts";
 import { useAction, useLoad } from "../lib/hooks";
 import { goneGroups, goneWords, groupGrants } from "../lib/onboarding";
+import { LOADING, removeFrom } from "../lib/words";
 import { AskFirst } from "./AskFirst";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
@@ -66,7 +67,7 @@ export function GroupBoxes({ user, onChanged }: GroupBoxesProps) {
     <section aria-labelledby={`${id}-groups`}>
       <h2 id={`${id}-groups`}>Groups</h2>
       <Problem error={groups.error} />
-      {!groups.data && !groups.error && <UnderWay words="Loading…" />}
+      {!groups.data && !groups.error && <UnderWay words={LOADING} />}
       {groups.data && (
         <fieldset
           className="field check-group group-boxes"
@@ -82,12 +83,12 @@ export function GroupBoxes({ user, onChanged }: GroupBoxesProps) {
             )}
           </div>
           <p className="hint" id={`${id}-hint`}>
-            A box puts {user.username} in the group, or takes them out of it, at once. A member
-            holds the roles the group grants.
+            Each box adds {user.username} to its group, or removes them, at once. A member holds the
+            roles the group grants.
           </p>
           {groups.data.length === 0 && (
             <p className="muted">
-              There are no groups. A group is made under <Link to="/admin/groups">Groups</Link>.
+              No groups. Make one under <Link to="/admin/groups">Groups</Link>.
             </p>
           )}
           {groups.data.map((group) => (
@@ -168,18 +169,18 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
       <span className="muted" id={`${id}-grants`}>
         {groupGrants(group.roles)}
       </span>
-      {wanted !== null && <UnderWay words={wanted ? " Adding…" : " Taking out…"} inline />}
+      {wanted !== null && <UnderWay words={wanted ? " Adding…" : " Removing…"} inline />}
       {refusal && (
         <p className="field-error" id={`${id}-error`}>
           {member
-            ? `Not taken out of ${group.name}: ${refusal}`
+            ? `Not removed from ${group.name}: ${refusal}`
             : `Not added to ${group.name}: ${refusal}`}
         </p>
       )}
       {asking && leaves && (
         <AskFirst
-          title={`Take ${user.username} out of ${group.name}?`}
-          confirmLabel={`Take ${user.username} out`}
+          title={removeFrom(user.username, group.name)}
+          confirmLabel="Remove"
           onCancel={() => setAsking(false)}
           onConfirm={() => {
             setAsking(false);

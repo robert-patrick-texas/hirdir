@@ -128,7 +128,7 @@ test("review 2: a retired service account is offered no new token, and its token
   // Retired: the token is read again and says what the server did, and no form is drawn.
   await region(page, "Retire").getByRole("button", { name: "Retire account" }).click();
   await goAhead(page.getByTestId("retire-person")).click();
-  await expect(page.getByText(`${username} was retired.`)).toBeVisible();
+  await expect(page.getByText(`${username} retired.`)).toBeVisible();
   await expect(row).toContainText("Revoked");
   await expect(row.getByRole("button", { name: "Revoke" })).toHaveCount(0);
   await expect(tokens.getByTestId("tokens-retired")).toBeVisible();
@@ -170,7 +170,7 @@ test("review 3: a linked record that goes away under the confirmation is read ou
 
   // Refused: the list is read again, said in plain words, and what was chosen is kept.
   await goAhead(ask).click();
-  await expect(ask.getByTestId("retire-list-changed")).toContainText("have changed");
+  await expect(ask.getByTestId("retire-list-changed")).toContainText("Linked records changed");
   await expect(labelRow(ask, first)).toHaveCount(0);
   await expect(contactBox).not.toBeChecked();
   await expect(ask).not.toContainText("linked.");
@@ -180,7 +180,7 @@ test("review 3: a linked record that goes away under the confirmation is read ou
   // The next press is of the list as it is now, and goes through.
   await goAhead(ask).click();
   await expect(
-    page.getByText(`${hugo.user.username} was retired. The contact ${hugo.contact.name} stays.`),
+    page.getByText(`${hugo.user.username} retired. The contact ${hugo.contact.name} stays.`),
   ).toBeVisible();
   await expectClean(page, seen, ["422 POST"]);
 });
@@ -220,7 +220,7 @@ test("review 3: a label handed over to somebody retired since is refused at its 
   // Another choice for the label, and it goes through.
   await row.getByRole("radio", { name: "Release", exact: true }).check();
   await goAhead(ask).click();
-  await expect(page.getByText(`${ines.contact.name} was retired`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`${ines.contact.name} retired`, { exact: false })).toBeVisible();
   await expectClean(page, seen, ["422 POST"]);
 });
 
@@ -318,7 +318,7 @@ test("review 5: Bring back says that the contact is back already, where somebody
   // Refused, and said why in plain words: the contact is back already.
   await back.getByRole("button", { name: "Bring back" }).click();
   await expect(back.getByTestId("bring-back-changed")).toContainText(
-    `The contact ${kat.contact.name} is back already`,
+    `Contact ${kat.contact.name} brought back after this opened`,
   );
   await expect(contactBox).toHaveCount(0);
   await expect(back).not.toContainText("linked.");
@@ -380,7 +380,7 @@ test("review 7: Reload in a confirmation that is stale keeps it open, with what 
   // 0.9.17: the words name the person the label went to (P-314).
   await expect(
     page.getByText(
-      `${lia.contact.name} was retired, with the account ${lia.user.username}. ${first.label} was handed over to ${samName} and ${second.label} was left open.`,
+      `${lia.contact.name} retired, with the account ${lia.user.username}. ${first.label} handed over to ${samName} and ${second.label} left open.`,
     ),
   ).toBeVisible();
   await expectClean(page, seen, ["409 POST"]);
@@ -406,7 +406,7 @@ test("review 8: Take its contact away, of a retired account, asks first", async 
   const facts = page.getByTestId("user-person");
   await take.getByRole("button", { name: "Take its contact away" }).click();
   const ask = page.getByRole("dialog");
-  await expect(ask).toContainText("is given no contact again until it is brought back");
+  await expect(ask).toContainText("gets no contact again until it is brought back");
   // Cancelled, nothing is changed.
   await ask.getByRole("button", { name: "Cancel" }).click();
   await expect(facts.getByRole("link", { name: mia.contact.name })).toBeVisible();
@@ -481,7 +481,7 @@ test("review 9: the button that confirms says what it will do, as the ticks stan
 
   // The press does what the button said: the account, and one label released.
   await go.click();
-  await expect(page.getByText(`${noa.contact.name} was retired`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`${noa.contact.name} retired`, { exact: false })).toBeVisible();
   for (const [path, status] of [
     [`/users/${noa.user.hid}`, "retired"],
     [`/operators/${first.hid}`, "retired"],

@@ -51,7 +51,7 @@ test("review 10: the pages of an agent and of a service account speak of tokens,
     await expect(page.getByTestId("chain")).toHaveCount(0);
     await expect(region(page, "Sessions")).toHaveCount(0);
     const details = region(page, "Details");
-    await expect(details).toContainText("What the account is known by");
+    await expect(details).toContainText("Its name in lists and the audit trail");
     await expect(details).toContainText("A disabled account's tokens are refused");
     await expect(details).not.toContainText("sign");
   }
@@ -59,7 +59,7 @@ test("review 10: the pages of an agent and of a service account speak of tokens,
   // Retire, with nothing linked: its tokens are revoked, and none are given back.
   await region(page, "Retire").getByRole("button", { name: "Retire account" }).click();
   const ask = page.getByTestId("retire-person");
-  await expect(ask).toContainText(`The tokens of ${agent.username} are revoked`);
+  await expect(ask).toContainText(`${agent.username} loses its tokens`);
   await expect(ask).not.toContainText("access code");
   await goAhead(ask).click();
   await expect(page.getByTestId("user-retired")).toContainText("its tokens are revoked");
@@ -73,7 +73,7 @@ test("review 10: the pages of an agent and of a service account speak of tokens,
   await page.getByRole("button", { name: "New user" }).click();
   const form = region(page, "New user");
   await form.getByRole("group", { name: "Kind" }).getByRole("radio", { name: "Agent" }).check();
-  await expect(form).toContainText("What the account is known by");
+  await expect(form).toContainText("Its name in lists and the audit trail");
   await expect(page.getByText("A service account and an agent are no person")).toBeVisible();
   await expectClean(page, seen);
 });

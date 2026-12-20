@@ -60,9 +60,9 @@ describe("a group deleted under an open form is said so by its name (P-282)", ()
 
   it("says it in words, one group or several", () => {
     expect(goneWords(["ex-lab"])).toBe(
-      "The group ex-lab is gone: it was deleted after this was read, and its box is taken away.",
+      "Group ex-lab deleted since this was read: its box is gone.",
     );
-    expect(goneWords(["ex-lab", "ex-servers"])).toMatch(/^The groups ex-lab, ex-servers are gone/);
+    expect(goneWords(["ex-lab", "ex-servers"])).toMatch(/^Groups ex-lab, ex-servers deleted/);
   });
 });
 
@@ -107,7 +107,7 @@ describe("Make an operator labels it by the person (P-284)", () => {
     expect(labelProblem("x".repeat(41))).toBe(
       "A label is at most 40 characters, and this one has 41: choose a shorter one.",
     );
-    expect(labelProblem(" ")).toMatch(/^A label is needed/);
+    expect(labelProblem(" ")).toMatch(/^Label required/);
     expect(labelProblem("ex;ops")).toMatch(/no semicolon/);
   });
 
@@ -326,7 +326,7 @@ describe("who is what, on the lists of people (P-280)", () => {
   });
 
   it("says, of a list that holds nobody, what it is narrowed to, the kind too (review 8)", () => {
-    expect(noUsersWords("", "", "")).toBe("There are no users.");
+    expect(noUsersWords("", "", "")).toBe("No users.");
     expect(noUsersWords("lee", "retired", "agent")).toBe("No agent matches the search.");
     expect(noUsersWords("", "retired", "")).toBe("No account is retired.");
     expect(noUsersWords("", "retired", "service")).toBe("No service account is retired.");
@@ -338,7 +338,7 @@ describe("who is what, on the lists of people (P-280)", () => {
     expect(noUsersWords("", "no-operator", "service")).toBe(
       "A service account has no operator and is in no gap: only a person's account is.",
     );
-    expect(noUsersWords("", "", "agent")).toBe("There are no agents.");
+    expect(noUsersWords("", "", "agent")).toBe("No agents.");
   });
 
   it("keeps the kind the users are narrowed to in the address (P-316)", () => {
@@ -442,11 +442,11 @@ describe("a typed access code has a least length, which the form says (P-295)", 
 
   it("says the length under the field, and that an empty one is generated", () => {
     expect(accessCodeHint(12)).toBe(
-      "Leave empty, or press Generate, to have one made. One typed here has at least 12 characters.",
+      "Leave blank, or press Generate, to have one made. One typed here has at least 12 characters.",
     );
     expect(accessCodeHint(1)).toBe(
-      "Leave empty, or press Generate, to have one made. One typed here has at least 1 character.",
+      "Leave blank, or press Generate, to have one made. One typed here has at least 1 character.",
     );
-    expect(accessCodeHint(null)).toBe("Leave empty, or press Generate, to have one made");
+    expect(accessCodeHint(null)).toBe("Leave blank, or press Generate, to have one made");
   });
 });

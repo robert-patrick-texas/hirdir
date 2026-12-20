@@ -8,6 +8,7 @@ import { tidier } from "../lib/formats";
 import { useLoad } from "../lib/hooks";
 import type { FieldSpec, Option } from "../lib/patch";
 import { NO_NEW_PERSON, type PersonChoice, type PersonWay } from "../lib/people";
+import { LOADING, NO_CONTACT_CHOSEN } from "../lib/words";
 import { ContactField } from "./ContactField";
 import { RadioGroupField, TextField } from "./Field";
 import { Problem } from "./Problem";
@@ -83,11 +84,11 @@ export function PersonChooser(props: PersonChooserProps) {
             users={choice.way === "user"}
             value={choice.contactHid}
             onChange={(hid) => onChange({ ...choice, contactHid: hid })}
-            blank={choice.way === "user" ? "No user chosen" : "No contact chosen"}
+            blank={choice.way === "user" ? "No user chosen" : NO_CONTACT_CHOSEN}
             hint={
               choice.way === "user"
                 ? "A contact that is a user, who signs in to hirdir."
-                : "A contact that is no user of hirdir."
+                : "A contact who does not sign in to hirdir."
             }
             known={known}
             error={errors.contact_hid}
@@ -106,7 +107,7 @@ export function PersonChooser(props: PersonChooserProps) {
             required
             maxLength={200}
             autoComplete="off"
-            hint="A new contact is made with it."
+            hint="Saving makes a new contact with it."
             error={errors.name}
             disabled={disabled}
           />
@@ -210,12 +211,12 @@ export function ContactChanges({ hid, fields, submitLabel, onSaved }: ContactCha
   const record = contact.data;
   if (contact.error && !record) return <Problem error={contact.error} />;
   if (!record) {
-    return <UnderWay words="Loading…" />;
+    return <UnderWay words={LOADING} />;
   }
   if (record.record_status === "retired") {
     return (
       <p className="hint" data-testid="person-retired">
-        The contact is retired. It is brought back on its own page, and then changed here.
+        Contact retired. Bring it back on its own page, then change it here.
       </p>
     );
   }

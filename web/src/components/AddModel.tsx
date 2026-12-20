@@ -15,6 +15,7 @@ import { useChoices, useVendorOptions } from "../lib/lists";
 import { CATALOG_KINDS, choiceOptions } from "../lib/options";
 import { entryLabel, sawEntries } from "../lib/pick";
 import { existingLead, existingPath, fieldErrors } from "../lib/problems";
+import { LOADING } from "../lib/words";
 import { SelectField, TextField } from "./Field";
 import { Problem } from "./Problem";
 
@@ -195,7 +196,7 @@ function NewModel({ typed, onAdded, onCancel }: NewModelProps) {
         disabled={action.busy}
         error={errors.vendor_hid}
       >
-        <option value="">{vendors.loading ? "Loading…" : "Choose a vendor"}</option>
+        <option value="">{vendors.loading ? LOADING : "Choose a vendor"}</option>
         {(vendors.data ?? []).map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -262,8 +263,7 @@ function NewModel({ typed, onAdded, onCancel }: NewModelProps) {
         </button>
       </p>
       <p className="hint">
-        The rest of what the catalog holds of the model, its dates and amounts, is filled in on its
-        page in the catalog.
+        Fill in the rest, such as its dates and amounts, on the model's page in the catalog.
       </p>
     </fieldset>
   );

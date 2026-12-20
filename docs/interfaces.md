@@ -4574,7 +4574,7 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     refusal is shown at its field, with nothing typed lost, and the
     keyboard is put in that field: a name left blank, and an email that another
     contact has, with that contact as a link above the form, "The contact that has
-    it:". Saved, the page says "Your details were saved.", and the
+    it:". Saved, the page says "Your details saved.", and the
     frame takes the answer, so that the name shows at once wherever a page says it:
     in what the link of the menu bar says, and in the welcome of the first page.
   - **Operator**, or **Operators** for somebody behind several: each operator of
@@ -4584,7 +4584,7 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     being typed shown beside the chip as the lists will show it. Its button, Save and the
     label, sends what was changed to `PATCH /auth/me/operators/{hid}`; a label that another operator has is
     refused at the field, with that operator as a link, and the colour chosen with it
-    is kept. Saved, the page says "The operator KL was saved." 0.9.27: where an Admin
+    is kept. Saved, the page says "Operator KL saved." 0.9.27: where an Admin
     has given the account another contact meanwhile, or taken it away, the save is
     refused as stale and offers Reload (P-386). Reload shows the labels the person is
     behind now, and that label is gone. Where it had the keyboard, the heading of the labels
@@ -4604,8 +4604,8 @@ What 0.9.14 adds, a person's own profile (P-289, P-294, P-295):
     then,
     when it takes those words away.
     Changed, the page keeps the token and the expiry that `POST /auth/me/access-code`
-    answered in place of the ones it had, as signing in keeps them, says "Your access
-    code is changed. Your other sessions have ended.", and empties the three boxes.
+    answered in place of the ones it had, as signing in keeps them, says "Access code
+    changed. Your other sessions have ended.", and empties the three boxes.
     The boxes and the button are held while a change is sent, so the keyboard is put
     where the answer is: on the words that say the code is changed, in the first box a
     refusal is about, and on the words of a refusal that is about no box, as a wait.
@@ -4642,10 +4642,10 @@ P-292, P-296 to P-298):
   retired, opens the confirmation below; an Admin who retires their own account, here
   or as the account of a contact or of a label, is told so there, and is signed out
   by it. The page of a retired account says that it
-  signs in with nothing, is in no group and holds no role, and offers only what the
+  cannot sign in, and has no group and no role, and offers only what the
   server changes of it: its username, with the words that no other account takes the
   name until it is given another, its notes, and Take its contact away, which asks
-  first and says that the account is given no contact again until it is brought back. The box
+  first and says that the account gets no contact again until it is brought back. The box
   Disabled, the groups, the form of the contact, another contact, the access code, the
   sessions and a new token are not offered, the form of a new token not drawn at all
   and the tokens read again at the retirement, so that each reads Revoked at once, and the page says that they are given once
@@ -4702,8 +4702,8 @@ P-292, P-296 to P-298):
   record and the list again inside the dialog, which stays open with what was chosen,
   and says to check it and press again; the dialog of Bring back does the same. Done,
   the page
-  says what became of each: `Kim Lee was retired, with the account klee. KL was handed
-  over and Op2 was released.`
+  says what became of each: `Kim Lee retired, with the account klee. KL handed over and
+  Op2 released.`
 - **Bring back.** On the page of a retired account, Bring back opens a dialog that
   reads `GET /users/{hid}/linked`: the contact, where it is retired, ticked and not to
   be unticked, with the words that the two are brought back together unless the
@@ -4875,7 +4875,7 @@ What 0.9.17 adds of contacts, a name that another contact has (P-315):
   opens the contact's page, after each save on it, and whenever the page is opened.
   Nothing is held back: the name is saved as typed.
 - **The Profile.** After Save details that sent the name, where the name is one that
-  another contact has, the page says beside "Your details were saved." that another
+  another contact has, the page says beside "Your details saved." that another
   contact is named so and that a file tells the person apart by their email or their
   HID, with the same link.
 
@@ -5054,7 +5054,7 @@ What 0.9.18 adds of a circuit's two sides and the carrier network a Z side reach
   go of its carrier. A circuit's page lists among its groups the carrier network its Z
   side names, with In it `By its Z side`, the others `Put in it`. A carrier network's page
   lists its circuits, those put into it and those whose Z side names it, each once, with
-  a column In it, `By its Z side` or `Put in it`. Take out of the group takes out those
+  a column In it, `By its Z side` or `Put in it`. Remove from the group takes out those
   put in that are not there by their Z side, counts only those that leave, names those
   that stay, and changes nothing of them: `1 circuit removed from Example MPLS. Ordered
   link stays in it by its Z side. To move a circuit out of a carrier network, change its Z
@@ -6038,9 +6038,9 @@ alone: Searching… in a field that searches, and Counting what follows… in th
 renew a contract. Every other message that something is under way comes the same way,
 where it showed its words at once before: the Loading… of the sign-in check and of each
 whole page, Reading what is linked… before a person is retired, Asking the server what
-would be retired… or deleted…, Reading what runs on it…, Adding… and Taking out… beside
+would be retired… or deleted…, Reading what runs on it…, Adding… and Removing… beside
 a group's box, Reading what this does… before a place is made active, Waiting
-for what the form fills in… of a new operator, and Reading its states… before a country
+for the username or colour… of a new operator, and Reading its states… before a country
 is removed, which the dialog's own region says. In the tree of places, the Loading… of a
 site's locations is a line inside its row's cell, where the cell was the region itself.
 The note that someone else changed a field the person typed in, and Copied. on a page

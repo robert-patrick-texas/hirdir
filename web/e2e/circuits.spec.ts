@@ -353,7 +353,7 @@ test("the parts of a circuit changed: a segment, the devices, a refused value, r
   // Retired, it is marked so and stays on its devices; brought back, it is active again.
   await page.getByRole("button", { name: "Retire this circuit" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Retire", exact: true }).click();
-  await expect(page.getByText(`${link} was retired.`)).toBeVisible();
+  await expect(page.getByText(`${link} retired.`)).toBeVisible();
   await expect(page.getByTestId("circuit-status")).toHaveText("Retired");
   await expect(page.getByTestId("in-service")).toHaveText("No");
   await openGroup(page, pair);
@@ -365,7 +365,7 @@ test("the parts of a circuit changed: a segment, the devices, a refused value, r
     .getByRole("link", { name: link, exact: true })
     .click();
   await page.getByRole("button", { name: "Bring back" }).click();
-  await expect(page.getByText(`${link} is back.`)).toBeVisible();
+  await expect(page.getByText(`${link} brought back.`)).toBeVisible();
   await expect(page.getByTestId("circuit-status")).toHaveCount(0);
 
   await expectClean(page, seen, ["422 PATCH"]);

@@ -235,7 +235,7 @@ test("with the colours held back the box takes a colour, and the picker fits 360
   await page.getByRole("button", { name: "New tag", exact: true }).click();
   const form = region(page, "New tag");
   const colour = picker(form);
-  await expect(colour.getByText("Loading the colours to choose from…")).toBeVisible();
+  await expect(colour.getByText("Loading colours…")).toBeVisible();
   await form.getByLabel("Label (required)").fill(heldLabel);
   await box(colour).fill("#eeaa00");
   expect(await chipText(colour)).toBe(BLACK);
@@ -320,7 +320,7 @@ test("an operator's colour is pressed, saved and read back, and a Create pressed
   await late.getByLabel("Label (required)").fill(`C2-${id}`);
   await expect(box(picker(late))).toHaveValue("");
   await late.getByRole("button", { name: "Create operator", exact: true }).click();
-  await expect(late.getByText("Waiting for what the form fills in")).toBeVisible();
+  await expect(late.getByText("Waiting for the username or colour")).toBeVisible();
   release();
   await expect(page.getByTestId("operator-heading")).toContainText(`C2-${id}`);
   await expect(page.getByTestId("operator-colour")).toHaveText(/^#[0-9a-f]{6}$/);

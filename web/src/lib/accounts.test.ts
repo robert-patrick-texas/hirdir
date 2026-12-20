@@ -55,7 +55,7 @@ describe("a token made for an account that holds no role (P-314)", () => {
 
   it("says it is refused until the account holds one, and how one is given", () => {
     expect(tokenWaits("svc-sync")).toBe(
-      "svc-sync holds no role, so this token is refused until it holds one: grant it a role under Roles, or put it in a group that grants one. The token works from then on.",
+      "svc-sync holds no role, so this token is refused until it holds one. Grant it a role under Roles, or put it in a group that grants one. The token works from then on.",
     );
     expect(
       tokenRefused({
@@ -124,7 +124,7 @@ describe("the role an agent is held to (P-316)", () => {
 describe("what Bring back says under Role, for each kind (review 7)", () => {
   it("says of an agent what an agent may come back with", () => {
     expect(bringBackRoleHint("person")).toBe(
-      "An account with no role cannot sign in: choose the one it is to hold.",
+      "An account with no role cannot sign in: choose its role.",
     );
     expect(bringBackRoleHint("service")).toBe(
       "A service account may come back with none; its tokens are refused until it has one.",
@@ -140,7 +140,7 @@ describe("the words of an account's page, for what the kind is (review 10)", () 
     const person = accountWords("person");
     expect(person.usernameHint).toContain("What the person signs in with");
     expect(person.retireConfirm("klee")).toBe(
-      "klee signs in no longer, and leaves its groups and its role. An Admin can bring the account back, with a new access code.",
+      "klee can no longer sign in, and loses its groups and role. An Admin can bring the account back, with a new access code.",
     );
     for (const kind of ["service", "agent"]) {
       const words = accountWords(kind);
@@ -155,7 +155,7 @@ describe("the words of an account's page, for what the kind is (review 10)", () 
       ].join(" ");
       expect(all).not.toMatch(/sign(s|ed)? in|session|access code/);
       expect(words.retireConfirm("agent-late")).toBe(
-        "The tokens of agent-late are revoked, and it leaves its groups and its role. An Admin can bring the account back, with no token: new ones are made on its page.",
+        "agent-late loses its tokens, groups and role. An Admin can bring the account back, with no token: make new ones on its page.",
       );
       expect(words.disabledHint).toContain("tokens are refused");
       expect(words.broughtBackLead).toContain("no token");

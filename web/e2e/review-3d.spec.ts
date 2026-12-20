@@ -244,7 +244,7 @@ test("P-214: the renewal form starts from what follows, and says what follows, s
   const follows = form.getByTestId("renew-follows");
   await expect(follows.getByTestId("renew-follow")).toHaveAttribute("data-count", "3");
   await expect(follows.getByTestId("renew-follow")).toContainText(
-    "3 coverages have the contract's period and follow into the new term, but for those of the items marked not to be renewed.",
+    "3 coverages have the contract's period and follow into the new term, except those of items marked not to be renewed.",
   );
   await expect(follows.getByTestId("renew-flagged")).toHaveAttribute("data-count", "1");
   await expect(follows.getByTestId("renew-flagged")).toContainText(
@@ -271,7 +271,7 @@ test("P-214: the renewal form starts from what follows, and says what follows, s
   await expect(page.getByRole("heading", { level: 1, name: number })).toBeVisible();
   await expect(form.getByLabel("Purchase reference")).toHaveValue(`REQ-${upper}-NEW`);
   await form.getByRole("button", { name: /^Renew for \d+ items?$/ }).click();
-  await expect(page.getByText(/^The renewal is kept as the next term\./)).toBeVisible();
+  await expect(page.getByText(/^Renewal kept as the next term\./)).toBeVisible();
   await expect(page.getByTestId("next-term")).toHaveAttribute("data-starts", `${year + 2}-01-01`);
   await expect(page.getByTestId("next-term")).toContainText(`REQ-${upper}-NEW`);
   await expectClean(page, seen);
@@ -315,7 +315,7 @@ test("P-214: for a term that names no end, the renewal form says how many items 
     .click();
   const follows = page.getByTestId("renew-form").getByTestId("renew-follows");
   await expect(follows.getByTestId("renew-no-end")).toContainText(
-    "The present term names no end: 2 items in scope follow, but for those marked not to be renewed.",
+    "The present term names no end: 2 items in scope follow, except those marked not to be renewed.",
   );
   await expect(follows.getByTestId("renew-flagged")).toHaveAttribute("data-count", "1");
   await expect(follows.getByTestId("renew-flagged")).toContainText(
@@ -361,11 +361,11 @@ test("P-224: items are left out of the renewal from the contract's grid, and one
   await section.getByRole("button", { name: "Leave out of the renewal" }).click();
   const marking = page.getByTestId("mark-renewal");
   await expect(marking.getByTestId("mark-renewal-note")).toContainText(
-    "it holds for every contract that covers the item",
+    "It holds for every contract that covers the item",
   );
   await marking.getByRole("button", { name: "Mark 3 items not to be renewed" }).click();
   await expect(
-    page.getByText("3 items were marked not to be renewed: the renewal leaves them behind."),
+    page.getByText("3 items marked not to be renewed: the renewal leaves them behind."),
   ).toBeVisible();
   await expect(flagged).toHaveAttribute("data-count", "3");
   await expect(flagged).toContainText("3 items it covers today are marked not to be renewed");

@@ -311,7 +311,7 @@ test("an operator's hand-over, left open: refused as stale over another's change
   await expect(part.getByRole("button", { name: "Leave open" })).toBeEnabled();
   await part.getByRole("button", { name: "Leave open" }).click();
   await expect(
-    page.getByText(`${label.label} is left open: nobody is behind it for now.`),
+    page.getByText(`${label.label} left open: nobody is behind it for now.`),
   ).toBeVisible();
   expect(
     (await read<{ contact_hid: string | null }>(request, headers, path)).contact_hid,

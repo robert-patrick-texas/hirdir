@@ -223,7 +223,7 @@ test("D-139: an agreement, a contract in it, what the contract has from it and w
   await expect(details.getByText(`Blank has ${supportLevel} from ${agreement}.`)).toBeVisible();
   await details.getByLabel("Support level").fill("8x5, next business day");
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The contract was saved.")).toBeVisible();
+  await expect(page.getByText("Contract saved.")).toBeVisible();
   await expect(inForce(page, "support_level")).toHaveAttribute("data-standing", "override");
   await expect(inForce(page, "support_level")).toContainText("8x5, next business day");
   await expect(inForce(page, "support_level")).toContainText("Overrides");
@@ -306,10 +306,10 @@ test("D-139: an agreement, a contract in it, what the contract has from it and w
   await grouped.getByRole("link", { name: aloneNumber }).click();
   await expect(page.getByRole("heading", { level: 1, name: aloneNumber })).toBeVisible();
   await region(page, "Support agreement")
-    .getByRole("button", { name: `Take out of ${agreement}` })
+    .getByRole("button", { name: `Remove from ${agreement}` })
     .click();
   await expect(
-    page.getByText(`${aloneNumber} was taken out of ${agreement}: it stands by itself.`),
+    page.getByText(`${aloneNumber} removed from ${agreement}: it stands by itself.`),
   ).toBeVisible();
   await expect(page.getByTestId("contract-agreement")).toHaveText("None: it stands by itself");
   await expect(inForce(page, "ends_on")).toHaveAttribute("data-standing", "none");
@@ -463,7 +463,7 @@ test("D-137: rows of the item grid covered by one contract, the contract renewed
   await form.getByLabel("New period: starts on").fill(earlyStarts);
   await form.getByLabel("New period: ends on").fill(earlyEnds);
   await form.getByRole("button", { name: "Renew for 2 items" }).click();
-  await expect(page.getByText(/^The renewal is kept as the next term\./)).toBeVisible();
+  await expect(page.getByText(/^Renewal kept as the next term\./)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: firstNumber })).toBeVisible();
   await expect(page.getByTestId("contract-number")).toHaveText(firstNumber);
   const next = page.getByTestId("next-term");
@@ -488,9 +488,7 @@ test("D-137: rows of the item grid covered by one contract, the contract renewed
     .click();
   await page.getByRole("button", { name: "Withdraw", exact: true }).click();
   await expect(
-    page.getByText(
-      `The next term was withdrawn: ${firstNumber} keeps its present number and period.`,
-    ),
+    page.getByText(`Next term withdrawn: ${firstNumber} keeps its present number and period.`),
   ).toBeVisible();
   await expect(page.getByTestId("next-term")).toHaveCount(0);
   await expect(page.getByTestId("contract-number")).toHaveText(firstNumber);

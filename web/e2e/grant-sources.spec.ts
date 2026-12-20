@@ -124,7 +124,7 @@ test("P-314: a change that takes the last role from an account says so before, a
   const box = region(page, "Groups").getByRole("checkbox", { name: onlyName });
   // Pressed, it asks first: the box stays as it is until the change is confirmed.
   await box.click();
-  await expect(asked(page)).toContainText(`Take ${lee.username} out of ${onlyName}?`);
+  await expect(asked(page)).toContainText(`Remove ${lee.username} from ${onlyName}?`);
   await expect(asked(page).getByTestId("no-role-left")).toHaveText(
     `${lee.username} will hold no role and be signed out, and the tokens of ${bot.username} will be refused.`,
   );
@@ -134,9 +134,7 @@ test("P-314: a change that takes the last role from an account says so before, a
   expect((await read<Held>(request, headers, `/users/${lee.hid}`)).role).toBe("viewer");
   // Taken out when it is confirmed.
   await box.click();
-  await asked(page)
-    .getByRole("button", { name: `Take ${lee.username} out` })
-    .click();
+  await asked(page).getByRole("button", { name: "Remove" }).click();
   await expect(box).not.toBeChecked();
   await expect(page.getByTestId("user-role")).toContainText("No role");
   expect((await read<Held>(request, headers, `/users/${lee.hid}`)).role).toBeNull();

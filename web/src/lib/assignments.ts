@@ -160,19 +160,19 @@ export function assignmentColumns(assignments: Assignments, view: View = {}): Tr
       key: "places",
       heading: "Places given it",
       nodes: placeNodes(assignments, view),
-      empty: "No place is given it as its own.",
+      empty: "No place has it as its own.",
     },
     {
       key: "groups",
       heading: "Groups given it",
       nodes: groupNodes(assignments, view),
-      empty: "No group is given it as its own.",
+      empty: "No group has it as its own.",
     },
     {
       key: "own",
       heading: "Items given it",
       nodes: ownNodes(assignments, view),
-      empty: "No item is given it as its own.",
+      empty: "No item has it as its own.",
     },
   ];
 }

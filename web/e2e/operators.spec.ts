@@ -120,7 +120,7 @@ async function openOperator(page: Page, label: string) {
   // pressed once those rows are in, not on a row of the first reading that is being taken
   // away, where the press went nowhere (review of 0.9.15). The switch is remembered for
   // the person, so it may be ticked already.
-  const archived = page.getByLabel("Include archived");
+  const archived = page.getByLabel("Show archived");
   if (!(await archived.isChecked())) {
     const reread = page.waitForResponse(
       (response) =>
@@ -388,7 +388,7 @@ test("a label is handed over, left open, released and brought back, and its item
     .getByRole("button", { name: offered(mio, mioMail), exact: true })
     .click();
   await hand.getByRole("button", { name: "Hand over", exact: true }).click();
-  await expect(page.getByText(`${core} was handed over to ${mio}.`)).toBeVisible();
+  await expect(page.getByText(`${core} handed over to ${mio}.`)).toBeVisible();
   await expect(page.getByTestId("operator-person")).toContainText(mio);
   await openItem(page, first);
   await expect(markIn(operator(page), core)).toBeVisible();
@@ -401,7 +401,7 @@ test("a label is handed over, left open, released and brought back, and its item
   await region(page, "Hand over, or leave open")
     .getByRole("button", { name: "Leave open" })
     .click();
-  await expect(page.getByText(`${core} is left open`)).toBeVisible();
+  await expect(page.getByText(`${core} left open`)).toBeVisible();
   await expect(page.getByTestId("operator-person")).toHaveAttribute("data-open", "true");
   await expect(page.getByTestId("operator-scope")).toHaveAttribute("data-scope", "");
   await expect(page.getByTestId("operator-heading")).toContainText("open");
@@ -426,18 +426,18 @@ test("a label is handed over, left open, released and brought back, and its item
   await page.getByRole("button", { name: "Release", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("the operator of the next level up");
   await page.getByRole("dialog").getByRole("button", { name: "Release", exact: true }).click();
-  await expect(page.getByText(`${core} was released.`)).toBeVisible();
+  await expect(page.getByText(`${core} released.`)).toBeVisible();
   await expect(page.getByTestId("operator-heading")).toContainText("released");
   await openItem(page, first);
   await expect(operator(page)).toHaveAttribute("data-source", "site");
   await expect(markIn(operator(page), local)).toBeVisible();
   await expect(operator(page).getByRole("link", { name: `the site ${sitePath}` })).toBeVisible();
-  // The list of operators leaves a released label out until Include archived is on.
+  // The list of operators leaves a released label out until Show archived is on.
   // The switch is remembered for each reader, and was turned on above to reach the label.
   await page.goto(`./operators?filter=${encodeURIComponent(`label:eq:${core}`)}`);
-  await page.getByLabel("Include archived").uncheck();
+  await page.getByLabel("Show archived").uncheck();
   await expect(page.getByTestId("grid-total")).toHaveText("No operators");
-  await page.getByLabel("Include archived").check();
+  await page.getByLabel("Show archived").check();
   await expect(page.getByTestId("grid-total")).toHaveText("1 operator");
   // A released label is not offered to a form.
   await openItem(page, nowhere);
@@ -448,7 +448,7 @@ test("a label is handed over, left open, released and brought back, and its item
   // put behind it.
   await openOperator(page, core);
   await region(page, "Released").getByRole("button", { name: "Bring back" }).click();
-  await expect(page.getByText(`${core} is back`)).toBeVisible();
+  await expect(page.getByText(`${core} brought back`)).toBeVisible();
   await openItem(page, first);
   await expect(operator(page)).toHaveAttribute("data-source", "device_group");
   await expect(markIn(operator(page), core)).toHaveAttribute("data-open", "true");
@@ -839,7 +839,7 @@ test("0.9.13: an operator made for a user takes its username and the next colour
   await page.keyboard.press("ArrowRight");
   await expect(again.getByRole("textbox", { name: "Colour", exact: true })).toHaveValue("#7e4ac2");
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("The operator was saved.")).toBeVisible();
+  await expect(page.getByText("Operator saved.")).toBeVisible();
   await expect(page.getByTestId("operator-colour")).toHaveText("#7e4ac2");
 
   // The list says the user behind each operator, a link to its page for an Admin, and

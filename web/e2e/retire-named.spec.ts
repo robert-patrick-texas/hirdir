@@ -113,9 +113,7 @@ test("P-314: the button names each record it changes, as the ticks stand, and th
   await expect(go).toHaveText(said);
   await go.click();
   await expect(ask).toHaveCount(0);
-  await expect(
-    page.getByText(`${second.label} was handed over to ${sam.contact.name}`),
-  ).toBeVisible();
+  await expect(page.getByText(`${second.label} handed over to ${sam.contact.name}`)).toBeVisible();
   // What the button said is what was done.
   for (const [path, status] of [
     [`/users/${kim.user.hid}`, "retired"],

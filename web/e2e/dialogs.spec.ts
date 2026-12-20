@@ -225,7 +225,7 @@ test("the questions a dialog draws itself keep a word with hyphens whole where i
     await openUser(page, user);
     // The box of the group asks first (AskFirst).
     await region(page, "Groups").getByRole("checkbox", { name: group }).click();
-    const leave = page.getByRole("dialog", { name: `Take ${user.username} out of ${group}?` });
+    const leave = page.getByRole("dialog", { name: `Remove ${user.username} from ${group}?` });
     await expect(leave).toBeVisible();
     await kept(leave, [user.username, team]);
     await leave.getByRole("button", { name: "Cancel" }).click();

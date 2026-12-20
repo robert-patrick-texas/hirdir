@@ -119,7 +119,7 @@ export function contactGoes(on: On, linked: Linked, choices: Choices): boolean {
 export function blockedWords(on: On, linked: Linked, admin: boolean): string | null {
   const account = othersOf(on, linked).user;
   if (on.kind !== "contact" || admin || account === null) return null;
-  return `An Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${account.username} with this contact.`;
+  return `Only an Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${account.username} with this contact.`;
 }
 
 /**
@@ -209,7 +209,7 @@ export function retireBody(
       if (choice.action !== "hand_over") return { hid: operator.hid, action: choice.action };
       if (choice.contactHid === "") {
         errors[rowOf("operator", operator.hid)] =
-          "Choose the person the label is handed over to, or another choice.";
+          "Choose the person to hand the label to, or another choice.";
       } else if (choice.contactHid === linked.contact?.hid) {
         // Keep is said only where it is a choice: not with the contact going (review 6).
         errors[rowOf("operator", operator.hid)] = contactGoes(on, linked, firm)
@@ -354,7 +354,7 @@ export function retiredWords(
   const others = othersOf(on, linked);
   const firm = held(on, linked, choices, admin);
   const name = nameOf(on, linked);
-  const first = on.kind === "operator" ? `${name} was released` : `${name} was retired`;
+  const first = on.kind === "operator" ? `${name} released` : `${name} retired`;
   const gone: string[] = [];
   const more: string[] = [];
   const kept: string[] = [];
@@ -366,11 +366,11 @@ export function retiredWords(
   }
   for (const operator of others.operators) {
     const choice = firm.operators[operator.hid];
-    if (!choice || choice.action === "retire") more.push(`${operator.label} was released`);
-    else if (choice.action === "open") more.push(`${operator.label} was left open`);
+    if (!choice || choice.action === "retire") more.push(`${operator.label} released`);
+    else if (choice.action === "open") more.push(`${operator.label} left open`);
     else if (choice.action === "hand_over") {
       const to = handedTo[operator.hid];
-      more.push(`${operator.label} was handed over${to ? ` to ${to}` : ""}`);
+      more.push(`${operator.label} handed over${to ? ` to ${to}` : ""}`);
     } else kept.push(`the label ${operator.label}`);
   }
   // 0.9.17: the agents of the account that went with it, or were handed over (P-316).
@@ -379,7 +379,7 @@ export function retiredWords(
     if (!choice || choice.action === "retire") gone.push(`the agent ${agent.username}`);
     else {
       const to = handedTo[agent.hid];
-      more.push(`${agent.username} was handed${to ? ` to ${to}` : " over"}`);
+      more.push(`${agent.username} handed${to ? ` to ${to}` : " over"}`);
     }
   }
   // A sentence that begins with a username or a label begins as that is written.
@@ -441,8 +441,8 @@ export function bringBackBody(
 /** What is said before the linked records a refusal names as not said (P-297). */
 export function notSaidLead(count: number): string {
   return count === 1
-    ? "Linked, and not listed when this opened. It is listed now: say what becomes of it."
-    : `${count.toLocaleString("en-US")} are linked, and were not listed when this opened. They are listed now: say what becomes of each.`;
+    ? "1 linked record was not listed when this opened. It is listed now: say what becomes of it."
+    : `${count.toLocaleString("en-US")} linked records were not listed when this opened. They are listed now: say what becomes of each.`;
 }
 
 /**
@@ -495,9 +495,11 @@ export function sameOthers(on: On, was: Linked, now: Linked): boolean {
   return named(was) === named(now);
 }
 
+/** What a confirmation says where it read its list again, the choices kept. */
+export const REREAD = "Read again, your choices kept. Check them, then press again.";
+
 /** What the confirmation says where the list changed under it, in place of the refusal. */
-export const LIST_CHANGED =
-  "The linked records have changed since this was opened. The list is read again, with what was chosen kept: check it, then press again.";
+export const LIST_CHANGED = `Linked records changed since this opened. ${REREAD}`;
 
 /**
  * The labels at whose hand-over a refusal of `linked.operators` is said: the server says
@@ -529,7 +531,7 @@ export function backChanged(was: Linked, now: Linked): string | null {
   const before = bringBackOffer(was);
   const after = bringBackOffer(now);
   if (before.contact && !after.contact && now.contact?.hid === before.contact.hid) {
-    return `The contact ${before.contact.name} is back already: it was brought back since this was opened. Press Bring back again to bring the account back.`;
+    return `Contact ${before.contact.name} brought back after this opened. Press Bring back again to bring the account back.`;
   }
   const named = (offer: BringBackOffer) =>
     [offer.contact?.hid ?? "", ...offer.operators.map((operator) => operator.hid).sort()].join(" ");

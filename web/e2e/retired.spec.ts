@@ -145,16 +145,16 @@ test("P-292, P-296: an account is retired, left out of the list until asked for,
   await region(page, "Retire").getByRole("button", { name: "Retire account" }).click();
   const ask = page.getByTestId("retire-person");
   await expect(ask.getByRole("heading", { name: `Retire ${username}?` })).toBeVisible();
-  await expect(ask).toContainText(`${username} signs in no longer`);
+  await expect(ask).toContainText(`${username} can no longer sign in`);
   await expect(ask.getByTestId("retire-rows")).toHaveCount(0);
   await goAhead(ask).click();
-  await expect(page.getByText(`${username} was retired.`)).toBeVisible();
+  await expect(page.getByText(`${username} retired.`)).toBeVisible();
 
   // Retired: said at its name and in State, with why the rest is not offered.
   await expect(page.getByTestId("user-state")).toHaveText("Retired");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Retired");
   await expect(page.getByTestId("user-retired")).toContainText(
-    "it signs in with nothing, is in no group and holds no role",
+    "it cannot sign in, and has no group and no role",
   );
   const facts = page.getByTestId("user-facts");
   await expect(facts).toContainText("No role");
@@ -319,7 +319,7 @@ test("P-291, P-297: a contact is retired with its account, one label handed over
   const handed = labelRow(ask, first);
   await handed.getByRole("radio", { name: "Hand over to", exact: true }).check();
   await goAhead(ask).click();
-  await expect(handed).toContainText("Choose the person the label is handed over to");
+  await expect(handed).toContainText("Choose the person to hand the label to");
   await expect(ask).toBeVisible();
   // Handed over to Sam; the other released, as it was ticked.
   const to = handed.getByLabel(`Person to hand ${first.label} over to`);
@@ -331,7 +331,7 @@ test("P-291, P-297: a contact is retired with its account, one label handed over
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${kim.contact.name} was retired, with the account ${kim.user.username}. ${first.label} was handed over to Sam Example ${suffix} and ${second.label} was released.`,
+      `${kim.contact.name} retired, with the account ${kim.user.username}. ${first.label} handed over to Sam Example ${suffix} and ${second.label} released.`,
     ),
   ).toBeVisible();
   await expect(ask).toHaveCount(0);
@@ -371,7 +371,7 @@ test("P-291, P-297: a contact is retired with its account, one label handed over
   });
   await expect(contactBox).toBeChecked();
   await expect(contactBox).toBeDisabled();
-  await expect(back).toContainText("the two are brought back together");
+  await expect(back).toContainText("the two come back together");
   const labelBox = back.getByRole("checkbox", { name: `Bring back the label ${second.label}` });
   await expect(labelBox).not.toBeChecked();
   await labelBox.check();
@@ -435,7 +435,7 @@ test("P-297: a label is released with the rest kept, and an account retired with
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${first.label} was released. The account ${lee.user.username}, the contact ${lee.contact.name} and the label ${second.label} stay.`,
+      `${first.label} released. The account ${lee.user.username}, the contact ${lee.contact.name} and the label ${second.label} stay.`,
     ),
   ).toBeVisible();
   expect((await read<Status>(request, headers, `/operators/${first.hid}`)).record_status).toBe(
@@ -461,7 +461,7 @@ test("P-297: a label is released with the rest kept, and an account retired with
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${lee.user.username} was retired. ${second.label} was left open. The contact ${lee.contact.name} stays.`,
+      `${lee.user.username} retired. ${second.label} left open. The contact ${lee.contact.name} stays.`,
     ),
   ).toBeVisible();
   expect((await read<Status>(request, headers, `/users/${lee.user.hid}`)).record_status).toBe(
@@ -526,7 +526,7 @@ test("P-297, P-298: somebody of the Inventory role retires no account, and bring
   await region(page, "Retire").getByRole("button", { name: "Retire contact" }).click();
   let ask = page.getByTestId("retire-person");
   await expect(ask.getByTestId("retire-blocked")).toContainText(
-    `An Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${max.user.username} with this contact.`,
+    `Only an Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire ${max.user.username} with this contact.`,
   );
   await expect(goAhead(ask)).toHaveCount(0);
   await ask.getByRole("button", { name: "Close" }).click();
@@ -541,7 +541,7 @@ test("P-297, P-298: somebody of the Inventory role retires no account, and bring
   await expect(accountBox).not.toBeChecked();
   await expect(accountBox).toBeDisabled();
   await expect(ask.locator('[data-row="user"]')).toContainText(
-    `An Admin retires an account: ${max.user.username} stays, and so its contact stays.`,
+    `Only an Admin retires an account: ${max.user.username} stays, so its contact stays.`,
   );
   await expect(contactBox).not.toBeChecked();
   await expect(contactBox).toBeDisabled();
@@ -549,7 +549,7 @@ test("P-297, P-298: somebody of the Inventory role retires no account, and bring
   await expect(other.getByRole("radio", { name: "Release", exact: true })).toBeChecked();
   await other.getByRole("radio", { name: "Keep", exact: true }).check();
   await goAhead(ask).click();
-  await expect(page.getByText(`${first.label} was released.`, { exact: false })).toBeVisible();
+  await expect(page.getByText(`${first.label} released.`, { exact: false })).toBeVisible();
   for (const kept of [
     `/users/${max.user.hid}`,
     `/contacts/${max.contact.hid}`,
@@ -622,7 +622,7 @@ test("P-297: a refusal by the server stays in the confirmation, and the list is 
   await goAhead(ask).click();
   await expect(
     page.getByText(
-      `${ann.user.username} was retired. ${late} was left open. The contact ${ann.contact.name} and the label ${first.label} stay.`,
+      `${ann.user.username} retired. ${late} left open. The contact ${ann.contact.name} and the label ${first.label} stay.`,
     ),
   ).toBeVisible();
   expect((await read<Status>(request, headers, `/users/${ann.user.hid}`)).record_status).toBe(
@@ -710,7 +710,7 @@ test("P-298: a label is not brought back onto a retired contact: the contact is 
   await released.getByRole("button", { name: "Bring back with nobody behind it" }).click();
   await expect(
     page.getByText(
-      `${first.label} is back with nobody behind it: what it was on has it again, marked as open.`,
+      `${first.label} brought back with nobody behind it: what it was on has it again, marked open.`,
     ),
   ).toBeVisible();
   expect(
@@ -737,7 +737,7 @@ test("P-298: a label is not brought back onto a retired contact: the contact is 
   ).toHaveCount(0);
   await region(page, "Released").getByRole("button", { name: "Bring back", exact: true }).click();
   await expect(
-    page.getByText(`${second.label} is back: what it was on has it again.`),
+    page.getByText(`${second.label} brought back: what it was on has it again.`),
   ).toBeVisible();
   expect(
     await read<Status & { contact_hid: string | null }>(

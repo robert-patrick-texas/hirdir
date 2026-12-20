@@ -73,7 +73,7 @@ test("New user: Generate puts a made code in the box, and the person is made wit
   const box = form.getByLabel("Access code");
   await expect(box).toHaveValue("");
   await besideItsBox(box, form.getByRole("button", { name: "Generate", exact: true }));
-  await expect(form).toContainText("Leave empty, or press Generate, to have one made.");
+  await expect(form).toContainText("Leave blank, or press Generate, to have one made.");
   await form.getByRole("button", { name: "Generate", exact: true }).click();
   await expect(box).not.toHaveValue("");
   const code = await box.inputValue();

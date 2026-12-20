@@ -37,6 +37,7 @@ import { dateValue } from "../lib/sort";
 import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContractField } from "./ContractField";
 import { TextField } from "./Field";
@@ -53,18 +54,17 @@ type Item = Schemas["ItemOut"];
 
 /** What is said of a coverage that hirdir ended on the day its item left service. */
 const LEFT_SERVICE_NOTE =
-  "Ended on the day the item was retired, released or archived. The vendor still counts it until it has been told: say so here once it has.";
+  "Ended on the day the item was retired, released or archived. The vendor still counts it until told. Say so here once the vendor knows.";
 
 /** The states that end the coverage of an item on the day it is moved to them. */
 const LEAVING_STATES: readonly string[] = ["Released", "Archived"];
 
 /** What is said before a coverage is removed outright. */
 const REMOVE_NOTE =
-  "Removing is for a coverage that was a mistake, as an item put under the wrong contract: it is gone, and the audit trail holds what it was. Cover that was true for a time is ended with a date instead, and stays on record.";
+  "Remove a coverage only if it was a mistake, such as an item under the wrong contract. The audit trail keeps what it was. To stop a true coverage, end it with a date: it stays on record.";
 
 /** What the page says of the dates of a coverage, wherever they are asked for. */
-const DATES_HINT =
-  "Left blank, the coverage is for the contract's own period, whatever that becomes when the contract is renewed.";
+const DATES_HINT = "Left blank: the contract's own period, which follows each renewal.";
 
 interface DatesProps {
   starts: string;
@@ -180,8 +180,8 @@ export function EndCoverage({
     <section className="panel" aria-labelledby="end-coverage" data-testid="end-coverage">
       <h3 id="end-coverage">End {what}</h3>
       <p className="hint">
-        The last day the cover holds. The coverage stays on record with that day, and is in force
-        until the day has passed. A coverage is never removed.
+        The last day of cover. The coverage is in force until that day ends, and stays on record.
+        Ending never removes it.
       </p>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={action.error} shown={["ends_on"]} onReload={onReload} />
@@ -309,7 +309,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
       }),
     );
     if (result.ok) {
-      changed(`The coverage of ${itemName(item)} under ${row.contract.number} was removed.`);
+      changed(`Coverage of ${itemName(item)} under ${row.contract.number} removed.`);
     }
   }
 
@@ -332,8 +332,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
           {item.contract_count > 1 && (
             <span className="muted">
               {" "}
-              · more than one: worth a look before a renewal, since two contracts for one device are
-              usually one too many
+              · more than one: check before a renewal, as one device seldom needs two contracts
             </span>
           )}
         </dd>
@@ -341,9 +340,9 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
         <dd data-testid="item-covered-until">
           {item.covered_until ??
             (pending ? (
-              <span className="muted">No day is known: the renewal is pending</span>
+              <span className="muted">Unknown: the renewal is pending</span>
             ) : item.covered ? (
-              <span className="muted">No end is named</span>
+              <span className="muted">No end date</span>
             ) : (
               <span className="muted">—</span>
             ))}
@@ -371,10 +370,8 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
       <Problem error={found.error} />
       <Problem error={removing.error} />
       <Problem error={removed.error} />
-      {found.loading && !found.data && <UnderWay words="Loading…" />}
-      {found.data && rows.length === 0 && (
-        <p className="muted">It has never been under a contract.</p>
-      )}
+      {found.loading && !found.data && <UnderWay words={LOADING} />}
+      {found.data && rows.length === 0 && <p className="muted">Never under a contract.</p>}
       {rows.length > 0 && (
         <div className="scroll">
           <table data-testid="item-coverage">
@@ -595,11 +592,11 @@ function LeftService(props: {
         <button
           type="button"
           disabled={disabled}
-          aria-label={`Open the coverage under ${row.contract.number} again`}
+          aria-label={`Reopen the coverage under ${row.contract.number}`}
           onClick={() =>
             send(
               { ends_on: null, left_service: false },
-              `The coverage of ${itemName(item)} under ${row.contract.number} is open again, with the period of the contract.`,
+              `Coverage of ${itemName(item)} under ${row.contract.number} reopened, with the contract's period.`,
             )
           }
         >
@@ -641,7 +638,7 @@ interface CoverItemsProps {
 async function hidsOf(view: GridView, count: number): Promise<string[]> {
   if (count > COVER_MOST) {
     throw new Error(
-      `${count} items are more than the ${COVER_MOST} that are put under a contract in one go. Narrow the filter.`,
+      `${count} items are more than ${COVER_MOST}, the most covered in one go. Narrow the filter.`,
     );
   }
   const hids: string[] = [];
@@ -719,7 +716,7 @@ export function CoverItems({ rows, view, what, onCovered, onClose }: CoverItemsP
       <p className="hint">
         {rows.kind === "all" && `All ${plural(count, "item")} that match the filter. `}
         {several
-          ? `They go ${piece.toLocaleString("en-US")} to a request, one request after another: each request covers all of its items, or none. That is the setting max_items_per_request.`
+          ? `They go ${piece.toLocaleString("en-US")} to a request, one after another. Each request covers all its items, or none (the setting max_items_per_request).`
           : "In one request: all of them, or none."}{" "}
         An item under a contract holds only the link: the number, the period and the support level
         it shows are the contract&apos;s.
@@ -949,9 +946,9 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
       <p>
         Each item under the contract, with its days. A day shown lighter is the contract&apos;s own:
         such a coverage follows the contract when it is renewed. Filter{" "}
-        <span className="mono">In force today</span> to what it covers now. A coverage is ended on
-        the day its item is retired, released or archived, and is marked Left service until the
-        vendor has been told.
+        <span className="mono">In force today</span> to what it covers now. hirdir ends a coverage
+        on the day its item is retired, released or archived, and marks it Left service until the
+        vendor is told.
       </p>
       <Problem error={removed.error} />
       <Notice text={done} />
@@ -1046,7 +1043,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
                     setRenewing(null);
                     if (still.length === 0) {
                       setEnding(null);
-                      setDone("The coverage selected has ended already.");
+                      setDone("The coverage chosen has ended already.");
                     } else {
                       setDone("");
                       setEnding(still);
@@ -1063,7 +1060,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
                     setRenewing(null);
                     if (left.length === 0) {
                       setSettling(null);
-                      setDone("None of the coverage selected is marked as ended because it left.");
+                      setDone("None of the coverage chosen is marked Left service.");
                     } else {
                       setDone("");
                       setSettling({ what: "told", rows: left });
@@ -1163,7 +1160,7 @@ function SettleCoverage(props: SettleCoverageProps) {
     if (!result.ok) return;
     onDone(
       remove
-        ? `${plural(made, "coverage was", "coverages were")} removed. The audit trail holds what ${made === 1 ? "it was" : "they were"}.`
+        ? `${plural(made, "coverage")} removed. The audit trail keeps what ${made === 1 ? "it was" : "they were"}.`
         : `The vendor has been told of ${plural(made, "item")} that left service.`,
     );
   }
@@ -1253,8 +1250,8 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
   const count = items.length;
   const doneText = (done: number) =>
     leave
-      ? `${plural(done, "item was", "items were")} marked not to be renewed: the renewal leaves ${done === 1 ? "it" : "them"} behind.`
-      : `${plural(done, "item has", "items have")} no mark of ${done === 1 ? "its" : "their"} own not to be renewed any more: ${done === 1 ? "it has" : "each has"} what its model says.`;
+      ? `${plural(done, "item")} marked not to be renewed: the renewal leaves ${done === 1 ? "it" : "them"} behind.`
+      : `Mark Not to be renewed taken off ${plural(done, "item")}: ${done === 1 ? "it has" : "each has"} what its model says.`;
 
   async function run() {
     let done = 0;
@@ -1282,8 +1279,8 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
       </h3>
       <p className="warning" data-testid="mark-renewal-note">
         {leave
-          ? "Not to be renewed is the item's own mark: it holds for every contract that covers the item, not for this one alone, until a person takes it off."
-          : "This takes off the item's own mark Not to be renewed, for every contract that covers the item: each then has what its model says."}
+          ? "Not to be renewed is a mark on the item, not on this contract. It holds for every contract that covers the item, until someone takes it off."
+          : "This takes the mark Not to be renewed off the item, for every contract that covers it. Each then has what its model says."}
       </p>
       <ul className="plain-list">
         {coverages
@@ -1362,9 +1359,9 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
     <section className="panel" aria-labelledby="add-coverage" data-testid="add-coverage">
       <h3 id="add-coverage">Add items to {contractLabel(contract)}</h3>
       <p className="hint">
-        Find each item and add it to the list, then put them all under the contract in one request:
-        all of them, or none. Many items at once are covered from the item grid: select the rows
-        there, or all that match a filter, and choose Cover with a contract.
+        Find each item and add it to the list. One request then covers all of them, or none. To
+        cover many items at once, use the item grid: tick the rows, or all that match a filter, then
+        press Cover with a contract.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={["starts_on", "ends_on"]} labels={labels} />
@@ -1382,7 +1379,7 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
                 <button
                   type="button"
                   disabled={action.busy}
-                  aria-label={`Take ${item.name} off the list`}
+                  aria-label={`Remove ${item.name} from the list`}
                   onClick={() => setPending((was) => was.filter((one) => one.hid !== item.hid))}
                 >
                   Remove
@@ -1391,7 +1388,7 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
             ))}
           </ul>
         ) : (
-          <p className="muted">No item is on the list yet.</p>
+          <p className="muted">No item on the list yet.</p>
         )}
         <div className="fields">
           <Dates

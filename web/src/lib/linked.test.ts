@@ -212,7 +212,7 @@ describe("a contact is not retired while its account or a label stands on it (P-
 
   it("tells somebody who is no Admin to ask one, on the page of a contact with an account", () => {
     expect(blockedWords(ON_CONTACT, PERSON, false)).toBe(
-      "An Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire klee with this contact.",
+      "Only an Admin retires an account, and a contact is not retired while its account stands on it. Ask an Admin to retire klee with this contact.",
     );
     expect(blockedWords(ON_CONTACT, PERSON, true)).toBeNull();
     expect(blockedWords(ON_KL, PERSON, false)).toBeNull();
@@ -272,7 +272,7 @@ describe("one Retire sends one request that says every linked record (P-297)", (
     expect(retireBody(ON_USER, PERSON, asked, 4, true)).toEqual({
       ok: false,
       errors: {
-        "operator O1": "Choose the person the label is handed over to, or another choice.",
+        "operator O1": "Choose the person to hand the label to, or another choice.",
         "operator O2": "This is the person behind the label now: choose another person.",
       },
     });
@@ -379,7 +379,7 @@ describe("what a page says once a retirement is done", () => {
     let asked = startChoices(ON_CONTACT, PERSON, true);
     asked = choose(asked, "O1", "hand_over", "C9");
     expect(retiredWords(ON_CONTACT, PERSON, asked, true, { O1: "Sam Okafor" })).toBe(
-      "Kim Lee was retired, with the account klee. KL was handed over to Sam Okafor and Op2 was released.",
+      "Kim Lee retired, with the account klee. KL handed over to Sam Okafor and Op2 released.",
     );
   });
 
@@ -387,18 +387,18 @@ describe("what a page says once a retirement is done", () => {
     let asked = { ...startChoices(ON_KL, PERSON, true), contact: false, user: false };
     asked = choose(asked, "O2", "keep");
     expect(retiredWords(ON_KL, PERSON, asked, true)).toBe(
-      "KL was released. The account klee, the contact Kim Lee and the label Op2 stay.",
+      "KL released. The account klee, the contact Kim Lee and the label Op2 stay.",
     );
     asked = choose(asked, "O2", "open");
     expect(retiredWords(ON_USER, PERSON, { ...asked, contact: true }, true)).toBe(
-      "klee was retired, with the contact Kim Lee. KL was released and Op2 was left open.",
+      "klee retired, with the contact Kim Lee. KL released and Op2 left open.",
     );
   });
 
   it("says the record alone where nothing is linked", () => {
     const alone: Linked = { user: USER, contact: null, operators: [], agents: [] };
     expect(retiredWords(ON_USER, alone, startChoices(ON_USER, alone, true), true)).toBe(
-      "klee was retired.",
+      "klee retired.",
     );
   });
 });
@@ -457,10 +457,10 @@ describe("Bring back of a user offers its retired contact and that contact's lab
 describe("the linked records a refusal names (P-297)", () => {
   it("says that they are listed now, one or several", () => {
     expect(notSaidLead(1)).toBe(
-      "Linked, and not listed when this opened. It is listed now: say what becomes of it.",
+      "1 linked record was not listed when this opened. It is listed now: say what becomes of it.",
     );
     expect(notSaidLead(2)).toBe(
-      "2 are linked, and were not listed when this opened. They are listed now: say what becomes of each.",
+      "2 linked records were not listed when this opened. They are listed now: say what becomes of each.",
     );
   });
 });
@@ -541,7 +541,7 @@ describe("a list that changed while the confirmation was open (review 3)", () =>
   });
 
   it("says so in plain words, with no name of a field", () => {
-    expect(LIST_CHANGED).toMatch(/^The linked records have changed since this was opened\./);
+    expect(LIST_CHANGED).toMatch(/^Linked records changed since this opened\./);
     expect(LIST_CHANGED).not.toMatch(/linked\.|row_version/);
   });
 });
@@ -580,7 +580,7 @@ describe("Bring back says what changed while it was open (review 5)", () => {
 
   it("says that the contact is back already, where somebody else brought it back", () => {
     expect(backChanged(was, { user, contact: CONTACT, operators: [label], agents: [] })).toBe(
-      "The contact Kim Lee is back already: it was brought back since this was opened. Press Bring back again to bring the account back.",
+      "Contact Kim Lee brought back after this opened. Press Bring back again to bring the account back.",
     );
   });
 
@@ -777,10 +777,10 @@ describe("the agents of a person retired with them, or handed over (P-316)", () 
       "Retire account klee and contact Kim Lee, release KL and Op2, and hand agent-reconcile over",
     );
     expect(retiredWords(ON_USER, WITH, start, true)).toBe(
-      "klee was retired, with the contact Kim Lee and the agent agent-reconcile. KL was released and Op2 was released.",
+      "klee retired, with the contact Kim Lee and the agent agent-reconcile. KL released and Op2 released.",
     );
     expect(retiredWords(ON_USER, WITH, handed, true, handedTo(handed, { U9: "Sam Roe" }))).toBe(
-      "klee was retired, with the contact Kim Lee. KL was released, Op2 was released and agent-reconcile was handed to Sam Roe.",
+      "klee retired, with the contact Kim Lee. KL released, Op2 released and agent-reconcile handed to Sam Roe.",
     );
   });
 

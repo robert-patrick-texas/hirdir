@@ -25,7 +25,7 @@ export function kindName(kind: string): string {
 /** What New user says of the kind chosen. */
 export function kindHint(kind: string): string {
   if (kind === "service") {
-    return "For automation that does a fixed job, application to application. It cannot sign in with an access code: it holds tokens. It is no person, and has no contact and no operator.";
+    return "For automation that does a fixed job, application to application. It holds tokens, and cannot sign in with an access code. It is not a person, and has no contact or operator.";
   }
   if (kind === "agent") {
     return "For a tool that decides what to change, as a person does. It holds tokens, is answerable to a person, holds no more than their role and is never Admin. It has no contact and no operator.";
@@ -61,6 +61,10 @@ export interface AccountWords {
 
 const NAME_RULE = "1 to 64 letters, digits, dots, hyphens and underscores";
 
+/** Where a retired account is left out, for every kind. */
+const RETIRED_LEFT_OUT =
+  "The users' list, every picker and the users' file leave it out unless the retired are asked for.";
+
 /**
  * 0.9.17: the words of an account's page for what the kind is (review 10). A person
  * signs in with an access code and has sessions; a service account and an agent hold
@@ -69,32 +73,30 @@ const NAME_RULE = "1 to 64 letters, digits, dots, hyphens and underscores";
 export function accountWords(kind: string): AccountWords {
   if (holdsTokens(kind)) {
     return {
-      usernameHint: `What the account is known by in the lists and the audit trail: ${NAME_RULE}. Its tokens go on working under another.`,
-      newUsernameHint: `What the account is known by in the lists and the audit trail: ${NAME_RULE}. An Admin can change it later.`,
+      usernameHint: `Its name in lists and the audit trail: ${NAME_RULE}. Its tokens keep working under a new one.`,
+      newUsernameHint: `Its name in lists and the audit trail: ${NAME_RULE}. An Admin can change it later.`,
       disabledHint:
-        "A disabled account's tokens are refused until it is enabled again. For one that is no longer used, retire it, below.",
-      retireLead:
-        "For an account that is no longer used. A retired account has its tokens revoked, leaves its groups and its role, and keeps its username. The list of users, every picker and the users' file leave it out until the retired are asked for. To stop it for now, disable it instead.",
+        "A disabled account's tokens are refused until it is enabled again. If it is no longer used, retire it below.",
+      retireLead: `For an account no longer used. A retired account loses its tokens, groups and role, and keeps its username. ${RETIRED_LEFT_OUT} To stop it for now, disable it instead.`,
       retireConfirm: (username) =>
-        `The tokens of ${username} are revoked, and it leaves its groups and its role. An Admin can bring the account back, with no token: new ones are made on its page.`,
+        `${username} loses its tokens, groups and role. An Admin can bring the account back, with no token: make new ones on its page.`,
       retiredAlert:
-        "This account is retired: its tokens are revoked, it is in no group and holds no role. Its username and its notes are all that is changed of it. A role, a group and a token are given once it is brought back.",
-      broughtBackLead: `Brought back, the account is active again with the role chosen in the confirmation, or none, no group and no token: new tokens are made on its page.${kind === "agent" ? " It is answerable to its person as before, or to another chosen there." : ""}`,
+        "Account retired: its tokens are revoked, and it has no group and no role. Only its username and notes can change. Give it a role, a group and a token once it is brought back.",
+      broughtBackLead: `Brought back, the account is active again with the role chosen in the confirmation, or none. It has no group and no token: make new tokens on its page.${kind === "agent" ? " It is answerable to its person as before, or to another chosen there." : ""}`,
     };
   }
   return {
     usernameHint: `What the person signs in with: ${NAME_RULE}. Another one keeps the sessions; the old one signs nobody in.`,
     newUsernameHint: `What the person signs in with: ${NAME_RULE}. An Admin can change it later.`,
     disabledHint:
-      "A disabled user cannot sign in, and every session they have ends. For somebody who has left, retire the account, below.",
-    retireLead:
-      "For somebody who has left. A retired account signs in with nothing, leaves its groups and its role, and keeps its username. The list of users, every picker and the users' file leave it out until the retired are asked for. To keep somebody out for now, disable the account instead.",
+      "A disabled user cannot sign in, and all their sessions end. For someone who has left, retire the account below.",
+    retireLead: `For someone who has left. A retired account cannot sign in, loses its groups and role, and keeps its username. ${RETIRED_LEFT_OUT} To keep someone out for now, disable the account instead.`,
     retireConfirm: (username) =>
-      `${username} signs in no longer, and leaves its groups and its role. An Admin can bring the account back, with a new access code.`,
+      `${username} can no longer sign in, and loses its groups and role. An Admin can bring the account back, with a new access code.`,
     retiredAlert:
-      "This account is retired: it signs in with nothing, is in no group and holds no role. Its username, its notes and its contact taken away are all that is changed of it. An access code, a role, a group, a token and another contact are given once it is brought back.",
+      "Account retired: it cannot sign in, and has no group and no role. Only its username and notes can change, and its contact can be taken away. Give it an access code, a role, a group, a token or another contact once it is brought back.",
     broughtBackLead:
-      "Brought back, the account is active again with a new access code, shown once, the role chosen in the confirmation and no group. Where its contact is retired, the two are brought back together.",
+      "Brought back, the account is active again with a new access code, shown once, the role chosen in the confirmation and no group. If its contact is retired, the two come back together.",
   };
 }
 
@@ -106,7 +108,7 @@ export function bringBackRoleHint(kind: string): string {
   if (kind === "service") {
     return "A service account may come back with none; its tokens are refused until it has one.";
   }
-  return "An account with no role cannot sign in: choose the one it is to hold.";
+  return "An account with no role cannot sign in: choose its role.";
 }
 
 /** Whether an account holds tokens rather than signing in: a service account or an agent. */
@@ -124,7 +126,7 @@ export function rolesFor(kind: string): readonly string[] {
  * (P-314): it is made, and refused until the account holds a role (P-299).
  */
 export function tokenWaits(username: string): string {
-  return `${username} holds no role, so this token is refused until it holds one: grant it a role under Roles, or put it in a group that grants one. The token works from then on.`;
+  return `${username} holds no role, so this token is refused until it holds one. Grant it a role under Roles, or put it in a group that grants one. The token works from then on.`;
 }
 
 /** An account as far as its role and its person go. */

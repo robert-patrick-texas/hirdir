@@ -49,6 +49,7 @@ import {
   withRegisteredKinds,
 } from "../lib/systems";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -204,7 +205,7 @@ function systemSpecs(
       ? {}
       : {
           blank: "As its kind has it",
-          hint: "Left so: its hardware for a cloud service and an SDN controller, its name and address for any other.",
+          hint: "Left blank: its hardware for a cloud service or an SDN controller, its name and address for any other.",
         }),
   };
   // What another role may not change is shown to be read, and nothing of it is sent.
@@ -222,7 +223,7 @@ function systemSpecs(
       kind: "text",
       required: true,
       maxLength: 200,
-      hint: "The installation's own name for it. Records are found by it: registration.system:eq:<name>",
+      hint: "The name hirdir knows it by. Find its records with registration.system:eq:<name>",
     },
     {
       name: "short_name",
@@ -230,8 +231,8 @@ function systemSpecs(
       kind: "text",
       maxLength: 40,
       hint: record
-        ? "What a file written for it calls it: lower-case letters, digits and hyphens. A registered system has one."
-        : "What a file written for it calls it: lower-case letters, digits and hyphens. Left blank, it is made from the name.",
+        ? "Its name in a file written for it: lower-case letters, digits and hyphens. A registered system has one."
+        : "Its name in a file written for it: lower-case letters, digits and hyphens. Left blank, hirdir makes it from the name.",
     },
     kind,
     {
@@ -272,7 +273,7 @@ function systemSpecs(
         record?.vendor_hid ? { value: record.vendor_hid, label: record.vendor ?? "" } : null,
       ),
       when: shows,
-      hint: "Whose system it is, as a carrier's portal: it then shows on that vendor's records alone.",
+      hint: "Whose system it is, such as a carrier's portal. It then shows only on that vendor's records.",
     },
     {
       name: "link_template",
@@ -311,7 +312,7 @@ export function Systems() {
       <p>
         The other systems the team uses: a monitoring tool, an SDN controller, a carrier's portal. A
         general system is only named here. A linked one shows a link on the records it relates to. A
-        registered one is also asked to take an item or a device group, by a box on its page.
+        registered one also takes items and device groups, each by a box on the record's page.
       </p>
       <Problem error={choices.error ?? vendors.error} />
       {adding && choices.data && vendors.data && (
@@ -329,7 +330,7 @@ export function Systems() {
           submitLabel="Create system"
         />
       )}
-      {choices.loading && <UnderWay words="Loading…" />}
+      {choices.loading && <UnderWay words={LOADING} />}
       {!choices.loading && (
         <DataGrid<ExternalSystem>
           key={startFilter ?? ""}
@@ -346,7 +347,7 @@ export function Systems() {
           shortFilter="kind:eq:monitoring"
           quickFields={["name"]}
           startFilter={startFilter}
-          switches={{ archived: "Include archived", drafts: "Include drafts" }}
+          switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
         >
           {allows(user.role, "inventory") && !adding && (
             <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -492,7 +493,7 @@ export function SystemDetail() {
       </h1>
       <Problem error={system.error ?? choices.error ?? vendors.error ?? idsHeld.error} />
       <Notice text={done} />
-      {system.loading && !record && <UnderWay words="Loading…" />}
+      {system.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <dl className="facts" data-testid="system-facts">
@@ -534,7 +535,7 @@ export function SystemDetail() {
                 <dt>Registered with it</dt>
                 <dd data-testid="system-registrations">
                   {plural(record.registrations, "record")}
-                  <span className="muted"> · registrations that are removed are not counted: </span>
+                  <span className="muted"> · removed registrations not counted: </span>
                   <Link to={registeredPath("items", record.name)}>the items</Link>
                   <span className="muted"> and </span>
                   <Link to={registeredPath("groups", record.name)}>the device groups</Link>
@@ -575,7 +576,7 @@ export function SystemDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The system was saved.")}
+                onSaved={() => changed(saved("System"))}
                 onReload={system.reload}
               />
             </section>
@@ -588,7 +589,7 @@ export function SystemDetail() {
               name={record.name}
               retired={record.record_status === "retired"}
               about="A retired system takes no new registration. Its registrations stay on record."
-              retiredAbout="This system is retired: it takes no new registration. Its registrations are still on record."
+              retiredAbout="System retired: it takes no new registration. Its registrations stay on record."
               retire={() =>
                 api.request("post", "/api/v1/external-systems/{hid}/retire", {
                   path: { hid: record.hid },
@@ -633,7 +634,7 @@ function ShownFacts({ system }: { system: ExternalSystem }) {
           (system.url ? (
             <span className="muted">The URL</span>
           ) : (
-            "None: it gives no link until it has a URL, or the address of a record's page"
+            "None: no link until it has a URL or a record's page address"
           ))}
       </dd>
     </>
@@ -686,8 +687,8 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
     <section aria-labelledby="system-registrations">
       <h2 id="system-registrations">Registrations</h2>
       <p>
-        The items and the device groups registered with {system.name}, those removed among them. A
-        person registers a record on its own page, by the box of the system under External systems.
+        The items and device groups registered with {system.name}, removed ones too. To register a
+        record, tick the system's box under External systems on the record's page.
       </p>
       <Problem error={removed.error} />
       {mayEdit && editing && (
@@ -698,7 +699,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
             const name = registeredRecord(editing)?.name ?? "the record";
             setEditing(null);
             setReloads((count) => count + 1);
-            onChanged(`The registration of ${name} was saved.`);
+            onChanged(saved(`Registration of ${name}`));
           }}
           onRemoved={() => {
             const name = registeredRecord(editing)?.name ?? "the record";
@@ -741,7 +742,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
       />
       {mayEdit && (
         <p className="hint">
-          Change registration takes one row: select it, then choose the button. A registration that
+          Change registration takes one row: tick it, then press the button. A registration that
           ends is given the status Removed and stays on record; one that was a mistake is removed
           there.
         </p>

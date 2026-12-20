@@ -213,14 +213,14 @@ test("D-141: two coverages made by mistake are removed at once", async ({ page, 
     "DELETE",
   );
   await expect(
-    page.getByText("2 coverages were removed. The audit trail holds what they were."),
+    page.getByText("2 coverages removed. The audit trail keeps what they were."),
   ).toBeVisible();
   await expect(page.getByTestId("grid-total")).toHaveText("3 coverages");
   await expect(page.getByTestId("covered-items")).toHaveText("3 items");
 
   // Removed outright: the switch was never under the contract, as far as it shows.
   await openItem(page, mistake1);
-  await expect(region(page, "Coverage")).toContainText("It has never been under a contract.");
+  await expect(region(page, "Coverage")).toContainText("Never under a contract.");
   await expectClean(page, seen);
 });
 
@@ -344,7 +344,7 @@ test("D-141: a switch that left and came back has its coverage opened again", as
   await expect(itsCoverage(page)).toHaveAttribute("data-left-service", "true");
   // While it is retired its coverage is not opened again: it has not come back.
   await expect(
-    itsCoverage(page).getByRole("button", { name: `Open the coverage under ${number} again` }),
+    itsCoverage(page).getByRole("button", { name: `Reopen the coverage under ${number}` }),
   ).toHaveCount(0);
 
   // Brought back once the server has answered, and the item read again.
@@ -361,14 +361,12 @@ test("D-141: a switch that left and came back has its coverage opened again", as
   const opened = answer(page, "PATCH", /\/api\/v1\/contracts\/[^/]+\/coverage\/[^/]+$/);
   const readAgain = itemRead(page);
   await itsCoverage(page)
-    .getByRole("button", { name: `Open the coverage under ${number} again` })
+    .getByRole("button", { name: `Reopen the coverage under ${number}` })
     .click();
   expect((await opened).status(), "the coverage is opened again").toBe(200);
   await readAgain;
   await expect(
-    page.getByText(
-      `The coverage of ${back} under ${number} is open again, with the period of the contract.`,
-    ),
+    page.getByText(`Coverage of ${back} under ${number} reopened, with the contract's period.`),
   ).toBeVisible();
   await expect(itsCoverage(page)).toHaveAttribute("data-left-service", "false");
   await expect(itsCoverage(page)).toHaveAttribute("data-in-force", "true");

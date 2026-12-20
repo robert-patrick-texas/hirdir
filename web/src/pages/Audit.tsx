@@ -16,6 +16,7 @@ import { kindPath } from "../lib/preview";
 import { allows } from "../lib/roles";
 import { AUDIT_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
+import { LOADING } from "../lib/words";
 
 const PAGE = 50;
 // The most users the server lists at once.
@@ -271,13 +272,13 @@ export function Audit() {
 
       <Problem error={actors.error} />
       <Problem error={events.error} />
-      {events.loading && !events.data && <UnderWay words="Loading…" />}
+      {events.loading && !events.data && <UnderWay words={LOADING} />}
       {events.data && (
         <>
           <div className="scroll">
             <table className="audit">
               <caption className="visually-hidden">
-                Audit events, newest first until a header is clicked
+                Audit events, newest first until a header is pressed
               </caption>
               <thead>
                 <tr>
@@ -288,7 +289,7 @@ export function Audit() {
                     Who
                   </SortTh>
                   <SortTh sort={sort.header("via", holdsAll)} column="via">
-                    Via
+                    Through
                   </SortTh>
                   <SortTh sort={sort.header("action", holdsAll)} column="action">
                     Action
@@ -346,7 +347,7 @@ export function Audit() {
                     <td colSpan={6} className="muted">
                       {action || recordType || actor || actorKind
                         ? "No event matches the filter."
-                        : "There are no events."}
+                        : "No events."}
                     </td>
                   </tr>
                 )}
