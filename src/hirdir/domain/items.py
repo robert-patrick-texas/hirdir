@@ -544,9 +544,13 @@ def _checked(
         values[not_renewed.FIELD] = not_renewed.checked(fields[not_renewed.FIELD], inherits=True)
     if "platform" in fields:
         # Its own platform, which overrides its model's; blank has its model's again (P-393).
+        # One it has already stays, though the list offers it no more, as a model's does.
         platform = records.clean(fields["platform"], "platform")
+        unchanged = item is not None and platform == item.platform
         values["platform"] = (
-            choices.checked(db, catalog.PLATFORMS, platform, "platform") if platform else None
+            choices.checked(db, catalog.PLATFORMS, platform, "platform")
+            if platform and not unchanged
+            else platform
         )
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])

@@ -134,6 +134,8 @@ AMOUNTS = (
 )
 # Not to be renewed: an item's own word, or its model's.
 NOT_RENEWED = Column(not_renewed.FIELD, "boolean", inherits=True)
+# The platform it runs, a value of the list: an item's own, or its model's (P-393).
+PLATFORM = Column("platform", limit=40, inherits=True)
 STREET = tuple(Column(name) for name in ADDRESS_FIELDS)
 SHIPPING = (*(Column(name) for name in SHIP_FIELDS), Column("ship_instructions", limit=LONG))
 COORDINATES = (Column("latitude", "degrees"), Column("longitude", "degrees"))
@@ -2008,6 +2010,8 @@ class CatalogEntries(Entity):
         Column("kind", limit=20),
         Column("type", limit=40),
         Column("function", limit=40),
+        # The platform the model usually runs, a value of the list (P-393).
+        Column("platform", limit=40),
         Column("description", limit=LONG),
         *(Column(name, "date") for name in catalog.DATES),
         Column("est_value", "money"),
@@ -2036,6 +2040,7 @@ class CatalogEntries(Entity):
         "kind",
         "type",
         "function",
+        "platform",
         "description",
         *catalog.DATES,
         *catalog.AMOUNTS,
@@ -2334,6 +2339,7 @@ class Items(Reported):
         *AMOUNTS,
         *DATES,
         NOT_RENEWED,
+        PLATFORM,
         STATUS,
         TAGS,
         EXTERNAL_ID,
@@ -2361,7 +2367,17 @@ class Items(Reported):
         Column("hosted_count", "integer", settable=False),
         Column("hardware_differs", "boolean", settable=False),
         *_sources(
-            (_OWNER, _OPERATOR, _LOCATION, _PLANNED, *_STANDING, *AMOUNTS, *DATES, NOT_RENEWED)
+            (
+                _OWNER,
+                _OPERATOR,
+                _LOCATION,
+                _PLANNED,
+                *_STANDING,
+                *AMOUNTS,
+                *DATES,
+                NOT_RENEWED,
+                PLATFORM,
+            )
         ),
         *BOOKKEEPING,
     )
@@ -2756,13 +2772,20 @@ class Items(Reported):
         values, and they are not the item's own.
         """
         given: dict[str, Any] = {}
+
+        def compared(value: Any) -> Any:
+            # A value of a list, the platform, is the same whatever its case (P-393).
+            return records.key(value) if isinstance(value, str) else value
+
         for name in inheritance.ITEM_FIELDS:
             if name not in values:
                 continue
             value = values[name]
             own = getattr(record, name) if record is not None else None
-            inherited = {getattr(model, name) for model in (before, entry) if model is not None}
-            if value is not None and own is None and value in inherited:
+            inherited = {
+                compared(getattr(model, name)) for model in (before, entry) if model is not None
+            }
+            if value is not None and own is None and compared(value) in inherited:
                 continue
             if name == "support_weight" and _weight_in_force(db, record, entry, major, value):
                 continue

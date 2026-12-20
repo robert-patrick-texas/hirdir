@@ -43,7 +43,11 @@ def share(
 @pytest.fixture
 def entry(make: Maker) -> dict[str, Any]:
     return make.entry(
-        make.vendor(), model_name="Catalyst 9300 48-port", type="switch", function="access"
+        make.vendor(),
+        model_name="Catalyst 9300 48-port",
+        type="switch",
+        function="access",
+        platform="cisco_ios",
     )
 
 
@@ -243,6 +247,8 @@ def test_a_device_has_what_is_in_force_for_it(
         "kind": "hardware",
         "type": "switch",
         "function": "access",
+        # Its model's, where it has none of its own (P-393).
+        "platform": "cisco_ios",
         "admin_state": "enabled",
         "external_ids": [],
         "registrations": [],
@@ -256,7 +262,16 @@ def test_what_is_not_known_of_a_device_is_null_or_left_out(share: Sharing, make:
     (device,) = share.bundle()["devices"]
     # With neither a name nor a host name, it is called as every page calls it.
     assert device["name"] == "A-1"
-    for name in ("hostname", "fqdn", "site_id", "location_id", "operator_id", "vendor", "kind"):
+    for name in (
+        "hostname",
+        "fqdn",
+        "site_id",
+        "location_id",
+        "operator_id",
+        "vendor",
+        "kind",
+        "platform",
+    ):
         assert device[name] is None, name
     assert device["management_addresses"] == []
     # A lifecycle nobody gave says nothing, and never that the device is off.
@@ -299,6 +314,44 @@ def test_a_virtual_context_answers_with_the_serial_number_of_its_host(
 
 
 # --- which records are devices ---------------------------------------------------------
+
+
+def test_a_device_runs_its_own_platform_or_else_its_models(
+    share: Sharing, make: Maker, entry: dict[str, Any]
+) -> None:
+    nexus = make.post(
+        "/catalog-entries", {"vendor_hid": entry["vendor_hid"], "pid": "N9K-C93180YC-FX"}
+    )
+    make.item(name="catalyst", catalog_entry_hid=entry["hid"], **PROD)
+    make.item(name="nx-os", catalog_entry_hid=nexus["hid"], platform="cisco_nxos", **PROD)
+    make.item(name="aci", catalog_entry_hid=nexus["hid"], **PROD)
+    make.item(name="no model", platform="linux", **PROD)
+    # A stack runs what the member it answers as runs; its units say nothing of it.
+    first = make.item(name="m-1", catalog_entry_hid=entry["hid"], platform="arista_eos", **PROD)
+    second = make.item(name="m-2", catalog_entry_hid=nexus["hid"], **PROD)
+    stack = make.stack("stack-1", [first, second])
+    found = share.bundle()
+    devices = {name: one["platform"] for name, one in by_name(found["devices"]).items()}
+    assert devices == {
+        "catalyst": "cisco_ios",
+        "nx-os": "cisco_nxos",
+        "aci": None,
+        "no model": "linux",
+        "stack-1": "arista_eos",
+    }
+    (group,) = found["device_groups"]
+    assert all("platform" not in unit for unit in group["members"])
+    entries = {one["pid"]: one["platform"] for one in found["catalog_entries"]}
+    assert entries == {"C9300-48P": "cisco_ios", "N9K-C93180YC-FX": None}
+    # Nothing is copied down: the model is changed, and the bundle says so at once.
+    make.patch(f"/catalog-entries/{nexus['hid']}", {"row_version": 1, "platform": "cisco_xr"})
+    share.set(DeviceGroup, stack["hid"], observed_master_hid=second["hid"])
+    devices = {name: one["platform"] for name, one in by_name(share.bundle()["devices"]).items()}
+    assert (devices["aci"], devices["nx-os"], devices["stack-1"]) == (
+        "cisco_xr",
+        "cisco_nxos",
+        "cisco_xr",
+    )
 
 
 def test_the_devices_are_what_the_summary_counts_as_managed_nodes(
@@ -1605,6 +1658,7 @@ def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each
         model_name="Catalyst 9300",
         type="switch",
         function="access",
+        platform="cisco_ios",
         # What no tool needs, and a bundle never holds.
         description="a secret of the shelf",
         end_of_sale="2030-01-31",
@@ -1644,6 +1698,7 @@ def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each
         "kind": "hardware",
         "type": "switch",
         "function": "access",
+        "platform": "cisco_ios",
         "sys_object_ids": ["1.3.6.1.4.1.9.1.2494"],
     }
     assert entries[unreviewed["hid"]] == {
@@ -1656,6 +1711,8 @@ def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each
         "kind": "hardware",
         "type": None,
         "function": None,
+        # A model may have no one platform it usually runs (P-393).
+        "platform": None,
         "sys_object_ids": [],
     }
     text = share.get().text
