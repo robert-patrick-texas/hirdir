@@ -202,10 +202,10 @@ name, kind, type and function, and names its entry in `catalog_entry_hid`.
 
 The lists hold the whole catalog, not only the models of the bundle's devices. A tool
 recognizes a model by what a device reports, and a switch may be swapped for a model
-that its record does not name. So every vendor goes in, and every model that is not
-retired. A draft model and a model not yet reviewed go in too: a tool needs every
-spelling that a person entered. A retired model goes in only where a device of the
-bundle, or a unit of a stack, still names it. So each `catalog_entry_hid` and each
+that its record does not name. So every vendor goes in, and every active model. A model
+not yet reviewed goes in too: a tool needs every spelling that a person entered. A draft
+model or a retired model goes in only where a device of the bundle, or a unit of a
+stack, names it, as the bundle leaves out every other draft. So each `catalog_entry_hid` and each
 `vendor_id` names a record of the lists. No cost, support date, description, note,
 successor or contact goes in.
 

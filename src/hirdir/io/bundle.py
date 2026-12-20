@@ -812,8 +812,8 @@ class Bundle:
         )
 
     def _catalog(self) -> Iterator[tuple[str, list[Record]]]:
-        """Yield the catalog, whoever the bundle is for: every vendor, and every model but a
-        retired one that no record of the bundle names (P-391)."""
+        """Yield the catalog, whoever the bundle is for: every vendor, every active model,
+        and a draft or retired model only where a record of the bundle names it (P-391)."""
         yield (
             "catalog_entries",
             [
@@ -821,7 +821,7 @@ class Bundle:
                 | {"vendor_id": one.vendor_hid}
                 | {name: getattr(one, name) for name in ENTRY}
                 for one in self.catalog.values()
-                if one.record_status != "retired" or one.hid in self.used
+                if one.record_status == nodes.ACTIVE or one.hid in self.used
             ],
         )
         yield (

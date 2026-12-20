@@ -1577,16 +1577,19 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
     )
     desk.entry("C9500-48Y4C", review_status="unreviewed")
     named, unnamed = desk.entry("C9300-24P"), desk.entry("C9200-24P")
-    switch = desk.post(
-        "/items",
-        {
-            "catalog_entry_hid": named["hid"],
-            "serial_number": "FCW0000X001",
-            "hostname": "site2-sw-01",
-            "lifecycle_state": "Prod",
-        },
-    )
-    desk.registered(monitor, item_hid=switch["hid"], external_id="node-1")
+    drafted = desk.entry("C9500-24Y4C", record_status="draft")
+    desk.entry("C9500-48Y4C-A", record_status="draft")
+    for number, entry in ((1, named), (2, drafted)):
+        switch = desk.post(
+            "/items",
+            {
+                "catalog_entry_hid": entry["hid"],
+                "serial_number": f"FCW0000X00{number}",
+                "hostname": f"site2-sw-0{number}",
+                "lifecycle_state": "Prod",
+            },
+        )
+        desk.registered(monitor, item_hid=switch["hid"], external_id=f"node-{number}")
     for entry in (named, unnamed):
         desk.post(f"/catalog-entries/{entry['hid']}/retire", {"row_version": 1}, 200)
 
@@ -1594,8 +1597,8 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
     for name, bundle in (("whole", whole), ("monitor", watched)):
         held_to_the_contract(bundle, tmp_path / f"{name}.json")
         assert bundle["contract_version"] == "1.2.0", name
-    # The monitor has one device, and the whole catalog all the same.
-    assert [one["hostname"] for one in watched["devices"]] == ["site2-sw-01"]
+    # The monitor has two devices, and the whole catalog all the same.
+    assert [one["hostname"] for one in watched["devices"]] == ["site2-sw-01", "site2-sw-02"]
     assert (watched["vendors"], watched["catalog_entries"]) == (
         whole["vendors"],
         whole["catalog_entries"],
@@ -1616,10 +1619,10 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
             "enterprise_number": None,
         },
     }
-    # Every model that is not retired, the one not yet reviewed too, and the retired one
-    # that the switch names; not the retired one that nothing names.
+    # Every active model, the one not yet reviewed too, and the retired one and the draft
+    # that a switch names; not the retired one or the draft that nothing names.
     entries = {one["pid"]: one for one in whole["catalog_entries"]}
-    assert set(entries) == {"C9300-48P", "C9500-48Y4C", "C9300-24P"}
+    assert set(entries) == {"C9300-48P", "C9500-48Y4C", "C9300-24P", "C9500-24Y4C"}
     assert entries["C9300-48P"] == {
         "id": model["hid"],
         "hid": model["hid"],
@@ -1637,3 +1640,4 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
         [],
     )
     assert watched["devices"][0]["catalog_entry_hid"] == entries["C9300-24P"]["id"] == named["hid"]
+    assert watched["devices"][1]["catalog_entry_hid"] == entries["C9500-24Y4C"]["id"]

@@ -1611,9 +1611,10 @@ def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each
         est_value="18000.00",
         annual_support_cost="1234.00",
     )
-    # One not yet reviewed, and a draft: a tool needs every spelling a person entered.
+    # One not yet reviewed goes in: a tool needs every spelling a person entered. A draft
+    # that no device names stays out, as every other draft does.
     unreviewed = make.entry(cisco, "C9500-48Y4C", review_status="unreviewed")
-    draft = make.entry(cisco, "C9200-24P", record_status="draft")
+    make.entry(cisco, "C9200-24P", record_status="draft")
     found = share.bundle()
     assert {one["id"]: one for one in found["vendors"]} == {
         cisco["hid"]: {
@@ -1632,7 +1633,7 @@ def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each
         },
     }
     entries = {one["id"]: one for one in found["catalog_entries"]}
-    assert set(entries) == {model["hid"], unreviewed["hid"], draft["hid"]}
+    assert set(entries) == {model["hid"], unreviewed["hid"]}
     assert entries[model["hid"]] == {
         "id": model["hid"],
         "hid": model["hid"],
@@ -1662,13 +1663,17 @@ def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each
         assert word not in text
 
 
-def test_a_retired_model_is_in_the_catalog_only_where_a_device_or_a_unit_names_it(
+def test_a_retired_or_draft_model_is_in_the_catalog_only_where_a_device_or_a_unit_names_it(
     share: Sharing, make: Maker
 ) -> None:
     vendor = make.vendor()
     of_a_device, of_a_unit, of_a_draft, of_nothing = (
         make.entry(vendor, pid) for pid in ("C9300-48P", "C9300-24P", "C9300-48T", "C9200-24P")
     )
+    drafted, drafted_alone = (
+        make.entry(vendor, pid, record_status="draft") for pid in ("C9500-24Y4C", "C9500-48Y4C")
+    )
+    make.item(name="sw-4", catalog_entry_hid=drafted["hid"], **PROD)
     make.item(name="sw-1", catalog_entry_hid=of_a_device["hid"], **PROD)
     master = make.item(name="sw-2-1", catalog_entry_hid=of_a_device["hid"], **PROD)
     member = make.item(name="sw-2-2", catalog_entry_hid=of_a_unit["hid"], **PROD)
@@ -1677,7 +1682,12 @@ def test_a_retired_model_is_in_the_catalog_only_where_a_device_or_a_unit_names_i
     for entry in (of_a_device, of_a_unit, of_a_draft, of_nothing):
         retire(make, entry)
     found = share.bundle()
-    assert {one["pid"] for one in found["catalog_entries"]} == {"C9300-48P", "C9300-24P"}
+    assert {one["pid"] for one in found["catalog_entries"]} == {
+        "C9300-48P",
+        "C9300-24P",
+        "C9500-24Y4C",
+    }
+    assert drafted_alone["hid"] not in {one["id"] for one in found["catalog_entries"]}
     # Each model that a record of the bundle names is in its catalog, and each vendor of one.
     entries = {one["id"] for one in found["catalog_entries"]}
     assert {one["catalog_entry_hid"] for one in found["devices"]} <= entries
