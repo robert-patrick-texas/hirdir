@@ -1,6 +1,7 @@
 """Errors as RFC 9457 problem documents."""
 
 from collections.abc import Mapping
+from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -16,8 +17,76 @@ from hirdir.domain.accounts import NotSignedIn
 from hirdir.io import files
 
 MEDIA_TYPE = "application/problem+json"
+# A request that is not of the contract's shape, such as text where a number goes.
+WRONG_SHAPE = "the request has the wrong shape"
+# What a field takes, for each fault of shape that the library that reads a request
+# finds, in the words of docs/words.md (P-290). A fault not listed keeps its own words.
+SHAPES = {
+    "missing": errors.REQUIRED,
+    "string_type": "a text",
+    "int_type": "a whole number",
+    "int_parsing": "a whole number",
+    "int_from_float": "a whole number",
+    "float_type": "a number",
+    "float_parsing": "a number",
+    "decimal_type": "a number",
+    "decimal_parsing": "a number",
+    "finite_number": "a number",
+    "bool_type": errors.TRUE_OR_FALSE,
+    "bool_parsing": errors.TRUE_OR_FALSE,
+    "list_type": "a list",
+    "dict_type": "an object",
+    "model_type": "an object",
+    "model_attributes_type": "an object",
+    "date_type": errors.A_DATE,
+    "date_parsing": errors.A_DATE,
+    "date_from_datetime_parsing": errors.A_DATE,
+    "date_from_datetime_inexact": errors.A_DATE,
+    "extra_forbidden": "not a field of this request",
+    "json_invalid": "not JSON",
+}
+SMALL = {1: "one", 2: "two", 3: "three"}
 # A change that waited for the one writer as long as it may is sent again after as long.
 BUSY_RETRY_SECONDS = engine.WRITER_WAIT_SECONDS
+
+
+def shape_words(fault: Mapping[str, Any]) -> str:
+    """Say what a field of the wrong shape takes, as a rule says it: "required", "a whole
+    number", "at most 100 characters", "one of draft, active"."""
+    kind, ctx = fault["type"], fault.get("ctx") or {}
+    # Null where a field has nothing to be cleared to, as `schemas.NOT_NULL` says it.
+    if kind.endswith("_type") and "input" in fault and fault["input"] is None:
+        return errors.TRUE_OR_FALSE if kind == "bool_type" else errors.REQUIRED
+    if kind in SHAPES:
+        return SHAPES[kind]
+    if kind == "string_too_short":
+        least = ctx["min_length"]
+        return errors.REQUIRED if least == 1 else f"at least {least:,} characters"
+    if kind == "string_too_long":
+        return f"at most {ctx['max_length']:,} characters"
+    if kind == "too_short":
+        return f"a list of at least {ctx['min_length']:,}"
+    if kind == "too_long":
+        return f"a list of at most {ctx['max_length']:,}"
+    if kind == "decimal_max_places":
+        places = ctx["decimal_places"]
+        return f"a number with at most {SMALL.get(places, places)} decimal places"
+    if kind in ("decimal_max_digits", "decimal_whole_digits"):
+        return f"a number with at most {ctx.get('max_digits', ctx.get('whole_digits'))} digits"
+    bounds = {
+        "greater_than_equal": ("at least", "ge"),
+        "greater_than": ("more than", "gt"),
+        "less_than_equal": ("at most", "le"),
+        "less_than": ("less than", "lt"),
+    }
+    if kind in bounds:
+        words, name = bounds[kind]
+        return f"{words} {ctx[name]}"
+    if kind in ("literal_error", "enum"):
+        return "one of " + str(ctx["expected"]).replace("'", "").replace(" or ", ", ")
+    if kind == "value_error":
+        return str(fault["msg"]).removeprefix("Value error, ")
+    return str(fault["msg"])
 
 
 def problem(
@@ -137,7 +206,11 @@ def install(app: FastAPI) -> None:
     async def _stale(_: Request, error: StaleDataError) -> JSONResponse:
         # Two changes were made against one version at the same moment, and the
         # database let the other one through first.
-        return problem(409, "Stale version", "someone else changed this record a moment ago")
+        return problem(
+            409,
+            "Stale version",
+            "not saved: someone else changed this record a moment ago. Reload, then try again",
+        )
 
     @app.exception_handler(OperationalError)
     async def _busy(_: Request, error: OperationalError) -> JSONResponse:
@@ -175,10 +248,10 @@ def install(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation(_: Request, error: RequestValidationError) -> JSONResponse:
         fields = {
-            ".".join(str(part) for part in item["loc"] if part != "body"): item["msg"]
+            ".".join(str(part) for part in item["loc"] if part != "body"): shape_words(item)
             for item in error.errors()
         }
-        return problem(422, "Invalid input", errors.not_valid("the request"), fields)
+        return problem(422, "Invalid input", WRONG_SHAPE, fields)
 
     @app.exception_handler(HTTPException)
     async def _http(_: Request, error: HTTPException) -> JSONResponse:

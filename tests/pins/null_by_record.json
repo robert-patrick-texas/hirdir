@@ -269,7 +269,7 @@
       "record_status": {
         "read": "a value",
         "null": "422 record_status: required",
-        "value": "422 record_status: Input should be 'draft' or 'active'"
+        "value": "422 record_status: one of draft, active"
       },
       "share": {
         "read": "blank",
@@ -587,7 +587,7 @@
       "record_status": {
         "read": "a value",
         "null": "422 record_status: required",
-        "value": "422 record_status: Input should be 'draft' or 'active'"
+        "value": "422 record_status: one of draft, active"
       },
       "z_group_hid": {
         "read": "blank",
@@ -767,7 +767,7 @@
       "record_status": {
         "read": "a value",
         "null": "422 record_status: required",
-        "value": "422 record_status: Input should be 'draft' or 'active'"
+        "value": "422 record_status: one of draft, active"
       },
       "status": {
         "read": "a value",
@@ -959,7 +959,7 @@
       "record_status": {
         "read": "a value",
         "null": "422 record_status: required",
-        "value": "422 record_status: Input should be 'draft' or 'active'"
+        "value": "422 record_status: one of draft, active"
       },
       "type": {
         "read": "a value",
@@ -1125,7 +1125,7 @@
       "record_status": {
         "read": "a value",
         "null": "422 record_status: required",
-        "value": "422 record_status: Input should be 'draft' or 'active'"
+        "value": "422 record_status: one of draft, active"
       },
       "shows_on": {
         "read": "blank",
@@ -1423,7 +1423,7 @@
       "record_status": {
         "read": "a value",
         "null": "422 record_status: required",
-        "value": "422 record_status: Input should be 'draft' or 'active'"
+        "value": "422 record_status: one of draft, active"
       },
       "disposition": {
         "read": "blank",

@@ -177,6 +177,14 @@ def test_the_weight_of_a_place_goes_out_to_a_file_and_back(
     assert make.found("/locations", filter="support_weight:eq:1.25") == ["Room 9"]
     refused = files.preview("regions", "name,support_weight\nEurope,-1\n")
     assert refused["job"]["rejected"] == 1
+    # Too many places is said one way, by a file and by the API.
+    places = "a number with at most two decimal places"
+    refused = files.preview("regions", "name,support_weight\nEurope,0.001\n")
+    assert {one["field"]: one["message"] for one in refused["rows"][0]["reasons"]} == {
+        "support_weight": places
+    }
+    refused = make.post("/regions", {"name": "Europe", "support_weight": "0.001"}, 422)
+    assert errors(refused) == {"support_weight": places}
 
 
 # --- a default and a minimum of an item ----------------------------------------------

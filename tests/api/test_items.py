@@ -133,7 +133,7 @@ def test_stale_edit_is_refused_and_nothing_is_applied(make: Maker) -> None:
     assert "version 2" in stale["detail"]
     assert make.get(f"/items/{item['hid']}")["comments"] == "first"
     assert errors(make.patch(f"/items/{item['hid']}", {"comments": "third"}, 422)) == {
-        "row_version": "Field required"
+        "row_version": "required"
     }
 
 
