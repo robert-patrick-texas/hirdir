@@ -188,16 +188,25 @@ override in vakr, or the port.
 hirdir's catalog has vendors and catalog entries.
 - A **vendor** has its `name`, its `aliases`, and its `enterprise_number` (P-337).
 - A **catalog entry** has its vendor, `pid`, `pid_aliases`, `model_name`, `kind`,
-  `type`, `function` and `sys_object_ids` (P-337).
+  `type`, `function`, `sys_object_ids` (P-337) and `platform` (P-393).
+
+**The platform** is the operating system family that a device runs, such as `cisco_ios`
+for Cisco IOS and IOS XE (netops-contract D-10). A model has its usual platform, or none
+where it runs more than one, such as a Nexus 9000 in NX-OS or ACI mode. An item that runs
+another platform has its own, which wins; a blank inherits its model's. The values are
+karvi's built-in names, by which karvi chooses its commands. They are also the platform
+names of NetBox and Nautobot, of Network to Code's TextFSM templates (ntc-templates) and
+Netmiko's `device_type`. An Admin adds a platform to the list `platform`.
 
 vakr keeps a read-only copy, which it takes from the bundle, not from hirdir's API
 (P-391, netops-contract D-21). sunstone reads no catalog yet (its SI-04).
 
 **The catalog in the bundle.** Every bundle, the one for one tool too, holds two lists,
-`vendors` and `catalog_entries` (contract 1.2.0). Each record has `id` and `hid`, and
+`vendors` and `catalog_entries` (contract 1.2.0; `platform` from 1.4.0). Each record has `id` and `hid`, and
 the fields above; a catalog entry names its vendor in `vendor_id`. An empty list is `[]`,
 and a number that is not there is `null`. Each device still gives its vendor, PID, model
-name, kind, type and function, and names its entry in `catalog_entry_hid`.
+name, kind, type and function, and names its entry in `catalog_entry_hid`. It gives its
+platform in force too: the item's own, else its model's.
 
 The lists hold the whole catalog, not only the models of the bundle's devices. A tool
 recognizes a model by what a device reports, and a switch may be swapped for a model

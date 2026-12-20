@@ -31,7 +31,7 @@ where it came from.**
 
 | Field on | Inherits from, nearest first |
 |---|---|
-| Item: `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew` | its catalog entry; for the `support_weight` of a major item, then the setting `default_item_weight` |
+| Item: `est_value`, `support_weight`, `annual_support_cost`, `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos`, `do_not_renew`, `platform` | its catalog entry; for the `support_weight` of a major item, then the setting `default_item_weight` |
 | Site: `support_weight` | the setting `default_site_weight`. A region and a location have their own alone, and no place passes its weight down |
 | Site: `time_zone` | the setting `time_zone`. A location has its site's, and a region has none (P-339) |
 | Circuit: `support_weight` | the setting `default_circuit_weight` |
@@ -176,6 +176,7 @@ What is true of every item of one model. Unique on (`vendor_hid`, `pid`).
 | `kind` | choice | `hardware`, `virtual_machine`, `virtual_context`, `container`, `software`, `service`. Left out, `hardware`. A virtual context is a virtual device context of a switch, or the like of it in a firewall. The three in the middle run on a host: see "What runs on a host" under `items`. Not changed to a kind that has no host while an item of the model names one |
 | `type` | choice | switch, router, firewall, wireless-controller, access-point, phone, server, test-equipment, power-supply, module, application, and so on |
 | `function` | choice | access, aggregation, core, edge, management, and so on |
+| `platform` | choice | the platform that the model usually runs: its operating system family, from the list `platform`: `cisco_ios` (Cisco IOS and IOS XE), `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos`, `linux`, and others an Admin adds. Blank where no one platform is usual. A tool such as karvi chooses its commands by it (P-393) |
 | `description` | text | "access, 48-port" |
 | `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos` | date | |
 | `est_value` | money | planning estimate per unit |
@@ -250,6 +251,7 @@ lifecycle fields included.
 | `est_value`, `support_weight`, `annual_support_cost` | override | blank inherits |
 | `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos` | override | blank inherits |
 | `do_not_renew` | override | true or false; blank inherits the model's. See "Not to be renewed" |
+| `platform` | override | from the list `platform`; blank inherits the model's. Set where the item runs another platform than its model's usual one (P-393) |
 | `record_status` | choice | see Conventions |
 
 A **major item** is one with `parent_item_hid` blank. `is_major` is derived and is
@@ -2080,7 +2082,7 @@ record cannot be removed.
 ### `choices` and `settings`
 
 `choices` holds every editable list: `list`, `value`, `label`, `sort`, `active`. The
-lists are `catalog_type`, `catalog_function`, `state_reason`, `item_condition`,
+lists are `catalog_type`, `catalog_function`, `platform`, `state_reason`, `item_condition`,
 `contact_role`, `location_kind`, `replacement_reason`, `capacity_category`,
 `circuit_type`, `carrier_role`, `reference_kind` and `system_kind`. `contact_role` and
 `location_kind` are loaded with their defaults by release 0.5.0, the first to use them,

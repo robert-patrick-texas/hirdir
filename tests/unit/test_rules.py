@@ -53,6 +53,7 @@ def test_migration_loads_the_rules_and_the_choices(db: Session) -> None:
     assert lists == {
         "catalog_type",
         "catalog_function",
+        "platform",
         "state_reason",
         "replacement_reason",
         "item_condition",

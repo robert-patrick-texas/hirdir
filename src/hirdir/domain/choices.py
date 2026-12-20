@@ -27,6 +27,7 @@ from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound
 LISTS = (
     "catalog_type",
     "catalog_function",
+    "platform",
     "state_reason",
     "item_condition",
     "contact_role",
@@ -47,6 +48,8 @@ FIELDS = ("list_name", "value", "label", "sort", "active")
 USES: dict[str, tuple[tuple[Any, ...], ...]] = {
     "catalog_type": ((CatalogEntry, CatalogEntry.type),),
     "catalog_function": ((CatalogEntry, CatalogEntry.function),),
+    # A model's usual platform, and an item's own (P-393).
+    "platform": ((CatalogEntry, CatalogEntry.platform), (Item, Item.platform)),
     "state_reason": ((Item, Item.state_reason),),
     "item_condition": ((Item, Item.condition),),
     "replacement_reason": ((ItemReplacement, ItemReplacement.reason),),

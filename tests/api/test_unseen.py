@@ -79,6 +79,7 @@ CHOICES = frozenset(
         "function",
         "kind",
         "observed_status",
+        "platform",
         "reason",
         "role",
         "type",

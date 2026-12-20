@@ -35,6 +35,8 @@ REVIEW_STATUSES = ("reviewed", "unreviewed")
 DATES = ("end_of_sale", "end_of_sw_support", "end_of_hw_support", "ldos")
 AMOUNTS = ("est_value", "support_weight", "annual_support_cost")
 TEXTS = ("model_name", "description")
+# The list of platforms: a model's usual one, and an item's own (P-393).
+PLATFORMS = "platform"
 ENTRY_FIELDS = (
     "vendor_hid",
     "pid",
@@ -44,6 +46,7 @@ ENTRY_FIELDS = (
     "kind",
     "type",
     "function",
+    "platform",
     "description",
     *DATES,
     *AMOUNTS,
@@ -508,7 +511,12 @@ def _checked_entry(
                     },
                 )
         values["kind"] = kind
-    for name, list_name in (("type", "catalog_type"), ("function", "catalog_function")):
+    for name, list_name in (
+        ("type", "catalog_type"),
+        ("function", "catalog_function"),
+        # The platform the model usually runs (P-393).
+        ("platform", PLATFORMS),
+    ):
         if name in fields:
             given = records.clean(fields[name], name)
             unchanged = entry is not None and given == getattr(entry, name)

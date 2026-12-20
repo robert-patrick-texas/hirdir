@@ -1593,7 +1593,7 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
 
 
 def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as_the_code() -> None:
-    """The notes of the upgrade to 0.9.27, the newest, and what the package test asks for
+    """The notes of the upgrade to 0.9.27, and what the package test asks for
     it: migration 0023 adds `items.watch`, `full` on every item, and
     `registrations.own_admin_state`, blank, creates no table and writes no event, and has the
     rows that wait to make an item say `full`, in the place the file of items has the column;
@@ -1612,8 +1612,7 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
     from hirdir.io.entities import entity
 
     versions = ROOT / "src/hirdir/db/migrations/versions"
-    revision = max(path.name[:4] for path in versions.glob("[0-9]*.py"))
-    assert revision == "0023"
+    revision = "0023"
     (migration,) = versions.glob(f"{revision}_*.py")
     source = migration.read_text(encoding="utf-8")
     assert 'down_revision = "0022"' in source

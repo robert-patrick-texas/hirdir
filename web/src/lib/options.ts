@@ -35,6 +35,8 @@ export const REVIEW_STATUSES: readonly Option[] = [
 export const CHOICE_LISTS: readonly Option[] = [
   { value: "catalog_type", label: "Catalog type" },
   { value: "catalog_function", label: "Catalog function" },
+  // 0.9.30: the platform a model usually runs, and an item's own (P-393).
+  { value: "platform", label: "Platform" },
   { value: "state_reason", label: "State reason" },
   { value: "item_condition", label: "Item condition" },
   { value: "contact_role", label: "Contact role" },

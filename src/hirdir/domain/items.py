@@ -92,6 +92,7 @@ FIELDS = (
     *catalog.AMOUNTS,
     *catalog.DATES,
     not_renewed.FIELD,
+    "platform",
     "record_status",
 )
 MAC_SEPARATORS = re.compile(r"[\s:.\-]")
@@ -541,6 +542,12 @@ def _checked(
     if not_renewed.FIELD in fields:
         # Its own word, which overrides its model's; blank has its model's again.
         values[not_renewed.FIELD] = not_renewed.checked(fields[not_renewed.FIELD], inherits=True)
+    if "platform" in fields:
+        # Its own platform, which overrides its model's; blank has its model's again (P-393).
+        platform = records.clean(fields["platform"], "platform")
+        values["platform"] = (
+            choices.checked(db, catalog.PLATFORMS, platform, "platform") if platform else None
+        )
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
 

@@ -21,6 +21,8 @@ ITEM_FIELDS = (
     "ldos",
     # Not to be renewed: true or false on the model, and an item's own overrides it.
     "do_not_renew",
+    # The platform it runs: its own, or its model's usual one (P-393).
+    "platform",
 )
 
 

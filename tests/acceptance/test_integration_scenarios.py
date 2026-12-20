@@ -1596,7 +1596,8 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
     whole, watched = desk.bundle(), desk.bundle(audience=monitor["short_name"])
     for name, bundle in (("whole", whole), ("monitor", watched)):
         held_to_the_contract(bundle, tmp_path / f"{name}.json")
-        assert bundle["contract_version"] == "1.2.0", name
+        # 1.2.0 or later, the first that carries the catalog.
+        assert [int(n) for n in bundle["contract_version"].split(".")] >= [1, 2, 0], name
     # The monitor has two devices, and the whole catalog all the same.
     assert [one["hostname"] for one in watched["devices"]] == ["site2-sw-01", "site2-sw-02"]
     assert (watched["vendors"], watched["catalog_entries"]) == (

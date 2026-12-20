@@ -4518,6 +4518,19 @@
             "title": "Pid Aliases",
             "type": "array"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A value of the list platform. Left out, none.",
+            "title": "Platform"
+          },
           "record_status": {
             "default": "active",
             "enum": [
@@ -4782,6 +4795,18 @@
             "title": "Pid Aliases",
             "type": "array"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The platform the model usually runs, its operating system family, a value of the list platform, such as cisco_ios. Blank where no one platform is usual.",
+            "title": "Platform"
+          },
           "record_status": {
             "enum": [
               "draft",
@@ -4890,6 +4915,7 @@
           "kind",
           "type",
           "function",
+          "platform",
           "description",
           "end_of_sale",
           "end_of_sw_support",
@@ -5079,6 +5105,19 @@
             "description": "Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none.",
             "title": "Pid Aliases"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A value of the list platform. Null, none.",
+            "title": "Platform"
+          },
           "record_status": {
             "enum": [
               "draft",
@@ -5233,6 +5272,18 @@
             "title": "Pid",
             "type": "string"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The platform the model usually runs.",
+            "title": "Platform"
+          },
           "type": {
             "anyOf": [
               {
@@ -5261,7 +5312,8 @@
           "model_name",
           "kind",
           "type",
-          "function"
+          "function",
+          "platform"
         ],
         "title": "CatalogRef",
         "type": "object"
@@ -16620,6 +16672,18 @@
             "title": "Pid",
             "type": "string"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The platform the model usually runs.",
+            "title": "Platform"
+          },
           "type": {
             "anyOf": [
               {
@@ -16649,6 +16713,7 @@
           "kind",
           "type",
           "function",
+          "platform",
           "links"
         ],
         "title": "ItemCatalog",
@@ -17136,6 +17201,19 @@
             "description": "Where it is going: a location not in use yet. It moves in when that opens.",
             "title": "Planned Location Hid"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A value of the list platform. Left out, its model's.",
+            "title": "Platform"
+          },
           "position": {
             "anyOf": [
               {
@@ -17326,6 +17404,10 @@
             "$ref": "#/components/schemas/EffectiveLocation",
             "description": "Where it is going, by its own plan or by that of what it is in."
           },
+          "platform": {
+            "$ref": "#/components/schemas/EffectiveValue",
+            "description": "The platform it runs: its own, or its model's usual one (P-393)."
+          },
           "serial_number": {
             "$ref": "#/components/schemas/EffectiveValue",
             "description": "Its own serial number; for a virtual context with none, that of the item it runs on, with the source `host` (P-246). Shown, and never matched by."
@@ -17351,6 +17433,7 @@
           "end_of_hw_support",
           "ldos",
           "do_not_renew",
+          "platform",
           "serial_number"
         ],
         "title": "ItemEffective",
@@ -18054,6 +18137,18 @@
             ],
             "title": "Planned Location Hid"
           },
+          "platform": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own platform, where it runs another than its model's. Blank: its model's.",
+            "title": "Platform"
+          },
           "position": {
             "anyOf": [
               {
@@ -18344,6 +18439,7 @@
           "end_of_hw_support",
           "ldos",
           "do_not_renew",
+          "platform",
           "effective",
           "groups",
           "controllers",
@@ -18817,6 +18913,19 @@
             ],
             "description": "Null gives the plan up.",
             "title": "Planned Location Hid"
+          },
+          "platform": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A value of the list platform. Null has its model's again.",
+            "title": "Platform"
           },
           "position": {
             "anyOf": [
@@ -35833,7 +35942,7 @@
   "info": {
     "summary": "Network equipment lifecycle and inventory platform",
     "title": "hirdir",
-    "version": "0.9.29"
+    "version": "0.9.30"
   },
   "openapi": "3.1.0",
   "paths": {

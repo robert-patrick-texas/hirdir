@@ -12,8 +12,8 @@ inventory() {
     local vendor c9300 c9500 owner first second filter long
 
     api GET /choices
-    expect "pkg the migrations loaded the default choices of all twelve lists, contact_role, location_kind, capacity_category, circuit_type, carrier_role, reference_kind and system_kind among them" \
-        "$status $(json '" ".join(sorted({c["list"] for c in d}))')" "200 capacity_category carrier_role catalog_function catalog_type circuit_type contact_role item_condition location_kind reference_kind replacement_reason state_reason system_kind"
+    expect "pkg the migrations loaded the default choices of all thirteen lists, contact_role, location_kind, capacity_category, circuit_type, carrier_role, reference_kind system_kind and platform among them" \
+        "$status $(json '" ".join(sorted({c["list"] for c in d}))')" "200 capacity_category carrier_role catalog_function catalog_type circuit_type contact_role item_condition location_kind platform reference_kind replacement_reason state_reason system_kind"
     expect "pkg the system_kind list offers at least the eight kinds of external system that were fixed until 0.9.3, from monitoring to other" \
         "$(json 'sorted({"monitoring", "config_backup", "access_control", "sdn_controller", "cloud_service", "dns", "discovery", "other"} - {c["value"] for c in d if c["list"] == "system_kind" and c["active"]})')" "[]"
     expect "pkg the circuit_type list offers at least its seven defaults, and the carrier_role list its five, transit among them from 0.9.20" \

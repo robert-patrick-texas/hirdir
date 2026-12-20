@@ -60,6 +60,7 @@
     "kind": "422 kind: required",
     "type": "cleared",
     "function": "cleared",
+    "platform": "cleared",
     "description": "cleared",
     "end_of_sale": "cleared",
     "end_of_sw_support": "cleared",
@@ -287,6 +288,7 @@
     "end_of_hw_support": "cleared",
     "ldos": "cleared",
     "do_not_renew": "cleared",
+    "platform": "cleared",
     "record_status": "422 record_status: required",
     "tags": "cleared"
   },

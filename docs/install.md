@@ -3199,6 +3199,35 @@ Going back to 0.9.28 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.28_amd64.deb
 ```
 
+### From 0.9.29 to 0.9.30
+
+The schema goes from revision `0023` to `0024`. Two columns are added (P-393): `platform` of
+the catalog entries, the platform that each model usually runs, and `platform` of the
+items, an item's own. Both are blank: every item inherits its model's, which is blank too.
+The list `platform` is added, with six values: `cisco_ios`, `cisco_nxos`, `cisco_xr`,
+`juniper_junos`, `arista_eos` and `linux`. Nothing else that is held is changed, and the
+upgrade writes no audit event. It takes its backup and stops and starts the service as
+every upgrade does. `/etc/hirdir/config.toml` gains no setting.
+
+These are new:
+
+- **A model and an item have a platform** (P-393), the operating system family that a
+  device runs. Pick a model's on its page, or give it in a file of models. Set an item's
+  own on its page, by Bulk edit, or in a file of items, where it runs another platform than
+  its model. The item list has Platform as a column to turn on, with a filter. An Admin adds
+  a platform to the list.
+- **The bundle says `contract_version` `1.4.0`**, and gives `platform` on each catalog
+  entry and on each device. A reader that does not know the field passes it over.
+- **A file of models has the column `platform`**, after `function`, and **a file of items
+  has `platform`**, after `do_not_renew`, with `platform_source`. A script that reads the
+  columns by their place reads them by name now. A file from before, which has no such
+  column, loads: it leaves the field as it is.
+
+Going back to 0.9.29 is by the backup the upgrade took, as
+[Going back to the release before](#going-back-to-the-release-before) says, since the
+schema changed: what was entered since is lost, every import previewed or applied since
+among it.
+
 ## Remove
 
 ```bash

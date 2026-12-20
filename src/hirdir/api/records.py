@@ -246,6 +246,12 @@ class CatalogEntryOut(Model):
     kind: str
     type: str | None
     function: str | None
+    platform: str | None = Field(
+        description=(
+            "The platform the model usually runs, its operating system family, a value of the "
+            "list platform, such as cisco_ios. Blank where no one platform is usual."
+        )
+    )
     description: str | None
     end_of_sale: date | None
     end_of_sw_support: date | None
@@ -289,6 +295,9 @@ class CatalogEntryCreate(Model):
     kind: str = Field(default="hardware", max_length=20)
     type: str | None = Field(default=None, max_length=40)
     function: str | None = Field(default=None, max_length=40)
+    platform: str | None = Field(
+        default=None, max_length=40, description="A value of the list platform. Left out, none."
+    )
     description: LongText | None = None
     end_of_sale: date | None = None
     end_of_sw_support: date | None = None
@@ -328,6 +337,9 @@ class CatalogEntryPatch(Model):
     kind: Annotated[str | None, NOT_NULL] = Field(default=None, max_length=20)
     type: str | None = Field(default=None, max_length=40)
     function: str | None = Field(default=None, max_length=40)
+    platform: str | None = Field(
+        default=None, max_length=40, description="A value of the list platform. Null, none."
+    )
     description: LongText | None = None
     end_of_sale: date | None = None
     end_of_sw_support: date | None = None
@@ -1293,6 +1305,7 @@ class CatalogRef(Model):
     kind: str
     type: str | None
     function: str | None
+    platform: str | None = Field(description="The platform the model usually runs.")
 
 
 class ItemCatalog(CatalogRef):
@@ -1693,6 +1706,9 @@ class ItemEffective(Model):
     do_not_renew: EffectiveValue = Field(
         description="Whether its support is not to be renewed: its own word, or its model's."
     )
+    platform: EffectiveValue = Field(
+        description="The platform it runs: its own, or its model's usual one (P-393)."
+    )
     serial_number: EffectiveValue = Field(
         description=(
             "Its own serial number; for a virtual context with none, that of the item it runs "
@@ -1815,6 +1831,9 @@ class ItemOut(Model):
     ldos: date | None
     do_not_renew: bool | None = Field(
         description="Its own word on renewing its support. Blank has its model's."
+    )
+    platform: str | None = Field(
+        description="Its own platform, where it runs another than its model's. Blank: its model's."
     )
     effective: ItemEffective
     groups: list[MembershipRef] = Field(description="Its current memberships of groups.")
@@ -1970,6 +1989,11 @@ class ItemCreate(Model):
     end_of_hw_support: date | None = None
     ldos: date | None = None
     do_not_renew: bool | None = Field(default=None, description="Left out, its model's.")
+    platform: str | None = Field(
+        default=None,
+        max_length=40,
+        description="A value of the list platform. Left out, its model's.",
+    )
     record_status: Literal["draft", "active"] = "active"
     tags: list[ShortText] = Field(default=[], max_length=100)
 
@@ -2057,6 +2081,11 @@ class ItemPatch(Model):
     end_of_hw_support: date | None = None
     ldos: date | None = None
     do_not_renew: bool | None = Field(default=None, description="Null has its model's again.")
+    platform: str | None = Field(
+        default=None,
+        max_length=40,
+        description="A value of the list platform. Null has its model's again.",
+    )
     record_status: Annotated[Literal["draft", "active"] | None, NOT_NULL] = None
     tags: list[ShortText] | None = Field(default=None, max_length=100)
 

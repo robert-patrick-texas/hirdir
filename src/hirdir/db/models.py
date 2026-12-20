@@ -274,6 +274,8 @@ class CatalogEntry(Bookkeeping, Base):
     kind: Mapped[str] = mapped_column(String(20), default="hardware")
     type: Mapped[str | None] = mapped_column(String(40), default=None)
     function: Mapped[str | None] = mapped_column(String(40), default=None)
+    # The operating system family the model usually runs, from the list `platform` (P-393).
+    platform: Mapped[str | None] = mapped_column(String(40), default=None)
     description: Mapped[str | None] = mapped_column(Text, default=None)
     end_of_sale: Mapped[date | None] = mapped_column(Date, default=None)
     end_of_sw_support: Mapped[date | None] = mapped_column(Date, default=None)
@@ -608,6 +610,8 @@ class Item(Bookkeeping, Base):
     ldos: Mapped[date | None] = mapped_column(Date, default=None, index=True)
     # Its support is not renewed, or is, against what its model says. Blank: the model's.
     do_not_renew: Mapped[bool | None] = mapped_column(Boolean, default=None)
+    # The platform it runs, where not its model's usual one. Blank: the model's (P-393).
+    platform: Mapped[str | None] = mapped_column(String(40), default=None)
     record_status: Mapped[str] = mapped_column(String(10), default="active")
 
 

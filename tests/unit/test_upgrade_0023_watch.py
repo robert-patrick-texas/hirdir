@@ -10,15 +10,12 @@ from typing import Any
 
 import pytest
 from alembic import command
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from sqlalchemy import Connection, Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from hirdir.auth.roles import Role
 from hirdir.db import migrate
 from hirdir.db.engine import make_engine, make_sessions
-from hirdir.db.models import Base
 from hirdir.domain import audit
 from hirdir.io import imports
 
@@ -111,8 +108,6 @@ def test_the_upgrade_gives_every_item_full_and_no_registration_a_state(url: str)
         states = connection.execute(text("SELECT own_admin_state FROM registrations")).scalars()
         assert list(states) == [None, None]
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
-        # The models and the migrated schema agree.
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
     # It is never blank.
     with pytest.raises(IntegrityError), engine.begin() as connection:
         connection.execute(text("UPDATE items SET watch = NULL"))

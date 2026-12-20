@@ -1199,6 +1199,7 @@ def _item_catalog(entry: CatalogEntry, vendors: dict[str, Vendor]) -> shapes.Ite
         kind=entry.kind,
         type=entry.type,
         function=entry.function,
+        platform=entry.platform,
         # The links of its model: an item has none of its own.
         links=entry.links,
     )
@@ -2208,6 +2209,7 @@ def _catalog_refs(db: Session, hids: set[str | None]) -> dict[str, shapes.Catalo
             kind=entry.kind,
             type=entry.type,
             function=entry.function,
+            platform=entry.platform,
         )
         for entry in entries.values()
     }

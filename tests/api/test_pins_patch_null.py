@@ -241,7 +241,10 @@ FILL: dict[str, dict[str, Any]] = {
         "starts_on": "2026-01-01",
         "ends_on": "2027-12-31",
     },
-    "/api/v1/catalog-entries/{hid}": {"description": "A switch of 48 ports"},
+    "/api/v1/catalog-entries/{hid}": {
+        "description": "A switch of 48 ports",
+        "platform": "cisco_ios",
+    },
     "/api/v1/circuit-groups/{hid}": {"notes": A_NOTE, "tags": TAGS},
     "/api/v1/circuits/{hid}": {
         "description": "A link between two rooms",
@@ -273,6 +276,7 @@ FILL: dict[str, dict[str, Any]] = {
         "end_of_sw_support": "2028-01-31",
         "end_of_hw_support": "2029-01-31",
         "ldos": "2030-01-31",
+        "platform": "cisco_nxos",
     },
     "/api/v1/locations/{hid}": {
         "address1": "1 Example Street",

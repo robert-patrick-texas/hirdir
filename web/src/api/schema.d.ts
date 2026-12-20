@@ -10694,6 +10694,8 @@ export interface components {
       pid: string;
       /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
       pid_aliases?: string[];
+      /** A value of the list platform. Left out, none. */
+      platform?: string | null;
       record_status?: "draft" | "active";
       review_status?: string;
       stack_discount_pct?: string | null;
@@ -10729,6 +10731,8 @@ export interface components {
       pid: string;
       /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
       pid_aliases: string[];
+      /** The platform the model usually runs, its operating system family, a value of the list platform, such as cisco_ios. Blank where no one platform is usual. */
+      platform: string | null;
       record_status: "draft" | "active" | "retired";
       review_status: string;
       row_version: number;
@@ -10761,6 +10765,8 @@ export interface components {
       pid?: string;
       /** Other spellings of the PID that a device or a file gives. Each finds the model wherever its PID does, after every PID, and is had by one model of the vendor alone. Changed whole: an empty list has none. */
       pid_aliases?: string[] | null;
+      /** A value of the list platform. Null, none. */
+      platform?: string | null;
       record_status?: "draft" | "active";
       review_status?: string;
       row_version: number;
@@ -10780,6 +10786,8 @@ export interface components {
       kind: string;
       model_name: string | null;
       pid: string;
+      /** The platform the model usually runs. */
+      platform: string | null;
       type: string | null;
       vendor: string;
       vendor_hid: string;
@@ -12706,6 +12714,8 @@ export interface components {
       links: components["schemas"]["Link"][];
       model_name: string | null;
       pid: string;
+      /** The platform the model usually runs. */
+      platform: string | null;
       type: string | null;
       vendor: string;
       vendor_hid: string;
@@ -12774,6 +12784,8 @@ export interface components {
       parent_item_hid?: string | null;
       /** Where it is going: a location not in use yet. It moves in when that opens. */
       planned_location_hid?: string | null;
+      /** A value of the list platform. Left out, its model's. */
+      platform?: string | null;
       /** Where in its parent: PS-A, Slot 3. */
       position?: string | null;
       procured_on?: string | null;
@@ -12813,6 +12825,8 @@ export interface components {
       owner_hid: components["schemas"]["EffectiveOwner"];
       /** Where it is going, by its own plan or by that of what it is in. */
       planned_location_hid: components["schemas"]["EffectiveLocation"];
+      /** The platform it runs: its own, or its model's usual one (P-393). */
+      platform: components["schemas"]["EffectiveValue"];
       /** Its own serial number; for a virtual context with none, that of the item it runs on, with the source `host` (P-246). Shown, and never matched by. */
       serial_number: components["schemas"]["EffectiveValue"];
       /** Its own, or its model's; for a major item then the setting `default_item_weight`, raised to `minimum_item_weight` where it is below it. */
@@ -12928,6 +12942,8 @@ export interface components {
       /** Where it is going: a location that is not in use yet. */
       planned_location: components["schemas"]["LocationRef"] | null;
       planned_location_hid: string | null;
+      /** Its own platform, where it runs another than its model's. Blank: its model's. */
+      platform: string | null;
       /** Where in its parent a minor item is. */
       position: string | null;
       procured_on: string | null;
@@ -13017,6 +13033,8 @@ export interface components {
       parent_item_hid?: string | null;
       /** Null gives the plan up. */
       planned_location_hid?: string | null;
+      /** A value of the list platform. Null has its model's again. */
+      platform?: string | null;
       position?: string | null;
       procured_on?: string | null;
       purchase_line_hid?: string | null;

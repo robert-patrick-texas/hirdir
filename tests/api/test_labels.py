@@ -33,6 +33,7 @@ def test_choices_come_with_defaults_and_can_be_added_to(make: Maker) -> None:
     assert {c["list"] for c in make.get("/choices")} == {
         "catalog_type",
         "catalog_function",
+        "platform",
         "state_reason",
         "replacement_reason",
         "item_condition",
