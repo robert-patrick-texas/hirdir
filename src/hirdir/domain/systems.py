@@ -570,6 +570,13 @@ def _checked_registration(
     return values
 
 
+def refuse_retired_system(system: ExternalSystem, field: str) -> None:
+    """Refuse a retired system: "the system is retired", and at the field "Example vCenter
+    is retired"."""
+    if system.record_status == records.RETIRED:
+        raise Invalid(is_retired("the system"), {field: is_retired(system.name)})
+
+
 def refuse_unregistered(system: ExternalSystem, field: str) -> None:
     """Refuse to register a record with a system that is general or linked: an item or a
     group is registered with a `registered` system alone (P-349)."""
@@ -822,8 +829,7 @@ def asked_for(
                 raise Invalid.no_such("external system", name, hid)
             named[name].append(system)
     for system in named["register_with"]:
-        if system.record_status == "retired":
-            raise Invalid(is_retired("the system"), {"register_with": f"{system.name} is retired"})
+        refuse_retired_system(system, "register_with")
         refuse_unregistered(system, "register_with")
         if system in named["unregister_from"]:
             raise Invalid(

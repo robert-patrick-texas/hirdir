@@ -57,7 +57,6 @@ from hirdir.domain.errors import (
     NoSuchRecord,
     NotAllowed,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
     with_article,
@@ -1009,8 +1008,7 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
             {"complete": "a file that is everything a system reports names at least one thing"},
         )
     found = systems.the_one(db, system, "system")
-    if found.record_status == "retired":
-        raise Invalid(is_retired("the system"), {"system": is_retired(found.name)})
+    systems.refuse_retired_system(found, "system")
     if complete or any(row.values.get("external_id") for row in parsed.rows):
         # Such a file registers what it names, and any system may be named by another.
         systems.refuse_unregistered(found, "system")
