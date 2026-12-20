@@ -21,7 +21,16 @@ from hirdir.db import dialect
 from hirdir.db.models import Contact, DeviceGroup, Item, Location, Operator, Region, Site, User
 from hirdir.domain import descent, geography, held, records, tags
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotAllowed, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotAllowed,
+    NotFound,
+    no_such,
+    not_valid,
+)
 from hirdir.domain.inheritance import NOTHING, Effective
 
 RECORD_TYPE = "operator"
@@ -45,7 +54,7 @@ def get_operator(db: Session, hid: str) -> Operator:
     """Return the operator with hid."""
     operator = db.get(Operator, hid)
     if operator is None:
-        raise NotFound(f"there is no operator {hid}")
+        raise NotFound(no_such("operator", hid))
     return operator
 
 
@@ -63,7 +72,7 @@ def the_one(db: Session, text: str, field: str) -> Operator:
     """Return the operator text names, or refuse a label that there is not."""
     found = find_operator(db, text)
     if found is None:
-        raise Invalid("there is no such operator", {field: f"there is no operator {text}"})
+        raise Invalid.no_such("operator", field, text)
     return found
 
 
@@ -102,8 +111,8 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
         label = records.clean(fields["label"], "label", operator)
         if label is None or ";" in label or len(label) > MAX_LABEL:
             raise Invalid(
-                "the label is not acceptable",
-                {"label": f"at most {MAX_LABEL} characters, not blank, with no semicolon"},
+                not_valid("the label"),
+                {"label": f"{REQUIRED}, at most {MAX_LABEL} characters, with no semicolon"},
             )
         taken = db.scalar(select(Operator).where(Operator.label_key == records.key(label)))
         if taken is not None and (operator is None or taken.hid != operator.hid):
@@ -121,7 +130,7 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
         if colour is not None:
             colour = colour.lower()
             if not tags.COLOUR.fullmatch(colour):
-                raise Invalid("the colour is not acceptable", {"colour": "in the form #1f6feb"})
+                raise Invalid(not_valid("the colour"), {"colour": "in the form #1f6feb"})
         values["colour"] = colour
     if "contact_hid" in fields:
         hid = fields["contact_hid"] or None
@@ -132,12 +141,10 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
             dialect.hold_other_writers(db)
             contact = db.get(Contact, hid)
             if contact is None:
-                raise Invalid(
-                    "there is no such contact", {"contact_hid": f"there is no contact {hid}"}
-                )
+                raise Invalid.no_such("contact", "contact_hid", hid)
             # A label that a file makes retired still names its contact (P-311).
             if records.refuses_retired(contact):
-                raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+                raise Invalid.retired("contact", "contact_hid")
         values["contact_hid"] = hid
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])

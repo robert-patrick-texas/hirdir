@@ -27,7 +27,7 @@ from hirdir import clock
 from hirdir.db.models import Setting
 from hirdir.domain import file_kinds, formats, held, lifecycle, load, product, records
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Invalid, NotFound
+from hirdir.domain.errors import Invalid, NotFound, no_such, not_valid
 
 # The kinds of a model. The three in the middle run on a host (P-246): see
 # `hirdir.domain.hosting`.
@@ -62,7 +62,7 @@ MOST_CODE_LENGTH = 64
 
 
 def _refuse(key: str, expected: str) -> Invalid:
-    return Invalid(f"the value of {key} is not acceptable", {"value": expected})
+    return Invalid(not_valid(f"the value of {key}"), {"value": expected})
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,7 @@ def checked_zone(name: Any, field: str) -> str:
     regard to case, for the setting and for a site alike (P-351)."""
     zone = _zones().get(records.key(name)) if isinstance(name, str) else None
     if zone is None:
-        raise Invalid("the time zone is not acceptable", {field: ZONE})
+        raise Invalid(not_valid("the time zone"), {field: ZONE})
     return zone
 
 
@@ -196,8 +196,8 @@ def _extensions(key: str) -> Check:
     may add another of letters and digits, but never one of a web page, a script or a
     program (P-159)."""
     expected = (
-        "a list of extensions of letters and digits, up to ten each, such as pdf, "
-        "and none of a web page, a script or a program: " + ", ".join(file_kinds.REFUSED)
+        "extensions of letters and digits, up to ten each, such as pdf. None of a web "
+        "page, a script or a program: " + ", ".join(file_kinds.REFUSED)
     )
 
     def check(value: Any) -> list[str]:
@@ -407,14 +407,13 @@ SPECS: dict[str, Spec] = {
     ),
     "renewal_warning_days": Spec(
         90,
-        "how far ahead a contract counts as ending soon: the renewal worklist, the alert "
-        "after sign-in and the coverage report's list of what runs out soon",
+        "how far ahead a contract counts as ending soon, for the renewal worklist, the "
+        "alert after sign-in and the coverage report",
         _days("renewal_warning_days"),
     ),
     "renewal_pending_overdue_days": Spec(
         60,
-        "how long a renewal may be pending, counted from the end of the term it is for, "
-        "before it is overdue",
+        "how many days after its term ends a pending renewal is overdue",
         _days("renewal_pending_overdue_days"),
     ),
     "end_of_life_within_days": Spec(
@@ -424,13 +423,13 @@ SPECS: dict[str, Spec] = {
     ),
     "end_of_life_date": Spec(
         "ldos",
-        "which of the four end-of-life dates the end-of-life report is of, unless asked",
+        "which of the four end-of-life dates the end-of-life report uses, unless asked",
         _one_of("end_of_life_date", _end_of_life_dates),
     ),
     "max_items_per_request": Spec(
         1000,
-        "how many items one request may cover, add to a group or receive; the web UI and "
-        "the command line send their pieces by it",
+        "how many items one request may cover, add to a group or receive. The web UI and "
+        "the command line split larger work by it",
         _whole("max_items_per_request", FEWEST_ITEMS_PER_REQUEST, MOST_ITEMS_PER_REQUEST),
     ),
     # The defaults and minimums of support weight (P-141, P-155): blank unless an Admin
@@ -467,22 +466,21 @@ SPECS: dict[str, Spec] = {
     ),
     "reference_file_types": Spec(
         list(file_kinds.DEFAULT_TYPES),
-        "the extensions of the files a reference may be; one that is not known here "
-        "is kept and downloaded as application/octet-stream. A change of it changes no "
-        "file that is kept",
+        "the file extensions a reference may have. A file of an extension not known here "
+        "downloads as application/octet-stream. A change leaves stored files as they are",
         _extensions("reference_file_types"),
     ),
     "circuit_cost_side": Spec(
         "a",
-        "the side, a or z, whose site a new circuit's cost and support weight count at; "
-        "a change of it changes no circuit that exists",
+        "the side, a or z, whose site counts a new circuit's cost and support weight. A "
+        "change leaves existing circuits as they are",
         _one_of("circuit_cost_side", _sides),
     ),
     # 0.9.2: the name a site gives the product, and whom to ask (P-168, P-169).
     "product_name": Spec(
         product.DEFAULT_NAME,
-        "the name the web page gives the product, and the first part of the name of a "
-        "downloaded file; the commands, the package and the API keep the name hirdir",
+        "the product's name on the web page, and the start of each downloaded file's "
+        "name. The commands, the package and the API keep the name hirdir",
         Check(
             f"a name of 1 to {product.MOST_NAME} characters, with neither < nor > nor a "
             "control character",
@@ -510,12 +508,12 @@ SPECS: dict[str, Spec] = {
     ),
     "help_phone": Spec(
         None,
-        "the number to call for help with this installation, shown as it is saved: as "
-        "it is where it is in the form of a pattern of phone_formats, in the first of "
-        "them that fits it otherwise, and as it is typed where none fits",
+        "the number to call for help with this installation. hirdir saves it in the first "
+        "pattern of phone_formats that fits, or as typed where it fits one already or "
+        "none fits",
         Check(
-            f"a number of at most {product.MOST_PHONE} characters: digits, spaces, letters "
-            "and + - ( ) . , # * /",
+            f"at most {product.MOST_PHONE} characters: digits, spaces, letters and "
+            "+ - ( ) . , # * /",
             product.check_phone,
         ),
         _phone_as_saved,
@@ -527,8 +525,8 @@ SPECS: dict[str, Spec] = {
     ),
     "help_on_sign_in": Spec(
         False,
-        "whether the sign-in page lists whom to ask as well, where anyone who reaches the "
-        "site sees it",
+        "whether the sign-in page lists whom to ask too. Anyone who reaches the site sees "
+        "that page",
         Check("true or false", product.check_flag("help_on_sign_in")),
     ),
     # 0.9.7: the map that the coordinates of a place open (P-229, P-236).
@@ -542,75 +540,75 @@ SPECS: dict[str, Spec] = {
     # meter keeps the three in memory, from the moment one is saved.
     load.RESPONSE_SETTING: Spec(
         load.DEFAULT_RESPONSE_MS,
-        "how long requests may take before the server is busy, in milliseconds: the "
-        "95th percentile of the reads and the changes of the API that came over the "
-        "last busy_over_seconds, with the wait of those still in flight, which of "
-        "twenty or fewer is the slowest. Its thirds are the health of the server: good "
-        "under a third, slow to two thirds, very slow to the whole and busy past it. "
-        "What is refused is decided by the reads alone, where twenty-one or more of "
-        "them came in that time: reports, exports and previews are answered 503 Busy "
-        "where the reads are very slow, and every read where they are busy. 0: nothing "
-        "is refused for it, and the health is said by the thirds of 3000",
+        "how long requests may take, in milliseconds, before the server is busy. hirdir "
+        "measures the 95th percentile of the API's reads and changes over the last "
+        "busy_over_seconds, with the wait of those still in flight. Of twenty or fewer, "
+        "it takes the slowest. Its thirds give the server's health: good under a third, "
+        "slow to two thirds, very slow to the whole, and busy past it. Only the reads "
+        "decide what is refused, where twenty-one or more came in that time. Where the "
+        "reads are very slow, reports, exports and previews get 503 Busy; where they are "
+        "busy, every read does. 0: nothing is refused for it, and the health uses the "
+        "thirds of 3000",
         _whole(load.RESPONSE_SETTING, 0, load.MOST_RESPONSE_MS, " of milliseconds"),
     ),
     load.PROCESSOR_SETTING: Spec(
         load.DEFAULT_CPU_PERCENT,
         "the processor time the server's process may use over the last "
-        "busy_over_seconds, as a percentage of one processor, before the health of the "
-        "server is very slow at the least, and reports, exports and previews are "
-        "answered 503 Busy. The process passes 100 where several requests are in the "
-        "database at once, so it takes up to 100 for each processor of the host. 0: not "
-        "looked at, and both at 0 is no ceiling",
+        "busy_over_seconds, as a percentage of one processor. Past it, the health is very "
+        "slow at least, and reports, exports and previews get 503 Busy. The process "
+        "passes 100 where several requests are in the database at once. So the setting "
+        "takes up to 100 for each processor of the host. 0: not checked; with both at 0, "
+        "there is no ceiling",
         _whole(load.PROCESSOR_SETTING, 0, load.CPU_PERCENT_OF_A_PROCESSOR * _processors()),
     ),
     load.OVER_SETTING: Spec(
         load.DEFAULT_OVER_SECONDS,
-        "over how long the two measures of the ceiling are read, in seconds, and for "
-        "how long after it last refused its reads the server refuses what is long",
+        "the seconds over which the server reads the two measures of the ceiling. For that "
+        "many seconds after it last refuses reads, it still refuses reports, exports and "
+        "previews",
         _whole(load.OVER_SETTING, load.FEWEST_OVER_SECONDS, load.MOST_OVER_SECONDS, " of seconds"),
     ),
     # 0.9.11: the long reports worked out again by day (P-276). The second process reads
     # it at each look.
     AHEAD_SETTING: Spec(
         DEFAULT_AHEAD_AFTER_SECONDS,
-        "how long after the newest change the background work works the long reports "
-        "out again, in seconds. 0: when it starts and at five past midnight alone",
+        "the seconds after the newest change before the background work works out the long "
+        "reports again. 0: only when it starts and at five past midnight",
         _whole(AHEAD_SETTING, 0, MOST_AHEAD_AFTER_SECONDS, " of seconds"),
     ),
     # 0.9.14: the least length of a typed access code (P-295); 0.9.15: and of a made one
     # (P-300).
     CODE_LENGTH_SETTING: Spec(
         DEFAULT_CODE_LENGTH,
-        "the least length of an access code that is typed, by a person for themselves or "
-        "by an Admin for an account. A code the server makes, of groups of four, has as "
-        "many groups as make it at least this long, and a code that is held already is not "
-        "looked at: nobody is signed out by the setting",
+        "the least length of an access code that a person types for themselves, or an "
+        "Admin for an account. A code the server makes has groups of four, as many as make "
+        "it this long at least. A code held already is not checked: the setting signs "
+        "nobody out",
         _whole(CODE_LENGTH_SETTING, 1, MOST_CODE_LENGTH, " of characters"),
     ),
     # 0.9.18: the input formats (P-293, P-322). No number is formatted until an Admin
     # chooses a pattern, and nothing held is written again when one of them changes.
     PHONE_FORMATS: Spec(
         [],
-        "the patterns a telephone number is written in, tried in their order: a contact's "
-        "numbers, wherever they come in, and help_phone. A number in the form of one of "
-        "them already is kept as it is; another is written in the first that fits its "
-        "digits; one with a letter in it, such as an extension, or that no "
-        "pattern fits, is kept as typed. None: no number is formatted. A change of it "
-        "writes no number that is held again",
+        "the patterns for telephone numbers, tried in order: a contact's numbers, from any "
+        "source, and help_phone. A number that fits a pattern already stays as it is. "
+        "Another takes the first pattern that fits its digits. A number with a letter, "
+        "such as an extension, or that no pattern fits, stays as typed. None: no number "
+        "is formatted. A change rewrites no stored number",
         _patterns(),
     ),
     EMAIL_LOWER_CASE: Spec(
         True,
-        "whether an email address is kept in lower case: a contact's, wherever it comes "
-        "in, and help_email. A change of it writes no address that is held again",
+        "whether an email address is kept in lower case: a contact's, from any source, "
+        "and help_email. A change rewrites no stored address",
         Check("true or false", product.check_flag(EMAIL_LOWER_CASE)),
     ),
     TITLE_CASE_NAMES: Spec(
         True,
-        "whether the web page writes a person's name in Title Case where it is typed in "
-        "lower case, as the person leaves its box or pastes into it, lowering no capital "
-        "that was typed. The server applies it nowhere: a name that comes by the API, a "
-        "file or the command line is kept as given",
+        "whether the web page puts a person's name, typed in lower case, into Title Case. "
+        "It does so as the person leaves the box or pastes, and lowers no typed capital. "
+        "The server never applies it: a name from the API, a file or the command line "
+        "stays as given",
         Check("true or false", product.check_flag(TITLE_CASE_NAMES)),
     ),
 }
@@ -646,7 +644,7 @@ def _spec(key: str) -> Spec:
             raise Invalid(
                 f"{key} is fixed", {"value": f"{key} is fixed: {fixed_values()[key].reason}"}
             )
-        raise NotFound(f"there is no setting {key}")
+        raise NotFound(no_such("setting", key))
     return spec
 
 
@@ -790,7 +788,7 @@ def set_setting(
     if row is None:
         if row_version != 0:
             raise Invalid(
-                "the version is not acceptable",
+                not_valid("the version"),
                 {"row_version": "0 for a setting that has never been changed"},
             )
         if checked is None:
@@ -862,16 +860,16 @@ def fixed_values() -> dict[str, Fixed]:
         Fixed(
             "out_of_service_states",
             contracts.OUT_OF_SERVICE,
-            "the states in which an item is out of service, as a retired item is, for "
-            "the coverage report and the contracts that still count it",
+            "the states of an item out of service, as a retired item is, for the "
+            "coverage report and the contracts that still count it",
             DECIDED,
             "D-142",
         ),
         Fixed(
             "out_of_hands_states",
             items.OUT_OF_HANDS,
-            "the states in which an item has left the team's hands: it leaves its groups, "
-            "and is no longer at a place that is still in use",
+            "the states of an item that has left the team's hands. It leaves its groups, "
+            "and is no longer at a place in use",
             DECIDED,
             "D-103",
         ),
@@ -913,10 +911,9 @@ def fixed_values() -> dict[str, Fixed]:
         Fixed(
             "busy_fewest_requests",
             load.FEWEST_REQUESTS,
-            "the reads, answered and in flight over the last busy_over_seconds, from "
-            "which on what is refused follows how long they take: with fewer, nothing "
-            "is refused for it, whatever the health says, and the percentile is never "
-            "one request alone",
+            "the fewest reads, answered and in flight over the last busy_over_seconds, that "
+            "let their time refuse work. With fewer, nothing is refused for it, whatever "
+            "the health says. So the percentile is never of one request alone",
             DECIDED,
             "P-265",
         ),

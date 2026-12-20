@@ -14,7 +14,15 @@ from hirdir.db import dialect
 from hirdir.db.models import Contact, Owner, OwnerMember
 from hirdir.domain import audit, records, tags
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "owner"
 MEMBER_TYPE = "owner_member"
@@ -29,7 +37,7 @@ def get_owner(db: Session, hid: str) -> Owner:
     """Return the owner with hid."""
     owner = db.get(Owner, hid)
     if owner is None:
-        raise NotFound(f"there is no owner {hid}")
+        raise NotFound(no_such("owner", hid))
     return owner
 
 
@@ -38,7 +46,7 @@ def _checked(db: Session, fields: dict[str, Any], owner: Owner | None) -> dict[s
     if "label" in fields:
         label = records.clean(fields["label"], "label", owner)
         if label is None:
-            raise Invalid("the label is not acceptable", {"label": "must not be blank"})
+            raise Invalid(not_valid("the label"), {"label": REQUIRED})
         taken = db.scalar(select(Owner).where(Owner.label_key == records.key(label)))
         if taken is not None and (owner is None or taken.hid != owner.hid):
             raise Conflict(
@@ -112,7 +120,7 @@ def get_member(db: Session, owner_hid: str, member_hid: str) -> OwnerMember:
     """Return one member of one owner."""
     member = db.get(OwnerMember, member_hid)
     if member is None or member.owner_hid != owner_hid:
-        raise NotFound(f"there is no member {member_hid} of this owner")
+        raise NotFound(no_such("member", f"{member_hid} of this owner"))
     return member
 
 
@@ -144,14 +152,14 @@ def _members(db: Session, owner_hid: str) -> list[OwnerMember]:
 def _checked_role(value: Any) -> str:
     role = records.key(str(value or ""))
     if role not in ROLES:
-        raise Invalid("the role is not acceptable", {"role": f"one of {', '.join(ROLES)}"})
+        raise Invalid(not_valid("the role"), {"role": f"one of {', '.join(ROLES)}"})
     return role
 
 
 def _checked_priority(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
         raise Invalid(
-            "the priority is not acceptable",
+            not_valid("the priority"),
             {"priority": f"a whole number from 1 to {MAX_PRIORITY}"},
         )
     return value
@@ -177,15 +185,13 @@ def add_member(
     owner = get_owner(db, owner_hid)
     # A retired owner keeps its people, and a retired contact its place among them (P-311).
     if records.refuses_retired(owner, "owner", kept=True):
-        raise Invalid("the owner is retired", {"owner_hid": "this owner is retired"})
+        raise Invalid.retired("owner", "owner_hid")
     contact_hid = fields.get("contact_hid") or ""
     contact = db.get(Contact, contact_hid)
     if contact is None:
-        raise Invalid(
-            "there is no such contact", {"contact_hid": f"there is no contact {contact_hid}"}
-        )
+        raise Invalid.no_such("contact", "contact_hid", contact_hid)
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+        raise Invalid.retired("contact", "contact_hid")
     there = _members(db, owner_hid)
     if any(member.contact_hid == contact.hid for member in there):
         raise Conflict(

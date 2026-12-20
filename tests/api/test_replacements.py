@@ -215,7 +215,7 @@ def test_what_a_replacement_needs(make: Maker) -> None:
     problem = _replace(make, old, new_item_hid=old["hid"], expect=422)
     assert errors(problem) == {"new_item_hid": "name another item"}
     problem = _replace(make, old, new_item_hid=NOBODY, expect=422)
-    assert "there is no item" in errors(problem)["new_item_hid"]
+    assert "no item" in errors(problem)["new_item_hid"]
     problem = _replace(make, old, new_item_hid=other["hid"], reason="whim", expect=422)
     assert "reason" in errors(problem)
     problem = _replace(make, old, new_item={"serial_number": "no model"}, expect=422)

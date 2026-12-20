@@ -22,7 +22,13 @@ from hirdir.db import dialect
 from hirdir.db.models import Agreement, Contact, Contract, ContractContact
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Invalid,
+    NotFound,
+    no_such,
+)
 
 RECORD_TYPE = "contract_contact"
 ROLES = ("account_manager", "support_contact")
@@ -32,7 +38,6 @@ AGREEMENT = "agreement_hid"
 CONTRACT = "contract_hid"
 HOLDERS: dict[str, Any] = {AGREEMENT: Agreement, CONTRACT: Contract}
 FIELDS = (AGREEMENT, CONTRACT, "role", "contact_hid", "priority")
-MAX_PRIORITY = 1000
 
 # A naming, with the contact record it names as that record is now.
 Named = tuple[ContractContact, Contact]
@@ -52,7 +57,7 @@ def holder(db: Session, field: str, hid: str) -> Any:
     """Return the agreement or the contract that a naming is of."""
     found = db.get(HOLDERS[field], hid)
     if found is None:
-        raise NotFound(f"there is no {_what(field)} {hid}")
+        raise NotFound(no_such(_what(field), hid))
     return found
 
 
@@ -64,7 +69,7 @@ def get_link(db: Session, field: str, hid: str, link_hid: str) -> ContractContac
     """Return one naming of one agreement or contract."""
     link = db.get(ContractContact, link_hid)
     if link is None or getattr(link, field) != hid:
-        raise NotFound(f"there is no contact {link_hid} of this {_what(field)}")
+        raise NotFound(no_such("contact", f"{link_hid} of this {_what(field)}"))
     return link
 
 
@@ -145,27 +150,18 @@ def _checked_role(value: Any) -> str:
     return records.checked_choice(value, ROLES, "role")
 
 
-def _checked_priority(value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
-        raise Invalid(
-            "the priority is not acceptable",
-            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
-        )
-    return value
-
-
 def _checked_contact(db: Session, value: Any) -> Contact:
     """Return the contact a naming is to name: one that is there and is not retired."""
     hid = value if isinstance(value, str) else ""
     contact = db.get(Contact, hid) if hid else None
     if contact is None:
         raise Invalid(
-            "there is no such contact",
-            {"contact_hid": f"there is no contact {hid}" if hid else "must not be blank"},
+            no_such("contact"),
+            {"contact_hid": no_such("contact", hid) if hid else REQUIRED},
         )
     # A retired contact stays named where it is (P-311).
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+        raise Invalid.retired("contact", "contact_hid")
     return contact
 
 
@@ -204,18 +200,21 @@ def add(
     # A retired agreement or contract keeps its contacts (P-311).
     if records.refuses_retired(record, _what(field), kept=True):
         what = _what(field)
-        raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
+        raise Invalid.retired(what, field)
     role = _checked_role(fields.get("role"))
     contact = _checked_contact(db, fields.get("contact_hid"))
     beside = _beside(db, field, hid, role, None)
     _check_once(beside, contact.hid, field)
     priority = (
-        _checked_priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
         else 1 + max((other.priority for other in beside), default=0)
     )
     link = ContractContact(
-        **{field: hid}, role=role, contact_hid=contact.hid, priority=min(priority, MAX_PRIORITY)
+        **{field: hid},
+        role=role,
+        contact_hid=contact.hid,
+        priority=min(priority, records.MAX_PRIORITY),
     )
     records.created(db, context, RECORD_TYPE, link, FIELDS)
     return link
@@ -247,7 +246,7 @@ def update(
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
-        values["priority"] = _checked_priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)
     if role != link.role or contact_hid != link.contact_hid:

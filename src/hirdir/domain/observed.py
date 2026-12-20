@@ -28,7 +28,7 @@ from hirdir.db.models import (
 )
 from hirdir.domain import catalog, health, hosting, records
 from hirdir.domain.audit import change
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import MOMENT_NOT_CLEARED, Invalid
 from hirdir.domain.held import kept_many_while_reading
 
 # What is seen of an item, given together, and the moment it was seen.
@@ -72,7 +72,7 @@ def _moment(
         return None
     if at is None and not given:
         raise Invalid(
-            "a moment is not cleared by itself",
+            MOMENT_NOT_CLEARED,
             {name: f"clear {what}, and the moment goes with it"},
         )
     return at or held or clock.now()
@@ -120,7 +120,7 @@ def _checked_members(value: Any, before: Sequence[Mapping[str, Any]]) -> list[di
     held = {text for one in before for text in one.values()}
 
     def refuse(said: str) -> Invalid:
-        return Invalid("the members that were seen are not acceptable", {MEMBERS: said})
+        return Invalid("the members that were seen are not valid", {MEMBERS: said})
 
     listed = [] if value is None else value
     if not isinstance(listed, list) or len(listed) > MAX_MEMBERS:

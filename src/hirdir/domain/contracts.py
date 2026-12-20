@@ -57,7 +57,18 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, not_renewed, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    REQUIRED_NO_SEMICOLON,
+    Conflict,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 from hirdir.domain.inheritance import NOTHING, Effective
 
 RECORD_TYPE = "contract"
@@ -369,7 +380,7 @@ def _renewal(
                 "a next term is withdrawn by itself", {"withdraw": "send nothing else with it"}
             )
         if not has_next(record):
-            raise Invalid("there is no next term", {"withdraw": "no renewal is waiting to begin"})
+            raise Invalid("no next term", {"withdraw": "no renewal waits to begin"})
         return dict.fromkeys(NEXT)
     starts_on = values.get("starts_on")
     if starts_on is None or starts_on <= today(db):
@@ -409,7 +420,7 @@ def get_agreement(db: Session, hid: str) -> Agreement:
     """Return the agreement with hid."""
     agreement = db.get(Agreement, hid)
     if agreement is None:
-        raise NotFound(f"there is no agreement {hid}")
+        raise NotFound(no_such("agreement", hid))
     return agreement
 
 
@@ -427,7 +438,7 @@ def the_agreement(db: Session, text: str, field: str) -> Agreement:
     """Return the agreement text names, or refuse a name that there is not."""
     found = find_agreement(db, text)
     if found is None:
-        raise NoSuchRecord("there is no such agreement", {field: f"there is no agreement {text}"})
+        raise NoSuchRecord.no_such("agreement", field, text)
     return found
 
 
@@ -475,9 +486,7 @@ def _checked_agreement(
     if "name" in fields:
         name = records.clean(fields["name"], "name", agreement)
         if name is None or ";" in name:
-            raise Invalid(
-                "the name is not acceptable", {"name": "not blank, and with no semicolon"}
-            )
+            raise Invalid(not_valid("the name"), {"name": REQUIRED_NO_SEMICOLON})
         taken = db.scalar(select(Agreement).where(Agreement.name_key == records.key(name)))
         if taken is not None and (agreement is None or taken.hid != agreement.hid):
             raise Conflict(
@@ -494,7 +503,7 @@ def _checked_agreement(
         if hid is None or db.get(Vendor, hid) is None:
             raise Invalid(
                 "an agreement is with a vendor",
-                {"vendor_hid": f"there is no vendor {hid}" if hid else "must not be blank"},
+                {"vendor_hid": no_such("vendor", hid) if hid else REQUIRED},
             )
         if agreement is not None and hid != agreement.vendor_hid:
             held = db.scalar(
@@ -815,7 +824,7 @@ def renew_agreement(
     agreement = get_agreement(db, hid)
     _refuse_stale(db, context, agreement, AGREEMENT_TYPE, row_version)
     if agreement.record_status == "retired":
-        raise Invalid("the agreement is retired", {"record_status": "bring it back first"})
+        raise Invalid(is_retired("the agreement"), {"record_status": "bring it back first"})
     fields = _checked_renewal(fields, AGREEMENT_RENEWED)
     if fields.get("withdraw") and members:
         raise Invalid(
@@ -924,7 +933,7 @@ def get_contract(db: Session, hid: str) -> Contract:
     """Return the contract with hid."""
     contract = db.get(Contract, hid)
     if contract is None:
-        raise NotFound(f"there is no contract {hid}")
+        raise NotFound(no_such("contract", hid))
     return contract
 
 
@@ -958,7 +967,7 @@ def the_one(db: Session, text: str, field: str, vendor_hid: str | None = None) -
             return found
     found_ = named(db, text, vendor_hid)
     if not found_:
-        raise NoSuchRecord("there is no such contract", {field: f"there is no contract {text}"})
+        raise NoSuchRecord.no_such("contract", field, text)
     if len(found_) > 1:
         raise Invalid(
             f"more than one contract has the number {text}",
@@ -1011,15 +1020,13 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
         if hid is None or db.get(Vendor, hid) is None:
             raise Invalid(
                 "a contract is with a vendor",
-                {"vendor_hid": f"there is no vendor {hid}" if hid else "must not be blank"},
+                {"vendor_hid": no_such("vendor", hid) if hid else REQUIRED},
             )
         values["vendor_hid"] = hid
     if "number" in fields:
         number = records.clean(fields["number"], "number", contract)
         if number is None or ";" in number:
-            raise Invalid(
-                "the number is not acceptable", {"number": "not blank, and with no semicolon"}
-            )
+            raise Invalid(not_valid("the number"), {"number": REQUIRED_NO_SEMICOLON})
         values["number"] = number
         values["number_key"] = records.key(number)
     if within is not None and within.vendor_hid != final("vendor_hid"):
@@ -1069,7 +1076,7 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
         values.setdefault("ends_with_term", False)
     next_number = values.get("next_number")
     if next_number is not None and ";" in next_number:
-        raise Invalid("the number is not acceptable", {"next_number": "with no semicolon"})
+        raise Invalid(not_valid("the number"), {"next_number": "with no semicolon"})
     # Its own dates, and then the period in force, which is the agreement's where its
     # own is blank: today, and on each day a term of either is still to begin. Only a
     # change of its dates or of its agreement is held to it, so that a contract which
@@ -1087,8 +1094,8 @@ def _checked(db: Session, fields: dict[str, Any], contract: Contract | None) -> 
         raise Invalid(
             "the contract would end before it starts",
             {
-                which: "with the dates it has from its agreement, now or once a term that "
-                "is still to begin has begun, the period would end before it starts"
+                which: "the period would end before it starts, with its agreement's dates, now "
+                "or once its own or its agreement's next term begins"
             },
         )
     if "number_key" in values or "vendor_hid" in values:
@@ -1158,7 +1165,7 @@ def renew_contract(
     contract = get_contract(db, hid)
     _refuse_stale(db, context, contract, RECORD_TYPE, row_version)
     if contract.record_status == "retired":
-        raise Invalid("the contract is retired", {"record_status": "bring it back first"})
+        raise Invalid(is_retired("the contract"), {"record_status": "bring it back first"})
     fields = _checked_renewal(fields, RENEWED)
     given = {name: value for name, value in fields.items() if name != "withdraw"}
     starts_on = given.get("starts_on")
@@ -1174,9 +1181,7 @@ def renew_contract(
         if "number" in given:
             number = records.clean(given["number"], "number", contract)
             if number is None or ";" in number:
-                raise Invalid(
-                    "the number is not acceptable", {"number": "not blank, with no semicolon"}
-                )
+                raise Invalid(not_valid("the number"), {"number": REQUIRED_NO_SEMICOLON})
             _check_number(db, contract.vendor_hid, number, contract, "number")
             later["number"] = number
         checked = {**checked, **later}
@@ -2048,7 +2053,7 @@ def get_coverage(db: Session, contract_hid: str, coverage_hid: str) -> ContractC
     """Return one coverage of one contract."""
     coverage = db.get(ContractCoverage, coverage_hid)
     if coverage is None or coverage.contract_hid != contract_hid:
-        raise NotFound(f"there is no coverage {coverage_hid} under this contract")
+        raise NotFound(no_such("coverage", f"{coverage_hid} under this contract"))
     return coverage
 
 
@@ -2111,7 +2116,7 @@ def add_coverage(
     contract = get_contract(db, contract_hid)
     # A retired contract keeps its coverages on record (P-311).
     if records.refuses_retired(contract, "contract", kept=True):
-        raise Invalid("the contract is retired", {"contract_hid": "this contract is retired"})
+        raise Invalid.retired("contract", "contract_hid")
     if not entries:
         raise Invalid("nothing to cover", {"items": "name one item or more"})
     settings.check_items(db, len(entries), "items")
@@ -2128,13 +2133,13 @@ def add_coverage(
         hid = entry.get("item_hid") or ""
         item = db.get(Item, hid) if isinstance(hid, str) else None
         if item is None:
-            raise Invalid("there is no such item", {f"{where}item_hid": f"there is no item {hid}"})
+            raise Invalid.no_such("item", f"{where}item_hid", hid)
         # A retired item keeps the coverage it had, which has ended by a day that has
         # come, as the app ends each on the day the item is retired (P-311).
         ends_on = records.checked_day(f"{where}ends_on", entry.get("ends_on"))
         ended = ends_on is not None and ends_on <= today(db)
         if records.refuses_retired(item, "item", kept=ended):
-            raise Invalid("the item is retired", {f"{where}item_hid": "this item is retired"})
+            raise Invalid.retired("item", f"{where}item_hid")
         starts_on = _own(
             records.checked_day(f"{where}starts_on", entry.get("starts_on")), its.starts_on
         )
@@ -2205,7 +2210,7 @@ def update_coverage(
     # that is loaded back as it was exported holds those of retired contracts too.
     changes = any(values[name] != getattr(coverage, name) for name in values)
     if changes and contract.record_status == "retired":
-        raise Invalid("the contract is retired", {"contract_hid": "bring the contract back first"})
+        raise Invalid(is_retired("the contract"), {"contract_hid": "bring the contract back first"})
     if moved:
         _check_span(
             db,

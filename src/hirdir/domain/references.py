@@ -45,7 +45,7 @@ from hirdir.domain import (
     settings,
 )
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound, no_such, not_valid
 from hirdir.domain.geography import Atlas, Place
 from hirdir.io import store as stores
 from hirdir.io.store import Incoming, Store
@@ -89,7 +89,7 @@ def _title(value: Any, reference: ReferenceFile | None = None) -> str:
         or any(mark in title for mark in records.LINK_MARKS)
     ):
         raise Invalid(
-            "the title is not acceptable",
+            not_valid("the title"),
             {"title": f"a title of 1 to {MAX_TITLE} characters, with neither < nor >"},
         )
     return title
@@ -98,9 +98,7 @@ def _title(value: Any, reference: ReferenceFile | None = None) -> str:
 def _notes(value: Any, reference: ReferenceFile | None = None) -> str | None:
     notes = records.clean(value, "notes", reference)
     if notes is not None and (not isinstance(notes, str) or len(notes) > MAX_NOTES):
-        raise Invalid(
-            "the notes are not acceptable", {"notes": f"at most {MAX_NOTES:,} characters"}
-        )
+        raise Invalid("the notes are not valid", {"notes": f"at most {MAX_NOTES:,} characters"})
     return notes
 
 
@@ -130,7 +128,7 @@ def checked_file_name(db: Session, value: Any) -> tuple[str, str]:
         or name in (".", "..")
     ):
         raise Invalid(
-            "the name of the file is not acceptable",
+            not_valid("the name of the file"),
             {"file_name": f"the name of the file, of at most {MAX_FILE_NAME} characters"},
         )
     extension = file_kinds.extension_of(name)
@@ -189,7 +187,7 @@ def find_holder(db: Session, hid: Any, field: str = "attach_to") -> Holder:
             if found is not None:
                 return Holder(kind, found)
     raise Invalid(
-        "there is no such record to put a reference on",
+        no_such("record to put a reference on"),
         {
             field: f"{hid} is no catalog entry, region, site, location, circuit or item",
         },
@@ -204,7 +202,7 @@ def get_holder(db: Session, kind: str, hid: str) -> Holder:
         if kind == items.RECORD_TYPE:
             # An item that an Admin deleted says so, as its other routes do (P-236).
             raise deleted.missing(db, kind, hid, "item")
-        raise NotFound(f"there is no {kind.replace('_', ' ')} {hid}")
+        raise NotFound(no_such(kind.replace("_", " "), hid))
     return Holder(kind, found)
 
 
@@ -335,7 +333,7 @@ def get(db: Session, hid: str) -> ReferenceFile:
     """Return the reference with hid."""
     reference = db.get(ReferenceFile, hid)
     if reference is None:
-        raise NotFound(f"there is no reference {hid}")
+        raise NotFound(no_such("reference", hid))
     return reference
 
 

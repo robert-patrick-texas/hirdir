@@ -763,7 +763,7 @@ def test_a_wrong_current_code_is_refused_counted_and_written_down(
     ("new", "says"),
     [
         ("eleven-char", "at least 12 characters"),
-        ("", "must not be empty"),
+        ("", "required"),
         (" a-code-with-a-space", "space"),
         ("a-code-with-a-space ", "space"),
     ],

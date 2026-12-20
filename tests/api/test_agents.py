@@ -112,7 +112,7 @@ def test_an_agent_names_a_person_who_is_not_retired(client: TestClient, admin: d
         "answerable_hid": "an agent is answerable to a person"
     }
     assert errors(desk.post("/users", {**body, "answerable_hid": "nobody"}, 422)) == {
-        "answerable_hid": "there is no user nobody"
+        "answerable_hid": "no user nobody"
     }
     refused = desk.post("/users", {**body, "answerable_hid": tool["hid"]}, 422)
     assert refused["detail"] == ("ex-tool is a service account: an agent is answerable to a person")

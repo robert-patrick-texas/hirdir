@@ -129,8 +129,8 @@ def test_a_pipe_that_gives_no_code_is_refused_with_why_and_nothing_is_changed(
         refused = runner.invoke(app, given, input=typed)
         assert refused.exit_code == 4, refused.output
         assert refused.stderr.splitlines() == [
-            "hirdir: the access code is not acceptable",
-            "  access_code: must not be empty or begin or end with a space",
+            "hirdir: the access code is not valid",
+            "  access_code: required, with no space at either end",
         ]
     if command == "create-user":
         assert _usernames(config) == []

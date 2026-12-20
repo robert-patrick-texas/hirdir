@@ -27,7 +27,13 @@ from hirdir.db.models import Circuit, CircuitContact, Contact, Vendor, VendorCon
 from hirdir.domain import audit, choices, geography, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.circuits import CARRIER_CONTACT_ROLES, SIDES
-from hirdir.domain.errors import Conflict, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Invalid,
+    NotFound,
+    no_such,
+)
 
 VENDOR_TYPE = "vendor_contact"
 CIRCUIT_TYPE = "circuit_contact"
@@ -36,7 +42,6 @@ ROLES = CARRIER_CONTACT_ROLES
 IN_FORCE = {"account_manager": "account_managers", "support_contact": "support_contacts"}
 VENDOR_FIELDS = ("vendor_hid", "role", "contact_hid", "priority")
 CIRCUIT_FIELDS = ("circuit_hid", "side", "role", "contact_hid", "priority")
-MAX_PRIORITY = 1000
 
 CarrierSource = Literal["own", "vendor", "none"]
 SiteSource = Literal["own", "location", "site", "region"]
@@ -100,7 +105,7 @@ def get_vendor(db: Session, hid: str) -> Vendor:
     """Return the vendor whose contacts are asked for."""
     vendor = db.get(Vendor, hid)
     if vendor is None:
-        raise NotFound(f"there is no vendor {hid}")
+        raise NotFound(no_such("vendor", hid))
     return vendor
 
 
@@ -108,7 +113,7 @@ def get_circuit(db: Session, hid: str) -> Circuit:
     """Return the circuit whose contacts are asked for."""
     circuit = db.get(Circuit, hid)
     if circuit is None:
-        raise NotFound(f"there is no circuit {hid}")
+        raise NotFound(no_such("circuit", hid))
     return circuit
 
 
@@ -116,7 +121,7 @@ def get_vendor_link(db: Session, hid: str, link_hid: str) -> VendorContact:
     """Return one contact of one vendor."""
     link = db.get(VendorContact, link_hid)
     if link is None or link.vendor_hid != hid:
-        raise NotFound(f"there is no contact {link_hid} of this vendor")
+        raise NotFound(no_such("contact", f"{link_hid} of this vendor"))
     return link
 
 
@@ -124,7 +129,7 @@ def get_circuit_link(db: Session, hid: str, link_hid: str) -> CircuitContact:
     """Return one contact of one circuit."""
     link = db.get(CircuitContact, link_hid)
     if link is None or link.circuit_hid != hid:
-        raise NotFound(f"there is no contact {link_hid} of this circuit")
+        raise NotFound(no_such("contact", f"{link_hid} of this circuit"))
     return link
 
 
@@ -286,27 +291,18 @@ def of_circuits(db: Session, circuits: Sequence[Circuit]) -> dict[str, OfCircuit
 # --- what a naming may be ------------------------------------------------------------
 
 
-def _checked_priority(value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
-        raise Invalid(
-            "the priority is not acceptable",
-            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
-        )
-    return value
-
-
 def _checked_contact(db: Session, value: Any) -> Contact:
     """Return the contact a naming is to name: one that is there and is not retired."""
     hid = value if isinstance(value, str) else ""
     contact = db.get(Contact, hid) if hid else None
     if contact is None:
         raise Invalid(
-            "there is no such contact",
-            {"contact_hid": f"there is no contact {hid}" if hid else "must not be blank"},
+            no_such("contact"),
+            {"contact_hid": no_such("contact", hid) if hid else REQUIRED},
         )
     # A retired contact stays named where it is (P-311).
     if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+        raise Invalid.retired("contact", "contact_hid")
     return contact
 
 
@@ -321,7 +317,7 @@ def _checked_role(db: Session, value: Any, side: str | None) -> str:
     side, a value of the `contact_role` list."""
     role = records.clean(value, "role") if isinstance(value, str) else None
     if role is None:
-        raise Invalid("a contact is named in a role", {"role": "must not be blank"})
+        raise Invalid("a contact is named in a role", {"role": REQUIRED})
     if side is None:
         return records.checked_choice(role, ROLES, "role")
     return choices.checked(db, geography.ROLE_LIST, role, "role")
@@ -337,7 +333,7 @@ def _check_once(taken: bool, what: str) -> None:
 
 def _next(priorities: list[int]) -> int:
     """Return the priority of a naming that is listed last."""
-    return min(1 + max(priorities, default=0), MAX_PRIORITY)
+    return min(1 + max(priorities, default=0), records.MAX_PRIORITY)
 
 
 def _removal(link: Any, names: tuple[str, ...]) -> list[dict[str, Any]]:
@@ -379,7 +375,7 @@ def add_vendor_contact(
     beside = _vendor_beside(db, vendor.hid, role, None)
     _check_once(any(one.contact_hid == contact.hid for one in beside), "vendor")
     priority = (
-        _checked_priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
         else _next([one.priority for one in beside])
     )
@@ -415,7 +411,7 @@ def update_vendor_contact(
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
-        values["priority"] = _checked_priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)
     if role != link.role or contact_hid != link.contact_hid:
@@ -468,14 +464,14 @@ def add_circuit_contact(
     circuit = get_circuit(db, hid)
     # A retired circuit keeps its parts (P-311).
     if records.refuses_retired(circuit, "circuit", kept=True):
-        raise Invalid("the circuit is retired", {"circuit_hid": "this circuit is retired"})
+        raise Invalid.retired("circuit", "circuit_hid")
     side = _checked_side(fields.get("side"))
     role = _checked_role(db, fields.get("role"), side)
     contact = _checked_contact(db, fields.get("contact_hid"))
     beside = _circuit_beside(db, circuit.hid, side, role, None)
     _check_once(any(one.contact_hid == contact.hid for one in beside), "circuit")
     priority = (
-        _checked_priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
         else _next([one.priority for one in beside])
     )
@@ -514,7 +510,7 @@ def update_circuit_contact(
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
         values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
-        values["priority"] = _checked_priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
     contact_hid = values.get("contact_hid", link.contact_hid)
     if (side, role, contact_hid) != (link.side, link.role, link.contact_hid):

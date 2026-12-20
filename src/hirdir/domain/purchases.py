@@ -23,7 +23,7 @@ from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Item, Location, PurchaseLine, PurchaseRequest, Site
 from hirdir.domain import catalog, items, records, settings
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
 
 RECORD_TYPE = "purchase_request"
 LINE_TYPE = "purchase_line"
@@ -66,7 +66,7 @@ def get_request(db: Session, hid: str) -> PurchaseRequest:
     """Return the purchase request with hid."""
     request = db.get(PurchaseRequest, hid)
     if request is None:
-        raise NotFound(f"there is no purchase request {hid}")
+        raise NotFound(no_such("purchase request", hid))
     return request
 
 
@@ -86,9 +86,7 @@ def the_request(db: Session, text: str, field: str) -> PurchaseRequest:
     """Return the request text names, or refuse a reference that there is not."""
     found = find_request(db, text)
     if found is None:
-        raise Invalid(
-            "there is no such purchase request", {field: f"there is no purchase request {text}"}
-        )
+        raise Invalid.no_such("purchase request", field, text)
     return found
 
 
@@ -100,8 +98,8 @@ def _checked(
         reference = records.clean(fields["reference"], "reference", request)
         if reference is None or SEPARATOR in reference or ";" in reference:
             raise Invalid(
-                "the reference is not acceptable",
-                {"reference": f"not blank, with no {SEPARATOR}, which names a line of it"},
+                not_valid("the reference"),
+                {"reference": f"{REQUIRED}, with no {SEPARATOR}: it names a line"},
             )
         taken = db.scalar(
             select(PurchaseRequest).where(PurchaseRequest.reference_key == records.key(reference))
@@ -148,7 +146,7 @@ def get_line(db: Session, hid: str) -> PurchaseLine:
     """Return the purchase line with hid."""
     line = db.get(PurchaseLine, hid)
     if line is None:
-        raise NotFound(f"there is no purchase line {hid}")
+        raise NotFound(no_such("purchase line", hid))
     return line
 
 
@@ -185,8 +183,8 @@ def the_line(db: Session, text: str, field: str) -> PurchaseLine:
     found = find_line(db, text)
     if found is None:
         raise Invalid(
-            "there is no such purchase line",
-            {field: f"there is no purchase line {text}; a line is named as RITM0012345/2"},
+            no_such("purchase line"),
+            {field: f"{no_such('purchase line', text)}; name a line as RITM0012345/2"},
         )
     return found
 
@@ -268,7 +266,7 @@ def lines_of(db: Session, request_hids: Sequence[str]) -> dict[str, list[Purchas
 
 def _whole(name: str, value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
-        raise Invalid(f"{name} is not acceptable", {name: f"a whole number from {low} to {high}"})
+        raise Invalid(not_valid(name), {name: f"a whole number from {low} to {high}"})
     return value
 
 
@@ -316,7 +314,7 @@ def _checked_line(
             values[name] = records.clean(fields[name], name, line)
     if len(values.get("part_number") or "") > PART_NUMBER:
         raise Invalid(
-            "the part number is not acceptable",
+            not_valid("the part number"),
             {"part_number": f"at most {PART_NUMBER} characters"},
         )
     if "quantity" in fields:
@@ -325,7 +323,7 @@ def _checked_line(
         least = max(arrived, 0 if line is not None else 1)
         if quantity < least or (line is None and quantity < 1):
             raise Invalid(
-                "the quantity is not acceptable",
+                not_valid("the quantity"),
                 {
                     "quantity": f"{arrived} have arrived on this line; not fewer than that"
                     if arrived
@@ -426,9 +424,7 @@ def update_line(
             "a line stays with its request", {"request_hid": "add a line to the other request"}
         )
     if fields.get("items") is not None and fields["items"] not in ON_A_CORRECTION:
-        raise Invalid(
-            "what becomes of the items is not acceptable", {"items": f"{FOLLOW} or {STAY}"}
-        )
+        raise Invalid(not_valid("what becomes of the items"), {"items": f"{FOLLOW} or {STAY}"})
     plain = {name: value for name, value in fields.items() if name != "request_hid"}
     values, corrected = _checked_line(db, plain, line, line.request_hid)
     given_model = values.get("catalog_entry_hid", line.catalog_entry_hid)
@@ -509,7 +505,7 @@ def receive(
             {"items": "a line with no model takes no item: match it to a model first"},
         )
     if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0:
-        raise Invalid("the quantity is not acceptable", {"quantity": "a whole number, 0 or more"})
+        raise Invalid(not_valid("the quantity"), {"quantity": "a whole number, 0 or more"})
     count = len(arrived) + quantity
     if not count:
         raise Invalid(

@@ -36,8 +36,8 @@ MARKS = frozenset(" +-()./")
 # What a pattern is, in the words a refusal of one gives.
 SAID = (
     f"a pattern of {FEWEST_CHARACTERS} to {MOST_CHARACTERS} characters: # for each digit, "
-    f"{FEWEST_PLACES} at least; digits before the first # alone, the code of a country such "
-    "as the 1 of +1 (###) ###-####; and spaces and + - ( ) . / between them"
+    f"{FEWEST_PLACES} at least, and spaces and + - ( ) . / between them. Digits go only "
+    "before the first #, as a country code: the 1 of +1 (###) ###-####"
 )
 
 

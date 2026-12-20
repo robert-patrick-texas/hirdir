@@ -55,7 +55,7 @@ def test_what_is_not_an_address_is_refused(make: Maker) -> None:
         {"item_hid": switch["hid"], "address": "192.0.2.1", "network_hid": NOBODY},
         422,
     )
-    assert "there is no network" in errors(problem)["network_hid"]
+    assert "no network" in errors(problem)["network_hid"]
 
 
 def test_an_address_belongs_to_an_item_or_to_a_group_and_stays_there(make: Maker) -> None:
@@ -69,7 +69,7 @@ def test_an_address_belongs_to_an_item_or_to_a_group_and_stays_there(make: Maker
         problem = make.post("/addresses", body, expect=422)
         assert errors(problem) == {"item_hid": "give an item or a group, and not both"}
     problem = make.post("/addresses", {"address": "192.0.2.1", "item_hid": NOBODY}, expect=422)
-    assert "there is no item" in errors(problem)["item_hid"]
+    assert "no item" in errors(problem)["item_hid"]
 
     held = make.address(stack, "192.0.2.1", is_primary=True)
     assert (held["group"]["name"], held["item"]) == ("site2-sw-stack1", None)

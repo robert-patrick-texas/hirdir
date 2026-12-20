@@ -113,7 +113,7 @@ def test_the_command_line_prints_the_refusal(run, desk: Desk, sides: dict[str, A
     assert run("circuits", "retire", "EC-0043", expect=4).stderr == f"hirdir: {REFUSED}\n"
     dates = ["a_activated_on=2026-12-01", "a_disconnected_on=2026-11-01"]
     assert run("circuits", "set", "EC-0042", *dates, expect=4).stderr.splitlines() == [
-        "hirdir: the dates are not acceptable",
+        "hirdir: the dates are not valid",
         "  a_disconnected_on: must not be before the day it was activated, or installed",
     ]
     assert "Site-2 to Site-3: retired" in run("circuits", "retire", "EC-0042").output

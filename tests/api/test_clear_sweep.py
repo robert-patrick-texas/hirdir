@@ -47,7 +47,7 @@ REFUSED_AT = {
 }
 # What the API answers null in a field that always has a value (P-373 (7), P-383 (1)): a
 # clear in a file is refused in the same words (P-381 (1)).
-NULL_WORDS = {"must not be blank", "true or false"}
+NULL_WORDS = {"required", "true or false"}
 # The columns whose clear is refused at the column in the words of a rule of its own, each
 # with its reason. Where the API takes the field, its null says the same.
 OWN_WORDS: dict[tuple[str, str], str] = {
@@ -232,7 +232,7 @@ def test_a_row_that_makes_a_site_with_its_region_cleared_is_refused_at_the_regio
     (row,) = client.get(f"{API}/imports/{job['hid']}/rows", headers=admin).json()["items"]
     assert (row["outcome"], row["reasons"]) == (
         "rejected",
-        [{"field": "region", "message": "must not be blank"}],
+        [{"field": "region", "message": "required"}],
     )
 
 

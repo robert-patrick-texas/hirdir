@@ -44,7 +44,15 @@ from hirdir.domain import (
     tags,
 )
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord
+from hirdir.domain.errors import (
+    A_DATE,
+    Conflict,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    is_retired,
+    not_valid,
+)
 from hirdir.domain.lifecycle import UNSET
 
 RECORD_TYPE = "item"
@@ -289,7 +297,7 @@ def the_one(db: Session, text: str, field: str) -> Item:
     """Return the one item known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise NoSuchRecord("there is no such item", {field: f"there is no item {text}"})
+        raise NoSuchRecord.no_such("item", field, text)
     if len(found) > 1:
         raise Invalid(
             f"more than one item answers to {text}",
@@ -398,11 +406,11 @@ def _checked_parent(db: Session, value: Any, item: Item | None) -> str | None:
     dialect.hold_other_writers(db)
     parent = db.get(Item, hid)
     if parent is None:
-        raise Invalid("there is no such item", {field: f"there is no item {hid}"})
+        raise Invalid.no_such("item", field, hid)
     # A minor item that a file makes retired may be in one that is retired (P-311).
     # The app keeps a minor item in an item that is retired (P-311).
     if records.refuses_retired(parent, "item", kept=True):
-        raise Invalid("the parent is retired", {field: "this item is retired"})
+        raise Invalid(is_retired("the parent"), {field: is_retired("this item")})
     above = [parent, *ancestors(db, parent)]
     if item is not None and item.hid in {one.hid for one in above}:
         raise Invalid(
@@ -434,17 +442,9 @@ KEPT_WHEN_RETIRED = ("catalog_entry_hid", "owner_hid", "operator_hid")
 def _reference(
     db: Session, model: Any, field: str, value: Any, item: Item | None, what: str
 ) -> str | None:
-    """Return the HID of a record an item refers to, refusing a new link to a retired one."""
-    hid = value or None
-    if hid is None or (item is not None and getattr(item, field) == hid):
-        return hid
-    record = db.get(model, hid)
-    if record is None:
-        raise Invalid(f"there is no such {what}", {field: f"there is no {what} {hid}"})
-    # An item that a file makes retired may keep its links to retired records (P-311).
-    if records.refuses_retired(record, what, kept=field in KEPT_WHEN_RETIRED):
-        raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
-    return hid
+    """Return the HID of a record an item refers to, refusing a new link to a retired one.
+    An item that a file makes retired may keep its links to retired records (P-311)."""
+    return records.linked(db, model, field, value, item, what, kept=field in KEPT_WHEN_RETIRED)
 
 
 def _checked(
@@ -468,9 +468,7 @@ def _checked(
             if mac is not None and len(mac) != 12:
                 raise ValueError("a MAC address is twelve hex digits, in any common notation")
         except ValueError as error:
-            raise Invalid(
-                "the MAC address is not acceptable", {"mac_address": str(error)}
-            ) from None
+            raise Invalid(not_valid("the MAC address"), {"mac_address": str(error)}) from None
         values["mac_address"] = mac
     if "catalog_entry_hid" in fields:
         values["catalog_entry_hid"] = _reference(
@@ -532,14 +530,12 @@ def _checked(
     if "quantity" in fields:
         quantity = 1 if fields["quantity"] is None else fields["quantity"]
         if isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 1:
-            raise Invalid(
-                "the quantity is not acceptable", {"quantity": "a whole number, 1 or more"}
-            )
+            raise Invalid(not_valid("the quantity"), {"quantity": "a whole number, 1 or more"})
         values["quantity"] = quantity
     for name in DAYS:
         if name in fields:
             if fields[name] is not None and not isinstance(fields[name], date):
-                raise Invalid(f"{name} is not acceptable", {name: "a date, as YYYY-MM-DD"})
+                raise Invalid(not_valid(name), {name: A_DATE})
             values[name] = fields[name]
     if not_renewed.FIELD in fields:
         # Its own word, which overrides its model's; blank has its model's again.
@@ -582,7 +578,7 @@ def _checked(
     start, end = final("warranty_start"), final("warranty_end")
     if start is not None and end is not None and end < start:
         raise Invalid(
-            "the warranty dates are not acceptable",
+            "the warranty dates are not valid",
             {"warranty_end": "must not be before the start of the warranty"},
         )
     identified = (final("serial_number") and final("catalog_entry_hid")) or any(
@@ -614,10 +610,7 @@ def _check_line(db: Session, line_hid: str) -> None:
     dialect.hold_other_writers(db)
     line = db.get(PurchaseLine, line_hid) if isinstance(line_hid, str) else None
     if line is None:
-        raise Invalid(
-            "there is no such purchase line",
-            {"purchase_line_hid": f"there is no purchase line {line_hid}"},
-        )
+        raise Invalid.no_such("purchase line", "purchase_line_hid", line_hid)
     request = db.get_one(PurchaseRequest, line.request_hid)
     if request.status in NOT_RECEIVING:
         raise Invalid(

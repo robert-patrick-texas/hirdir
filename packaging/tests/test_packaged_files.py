@@ -672,7 +672,7 @@ def test_the_install_page_and_the_package_test_say_of_no_role_what_the_code_says
     # What the package test looks for, in the words the server says it in.
     script = SCRIPT
     hook = (PACKAGING / "package-test.d" / "release-0.9.15.sh").read_text(encoding="utf-8")
-    session = "the session has been ended: this account holds no role"
+    session = "session ended: this account holds no role"
     token = "the token is not accepted: its service account holds no role"
     source = (ROOT / "src/hirdir/domain/accounts.py").read_text(encoding="utf-8")
     # The longer words are said to a session that was never ended, as the one from
@@ -682,7 +682,7 @@ def test_the_install_page_and_the_package_test_say_of_no_role_what_the_code_says
         assert f'NotSignedIn("{words}")' in source
         assert words in hook
     assert token in script
-    assert '204 401 the session has been ended"' in script
+    assert '204 401 session ended"' in script
     assert f'"No role", "{accounts.NO_ROLE}"' in script
     assert f'"No role", "{accounts.NO_ROLE}"' in hook
     assert f"^hirdir: {accounts.NO_ROLE}$" in script
@@ -1578,7 +1578,7 @@ def test_the_install_page_and_the_package_test_say_of_the_index_of_import_jobs_a
     # of 0.9.26.
     interfaces = " ".join((ROOT / "docs" / "interfaces.md").read_text(encoding="utf-8").split())
     assert (
-        "`true or false` in a yes or no field that does not inherit, and `must not be blank` "
+        "`true or false` in a yes or no field that does not inherit, and `required` "
         "in any other" in interfaces
     )
     named = (

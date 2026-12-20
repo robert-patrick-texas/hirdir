@@ -901,7 +901,7 @@ def test_a_bundle_is_for_a_system_that_things_are_registered_with(
     share.system("linked", integration="linked")
     share.system("gone", record_status="retired")
     share.system("nameless", short_name=None)
-    assert refused("nobody") == "there is no external system nobody"
+    assert refused("nobody") == "no external system nobody"
     assert refused("linked") == "set the integration of linked to registered first"
     assert refused("gone") == "gone is retired"
     assert refused("nameless").startswith("give nameless a short name first")

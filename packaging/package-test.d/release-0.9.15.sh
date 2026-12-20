@@ -79,7 +79,7 @@ changed_0_9_15() {
     made="$made | $status $(json_field detail)"
     token=$admin
     expect "pkg $when the session that the account with no role held with $previous_version is refused, a 401 that says the account holds no role, and so is the token of the service account with none" \
-        "$made" "401 the session has been ended: this account holds no role | 401 the token is not accepted: its service account holds no role"
+        "$made" "401 session ended: this account holds no role | 401 the token is not accepted: its service account holds no role"
 }
 
 # What is asked of the two accounts on the upgraded install: the person is refused at

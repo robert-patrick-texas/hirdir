@@ -499,8 +499,7 @@ def test_a_replacement_on_a_day_to_come_hands_nothing_over(make: Maker, db: Sess
 
     # Said at the field and above the form in words a person reads.
     assert errors(refused) == {
-        "replaced_on": "what a replacement changes of either item is done on the day it is "
-        "entered: a day that has come, today or before"
+        "replaced_on": "today or before: a replacement changes the items on the day it is recorded"
     }
     assert "1 item runs on site2-esx-01, and goes to the new one" in refused["detail"]
     assert "hand_over_hosted" not in refused["detail"]

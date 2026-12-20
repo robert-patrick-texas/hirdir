@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from hirdir.db.models import Tag, TagLink
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
 
 COLOUR = re.compile(r"#[0-9a-f]{6}")
 FIELDS = ("label", "colour", "description")
@@ -19,7 +19,7 @@ def get_tag(db: Session, hid: str) -> Tag:
     """Return the tag with hid."""
     tag = db.get(Tag, hid)
     if tag is None:
-        raise NotFound(f"there is no tag {hid}")
+        raise NotFound(no_such("tag", hid))
     return tag
 
 
@@ -37,8 +37,8 @@ def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, 
         label = records.clean(fields["label"], "label", tag)
         if label is None or ";" in label:
             raise Invalid(
-                "the label is not acceptable",
-                {"label": "must not be blank or hold a semicolon, which separates tags in a file"},
+                not_valid("the label"),
+                {"label": f"{REQUIRED}, with no semicolon: it separates tags in a file"},
             )
         taken = db.scalar(select(Tag).where(Tag.label_key == records.key(label)))
         if taken is not None and (tag is None or taken.hid != tag.hid):
@@ -54,7 +54,7 @@ def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, 
         if colour is not None:
             colour = colour.lower()
             if not COLOUR.fullmatch(colour):
-                raise Invalid("the colour is not acceptable", {"colour": "in the form #1f6feb"})
+                raise Invalid(not_valid("the colour"), {"colour": "in the form #1f6feb"})
         values["colour"] = colour
     if "description" in fields:
         values["description"] = records.clean(fields["description"], "description", tag)
@@ -120,7 +120,7 @@ def set_labels(
     )
     unknown = [label for key, label in keys.items() if key not in known]
     if unknown:
-        raise Invalid("a tag is not known", {"tags": f"there is no tag {', '.join(unknown)}"})
+        raise Invalid("a tag is not known", {"tags": no_such("tag", ", ".join(unknown))})
     old = labels_of(db, record_type, [record_hid])[record_hid]
     new = sorted((tag.label for tag in known.values()), key=records.key)
     if old == new:

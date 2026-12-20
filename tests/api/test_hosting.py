@@ -139,9 +139,7 @@ def test_an_item_with_a_host_and_its_host_are_refused_where_the_rules_do_not_all
         parent_item_hid=lab.esx["hid"],
         host_item_hid=lab.esx2["hid"],
     )
-    assert "there is no item" in refused(
-        "host_item_hid", catalog_entry_hid=vm_model, host_item_hid=NOBODY
-    )
+    assert "no item" in refused("host_item_hid", catalog_entry_hid=vm_model, host_item_hid=NOBODY)
     container = lab.ctr("site2-ctr-free")
     assert "hosts nothing" in refused(
         "host_item_hid", catalog_entry_hid=vm_model, host_item_hid=container["hid"]

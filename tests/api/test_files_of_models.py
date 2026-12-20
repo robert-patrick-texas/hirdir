@@ -120,7 +120,7 @@ def test_an_alias_of_a_row_that_was_refused_after_it_was_written_is_free(
     # No tag `unknown` is found once the model is written, and its savepoint is undone.
     rows = worked("SW-1,SW-X,unknown", "SW-2,SW-X,known", "SW-3,SW-X,", "SW-4,SW-Y,", beside="tags")
     assert [said(row) for row in rows] == [
-        "there is no tag unknown",
+        "no tag unknown",
         "create",
         taken("SW-X", "SW-2"),
         taken("SW-Y", "SW-0"),

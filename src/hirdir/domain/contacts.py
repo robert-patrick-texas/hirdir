@@ -46,7 +46,17 @@ from hirdir.domain import (
 )
 from hirdir.domain import operators as label_rules
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "contact"
 ASSIGNMENT_TYPE = "contact_assignment"
@@ -104,7 +114,7 @@ def get_contact(db: Session, hid: str) -> Contact:
     """Return the contact with hid."""
     contact = db.get(Contact, hid)
     if contact is None:
-        raise NotFound(f"there is no contact {hid}")
+        raise NotFound(no_such("contact", hid))
     return contact
 
 
@@ -130,7 +140,7 @@ def the_one(db: Session, text: str, field: str) -> Contact:
     """Return the one contact known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise NoSuchRecord("there is no such contact", {field: f"there is no contact {text}"})
+        raise NoSuchRecord.no_such("contact", field, text)
     if len(found) > 1:
         raise Invalid(
             f"more than one contact answers to {text}",
@@ -180,7 +190,7 @@ def _checked(db: Session, fields: dict[str, Any], contact: Contact | None) -> di
     if "name" in fields:
         name = records.clean(fields["name"], "name", contact)
         if name is None:
-            raise Invalid("the name is not acceptable", {"name": "must not be blank"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED})
         values["name"] = name
         values["name_key"] = records.key(name)
     for name in ("organization", "phone", "phone2", "notes"):
@@ -204,7 +214,7 @@ def _checked(db: Session, fields: dict[str, Any], contact: Contact | None) -> di
             # as it was read, before a format writes it (P-390).
             unseen = records.unseen(email) and (contact is None or given != contact.email)
             if not local or not at or not domain or " " in email or "@" in domain or unseen:
-                raise Invalid("the email address is not acceptable", {"email": "as name@host"})
+                raise Invalid(not_valid("the email address"), {"email": "as name@host"})
             taken = db.scalar(select(Contact).where(Contact.email_key == records.key(email)))
             if taken is not None and (contact is None or taken.hid != contact.hid):
                 raise Conflict(
@@ -600,7 +610,7 @@ def get_assignment(db: Session, hid: str) -> ContactAssignment:
     """Return the contact assignment with hid."""
     assignment = db.get(ContactAssignment, hid)
     if assignment is None:
-        raise NotFound(f"there is no contact assignment {hid}")
+        raise NotFound(no_such("contact assignment", hid))
     return assignment
 
 
@@ -631,7 +641,7 @@ def _beside(
 def _checked_priority(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
         raise Invalid(
-            "the priority is not acceptable",
+            not_valid("the priority"),
             {"priority": f"a whole number from 1, the primary, to {MAX_PRIORITY}"},
         )
     return value
@@ -653,7 +663,7 @@ def _checked_assignment(
         place = geography.get_place(db, PLACES[named[0]], fields[named[0]])
         # A retired place keeps the contacts assigned to it (P-311).
         if records.refuses_retired(place.record, place.level, kept=True):
-            raise Invalid("the place is retired", {named[0]: f"this {place.level} is retired"})
+            raise Invalid(is_retired("the place"), {named[0]: is_retired(f"this {place.level}")})
         values[named[0]] = place.hid
         where = (named[0], place.hid)
     else:
@@ -675,7 +685,7 @@ def _checked_assignment(
     if "role" in fields or assignment is None:
         role = records.clean(fields.get("role"), "role")
         if role is None:
-            raise Invalid("an assignment is in a role", {"role": "must not be blank"})
+            raise Invalid("an assignment is in a role", {"role": REQUIRED})
         values["role"] = choices.checked(db, geography.ROLE_LIST, role, "role")
     role = values.get("role", assignment.role if assignment is not None else "")
     stop = records.checked_truth("stop_inheritance", final("stop_inheritance", False))
@@ -698,13 +708,10 @@ def _checked_assignment(
         ):
             contact = db.get(Contact, contact_hid)
             if contact is None:
-                raise Invalid(
-                    "there is no such contact",
-                    {"contact_hid": f"there is no contact {contact_hid}"},
-                )
+                raise Invalid.no_such("contact", "contact_hid", contact_hid)
             # A retired contact still stands where it is assigned (P-311).
             if records.refuses_retired(contact, "contact", kept=True):
-                raise Invalid("the contact is retired", {"contact_hid": "this contact is retired"})
+                raise Invalid.retired("contact", "contact_hid")
         values["contact_hid"] = contact_hid
     beside = _beside(db, *where, role, assignment.hid if assignment is not None else None)
     if stop and beside:

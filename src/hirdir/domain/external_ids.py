@@ -27,7 +27,15 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, geography, records, systems
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+)
 
 RECORD_TYPE = "external_id"
 FIELDS = ("system_hid", "record_type", "record_hid", "external_id")
@@ -62,7 +70,7 @@ def get(db: Session, hid: str) -> ExternalId:
     """Return the external ID with hid."""
     found = db.get(ExternalId, hid)
     if found is None:
-        raise NotFound(f"there is no external ID {hid}")
+        raise NotFound(no_such("external ID", hid))
     return found
 
 
@@ -150,7 +158,7 @@ def refusal(system: ExternalSystem, record_type: str) -> Invalid | None:
         return Invalid(said, {"record_type": f"{said}: {why}"})
     if systems.is_registered_with(system, record_type):
         said = f"the ID of {one_of(record_type)} in {system.name} is on its registration"
-        return Invalid(said, {"record_type": f"{said}, and is not entered by itself"})
+        return Invalid(said, {"record_type": f"{said}: it is not added by itself"})
     return None
 
 
@@ -161,21 +169,16 @@ def create(db: Session, context: AuditContext, fields: dict[str, Any]) -> Extern
     system_hid = fields.get("system_hid") or ""
     system = db.get(ExternalSystem, system_hid) if isinstance(system_hid, str) else None
     if system is None:
-        raise Invalid(
-            "there is no such external system",
-            {"system_hid": f"there is no external system {system_hid}"},
-        )
+        raise Invalid.no_such("external system", "system_hid", system_hid)
     record_type = records.checked_choice(fields.get("record_type"), tuple(MODELS), "record_type")
     record_hid, what = fields.get("record_hid") or "", _what(record_type)
     record = db.get(MODELS[record_type], record_hid) if isinstance(record_hid, str) else None
     if record is None:
-        raise Invalid(
-            f"there is no such {what}", {"record_hid": f"there is no {what} {record_hid}"}
-        )
+        raise Invalid.no_such(what, "record_hid", record_hid)
     if records.refuses_retired(system, "external system", kept=True):
-        raise Invalid("the system is retired", {"system_hid": "this external system is retired"})
+        raise Invalid(is_retired("the system"), {"system_hid": is_retired("this external system")})
     if records.refuses_retired(record, what, kept=True):
-        raise Invalid(f"the {what} is retired", {"record_hid": f"this {what} is retired"})
+        raise Invalid.retired(what, "record_hid")
     refused = refusal(system, record_type)
     # What a system shows on no more keeps its IDs on record, and a file carries them.
     if refused is not None and not records.noted_in_file(f"{refused}: the ID is kept, not shown"):
@@ -198,7 +201,7 @@ def _checked_id(db: Session, value: Any, one: ExternalId) -> str:
     text = records.clean(value, "external_id", one)
     if not isinstance(text, str):
         raise Invalid(
-            "an ID is not blank", {"external_id": "not blank; remove the ID where there is none"}
+            "the ID is required", {"external_id": f"{REQUIRED}; remove the ID where there is none"}
         )
     taken = db.scalar(
         select(ExternalId).where(
@@ -227,7 +230,7 @@ def update(
         if name in fields and fields[name] != getattr(one, name):
             raise Invalid(
                 "an ID stays with its system and its record",
-                {name: "remove this ID, and enter one for the other"},
+                {name: "remove this ID, then add one for the other"},
             )
     values: dict[str, Any] = {}
     if "external_id" in fields:

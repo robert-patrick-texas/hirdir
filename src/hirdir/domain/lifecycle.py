@@ -15,7 +15,7 @@ from hirdir.auth.roles import Role
 from hirdir.db.models import LifecycleRule
 from hirdir.domain import held, records
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Invalid, NotAllowed, NotFound
+from hirdir.domain.errors import Invalid, NotAllowed, NotFound, no_such, not_valid
 
 STATES = (
     "Purchased",
@@ -41,7 +41,7 @@ def _spelled(value: Any, allowed: tuple[str, ...], field: str) -> str:
     for candidate in allowed:
         if records.key(candidate) == name:
             return candidate
-    raise Invalid(f"{value} is not acceptable", {field: f"one of {', '.join(allowed)}"})
+    raise Invalid(not_valid(value), {field: f"one of {', '.join(allowed)}"})
 
 
 def state_name(value: Any, field: str = "lifecycle_state") -> str:
@@ -68,7 +68,7 @@ def rule_of(db: Session, state: str) -> LifecycleRule:
         lambda: db.scalar(select(LifecycleRule).where(LifecycleRule.state == state)),
     )
     if rule is None:
-        raise NotFound(f"there is no lifecycle rule for {state}")
+        raise NotFound(no_such("lifecycle rule", f"for {state}"))
     return rule
 
 
@@ -175,7 +175,7 @@ def check_move(
 
 def _names(value: Any, allowed: tuple[str, ...], field: str) -> list[str]:
     if not isinstance(value, list):
-        raise Invalid(f"{field} is not acceptable", {field: "a list"})
+        raise Invalid(not_valid(field), {field: "a list"})
     chosen = {_spelled(entry, allowed, field) for entry in value}
     return [name for name in allowed if name in chosen]
 
@@ -186,7 +186,7 @@ def update_rule(
     """Change what a state allows and where an item may move from it."""
     rule = db.get(LifecycleRule, hid)
     if rule is None:
-        raise NotFound(f"there is no lifecycle rule {hid}")
+        raise NotFound(no_such("lifecycle rule", hid))
     records.refuse_stale(rule, row_version)
     values: dict[str, Any] = {}
     for name in ("dispositions", "may_be_online", "must_be_online"):
@@ -196,7 +196,7 @@ def update_rule(
         values["next_states"] = _names(fields["next_states"], STATES, "next_states")
         if rule.state in values["next_states"]:
             raise Invalid(
-                "the moves are not acceptable",
+                "the moves are not valid",
                 {"next_states": "a state does not move to itself"},
             )
     if "keeps_disposition" in fields:

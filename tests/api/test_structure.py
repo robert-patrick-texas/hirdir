@@ -157,7 +157,7 @@ def test_a_parent_must_exist_and_not_be_retired(make: Maker) -> None:
         {"name": "PS-A", "parent_item_hid": "01900000-0000-7000-8000-000000000000"},
         expect=422,
     )
-    assert "there is no item" in errors(problem)["parent_item_hid"]
+    assert "no item" in errors(problem)["parent_item_hid"]
 
     switch = _switch(make)
     make.post(f"/items/{switch['hid']}/retire", {"row_version": switch["row_version"]}, 200)

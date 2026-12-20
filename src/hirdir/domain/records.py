@@ -17,10 +17,12 @@ from hirdir import clock, ids
 from hirdir.db.models import AuditEvent
 from hirdir.domain import audit
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Invalid, StaleVersion
+from hirdir.domain.errors import A_DATE, DATES_NOT_VALID, REQUIRED, Invalid, StaleVersion, not_valid
 
 RECORD_STATUSES = ("draft", "active", "retired")
 RETIRED = "retired"
+# The last place a link may take in its list of carriers or contacts.
+MAX_PRIORITY = 1000
 
 
 def view_statuses(include_drafts: bool, include_archived: bool = False) -> tuple[str, ...]:
@@ -210,7 +212,7 @@ def clean(value: Any, name: str, record: Any = None, *, lines: bool | None = Non
         and unseen(text, lines=name in LONG_TEXTS if lines is None else lines)
         and not _holds(record, name, text)
     ):
-        raise Invalid(f"{name} is not acceptable", {name: UNSEEN})
+        raise Invalid(not_valid(name), {name: UNSEEN})
     return text
 
 
@@ -431,7 +433,7 @@ def checked_status(value: Any, allowed: tuple[str, ...] = ("draft", "active")) -
         return status
     if status not in allowed:
         raise Invalid(
-            "the record status is not acceptable",
+            not_valid("the record status"),
             {"record_status": f"one of {', '.join(allowed)}; use the retire route to retire"},
         )
     return status
@@ -442,7 +444,7 @@ def checked_truth(name: str, value: Any) -> bool:
     a field always has a value, so a file's `!clear` is refused in it, as the API
     refuses null there (P-381)."""
     if not isinstance(value, bool):
-        raise Invalid(f"{name} is not acceptable", {name: "true or false"})
+        raise Invalid(not_valid(name), {name: "true or false"})
     return value
 
 
@@ -450,31 +452,39 @@ def required(name: str, value: Any) -> Any:
     """Return what a change gives a field that always has a value, or refuse a clear: a
     file's `!clear` is refused there, as the API refuses null (P-381)."""
     if value is None:
-        raise Invalid(f"{name} is not acceptable", {name: "must not be blank"})
+        raise Invalid(not_valid(name), {name: REQUIRED})
     return value
 
 
 def checked_day(name: str, value: Any) -> date | None:
     """Return a day a change gives, or refuse what is not a date."""
     if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):
-        raise Invalid(f"{name} is not acceptable", {name: "a date, as YYYY-MM-DD"})
+        raise Invalid(not_valid(name), {name: A_DATE})
     return value
 
 
 def checked_span(start: date | None, end: date | None, field: str = "ends_on") -> None:
     """Refuse a range of days that ends before it starts. A blank is open."""
     if start is not None and end is not None and end < start:
-        raise Invalid(
-            "the dates are not acceptable", {field: "must not be before the day it starts"}
-        )
+        raise Invalid(DATES_NOT_VALID, {field: "must not be before the day it starts"})
 
 
 def checked_choice(value: Any, allowed: tuple[str, ...], field: str) -> str:
     """Return one of a fixed list of values as the list spells it, or refuse it."""
     wanted = key(value) if isinstance(value, str) else ""
     if wanted not in allowed:
-        raise Invalid(f"{field} is not acceptable", {field: f"one of {', '.join(allowed)}"})
+        raise Invalid(not_valid(field), {field: f"one of {', '.join(allowed)}"})
     return wanted
+
+
+def checked_priority(value: Any) -> int:
+    """Return the place of a link in its list, from 1, the first listed, or refuse it."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
+        raise Invalid(
+            not_valid("the priority"),
+            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
+        )
+    return value
 
 
 def checked_amount(name: str, value: Any) -> Decimal | None:
@@ -482,7 +492,7 @@ def checked_amount(name: str, value: Any) -> Decimal | None:
     if value is None:
         return None
     if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
-        raise Invalid(f"{name} is not acceptable", {name: "a number that is not negative"})
+        raise Invalid(not_valid(name), {name: "a number that is not negative"})
     return value
 
 
@@ -506,9 +516,9 @@ def linked(
         return hid
     found = db.get(model, hid) if isinstance(hid, str) else None
     if found is None:
-        raise Invalid(f"there is no such {what}", {field: f"there is no {what} {hid}"})
+        raise Invalid.no_such(what, field, hid)
     if refuses_retired(found, what, kept=kept):
-        raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
+        raise Invalid.retired(what, field)
     return hid
 
 
@@ -532,7 +542,7 @@ def checked_url(name: str, value: Any, called: str = "", record: Any = None) -> 
     url = clean(value, name, record)
     if url is not None and not _is_url(url):
         raise Invalid(
-            f"{called or name} is not acceptable",
+            not_valid(called or name),
             {name: "an address that begins with https:// or http://, with no space"},
         )
     return url
@@ -560,21 +570,21 @@ def checked_links(value: Any, name: str = LINKS, record: Any = None) -> list[dic
     if value is None:
         return []
     if not isinstance(value, list):
-        raise Invalid(f"{name} is not acceptable", {name: "a list of links, each url and text"})
+        raise Invalid(not_valid(name), {name: "a list of links, each url and text"})
     if len(value) > MAX_LINKS:
-        raise Invalid(f"{name} is not acceptable", {name: f"at most {MAX_LINKS} links"})
+        raise Invalid(not_valid(name), {name: f"at most {MAX_LINKS} links"})
     links = []
     for number, link in enumerate(value, start=1):
         if not isinstance(link, Mapping):
-            raise Invalid(f"link {number} is not acceptable", {name: f"link {number}: url, text"})
+            raise Invalid(not_valid(f"link {number}"), {name: f"link {number}: url, text"})
         url, text = stripped(link.get("url")), stripped(link.get("text"))
         if {"url": url, "text": text or ""} not in (getattr(record, name, None) or []) and any(
             isinstance(part, str) and unseen(part) for part in (url, text)
         ):
-            raise Invalid(f"link {number} is not acceptable", {name: f"link {number}: {UNSEEN}"})
+            raise Invalid(not_valid(f"link {number}"), {name: f"link {number}: {UNSEEN}"})
         if not _is_url(url) or any(mark in url for mark in LINK_MARKS):
             raise Invalid(
-                f"link {number} is not acceptable",
+                not_valid(f"link {number}"),
                 {
                     name: f"link {number}: an address that begins with https:// or http://, "
                     f"with no space, < or >, of at most {MAX_URL:,} characters"
@@ -586,7 +596,7 @@ def checked_links(value: Any, name: str = LINKS, record: Any = None) -> list[dic
             or any(mark in text for mark in LINK_MARKS)
         ):
             raise Invalid(
-                f"link {number} is not acceptable",
+                not_valid(f"link {number}"),
                 {name: f"link {number}: a text of at most {MAX_LINK_TEXT} characters, no < or >"},
             )
         links.append({"url": url, "text": text or ""})

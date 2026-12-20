@@ -117,7 +117,7 @@ def test_a_user_is_put_in_groups_by_name_and_has_a_groups_role(tmp_path: Path, m
     assert "kai holds no role, and cannot sign in until an Admin gives it one" in plain.output
     refused = runner.invoke(app, ["admin", "create-user", "--group", "Nobody", "sam"])
     assert refused.exit_code == 4
-    assert "there is no user group named Nobody" in refused.output
+    assert "no user group named Nobody" in refused.output
     with sessions() as db:
         lee = accounts.find_user(db, "lee")
         assert lee is not None
@@ -171,7 +171,7 @@ def test_an_agent_is_made_for_a_person_and_never_admin(tmp_path: Path, monkeypat
         assert refused.exit_code == 2, (args, refused.output)
         assert words in refused.output
     for args, words in (
-        (["--for", "nobody"], "there is no user named nobody"),
+        (["--for", "nobody"], "no user named nobody"),
         (["--for", "sam", "--role", "admin"], "an agent is never Admin"),
     ):
         refused = runner.invoke(

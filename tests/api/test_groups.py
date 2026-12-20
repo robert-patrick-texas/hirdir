@@ -365,7 +365,7 @@ def test_a_group_needs_a_name_of_its_own_and_a_type(make: Maker) -> None:
     problem = make.post("/device-groups", {"type": "ring", "name": "x"}, expect=422)
     assert problem["status"] == 422
     problem = make.post("/device-groups", {"type": "stack", "name": "  "}, expect=422)
-    assert errors(problem) == {"name": "must not be blank"}
+    assert errors(problem) == {"name": "required"}
 
 
 def test_a_group_is_changed_with_the_version_it_was_read_at(make: Maker) -> None:
@@ -438,7 +438,7 @@ def test_roles_belong_to_the_type_of_the_group(make: Maker) -> None:
     )
     assert make.members(domain)[0]["role"] == "endpoint"
     problem = make.add(domain, [{"item_hid": NOBODY}], expect=422)
-    assert "there is no item" in errors(problem)["item_hid"]
+    assert "no item" in errors(problem)["item_hid"]
 
 
 def test_groups_nest_and_a_group_is_never_within_itself(make: Maker) -> None:
@@ -462,7 +462,7 @@ def test_groups_nest_and_a_group_is_never_within_itself(make: Maker) -> None:
         )
         assert "within it" in errors(problem)["parent_group_hid"]
     problem = make.group("lost", "custom", parent_group_hid=NOBODY, expect=422)
-    assert "there is no device group" in errors(problem)["parent_group_hid"]
+    assert "no device group" in errors(problem)["parent_group_hid"]
 
 
 def test_groups_nest_at_most_eight_deep(make: Maker) -> None:

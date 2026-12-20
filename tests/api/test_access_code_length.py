@@ -50,7 +50,7 @@ def test_the_setting_is_twelve_from_the_start_and_every_role_reads_it(
     assert "1 to 64" in setting["accepts"]
     # What it means, as the Settings page shows it: a made code is held to it too (P-300).
     assert "not held to it" not in setting["meaning"]
-    assert "has as many groups as make it at least this long" in setting["meaning"]
+    assert "as many as make it this long at least" in setting["meaning"]
 
 
 def test_an_admin_types_no_code_shorter_than_twelve(client: TestClient, admin: dict) -> None:
@@ -176,7 +176,7 @@ def test_at_one_a_code_of_one_character_is_taken_and_a_blank_one_never(
             json={"username": "sokafor", "access_code": code, "role": "viewer"},
         )
         assert blank.status_code == 422, code
-        assert "must not be empty" in errors(blank.json())["access_code"]
+        assert "required" in errors(blank.json())["access_code"]
 
 
 @pytest.mark.parametrize("value", [0, 65, -1, 12.5, "12", True, [12]])

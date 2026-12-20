@@ -25,7 +25,16 @@ from hirdir.db import dialect
 from hirdir.db.models import Circuit, CircuitGroup, CircuitGroupMember, Owner, Vendor
 from hirdir.domain import audit, circuit_records, circuits, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "circuit_group"
 MEMBER_TYPE = "circuit_group_member"
@@ -58,7 +67,7 @@ def get_group(db: Session, hid: str) -> CircuitGroup:
     """Return the circuit group with hid."""
     group = db.get(CircuitGroup, hid)
     if group is None:
-        raise NotFound(f"there is no circuit group {hid}")
+        raise NotFound(no_such("circuit group", hid))
     return group
 
 
@@ -76,9 +85,7 @@ def the_one(db: Session, text: str, field: str) -> CircuitGroup:
     """Return the group a text names, or refuse a name that there is not."""
     found = find_group(db, text)
     if found is None:
-        raise Invalid(
-            "there is no such circuit group", {field: f"there is no circuit group {text}"}
-        )
+        raise Invalid.no_such("circuit group", field, text)
     return found
 
 
@@ -161,7 +168,7 @@ def get_member(db: Session, group_hid: str, member_hid: str) -> CircuitGroupMemb
     get_group(db, group_hid)
     member = db.get(CircuitGroupMember, member_hid)
     if member is None or member.group_hid != group_hid:
-        raise NotFound(f"there is no member {member_hid} of this circuit group")
+        raise NotFound(no_such("member", f"{member_hid} of this circuit group"))
     return member
 
 
@@ -206,8 +213,8 @@ def _checked(db: Session, fields: dict[str, Any], group: CircuitGroup | None) ->
         name = records.clean(fields["name"], "name", group)
         if name is None or ";" in name:
             raise Invalid(
-                "the name is not acceptable",
-                {"name": "not blank, and with no semicolon, which separates groups in a file"},
+                not_valid("the name"),
+                {"name": f"{REQUIRED}, with no semicolon: it separates groups in a file"},
             )
         # Checked against the names of the other groups.
         dialect.hold_other_writers(db)
@@ -362,7 +369,7 @@ def add_members(
     # A retired group keeps its circuits listed in it, and a file of them holds them (P-311).
     if records.refuses_retired(group, "circuit group", kept=True):
         raise Invalid(
-            "the group is retired",
+            is_retired("the group"),
             {"circuit_hids": "a retired group takes no circuit; bring it back first"},
         )
     if not circuit_hids:
@@ -378,9 +385,7 @@ def add_members(
     for hid in circuit_hids:
         circuit = db.get(Circuit, hid) if isinstance(hid, str) else None
         if circuit is None:
-            raise Invalid(
-                "there is no such circuit", {"circuit_hids": f"there is no circuit {hid}"}
-            )
+            raise Invalid.no_such("circuit", "circuit_hids", hid)
         named = circuit_records.label(circuit)
         if records.refuses_retired(circuit, "circuit", kept=True):
             raise Invalid(

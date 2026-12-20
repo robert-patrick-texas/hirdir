@@ -9,7 +9,7 @@
   },
   "PATCH /api/v1/agreements/{hid}/contacts/{link_hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: contact_hid: there is no contact <hid>"
+    "own": "422 Invalid input: contact_hid: no contact <hid>"
   },
   "PATCH /api/v1/auth/me/contact": {
     "stale": "409 Stale version",
@@ -29,15 +29,15 @@
   },
   "PATCH /api/v1/catalog-entries/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: pid: must not be blank"
+    "own": "422 Invalid input: pid: required"
   },
   "PATCH /api/v1/choices/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: label: must not be blank"
+    "own": "422 Invalid input: label: required"
   },
   "PATCH /api/v1/circuit-groups/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: not blank, and with no semicolon, which separates groups in a file"
+    "own": "422 Invalid input: name: required, with no semicolon: it separates groups in a file"
   },
   "PATCH /api/v1/circuits/{hid}": {
     "stale": "409 Stale version",
@@ -65,7 +65,7 @@
   },
   "PATCH /api/v1/contacts/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not be blank"
+    "own": "422 Invalid input: name: required"
   },
   "PATCH /api/v1/contracts/{hid}": {
     "stale": "409 Stale version",
@@ -73,7 +73,7 @@
   },
   "PATCH /api/v1/contracts/{hid}/contacts/{link_hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: contact_hid: there is no contact <hid>"
+    "own": "422 Invalid input: contact_hid: no contact <hid>"
   },
   "PATCH /api/v1/contracts/{hid}/coverage/{coverage_hid}": {
     "stale": "409 Stale version",
@@ -85,7 +85,7 @@
   },
   "PATCH /api/v1/device-groups/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not be blank"
+    "own": "422 Invalid input: name: required"
   },
   "PATCH /api/v1/device-groups/{hid}/members/{member_hid}": {
     "stale": "409 Stale version",
@@ -93,11 +93,11 @@
   },
   "PATCH /api/v1/external-ids/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: external_id: not blank; remove the ID where there is none"
+    "own": "422 Invalid input: external_id: required; remove the ID where there is none"
   },
   "PATCH /api/v1/external-systems/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: not blank, and with no semicolon"
+    "own": "422 Invalid input: name: required, with no semicolon"
   },
   "PATCH /api/v1/items/{hid}": {
     "stale": "409 Stale version",
@@ -109,11 +109,11 @@
   },
   "PATCH /api/v1/locations/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not be blank or hold '>', which separates a path"
+    "own": "422 Invalid input: name: required, with no '>': it separates a path"
   },
   "PATCH /api/v1/networks/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: label: must not be blank"
+    "own": "422 Invalid input: label: required"
   },
   "PATCH /api/v1/operators/{hid}": {
     "stale": "409 Stale version",
@@ -121,7 +121,7 @@
   },
   "PATCH /api/v1/owners/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: label: must not be blank"
+    "own": "422 Invalid input: label: required"
   },
   "PATCH /api/v1/owners/{hid}/members/{member_hid}": {
     "stale": "409 Stale version",
@@ -133,7 +133,7 @@
   },
   "PATCH /api/v1/purchase-requests/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: reference: not blank, with no /, which names a line of it"
+    "own": "422 Invalid input: reference: required, with no /: it names a line"
   },
   "PATCH /api/v1/reference-files/{hid}": {
     "stale": "409 Stale version",
@@ -141,7 +141,7 @@
   },
   "PATCH /api/v1/regions/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not be blank or hold '>', which separates a path"
+    "own": "422 Invalid input: name: required, with no '>': it separates a path"
   },
   "PATCH /api/v1/registrations/{hid}": {
     "stale": "409 Stale version",
@@ -149,7 +149,7 @@
   },
   "PATCH /api/v1/sites/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not be blank or hold '>', which separates a path"
+    "own": "422 Invalid input: name: required, with no '>': it separates a path"
   },
   "PATCH /api/v1/states/{hid}": {
     "stale": "409 Stale version",
@@ -157,11 +157,11 @@
   },
   "PATCH /api/v1/tags/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: label: must not be blank or hold a semicolon, which separates tags in a file"
+    "own": "422 Invalid input: label: required, with no semicolon: it separates tags in a file"
   },
   "PATCH /api/v1/user-groups/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not hold a semicolon, which separates groups in a file"
+    "own": "422 Invalid input: name: no semicolon: it separates groups in a file"
   },
   "PATCH /api/v1/users/{hid}": {
     "stale": "409 Stale version",
@@ -169,11 +169,11 @@
   },
   "PATCH /api/v1/vendors/{hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: name: must not be blank"
+    "own": "422 Invalid input: name: required"
   },
   "PATCH /api/v1/vendors/{hid}/contacts/{link_hid}": {
     "stale": "409 Stale version",
-    "own": "422 Invalid input: contact_hid: there is no contact <hid>"
+    "own": "422 Invalid input: contact_hid: no contact <hid>"
   },
   "POST /api/v1/agreements/{hid}/renew": {
     "stale": "409 Stale version",

@@ -172,7 +172,7 @@ def test_a_rule_keeps_its_disposition_by_true_or_false_alone(db: Session, given:
             db, audit.SYSTEM, down.hid, down.row_version, {"keeps_disposition": given}
         )
     assert (str(refused.value), refused.value.fields) == (
-        "keeps_disposition is not acceptable",
+        "keeps_disposition is not valid",
         {"keeps_disposition": "true or false"},
     )
 

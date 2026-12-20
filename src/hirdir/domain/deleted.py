@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from hirdir import clock
 from hirdir.db.models import AuditEvent, Base, User
 from hirdir.domain import settings
-from hirdir.domain.errors import Deleted, NotFound
+from hirdir.domain.errors import Deleted, NotFound, no_such
 
 ACTION = "delete"
 # The entry of a deletion's event that holds the reason the Admin gave.
@@ -78,7 +78,7 @@ def missing(db: Session, record_type: str, hid: str, what: str) -> NotFound:
     """
     event = deletion(db, record_type, hid) if hid else None
     if event is None:
-        return NotFound(f"there is no {what} {hid}")
+        return NotFound(no_such(what, hid))
     actor = db.get(User, event.actor_hid) if event.actor_hid else None
     name = actor.username if actor is not None else None
     reason = reason_of(event)

@@ -296,7 +296,7 @@ def test_a_link_template_is_an_address_with_the_placeholders_there_are(make: Mak
         # A person reads it beside the form, and not the name of the field.
         assert "link_template" not in refused["detail"], template
     unknown = make.post(SYSTEMS, {"name": "X", "link_template": "https://x.example/{serial}"}, 422)
-    assert unknown["detail"] == "the link is not acceptable"
+    assert unknown["detail"] == "the link is not valid"
     assert "{serial}" in errors(unknown)["link_template"]
     assert "{serial_number}" in errors(unknown)["link_template"]
     for broken in ("{", "}", "{hid", "{}", "{{hid}}", "{ hid }", "{Hid}"):
@@ -372,9 +372,9 @@ def test_a_link_goes_to_the_system_or_to_the_device_itself_and_nowhere_else(make
     ):
         refused = make.post(SYSTEMS, {"name": "X", "link_template": template}, 422)
         assert errors(refused)["link_template"] == (
-            "the site, between // and the next /, is written out, or is the device's own: "
-            "{fqdn}, {hostname}, or {hostname} and a domain, as {hostname}.mgmt.example.net, "
-            "with a port after it or none. It holds nothing else of the record, and no @"
+            "the site between // and the next /: written out, or the device's own: {fqdn}, "
+            "{hostname}, or {hostname} and a domain, as {hostname}.mgmt.example.net. A port "
+            "after it, or none. No other part of the record, and no @"
         ), template
     for template in (
         "https://tool.example.net?to={name}",

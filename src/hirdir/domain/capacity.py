@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from hirdir.db.models import CapacityLine, CapacityLineTarget, CapacityRecord, Region, Site, Vendor
 from hirdir.domain import audit, choices, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NotFound
+from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
 
 RECORD_TYPE = "capacity_line"
 SIDES = ("supply", "demand")
@@ -64,7 +64,7 @@ def get_line(db: Session, hid: str) -> CapacityLine:
     """Return the capacity line with hid."""
     line = db.get(CapacityLine, hid)
     if line is None:
-        raise NotFound(f"there is no capacity line {hid}")
+        raise NotFound(no_such("capacity line", hid))
     return line
 
 
@@ -123,7 +123,7 @@ def _number(name: str, value: Any) -> Decimal:
         or value != value.quantize(HUNDREDTH)
     ):
         raise Invalid(
-            f"{name} is not acceptable",
+            not_valid(name),
             {name: "a number that is not negative, with at most two decimal places"},
         )
     return value
@@ -137,7 +137,7 @@ def _targets(db: Session, given: Any, line: CapacityLine | None) -> list[str]:
     a reference that is left as it is: a line that has retired since gives it nothing.
     """
     if not isinstance(given, list) or not all(isinstance(hid, str) for hid in given):
-        raise Invalid("applies_to is not acceptable", {APPLIES_TO: "a list of capacity lines"})
+        raise Invalid(not_valid("applies_to"), {APPLIES_TO: "a list of capacity lines"})
     held = set(targets_of(db, [line.hid])[line.hid]) if line is not None else set()
     hids = list(dict.fromkeys(hid.strip() for hid in given if hid.strip()))
     for hid in hids:
@@ -149,7 +149,7 @@ def _targets(db: Session, given: Any, line: CapacityLine | None) -> list[str]:
             )
         target = db.get(CapacityLine, hid)
         if target is None:
-            raise Invalid("there is no such line", {APPLIES_TO: f"there is no capacity line {hid}"})
+            raise Invalid(no_such("line"), {APPLIES_TO: no_such("capacity line", hid)})
         if not can_be_multiplied(target):
             raise Invalid(
                 f"{target.name} is not a staff line that adds",
@@ -193,14 +193,14 @@ def _effect(
         if final("quantity") is None:
             if line is not None and "quantity" in fields:
                 # A line that adds always has a quantity: null clears nothing (P-373 (7)).
-                raise Invalid("the quantity is not acceptable", {"quantity": "must not be blank"})
+                raise Invalid(not_valid("the quantity"), {"quantity": REQUIRED})
             values["quantity"] = Decimal(1)
         if final("units_each") is None:
             if line is not None and "units_each" in fields:
                 # A line that adds always has its units: null clears nothing (P-383 (1)).
-                raise Invalid("units_each is not acceptable", {"units_each": "must not be blank"})
+                raise Invalid(not_valid("units_each"), {"units_each": REQUIRED})
             raise Invalid(
-                "units_each is not acceptable",
+                not_valid("units_each"),
                 {"units_each": "a number that is not negative, with at most two decimal places"},
             )
         # A line that multiplied and now adds works on nothing any more.
@@ -220,7 +220,7 @@ def _effect(
     factor = final("factor")
     if factor is None and line is not None and "factor" in fields:
         # A line that multiplies always has a factor: null clears nothing (P-383 (1)).
-        raise Invalid("the factor is not acceptable", {"factor": "must not be blank"})
+        raise Invalid(not_valid("the factor"), {"factor": REQUIRED})
     if factor is None or factor < 1:
         raise Invalid(
             "a line that multiplies has a factor",
@@ -229,12 +229,12 @@ def _effect(
     share = final("share")
     if share is None and line is not None and "share" in fields:
         # A line that multiplies always has a share: null clears nothing (P-373 (7)).
-        raise Invalid("the share is not acceptable", {"share": "must not be blank"})
+        raise Invalid(not_valid("the share"), {"share": REQUIRED})
     if share is None:
         values["share"] = share = Decimal(1)
     if share > 1:
         raise Invalid(
-            "the share is not acceptable",
+            not_valid("the share"),
             {"share": "the share of the positions that use it, from 0 to 1"},
         )
     if APPLIES_TO not in fields and line is not None and multiplies(line):
@@ -258,13 +258,14 @@ def _checked(
         side = records.checked_choice(fields["side"], SIDES, "side")
         if line is not None and side != line.side:
             raise Invalid(
-                "a line stays on its side", {"side": "retire this line and enter the other"}
+                "a line stays on its side",
+                {"side": "retire this line, then add one on the other side"},
             )
         values["side"] = side
     if "name" in fields:
         name = records.clean(fields["name"], "name", line)
         if name is None:
-            raise Invalid("the name is not acceptable", {"name": "must not be blank"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED})
         values["name"] = name
         values["name_key"] = records.key(name)
     if "effect" in fields:
@@ -436,7 +437,7 @@ def get_record(db: Session, hid: str) -> CapacityRecord:
     """Return the record of the balance with hid."""
     record = db.get(CapacityRecord, hid)
     if record is None:
-        raise NotFound(f"there is no record of the balance {hid}")
+        raise NotFound(no_such("record of the balance", hid))
     return record
 
 
@@ -478,7 +479,7 @@ def figures(kept: Mapping[str, Any]) -> dict[str, Any]:
 def _note(value: Any, record: CapacityRecord | None) -> str | None:
     note = records.clean(value, "note", record)
     if note is not None and not isinstance(note, str):
-        raise Invalid("the note is not acceptable", {"note": "text"})
+        raise Invalid(not_valid("the note"), {"note": "text"})
     return note
 
 
@@ -527,8 +528,8 @@ def _figure(name: str, value: Any) -> Decimal:
         or number != number.quantize(HUNDREDTH)
     ):
         raise Invalid(
-            f"{name} is not acceptable",
-            {name: "a number of resource units that is not negative, with two places at most"},
+            not_valid(name),
+            {name: "resource units, 0 or more, with at most two decimal places"},
         )
     return number
 
@@ -549,7 +550,7 @@ def correct_record(
         if given is None:
             continue
         if not isinstance(given, Mapping):
-            raise Invalid(f"{view} is not acceptable", {view: "the demand and the supply"})
+            raise Invalid(not_valid(view), {view: "the demand and the supply"})
         kept = dict(getattr(record, view))
         for name in CORRECTED:
             if given.get(name) is not None:

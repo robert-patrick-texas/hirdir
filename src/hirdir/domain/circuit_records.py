@@ -40,7 +40,18 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, choices, circuits, interfaces, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import Conflict, Existing, Invalid, NoSuchRecord, NotFound
+from hirdir.domain.errors import (
+    DATES_NOT_VALID,
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NoSuchRecord,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 from hirdir.domain.inheritance import NOTHING, Effective
 
 RECORD_TYPE = "circuit"
@@ -105,7 +116,6 @@ DEVICE_HOLDERS: dict[str, tuple[Any, str]] = {
 }
 # How a refusal of the Z side's dates says which it read (P-320).
 IN_FORCE = ": its own date, or the A side's where it has none"
-MAX_PRIORITY = 1000
 # The fastest port and the dearest line taken: far beyond any circuit, and within what
 # a decimal of two places keeps exactly.
 FASTEST = Decimal(10) ** 9
@@ -127,7 +137,7 @@ def get_circuit(db: Session, hid: str) -> Circuit:
     """Return the circuit with hid."""
     circuit = db.get(Circuit, hid)
     if circuit is None:
-        raise NotFound(f"there is no circuit {hid}")
+        raise NotFound(no_such("circuit", hid))
     return circuit
 
 
@@ -157,7 +167,7 @@ def the_one(db: Session, text: str, field: str) -> Circuit:
     """Return the one circuit known by text, or refuse: none, or more than one, is no answer."""
     found = known_as(db, text)
     if not found:
-        raise NoSuchRecord("there is no such circuit", {field: f"there is no circuit {text}"})
+        raise NoSuchRecord.no_such("circuit", field, text)
     if len(found) > 1:
         raise Invalid(
             f"more than one circuit answers to {text}",
@@ -460,8 +470,8 @@ def _mbps(name: str, value: Any) -> Decimal | None:
         or value != value.quantize(HUNDREDTH)
     ):
         raise Invalid(
-            f"{name} is not acceptable",
-            {name: "a number of Mbps more than zero, with at most two decimal places"},
+            not_valid(name),
+            {name: "Mbps, more than 0, with at most two decimal places"},
         )
     return value
 
@@ -478,7 +488,7 @@ def _weight(value: Any) -> Decimal | None:
         or value != value.quantize(HUNDREDTH)
     ):
         raise Invalid(
-            "support_weight is not acceptable",
+            not_valid("support_weight"),
             {"support_weight": "a number that is not negative, with at most two decimal places"},
         )
     return value
@@ -494,7 +504,7 @@ def _money(name: str, value: Any) -> Decimal:
         or value != value.quantize(HUNDREDTH)
     ):
         raise Invalid(
-            f"{name} is not acceptable",
+            not_valid(name),
             {name: "an amount with at most two decimal places; below zero for a credit"},
         )
     return value
@@ -507,7 +517,7 @@ def _choice(db: Session, list_name: str, value: Any, field: str, held: str | Non
     if given is None:
         return None
     if not isinstance(given, str):
-        raise Invalid(f"{field} is not acceptable", {field: f"a value of the {list_name} list"})
+        raise Invalid(not_valid(field), {field: f"a value of the {list_name} list"})
     if held is not None and records.key(given) == held:
         return held
     return choices.checked(db, list_name, given, field)
@@ -596,9 +606,7 @@ def _network(db: Session, value: Any, circuit: Circuit | None) -> str | None:
     dialect.hold_other_writers(db)
     group = db.get(CircuitGroup, hid) if isinstance(hid, str) else None
     if group is None:
-        raise Invalid(
-            "there is no such network", {"z_group_hid": f"there is no circuit group {hid}"}
-        )
+        raise Invalid(no_such("network"), {"z_group_hid": no_such("circuit group", hid)})
     if group.kind != circuits.NETWORK:
         raise Invalid(
             f"{group.name} is a collection of circuits, not a network",
@@ -606,7 +614,7 @@ def _network(db: Session, value: Any, circuit: Circuit | None) -> str | None:
         )
     if records.refuses_retired(group, "network"):
         raise Invalid(
-            f"the network {group.name} is retired", {"z_group_hid": "this network is retired"}
+            is_retired(f"the network {group.name}"), {"z_group_hid": is_retired("this network")}
         )
     return hid
 
@@ -620,7 +628,7 @@ def _checked(
     if "name" in fields:
         name = records.clean(fields["name"], "name", circuit)
         if name is None:
-            raise Invalid("the name is not acceptable", {"name": "must not be blank"})
+            raise Invalid(not_valid("the name"), {"name": REQUIRED})
         values["name"], values["name_key"] = name, records.key(name)
     if "enterprise_circuit_id" in fields:
         given = records.clean(fields["enterprise_circuit_id"], "enterprise_circuit_id", circuit)
@@ -809,7 +817,7 @@ def _check_dates(final: Any) -> None:
         subject, whose = ("it", "") if side == "a" else ("the Z side", IN_FORCE)
         if installed is not None and activated is not None and activated < installed:
             raise Invalid(
-                "the dates are not acceptable",
+                DATES_NOT_VALID,
                 {
                     f"{side}_activated_on": f"must not be before the day {subject} was "
                     f"installed{whose}"
@@ -818,7 +826,7 @@ def _check_dates(final: Any) -> None:
         began = activated if activated is not None else installed
         if began is not None and disconnected is not None and disconnected < began:
             raise Invalid(
-                "the dates are not acceptable",
+                DATES_NOT_VALID,
                 {
                     f"{side}_disconnected_on": f"must not be before the day {subject} was "
                     f"activated, or installed{whose}"
@@ -882,19 +890,10 @@ def _open(db: Session, hid: str) -> Circuit:
     # A retired circuit keeps its parts, which a file of them holds (P-311).
     if records.refuses_retired(circuit, "circuit", kept=True):
         raise Invalid(
-            "the circuit is retired",
+            is_retired("the circuit"),
             {"circuit_hid": "a retired circuit takes no new part; bring it back first"},
         )
     return circuit
-
-
-def _priority(value: Any) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= MAX_PRIORITY:
-        raise Invalid(
-            "the priority is not acceptable",
-            {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
-        )
-    return value
 
 
 def _stays(part: Any, fields: dict[str, Any], names: Sequence[str], what: str) -> None:
@@ -933,7 +932,7 @@ def get_carrier(db: Session, circuit_hid: str, link_hid: str) -> CircuitCarrier:
     get_circuit(db, circuit_hid)
     link = db.get(CircuitCarrier, link_hid)
     if link is None or link.circuit_hid != circuit_hid:
-        raise NotFound(f"there is no segment {link_hid} of this circuit")
+        raise NotFound(no_such("segment", f"{link_hid} of this circuit"))
     return link
 
 
@@ -1019,7 +1018,7 @@ def add_carrier(
     if vendor_hid is None:
         raise Invalid(
             "a segment has a carrier",
-            {"vendor_hid": "must not be blank, as the circuit has no primary carrier"},
+            {"vendor_hid": f"{REQUIRED}: the circuit has no primary carrier"},
         )
     role = _choice(db, ROLE_LIST, fields.get("role"), "role", None)
     if role is None:
@@ -1035,9 +1034,9 @@ def add_carrier(
     beside = carriers_of(db, [circuit.hid])[circuit.hid]
     _check_segment(db, circuit.hid, values, beside)
     priority = (
-        _priority(fields["priority"])
+        records.checked_priority(fields["priority"])
         if fields.get("priority") is not None
-        else min(1 + max((other.priority for other in beside), default=0), MAX_PRIORITY)
+        else min(1 + max((other.priority for other in beside), default=0), records.MAX_PRIORITY)
     )
     link = CircuitCarrier(
         circuit_hid=circuit.hid,
@@ -1075,7 +1074,7 @@ def update_carrier(
     if "vendor_hid" in fields and fields["vendor_hid"] != link.vendor_hid:
         vendor_hid = records.linked(db, Vendor, "vendor_hid", fields["vendor_hid"], None, "vendor")
         if vendor_hid is None:
-            raise Invalid("a segment has a carrier", {"vendor_hid": "must not be blank"})
+            raise Invalid("a segment has a carrier", {"vendor_hid": REQUIRED})
         if _lines_left(db, link):
             raise Invalid(
                 "a cost line names this carrier",
@@ -1094,7 +1093,7 @@ def update_carrier(
         values["carrier_circuit_id"] = given
         values["carrier_circuit_id_key"] = records.key(given) if given else None
     if "priority" in fields:
-        values["priority"] = _priority(fields["priority"])
+        values["priority"] = records.checked_priority(fields["priority"])
     if "notes" in fields:
         values["notes"] = records.clean(fields["notes"], "notes", link)
     told_by = ("vendor_hid", "role", "side", "carrier_circuit_id_key")
@@ -1129,7 +1128,7 @@ def get_cost(db: Session, circuit_hid: str, line_hid: str) -> CircuitCost:
     get_circuit(db, circuit_hid)
     line = db.get(CircuitCost, line_hid)
     if line is None or line.circuit_hid != circuit_hid:
-        raise NotFound(f"there is no cost line {line_hid} of this circuit")
+        raise NotFound(no_such("cost line", f"{line_hid} of this circuit"))
     return line
 
 
@@ -1151,7 +1150,7 @@ def _checked_cost(
         # A cost line's is its name, on one line.
         description = records.clean(fields["description"], "description", line, lines=False)
         if description is None:
-            raise Invalid("a cost line has a description", {"description": "must not be blank"})
+            raise Invalid("a cost line has a description", {"description": REQUIRED})
         twin = find_cost(db, circuit.hid, description)
         if twin is not None and (line is None or twin.hid != line.hid):
             raise Conflict(
@@ -1161,7 +1160,7 @@ def _checked_cost(
         values["description"], values["description_key"] = description, records.key(description)
     if "monthly_cost" in fields:
         if fields["monthly_cost"] is None:
-            raise Invalid("a cost line has a monthly cost", {"monthly_cost": "must not be blank"})
+            raise Invalid("a cost line has a monthly cost", {"monthly_cost": REQUIRED})
         values["monthly_cost"] = _money("monthly_cost", fields["monthly_cost"])
     if "vendor_hid" in fields:
         hid = fields["vendor_hid"] or None
@@ -1234,7 +1233,7 @@ def get_device(db: Session, circuit_hid: str, link_hid: str) -> CircuitDevice:
     get_circuit(db, circuit_hid)
     link = db.get(CircuitDevice, link_hid)
     if link is None or link.circuit_hid != circuit_hid:
-        raise NotFound(f"there is no device {link_hid} of this circuit")
+        raise NotFound(no_such("device", f"{link_hid} of this circuit"))
     return link
 
 
@@ -1290,10 +1289,10 @@ def add_devices(
         hid = given[field]
         holder = db.get(model, hid) if isinstance(hid, str) else None
         if holder is None:
-            raise Invalid(f"there is no such {what}", {field: f"there is no {what} {hid}"})
+            raise Invalid.no_such(what, field, hid)
         # A retired item or group stays a device of the circuits it was (P-311).
         if records.refuses_retired(holder, what, kept=True):
-            raise Invalid(f"the {what} is retired", {field: f"this {what} is retired"})
+            raise Invalid.retired(what, field)
         if (field, hid) in taken or find_device(db, circuit.hid, field, hid) is not None:
             raise Conflict(
                 f"this {what} is connected to the circuit already",

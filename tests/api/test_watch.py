@@ -90,7 +90,7 @@ def test_it_is_set_for_many_at_once(make: Maker) -> None:
     make.apply(f"/items/bulk-update/{preview['job']['hid']}/apply")
     assert set(watched(make).values()) == {"ping"}
     blank = make.post("/items/bulk-update", {**body, "set": {"watch": None}})
-    assert {row["reasons"][0]["message"] for row in blank["rows"]} == {"must not be blank"}
+    assert {row["reasons"][0]["message"] for row in blank["rows"]} == {"required"}
 
 
 def test_a_file_sets_it_and_one_without_the_column_leaves_it(make: Maker, files: Files) -> None:
@@ -104,7 +104,7 @@ def test_a_file_sets_it_and_one_without_the_column_leaves_it(make: Maker, files:
     text = "asset_tag,name,watch\nA-1,,!clear\nA-2,,icmp\nA-3,sw-three,!clear\n"
     preview = files.preview("items", text)
     assert [row["reasons"] for row in preview["rows"]] == [
-        [{"field": "watch", "message": "must not be blank"}],
+        [{"field": "watch", "message": "required"}],
         [{"field": "watch", "message": "one of full, ping"}],
         # A row that makes its record leaves a cleared field out.
         [],

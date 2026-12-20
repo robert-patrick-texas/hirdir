@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Self
 
 
 class DomainError(Exception):
@@ -77,6 +78,18 @@ class Invalid(DomainError):
         super().__init__(message)
         self.fields = fields or {}
 
+    @classmethod
+    def no_such(cls, kind: str, field: str, name: str | None) -> Self:
+        """A field names a record that is not there: "no such contact", and at the
+        field "no contact C-1"."""
+        return cls(no_such(kind), {field: no_such(kind, name)})
+
+    @classmethod
+    def retired(cls, kind: str, field: str) -> Self:
+        """A field names a retired record: "the contact is retired", and at the field
+        "this contact is retired"."""
+        return cls(is_retired(f"the {kind}"), {field: is_retired(f"this {kind}")})
+
 
 class NoSuchRecord(Invalid):
     """The input names a record that is not there. Two that answer to one name are no
@@ -122,7 +135,11 @@ class SignInDelayed(DomainError):
 # The words of a refusal that many rules give, each said once, in the words of
 # docs/words.md (P-290).
 REQUIRED = "required"
+REQUIRED_NO_SEMICOLON = f"{REQUIRED}, with no semicolon"
 TRUE_OR_FALSE = "true or false"
+DATES_NOT_VALID = "the dates are not valid"
+A_DATE = "a date, as YYYY-MM-DD"
+MOMENT_NOT_CLEARED = "a moment is not cleared by itself"
 
 
 def not_valid(what: str) -> str:
@@ -130,7 +147,7 @@ def not_valid(what: str) -> str:
     return f"{what} is not valid"
 
 
-def no_such(kind: str, name: str = "") -> str:
+def no_such(kind: str, name: str | None = None) -> str:
     """A record named that is not there: "no such network", or "no contact C-1"."""
     return f"no {kind} {name}" if name else f"no such {kind}"
 

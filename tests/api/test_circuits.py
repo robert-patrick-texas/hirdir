@@ -639,8 +639,8 @@ def test_a_replacement_on_a_day_to_come_hands_no_circuit_over(
         connect(circuit)
         refused = desk.post(path, {"row_version": version(old), **body}, 422)
         assert errors(refused) == {
-            "replaced_on": "what a replacement changes of either item is done on the day it is "
-            "entered: a day that has come, today or before"
+            "replaced_on": "today or before: a replacement changes the items on the day it is "
+            "recorded"
         }
         assert said in refused["detail"]
     assert desk.get(f"/items/{old['hid']}")["replacements"] == []

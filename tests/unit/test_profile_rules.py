@@ -180,7 +180,7 @@ def test_a_person_changes_the_operators_they_are_behind_and_no_other(db: Session
     for other in (theirs, open_label, old):
         with pytest.raises(StaleVersion, match="that label is not yours now"):
             profile.update_operator(db, *_as(kim), other.hid, other.row_version, {"label": "taken"})
-    with pytest.raises(NotFound, match="there is no operator"):
+    with pytest.raises(NotFound, match="no operator"):
         profile.update_operator(db, *_as(kim), "no-such-hid", 1, {"label": "taken"})
     changed = profile.update_operator(db, *_as(kim), mine.hid, mine.row_version, {"label": "KL"})
     assert (changed.label, changed.contact_hid) == ("KL", kim.contact_hid)
@@ -260,7 +260,7 @@ def test_a_typed_code_is_held_to_the_setting_and_a_made_one_is_as_long(db: Sessi
     with pytest.raises(Invalid, match="too short: at least 12 characters"):
         accounts.create_user(db, audit.SYSTEM, username="klee", access_code="eleven-char")
     settings.set_setting(db, audit.SYSTEM, settings.CODE_LENGTH_SETTING, 0, 1)
-    with pytest.raises(Invalid, match="the access code is not acceptable"):
+    with pytest.raises(Invalid, match="the access code is not valid"):
         accounts.create_user(db, audit.SYSTEM, username="klee", access_code="")
     kim, code = accounts.create_user(db, audit.SYSTEM, username="klee", access_code="x")
     assert code == "x"
