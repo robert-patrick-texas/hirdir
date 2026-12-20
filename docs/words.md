@@ -2,7 +2,7 @@
 
 This page holds the words that hirdir shows a person: its pages, the server's messages and
 the command line (P-290). Write each new or changed text by it. `scripts/words.py` finds
-the words to leave out and the sentences over their limit.
+the words to leave out and the sentences over their limit, and `make check` fails on a hit.
 
 ## Rules
 

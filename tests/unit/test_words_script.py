@@ -105,6 +105,66 @@ def test_the_api_documentation_and_sql_are_not_texts(tmp_path: Path) -> None:
     assert list(words.texts(api)) == []
 
 
+def test_the_api_documentation_by_a_name_a_response_or_a_doc_is_not_a_text(
+    tmp_path: Path,
+) -> None:
+    api = tmp_path / "api.py"
+    api.write_text(
+        'NOTE = "Please read it via the API."\n'
+        "x = Field(description=NOTE)\n"
+        'GONE = {404: {"model": Problem, "description": f"Please see {x} via the API."}}\n'
+        "def route():\n"
+        "    pass\n"
+        'route.__doc__ = f"Please list the {x} via the API."\n'
+        'y = "Please wait."\n',
+        encoding="utf-8",
+    )
+    assert list(words.texts(api)) == [(7, "Please wait.")]
+
+
+def test_a_typescript_file_with_no_jsx_holds_no_jsx_text(tmp_path: Path) -> None:
+    lib = tmp_path / "lib.ts"
+    lib.write_text(
+        "export function f(a: Pick<Item, 'hid'> | null): string { return a; }\n"
+        "export function g(b: Array<Item>): number { return 1; }\n"
+        "\n"
+        'const t = "Please wait";\n',
+        encoding="utf-8",
+    )
+    assert list(words.texts(lib)) == [(4, "Please wait")]
+
+
+def test_a_semicolon_is_prose_but_where_it_ends_a_statement(tmp_path: Path) -> None:
+    page = tmp_path / "Page.tsx"
+    page.write_text(
+        'const a = "Tick it to hand them over; the server says if it may";\n'
+        "const b = useState<Row>(base); const c = useRef<Row>(null);\n"
+        "export const C = () => (\n"
+        "  <p>\n"
+        "    It is shown lighter; it follows the contract.\n"
+        "  </p>\n"
+        ");\n",
+        encoding="utf-8",
+    )
+    assert list(words.texts(page)) == [
+        (1, "Tick it to hand them over; the server says if it may"),
+        (5, "It is shown lighter; it follows the contract."),
+    ]
+
+
+def test_an_entity_in_jsx_text_is_read_as_its_character(tmp_path: Path) -> None:
+    page = tmp_path / "Page.tsx"
+    page.write_text("export const C = () => <p>The site&apos;s name.</p>;\n", encoding="utf-8")
+    assert list(words.texts(page)) == [(1, "The site's name.")]
+
+
+def test_a_placeholder_before_a_capital_may_end_a_sentence() -> None:
+    two = "A " + " ".join(["word"] * 20) + " … Another " + " ".join(["word"] * 20) + "."
+    assert list(words.problems(two)) == []
+    one = "A " + " ".join(["word"] * 20) + " … another " + " ".join(["word"] * 20) + "."
+    assert list(words.problems(one)) == ["43 words, over 25"]
+
+
 def test_check_exits_1_on_a_hit_and_0_on_none(tmp_path: Path, capsys) -> None:
     bad = tmp_path / "bad.ts"
     bad.write_text('const t = "Please wait";\n', encoding="utf-8")

@@ -30,10 +30,11 @@ fmt:            ## format the Python
 	uv run ruff format .
 	uv run ruff check --fix .
 
-check: guard    ## format check, lint, type check, shellcheck and tests, for the server and the web UI
+check: guard    ## format check, lint, type check, the words, shellcheck and tests, for the server and the web UI
 	uv run ruff format --check .
 	uv run ruff check .
 	uv run ty check
+	uv run python scripts/words.py --check
 	$(SHELLCHECK)
 	$(PYTEST) tests/unit tests/api packaging/tests
 	@if [ -d web/node_modules ]; then npm --prefix web run check; else echo "web: skipped, run 'make web' first"; fi
