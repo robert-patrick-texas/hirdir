@@ -87,7 +87,7 @@ export function roleOptions(type: string): Option[] {
 /**
  * The fields of a membership that is changed: its role, its position and the day it joined,
  * or, once it has ended, the days it joined and left alone, to be corrected. 0.9.27: the
- * day it joined must not be blank, as the server refuses it so.
+ * day it joined is required, as the server refuses it so.
  */
 export function memberSpecs(type: string, ended: boolean): FieldSpec[] {
   return [

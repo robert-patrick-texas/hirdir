@@ -44,7 +44,7 @@ const pid = `EN-B-24-${suffix}`;
 const hostname = `site7-sw-${suffix}`;
 const list = `./items?filter=${encodeURIComponent(`hostname:eq:${hostname}`)}`;
 
-const BUSY = "The server is busy and did not answer this. Try again in 5 seconds.";
+const BUSY = "Server busy. Try again in 5 seconds.";
 const SLOWER = "Answers are slower than the server's ceiling.";
 const BUSY_READS = "Server busy: no lists or other reads for now.";
 const UNREFUSED = "Nothing is refused for it: the reads are not slow, or too few to count as load.";

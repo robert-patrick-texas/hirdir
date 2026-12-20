@@ -17,6 +17,7 @@ export const NOBODY_CHOSEN = "Nobody chosen";
 export const NO_CONTACT_CHOSEN = "No contact chosen";
 export const WHOLE_NUMBER = "A whole number.";
 export const CHANGED_SINCE_PREVIEW = "Changed since the preview";
+export const TAG_HINT = "Make the tag under Admin, then add it here.";
 
 /** A change done: "Contract C-1 saved." */
 export const saved = (what: string): string => `${what} saved.`;

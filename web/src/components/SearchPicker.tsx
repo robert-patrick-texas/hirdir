@@ -107,9 +107,7 @@ export function SearchPicker(props: SearchPickerProps) {
         <div role="status" aria-live="polite">
           {searching && found.data && offers.length === 0 && (
             <p className="muted">
-              {found.data.total === 0
-                ? `No ${noun[0]} matches.`
-                : `Every ${noun[0]} that matches is taken.`}
+              {found.data.total === 0 ? `No ${noun[0]} matches.` : `No other ${noun[0]} matches.`}
             </p>
           )}
           {searching && found.loading && !found.data && <UnderWay words={SEARCHING} live={false} />}

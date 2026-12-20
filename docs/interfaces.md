@@ -5348,7 +5348,7 @@ One grid component is used on every list page.
   ticked any more, to the first button beside it (P-360).
 - An inherited value is shown in a lighter style with its source on hover. Editing it
   creates an override; clearing an override returns it to inheriting.
-- Archived and retired records are hidden until "Include archived" is on, then greyed.
+- Archived and retired records are hidden until "Show archived" is on, then greyed.
 - Column layout and the last filter are remembered per user in `localStorage`.
 - Where a list was left, how far it was scrolled and the row opened from it, is kept
   for the tab in `sessionStorage`, by the grid. Coming back to the list by Back or by a
@@ -5425,8 +5425,8 @@ a choice, a network or a reference file, is named without a link, and so is a us
 Admin.
 
 A request that a busy server did not take, a `503` whose problem holds `busy`, is said
-as that wherever the page says why a request failed (P-262, P-265): "The server is busy
-and did not answer this. Try again in 5 seconds.", the seconds being those of
+as that wherever the page says why a request failed (P-262, P-265): "Server busy. Try
+again in 5 seconds.", the seconds being those of
 `Retry-After`, and "Try again shortly." where the answer names none. 0.9.26: a wait of more
 than 90 seconds is said in minutes, "Try again in 2 minutes.", where a proxy's long
 `Retry-After` gave "3,600 seconds" (P-381 (3)). The words are

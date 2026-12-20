@@ -127,7 +127,7 @@ export function ImportCreated({ hid, entity, turn }: ImportCreatedProps) {
               )}
               {ticked.size > 0 && (
                 <button type="button" onClick={() => setTicked(new Set())}>
-                  Clear selection
+                  Untick all
                 </button>
               )}
             </p>

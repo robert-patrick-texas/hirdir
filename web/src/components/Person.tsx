@@ -87,8 +87,8 @@ export function PersonChooser(props: PersonChooserProps) {
             blank={choice.way === "user" ? "No user chosen" : NO_CONTACT_CHOSEN}
             hint={
               choice.way === "user"
-                ? "A contact that is a user, who signs in to hirdir."
-                : "A contact who does not sign in to hirdir."
+                ? "A contact that is a user, who signs in."
+                : "A contact who does not sign in."
             }
             known={known}
             error={errors.contact_hid}

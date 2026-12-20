@@ -56,7 +56,7 @@ import { choiceOptions, optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "
 import { ownerOption } from "../lib/owners";
 import type { FieldSpec, FormValues, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
-import { LOADING, saved } from "../lib/words";
+import { LOADING, saved, TAG_HINT } from "../lib/words";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -379,7 +379,7 @@ function circuitSpecs(lists: Lists, record: Circuit | null, settingSide: string)
         value: label,
         label,
       })),
-      hint: "A tag is made under Admin, then used here",
+      hint: TAG_HINT,
     },
     { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
   ];

@@ -472,7 +472,7 @@ export function howInColumn(groupHid: string): GridColumn<Circuit> {
     value: (circuit) => (byZSide(circuit, groupHid) ? "By its Z side" : "Put in it"),
     hint: (circuit) =>
       byZSide(circuit, groupHid)
-        ? "Its Z side names this network: change its Z side to take it out"
+        ? "Its Z side names this network: change its Z side to move it out"
         : "",
     width: 140,
   };

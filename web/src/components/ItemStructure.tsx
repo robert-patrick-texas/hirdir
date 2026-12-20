@@ -105,7 +105,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
         body: { row_version: item.row_version, parent_item_hid: null, position: null },
       }),
     );
-    if (result.ok) onChanged(`${name} taken out of ${parent ? parent.name : "its item"}.`);
+    if (result.ok) onChanged(`${name} removed from ${parent ? parent.name : "its item"}.`);
   }
 
   return (
@@ -147,7 +147,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
           </button>
           {parent && (
             <button type="button" onClick={takeOut} disabled={action.busy}>
-              Take out of {parent.name}
+              Remove from {parent.name}
             </button>
           )}
         </p>

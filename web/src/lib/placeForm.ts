@@ -20,7 +20,7 @@ import type { FieldSpec, Option } from "./patch";
 import type { Level, Place } from "./places";
 // 0.8.0: the support weight of a place (P-139, P-155).
 import { siteWeightHint } from "./weights";
-import { DRAFTS_LEFT_OUT } from "./words";
+import { DRAFTS_LEFT_OUT, TAG_HINT } from "./words";
 
 /**
  * The fields of an address in a form, in their order. 0.9.18: the country before the
@@ -217,7 +217,7 @@ export function placeSpecs(
         value: label,
         label,
       })),
-      hint: "A tag is made under Admin, then used here",
+      hint: TAG_HINT,
     },
     // 0.8.0: the support weight of a place, its own, not passed down (P-139, P-155).
     {

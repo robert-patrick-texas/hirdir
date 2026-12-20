@@ -142,7 +142,7 @@ test("P-314: a change that takes the last role from an account says so before, a
   // A grant of its own revoked where a group still gives a role: nothing said of it.
   await openUser(page, both);
   await page.getByRole("button", { name: "Revoke View-only" }).click();
-  await expect(asked(page)).toContainText(`Take View-only back from ${both.username}?`);
+  await expect(asked(page)).toContainText(`Revoke View-only from ${both.username}?`);
   await expect(asked(page).getByTestId("no-role-left")).toHaveCount(0);
   await asked(page).getByRole("button", { name: "Cancel" }).click();
   // Where it is the only one, it is said.

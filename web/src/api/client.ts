@@ -152,7 +152,7 @@ export type BusyServer = Schemas["ProblemBusy"];
  * so every place that says why a request failed says them, and no page has its own.
  */
 export function busyWords(retryAfter: number | null): string {
-  return `The server is busy and did not answer this. Try again ${againIn(retryAfter)}.`;
+  return `Server busy. Try again ${againIn(retryAfter)}.`;
 }
 
 /**

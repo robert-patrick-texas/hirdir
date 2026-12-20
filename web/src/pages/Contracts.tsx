@@ -43,6 +43,7 @@ import {
   periodText,
   RENEWAL_PENDING,
   RENEWAL_PENDING_NOTE,
+  RETIRED_CONTRACT_NOTE,
   STANDALONE,
   staleCause,
 } from "../lib/contracts";
@@ -845,7 +846,7 @@ export function ContractDetail() {
               what="contract"
               name={record.number}
               retired={record.record_status === "retired"}
-              about="A retired contract covers nothing. Its coverages stay on record."
+              about={RETIRED_CONTRACT_NOTE}
               retiredAbout="Contract retired: it covers nothing. Its coverages stay on record. Brought back, it covers again by its status and period."
               retire={() =>
                 api.request("post", "/api/v1/contracts/{hid}/retire", {
@@ -992,7 +993,7 @@ function InAgreement({ contract, onChanged, onReload }: ChangeProps) {
       <h2 id="in-agreement">Support agreement</h2>
       <p className="hint">
         {contract.agreement
-          ? `${contract.number} is grouped into ${contract.agreement.name}. Taken out, it stands by itself, with only its own values.`
+          ? `${contract.number} is grouped into ${contract.agreement.name}. Removed from it, it stands by itself, with only its own values.`
           : "A contract goes into an agreement of its own vendor. Its own values stay, as overrides: clear them where the agreement should decide."}
       </p>
       <Problem

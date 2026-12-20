@@ -754,7 +754,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
                   value={colour}
                   onChange={setChosenColour}
                   sample={label.label.trim() || username.trim()}
-                  hint="The next colour that no operator has, unless another is chosen. Blank is no colour."
+                  hint="The next colour no operator has, unless you choose another. Blank is no colour."
                   error={fields.colour}
                   disabled={action.busy}
                 />

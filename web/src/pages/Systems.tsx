@@ -706,7 +706,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
             setEditing(null);
             setReloads((count) => count + 1);
             onChanged(
-              `The registration of ${name} with ${system.name} was removed. The audit trail holds what it was.`,
+              `Registration of ${name} with ${system.name} removed. The audit trail keeps what it was.`,
             );
           }}
           onGone={removed.heard}

@@ -222,7 +222,7 @@ test("S49: the site contacts of each side and the carrier's account manager, eac
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the naming" }).click();
   await expect(
-    page.getByText(`${ownManager} is no longer named as account manager of ${second}.`),
+    page.getByText(`${ownManager} is no longer account manager of ${second}.`),
   ).toBeVisible();
   await expect(carrierRow(page, manager)).toHaveAttribute("data-source", "vendor");
   await expect(siteRow(page, "a", ownSite)).toHaveAttribute("data-source", "own");
@@ -236,7 +236,7 @@ test("S49: the site contacts of each side and the carrier's account manager, eac
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the naming" }).click();
   await expect(
-    page.getByText(`${manager} is no longer named as account manager of ${carrier}.`),
+    page.getByText(`${manager} is no longer account manager of ${carrier}.`),
   ).toBeVisible();
   await expect(
     page.getByTestId("vendor-contacts").locator(`tr[data-contact="${manager}"]`),

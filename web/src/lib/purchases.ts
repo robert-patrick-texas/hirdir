@@ -5,7 +5,7 @@
 import type { Schemas } from "../api/client";
 import { all, any, type FilterNode } from "./filter";
 import type { Option } from "./patch";
-import { saved } from "./words";
+import { saved, WHOLE_NUMBER } from "./words";
 
 export type PurchaseRequest = Schemas["PurchaseRequestOut"];
 export type PurchaseLine = Schemas["PurchaseLineOut"];
@@ -123,7 +123,7 @@ export function arrivedOf(
     error,
     countError,
   });
-  if (typed !== "" && !counted) return read("", "A whole number, with digits only.");
+  if (typed !== "" && !counted) return read("", WHOLE_NUMBER);
   if (items.length + quantity === 0) {
     return read(
       "Say what arrived: one item to a line, or how many arrived that nothing is known of yet.",

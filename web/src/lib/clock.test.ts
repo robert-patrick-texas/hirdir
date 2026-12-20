@@ -976,7 +976,7 @@ interface Speaks {
 }
 
 const NONE = "(no such part)";
-const BUSY = "The server is busy and did not answer this. Try again in 5 seconds. / Try again";
+const BUSY = "Server busy. Try again in 5 seconds. / Try again";
 // 0.9.26: a part that goes on trying said a busy server as BUSY, which asked the reader to
 // do what the page does by itself (P-381 (3)).
 const BUSY_TRYING =

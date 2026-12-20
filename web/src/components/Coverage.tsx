@@ -499,8 +499,8 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
           A day shown lighter is the contract&apos;s: the coverage has none of its own, and follows
           the contract when it is renewed. A coverage that was ended because the item left service
           is marked until the vendor has been told. Where the item has been brought back, the
-          coverage is opened again here, or the item is covered anew. End is for cover that was true for a time;
-          Remove is for one that was a mistake.
+          coverage is opened again here, or the item is covered anew. End is for cover that was true
+          for a time; Remove is for one that was a mistake.
         </p>
       )}
       {mayEdit && open && (

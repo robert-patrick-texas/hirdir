@@ -1129,7 +1129,7 @@ describe("a change sent through useAction: run, busy and error", () => {
     const heard: Heard[] = [];
     const stop = hearChanges((one) => heard.push(one));
     const part = await action();
-    const refusal = refused(422, "Not valid", "name: must not be blank");
+    const refusal = refused(422, "Not valid", "name: required");
     const answer = await part.run(() => Promise.reject(refusal));
     expect(answer?.ok).toBe(false);
     expect(part.now.error).toBe(refusal);
@@ -1177,7 +1177,7 @@ describe("a change sent through useAction: run, busy and error", () => {
     expect(part.now.error?.stale).toBe(true);
     await part.version(4);
     expect(part.now.error).toBeNull();
-    await part.run(() => Promise.reject(refused(422, "Not valid", "name: must not be blank")));
+    await part.run(() => Promise.reject(refused(422, "Not valid", "name: required")));
     await part.version(5);
     expect(part.now.error?.status).toBe(422);
     await act(async () => part.now.clear());
@@ -1196,7 +1196,7 @@ describe("a change sent through useAction: the refusal in run's answer, and a sa
 
   it("answers the refusal with ok false", async () => {
     const part = await action();
-    const refusal = refused(422, "Not valid", "name: must not be blank");
+    const refusal = refused(422, "Not valid", "name: required");
     expect(await part.run(() => Promise.reject(refusal))).toEqual({ ok: false, error: refusal });
     await part.leave();
   });

@@ -95,7 +95,7 @@ import { useServerSort } from "../lib/useServerSort";
 import { useSorting } from "../lib/useSorting";
 // 0.8.0: the default of a major item names its setting (P-155).
 import { raisedText, weightSource } from "../lib/weights";
-import { LOADING, retireWhat, saved } from "../lib/words";
+import { LOADING, retireWhat, saved, TAG_HINT } from "../lib/words";
 
 type Item = Schemas["ItemOut"];
 type Choice = Schemas["ChoiceOut"];
@@ -1433,7 +1433,7 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
         options: [...new Set([...(tags.data ?? []).map((tag) => tag.label), ...item.tags])].map(
           (label) => ({ value: label, label }),
         ),
-        hint: "A tag is made under Admin, then used here",
+        hint: TAG_HINT,
       },
       { name: "procured_on", label: "Procured on", kind: "date", heading: "Dates" },
       { name: "delivered_on", label: "Delivered on", kind: "date" },

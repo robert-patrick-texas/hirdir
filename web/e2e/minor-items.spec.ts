@@ -328,9 +328,9 @@ test("S18: minor items have the owner and the standing of the item they are in",
   // The module is taken out of the switch: a major item now, counted, with what is its own.
   await openItem(page, uplink);
   await region(page, "Where it is")
-    .getByRole("button", { name: `Take out of ${chassis}` })
+    .getByRole("button", { name: `Remove from ${chassis}` })
     .click();
-  await expect(page.getByText(`${uplink} taken out of ${chassis}.`)).toBeVisible();
+  await expect(page.getByText(`${uplink} removed from ${chassis}.`)).toBeVisible();
   await expect(page.getByTestId("major-or-minor")).toHaveText("Major item");
   await expect(page.getByTestId("state")).toHaveText("—");
   await summary(page, filter);

@@ -377,7 +377,7 @@ function OwnNamings(props: CircuitContactsProps) {
     );
     if (result.ok) {
       onChanged(
-        `${naming.contact.name} is no longer named as ${namingRole(naming, choices).toLowerCase()} of ${circuit.name}.`,
+        `${naming.contact.name} is no longer ${namingRole(naming, choices).toLowerCase()} of ${circuit.name}.`,
       );
     }
   }
@@ -636,7 +636,7 @@ export function VendorContacts({ vendor, mayEdit, onChanged, onReload }: VendorC
     );
     if (result.ok) {
       onChanged(
-        `${naming.contact.name} is no longer named as ${carrierRoleOne(naming.role)} of ${vendor.name}.`,
+        `${naming.contact.name} is no longer ${carrierRoleOne(naming.role)} of ${vendor.name}.`,
       );
     }
   }

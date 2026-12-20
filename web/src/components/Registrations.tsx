@@ -599,7 +599,7 @@ function Boxes(props: BoxesProps) {
         hint={
           rows.some((row) => row.box)
             ? `Tick a system to ask it to take ${whose}. It does so at its next exchange.`
-            : `Clear a box to take ${whose} out of the system.`
+            : `Clear a box to remove ${whose} from the system.`
         }
       />
       {asking && (

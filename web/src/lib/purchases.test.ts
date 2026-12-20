@@ -105,7 +105,7 @@ describe("what arrived on a line", () => {
   it("says beside the count what is wrong with it", () => {
     for (const typed of ["four", "-1", "1.5", "2 items"]) {
       const read = arrivedOf("FCW0000X101", "serial_number", typed, 10);
-      expect(read.countError, typed).toBe("A whole number, with digits only.");
+      expect(read.countError, typed).toBe("A whole number.");
       expect(read.error, typed).toBe("");
     }
   });

@@ -24,7 +24,7 @@ import { fieldErrors } from "../lib/problems";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
-import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved } from "../lib/words";
+import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved, TAG_HINT } from "../lib/words";
 
 type Owner = Schemas["OwnerOut"];
 
@@ -126,7 +126,7 @@ function ownerSpecs(tags: readonly string[], current: Owner | null = null): Fiel
         value: label,
         label,
       })),
-      hint: "A tag is made under Admin, then used here",
+      hint: TAG_HINT,
     },
   ];
 }

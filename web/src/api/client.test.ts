@@ -289,9 +289,7 @@ describe("503", () => {
       retry_after: 5,
     });
     expect(error.retryAfter).toBe(5);
-    expect(error.message).toBe(
-      "The server is busy and did not answer this. Try again in 5 seconds.",
-    );
+    expect(error.message).toBe("Server busy. Try again in 5 seconds.");
   });
 
   it("of a busy server says the seconds the problem repeats where the header is lost", async () => {
@@ -304,9 +302,7 @@ describe("503", () => {
     const error = await thrownBy(() => client.request("get", "/api/v1/vendors"));
     expect(error.busy?.health).toBe("busy");
     expect(error.busy?.refusing).toBe("reads");
-    expect(error.message).toBe(
-      "The server is busy and did not answer this. Try again in 1 second.",
-    );
+    expect(error.message).toBe("Server busy. Try again in 1 second.");
   });
 
   // 0.9.26: a proxy's long Retry-After was said as "3,600 seconds" (P-381 (3)).
@@ -319,7 +315,7 @@ describe("503", () => {
     async (wait, said) => {
       const { client } = setup(() => json(503, BUSY, { "Retry-After": wait }));
       const error = await thrownBy(() => client.request("get", "/api/v1/vendors"));
-      expect(error.message).toBe(`The server is busy and did not answer this. Try again ${said}.`);
+      expect(error.message).toBe(`Server busy. Try again ${said}.`);
     },
   );
 
@@ -334,7 +330,7 @@ describe("503", () => {
       refusing: "reads",
       retry_after: 0,
     });
-    expect(error.message).toBe("The server is busy and did not answer this. Try again shortly.");
+    expect(error.message).toBe("Server busy. Try again shortly.");
   });
 
   it("of a change that waited for another keeps the server's sentence, and is not busy", async () => {

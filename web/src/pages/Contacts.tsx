@@ -42,7 +42,7 @@ import type { FieldSpec } from "../lib/patch";
 import { kindPath } from "../lib/preview";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
-import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved } from "../lib/words";
+import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved, TAG_HINT } from "../lib/words";
 
 type Contact = Schemas["ContactOut"];
 type Choice = Schemas["ChoiceOut"];
@@ -197,7 +197,7 @@ function contactSpecs(tags: readonly string[], current: Contact | null = null): 
         value: label,
         label,
       })),
-      hint: "A tag is made under Admin, then used here",
+      hint: TAG_HINT,
     },
   ];
 }

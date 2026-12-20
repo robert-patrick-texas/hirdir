@@ -125,8 +125,8 @@ describe("what the server refuses of a new person", () => {
       email: "another contact has this email address",
       phone2: "at most 50 characters",
     });
-    expect(newPersonErrors({ name: "must not be blank", role: "no such role" })).toEqual({
-      name: "must not be blank",
+    expect(newPersonErrors({ name: "required", role: "no such role" })).toEqual({
+      name: "required",
     });
     expect(newPersonErrors({})).toEqual({});
   });

@@ -403,7 +403,7 @@ function RoleSources({ user, onChanged }: { user: User; onChanged: () => void })
                   {" "}
                   <ConfirmButton
                     label={`Revoke ${roleLabel(grant.role)}`}
-                    title={`Take ${roleLabel(grant.role)} back from ${user.username}?`}
+                    title={`Revoke ${roleLabel(grant.role)} from ${user.username}?`}
                     confirmLabel="Revoke role"
                     onConfirm={() => revoke(grant)}
                     disabled={action.busy}
