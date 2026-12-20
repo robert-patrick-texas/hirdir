@@ -9,7 +9,15 @@ from sqlalchemy.orm import Session
 from hirdir.db.models import Tag, TagLink
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
+from hirdir.domain.errors import (
+    REQUIRED_NO_SEMICOLON,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    no_such,
+    not_valid,
+)
 
 COLOUR = re.compile(r"#[0-9a-f]{6}")
 FIELDS = ("label", "colour", "description")
@@ -50,7 +58,7 @@ def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, 
         if label is None or ";" in label:
             raise Invalid(
                 not_valid("the label"),
-                {"label": f"{REQUIRED}, with no semicolon: it separates tags in a file"},
+                {"label": f"{REQUIRED_NO_SEMICOLON}: it separates tags in a file"},
             )
         taken = db.scalar(select(Tag).where(Tag.label_key == records.key(label)))
         if taken is not None and (tag is None or taken.hid != tag.hid):

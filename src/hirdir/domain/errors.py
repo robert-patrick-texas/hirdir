@@ -147,6 +147,7 @@ class SignInDelayed(DomainError):
 REQUIRED = "required"
 REQUIRED_NO_SEMICOLON = f"{REQUIRED}, with no semicolon"
 TRUE_OR_FALSE = "true or false"
+NOT_NEGATIVE_TWO_PLACES = "a number that is not negative, with at most two decimal places"
 DATES_NOT_VALID = "the dates are not valid"
 A_DATE = "a date, as YYYY-MM-DD"
 MOMENT_NOT_CLEARED = "a moment is not cleared by itself"
@@ -168,5 +169,6 @@ def is_retired(what: str) -> str:
 
 
 def with_article(kind: str) -> str:
-    """A kind of record with "a" or "an", by its first letter: "a tag", "an owner"."""
-    return f"{'an' if kind[:1] in 'aeiou' else 'a'} {kind}"
+    """A kind of record with "a" or "an", by its first letter: "a tag", "an owner". Every
+    kind that begins with a u, as "user", takes "a"."""
+    return f"{'an' if kind[:1] in 'aeio' else 'a'} {kind}"

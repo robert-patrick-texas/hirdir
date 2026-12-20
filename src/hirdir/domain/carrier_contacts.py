@@ -291,21 +291,6 @@ def of_circuits(db: Session, circuits: Sequence[Circuit]) -> dict[str, OfCircuit
 # --- what a naming may be ------------------------------------------------------------
 
 
-def _checked_contact(db: Session, value: Any) -> Contact:
-    """Return the contact a naming is to name: one that is there and is not retired."""
-    hid = value if isinstance(value, str) else ""
-    contact = db.get(Contact, hid) if hid else None
-    if contact is None:
-        raise Invalid(
-            no_such("contact"),
-            {"contact_hid": no_such("contact", hid) if hid else REQUIRED},
-        )
-    # A retired contact stays named where it is (P-311).
-    if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid.retired("contact", "contact_hid")
-    return contact
-
-
 def _checked_side(value: Any) -> str | None:
     """Return the side of a contact of a circuit: blank for one of the carrier's."""
     side = records.clean(value, "side")
@@ -371,7 +356,7 @@ def add_vendor_contact(
     dialect.hold_other_writers(db)
     vendor = get_vendor(db, hid)
     role = _checked_role(db, fields.get("role"), None)
-    contact = _checked_contact(db, fields.get("contact_hid"))
+    contact = records.checked_contact(db, fields.get("contact_hid"))
     beside = _vendor_beside(db, vendor.hid, role, None)
     _check_once(any(one.contact_hid == contact.hid for one in beside), "vendor")
     priority = (
@@ -409,7 +394,7 @@ def update_vendor_contact(
     if "role" in fields:
         values["role"] = _checked_role(db, fields["role"], None)
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
-        values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
+        values["contact_hid"] = records.checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
         values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
@@ -467,7 +452,7 @@ def add_circuit_contact(
         raise Invalid.retired("circuit", "circuit_hid")
     side = _checked_side(fields.get("side"))
     role = _checked_role(db, fields.get("role"), side)
-    contact = _checked_contact(db, fields.get("contact_hid"))
+    contact = records.checked_contact(db, fields.get("contact_hid"))
     beside = _circuit_beside(db, circuit.hid, side, role, None)
     _check_once(any(one.contact_hid == contact.hid for one in beside), "circuit")
     priority = (
@@ -508,7 +493,7 @@ def update_circuit_contact(
     if "role" in fields or side != link.side:
         values["role"] = _checked_role(db, fields.get("role", link.role), side)
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
-        values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
+        values["contact_hid"] = records.checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
         values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)

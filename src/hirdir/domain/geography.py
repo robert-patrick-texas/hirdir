@@ -48,6 +48,7 @@ from hirdir.domain import (
 )
 from hirdir.domain.audit import AuditContext
 from hirdir.domain.errors import (
+    NOT_NEGATIVE_TWO_PLACES,
     REQUIRED,
     Conflict,
     Existing,
@@ -859,7 +860,7 @@ def _support_weight(fields: dict[str, Any], values: dict[str, Any]) -> None:
         if weight is not None and weight != weight.quantize(HUNDREDTH):
             raise Invalid(
                 not_valid("support_weight"),
-                {"support_weight": "a number that is not negative, with at most two places"},
+                {"support_weight": NOT_NEGATIVE_TWO_PLACES},
             )
         values["support_weight"] = weight
 

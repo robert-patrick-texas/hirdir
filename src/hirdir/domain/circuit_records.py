@@ -42,6 +42,7 @@ from hirdir.domain import audit, choices, circuits, interfaces, records, setting
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     DATES_NOT_VALID,
+    NOT_NEGATIVE_TWO_PLACES,
     REQUIRED,
     Conflict,
     Existing,
@@ -489,7 +490,7 @@ def _weight(value: Any) -> Decimal | None:
     ):
         raise Invalid(
             not_valid("support_weight"),
-            {"support_weight": "a number that is not negative, with at most two decimal places"},
+            {"support_weight": NOT_NEGATIVE_TWO_PLACES},
         )
     return value
 

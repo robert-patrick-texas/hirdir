@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
 from hirdir import clock, ids
-from hirdir.db.models import AuditEvent
+from hirdir.db.models import AuditEvent, Contact
 from hirdir.domain import audit
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
@@ -24,6 +24,7 @@ from hirdir.domain.errors import (
     TRUE_OR_FALSE,
     Invalid,
     StaleVersion,
+    no_such,
     not_valid,
 )
 
@@ -493,6 +494,21 @@ def checked_priority(value: Any) -> int:
             {"priority": f"a whole number from 1, the first listed, to {MAX_PRIORITY}"},
         )
     return value
+
+
+def checked_contact(db: Session, value: Any) -> Contact:
+    """Return the contact that a link of an agreement, a contract, a vendor or a circuit
+    names: one that is there. A retired contact stays named where it is (P-311)."""
+    hid = value if isinstance(value, str) else ""
+    contact = db.get(Contact, hid) if hid else None
+    if contact is None:
+        raise Invalid(
+            no_such("contact"),
+            {"contact_hid": no_such("contact", hid) if hid else REQUIRED},
+        )
+    if refuses_retired(contact, "contact", kept=True):
+        raise Invalid.retired("contact", "contact_hid")
+    return contact
 
 
 def checked_amount(name: str, value: Any) -> Decimal | None:

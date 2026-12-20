@@ -26,7 +26,7 @@ from hirdir.db.models import Circuit, CircuitGroup, CircuitGroupMember, Owner, V
 from hirdir.domain import audit, circuit_records, circuits, records, settings, tags
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
-    REQUIRED,
+    REQUIRED_NO_SEMICOLON,
     Conflict,
     Existing,
     Invalid,
@@ -214,7 +214,7 @@ def _checked(db: Session, fields: dict[str, Any], group: CircuitGroup | None) ->
         if name is None or ";" in name:
             raise Invalid(
                 not_valid("the name"),
-                {"name": f"{REQUIRED}, with no semicolon: it separates groups in a file"},
+                {"name": f"{REQUIRED_NO_SEMICOLON}: it separates groups in a file"},
             )
         # Checked against the names of the other groups.
         dialect.hold_other_writers(db)

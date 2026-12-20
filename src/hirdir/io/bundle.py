@@ -113,11 +113,7 @@ def audience(db: Session, text: str) -> ExternalSystem:
     refuse one that no bundle is written for."""
     system = systems.the_one(db, text, "audience")
     systems.refuse_retired_system(system, "audience")
-    if system.integration != "registered":
-        raise Invalid(
-            f"nothing is registered with {system.name}",
-            {"audience": f"set the integration of {system.name} to registered first"},
-        )
+    systems.refuse_unregistered(system, "audience")
     if system.short_name is None:
         raise Invalid(
             f"{system.name} has no short name",

@@ -24,7 +24,14 @@ from sqlalchemy.orm import Session
 
 from hirdir.db.models import CapacityLine
 from hirdir.domain import capacity, records, settings, weights
-from hirdir.domain.errors import REQUIRED, Invalid, is_retired, no_such, not_valid
+from hirdir.domain.errors import (
+    NOT_NEGATIVE_TWO_PLACES,
+    REQUIRED,
+    Invalid,
+    is_retired,
+    no_such,
+    not_valid,
+)
 from hirdir.io import balance
 
 # The most a quantity or the units of one tried may be, as for a line that is saved.
@@ -123,7 +130,7 @@ def _units(field: str, value: Any) -> Decimal:
     ):
         raise Invalid(
             not_valid(field),
-            {field: "a number that is not negative, with at most two decimal places"},
+            {field: NOT_NEGATIVE_TWO_PLACES},
         )
     return number
 

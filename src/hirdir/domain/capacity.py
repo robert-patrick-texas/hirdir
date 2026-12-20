@@ -24,6 +24,7 @@ from hirdir.db.models import CapacityLine, CapacityLineTarget, CapacityRecord, R
 from hirdir.domain import audit, choices, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
+    NOT_NEGATIVE_TWO_PLACES,
     REQUIRED,
     Conflict,
     Existing,
@@ -133,7 +134,7 @@ def _number(name: str, value: Any) -> Decimal:
     ):
         raise Invalid(
             not_valid(name),
-            {name: "a number that is not negative, with at most two decimal places"},
+            {name: NOT_NEGATIVE_TWO_PLACES},
         )
     return value
 
@@ -210,7 +211,7 @@ def _effect(
                 raise Invalid(not_valid("units_each"), {"units_each": REQUIRED})
             raise Invalid(
                 not_valid("units_each"),
-                {"units_each": "a number that is not negative, with at most two decimal places"},
+                {"units_each": NOT_NEGATIVE_TWO_PLACES},
             )
         # A line that multiplied and now adds works on nothing any more.
         return [] if line is not None and multiplies(line) else None

@@ -1569,9 +1569,7 @@ class Locations(_Places):
                 # same words from the top is not what is in this site.
                 parent = geography.find_within(run.db, site, parent_text, codes=True)
             if parent is None or parent.level != geography.LOCATION:
-                raise NoSuchRecord(
-                    no_such("location"), {"parent": no_such("location", parent_text)}
-                )
+                raise NoSuchRecord.no_such("location", "parent", parent_text)
             if site is None:
                 site = geography.get_place(run.db, geography.SITE, parent.record.site_hid)
         return site, parent

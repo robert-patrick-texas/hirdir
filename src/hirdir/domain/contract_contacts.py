@@ -23,7 +23,6 @@ from hirdir.db.models import Agreement, Contact, Contract, ContractContact
 from hirdir.domain import audit, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
-    REQUIRED,
     Conflict,
     Invalid,
     NotFound,
@@ -150,21 +149,6 @@ def _checked_role(value: Any) -> str:
     return records.checked_choice(value, ROLES, "role")
 
 
-def _checked_contact(db: Session, value: Any) -> Contact:
-    """Return the contact a naming is to name: one that is there and is not retired."""
-    hid = value if isinstance(value, str) else ""
-    contact = db.get(Contact, hid) if hid else None
-    if contact is None:
-        raise Invalid(
-            no_such("contact"),
-            {"contact_hid": no_such("contact", hid) if hid else REQUIRED},
-        )
-    # A retired contact stays named where it is (P-311).
-    if records.refuses_retired(contact, "contact", kept=True):
-        raise Invalid.retired("contact", "contact_hid")
-    return contact
-
-
 def _beside(db: Session, field: str, hid: str, role: str, but: str | None) -> list[ContractContact]:
     """Return the other namings of one record in one role."""
     return list(
@@ -202,7 +186,7 @@ def add(
         what = _what(field)
         raise Invalid.retired(what, field)
     role = _checked_role(fields.get("role"))
-    contact = _checked_contact(db, fields.get("contact_hid"))
+    contact = records.checked_contact(db, fields.get("contact_hid"))
     beside = _beside(db, field, hid, role, None)
     _check_once(beside, contact.hid, field)
     priority = (
@@ -244,7 +228,7 @@ def update(
     if "role" in fields:
         values["role"] = _checked_role(fields["role"])
     if "contact_hid" in fields and fields["contact_hid"] != link.contact_hid:
-        values["contact_hid"] = _checked_contact(db, fields["contact_hid"]).hid
+        values["contact_hid"] = records.checked_contact(db, fields["contact_hid"]).hid
     if "priority" in fields:
         values["priority"] = records.checked_priority(fields["priority"])
     role = values.get("role", link.role)
