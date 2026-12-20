@@ -386,7 +386,7 @@ def test_within_finds_what_is_at_or_beneath_a_place_on_every_list(make: Maker) -
 
     # A place that is not there is said to be so, and a place cannot be sorted by.
     nowhere = make.get("/items", 422, filter="location:within:Americas > West")
-    assert "there is no region, site or location" in errors(nowhere)["filter"]
+    assert errors(nowhere)["filter"] == "no region, site or location Americas > West"
     assert "filter" in errors(make.get("/items", 422, filter="location:eq:Americas"))
     assert "sort" in errors(make.get("/items", 422, sort="location"))
 

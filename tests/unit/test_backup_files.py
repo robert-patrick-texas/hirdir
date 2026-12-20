@@ -416,7 +416,7 @@ def test_a_restore_takes_the_files_from_the_directory_it_is_told(
     _erase(installed, hid)
 
     refused = _run("restore", str(backup), code=1)
-    assert f"there is no {_held(installed).root}" in refused.output
+    assert f"checksum, no {_held(installed).root}: " in refused.output
     _run("restore", str(backup), "--files", str(elsewhere))
     live = Store(installed.files_dir)
     assert live.path_of(sha256).read_bytes() == _pdf("moved off the host")

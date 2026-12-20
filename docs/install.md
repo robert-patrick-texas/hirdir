@@ -517,7 +517,7 @@ restore`, `hirdir admin reset` and `hirdir admin load-examples`. `sudo systemctl
 hirdir` stops both. Each refuses while either runs and says which, for instance:
 
 ```text
-hirdir: the service is running, the process of the background work (hirdir-worker.service): stop it first, with `sudo systemctl stop hirdir`, which stops the server and the process of the background work, so that nobody is at work while the inventory goes
+hirdir: the service is running, the process of the background work (hirdir-worker.service): stop it first, so that nobody is at work while the inventory goes. `sudo systemctl stop hirdir` stops the server and the background work.
 ```
 
 **A state directory elsewhere.** A site that moved `state_dir` and gave

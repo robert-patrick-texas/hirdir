@@ -1,18 +1,18 @@
 {
   "/api/v1/addresses/{hid}": {
-    "address": "422 address: must not be blank",
+    "address": "422 address: required",
     "network_hid": "cleared",
-    "role": "422 role: must not be blank",
+    "role": "422 role: required",
     "is_primary": "422 is_primary: true or false"
   },
   "/api/v1/agreements/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "number": "cleared",
-    "vendor_hid": "422 vendor_hid: must not be blank",
+    "vendor_hid": "422 vendor_hid: required",
     "reseller_hid": "cleared",
     "starts_on": "cleared",
     "ends_on": "cleared",
-    "status": "422 status: must not be blank",
+    "status": "422 status: required",
     "support_level": "cleared",
     "purchase_reference": "cleared",
     "account_manager": "cleared",
@@ -20,18 +20,18 @@
     "support_url": "cleared",
     "annual_cost": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/agreements/{hid}/contacts/{link_hid}": {
-    "contact_hid": "422 contact_hid: must not be blank",
-    "role": "422 role: must not be blank",
-    "priority": "422 priority: must not be blank"
+    "contact_hid": "422 contact_hid: required",
+    "role": "422 role: required",
+    "priority": "422 priority: required"
   },
   "/api/v1/capacity-lines/{hid}": {
-    "category": "422 category: must not be blank",
-    "name": "422 name: must not be blank",
-    "effect": "422 effect: must not be blank",
+    "category": "422 category: required",
+    "name": "422 name: required",
+    "effect": "422 effect: required",
     "quantity": "422 quantity: required",
     "units_each": "422 units_each: required",
     "factor": "422 factor: required",
@@ -44,20 +44,20 @@
     "starts_on": "cleared",
     "ends_on": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank"
+    "record_status": "422 record_status: required"
   },
   "/api/v1/capacity-records/{hid}": {
-    "note": "422 note: must not be blank",
-    "active": "422 active: must not be blank",
-    "with_drafts": "422 with_drafts: must not be blank"
+    "note": "422 note: required",
+    "active": "422 active: required",
+    "with_drafts": "422 with_drafts: required"
   },
   "/api/v1/catalog-entries/{hid}": {
-    "vendor_hid": "422 vendor_hid: must not be blank",
-    "pid": "422 pid: must not be blank",
+    "vendor_hid": "422 vendor_hid: required",
+    "pid": "422 pid: required",
     "pid_aliases": "cleared",
     "sys_object_ids": "cleared",
     "model_name": "cleared",
-    "kind": "422 kind: must not be blank",
+    "kind": "422 kind: required",
     "type": "cleared",
     "function": "cleared",
     "description": "cleared",
@@ -71,28 +71,28 @@
     "stack_discount_pct": "cleared",
     "successor_hid": "cleared",
     "do_not_renew": "422 do_not_renew: true or false",
-    "review_status": "422 review_status: must not be blank",
+    "review_status": "422 review_status: required",
     "links": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/choices/{hid}": {
-    "label": "422 label: must not be blank",
-    "sort": "422 sort: must not be blank",
+    "label": "422 label: required",
+    "sort": "422 sort: required",
     "active": "422 active: true or false"
   },
   "/api/v1/circuit-groups/{hid}": {
-    "name": "422 name: must not be blank",
-    "kind": "422 kind: must not be blank",
+    "name": "422 name: required",
+    "kind": "422 kind: required",
     "carrier_hid": "cleared",
     "description": "cleared",
     "notes": "cleared",
     "owner_hid": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/circuits/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "enterprise_circuit_id": "cleared",
     "description": "cleared",
     "notes": "cleared",
@@ -105,7 +105,7 @@
     "z_location_hid": "422 z_note: a side with no location and no network has a note of where it ends",
     "z_group_hid": "422 z_note: a side with no location and no network has a note of where it ends",
     "z_note": "422 z_note: a side with no location and no network has a note of where it ends",
-    "cost_side": "422 cost_side: must not be blank",
+    "cost_side": "422 cost_side: required",
     "carrier_hid": "422 carrier_circuit_id: the ID a carrier gives needs carrier_hid",
     "carrier_circuit_id": "cleared",
     "billing_account": "cleared",
@@ -119,60 +119,60 @@
     "production": "422 production: true or false",
     "support_weight": "cleared",
     "owner_hid": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/circuits/{hid}/carriers/{link_hid}": {
-    "vendor_hid": "422 vendor_hid: must not be blank",
-    "role": "422 role: must not be blank",
+    "vendor_hid": "422 vendor_hid: required",
+    "role": "422 role: required",
     "side": "cleared",
     "carrier_circuit_id": "cleared",
-    "priority": "422 priority: must not be blank",
+    "priority": "422 priority: required",
     "notes": "cleared"
   },
   "/api/v1/circuits/{hid}/contacts/{link_hid}": {
-    "contact_hid": "422 contact_hid: must not be blank",
+    "contact_hid": "422 contact_hid: required",
     "side": "422 role: one of account_manager, support_contact",
-    "role": "422 role: must not be blank",
-    "priority": "422 priority: must not be blank"
+    "role": "422 role: required",
+    "priority": "422 priority: required"
   },
   "/api/v1/circuits/{hid}/costs/{line_hid}": {
-    "description": "422 description: must not be blank",
-    "monthly_cost": "422 monthly_cost: must not be blank",
+    "description": "422 description: required",
+    "monthly_cost": "422 monthly_cost: required",
     "vendor_hid": "cleared",
     "starts_on": "cleared",
     "ends_on": "cleared",
     "notes": "cleared"
   },
   "/api/v1/circuits/{hid}/devices/{link_hid}": {
-    "side": "422 side: must not be blank",
+    "side": "422 side: required",
     "interface": "cleared",
     "notes": "cleared"
   },
   "/api/v1/contact-assignments/{hid}": {
     "contact_hid": "422 contact_hid: name the contact, or set stop_inheritance for none here",
-    "role": "422 role: must not be blank",
-    "priority": "422 priority: must not be blank",
+    "role": "422 role: required",
+    "priority": "422 priority: required",
     "stop_inheritance": "422 stop_inheritance: true or false"
   },
   "/api/v1/contacts/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "organization": "cleared",
     "email": "cleared",
     "phone": "cleared",
     "phone2": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/contracts/{hid}": {
-    "number": "422 number: must not be blank",
-    "vendor_hid": "422 vendor_hid: must not be blank",
+    "number": "422 number: required",
+    "vendor_hid": "422 vendor_hid: required",
     "agreement_hid": "cleared",
     "reseller_hid": "cleared",
     "starts_on": "cleared",
     "ends_on": "cleared",
-    "status": "422 status: must not be blank",
+    "status": "422 status: required",
     "support_level": "cleared",
     "purchase_reference": "cleared",
     "account_manager": "cleared",
@@ -180,14 +180,14 @@
     "support_url": "cleared",
     "annual_cost": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared",
     "ends_with_term": "422 ends_with_term: true or false"
   },
   "/api/v1/contracts/{hid}/contacts/{link_hid}": {
-    "contact_hid": "422 contact_hid: must not be blank",
-    "role": "422 role: must not be blank",
-    "priority": "422 priority: must not be blank"
+    "contact_hid": "422 contact_hid: required",
+    "role": "422 role: required",
+    "priority": "422 priority: required"
   },
   "/api/v1/contracts/{hid}/coverage/{coverage_hid}": {
     "starts_on": "cleared",
@@ -195,12 +195,12 @@
     "left_service": "422 left_service: true or false"
   },
   "/api/v1/countries/{hid}": {
-    "code": "422 code: must not be blank",
-    "name": "422 name: must not be blank"
+    "code": "422 code: required",
+    "name": "422 name: required"
   },
   "/api/v1/device-groups/{hid}": {
-    "type": "422 type: must not be blank",
-    "name": "422 name: must not be blank",
+    "type": "422 type: required",
+    "name": "422 name: required",
     "hostname": "cleared",
     "fqdn": "cleared",
     "parent_group_hid": "cleared",
@@ -216,31 +216,31 @@
     "master_observed_at": "422 master_observed_at: clear observed_master_hid, and the moment goes with it",
     "observed_members": "cleared",
     "members_observed_at": "422 members_observed_at: clear observed_members, and the moment goes with it",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/device-groups/{hid}/members/{member_hid}": {
-    "role": "422 role: must not be blank",
+    "role": "422 role: required",
     "position": "cleared",
-    "joined_on": "422 joined_on: must not be blank",
+    "joined_on": "422 joined_on: required",
     "left_on": "422 left_on: only its dates are corrected; an item that is back is added again",
     "item": "kept"
   },
   "/api/v1/external-ids/{hid}": {
-    "external_id": "422 external_id: must not be blank"
+    "external_id": "422 external_id: required"
   },
   "/api/v1/external-systems/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "short_name": "cleared",
-    "kind": "422 kind: must not be blank",
-    "integration": "422 integration: must not be blank",
-    "identifies": "422 identifies: must not be blank",
+    "kind": "422 kind: required",
+    "integration": "422 integration: required",
+    "identifies": "422 identifies: required",
     "shows_on": "cleared",
     "vendor_hid": "cleared",
     "link_template": "cleared",
     "url": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank"
+    "record_status": "422 record_status: required"
   },
   "/api/v1/items/{hid}": {
     "catalog_entry_hid": "cleared",
@@ -252,10 +252,10 @@
     "fqdn": "cleared",
     "description": "cleared",
     "comments": "cleared",
-    "quantity": "422 quantity: must not be blank",
+    "quantity": "422 quantity: required",
     "disposition": "422 disposition: an item in Prod is one of Production, Spare",
     "expected_online": "422 expected_online: true or false",
-    "watch": "422 watch: must not be blank",
+    "watch": "422 watch: required",
     "condition": "cleared",
     "observed_status": "cleared",
     "observed_at": "422 observed_at: clear observed_status, and the moment goes with it",
@@ -287,20 +287,20 @@
     "end_of_hw_support": "cleared",
     "ldos": "cleared",
     "do_not_renew": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/lifecycle-rules/{hid}": {
-    "dispositions": "422 dispositions: must not be blank",
+    "dispositions": "422 dispositions: required",
     "keeps_disposition": "422 keeps_disposition: true or false",
-    "may_be_online": "422 may_be_online: must not be blank",
-    "must_be_online": "422 must_be_online: must not be blank",
+    "may_be_online": "422 may_be_online: required",
+    "must_be_online": "422 must_be_online: required",
     "entry_disposition": "cleared",
     "entry_online": "cleared",
-    "next_states": "422 next_states: must not be blank"
+    "next_states": "422 next_states: required"
   },
   "/api/v1/locations/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "code": "cleared",
     "parent_location_hid": "cleared",
     "kind": "cleared",
@@ -324,57 +324,57 @@
     "support_weight": "cleared",
     "links": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/networks/{hid}": {
-    "label": "422 label: must not be blank",
-    "kind": "422 kind: must not be blank"
+    "label": "422 label: required",
+    "kind": "422 kind: required"
   },
   "/api/v1/operators/{hid}": {
-    "label": "422 label: must not be blank",
+    "label": "422 label: required",
     "description": "cleared",
     "colour": "cleared",
     "contact_hid": "cleared",
-    "record_status": "422 record_status: must not be blank"
+    "record_status": "422 record_status: required"
   },
   "/api/v1/owners/{hid}": {
-    "label": "422 label: must not be blank",
+    "label": "422 label: required",
     "organization": "cleared",
     "is_external": "422 is_external: true or false",
     "exception_reason": "422 exception_reason: say why this owner is an exception",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/owners/{hid}/members/{member_hid}": {
-    "role": "422 role: must not be blank",
-    "priority": "422 priority: must not be blank"
+    "role": "422 role: required",
+    "priority": "422 priority: required"
   },
   "/api/v1/purchase-lines/{hid}": {
     "catalog_entry_hid": "cleared",
     "items": "not shown",
     "part_number": "cleared",
     "description": "cleared",
-    "quantity": "422 quantity: must not be blank",
-    "line": "422 line: must not be blank",
+    "quantity": "422 quantity: required",
+    "line": "422 line: required",
     "destination_site_hid": "cleared",
     "expected_on": "cleared",
     "notes": "cleared"
   },
   "/api/v1/purchase-requests/{hid}": {
-    "reference": "422 reference: must not be blank",
+    "reference": "422 reference: required",
     "requested_on": "cleared",
-    "status": "422 status: must not be blank",
+    "status": "422 status: required",
     "notes": "cleared"
   },
   "/api/v1/reference-files/{hid}": {
-    "title": "422 title: must not be blank",
-    "kind": "422 kind: must not be blank",
+    "title": "422 title: required",
+    "kind": "422 kind: required",
     "notes": "cleared",
     "url": "422 url: an address that begins with https://"
   },
   "/api/v1/regions/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "code": "cleared",
     "parent_region_hid": "cleared",
     "ship_address1": "cleared",
@@ -388,18 +388,18 @@
     "support_weight": "cleared",
     "links": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/registrations/{hid}": {
     "external_id": "cleared",
-    "status": "422 status: must not be blank",
+    "status": "422 status: required",
     "confirmed_at": "cleared"
   },
   "/api/v1/sites/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "code": "cleared",
-    "region_hid": "422 region_hid: must not be blank",
+    "region_hid": "422 region_hid: required",
     "address1": "cleared",
     "address2": "cleared",
     "city": "cleared",
@@ -421,40 +421,40 @@
     "support_weight": "cleared",
     "links": "cleared",
     "notes": "cleared",
-    "record_status": "422 record_status: must not be blank",
+    "record_status": "422 record_status: required",
     "tags": "cleared"
   },
   "/api/v1/states/{hid}": {
-    "code": "422 code: must not be blank",
-    "name": "422 name: must not be blank"
+    "code": "422 code: required",
+    "name": "422 name: required"
   },
   "/api/v1/tags/{hid}": {
-    "label": "422 label: must not be blank",
+    "label": "422 label: required",
     "colour": "cleared",
     "description": "cleared"
   },
   "/api/v1/user-groups/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "description": "cleared"
   },
   "/api/v1/users/{hid}": {
-    "username": "422 username: must not be blank",
+    "username": "422 username: required",
     "contact_hid": "cleared",
     "disabled": "422 disabled: true or false",
     "notes": "cleared",
-    "kind": "422 kind: must not be blank",
+    "kind": "422 kind: required",
     "answerable_hid": "422 answerable_hid: an agent is answerable to a person"
   },
   "/api/v1/vendors/{hid}": {
-    "name": "422 name: must not be blank",
+    "name": "422 name: required",
     "aliases": "cleared",
     "enterprise_number": "cleared",
     "notes": "cleared",
-    "review_status": "422 review_status: must not be blank"
+    "review_status": "422 review_status: required"
   },
   "/api/v1/vendors/{hid}/contacts/{link_hid}": {
-    "contact_hid": "422 contact_hid: must not be blank",
-    "role": "422 role: must not be blank",
-    "priority": "422 priority: must not be blank"
+    "contact_hid": "422 contact_hid: required",
+    "role": "422 role: required",
+    "priority": "422 priority: required"
   }
 }

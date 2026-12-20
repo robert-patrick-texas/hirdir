@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from hirdir.domain.errors import REQUIRED
 from tests.api.inventory import Maker
 from tests.api.test_files import Files, changes, counts, table
 
@@ -473,7 +474,7 @@ def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files)
         ("no-such-group,AT-000101,,,,", "group", "no device group"),
         ("site2-wlc-ha,AT-000999,,,,", "item", "no item"),
         ("site2-wlc-ha,AT-000101,master,,,", "role", "in a cluster"),
-        ("site2-wlc-ha,,,,,", "item", "must not be blank"),
+        ("site2-wlc-ha,,,,,", "item", REQUIRED),
         ("site2-wlc-ha,AT-000101,,,2026-02-01,2026-01-01", "left_on", "before the day it joined"),
     ):
         preview = files.preview("device_group_members", head + line + "\n")

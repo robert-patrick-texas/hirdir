@@ -14,9 +14,8 @@ import typer
 from hirdir import ids
 from hirdir.cli import client
 from hirdir.cli.client import Target
+from hirdir.domain.errors import no_such
 
-Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
-Token = Annotated[str | None, typer.Option(help="A session or service token.")]
 Fate = Annotated[
     str | None,
     typer.Option(help="What becomes of it: retire or keep.", metavar="retire|keep"),
@@ -26,10 +25,9 @@ Labels = Annotated[
     typer.Option(
         "--operator",
         metavar="LABEL=ACTION",
-        help="What becomes of an operator, once for each: LABEL=retire, which releases "
-        "what the label is on, LABEL=keep, LABEL=open, which leaves it with nobody "
-        "behind it, or LABEL=hand_over:CONTACT, the email address, name or HID of who "
-        "it goes to.",
+        help="What becomes of an operator, once for each. LABEL=retire releases what the "
+        "label is on. LABEL=keep keeps it. LABEL=open leaves it with nobody behind it. "
+        "LABEL=hand_over:CONTACT gives it to a contact, by email address, name or HID.",
     ),
 ]
 Agents = Annotated[
@@ -37,9 +35,9 @@ Agents = Annotated[
     typer.Option(
         "--agent",
         metavar="USERNAME=ACTION",
-        help="Where the user is retired: what becomes of an agent answerable to it, once "
-        "for each: USERNAME=retire, or USERNAME=hand_over:USER, the username or HID of the "
-        "person answerable for it from then on (P-316).",
+        help="Where the user is retired: what becomes of each agent answerable to it. "
+        "USERNAME=retire retires it. USERNAME=hand_over:USER makes another person "
+        "answerable for it, by username or HID.",
     ),
 ]
 DryRun = Annotated[
@@ -73,7 +71,7 @@ def find_user(target: Target, text: str) -> dict[str, Any]:
             return user
     if ids.is_hid(text):
         return client.call(target, "GET", f"/users/{text}")
-    raise client.fail(f"there is no user {text}", client.EXIT_INVALID)
+    raise client.fail(no_such("user", text), client.EXIT_INVALID)
 
 
 def _fate(name: str, value: str | None) -> str | None:

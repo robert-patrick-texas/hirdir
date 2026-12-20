@@ -450,7 +450,7 @@ def test_the_answer_to_a_request_that_is_refused(
         "type": "about:blank",
         "title": "Busy",
         "status": 503,
-        "detail": "the server is busy and this request was not answered; try again shortly",
+        "detail": "server busy. Try again in 5 seconds",
         "errors": [],
         "busy": {
             "health": "very_slow",

@@ -20,7 +20,7 @@ import { expect } from "@playwright/test";
 import { expectClean, signIn, test, watch } from "./support";
 
 /** What a change that waited for another to be stored is answered, as the server answers it. */
-const WAITED = "another change is being stored and this one was not made; try again in a moment";
+const WAITED = "not saved: another change was being stored. Try again in a moment";
 
 type Rgb = [number, number, number];
 
@@ -224,7 +224,7 @@ test("a change refused because another was being stored is a warning, in orange"
   const notice = form.locator(".alert");
   await expect(notice).toHaveClass("alert alert-warn");
   await expect(notice).toHaveText(
-    "Busy. Another change is being stored and this one was not made; try again in a moment.",
+    "Busy. Not saved: another change was being stored. Try again in a moment.",
   );
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen, ["503 PUT"]);

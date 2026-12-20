@@ -315,10 +315,7 @@ def test_import_previews_then_applies_and_exits_4_on_rejected_rows(
         "Cisco,C9300-48P,FCW0000X010,Nobody\n"
         "Cisco,C9300-48P,FCW0000X011,\n"
     )
-    assert (
-        "owner: there is no owner Nobody"
-        in run("import", str(bad), "--entity", "items", expect=4).stdout
-    )
+    assert "owner: no owner Nobody" in run("import", str(bad), "--entity", "items", expect=4).stdout
     blocked = run("import", str(bad), "--entity", "items", "--apply", expect=4)
     assert "nothing was applied" in blocked.stderr
     assert make.get("/items")["total"] == 4
@@ -914,6 +911,11 @@ def test_contracts_are_shown_covered_rolled_in_and_renewed(
     withdrawn = run("contracts", "renew", "CON-2-R1", "--withdraw").stdout
     assert "the term that was to begin is withdrawn" in withdrawn
     run("contracts", "renew", "CON-2-R1", "--withdraw", expect=4)
+    unknown = run(
+        "agreements", "renew", "Cisco Enterprise Agreement", "--from", "2100-01-01",
+        "--to", "2100-12-31", "--member", "CON-9=same", expect=4,
+    )  # fmt: skip
+    assert "hirdir: no contract CON-9 in this agreement" in unknown.stderr
     of_agreement = run(
         "agreements", "renew", "Cisco Enterprise Agreement", "--from", "2100-01-01",
         "--to", "2100-12-31",

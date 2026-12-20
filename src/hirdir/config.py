@@ -39,10 +39,9 @@ _TRUSTED_PROXIES = """\
 The addresses whose X-Forwarded-* headers are believed. Only the proxy belongs here."""
 _STATE_DIR = """\
 Where the database, the signing key and the backups are kept. The systemd units
-let the service write to /var/lib/hirdir and nowhere else, so a change here needs
-the same change to ReadWritePaths in a drop-in for hirdir.service,
-hirdir-worker.service and hirdir-backup.service. A relative path is taken from this
-file's directory."""
+let the service write to /var/lib/hirdir alone. So a change here needs the same
+change to ReadWritePaths, in a drop-in for hirdir.service, hirdir-worker.service and
+hirdir-backup.service. A relative path is from this file's directory."""
 _URL = """\
 The database, as a SQLAlchemy URL. Left out, hirdir.db in the state directory."""
 _SESSION_HOURS = """\
@@ -61,12 +60,12 @@ The largest reference file, a photograph, a floor plan or a vendor's guide, in
 megabytes, from 1 to 2048. Run "sudo hirdir-setup --renew" after a change, so that
 nginx lets as much through."""
 _PROXY = """\
-"hirdir-setup --check" and "hirdir-setup --upgrade" ask GitHub for the latest release,
-and so does hirdir-upgrade.timer each night where a site has turned it on. Where the
-way out is through a proxy, name it here, as in "http://proxy.example.com:2025/". It
-is used whenever --proxy is not given. Every user of the host can read this file: for
-a proxy that takes a password, first make the file readable by root and the hirdir
-group alone (chgrp hirdir and chmod 640)."""
+"hirdir-setup --check" and "hirdir-setup --upgrade" ask GitHub for the latest release.
+So does hirdir-upgrade.timer each night, where a site turned it on. Where the way out
+is through a proxy, name it here, as in "http://proxy.example.com:2025/". It is used
+when --proxy is not given. Every user of the host can read this file. For a proxy that
+takes a password, first make the file readable by root and the hirdir group alone
+(chgrp hirdir and chmod 640)."""
 
 KEYS: tuple[Key, ...] = (
     Key("server", "listen", "127.0.0.1:8715", _LISTEN),
@@ -216,8 +215,8 @@ remove the "# " in front of a key, edit it, and restart the service:"""
 _FOOTER = """
     sudo systemctl restart hirdir
 
-Values that people change in the course of work are settings in the database,
-edited in the web UI by an Admin. They are not in this file."""
+Settings that change in daily work are in the database, not in this file. An Admin
+edits them in the web UI."""
 NOT_READ = "Not read by this version of hirdir:"
 
 

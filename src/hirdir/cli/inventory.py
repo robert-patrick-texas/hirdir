@@ -19,14 +19,13 @@ import typer
 
 from hirdir import clock
 from hirdir.cli import client, people
-from hirdir.cli.client import Target
+from hirdir.cli.client import Format, Target, Token, Url
 from hirdir.domain import settings
+from hirdir.domain.errors import no_such
 from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
 
-Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
-Token = Annotated[str | None, typer.Option(help="A session or service token.")]
 Filter = Annotated[
     str | None,
     typer.Option(
@@ -302,7 +301,7 @@ def find_item(target: Target, text: str) -> dict[str, Any]:
     if len(found) == 1:
         return found[0]
     if not found:
-        raise client.fail(f"there is no item {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("item", text), client.EXIT_INVALID)
     for item in found:
         client.say(f"  {item['hid']}  {_shown_name(item)}", err=True)
     raise client.fail(
@@ -410,7 +409,7 @@ def _system_lines(found: list[dict[str, Any]]) -> list[tuple[str, Any]]:
 @items.command("show")
 def show(
     item: Annotated[str, typer.Argument(help="An HID, serial number, asset tag or name.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -595,11 +594,11 @@ def _review_lines(found: dict[str, Any]) -> list[tuple[str, Any]]:
 def hosted(
     item: Annotated[str, typer.Argument(help="An HID, serial number, asset tag or name.")],
     retired: Annotated[bool, typer.Option("--retired", help="List the retired ones too.")] = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """List what runs on an item, and beneath each what runs on that (P-246)."""
+    """List what runs on an item, and beneath each what runs on that."""
     target = client.load_target(url, token)
     found = find_item(target, item)
     query = "?include_retired=true" if retired else ""
@@ -689,7 +688,7 @@ def find_group(target: Target, text: str) -> dict[str, Any]:
     }
     found = client.call(target, "POST", "/device-groups/query", query)["items"]
     if not found:
-        raise client.fail(f"there is no device group {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("device group", text), client.EXIT_INVALID)
     return found[0]
 
 
@@ -699,7 +698,7 @@ def show_group(
     include_past: Annotated[
         bool, typer.Option("--include-past", help="The memberships that have ended as well.")
     ] = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1181,8 +1180,8 @@ NoWait = Annotated[
     bool,
     typer.Option(
         "--no-wait",
-        help="Leave the work to the server, and do not wait for it to end: a preview of "
-        "more than 100 rows, or with --apply the apply, since only a preview is applied.",
+        help="Do not wait for the server to end the work: a preview of more than 100 rows, "
+        "or the apply.",
     ),
 ]
 PREVIEWING = "previewing"
@@ -1399,7 +1398,7 @@ def show_import(
             "--wait", help="Wait for a preview in the background or an apply that goes on to end."
         ),
     ] = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1442,7 +1441,7 @@ def apply_import(
         bool, typer.Option("--skip-rejected", help="Apply the rows that are not rejected.")
     ] = False,
     no_wait: NoWait = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1456,12 +1455,12 @@ def apply_import(
 @imports_.command("created")
 def created(
     hid: Annotated[str, typer.Argument(help="The HID of the import.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """List the records an import made, each with what it is now, and then the vendors
-    and catalog entries it made because a row named them (P-234)."""
+    """List the records an import made, each as it is now. Then list the vendors and
+    catalog entries it made because a row named them."""
     target = client.load_target(url, token)
     page = client.pages(target, f"/imports/{hid}/created")
     found = page["items"]
@@ -1512,9 +1511,8 @@ def import_file(
     system: Annotated[
         str | None,
         typer.Option(
-            help="A file of items or of device groups: the external system it was read from, "
-            "by its HID or name, whose identifier of each row, external_id, finds its record "
-            "first."
+            help="For a file of items or device groups: the external system it came from, "
+            "by HID or name. Each row's external_id then finds its record first."
         ),
     ] = None,
     complete: Annotated[
@@ -1526,7 +1524,7 @@ def import_file(
         ),
     ] = False,
     no_wait: NoWait = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -1653,8 +1651,7 @@ def export(
         if given:
             raise client.fail(
                 f"--all takes no {', '.join(given)}: the zip is always every table whole, "
-                "in the form that loads back, with its stored values and its retired and "
-                "drafts",
+                "with stored values, the retired and drafts, in the form that loads back",
                 2,
             )
         _export_all(client.load_target(url, token), format_, output)
@@ -1717,14 +1714,14 @@ def set_(
     no_wait: NoWait = False,
     include_archived: Archived = False,
     include_drafts: Drafts = False,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
     """Change one item, or with --filter, many: previewed first, applied with --apply.
 
-    The server applies a change in the background, and previews in the background one
-    of more than 100 items; the command waits for the end unless --no-wait is given.
+    The server applies a change in the background. It also previews a change of more
+    than 100 items in the background. The command waits for the end, unless --no-wait.
     """
     target = client.load_target(url, token)
     many = filter_ is not None or all_rows
@@ -1825,7 +1822,7 @@ def _retire_many(path: str, find: Any, plural: str, metavar: str) -> Any:
                 "be refused, and do nothing.",
             ),
         ] = False,
-        format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+        format_: Format = "table",
         url: Url = None,
         token: Token = None,
     ) -> None:
@@ -1877,7 +1874,7 @@ def _delete_many(path: str, find: Any, plural: str, metavar: str) -> Any:
         dry_run: Annotated[
             bool, typer.Option("--dry-run", help="Say what would be done, and do nothing.")
         ] = False,
-        format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+        format_: Format = "table",
         url: Url = None,
         token: Token = None,
     ) -> None:
@@ -1949,8 +1946,8 @@ def remove_replacement(
 ) -> None:
     """Remove a replacement that was a mistake, for an Admin: says which, and asks.
 
-    What it handed over, memberships, connections of circuits and registrations, stays
-    as it is (P-238).
+    What it handed over stays as it is: memberships, connections of circuits and
+    registrations.
     """
     if not (reason or "").strip():
         raise client.fail("--reason says why the replacement was a mistake", 2)
@@ -1959,7 +1956,7 @@ def remove_replacement(
         "items"
     ]
     if not found:
-        raise client.fail(f"there is no replacement {hid}", client.EXIT_INVALID)
+        raise client.fail(no_such("replacement", hid), client.EXIT_INVALID)
     one = found[0]
     said = (
         f"{one['old_item']['name']} replaced by {one['new_item']['name']} "
@@ -1990,10 +1987,10 @@ def make_stack(
 ) -> None:
     """Make a stack of an item that stands alone, with the item as its first member.
 
-    The stack takes the item's host name, FQDN and addresses, and the location, planned
-    location, owner and operator it has of its own, which it has from the stack from
-    then on (P-243). It takes the item's registrations with the systems that identify
-    the node, which the stack is from then on (P-349).
+    The stack takes the item's host name, FQDN and addresses. It takes the location,
+    planned location, owner and operator that the item has of its own; the item then
+    has them from the stack. It takes the item's registrations with the systems that
+    identify the node: the stack is the node from then on.
     """
     target = client.load_target(url, token)
     found = find_item(target, item)
@@ -2040,7 +2037,7 @@ def find_place(target: Target, text: str, level: str | None = None) -> dict[str,
 def _show_place(level: str) -> Any:
     def show(
         place: Annotated[str, typer.Argument(help="An HID or a path.")],
-        format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+        format_: Format = "table",
         url: Url = None,
         token: Token = None,
     ) -> None:
@@ -2265,7 +2262,7 @@ def find_operator(target: Target, text: str) -> dict[str, Any]:
         },
     )["items"]
     if not found:
-        raise client.fail(f"there is no operator {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("operator", text), client.EXIT_INVALID)
     return found[0]
 
 
@@ -2297,7 +2294,7 @@ def assign_operator(
             params={"filter": json.dumps({"field": key, "op": "eq", "value": contact}), "limit": 2},
         )["items"]
         if len(people) != 1:
-            raise client.fail(f"there is no contact {contact}", client.EXIT_INVALID)
+            raise client.fail(no_such("contact", contact), client.EXIT_INVALID)
         person = people[0]
     changed = client.call(
         target,
@@ -2323,11 +2320,12 @@ def release_operator(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Release what an operator is on: the label is retired and stands for nothing, and
-    each thing it was on has the operator of the next level up, or none. Prints its
-    contact, the user that contact is and the other operators of that contact, and
-    takes what becomes of each: --user, --contact and, for each other, --operator, and
-    where the user is retired, --agent for each of its agents (P-316)."""
+    """Release what an operator is on. The label is retired and stands for nothing. Each
+    thing it was on takes the operator of the next level up, or none.
+
+    Prints its contact, the user that contact is and the contact's other operators.
+    Say what becomes of each: --user, --contact, and --operator for each other. Where
+    the user is retired, give --agent for each of its agents."""
     target = client.load_target(url, token)
     found = find_operator(target, operator)
     people.retire(
@@ -2356,10 +2354,11 @@ def retire_contact(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Retire a contact. Prints the user it is and the operators it stands behind, and
-    takes what becomes of each: --user and, for each, --operator, and where the user is
-    retired, --agent for each of its agents (P-316). A contact is not retired while its
-    account or a label stands on it."""
+    """Retire a contact. Prints the user it is and the operators it stands behind.
+
+    Say what becomes of each: --user, and --operator for each. Where the user is retired,
+    give --agent for each of its agents. A contact is not retired while its account or a
+    label stands on it."""
     target = client.load_target(url, token)
     found = find_contact(target, contact)
     people.retire(
@@ -2422,7 +2421,7 @@ def _one_named(
     if len(found) == 1:
         return found[0]
     if not found:
-        raise client.fail(f"there is no {what} {text}", client.EXIT_INVALID)
+        raise client.fail(no_such(what, text), client.EXIT_INVALID)
     for one in found:
         # A contract by its vendor; any other, which names its vendor or none, by its name.
         vendor = one.get("vendor")
@@ -2484,7 +2483,7 @@ def _term_period(term: dict[str, Any]) -> str:
 def show_contract(
     contract: Annotated[str, typer.Argument(help="A number or an HID.")],
     limit: Annotated[int, typer.Option(help="How many of its items are shown.")] = LIMIT,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -2716,7 +2715,7 @@ def renew_contract(
 @agreements.command("show")
 def show_agreement(
     agreement: Annotated[str, typer.Argument(help="A name or an HID.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -2783,11 +2782,12 @@ def _members(target: Target, agreement_hid: str, given: list[str]) -> list[dict[
                 ]
             }
             found = client.call(
-                target, "GET", "/contracts", params={"filter": json.dumps(named), "limit": 2}
+                target, "GET", "/contracts", params={"filter": json.dumps(named), "limit": 1}
             )["items"]
-            if len(found) != 1:
+            # A contract in an agreement is with its vendor, and a vendor's numbers are unique.
+            if not found:
                 raise client.fail(
-                    f"there is no one contract {contract} in this agreement", client.EXIT_INVALID
+                    f"{no_such('contract', contract)} in this agreement", client.EXIT_INVALID
                 )
             hid = found[0]["hid"]
         member: dict[str, Any] = {"contract_hid": hid, "renewal": choice}
@@ -2821,9 +2821,10 @@ def renew_agreement(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Renew a support agreement: its new period, in one change. The contracts that
-    share its period follow it, each under its number, with a new number that begins
-    with the new term, or let go with the present term, and the items under them."""
+    """Renew a support agreement: its new period, in one change.
+
+    The contracts that share its period follow it, with the items under them. Each keeps
+    its number, takes a new number from the new term, or ends with the present term."""
     target = client.load_target(url, token)
     found = _one_named(target, "/agreements", "name", agreement, "agreement")
     body = _renewal(
@@ -3006,9 +3007,11 @@ def add_circuit_contact(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Name a contact record for a circuit. With no --side, as an account manager or a
-    support contact, in place of its carrier's in that role; with --side a or z, as a
-    site contact of that side, in place of what its location gives in that role."""
+    """Name a contact record for a circuit.
+
+    With no --side: an account manager or a support contact, in place of its carrier's
+    in that role. With --side a or z: a site contact of that side, in place of what its
+    location gives in that role."""
     target = client.load_target(url, token)
     found = find_circuit(target, circuit)
     person = _find_contact(target, contact)
@@ -3127,9 +3130,9 @@ def cover(
         except typer.Exit:
             if covered:
                 client.say(
-                    f"{covered} of {len(hids)} items are covered by {found['number']}, and the "
-                    f"other {len(hids) - covered} are not: put right what was refused, and "
-                    f"cover the rest with --filter 'contract.hid:ne:{found['hid']}' added",
+                    f"{covered} of {len(hids)} items are covered by {found['number']}. Fix "
+                    "what was refused, then cover the other "
+                    f"{len(hids) - covered} with --filter 'contract.hid:ne:{found['hid']}' added",
                     err=True,
                 )
             raise
@@ -3164,14 +3167,14 @@ def find_line(target: Target, text: str) -> dict[str, Any]:
         },
     )["items"]
     if len(found) != 1:
-        raise client.fail(f"there is no purchase line {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("purchase line", text), client.EXIT_INVALID)
     return found[0]
 
 
 @purchases.command("show")
 def show_purchase(
     request: Annotated[str, typer.Argument(help="A reference or an HID.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -3619,9 +3622,10 @@ def circuit_cost_report(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Show what circuits cost in a fiscal year, in total and for each value of --by:
-    the year's cost, with a part month counted for its days as the carrier bills it,
-    and the monthly and annual figures beside it."""
+    """Show what circuits cost in a fiscal year, in total and for each value of --by.
+
+    Shows the year's cost, with the monthly and annual figures beside it. A part month
+    counts for its days, as the carrier bills it."""
     _checked_format(format_)
     target = client.load_target(url, token)
     params: dict[str, Any] = {"by": by, "include_drafts": include_drafts}
@@ -3828,7 +3832,7 @@ def _staff_line(lines: list[dict[str, Any]], named: str) -> str:
     for line in lines:
         if wanted in (line["hid"], line["name"].strip().casefold()):
             return line["hid"]
-    raise client.fail(f"there is no staff line {named}", client.EXIT_INVALID)
+    raise client.fail(no_such("staff line", named), client.EXIT_INVALID)
 
 
 def _tried_body(
@@ -3916,7 +3920,7 @@ RECORD_FIGURES = ("demand", "supply", "balance", "coverage_pct")
 @capacity.command("record")
 def record_capacity(
     note: Annotated[str | None, typer.Option(help="What to say of this week's record.")] = None,
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -4011,7 +4015,7 @@ def find_circuit(target: Target, text: str) -> dict[str, Any]:
     if len(found) == 1:
         return client.call(target, "GET", f"/circuits/{found[0]['hid']}")
     if not found:
-        raise client.fail(f"there is no circuit {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("circuit", text), client.EXIT_INVALID)
     for one in found:
         client.say(f"  {one['hid']}  {one['name']}", err=True)
     raise client.fail(
@@ -4086,14 +4090,15 @@ def _cost_line(line: dict[str, Any]) -> str:
 @circuits.command("show")
 def show_circuit(
     circuit: Annotated[str, typer.Argument(help="An HID, an enterprise circuit ID or a name.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Show one circuit: its sides and their site contacts, its primary carrier and its
-    segments with the IDs their carriers give, the account team and the support desk in
-    force, its devices and the interfaces it lands on, its cost lines with the monthly and
-    annual totals, and its groups."""
+    """Show one circuit.
+
+    Shows its sides and their site contacts, its primary carrier, and its segments with
+    their carriers' IDs. Shows the account team and the support desk in force. Shows its
+    devices, the interfaces it lands on, its cost lines and totals, and its groups."""
     target = client.load_target(url, token)
     found = find_circuit(target, circuit)
     its_systems = _systems_of(target, f"/circuits/{found['hid']}")
@@ -4174,9 +4179,9 @@ def set_circuit(
     changes: Annotated[
         list[str],
         typer.Argument(
-            help="field=value to set and field= to clear, a field named as a column of a "
-            "file: carrier= takes a vendor's name, owner= a label, a_location= and "
-            "z_location= a path, z_group= a network's name, and tags= labels joined with ;."
+            help="field=value to set, field= to clear, each field named as a file's column. "
+            "carrier= takes a vendor's name, owner= a label, a_location= and z_location= a "
+            "path, z_group= a network's name, tags= labels joined with ;."
         ),
     ],
     url: Url = None,
@@ -4246,7 +4251,7 @@ def _group_members(target: Target, group_hid: str) -> list[dict[str, Any]]:
 @circuit_groups.command("show")
 def show_circuit_group(
     group: Annotated[str, typer.Argument(help="An HID or a name.")],
-    format_: Annotated[str, typer.Option("--format", help="table or json")] = "table",
+    format_: Format = "table",
     url: Url = None,
     token: Token = None,
 ) -> None:
@@ -4338,9 +4343,8 @@ def remove_from_circuit_group(
             raise client.fail(f"{one['name']} is not in {found['name']}", client.EXIT_INVALID)
         if held[one["hid"]]["hid"] is None:
             raise client.fail(
-                f"{one['name']} is in {found['name']} because its Z side names it, and was "
-                "not added to it: give its Z side another network, or none, with "
-                "hirdir circuits set",
+                f"{one['name']} is in {found['name']} because its Z side names it. To take "
+                "it out, give its Z side another network, or none, with hirdir circuits set",
                 client.EXIT_INVALID,
             )
         taken.append(held[one["hid"]])

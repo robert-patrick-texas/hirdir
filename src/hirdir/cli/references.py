@@ -16,11 +16,9 @@ import typer
 
 from hirdir import clock
 from hirdir.cli import client, inventory
-from hirdir.cli.client import Target
+from hirdir.cli.client import Format, Target, Token, Url
+from hirdir.domain.errors import no_such
 
-Url = inventory.Url
-Token = inventory.Token
-Format = Annotated[str, typer.Option("--format", help="table or json")]
 Record = Annotated[
     str,
     typer.Option(
@@ -79,7 +77,7 @@ def _model(target: Target, text: str) -> dict[str, Any]:
     if len(found) == 1:
         return found[0]
     if not found:
-        raise client.fail(f"there is no model {text}", client.EXIT_INVALID)
+        raise client.fail(no_such("model", text), client.EXIT_INVALID)
     for one in found:
         client.say(f"  {one['hid']}  {one['vendor']['name']} {one['pid']}", err=True)
     raise client.fail(
@@ -148,7 +146,7 @@ def _records_path(target: Target, text: str) -> str:
             return f"{path}/{hid}/references"
         if response.status_code != 404:
             raise client._refusal(response)
-    raise client.fail(f"there is no record {hid} that takes references", client.EXIT_INVALID)
+    raise client.fail(f"no record {hid} takes references", client.EXIT_INVALID)
 
 
 # --- showing -------------------------------------------------------------------------
@@ -257,13 +255,16 @@ def _pieces(path: Path) -> Iterator[bytes]:
             yield piece
 
 
-def _upload(target: Target, path: Path, params: dict[str, Any]) -> dict[str, Any]:
+def _upload(
+    target: Target, method: str, route: str, path: Path, params: dict[str, Any]
+) -> dict[str, Any]:
+    """Send the content of a file at path, with its name."""
     if not path.is_file():
-        raise client.fail(f"there is no file {path}", 2)
+        raise client.fail(f"no file {path}", 2)
     return client.call(
         target,
-        "POST",
-        "/reference-files",
+        method,
+        route,
         params={**params, "file_name": path.name},
         content=_pieces(path),
         content_type="application/octet-stream",
@@ -295,7 +296,7 @@ def add_files(
     for path in files:
         params = {"title": title or path.stem, "kind": kind, "attach_to": records}
         try:
-            made = _upload(target, path, params)
+            made = _upload(target, "POST", "/reference-files", path, params)
             if notes:
                 # Notes may be long, and the address of an upload holds little: they
                 # are given to the reference once it is there.
@@ -421,17 +422,12 @@ def replace_file(
     had is erased."""
     target = client.load_target(url, token)
     found = _get(target, reference)
-    if not file.is_file():
-        raise client.fail(f"there is no file {file}", 2)
-    changed = client.call(
+    changed = _upload(
         target,
         "PUT",
         f"/reference-files/{found['hid']}/content",
-        params={"file_name": file.name, "row_version": found["row_version"]},
-        content=_pieces(file),
-        content_type="application/octet-stream",
-        length=file.stat().st_size,
-        timeout=UPLOAD_SECONDS,
+        file,
+        {"row_version": found["row_version"]},
     )
     client.say(
         f"{changed['title']}: now {changed['file_name']}, {_size(changed['size_bytes'])}, "

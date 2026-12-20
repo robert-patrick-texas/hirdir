@@ -14,13 +14,10 @@ from typing import Annotated, Any
 import typer
 
 from hirdir import clock
-from hirdir.cli import client, inventory
+from hirdir.cli import client
+from hirdir.cli.client import Format, Token, Url
 from hirdir.domain.errors import Invalid
 from hirdir.io import filters
-
-Url = inventory.Url
-Token = inventory.Token
-Format = Annotated[str, typer.Option("--format", help="table or json")]
 
 group = typer.Typer(
     no_args_is_help=True,
@@ -202,10 +199,11 @@ def access_code(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Change your access code. Asks for the code you have and twice for the new one,
-    neither shown as it is typed, or reads each from one line of the input where that is
-    not a terminal (P-382); or with --generate has the server make the new one (P-300).
-    Ends every other session of yours and keeps this one."""
+    """Change your access code. Ends every other session of yours, and keeps this one.
+
+    Asks for the code you have, then twice for the new one, and shows neither. Input
+    that is no terminal gives each on one line. --generate has the server make the new
+    one."""
     target = client.load_target(url, token)
     current = client.typed_code("Current access code")
     if generate:

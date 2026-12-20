@@ -66,7 +66,7 @@ from hirdir.domain import (
     settings,
     systems,
 )
-from hirdir.domain.errors import Invalid, Occupied
+from hirdir.domain.errors import Invalid, Occupied, is_retired
 from hirdir.domain.nodes import Layout, Nodes
 from hirdir.io.columns import moment_text
 
@@ -113,7 +113,7 @@ def audience(db: Session, text: str) -> ExternalSystem:
     refuse one that no bundle is written for."""
     system = systems.the_one(db, text, "audience")
     if system.record_status == "retired":
-        raise Invalid("the system is retired", {"audience": f"{system.name} is retired"})
+        raise Invalid(is_retired("the system"), {"audience": is_retired(system.name)})
     if system.integration != "registered":
         raise Invalid(
             f"nothing is registered with {system.name}",

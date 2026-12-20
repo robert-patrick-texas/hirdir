@@ -81,7 +81,7 @@ def server_busy(reading: load.Reading) -> JSONResponse:
     return problem(
         503,
         "Busy",
-        "the server is busy and this request was not answered; try again shortly",
+        f"server busy. Try again in {load.RETRY_SECONDS} seconds",
         headers={"Retry-After": str(load.RETRY_SECONDS)},
         busy=reading,
     )
@@ -137,7 +137,7 @@ def install(app: FastAPI) -> None:
     async def _stale(_: Request, error: StaleDataError) -> JSONResponse:
         # Two changes were made against one version at the same moment, and the
         # database let the other one through first.
-        return problem(409, "Stale version", "this record was changed by someone else a moment ago")
+        return problem(409, "Stale version", "someone else changed this record a moment ago")
 
     @app.exception_handler(OperationalError)
     async def _busy(_: Request, error: OperationalError) -> JSONResponse:
@@ -148,7 +148,7 @@ def install(app: FastAPI) -> None:
         return problem(
             503,
             "Busy",
-            "another change is being stored and this one was not made; try again in a moment",
+            "not saved: another change was being stored. Try again in a moment",
             headers={"Retry-After": str(BUSY_RETRY_SECONDS)},
         )
 
@@ -157,7 +157,7 @@ def install(app: FastAPI) -> None:
         # A uniqueness rule is checked before a write, and by the database as well.
         # This is the database's refusal, when two requests passed the check together.
         return problem(
-            409, "Conflict", "the change collides with a record that was saved a moment ago"
+            409, "Conflict", "not saved: it clashes with a record saved a moment ago. Try again"
         )
 
     @app.exception_handler(idempotent.Replayed)
@@ -178,7 +178,7 @@ def install(app: FastAPI) -> None:
             ".".join(str(part) for part in item["loc"] if part != "body"): item["msg"]
             for item in error.errors()
         }
-        return problem(422, "Invalid input", "the request is not well formed", fields)
+        return problem(422, "Invalid input", errors.not_valid("the request"), fields)
 
     @app.exception_handler(HTTPException)
     async def _http(_: Request, error: HTTPException) -> JSONResponse:

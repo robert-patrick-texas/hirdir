@@ -209,7 +209,7 @@ def test_a_rejected_row_leaves_nothing_behind_and_blocks_the_apply(
     preview = files.preview("items", text)
     assert counts(preview["job"]) == (1, 0, 0, 2)
     first, second, third = preview["rows"]
-    assert first["reasons"] == [{"field": "owner", "message": "there is no owner Nobody"}]
+    assert first["reasons"] == [{"field": "owner", "message": "no owner Nobody"}]
     assert {reason["field"] for reason in second["reasons"]} == {"quantity", "warranty_end"}
     assert third["outcome"] == "create"
 

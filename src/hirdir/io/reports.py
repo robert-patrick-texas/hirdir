@@ -54,7 +54,7 @@ from hirdir.domain import (
     settings,
     weights,
 )
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, not_valid
 from hirdir.domain.items import shown_name_sql
 from hirdir.io import fields, filters
 from hirdir.io.fields import ITEMS, default_view
@@ -603,7 +603,7 @@ def _run(db: Session, statement: Any) -> list[Any]:
 
 def _checked_by(by: str | None, allowed: tuple[str, ...]) -> None:
     if by is not None and by not in allowed:
-        raise Invalid("the grouping is not acceptable", {"by": f"one of {', '.join(allowed)}"})
+        raise Invalid(not_valid("the grouping"), {"by": f"one of {', '.join(allowed)}"})
 
 
 def weight_steps(

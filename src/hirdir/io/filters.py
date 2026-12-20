@@ -20,7 +20,7 @@ from sqlalchemy import ColumnElement, and_, false, literal, or_, true
 
 from hirdir import clock
 from hirdir.db import dialect
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, not_valid
 
 # The longest filter in the address of a request: a longer one is the body of a query.
 MAX_FILTER_LENGTH = 8000
@@ -125,7 +125,7 @@ Node = Condition | Branch
 
 def refuse(message: str) -> Invalid:
     """Return the error for a filter that is not acceptable."""
-    return Invalid("the filter is not acceptable", {"filter": message})
+    return Invalid(not_valid("the filter"), {"filter": message})
 
 
 def nearest(name: str, known: Iterable[str]) -> list[str]:
@@ -406,7 +406,7 @@ def _converted(field: Field, name: str, value: Any, zone: str) -> Any:
     except ValueError, InvalidOperation, ArithmeticError:
         places = getattr(field.expression.type, "places", None)
         expected = {
-            "number": f"a number of at most {places} decimal places" if places else "a number",
+            "number": f"a number with at most {places} decimal places" if places else "a number",
             "integer": "a whole number",
             "date": "a date, as YYYY-MM-DD",
             "timestamp": "a date and time in ISO 8601",
@@ -626,9 +626,7 @@ def parse_sort(source: list[str] | None, fields: Mapping[str, Field]) -> list[So
             field = fields.get(name)
             if field is None or not sorted_by(field):
                 known = (key for key, one in fields.items() if sorted_by(one))
-                raise Invalid(
-                    "the sort is not acceptable", {"sort": not_a_field(name, "sorted", known)}
-                )
+                raise Invalid(not_valid("the sort"), {"sort": not_a_field(name, "sorted", known)})
             if all(key.field != name for key in keys):
                 keys.append(SortKey(name, descending))
     return keys

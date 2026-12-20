@@ -25,7 +25,7 @@ from hirdir.db.models import (
     Vendor,
 )
 from hirdir.domain import catalog, choices, contracts, records, settings
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, not_valid
 from hirdir.io import fields, filters, listing, reports
 from hirdir.io.fields import ITEMS, REPLACEMENTS
 
@@ -65,15 +65,13 @@ class Page:
 
 def _checked_days(value: int, name: str = "within_days") -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_DAYS:
-        raise Invalid(
-            f"{name} is not acceptable", {name: f"a whole number of days from 0 to {MAX_DAYS}"}
-        )
+        raise Invalid(not_valid(name), {name: f"a whole number of days from 0 to {MAX_DAYS}"})
     return value
 
 
 def _checked_section(section: str | None, allowed: tuple[str, ...]) -> None:
     if section is not None and section not in allowed:
-        raise Invalid("the section is not acceptable", {"section": f"one of {', '.join(allowed)}"})
+        raise Invalid(not_valid("the section"), {"section": f"one of {', '.join(allowed)}"})
 
 
 def _sql(db: Session, tree: dict[str, Any] | None, of: Any = ITEMS) -> Any:
@@ -777,7 +775,7 @@ def end_of_life(
         within_days = int(settings.value(db, "end_of_life_within_days"))
     within_days = _checked_days(within_days)
     if date_ not in catalog.DATES:
-        raise Invalid("the date is not acceptable", {"date": f"one of {', '.join(catalog.DATES)}"})
+        raise Invalid(not_valid("the date"), {"date": f"one of {', '.join(catalog.DATES)}"})
     today = contracts.today(db)
     horizon = today + timedelta(days=within_days)
     terms = reports._terms(db, filter_, include_archived, include_drafts)

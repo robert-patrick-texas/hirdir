@@ -309,7 +309,7 @@ def test_the_worker_is_a_unit_of_the_service_under_the_limits_of_the_server() ->
     assert setup.SERVICE_UNITS == ("hirdir.service", "hirdir-worker.service")
     # A site that moved the state directory is told of all three units.
     shipped = (PACKAGING / "config.toml").read_text(encoding="utf-8")
-    assert "hirdir.service,\n# hirdir-worker.service and hirdir-backup.service" in shipped
+    assert "hirdir.service, hirdir-worker.service and\n# hirdir-backup.service" in shipped
 
 
 def test_the_install_page_names_both_units_and_what_the_commands_say(

@@ -98,7 +98,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import DomainError, Invalid, NoSuchRecord
+from hirdir.domain.errors import REQUIRED, DomainError, Invalid, NoSuchRecord, no_such, not_valid
 from hirdir.domain.lifecycle import UNSET
 from hirdir.io import fields
 from hirdir.io.columns import Column
@@ -368,7 +368,7 @@ class Run:
         if not create:
             return None
         if self.only_there:
-            raise Invalid("there is no such vendor", {field: f"there is no vendor {text}"})
+            raise Invalid(no_such("vendor"), {field: no_such("vendor", text)})
         name = records.clean(text, field)
         with ids.withheld():
             vendor = catalog.create_vendor(
@@ -401,8 +401,8 @@ class Run:
             return None
         if self.only_there:
             raise Invalid(
-                "there is no such model",
-                {field: f"there is no model {pid} of {vendor.name} in the catalog"},
+                no_such("model"),
+                {field: f"no model {pid} of {vendor.name} in the catalog"},
             )
         pid = records.clean(pid, field)
         with ids.withheld():
@@ -428,7 +428,7 @@ class Run:
         if known is None:
             known = self.db.scalar(select(Owner.hid).where(Owner.label_key == key))
             if known is None:
-                raise NoSuchRecord("there is no such owner", {"owner": f"there is no owner {text}"})
+                raise NoSuchRecord(no_such("owner"), {"owner": no_such("owner", text)})
             self._learn(self._owners, key, known)
         return self._get(Owner, known)
 
@@ -473,9 +473,7 @@ class Run:
         use one number, the vendor the row names says which."""
         maker = self.vendor(vendor) if vendor else None
         if vendor and maker is None:
-            raise NoSuchRecord(
-                "there is no such vendor", {"vendor": f"there is no vendor {vendor}"}
-            )
+            raise NoSuchRecord(no_such("vendor"), {"vendor": no_such("vendor", vendor)})
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
@@ -486,7 +484,7 @@ class Run:
         """Return the network a row names, by HID or label. A network is never made here."""
         found = addresses.find_network(self.db, text)
         if found is None:
-            raise NoSuchRecord("there is no such network", {field: f"there is no network {text}"})
+            raise NoSuchRecord(no_such("network"), {field: no_such("network", text)})
         return found
 
     def group(self, text: str, field: str = "group") -> DeviceGroup:
@@ -494,9 +492,7 @@ class Run:
         found = self.db.get(DeviceGroup, text) if ids.is_hid(text) else None
         found = found or groups.find_group(self.db, text)
         if found is None:
-            raise NoSuchRecord(
-                "there is no such group", {field: f"there is no device group {text}"}
-            )
+            raise NoSuchRecord(no_such("group"), {field: no_such("device group", text)})
         return found
 
 
@@ -592,7 +588,7 @@ def _management(run: Run, field: str, hid: str, values: Mapping[str, Any]) -> No
         try:
             return addresses.canonical(given) if given is not None else None
         except ValueError as error:
-            raise Invalid("the address is not acceptable", {name: str(error)}) from None
+            raise Invalid(not_valid("the address"), {name: str(error)}) from None
 
     # What each family is to have: an address, or nothing. The columns that name a
     # family are read first, and `mgmt_address` then fills in what they leave open.
@@ -1566,7 +1562,7 @@ class Locations(_Places):
                 parent = geography.find_within(run.db, site, parent_text, codes=True)
             if parent is None or parent.level != geography.LOCATION:
                 raise NoSuchRecord(
-                    "there is no such location", {"parent": f"there is no location {parent_text}"}
+                    no_such("location"), {"parent": no_such("location", parent_text)}
                 )
             if site is None:
                 site = geography.get_place(run.db, geography.SITE, parent.record.site_hid)
@@ -1946,7 +1942,7 @@ class OwnerMembers(Entity):
         if record is None:
             for name in ("owner", "contact"):
                 if not values.get(name):
-                    raise Invalid("a member is a contact of an owner", {name: "must not be blank"})
+                    raise Invalid("a member is a contact of an owner", {name: REQUIRED})
             given["contact_hid"] = run.contact(values["contact"]).hid
             return owners.add_member(
                 run.db, run.context, run.owner(values["owner"]).hid, _new(given)
@@ -2134,7 +2130,7 @@ class CatalogEntries(Entity):
         if pid is None:
             if values.get("successor_vendor"):
                 raise Invalid(
-                    "the successor is not acceptable",
+                    not_valid("the successor"),
                     {"successor_pid": "a successor is named by its PID"},
                 )
             return {"successor_hid": None}
@@ -2143,7 +2139,7 @@ class CatalogEntries(Entity):
             # Left blank, the successor is a model of the same vendor.
             if vendor is None:
                 raise Invalid(
-                    "the successor is not acceptable",
+                    not_valid("the successor"),
                     {"successor_vendor": "name the vendor of the successor"},
                 )
             maker = vendor.hid
@@ -3629,7 +3625,7 @@ class ItemReplacements(Entity):
         if record is None:
             for name in ("old_item", "new_item"):
                 if not values.get(name):
-                    raise Invalid("a replacement is of two items", {name: "must not be blank"})
+                    raise Invalid("a replacement is of two items", {name: REQUIRED})
             old = run.item(values["old_item"], "old_item")
             if values.get(replacements.BACK_IN_SERVICE) is not None:
                 self._made_before(run, old, values)
@@ -3661,9 +3657,9 @@ class ItemReplacements(Entity):
             raise Invalid(
                 "a replacement that is made now has not been followed by anything",
                 {
-                    replacements.BACK_IN_SERVICE: "leave it blank for a replacement that is "
-                    "made now, so that what the old item has is handed on; it is for one of "
-                    "an earlier day, and then hands nothing on"
+                    replacements.BACK_IN_SERVICE: "leave it blank for a replacement made now, "
+                    "so that what the old item has is handed on. Give it for one of an "
+                    "earlier day, which hands nothing on"
                 },
             )
         stays = replacements.what_stays(run.db, old)
@@ -3834,7 +3830,7 @@ class Registrations(Entity):
         given = _plain_fields(values, ("external_id", "status", "confirmed_at"))
         if record is None:
             if not values.get("system"):
-                raise Invalid("a registration is with a system", {"system": "must not be blank"})
+                raise Invalid("a registration is with a system", {"system": REQUIRED})
             field, hid = self._holder(run, values)
             given.update({"system_hid": run.system(values["system"]).hid, field: hid})
             return systems.create_registration(run.db, run.context, _new(given))
@@ -3908,7 +3904,7 @@ _TERMS_DIRECT = (
 def _vendor_named(run: Run, text: str, field: str) -> str:
     vendor = run.vendor(text)
     if vendor is None:
-        raise Invalid("there is no such vendor", {field: f"there is no vendor {text}"})
+        raise Invalid(no_such("vendor"), {field: no_such("vendor", text)})
     return vendor.hid
 
 
@@ -4216,9 +4212,7 @@ class Coverage(Entity):
         if record is None:
             for name in ("contract", "item"):
                 if not values.get(name):
-                    raise Invalid(
-                        "a coverage is of an item under a contract", {name: "must not be blank"}
-                    )
+                    raise Invalid("a coverage is of an item under a contract", {name: REQUIRED})
             contract = self._contract(run, values)
             entry = {"item_hid": run.item(values["item"], "item").hid, **_new(given)}
             try:
@@ -4452,7 +4446,7 @@ class VendorContacts(Entity):
         if record is None:
             text = values.get("vendor")
             if not text:
-                raise Invalid("a contact is named for a vendor", {"vendor": "must not be blank"})
+                raise Invalid("a contact is named for a vendor", {"vendor": REQUIRED})
             # A vendor that is not there yet is made, to be reviewed, as for every file.
             vendor = run.vendor(text, create=True)
             assert vendor is not None  # noqa: S101 - made when it was not there
@@ -4544,7 +4538,7 @@ class CircuitContacts(Entity):
         if record is None:
             text = values.get("circuit")
             if not text:
-                raise Invalid("a contact is named for a circuit", {"circuit": "must not be blank"})
+                raise Invalid("a contact is named for a circuit", {"circuit": REQUIRED})
             circuit = circuit_records.the_one(run.db, text, "circuit")
             return carrier_contacts.add_circuit_contact(
                 run.db, run.context, circuit.hid, _new(given)
@@ -4748,7 +4742,7 @@ class PurchaseLines(Entity):
             given["catalog_entry_hid"] = entry.hid
             return given
         if vendor and maker is None:
-            why = f"there is no vendor {vendor}, so the part number {text} matches no model"
+            why = f"no vendor {vendor}, so the part number {text} matches no model"
         elif not found:
             of = f" of {maker.name}" if maker is not None else ""
             why = f"the part number {text} matches no model{of}"
@@ -4781,7 +4775,7 @@ class PurchaseLines(Entity):
             )
         if record is None:
             if not values.get("request"):
-                raise Invalid("a line is of a request", {"request": "must not be blank"})
+                raise Invalid("a line is of a request", {"request": REQUIRED})
             request = purchases.the_request(db, values["request"], "request")
             return purchases.add_line(db, run.context, request.hid, _new(given))
         if values.get("request"):
@@ -4905,10 +4899,7 @@ class CapacityLines(Entity):
         given = {**_plain_fields(values, self._direct), **_status(values, record)}
         if "vendor" in values:
             named = values["vendor"]
-            vendor = run.vendor(named) if named is not None else None
-            if named is not None and vendor is None:
-                raise Invalid("there is no such vendor", {"vendor": f"there is no vendor {named}"})
-            given["vendor_hid"] = vendor.hid if vendor is not None else None
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         for name, level in (("region", geography.REGION), ("site", geography.SITE)):
             if name in values:
                 named = values[name]
@@ -4921,8 +4912,8 @@ class CapacityLines(Entity):
                 target = capacity.find_line(run.db, capacity.SUPPLY, named)
                 if target is None:
                     raise Invalid(
-                        "there is no such line",
-                        {capacity.APPLIES_TO: f"there is no supply line {named}"},
+                        no_such("line"),
+                        {capacity.APPLIES_TO: no_such("supply line", named)},
                     )
                 targets.append(target.hid)
             given[capacity.APPLIES_TO] = targets
@@ -5432,9 +5423,7 @@ class DeviceGroupMembers(Entity):
         if record is None:
             for name in ("group", "item"):
                 if not values.get(name):
-                    raise Invalid(
-                        "a membership is of an item in a group", {name: "must not be blank"}
-                    )
+                    raise Invalid("a membership is of an item in a group", {name: REQUIRED})
             group = run.group(values["group"])
             item = run.item(values["item"], "item")
             self._marks(run, group, given, values)
@@ -5697,7 +5686,7 @@ def _circuit_named(run: Run, values: Mapping[str, Any]) -> Circuit:
     or a name that one circuit alone has."""
     named = values.get("circuit")
     if not named:
-        raise Invalid("a part of a circuit names its circuit", {"circuit": "must not be blank"})
+        raise Invalid("a part of a circuit names its circuit", {"circuit": REQUIRED})
     return circuit_records.the_one(run.db, named, "circuit")
 
 
@@ -6197,10 +6186,7 @@ class CircuitCosts(Entity):
         if "vendor" in values:
             named = values["vendor"]
             # The carrier that bills the line is one of the circuit's: none is made here.
-            vendor = run.vendor(named) if named is not None else None
-            if named is not None and vendor is None:
-                raise Invalid("there is no such vendor", {"vendor": f"there is no vendor {named}"})
-            given["vendor_hid"] = vendor.hid if vendor is not None else None
+            given["vendor_hid"] = _vendor_named(run, named, "vendor") if named is not None else None
         if record is not None:
             return circuit_records.update_cost(
                 run.db, run.context, record.circuit_hid, record.hid, record.row_version, given
@@ -6391,7 +6377,7 @@ class ExternalIds(Entity):
         if record is None:
             for name, field in (("system_hid", "system"), ("record_hid", "record")):
                 if name not in given:
-                    raise Invalid("an ID is of a record in a system", {field: "must not be blank"})
+                    raise Invalid("an ID is of a record in a system", {field: REQUIRED})
             return external_ids.create(run.db, run.context, given)
         return external_ids.update(run.db, run.context, record.hid, record.row_version, given)
 
@@ -6557,5 +6543,5 @@ def entity(name: Any) -> Entity:
     wanted = records.key(name).replace("-", "_") if isinstance(name, str) else ""
     found = ENTITIES.get(wanted)
     if found is None:
-        raise Invalid("there is no such entity", {"entity": f"one of {', '.join(LOAD_ORDER)}"})
+        raise Invalid(no_such("entity"), {"entity": f"one of {', '.join(LOAD_ORDER)}"})
     return found

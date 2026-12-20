@@ -267,15 +267,9 @@ const notFound = () => problem(404, "Not found", "Not found.");
 const FAILS = {
   away: (): Given => "away",
   busy: (): Given =>
-    problem(
-      503,
-      "Busy",
-      "the server is busy and this request was not answered; try again shortly",
-      5,
-      {
-        busy: { health: "busy", because: ["response_ms"], refusing: "reads", retry_after: 5 },
-      },
-    ),
+    problem(503, "Busy", "server busy. Try again in 5 seconds", 5, {
+      busy: { health: "busy", because: ["response_ms"], refusing: "reads", retry_after: 5 },
+    }),
   error: (): Given =>
     problem(500, "Server error", "something went wrong; the request ID is req-0001"),
 } as const;

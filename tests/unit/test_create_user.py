@@ -141,8 +141,8 @@ def test_a_person_with_no_role_is_refused_unless_no_role_is_given(
     refused = runner.invoke(app, ["admin", "create-user", "--name", "Kim Lee", "klee"])
     assert refused.exit_code == 4, refused.output
     assert refused.output.strip() == (
-        "hirdir: a person is made with a role, since an account with no role does not sign "
-        "in: give --role, a --group that grants one, or --no-role to make it with none"
+        "hirdir: an account with no role does not sign in: give --role, a --group that "
+        "grants one, or --no-role"
     )
     both = runner.invoke(app, ["admin", "create-user", "--role", "viewer", "--no-role", "klee"])
     assert both.exit_code == 2, both.output
@@ -171,7 +171,7 @@ def test_an_agent_is_made_for_a_person_and_never_admin(tmp_path: Path, monkeypat
         assert refused.exit_code == 2, (args, refused.output)
         assert words in refused.output
     for args, words in (
-        (["--for", "nobody"], "no user named nobody"),
+        (["--for", "nobody"], "no user nobody"),
         (["--for", "sam", "--role", "admin"], "an agent is never Admin"),
     ):
         refused = runner.invoke(

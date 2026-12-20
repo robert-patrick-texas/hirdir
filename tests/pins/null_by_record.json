@@ -8,12 +8,12 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: must not be blank",
+        "null": "422 category: required",
         "value": "kept"
       },
       "effect": {
         "read": "a value",
-        "null": "422 effect: must not be blank",
+        "null": "422 effect: required",
         "value": "kept"
       },
       "factor": {
@@ -23,7 +23,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "quantity": {
@@ -33,7 +33,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "share": {
@@ -55,12 +55,12 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: must not be blank",
+        "null": "422 category: required",
         "value": "kept"
       },
       "effect": {
         "read": "a value",
-        "null": "422 effect: must not be blank",
+        "null": "422 effect: required",
         "value": "kept"
       },
       "factor": {
@@ -70,7 +70,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "quantity": {
@@ -80,7 +80,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "share": {
@@ -102,12 +102,12 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: must not be blank",
+        "null": "422 category: required",
         "value": "kept"
       },
       "effect": {
         "read": "a value",
-        "null": "422 effect: must not be blank",
+        "null": "422 effect: required",
         "value": "kept"
       },
       "factor": {
@@ -117,7 +117,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "quantity": {
@@ -127,7 +127,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "share": {
@@ -149,12 +149,12 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: must not be blank",
+        "null": "422 category: required",
         "value": "kept"
       },
       "effect": {
         "read": "a value",
-        "null": "422 effect: must not be blank",
+        "null": "422 effect: required",
         "value": "kept"
       },
       "factor": {
@@ -164,7 +164,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "quantity": {
@@ -174,7 +174,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "share": {
@@ -196,12 +196,12 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: must not be blank",
+        "null": "422 category: required",
         "value": "kept"
       },
       "effect": {
         "read": "a value",
-        "null": "422 effect: must not be blank",
+        "null": "422 effect: required",
         "value": "kept"
       },
       "factor": {
@@ -211,7 +211,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "quantity": {
@@ -221,7 +221,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "share": {
@@ -243,12 +243,12 @@
       },
       "category": {
         "read": "a value",
-        "null": "422 category: must not be blank",
+        "null": "422 category: required",
         "value": "kept"
       },
       "effect": {
         "read": "a value",
-        "null": "422 effect: must not be blank",
+        "null": "422 effect: required",
         "value": "kept"
       },
       "factor": {
@@ -258,7 +258,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "quantity": {
@@ -268,7 +268,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "share": {
@@ -287,7 +287,7 @@
     "a week kept with no note": {
       "note": {
         "read": "blank",
-        "null": "422 note: must not be blank",
+        "null": "422 note: required",
         "value": "set"
       }
     }
@@ -306,12 +306,12 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: must not be blank",
+        "null": "422 cost_side: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "port_mbps": {
@@ -326,7 +326,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "z_group_hid": {
@@ -358,12 +358,12 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: must not be blank",
+        "null": "422 cost_side: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "port_mbps": {
@@ -378,7 +378,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "z_group_hid": {
@@ -410,12 +410,12 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: must not be blank",
+        "null": "422 cost_side: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "port_mbps": {
@@ -430,7 +430,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "z_group_hid": {
@@ -462,12 +462,12 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: must not be blank",
+        "null": "422 cost_side: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "port_mbps": {
@@ -482,7 +482,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "z_group_hid": {
@@ -514,12 +514,12 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: must not be blank",
+        "null": "422 cost_side: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "port_mbps": {
@@ -534,7 +534,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "z_group_hid": {
@@ -566,12 +566,12 @@
       },
       "cost_side": {
         "read": "a value",
-        "null": "422 cost_side: must not be blank",
+        "null": "422 cost_side: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "port_mbps": {
@@ -586,7 +586,7 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "z_group_hid": {
@@ -610,17 +610,17 @@
     "a contact at a side": {
       "contact_hid": {
         "read": "a value",
-        "null": "422 contact_hid: must not be blank",
+        "null": "422 contact_hid: required",
         "value": "kept"
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: must not be blank",
+        "null": "422 priority: required",
         "value": "kept"
       },
       "role": {
         "read": "a value",
-        "null": "422 role: must not be blank",
+        "null": "422 role: required",
         "value": "kept"
       },
       "side": {
@@ -632,17 +632,17 @@
     "the carrier's contact": {
       "contact_hid": {
         "read": "a value",
-        "null": "422 contact_hid: must not be blank",
+        "null": "422 contact_hid: required",
         "value": "kept"
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: must not be blank",
+        "null": "422 priority: required",
         "value": "kept"
       },
       "role": {
         "read": "a value",
-        "null": "422 role: must not be blank",
+        "null": "422 role: required",
         "value": "kept"
       },
       "side": {
@@ -661,12 +661,12 @@
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: must not be blank",
+        "null": "422 priority: required",
         "value": "kept"
       },
       "role": {
         "read": "a value",
-        "null": "422 role: must not be blank",
+        "null": "422 role: required",
         "value": "kept"
       },
       "stop_inheritance": {
@@ -683,12 +683,12 @@
       },
       "priority": {
         "read": "a value",
-        "null": "422 priority: must not be blank",
+        "null": "422 priority: required",
         "value": "kept"
       },
       "role": {
         "read": "a value",
-        "null": "422 role: must not be blank",
+        "null": "422 role: required",
         "value": "kept"
       },
       "stop_inheritance": {
@@ -707,22 +707,22 @@
       },
       "number": {
         "read": "a value",
-        "null": "422 number: must not be blank",
+        "null": "422 number: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "status": {
         "read": "a value",
-        "null": "422 status: must not be blank",
+        "null": "422 status: required",
         "value": "kept"
       },
       "vendor_hid": {
         "read": "a value",
-        "null": "422 vendor_hid: must not be blank",
+        "null": "422 vendor_hid: required",
         "value": "kept"
       }
     },
@@ -734,22 +734,22 @@
       },
       "number": {
         "read": "a value",
-        "null": "422 number: must not be blank",
+        "null": "422 number: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "status": {
         "read": "a value",
-        "null": "422 status: must not be blank",
+        "null": "422 status: required",
         "value": "kept"
       },
       "vendor_hid": {
         "read": "a value",
-        "null": "422 vendor_hid: must not be blank",
+        "null": "422 vendor_hid: required",
         "value": "kept"
       }
     },
@@ -761,22 +761,22 @@
       },
       "number": {
         "read": "a value",
-        "null": "422 number: must not be blank",
+        "null": "422 number: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "status": {
         "read": "a value",
-        "null": "422 status: must not be blank",
+        "null": "422 status: required",
         "value": "kept"
       },
       "vendor_hid": {
         "read": "a value",
-        "null": "422 vendor_hid: must not be blank",
+        "null": "422 vendor_hid: required",
         "value": "kept"
       }
     }
@@ -800,7 +800,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "observed_at": {
@@ -810,12 +810,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: must not be blank",
+        "null": "422 type: required",
         "value": "kept"
       }
     },
@@ -837,7 +837,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "observed_at": {
@@ -847,12 +847,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: must not be blank",
+        "null": "422 type: required",
         "value": "kept"
       }
     },
@@ -874,7 +874,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "observed_at": {
@@ -884,12 +884,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: must not be blank",
+        "null": "422 type: required",
         "value": "kept"
       }
     },
@@ -911,7 +911,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "observed_at": {
@@ -921,12 +921,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: must not be blank",
+        "null": "422 type: required",
         "value": "kept"
       }
     },
@@ -948,7 +948,7 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "observed_at": {
@@ -958,12 +958,12 @@
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "type": {
         "read": "a value",
-        "null": "422 type: must not be blank",
+        "null": "422 type: required",
         "value": "kept"
       }
     }
@@ -972,12 +972,12 @@
     "a current member": {
       "joined_on": {
         "read": "a value",
-        "null": "422 joined_on: must not be blank",
+        "null": "422 joined_on: required",
         "value": "kept"
       },
       "role": {
         "read": "a value",
-        "null": "422 role: must not be blank",
+        "null": "422 role: required",
         "value": "kept"
       },
       "left_on": {
@@ -989,12 +989,12 @@
     "a member that left": {
       "joined_on": {
         "read": "a value",
-        "null": "422 joined_on: must not be blank",
+        "null": "422 joined_on: required",
         "value": "kept"
       },
       "role": {
         "read": "a value",
-        "null": "422 role: must not be blank",
+        "null": "422 role: required",
         "value": "kept"
       },
       "left_on": {
@@ -1008,27 +1008,27 @@
     "a general system": {
       "identifies": {
         "read": "a value",
-        "null": "422 identifies: must not be blank",
+        "null": "422 identifies: required",
         "value": "kept"
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: must not be blank",
+        "null": "422 integration: required",
         "value": "kept"
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "shows_on": {
@@ -1040,27 +1040,27 @@
     "a linked system": {
       "identifies": {
         "read": "a value",
-        "null": "422 identifies: must not be blank",
+        "null": "422 identifies: required",
         "value": "kept"
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: must not be blank",
+        "null": "422 integration: required",
         "value": "kept"
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "shows_on": {
@@ -1072,27 +1072,27 @@
     "a registered system": {
       "identifies": {
         "read": "a value",
-        "null": "422 identifies: must not be blank",
+        "null": "422 identifies: required",
         "value": "kept"
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: must not be blank",
+        "null": "422 integration: required",
         "value": "kept"
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "shows_on": {
@@ -1104,27 +1104,27 @@
     "a retired system": {
       "identifies": {
         "read": "a value",
-        "null": "422 identifies: must not be blank",
+        "null": "422 identifies: required",
         "value": "kept"
       },
       "integration": {
         "read": "a value",
-        "null": "422 integration: must not be blank",
+        "null": "422 integration: required",
         "value": "kept"
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "shows_on": {
@@ -1158,12 +1158,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1195,12 +1195,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1232,12 +1232,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1269,12 +1269,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1306,12 +1306,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1343,12 +1343,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1380,12 +1380,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1417,12 +1417,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "422 record_status: Input should be 'draft' or 'active'"
       },
       "disposition": {
@@ -1454,12 +1454,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1491,12 +1491,12 @@
       },
       "quantity": {
         "read": "a value",
-        "null": "422 quantity: must not be blank",
+        "null": "422 quantity: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "disposition": {
@@ -1520,12 +1520,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1547,12 +1547,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1574,12 +1574,12 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1603,12 +1603,12 @@
       },
       "label": {
         "read": "a value",
-        "null": "422 label: must not be blank",
+        "null": "422 label: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       }
     },
@@ -1625,12 +1625,12 @@
       },
       "label": {
         "read": "a value",
-        "null": "422 label: must not be blank",
+        "null": "422 label: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       }
     }
@@ -1639,12 +1639,12 @@
     "a link": {
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "title": {
         "read": "a value",
-        "null": "422 title: must not be blank",
+        "null": "422 title: required",
         "value": "kept"
       },
       "url": {
@@ -1656,12 +1656,12 @@
     "a file": {
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "title": {
         "read": "a value",
-        "null": "422 title: must not be blank",
+        "null": "422 title: required",
         "value": "kept"
       },
       "url": {
@@ -1685,17 +1685,17 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "region_hid": {
         "read": "a value",
-        "null": "422 region_hid: must not be blank",
+        "null": "422 region_hid: required",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1717,17 +1717,17 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "region_hid": {
         "read": "a value",
-        "null": "422 region_hid: must not be blank",
+        "null": "422 region_hid: required",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1749,17 +1749,17 @@
       },
       "name": {
         "read": "a value",
-        "null": "422 name: must not be blank",
+        "null": "422 name: required",
         "value": "kept"
       },
       "record_status": {
         "read": "a value",
-        "null": "422 record_status: must not be blank",
+        "null": "422 record_status: required",
         "value": "kept"
       },
       "region_hid": {
         "read": "a value",
-        "null": "422 region_hid: must not be blank",
+        "null": "422 region_hid: required",
         "value": "kept"
       },
       "ship_same_as_address": {
@@ -1783,12 +1783,12 @@
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "username": {
         "read": "a value",
-        "null": "422 username: must not be blank",
+        "null": "422 username: required",
         "value": "kept"
       }
     },
@@ -1805,12 +1805,12 @@
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "username": {
         "read": "a value",
-        "null": "422 username: must not be blank",
+        "null": "422 username: required",
         "value": "kept"
       }
     },
@@ -1827,12 +1827,12 @@
       },
       "kind": {
         "read": "a value",
-        "null": "422 kind: must not be blank",
+        "null": "422 kind: required",
         "value": "kept"
       },
       "username": {
         "read": "a value",
-        "null": "422 username: must not be blank",
+        "null": "422 username: required",
         "value": "kept"
       }
     }

@@ -144,7 +144,7 @@ def test_the_api_refuses_null_in_the_same_fields(make: Maker, client: TestClient
     )
     assert response.status_code == 422, response.text
     told = {one["field"]: one["message"] for one in response.json()["errors"]}
-    assert told == {"is_primary": YES_OR_NO, "role": BLANK}
+    assert told == {"is_primary": YES_OR_NO, "role": REQUIRED}
 
 
 def _owner_member(make: Maker) -> str:

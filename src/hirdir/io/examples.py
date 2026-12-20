@@ -68,7 +68,7 @@ def folder() -> Path:
     for candidate in (carried, code.parent.parent / "examples"):
         if (candidate / file_name(LOAD_ORDER[0])).is_file():
             return candidate
-    raise NotFound(f"the examples are not in this installation: there is no {carried}")
+    raise NotFound(f"the examples are not in this installation: no {carried}")
 
 
 def check(db: Session) -> None:

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, GetCoreSchemaHandler, GetJson
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema, PydanticCustomError, core_schema
 
+from hirdir.domain.errors import REQUIRED, TRUE_OR_FALSE
 from hirdir.io.background import WorkerState
 
 
@@ -20,14 +21,14 @@ class _NotNull:
     """A field of a change that always has a value, such as a name, a status or a yes or
     no (P-373 (7)). In a `PATCH` a field left out is left alone, and `null` clears a
     field. Such a field has nothing to be cleared to, so `null` in it is a `422` on it,
-    and never read as no change: "true or false" for a yes or no field, and "must not be
-    blank" for any other. The contract shows it without null.
+    and never read as no change: "true or false" for a yes or no field, and "required"
+    for any other. The contract shows it without null.
     """
 
     def __get_pydantic_core_schema__(
         self, source: Any, handler: GetCoreSchemaHandler
     ) -> CoreSchema:
-        said = "true or false" if bool in get_args(source) else "must not be blank"
+        said = TRUE_OR_FALSE if bool in get_args(source) else REQUIRED
 
         def refuse_null(value: Any) -> Any:
             if value is None:

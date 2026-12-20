@@ -91,10 +91,7 @@ def plan(
     place_codes: bool = False,
 ) -> Export:
     """Check what an export asks for, and return it ready to be written."""
-    if format_ not in files.FORMATS:
-        raise Invalid(
-            "the format is not acceptable", {"format": f"one of {', '.join(files.FORMATS)}"}
-        )
+    files.checked_format(format_)
     found = entity(which)
     listing = found.listing
     where = [filters.to_sql(filters.parse(filter_), listing.fields, settings.time_zone(db), db)]
@@ -295,10 +292,7 @@ def asked(db: Session, which: str, format_: str, whole_: bool, **narrowed: Any) 
 
 def everything(db: Session, format_: str) -> list[Export]:
     """Return the export of every table, whole, in the order files are loaded."""
-    if format_ not in files.FORMATS:
-        raise Invalid(
-            "the format is not acceptable", {"format": f"one of {', '.join(files.FORMATS)}"}
-        )
+    files.checked_format(format_)
     return [whole(db, name, format_) for name in LOAD_ORDER]
 
 

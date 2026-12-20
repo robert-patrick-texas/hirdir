@@ -10,6 +10,7 @@ import hirdir
 from hirdir import clock
 from hirdir.cli import client, inventory, people, profile, references
 from hirdir.cli.admin import admin
+from hirdir.cli.client import Format, Token, Url
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -30,10 +31,6 @@ app.command("import")(inventory.import_file)
 app.command("export")(inventory.export)
 app.command("renewals")(inventory.renewals_worklist)
 
-Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
-Token = Annotated[str | None, typer.Option(help="A session or service token.")]
-Format = Annotated[str, typer.Option("--format", help="table or json")]
-
 
 @app.command()
 def version() -> None:
@@ -46,8 +43,8 @@ def sign_in(
     url: Url = None,
     username: Annotated[str | None, typer.Option(help="Asked for when left out.")] = None,
 ) -> None:
-    """Sign in with a username and access code, and remember the session. An account that
-    holds no role is refused, with whom to ask, and no session is kept (P-299)."""
+    """Sign in with a username and access code, and remember the session. An account with
+    no role is refused, with whom to ask, and no session is kept."""
     target = client.load_target(url)
     target.token = ""
     if not target.url:
@@ -107,9 +104,7 @@ def users_list(
     ] = False,
     kind: Annotated[
         str | None,
-        typer.Option(
-            "--kind", metavar="person|service|agent", help="The accounts of one kind (P-316)."
-        ),
+        typer.Option("--kind", metavar="person|service|agent", help="The accounts of one kind."),
     ] = None,
     url: Url = None,
     token: Token = None,
@@ -150,10 +145,11 @@ def users_retire(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Retire the account of somebody who has left: it signs in no longer and loses its
-    groups, its role and its code. Prints its contact, the operators of that contact
-    and the agents answerable to it, and takes what becomes of each: --contact and, for
-    each, --operator and --agent (P-316)."""
+    """Retire the account of somebody who has left. It no longer signs in, and loses its
+    groups, its role and its code.
+
+    Prints its contact, the operators of that contact and the agents answerable to it.
+    Say what becomes of each: --contact, and --operator and --agent for each."""
     target = client.load_target(url, token)
     found = people.find_user(target, username)
     people.retire(
@@ -196,8 +192,8 @@ def users_bring_back(
         typer.Option(
             "--for",
             metavar="USER",
-            help="Of an agent: the person answerable for it from then on, which it needs "
-            "where its own is retired (P-316).",
+            help="Of an agent: the person answerable for it from then on. It needs one "
+            "where its own is retired.",
         ),
     ] = None,
     dry_run: people.DryRun = False,

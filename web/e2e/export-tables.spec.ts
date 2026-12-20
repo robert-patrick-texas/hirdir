@@ -439,7 +439,7 @@ test("an export a busy server refuses says so beside its button, and is pressed 
           type: "about:blank",
           title: "Busy",
           status: 503,
-          detail: "the server is busy and this request was not answered; try again shortly",
+          detail: "server busy. Try again in 5 seconds",
           errors: [],
           busy: { health: "busy", because: ["response_ms"], refusing: "long", retry_after: 5 },
         }),

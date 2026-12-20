@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from hirdir.domain.errors import Invalid
+from hirdir.domain.errors import Invalid, not_valid
 from hirdir.io import columns as cells
 from hirdir.io.columns import BLANK, Column, Unreadable
 from hirdir.io.entities import Entity, entity
@@ -55,14 +55,21 @@ def reason(name: str, message: str) -> dict[str, str]:
 
 def refuse(message: str, name: str = "file") -> Invalid:
     """Return the error for a file that cannot be read at all."""
-    return Invalid("the file is not acceptable", {name: message})
+    return Invalid(not_valid("the file"), {name: message})
 
 
 def checked_mode(mode: Any) -> str:
     """Return a mode an import may run in."""
     if mode not in MODES:
-        raise Invalid("the mode is not acceptable", {"mode": f"one of {', '.join(MODES)}"})
+        raise Invalid(not_valid("the mode"), {"mode": f"one of {', '.join(MODES)}"})
     return mode
+
+
+def checked_format(format_: Any) -> str:
+    """Return a format a file may be in."""
+    if format_ not in FORMATS:
+        raise Invalid(not_valid("the format"), {"format": f"one of {', '.join(FORMATS)}"})
+    return format_
 
 
 def _known(which: Entity, names: Iterable[str]) -> list[Column]:
@@ -175,8 +182,7 @@ def read(
             raise Invalid("a CSV file needs its entity", {"entity": "say which records it holds"})
         which = entity(entity_name)
         return Parsed(which, checked_mode(mode or "upsert"), _read_csv(which, text))
-    if format_ != "json":
-        raise Invalid("the format is not acceptable", {"format": f"one of {', '.join(FORMATS)}"})
+    checked_format(format_)
     try:
         envelope = json.loads(text)
     except ValueError, RecursionError:

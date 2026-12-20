@@ -101,6 +101,7 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.addresses import comparable
+from hirdir.domain.errors import no_such
 from hirdir.domain.items import MAX_DEPTH, mac_digits, shown_name_sql
 from hirdir.io import hosted
 from hirdir.io.filters import Field, refuse
@@ -586,7 +587,7 @@ def _within(
     def test(db: Session, text: str) -> ColumnElement[bool]:
         place = geography.find_place(db, text)
         if place is None:
-            raise refuse(f"there is no region, site or location {text}")
+            raise refuse(no_such("region, site or location", text))
         if place.level == geography.REGION:
             return false() if region is None else region.in_(geography.regions_beneath(place.hid))
         if place.level == geography.SITE:
@@ -653,7 +654,7 @@ def _under_group() -> tuple[ColumnElement[Any], Callable[[Session, str], ColumnE
     def test(db: Session, text: str) -> ColumnElement[bool]:
         found = db.get(DeviceGroup, text.strip()) or groups.find_group(db, text)
         if found is None:
-            raise refuse(f"there is no device group {text}")
+            raise refuse(no_such("device group", text))
         return Item.hid.in_(select(under.c.item_hid).where(under.c.group_hid == found.hid))
 
     return some.scalar_subquery(), test

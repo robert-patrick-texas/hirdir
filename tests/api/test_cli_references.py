@@ -202,4 +202,4 @@ def test_a_model_is_named_by_an_alias_of_its_pid_where_no_pid_is_it(
         "references", "link", "https://www.example.com/", "--to", "model:C9300", "--kind",
         "data_sheet", "--title", "Data sheet", expect=4,
     )  # fmt: skip
-    assert "there is no model C9300" in refused.output
+    assert "hirdir: no model C9300" in refused.output

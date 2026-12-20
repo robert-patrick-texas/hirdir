@@ -14,7 +14,7 @@ from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Annotated, Any
 
 import httpx2
 import typer
@@ -25,6 +25,11 @@ EXIT_CONFLICT = 5
 EXIT_SERVER = 6
 # How many links one may lead to another through, as Linux follows them.
 MAX_LINKS = 40
+
+# The options that most client commands take.
+Url = Annotated[str | None, typer.Option(help="The server, such as https://host/hirdir.")]
+Token = Annotated[str | None, typer.Option(help="A session or service token.")]
+Format = Annotated[str, typer.Option("--format", help="table or json")]
 
 
 @dataclass

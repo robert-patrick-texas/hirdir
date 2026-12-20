@@ -134,9 +134,9 @@ def undecided(route: APIRoute) -> str | None:
         return "one route for GET and for another method: give each a route of its own"
     if not audited(route) and path not in LONG_POSTS and path not in READ_POSTS:
         return (
-            "it takes no audit context, so it stores no change: name it in READ_POSTS "
-            "if it reads, in LONG_POSTS if it is long by nature, or give it the audit "
-            "context if it stores a change"
+            "it takes no audit context, so it stores no change. Name it in READ_POSTS if it "
+            "reads, or in LONG_POSTS if it is long by nature. Give it the audit context if it "
+            "stores a change"
         )
     return None
 

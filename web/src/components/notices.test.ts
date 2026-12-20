@@ -31,7 +31,7 @@ const TOO_MANY = new ApiError({ status: 429, title: "Too Many Requests", retryAf
 const WAITED = new ApiError({
   status: 503,
   title: "Busy",
-  detail: "another change is being stored and this one was not made; try again in a moment",
+  detail: "not saved: another change was being stored. Try again in a moment",
 });
 // A 503 of something in front of the server, with no problem of the server's.
 const PROXY = new ApiError({ status: 503, title: "The server answered 503" });
@@ -88,7 +88,7 @@ describe("the kind of a notice, by its class (P-387 (2))", () => {
   it("is a warning for a change refused because another was being stored", () => {
     expect(classOf(problem(WAITED))).toBe("alert alert-warn");
     expect(text(problem(WAITED))).toBe(
-      "Busy. Another change is being stored and this one was not made; try again in a moment.",
+      "Busy. Not saved: another change was being stored. Try again in a moment.",
     );
   });
 

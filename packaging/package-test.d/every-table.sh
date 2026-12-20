@@ -1375,7 +1375,7 @@ no_role_made() {
     api GET '/audit-events?limit=1'
     events_then=$(json_field total)
     inside hirdir admin create-user pkg-admin-made --name 'Example Unmade Person' >"$work/create-user.log" 2>&1 || code=$?
-    made="$code $(matches '^hirdir: a person is made with a role, since an account with no role does not sign in: give --role, a --group that grants one, or --no-role to make it with none$' "$work/create-user.log") $(matches '^access code: ' "$work/create-user.log")"
+    made="$code $(matches '^hirdir: an account with no role does not sign in: give --role, a --group that grants one, or --no-role$' "$work/create-user.log") $(matches '^access code: ' "$work/create-user.log")"
     api GET '/users?retired=yes&limit=1000'
     made="$made $(($(json_field total) - users_then))"
     authorized GET "$prefix/api/v1/contacts" --get --data-urlencode 'filter=name:eq:Example Unmade Person'

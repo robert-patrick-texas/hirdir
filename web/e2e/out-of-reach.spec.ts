@@ -529,8 +529,8 @@ test("a busy server is said with its wait, and Try again asks at once; a job tha
   await reads.more("list", 1);
 
   // Gone, as where a backup from before it was put back: the server's words, and no more reads.
-  reads.job = { status: 404, title: "Not found", detail: `there is no import ${hid}` };
-  await expect(job.locator(".alert-error")).toHaveText(`Not found. There is no import ${hid}.`);
+  reads.job = { status: 404, title: "Not found", detail: `no import ${hid}` };
+  await expect(job.locator(".alert-error")).toHaveText(`Not found. No import ${hid}.`);
   await expect(page.getByTestId("trying")).toHaveCount(0);
   await expect(page.getByTestId("apply-progress")).toHaveCount(0);
   const asked = reads.sent.job;
@@ -599,8 +599,8 @@ test("the panel of a bulk edit says it as the Import page does, once, and lets g
     }
   }
   // Gone from the server: its words, the two ways on, and nothing of the job.
-  reads.job = { status: 404, title: "Not found", detail: "there is no import" };
-  await expect(shown.locator(".alert-error")).toHaveText("Not found. There is no import.");
+  reads.job = { status: 404, title: "Not found", detail: "no such import" };
+  await expect(shown.locator(".alert-error")).toHaveText("Not found. No such import.");
   await expect(words).toHaveCount(0);
   await expect(page.getByTestId("apply-progress")).toHaveCount(0);
   await expect(shown.getByRole("button")).toHaveText(["Change the edit", "Close"]);
