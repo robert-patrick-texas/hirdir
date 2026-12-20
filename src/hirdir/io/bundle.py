@@ -86,7 +86,17 @@ MODEL = ("vendor", "pid", "model_name", "catalog_entry_hid", "kind", "type", "fu
 NO_MODEL: dict[str, Any] = dict.fromkeys(MODEL)
 # What the catalog of a bundle holds of a vendor and of a model, besides its keys (P-391).
 VENDOR = ("name", "aliases", "enterprise_number")
-ENTRY = ("pid", "pid_aliases", "model_name", "kind", "type", "function", "sys_object_ids")
+ENTRY = (
+    "pid",
+    "pid_aliases",
+    "model_name",
+    "kind",
+    "type",
+    "function",
+    # The platform the model usually runs (P-393).
+    "platform",
+    "sys_object_ids",
+)
 CODELESS = "it has no code"
 # One from before 0.9.20, when such a code was taken.
 BAD_CODE = "its code holds a line break or a control character"
@@ -438,6 +448,14 @@ class Bundle:
             self.used.add(hid)
         return self.models.get(hid or "", NO_MODEL)
 
+    def _platform(self, item: Item | None, model: str | None) -> str | None:
+        """Return the platform a device runs: the item's own, else its model's, worked out
+        as it is read and never copied down (P-393)."""
+        if item is not None and item.platform is not None:
+            return item.platform
+        entry = self.catalog.get(model or "")
+        return entry.platform if entry is not None else None
+
     def _vendor(self, hid: str | None) -> str | None:
         """Return the name of a vendor, a carrier's among them."""
         found = self.vendors.get(hid or "")
@@ -480,6 +498,7 @@ class Bundle:
                     "asset_tag": item.asset_tag,
                 }
                 | self._model(item.catalog_entry_hid)
+                | {"platform": self._platform(item, item.catalog_entry_hid)}
                 | self._of_device(items.RECORD_TYPE, item, _admin_state(item))
             )
         return out
@@ -582,6 +601,7 @@ class Bundle:
             )
             models = {item.catalog_entry_hid for _, item in its}
             model = models.pop() if len(models) == 1 else None
+            model = (answers.catalog_entry_hid if answers else None) or model
             states = {_admin_state(item) for _, item in its}
             out.append(
                 _keys(group)
@@ -600,7 +620,9 @@ class Bundle:
                     "serial_number": answers.serial_number if answers else None,
                     "asset_tag": None,
                 }
-                | self._model((answers.catalog_entry_hid if answers else None) or model)
+                | self._model(model)
+                # The platform of the member it answers as, as its model is (P-393).
+                | {"platform": self._platform(answers, model)}
                 | self._of_device(
                     groups.RECORD_TYPE,
                     group,

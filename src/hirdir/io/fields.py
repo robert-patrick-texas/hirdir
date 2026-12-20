@@ -199,6 +199,10 @@ def _effective(name: str) -> Field:
     if name == not_renewed.FIELD:
         # Its own, or its model's; blank for an item with no model and no word of its own.
         return Field("boolean", not_renewed.value_of(Item, CatalogEntry))
+    if name == "platform":
+        # A value of the list: its own, or its model's usual one; blank where neither has
+        # one (P-393).
+        return Field("choice", func.coalesce(own, CatalogEntry.platform, type_=own.type))
     kind = (
         "date"
         if name in ("end_of_sale", "end_of_sw_support", "end_of_hw_support", "ldos")
@@ -1389,6 +1393,8 @@ ITEMS = Listing(
         **_columns(Item, "number", *_INHERITED_AMOUNTS),
         # Its own word on renewing its support: blank has its model's.
         not_renewed.FIELD: Field("boolean", Item.do_not_renew),
+        # Its own platform: blank has its model's (P-393).
+        "platform": Field("choice", Item.platform),
         **{f"effective.{name}": _effective(name) for name in inheritance.ITEM_FIELDS},
         "effective.owner_hid": Field("reference", OWNER_IN_FORCE),
         "effective.location_hid": Field("reference", LOCATION_IN_FORCE),
@@ -1452,6 +1458,7 @@ ITEMS = Listing(
         "catalog.kind": Field("choice", CatalogEntry.kind),
         "catalog.type": Field("choice", CatalogEntry.type),
         "catalog.function": Field("choice", CatalogEntry.function),
+        "catalog.platform": Field("choice", CatalogEntry.platform),
         # The owner in force: a minor item has the owner of the item it is in.
         "owner.label": Field("text", Owner.label),
         "tags": _tags("item", Item),
@@ -1922,7 +1929,14 @@ CATALOG_ENTRIES = Listing(
         "pid_aliases": _of_list(CatalogEntry.pid_aliases),
         "sys_object_ids": _of_list(CatalogEntry.sys_object_ids),
         **_columns(
-            CatalogEntry, "choice", "kind", "type", "function", "review_status", "record_status"
+            CatalogEntry,
+            "choice",
+            "kind",
+            "type",
+            "function",
+            "platform",
+            "review_status",
+            "record_status",
         ),
         **_columns(CatalogEntry, "date", *_INHERITED_DATES),
         **_columns(CatalogEntry, "number", *_INHERITED_AMOUNTS, "stack_discount_pct"),

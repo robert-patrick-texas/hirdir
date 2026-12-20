@@ -1634,6 +1634,8 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
         "kind": "hardware",
         "type": "switch",
         "function": "access",
+        # A model with no one platform it usually runs (P-393).
+        "platform": None,
         "sys_object_ids": ["1.3.6.1.4.1.9.1.2494"],
     }
     assert (entries["C9500-48Y4C"]["pid_aliases"], entries["C9500-48Y4C"]["sys_object_ids"]) == (
@@ -1642,3 +1644,78 @@ def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
     )
     assert watched["devices"][0]["catalog_entry_hid"] == entries["C9300-24P"]["id"] == named["hid"]
     assert watched["devices"][1]["catalog_entry_hid"] == entries["C9500-24Y4C"]["id"]
+
+
+# --- S80: the platform of a model and of an item ---------------------------------------------
+
+
+def test_s80_a_model_and_an_item_have_a_platform_that_the_files_and_every_bundle_carry(
+    admin: Desk, desk: Desk, tmp_path: Path
+) -> None:
+    monitor = admin.monitor()
+    # A model is given the platform cisco_ios, and a second model none.
+    catalyst = desk.entry("C9300-48P", model_name="Catalyst 9300", platform="cisco_ios")
+    nexus = desk.entry("N9K-C93180YC-FX", model_name="Nexus 93180YC-FX")
+    assert (catalyst["platform"], nexus["platform"]) == ("cisco_ios", None)
+    # A switch of each is registered with the monitor.
+    switches = []
+    for number, entry, hostname in ((1, catalyst, "site2-sw-01"), (2, nexus, "site2-nx-01")):
+        switch = desk.post(
+            "/items",
+            {
+                "catalog_entry_hid": entry["hid"],
+                "serial_number": f"FCW0000X00{number}",
+                "hostname": hostname,
+                "lifecycle_state": "Prod",
+            },
+        )
+        desk.registered(monitor, item_hid=switch["hid"], external_id=f"node-{number}")
+        switches.append(switch)
+    first, second = switches
+    # The second is given its own platform, cisco_nxos.
+    path = f"/items/{second['hid']}"
+    own = desk.patch(path, {"row_version": desk.get(path)["row_version"], "platform": "cisco_nxos"})
+    assert own["platform"] == "cisco_nxos"
+
+    def platform(item: dict[str, Any]) -> tuple[str | None, str, str | None]:
+        """The platform in force that the page of an item shows, and where it comes from."""
+        found = desk.get(f"/items/{item['hid']}")["effective"]["platform"]
+        return found["value"], found["source"], found["source_hid"]
+
+    assert platform(first) == ("cisco_ios", "catalog", catalyst["hid"])
+    assert platform(second) == ("cisco_nxos", "own", second["hid"])
+
+    # A file of models and a file of items are written, and load back with no change.
+    def exported(entity: str, **more: Any) -> str:
+        response = desk.client.post("/exports", json={"entity": entity, "format": "csv", **more})
+        assert response.status_code == 200, response.text
+        return response.text
+
+    models, items = exported("catalog_entries"), exported("items", include_sources=True)
+    heads = next(csv.reader(io.StringIO(models)))
+    assert heads.index("platform") == heads.index("function") + 1
+    rows = {row["hostname"]: row for row in csv.DictReader(io.StringIO(items))}
+    assert {name: (row["platform"], row["platform_source"]) for name, row in rows.items()} == {
+        "site2-sw-01": ("cisco_ios", "catalog"),
+        "site2-nx-01": ("cisco_nxos", "own"),
+    }
+    for entity, written in (("catalog_entries", models), ("items", items)):
+        assert counts(desk.apply(desk.preview(entity, written))) == (0, 0, 2, 0, 0), entity
+    assert platform(first) == ("cisco_ios", "catalog", catalyst["hid"])
+    assert desk.get(f"/items/{first['hid']}")["platform"] is None
+
+    # The bundle is written whole and for the monitor.
+    whole, watched = desk.bundle(), desk.bundle(audience=monitor["short_name"])
+    for name, bundle in (("whole", whole), ("monitor", watched)):
+        held_to_the_contract(bundle, tmp_path / f"{name}.json")
+        assert bundle["contract_version"] == "1.4.0", name
+        entries = {one["pid"]: one["platform"] for one in bundle["catalog_entries"]}
+        assert entries == {"C9300-48P": "cisco_ios", "N9K-C93180YC-FX": None}, name
+        devices = {one["hostname"]: one["platform"] for one in bundle["devices"]}
+        assert devices == {"site2-sw-01": "cisco_ios", "site2-nx-01": "cisco_nxos"}, name
+
+    # A platform that is not on the list is refused at the field.
+    for kind, record in (("items", first), ("catalog-entries", nexus)):
+        where = f"/{kind}/{record['hid']}"
+        body = {"row_version": desk.get(where)["row_version"], "platform": "cisco_xe"}
+        assert set(desk.refused(where, body, "PATCH")) == {"platform"}, kind

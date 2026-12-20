@@ -101,6 +101,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         # Every item of the model reaches its data sheet, and a file or a device that gives
         # its PID with the licence it came with finds it (P-337).
         {
+            "platform": "cisco_ios",
             "pid_aliases": ["C9300-48P-A", "C9300-48P-E"],
             "links": [
                 {"url": "https://www.example.com/catalyst-9300/datasheet.pdf", "text": "Data sheet"}
@@ -118,7 +119,12 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "1",
         "520",
         "2031-10-31",
-        {"end_of_sale": date(2026, 10, 31), "successor": "C9300-48P", "tags": ["refresh-2030"]},
+        {
+            "platform": "cisco_ios",
+            "end_of_sale": date(2026, 10, 31),
+            "successor": "C9300-48P",
+            "tags": ["refresh-2030"],
+        },
     ),
     (
         "Cisco",
@@ -131,7 +137,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "2.5",
         "3900",
         "2035-01-31",
-        {},
+        {"platform": "cisco_ios"},
     ),
     (
         "Cisco",
@@ -145,6 +151,8 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "610",
         "2028-11-30",
         {
+            # IOS XE, which the list names as IOS (P-393).
+            "platform": "cisco_ios",
             "end_of_sale": date(2023, 11, 30),
             "end_of_sw_support": date(2026, 11, 30),
             "end_of_hw_support": date(2028, 11, 30),
@@ -162,7 +170,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "3",
         "4200",
         "2033-07-31",
-        {},
+        {"platform": "cisco_ios"},
     ),
     (
         "Cisco",
@@ -175,6 +183,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "0.2",
         "95",
         "2032-05-31",
+        # An access point runs no one platform of the list: see the items.
         {},
     ),
     (
@@ -202,7 +211,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "1",
         "1300",
         "2035-03-31",
-        {"stack_discount_pct": Decimal("30")},
+        {"platform": "juniper_junos", "stack_discount_pct": Decimal("30")},
     ),
     (
         "Juniper",
@@ -215,7 +224,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "1.5",
         "480",
         "2029-08-31",
-        {},
+        {"platform": "juniper_junos"},
     ),
     (
         "Palo Alto Networks",
@@ -254,7 +263,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "0.5",
         "500",
         None,
-        {},
+        {"platform": "linux"},
     ),
     (
         "Example Software",
@@ -1245,6 +1254,9 @@ def _items() -> list[dict[str, Any]]:
         190,
         in_service_on=date(2024, 5, 20),
     )
+    # The first runs the controller that is built into the access point, whose command line
+    # is IOS XE: a platform of its own, where its model has none (P-393).
+    access_points[0]["platform"] = "cisco_ios"
     phones = _hardware(
         "CP-8851-K9",
         "Cisco",
