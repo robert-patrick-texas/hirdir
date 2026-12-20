@@ -24,7 +24,15 @@ import { fieldErrors } from "../lib/problems";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
-import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved, TAG_HINT } from "../lib/words";
+import {
+  LOADING,
+  removeFrom,
+  retireWhat,
+  SHOW_DRAFTS,
+  SHOW_RETIRED,
+  saved,
+  TAG_HINT,
+} from "../lib/words";
 
 type Owner = Schemas["OwnerOut"];
 
@@ -465,7 +473,7 @@ function People({ owner, mayEdit, onChanged, onReload }: PeopleProps) {
                         {mayRemove(member, members) ? (
                           <ConfirmButton
                             label="Remove"
-                            title={`Remove ${member.contact.name} from ${owner.label}?`}
+                            title={removeFrom(member.contact.name, owner.label)}
                             confirmLabel="Remove"
                             onConfirm={() => remove(member)}
                             disabled={action.busy}

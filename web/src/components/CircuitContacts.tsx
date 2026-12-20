@@ -32,7 +32,7 @@ import { useAction, useRemoved } from "../lib/hooks";
 import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
-import { NO_CONTACT_CHOSEN, WHOLE_NUMBER } from "../lib/words";
+import { NO_CONTACT_CHOSEN, removeFrom, WHOLE_NUMBER } from "../lib/words";
 import { Dash } from "./CircuitParts";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
@@ -455,7 +455,7 @@ function OwnNamings(props: CircuitContactsProps) {
                       />
                       <ConfirmButton
                         label="Remove"
-                        title={`Remove ${naming.contact.name} from ${circuit.name}?`}
+                        title={removeFrom(naming.contact.name, circuit.name)}
                         confirmLabel="Remove the naming"
                         onConfirm={() => remove(naming)}
                         disabled={removing.busy}
