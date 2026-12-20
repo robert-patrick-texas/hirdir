@@ -81,7 +81,7 @@ def server_busy(reading: load.Reading) -> JSONResponse:
     return problem(
         503,
         "Busy",
-        "server busy, request not answered; try again shortly",
+        f"server busy. Try again in {load.RETRY_SECONDS} seconds",
         headers={"Retry-After": str(load.RETRY_SECONDS)},
         busy=reading,
     )
@@ -156,7 +156,9 @@ def install(app: FastAPI) -> None:
     async def _collision(_: Request, error: IntegrityError) -> JSONResponse:
         # A uniqueness rule is checked before a write, and by the database as well.
         # This is the database's refusal, when two requests passed the check together.
-        return problem(409, "Conflict", "not saved: it clashes with a record saved a moment ago")
+        return problem(
+            409, "Conflict", "not saved: it clashes with a record saved a moment ago. Try again"
+        )
 
     @app.exception_handler(idempotent.Replayed)
     async def _replayed(_: Request, error: idempotent.Replayed) -> Response:

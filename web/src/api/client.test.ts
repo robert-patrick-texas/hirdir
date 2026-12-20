@@ -273,7 +273,7 @@ describe("503", () => {
     type: "about:blank",
     title: "Busy",
     status: 503,
-    detail: "the server is busy and this request was not answered; try again shortly",
+    detail: "server busy. Try again in 5 seconds",
     errors: [],
     busy: { health: "very_slow", because: ["cpu_percent"], refusing: "long", retry_after: 5 },
   };
@@ -342,7 +342,7 @@ describe("503", () => {
       problem(
         503,
         "Busy",
-        "another change is being stored and this one was not made; try again in a moment",
+        "not saved: another change was being stored. Try again in a moment",
         [],
         { "Retry-After": "1" },
       ),
@@ -350,9 +350,7 @@ describe("503", () => {
     const error = await thrownBy(() => client.request("get", "/api/v1/vendors"));
     expect(error.busy).toBeNull();
     expect(error.retryAfter).toBe(1);
-    expect(error.message).toBe(
-      "another change is being stored and this one was not made; try again in a moment",
-    );
+    expect(error.message).toBe("not saved: another change was being stored. Try again in a moment");
   });
 
   it("is not busy for a member of another shape, nor on another status", async () => {
@@ -668,7 +666,7 @@ describe("upload", () => {
 
   it("throws a file refused whole, and one that is too large, with the server's words", async () => {
     const refused = setup(() =>
-      problem(422, "Invalid input", "the file is not acceptable", [
+      problem(422, "Invalid input", "the file is not valid", [
         { field: "column", message: "'rack_colour' is not a column of items" },
       ]),
     );

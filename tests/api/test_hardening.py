@@ -11,6 +11,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, event
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from hirdir.db import dialect
@@ -74,6 +75,35 @@ def test_of_two_edits_against_one_version_only_the_first_is_applied(
     assert now["description"] in ("first", "second")
     events = make.audit(record_type="item", action="update")
     assert [event["changes"][0]["new"] for event in events] == [now["description"]]
+
+
+@pytest.mark.parametrize(
+    ("raised", "status", "detail"),
+    [
+        (
+            IntegrityError("UPDATE", {}, Exception("UNIQUE constraint failed")),
+            409,
+            "not saved: it clashes with a record saved a moment ago. Try again",
+        ),
+        (
+            OperationalError("UPDATE", {}, Exception("database is locked")),
+            503,
+            "not saved: another change was being stored. Try again in a moment",
+        ),
+    ],
+    ids=["clash", "waited"],
+)
+def test_a_change_the_database_refuses_says_it_was_not_saved_and_what_to_do(
+    make: Maker, monkeypatch, raised: Exception, status: int, detail: str
+) -> None:
+    item = make.item(name="site2-sw-access-01")
+
+    def refuse(*_: object, **__: object) -> None:
+        raise raised
+
+    monkeypatch.setattr(records, "apply", refuse)
+    body = {"row_version": item["row_version"], "description": "changed"}
+    assert make.patch(f"/items/{item['hid']}", body, status)["detail"] == detail
 
 
 def test_of_two_creates_of_one_serial_number_one_is_a_conflict(
