@@ -3180,6 +3180,25 @@ Going back to 0.9.27 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.27_amd64.deb
 ```
 
+### From 0.9.28 to 0.9.29
+
+The schema stays at revision `0023`: 0.9.29 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+scripts that read this:
+
+- **`hirdir users bring-back`** prints "klee brought back, with the viewer role and no
+  group", where it printed "klee is active again, with …" (P-392). A script that matches
+  that line must change.
+- **`hirdir circuit-groups add` and `remove`** print "1 circuit in all" for one circuit,
+  where they printed "1 circuits in all".
+
+Going back to 0.9.28 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.28_amd64.deb
+```
+
 ## Remove
 
 ```bash
