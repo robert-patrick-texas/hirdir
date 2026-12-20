@@ -49,11 +49,12 @@ function workers(): number {
  * one file and covers a thousand at once: each is one change that holds the database's
  * one writer for seconds, and a sign-in or a save of another file that waits longer
  * than the server's `busy_timeout` is answered Busy. stale-term.spec.ts then changes
- * the `time_zone` setting, which every file reads. See rule 5 at the top of
- * e2e/support.ts.
+ * the `time_zone` setting, which every file reads. system-kinds.spec.ts makes the kind
+ * `other` inactive for a moment, and a system that another file makes with no kind is
+ * then refused. See rule 5 at the top of e2e/support.ts.
  */
 const HOLDS_THE_WRITER = /cover-many\.spec\.ts$/;
-const AFTER_THE_OTHERS = /stale-term\.spec\.ts$/;
+const AFTER_THE_OTHERS = /(stale-term|system-kinds)\.spec\.ts$/;
 /**
  * 0.7.0: the renewal alert is of the whole inventory, so what renewal-alert.spec.ts sees
  * depends on every contract that any file makes. It runs by itself, once every other

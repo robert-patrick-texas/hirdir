@@ -87,7 +87,7 @@ test("a priority that is no number is said under its box, wherever a contact has
     // The server's refusal is said there too.
     await box.fill("0");
     await box.press("Enter");
-    await expect(form).toContainText("greater than or equal to 1");
+    await expect(form).toContainText("at least 1");
     await expect(box).toBeFocused();
     await box.fill("2");
     await box.press("Enter");

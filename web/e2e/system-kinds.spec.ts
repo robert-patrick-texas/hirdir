@@ -14,8 +14,7 @@
 // other files read, in two ways. Its own kind, which it adds, renames and makes inactive,
 // is read by no other file. And it makes `other` inactive for a moment, and active again
 // however the scenario ends: while it is inactive a system made with no kind is refused,
-// and no other file makes one so (systems.spec.ts chooses Monitoring and SDN controller).
-// So it runs beside the others.
+// and many other files make one so. So it runs after the others (playwright.config.ts).
 
 import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import { type Headers, session } from "./referenceSteps";

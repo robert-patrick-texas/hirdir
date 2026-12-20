@@ -47,7 +47,9 @@
 //      It runs in the project "after the others", which waits for the files of every
 //      browser to end, and which Playwright does not run at all when one of them
 //      failed; scripts/browser.sh runs each such project with --no-deps, after the
-//      others, whatever failed before. A file whose
+//      others, whatever failed before. system-kinds.spec.ts runs there too: it makes
+//      the kind `other` inactive for a moment, and a system made with no kind is then
+//      refused. A file whose
 //      changes are large enough to hold the database's one writer for seconds, as
 //      cover-many.spec.ts does with a thousand rows at once, cannot run beside the
 //      others either: a sign-in or a save of another file that waits longer than the

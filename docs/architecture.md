@@ -1192,7 +1192,9 @@ name whatever the random part of its mark starts with.
 No file changes what the others read, a setting, a list of choices or a lifecycle rule,
 but `weights.spec.ts`, `product.spec.ts`, `busy.spec.ts` and `formats.spec.ts`, above, and one more: `stale-term.spec.ts` changes `time_zone` so that a day comes, and so runs in a
 Playwright project of its own after all the others, puts the setting back, and is run
-by itself with `--no-deps`. Nor does any file hold the one writer for long beside the
+by itself with `--no-deps`. `system-kinds.spec.ts` runs in that project too: it makes
+the kind `other` inactive for a moment, and a system that another file makes with no
+kind is refused while it is. Nor does any file hold the one writer for long beside the
 others but one: `cover-many.spec.ts` loads a thousand switches from a file and covers a
 thousand at once, each a change that holds the writer for seconds, which makes a
 sign-in of another file wait past `busy_timeout` and be answered Busy. It runs in a
