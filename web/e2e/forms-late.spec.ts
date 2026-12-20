@@ -20,7 +20,7 @@
 //      after its own save and after someone else's change; a blank clears the description,
 //      and a blank name is refused in the page, before anything is sent.
 //   9. On a user's page, a stale refusal under the contact forms, Another contact, or none,
-//      Take its contact away and Answerable to, goes once Reload reads the user again.
+//      Remove its contact and Answerable to, goes once Reload reads the user again.
 //  10. Once a record is read again after a save whose answer was lost, a later stale save
 //      says that someone else changed the record, not that the lost save may have.
 //  11. 0.9.25: before that, a stale refusal of any form of the record says that the lost save
@@ -266,7 +266,7 @@ test("once a user's contact is taken away, or another is given, the choice of it
   // None: the choice offers a contact again, and no longer to take one away.
   const another = region(page, "Another contact, or none");
   await another.getByRole("radio", { name: "None", exact: true }).check();
-  await another.getByRole("button", { name: "Take its contact away" }).click();
+  await another.getByRole("button", { name: "Remove its contact" }).click();
   await expect(facts).toContainText(`${username} has no contact`);
   const give = region(page, "Give it a contact");
   await expect(give.getByRole("radio", { name: "A contact there is" })).toBeChecked();
@@ -526,7 +526,7 @@ test("on a user's page, a stale refusal under Another contact, or none goes once
   await page.goto(`./admin/users/${ray.hid}`);
   await settled();
   const another = region(page, "Another contact, or none");
-  const take = another.getByRole("button", { name: "Take its contact away" });
+  const take = another.getByRole("button", { name: "Remove its contact" });
   await staleUntilReload({
     page,
     settled,
@@ -546,7 +546,7 @@ test("on a user's page, a stale refusal under Another contact, or none goes once
   await expectClean(page, seen, ["409 PATCH"]);
 });
 
-test("a stale refusal under Take its contact away, of a retired account, goes once Reload reads it again", async ({
+test("a stale refusal under Remove its contact, of a retired account, goes once Reload reads it again", async ({
   page,
   account,
   request,
@@ -564,10 +564,10 @@ test("a stale refusal under Take its contact away, of a retired account, goes on
   await late(page);
   await page.goto(`./admin/users/${mia.user.hid}`);
   await settled();
-  const take = region(page, "Take its contact away");
+  const take = region(page, "Remove its contact");
   const press = async () => {
-    await take.getByRole("button", { name: "Take its contact away" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Take its contact away" }).click();
+    await take.getByRole("button", { name: "Remove its contact" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove its contact" }).click();
   };
   await staleUntilReload({ page, settled, request, headers, path, form: take, press });
   // Pressed again, it goes with the version read again.

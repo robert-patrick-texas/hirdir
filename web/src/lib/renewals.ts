@@ -29,7 +29,7 @@ export const RENEWAL_SECTIONS: readonly SectionInfo[] = [
     value: "lapsed",
     label: "Lapsed",
     about:
-      "Their period has ended while they still say Active: they cover nothing. Renew each, or say that it has expired or that its renewal is pending.",
+      "Their period has ended while they still say Active: they cover nothing. Renew each, or mark it expired or its renewal pending.",
     of: "contracts",
   },
   {
@@ -43,7 +43,7 @@ export const RENEWAL_SECTIONS: readonly SectionInfo[] = [
     value: "overdue",
     label: "Pending too long",
     about:
-      "Of those whose renewal is pending, the ones pending for longer than the setting renewal_pending_overdue_days: somebody should ask why.",
+      "Of those whose renewal is pending, the ones pending for longer than the setting renewal_pending_overdue_days: ask why.",
     of: "contracts",
   },
   {

@@ -250,7 +250,7 @@ describe("how a cluster is managed", () => {
 
 describe("serialSourceText", () => {
   it("says which master the serial number of a stack is read from", () => {
-    expect(serialSourceText("observed")).toBe("read from the master that is seen");
+    expect(serialSourceText("observed")).toBe("read from the master seen");
     expect(serialSourceText("intended")).toBe("read from the intended master");
     expect(serialSourceText(null)).toBe("");
   });

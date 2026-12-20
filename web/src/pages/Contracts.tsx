@@ -695,9 +695,7 @@ export function ContractDetail() {
                     data-began-by={record.part_began_by ?? ""}
                   >
                     Since {record.part_began_on}
-                    {record.part_began_by
-                      ? `, begun by ${beganByLabel(record.part_began_by).toLowerCase()}`
-                      : ""}
+                    {record.part_began_by ? ` · ${beganByLabel(record.part_began_by)}` : ""}
                   </dd>
                 </>
               )}

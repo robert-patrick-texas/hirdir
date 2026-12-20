@@ -140,7 +140,7 @@ test("review 2: a retired service account is offered no new token, and its token
   // made again, and the old one stays revoked.
   await region(page, "Retired").getByRole("button", { name: "Bring back" }).click();
   await page.getByTestId("bring-back-user").getByRole("button", { name: "Bring back" }).click();
-  await expect(page.getByText(`The service account ${username} is active again`)).toBeVisible();
+  await expect(page.getByText(`Service account ${username} brought back`)).toBeVisible();
   await expect(tokens.locator("form")).toHaveCount(1);
   await expect(tokens.getByLabel("Name (required)")).toBeVisible();
   await expect(row).toContainText("Revoked");
@@ -386,7 +386,7 @@ test("review 7: Reload in a confirmation that is stale keeps it open, with what 
   await expectClean(page, seen, ["409 POST"]);
 });
 
-test("review 8: Take its contact away, of a retired account, asks first", async ({
+test("review 8: Remove its contact, of a retired account, asks first", async ({
   page,
   account,
   request,
@@ -402,9 +402,9 @@ test("review 8: Take its contact away, of a retired account, asks first", async 
   await signIn(page, account);
 
   await openUser(page, mia.user);
-  const take = region(page, "Take its contact away");
+  const take = region(page, "Remove its contact");
   const facts = page.getByTestId("user-person");
-  await take.getByRole("button", { name: "Take its contact away" }).click();
+  await take.getByRole("button", { name: "Remove its contact" }).click();
   const ask = page.getByRole("dialog");
   await expect(ask).toContainText("gets no contact again until it is brought back");
   // Cancelled, nothing is changed.
@@ -414,8 +414,8 @@ test("review 8: Take its contact away, of a retired account, asks first", async 
     (await read<{ contact: unknown }>(request, headers, `/users/${mia.user.hid}`)).contact,
   ).not.toBeNull();
   // Confirmed, the contact is taken away.
-  await take.getByRole("button", { name: "Take its contact away" }).click();
-  await ask.getByRole("button", { name: "Take its contact away" }).click();
+  await take.getByRole("button", { name: "Remove its contact" }).click();
+  await ask.getByRole("button", { name: "Remove its contact" }).click();
   await expect(facts).toContainText("has no contact");
   await expectClean(page, seen);
 });

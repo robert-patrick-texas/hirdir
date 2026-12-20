@@ -107,7 +107,8 @@ test("the groups ticked now are registered with a system, and leave it, by two b
   await asks.getByRole("button", { name: "Cancel" }).click();
   await expect(outcome).toHaveCount(0);
   await leave.click();
-  await asks.getByRole("button", { name: "Remove" }).click();
+  await expect(asks.getByRole("heading")).toHaveText(`1 group leaves ${monitor}?`);
+  await asks.getByRole("button", { name: "Leave" }).click();
   await expect(outcome).toContainText(`${stacks[0]} left ${monitor}.`);
 
   await openGroup(page, stacks[0]);

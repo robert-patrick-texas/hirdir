@@ -223,7 +223,7 @@ function systemSpecs(
       kind: "text",
       required: true,
       maxLength: 200,
-      hint: "The name hirdir knows it by. Find its records with registration.system:eq:<name>",
+      hint: "Its name in this inventory. Find its records with registration.system:eq:<name>",
     },
     {
       name: "short_name",
@@ -232,7 +232,7 @@ function systemSpecs(
       maxLength: 40,
       hint: record
         ? "Its name in a file written for it: lower-case letters, digits and hyphens. A registered system has one."
-        : "Its name in a file written for it: lower-case letters, digits and hyphens. Left blank, hirdir makes it from the name.",
+        : "Its name in a file written for it: lower-case letters, digits and hyphens. Left blank, the server makes it from the name.",
     },
     kind,
     {

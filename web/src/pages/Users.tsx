@@ -699,7 +699,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
                 // The operator stands for the contact: without one there is none.
                 if (!ticked) setAlsoOperator(false);
               }}
-              hint="The person, whose name, email and numbers the user shows. Unticked, the user is shown by its username until it is given a contact."
+              hint="The person, whose name, email and numbers the user shows. Unticked, lists show its username until it has a contact."
             />
             {alsoContact && (
               <PersonChooser

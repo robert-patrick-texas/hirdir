@@ -269,7 +269,7 @@ test("P-130: a contract's history in parts, by a renewal, by joining and by leav
   await into.getByRole("button", { name: "Put into the agreement" }).click();
   await expect(page.getByTestId("contract-agreement")).toHaveText(agreement);
   await expect(page.getByTestId("contract-part")).toHaveAttribute("data-began-by", "joined");
-  await expect(page.getByTestId("contract-part")).toContainText("joining an agreement");
+  await expect(page.getByTestId("contract-part")).toContainText("Joining an agreement");
   await expect(terms.locator("tbody tr")).toHaveCount(1);
 
   // Taken out again, it began its present part by leaving.

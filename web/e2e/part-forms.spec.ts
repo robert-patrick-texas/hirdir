@@ -660,7 +660,7 @@ test("pressed by the keyboard and refused over another's change, a button of a r
   await changePart(request, headers, coveragePath, onePath, { left_service: true });
   await page.goto(`./items/${item.hid}`);
   const row = page.getByTestId("item-coverage").locator(`tr[data-contract="${number}"]`);
-  const told = row.getByRole("button", { name: `The vendor has been told, for ${number}` });
+  const told = row.getByRole("button", { name: `Vendor told, for ${number}` });
   await expect(told).toBeVisible();
   await settled();
   await changePart(request, headers, coveragePath, onePath, { ends_on: "2031-01-31" });
@@ -932,7 +932,7 @@ test("a button a row has of its own, pressed on a record that somebody else remo
   await removedThenPressed(
     region(page, "Coverage"),
     covered,
-    covered.getByRole("button", { name: `The vendor has been told, for ${number}` }),
+    covered.getByRole("button", { name: `Vendor told, for ${number}` }),
     onePath,
     "/contract-coverage",
   );

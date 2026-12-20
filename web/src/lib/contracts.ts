@@ -461,7 +461,7 @@ export function endedText(day: string, answers: ReadonlyArray<Pick<Coverage, "en
   const said: string[] = [];
   if (kept > 0) {
     said.push(
-      `${kept.toLocaleString("en-US")} ${kept === 1 ? "coverage was" : "coverages were"} ended on ${day}. Nothing was removed.`,
+      `${kept.toLocaleString("en-US")} ${kept === 1 ? "coverage" : "coverages"} ended on ${day}. Nothing removed.`,
     );
   }
   if (open > 0) {

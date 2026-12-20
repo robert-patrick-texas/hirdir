@@ -26,8 +26,8 @@ export function scopeLabel(scope: string | null | undefined): string {
 
 /** What a scope means, said beside it. */
 export function scopeHint(scope: string | null | undefined): string {
-  if (scope === "internal") return "the person behind it is a user of hirdir";
-  if (scope === "external") return "the person behind it is not a user of hirdir";
+  if (scope === "internal") return "the person behind it signs in";
+  if (scope === "external") return "the person behind it does not sign in";
   return "";
 }
 

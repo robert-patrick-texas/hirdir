@@ -4643,7 +4643,7 @@ P-292, P-296 to P-298):
   by it. The page of a retired account says that it
   cannot sign in, and has no group and no role, and offers only what the
   server changes of it: its username, with the words that no other account takes the
-  name until it is given another, its notes, and Take its contact away, which asks
+  name until it is given another, its notes, and Remove its contact, which asks
   first and says that the account gets no contact again until it is brought back. The box
   Disabled, the groups, the form of the contact, another contact, the access code, the
   sessions and a new token are not offered, the form of a new token not drawn at all
@@ -5741,7 +5741,7 @@ coverage gives the keyboard to Reload, and after Reload it stays open with the d
 for the coverage as it now is. From a contract's list of items, Reload closes it, as
 before. A button of a row that changes the row is sent with that row's version: To the
 other side of a device, Make primary of a person, Mark as intended master of a member,
-Confirmed now and Set back to Registered of a registration, Vendor told and Open again of
+Confirmed now and Set back to Registered of a registration, Vendor told and Reopen of
 a coverage, and Make active, Remove and Retire of an agreement's member to review. Its
 stale refusal is said in its row, with Reload. It goes once the page reads the row newer,
 also by another form's save, where one refusal for the whole table stayed until Reload.

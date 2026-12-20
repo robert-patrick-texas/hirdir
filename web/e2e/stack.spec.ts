@@ -218,7 +218,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   await expect(page.getByText(`${two} recorded as the master seen of ${stack}.`)).toBeVisible();
   await expect(serial).toHaveText(stackSerials[1] ?? "");
   await expect(source).toHaveAttribute("data-source", "observed");
-  await expect(source).toContainText("read from the master that is seen");
+  await expect(source).toContainText("read from the master seen");
   await expect(page.getByTestId("group-observed-master")).toContainText(two);
   await expect(page.getByTestId("group-observed-master").locator("time")).toBeVisible();
   await expect(page.getByTestId("group-master")).toContainText(one);

@@ -193,7 +193,7 @@ test("P-172: a user is given another contact, a new one, or none", async ({
 
   // None: the user is shown by its username.
   await give.getByRole("radio", { name: "None", exact: true }).check();
-  await give.getByRole("button", { name: "Take its contact away" }).click();
+  await give.getByRole("button", { name: "Remove its contact" }).click();
   await expect(facts).toHaveText(
     `${username} has no contact: lists show its username until it has one.`,
   );

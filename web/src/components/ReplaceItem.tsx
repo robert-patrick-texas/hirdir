@@ -268,7 +268,7 @@ export function ReplaceItem({
     <section className="panel replace-item" aria-labelledby={`replace-${item.hid}`}>
       <h3 id={`replace-${item.hid}`}>Replace {name}</h3>
       <p className="hint">
-        Both records stay, linked by the replacement. The item that takes the place gets the
+        Both records stay, linked by the replacement. The item that takes the place gets the current
         memberships of {name}, with the same role and position, and its circuits. This holds from
         the day of the replacement. No rule changes either record: each gets what this form says, in
         the same change.

@@ -417,7 +417,7 @@ export function AgreementDetail() {
                 {optionLabel(CONTRACT_STATUSES, record.status)}
                 <span className="muted">
                   {" "}
-                  · what a person says of it: a contract covers by its own status
+                  · set by hand: each contract covers by its own status
                 </span>
                 {record.lapsed && (
                   <span className="badge" data-testid="lapsed" title={LAPSED_NOTE}>
@@ -650,10 +650,10 @@ function AgreementContracts({
     <section aria-labelledby="agreement-contracts">
       <h2 id="agreement-contracts">Its contracts</h2>
       <p>
-        What a contract says nothing of, it has from this agreement: that is shown lighter. What is
-        marked Overrides is the contract&apos;s own, in place of what the agreement gives, also
-        where the two are the same. Its number, its status, its purchase reference, its cost and its
-        notes are always its own.
+        This agreement fills in what a contract leaves blank: that is shown lighter. What is marked
+        Overrides is the contract&apos;s own, in place of what the agreement gives, also where the
+        two are the same. Its number, its status, its purchase reference, its cost and its notes are
+        always its own.
       </p>
       <Problem error={found.error} />
       {found.loading && !found.data && <UnderWay words={LOADING} />}

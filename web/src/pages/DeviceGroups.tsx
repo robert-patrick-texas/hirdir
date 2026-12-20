@@ -2217,9 +2217,9 @@ function Nested({ group }: { group: DeviceGroup }) {
       {group.type === "controller_domain" && (
         <p className="hint">
           An endpoint's controllers in this domain are its members with the role Controller, and the
-          members of each cluster in it, at any depth. A domain may hold several clusters. An
-          endpoint that fails over between them is a member of the domain alone. Its page lists each
-          controller with its cluster.
+          current members of each cluster in it, at any depth. A domain may hold several clusters.
+          An endpoint that fails over between them is a member of the domain alone. Its page lists
+          each controller with its cluster.
         </p>
       )}
     </section>

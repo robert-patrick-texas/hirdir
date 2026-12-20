@@ -285,7 +285,7 @@ export function managedAsText(managedAs: string | null | undefined): string {
 
 /** Which master the serial number of a stack is read from, in words. Blank when from neither. */
 export function serialSourceText(source: string | null | undefined): string {
-  if (source === "observed") return "read from the master that is seen";
+  if (source === "observed") return "read from the master seen";
   if (source === "intended") return "read from the intended master";
   return "";
 }

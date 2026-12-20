@@ -162,9 +162,7 @@ test("P-213: the items a contract covers are found by plain words, and an end on
   await ending.getByLabel("Last day (required)").fill(earlier);
   await expect(ending.getByTestId("end-follows")).toHaveCount(0);
   await ending.getByRole("button", { name: "End coverage" }).click();
-  await expect(
-    page.getByText(`1 coverage was ended on ${earlier}. Nothing was removed.`),
-  ).toBeVisible();
+  await expect(page.getByText(`1 coverage ended on ${earlier}. Nothing removed.`)).toBeVisible();
   await expect(
     gridRow(page, grid, hosts[3] ?? "").locator('[col-id="effective.ends_on"]'),
   ).toHaveText(earlier);

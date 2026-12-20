@@ -166,11 +166,11 @@ function BroughtBackUser({ back, onDone }: { back: BroughtBack; onDone: () => vo
   // 0.9.15: with the role chosen in the confirmation (P-299).
   const holding = user.role ? `the role ${roleLabel(user.role)}` : "no role";
   if (access_code === null) {
-    const what = user.kind === "agent" ? "agent" : "service account";
+    const what = user.kind === "agent" ? "Agent" : "Service account";
     const whose = user.answerable ? `, answerable to ${user.answerable.username},` : "";
     return (
       <Notice
-        text={`The ${what} ${user.username} is active again${whose} with ${holding}. It has no group and no token: give them below.`}
+        text={`${what} ${user.username} brought back${whose} with ${holding}. It has no group and no token: give them below.`}
       />
     );
   }
@@ -178,7 +178,7 @@ function BroughtBackUser({ back, onDone }: { back: BroughtBack; onDone: () => vo
     <SecretBox
       title={`New access code for ${user.username}`}
       secret={access_code}
-      note={`${user.username} is active again, with ${holding} and no group: give groups below.`}
+      note={`${user.username} brought back, with ${holding} and no group: give groups below.`}
       onDone={onDone}
     />
   );
@@ -631,18 +631,18 @@ function TakeContact({ user, reload }: { user: User; reload: () => void }) {
 
   return (
     <section aria-labelledby="take-contact">
-      <h3 id="take-contact">Take its contact away</h3>
+      <h3 id="take-contact">Remove its contact</h3>
       <p className="hint">
-        A retired account gets no other contact. Take its contact away to bring the account back by
+        A retired account gets no other contact. Remove its contact to bring the account back by
         itself. The contact stays as it is.
       </p>
       <Problem error={action.error} onReload={reload} />
       {/* It asks first (review 8): a retired account is given no contact again. */}
       <div className="actions">
         <ConfirmButton
-          label="Take its contact away"
-          title={`Take the contact of ${user.username} away?`}
-          confirmLabel="Take its contact away"
+          label="Remove its contact"
+          title={`Remove the contact of ${user.username}?`}
+          confirmLabel="Remove its contact"
           onConfirm={take}
           disabled={action.busy}
         >
@@ -661,7 +661,7 @@ function TakeContact({ user, reload }: { user: User; reload: () => void }) {
 
 /**
  * Give a user another contact, one there is that is no other user's or a new one made
- * from what is typed, or take its contact away. A new contact is made first, and then
+ * from what is typed, or remove its contact. A new contact is made first, and then
  * given: where the user is not changed, the contact made is kept as the one chosen, so
  * that it is not made twice.
  */
@@ -739,7 +739,7 @@ function GiveContact({ user, reload }: { user: User; reload: () => void }) {
         />
         <p className="actions">
           <button type="submit" className="primary" disabled={action.busy || !ready}>
-            {choice.way === "none" ? "Take its contact away" : "Give it this contact"}
+            {choice.way === "none" ? "Remove its contact" : "Give it this contact"}
           </button>
         </p>
       </form>

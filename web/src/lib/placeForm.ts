@@ -245,7 +245,7 @@ export function placeSpecs(
       options: current?.operator
         ? [{ value: current.operator.hid, label: operatorOptionLabel(current.operator) }]
         : [],
-      hint: `Who on the team looks after what is at this ${level}. An item or a group here takes it when it has none of its own, from its item or its group. So a new device always has one.`,
+      hint: `Who on the team looks after what is at this ${level}. An item or a group here takes it when it has no operator of its own, and none from its item or its group. So a new device here always has one.`,
     },
     ...street,
     ...(level === "region"

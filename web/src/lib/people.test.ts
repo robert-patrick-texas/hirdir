@@ -33,8 +33,8 @@ describe("an operator internal or external (P-172)", () => {
     expect(scopeLabel("external")).toBe("External");
     expect(scopeLabel(null)).toBe("");
     expect(scopeLabel(undefined)).toBe("");
-    expect(scopeHint("internal")).toMatch(/is a user/);
-    expect(scopeHint("external")).toMatch(/is not a user/);
+    expect(scopeHint("internal")).toBe("the person behind it signs in");
+    expect(scopeHint("external")).toBe("the person behind it does not sign in");
     expect(scopeHint(null)).toBe("");
   });
 });

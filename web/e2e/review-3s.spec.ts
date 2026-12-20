@@ -314,7 +314,7 @@ test("a member's page says it is member 2 of its stack with the stack's names, a
   await form.getByRole("button", { name: "Join the stack" }).click();
   expect((await joined).status(), "the spare joins the stack").toBe(201);
   await Promise.all([itemAgain, memberOf]);
-  await expect(page.getByText(`${spare} was added to ${stack} as member 3.`)).toBeInViewport();
+  await expect(page.getByText(`${spare} added to ${stack} as member 3.`)).toBeInViewport();
   await expect(fact).toHaveText(`Member 3 of ${stack}`);
   await expectClean(page, seen);
 });
@@ -374,7 +374,7 @@ test("a failed member is replaced from the stack's page: End, to be returned to 
   await expect(box.getByLabel("Expected online")).toHaveValue("true");
   await addMember(page, form, 201);
   await expect(said).toContainText(
-    `${spare} was added to ${stack} as member 2. It takes the stack's name and place:`,
+    `${spare} added to ${stack} as member 2. It takes the stack's name and place:`,
   );
   await expect(said).toBeInViewport();
 

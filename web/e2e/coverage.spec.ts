@@ -296,20 +296,16 @@ test("D-141, D-162: two switches leave service, are counted under the contract, 
     "Ended: it left service",
   );
   await selectCoverage(page, left1, left2);
-  await page.getByRole("button", { name: "Vendor told" }).click();
+  await page.getByRole("button", { name: "Vendor told", exact: true }).click();
   const settle = page.getByTestId("settle-coverage");
-  await expect(
-    settle.getByRole("heading", { name: "The vendor has been told of 2 items" }),
-  ).toBeVisible();
+  await expect(settle.getByRole("heading", { name: "Vendor told: 2 items" })).toBeVisible();
   await settleCoverage(
     page,
-    settle.getByRole("button", { name: "The vendor has been told" }),
+    settle.getByRole("button", { name: "Vendor told", exact: true }),
     2,
     "PATCH",
   );
-  await expect(
-    page.getByText("The vendor has been told of 2 items that left service."),
-  ).toBeVisible();
+  await expect(page.getByText("Vendor told of 2 items that left service.")).toBeVisible();
   for (const name of [left1, left2]) {
     await expect(gridRow(page, coverage, name).locator('[col-id="left_service"]')).toHaveText("");
   }

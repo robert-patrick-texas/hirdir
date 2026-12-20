@@ -424,9 +424,7 @@ test("D-137: rows of the item grid covered by one contract, the contract renewed
   const lastDay = yesterday.toISOString().slice(0, 10);
   await ending.getByLabel("Last day (required)").fill(lastDay);
   await ending.getByRole("button", { name: "End coverage" }).click();
-  await expect(
-    page.getByText(`1 coverage was ended on ${lastDay}. Nothing was removed.`),
-  ).toBeVisible();
+  await expect(page.getByText(`1 coverage ended on ${lastDay}. Nothing removed.`)).toBeVisible();
   // The row is still there, with its last day, and is in force no longer.
   await expect(page.getByTestId("grid-total")).toHaveText("3 coverages");
   await expect(gridRow(page, coverage, bare).locator('[col-id="effective.ends_on"]')).toHaveText(
@@ -682,12 +680,8 @@ test("S29, S30: cover on an archived item, an item with no cover, and the end of
   await expect(page.getByRole("heading", { level: 1, name: archived })).toBeVisible();
   const told = page.getByTestId("item-coverage").locator(`tr[data-contract="${renewedNumber}"]`);
   await expect(told).toHaveAttribute("data-left-service", "true");
-  await told
-    .getByRole("button", { name: `The vendor has been told, for ${renewedNumber}` })
-    .click();
-  await expect(
-    page.getByText(`${vendor} has been told that ${archived} left service.`),
-  ).toBeVisible();
+  await told.getByRole("button", { name: `Vendor told, for ${renewedNumber}` }).click();
+  await expect(page.getByText(`${vendor} told: ${archived} left service.`)).toBeVisible();
   await expect(told).toHaveAttribute("data-left-service", "false");
   await expect(told.getByTestId("left-service")).toHaveCount(0);
   await expect(told).toContainText(lastDay);

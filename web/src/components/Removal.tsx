@@ -35,7 +35,7 @@ import {
 } from "../lib/removal";
 import { allows } from "../lib/roles";
 import type { Chosen } from "../lib/transfer";
-import { SHOW_ARCHIVED } from "../lib/words";
+import { SHOW_ARCHIVED, SHOW_RETIRED } from "../lib/words";
 import { TextAreaField } from "./Field";
 import type { GridAction } from "./grid/DataGrid";
 import { Problem } from "./Problem";
@@ -150,7 +150,8 @@ function RetireAsk({ kind, hids, onDone, onCancel }: AskProps) {
             {kind === "item"
               ? "Each is retired the same way as on its own page. It stays in the inventory, counts and default views leave it out, and its group memberships end today."
               : "Each is retired the same way as on its own page. Its memberships end today, and its record and past memberships stay."}{" "}
-            A retired record shows again with {SHOW_ARCHIVED} on, and is brought back on its page.
+            A retired record shows again with {kind === "item" ? SHOW_ARCHIVED : SHOW_RETIRED} on,
+            and is brought back on its page.
           </p>
         )}
       </div>

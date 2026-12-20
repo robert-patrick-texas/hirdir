@@ -165,7 +165,7 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
         onChange={onLabel}
         required
         autoComplete="off"
-        hint="Short, your choice: 40 characters at most, no semicolon. Lists and reports show it."
+        hint="Short, your choice: at most 40 characters, with no semicolon. Lists and reports show it."
         error={labelError}
         disabled={busy}
       />

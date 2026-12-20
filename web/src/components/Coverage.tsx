@@ -541,7 +541,7 @@ export function ItemCoverage({ item, mayEdit, onChanged }: ItemCoverageProps) {
 
 /**
  * The buttons of a coverage that ended because its item left: Vendor told clears the mark,
- * and Open again, for an item brought back, clears its end too; then the buttons after them
+ * and Reopen, for an item brought back, clears its end too; then the buttons after them
  * in the row. 0.9.27: each is sent with the coverage's version, so that its stale refusal
  * says so in the row, with Reload, and goes once the coverage is read newer (P-386). The
  * button pressed is not disabled meanwhile, which would take the keyboard off it: a press
@@ -577,11 +577,11 @@ function LeftService(props: {
         <button
           type="button"
           disabled={disabled}
-          aria-label={`The vendor has been told, for ${row.contract.number}`}
+          aria-label={`Vendor told, for ${row.contract.number}`}
           onClick={() =>
             send(
               { left_service: false },
-              `${row.contract.vendor} has been told that ${itemName(item)} left service.`,
+              `${row.contract.vendor} told: ${itemName(item)} left service.`,
             )
           }
         >
@@ -600,7 +600,7 @@ function LeftService(props: {
             )
           }
         >
-          Open again
+          Reopen
         </button>
       )}
       {children}
@@ -946,9 +946,9 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
       <p>
         Each item under the contract, with its days. A day shown lighter is the contract&apos;s own:
         such a coverage follows the contract when it is renewed. Filter{" "}
-        <span className="mono">In force today</span> to what it covers now. hirdir ends a coverage
-        on the day its item is retired, released or archived, and marks it Left service until the
-        vendor is told.
+        <span className="mono">In force today</span> to what it covers now. The server ends a
+        coverage on the day its item is retired, released or archived, and marks it Left service
+        until the vendor is told.
       </p>
       <Problem error={removed.error} />
       <Notice text={done} />
@@ -1043,7 +1043,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
                     setRenewing(null);
                     if (still.length === 0) {
                       setEnding(null);
-                      setDone("The coverage chosen has ended already.");
+                      setDone("The coverage ticked has ended already.");
                     } else {
                       setDone("");
                       setEnding(still);
@@ -1060,7 +1060,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
                     setRenewing(null);
                     if (left.length === 0) {
                       setSettling(null);
-                      setDone("None of the coverage chosen is marked Left service.");
+                      setDone("None of the coverage ticked is marked Left service.");
                     } else {
                       setDone("");
                       setSettling({ what: "told", rows: left });
@@ -1161,16 +1161,14 @@ function SettleCoverage(props: SettleCoverageProps) {
     onDone(
       remove
         ? `${plural(made, "coverage")} removed. The audit trail keeps what ${made === 1 ? "it was" : "they were"}.`
-        : `The vendor has been told of ${plural(made, "item")} that left service.`,
+        : `Vendor told of ${plural(made, "item")} that left service.`,
     );
   }
 
   return (
     <section className="panel" aria-labelledby="settle-coverage" data-testid="settle-coverage">
       <h3 id="settle-coverage">
-        {remove
-          ? `Remove ${plural(count, "coverage")}`
-          : `The vendor has been told of ${plural(count, "item")}`}
+        {remove ? `Remove ${plural(count, "coverage")}` : `Vendor told: ${plural(count, "item")}`}
       </h3>
       <p className="hint">{remove ? REMOVE_NOTE : LEFT_SERVICE_NOTE}</p>
       <ul className="plain-list">
@@ -1204,9 +1202,7 @@ function SettleCoverage(props: SettleCoverageProps) {
           disabled={action.busy}
           onClick={run}
         >
-          {remove
-            ? `Remove ${count === 1 ? "the coverage" : `${count} coverages`}`
-            : "The vendor has been told"}
+          {remove ? `Remove ${count === 1 ? "the coverage" : `${count} coverages`}` : "Vendor told"}
         </button>
         <button
           type="button"
@@ -1251,7 +1247,7 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
   const doneText = (done: number) =>
     leave
       ? `${plural(done, "item")} marked not to be renewed: the renewal leaves ${done === 1 ? "it" : "them"} behind.`
-      : `Mark Not to be renewed taken off ${plural(done, "item")}: ${done === 1 ? "it has" : "each has"} what its model says.`;
+      : `Mark Not to be renewed removed from ${plural(done, "item")}: ${done === 1 ? "it has" : "each has"} what its model says.`;
 
   async function run() {
     let done = 0;
@@ -1279,8 +1275,8 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
       </h3>
       <p className="warning" data-testid="mark-renewal-note">
         {leave
-          ? "Not to be renewed is a mark on the item, not on this contract. It holds for every contract that covers the item, until someone takes it off."
-          : "This takes the mark Not to be renewed off the item, for every contract that covers it. Each then has what its model says."}
+          ? "Not to be renewed is a mark on the item, not on this contract. It holds for every contract that covers the item, until someone removes it."
+          : "This removes the mark Not to be renewed from the item, for every contract that covers it. Each then has what its model says."}
       </p>
       <ul className="plain-list">
         {coverages

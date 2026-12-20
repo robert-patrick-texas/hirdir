@@ -648,7 +648,7 @@ describe("ending a coverage on the contract's own last day (P-213)", () => {
   it("says what the server kept, not what was asked", () => {
     const day = "2026-12-31";
     expect(endedText(day, [{ ends_on: day }, { ends_on: day }])).toBe(
-      "2 coverages were ended on 2026-12-31. Nothing was removed.",
+      "2 coverages ended on 2026-12-31. Nothing removed.",
     );
     const none = endedText(day, [{ ends_on: null }, { ends_on: null }, { ends_on: null }]);
     expect(none).toContain("None of the 3 coverages was ended");
@@ -656,9 +656,7 @@ describe("ending a coverage on the contract's own last day (P-213)", () => {
     expect(none).toContain(LEAVE_OUT_NOTE);
     expect(endedText(day, [{ ends_on: null }])).toMatch(/^The coverage was not ended: /);
     const some = endedText(day, [{ ends_on: day }, { ends_on: null }]);
-    expect(some).toMatch(
-      /^1 coverage was ended on 2026-12-31\. Nothing was removed\. 1 was not ended: /,
-    );
+    expect(some).toMatch(/^1 coverage ended on 2026-12-31\. Nothing removed\. 1 was not ended: /);
   });
 });
 

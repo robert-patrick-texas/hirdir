@@ -20,7 +20,7 @@ import {
 } from "../lib/registerGroups";
 import { MOST_AT_ONCE } from "../lib/removal";
 import { takers } from "../lib/systems";
-import { LOADING, removeFrom } from "../lib/words";
+import { LOADING } from "../lib/words";
 import { AskFirst } from "./AskFirst";
 import { CheckGroupField } from "./Field";
 import { Problem } from "./Problem";
@@ -160,8 +160,8 @@ function Panel({ rows, onDone, systems }: PanelProps) {
       </form>
       {asking && (
         <AskFirst
-          title={removeFrom(plural(rows.length, "group"), listed(chosen.map((one) => one.label)))}
-          confirmLabel="Remove"
+          title={`${plural(rows.length, "group")} ${rows.length === 1 ? "leaves" : "leave"} ${listed(chosen.map((one) => one.label))}?`}
+          confirmLabel="Leave"
           onConfirm={() => {
             setAsking(false);
             send("leave");

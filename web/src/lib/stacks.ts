@@ -251,7 +251,7 @@ export function joinedText(
   has: Joining | undefined,
 ): string {
   const where = position === null ? "" : ` as member ${position}`;
-  const said = [`${name} was added to ${group}${where}.`];
+  const said = [`${name} added to ${group}${where}.`];
   if (sent.drop_identity) {
     const drops = dropsOf(has ?? {});
     said.push(

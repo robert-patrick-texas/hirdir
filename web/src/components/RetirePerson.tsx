@@ -832,7 +832,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
                   checked
                   onChange={() => {}}
                   disabled
-                  hint="An account cannot have a retired contact, so the two come back together. To bring the account back alone, first take its contact away, under The person."
+                  hint="An account cannot have a retired contact, so the two come back together. To bring the account back alone, first remove its contact, under The person."
                   error={refused.rows[rowOf("contact")]}
                 />
               </div>

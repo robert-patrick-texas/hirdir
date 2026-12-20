@@ -699,7 +699,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
         <div className="scroll">
           <table data-testid="purchase-lines" className="request-lines wrap-heads">
             <caption className="visually-hidden">
-              The lines of {request.reference}, by their numbers until a heading is pressed
+              The lines of {request.reference}, by their numbers until a header is pressed
             </caption>
             <thead>
               <tr>

@@ -66,7 +66,7 @@ const CONTRACT_ROWS =
 // 0.9.4: what to say beneath a report by group and by model (P-178, P-180).
 const OTHER_ROWS = {
   group:
-    "A group's row holds its members, the members of each group in it at any depth, and all their minor items. An item in several groups is in the row of each, and the totals count it once. Items in no group have a row of their own.",
+    "A group's row holds its current members, the members of each group in it at any depth, and all their minor items. An item in several groups is in the row of each, and the totals count it once. Items in no group have a row of their own.",
   model:
     "A model is a vendor's product, named by its vendor and its PID, so the models of all vendors rank together. By type counts the items of one type, whatever the vendor. Items with no catalog entry have a row of their own.",
 } as const;

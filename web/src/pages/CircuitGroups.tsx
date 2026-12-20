@@ -41,7 +41,14 @@ import { ownerOption } from "../lib/owners";
 import type { FieldSpec, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
-import { DRAFTS_LEFT_OUT, LOADING, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
+import {
+  DRAFTS_LEFT_OUT,
+  LOADING,
+  SHOW_ARCHIVED,
+  SHOW_DRAFTS,
+  saved,
+  TAG_HINT,
+} from "../lib/words";
 import { CircuitsNav } from "./Circuits";
 
 function groupSpecs(
@@ -98,7 +105,7 @@ function groupSpecs(
         value: label,
         label,
       })),
-      hint: "Make tags under Admin",
+      hint: TAG_HINT,
     },
     { name: "notes", label: "Notes", kind: "longtext", maxLength: 10000 },
   ];

@@ -474,7 +474,7 @@ function NewAddress({ holder, networks, primaries, onCancel, onCreated }: NewAdd
           </button>
         </p>
         <p className="hint">
-          Add a network under <Link to="/networks">Networks</Link> before you use it here.
+          Make the network under <Link to="/networks">Networks</Link> first.
         </p>
       </form>
     </section>
