@@ -189,7 +189,7 @@ def test_content_erased_between_its_check_and_its_answer_is_a_404(
 
     monkeypatch.setattr(routes.refs, "opened", then_erased)
     response = desk.content(plan, 404)
-    assert "erased" in response.json()["detail"]
+    assert response.json()["detail"] == "the content of plan is gone: it was deleted"
 
 
 def test_a_record_named_by_its_hid_alone_is_found_without_a_word_of_refusal(
