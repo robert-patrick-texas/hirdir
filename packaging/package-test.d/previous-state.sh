@@ -2134,7 +2134,7 @@ upgrade() {
         "$status $(job_counts)" "$(preview_status "$large_rows") [\"previewed\", $large_rows, $large_rows, 0, 0, 0]"
 
     if [ -n "$witness_entry" ]; then
-        local row_version hid retired wanted place
+        local hid retired wanted place
         api GET /vendors
         # A newer version may give the records that a vendor holds, such as the people
         # it names, more fields: every field that was there must be there as it was.
@@ -2144,7 +2144,6 @@ upgrade() {
         api GET "/catalog-entries/$witness_entry"
         expect "pkg the catalog entry from before has its value, and its support weight to two places" \
             "$status $(json_field est_value) $(json_field support_weight)" "200 18000.00 $witness_weight_after"
-        row_version=$(json_field row_version)
         api GET "/items/$witness_item"
         expect "pkg the item from before has its own support weight and inherits the value" \
             "$status $(json_field support_weight) $(json 'd["effective"]["est_value"]["value"]')" "200 1.5 18000.00"
@@ -2152,8 +2151,10 @@ upgrade() {
         # Retired, so that the rest of this pass starts from lists as empty as a new
         # installation's. An item, a group and a catalog entry are never deleted; an
         # address is removed outright, and so is a network that no address is under.
-        # The items are taken newest first, a minor item before the item it is in.
-        api POST "/catalog-entries/$witness_entry/retire" "{\"row_version\": $row_version}"
+        # The items are taken newest first, a minor item before the item it is in. The
+        # catalog entry is read again, since a file of the pair may have changed it.
+        api GET "/catalog-entries/$witness_entry"
+        api POST "/catalog-entries/$witness_entry/retire" "{\"row_version\": $(json_field row_version)}"
         retired="$status:"
         wanted="200:"
         for ((place = ${#witness_items[@]} - 1; place >= 0; place--)); do
