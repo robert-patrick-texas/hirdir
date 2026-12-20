@@ -95,6 +95,15 @@ def test_the_upgrade_adds_two_blank_columns_and_the_list(url: str) -> None:
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
 
 
+def test_the_data_model_names_the_release_that_loads_the_list_and_its_values() -> None:
+    """The paragraph on `choices` names the release that loaded each list after the first,
+    and with what: `platform`'s are the six that this upgrade loads, in their order."""
+    model = (Path(__file__).resolve().parents[2] / "docs" / "data-model.md").read_text("utf-8")
+    paragraph = " ".join(model.split("### `choices` and `settings`", 1)[1].split("\n\n")[1].split())
+    names = [f"`{value}`" for value, _, _ in PLATFORMS]
+    assert f"`platform` by 0.9.30, with {', '.join(names[:-1])} and {names[-1]}" in paragraph
+
+
 def test_the_downgrade_takes_the_columns_and_the_list_away(url: str) -> None:
     command.upgrade(migrate.alembic_config(url), "0024")
     command.downgrade(migrate.alembic_config(url), "0023")

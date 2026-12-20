@@ -4,6 +4,7 @@ of the format the projects share is whole."""
 import hashlib
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -198,3 +199,33 @@ def test_the_bundles_of_the_examples_pass_the_checker(tmp_path: Path) -> None:
             for given in record["registrations"]
         }
         assert told == {name}
+
+
+# --- the page of the shared fields ----------------------------------------------------------
+
+BACKTICKED = re.compile(r"`([^`]+)`")
+
+
+def _shared_fields() -> list[list[str]]:
+    """The rows of the table "Shared fields" in docs/integrations.md: the fact, hirdir's
+    cell, vakr's and sunstone's."""
+    page = (ROOT / "docs" / "integrations.md").read_text(encoding="utf-8")
+    section = page.split("## Shared fields: one name, hirdir's", 1)[1].split("\n## ", 1)[0]
+    rows = [line.strip().strip("|").split(" | ") for line in section.splitlines()]
+    # The first row of four cells is the head.
+    return [[cell.strip() for cell in row] for row in rows if len(row) == 4][1:]
+
+
+def test_the_shared_fields_give_each_name_one_meaning() -> None:
+    """A name that vakr or sunstone keeps, or is to take, for a fact is hirdir's for that
+    fact, never hirdir's name for another fact. The device's platform, which every bundle
+    gives from contract 1.4.0, has a row of its own (P-393)."""
+    rows = _shared_fields()
+    hirdirs = {row[0]: set(BACKTICKED.findall(row[1])) for row in rows}
+    every = set().union(*hirdirs.values())
+    assert any("platform" in names for names in hirdirs.values())
+    for fact, _, vakr, sunstone in rows:
+        for cell in (vakr, sunstone):
+            proposed = cell.rsplit("→", 1)[-1]
+            other = set(BACKTICKED.findall(proposed)) & (every - hirdirs[fact])
+            assert not other, f"{fact}: {cell}"
