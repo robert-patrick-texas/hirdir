@@ -206,7 +206,9 @@ vakr keeps a read-only copy, which it takes from the bundle, not from hirdir's A
 the fields above; a catalog entry names its vendor in `vendor_id`. An empty list is `[]`,
 and a number that is not there is `null`. Each device still gives its vendor, PID, model
 name, kind, type and function, and names its entry in `catalog_entry_hid`. It gives its
-platform in force too: the item's own, else its model's.
+platform in force too: the item's own, else its model's. A stack or a cluster that is one
+device gives the platform of the member it answers as, else that of the one model all its
+members share (P-393).
 
 The lists hold the whole catalog, not only the models of the bundle's devices. A tool
 recognizes a model by what a device reports, and a switch may be swapped for a model
