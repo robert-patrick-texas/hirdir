@@ -31,14 +31,17 @@ export function platformText(
 
 /**
  * What the form of an item says under Platform: that its own is set there, or what a
- * blank has, its model's or none.
+ * blank has: its model's, none from its model, or nothing to inherit where it has no
+ * model, as the other fields that inherit say.
  */
 export function platformHint(
   own: string | null | undefined,
   effective: Effective | null | undefined,
   choices: readonly Choice[] | undefined,
+  hasModel: boolean,
 ): string {
   if (own) return 'Set here. "As its model says" has its model\'s again.';
   const model = effective?.source === "catalog" ? platformText(choices, effective) : "";
-  return model ? `Blank has its model's: ${model}.` : "Blank, and its model has none.";
+  if (model) return `Blank has its model's: ${model}.`;
+  return hasModel ? "Blank, and its model has none." : "Blank, and nothing to inherit.";
 }

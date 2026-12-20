@@ -2,7 +2,7 @@
 // model is given its usual platform on its page, and the catalog list shows it and filters by
 // it; an item of the model has it from its model, sets its own, and clears it to have its
 // model's again; the item list has the platform in force as a column to turn on, filtered by
-// the server; and a bulk edit gives the rows selected a platform of their own, and clears it.
+// the server; and a bulk edit sets the platform of the rows selected, and clears it.
 //
 // The file keeps the rules of support.ts: an Admin of its own, its mark in every name, and the
 // lists filtered down to its own records. It changes no list of choices: it uses the six
@@ -42,11 +42,22 @@ function entryFact(page: Page, label: string): Locator {
     .locator("xpath=following-sibling::dd[1]");
 }
 
-/** Open the filter of a column of a grid from its header, by the keyboard, and choose one value. */
-async function filterColumn(page: Page, grid: Locator, id: string, header: string, value: string) {
+/**
+ * Open the filter of a column of a grid from its header, by the keyboard, and choose one
+ * value, after clearing the one chosen before, if one is named.
+ */
+async function filterColumn(
+  page: Page,
+  grid: Locator,
+  id: string,
+  header: string,
+  value: string,
+  before?: string,
+) {
   await grid.locator(`[role="columnheader"][col-id="${id}"]`).focus();
   await page.keyboard.press("Control+Enter");
   const filter = page.getByRole("group", { name: `Show rows where ${header} is` });
+  if (before) await filter.getByLabel(before, { exact: true }).uncheck();
   await filter.getByLabel(value, { exact: true }).check();
   await page.locator(".ag-popup").getByRole("button", { name: "Apply" }).click();
 }
@@ -136,7 +147,7 @@ test("S80 on the pages: a model's platform on its page and in the catalog list, 
   await expect(row.locator("td").first()).not.toHaveClass(/inherited/);
   await expect(row.locator("td").nth(1)).toContainText("Set here");
   await expect(fact).toHaveAttribute("data-source", "own");
-  await expect(fact).toHaveText(NXOS);
+  await expect(fact).toHaveText(`${NXOS} · Set here`);
   await expect(own).toHaveAccessibleDescription(
     `Set here. "As its model says" has its model's again.`,
   );
@@ -230,7 +241,10 @@ test("the item list shows the platform in force, filters by it, and a bulk edit 
   await bulk.getByLabel("Field to change").selectOption({ label: "Platform" });
   await bulk.getByRole("button", { name: "Add", exact: true }).click();
   const line = bulk.getByRole("group", { name: "Platform" });
-  await expect(line).toContainText("Cleared, an item takes its model's platform again.");
+  // It promises no platform of its own: one that its model has leaves an item inheriting it.
+  await expect(line).toContainText(
+    "Sets each item's platform. An item whose model has that platform keeps its model's. Cleared, an item takes its model's platform again.",
+  );
   await line.getByLabel("Set to").selectOption({ label: NXOS });
   await bulk.getByRole("button", { name: "Preview the change" }).click();
   await expect(count(page, "updated")).toHaveText("2");
@@ -255,6 +269,16 @@ test("the item list shows the platform in force, filters by it, and a bulk edit 
   await expect(count(page, "updated")).toHaveText("2");
   await bulk.getByRole("button", { name: "Apply 2 items" }).click();
   await expect(page.getByTestId("grid-total")).toHaveText("No items");
+  await bulk.getByRole("button", { name: "Close" }).click();
+
+  // The filter is by the platform in force, not the item's own: a and c have IOS from their
+  // model and none of their own, and a filter on the own value would keep no row.
+  await filterColumn(page, grid, "effective.platform", "Platform", IOS, NXOS);
+  await expect(page.getByTestId("grid-total")).toHaveText("2 items");
+  await expect(cell("a")).toHaveText(IOS);
+  await expect(cell("a")).toHaveClass(/cell-inherited/);
+  await expect(cell("c")).toHaveText(IOS);
+  await expect(grid.locator(".ag-row", { hasText: host("b") })).toHaveCount(0);
   for (const [name, platform] of [
     ["a", { value: "cisco_ios", source: "catalog" }],
     ["b", { value: null, source: "none" }],

@@ -614,6 +614,10 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
           {platform && (
             <span data-testid="platform-fact" data-source={item.effective.platform.source}>
               <span className={platformInherited ? "inherited" : undefined}>{platform}</span>
+              {/* Its own says so, as the location and the operator do. */}
+              {item.effective.platform.source === "own" && (
+                <span className="muted"> · Set here</span>
+              )}
               {platformInherited && (
                 <InheritedFrom
                   from={
@@ -1513,7 +1517,12 @@ function Details({ item, choices, onSaved, onReload }: DetailsProps) {
   const raised = raisedText(item.effective.support_weight, "item");
   if (raised) hints.support_weight = `${hints.support_weight} ${raised}.`;
   hints.do_not_renew = notRenewedHint(item);
-  hints.platform = platformHint(item.platform, item.effective.platform, choices);
+  hints.platform = platformHint(
+    item.platform,
+    item.effective.platform,
+    choices,
+    item.catalog !== null,
+  );
   // The location and the planned location of an item that has something above it:
   // with one of its own the form says that it is an override and how to give it up;
   // with none it shows the one in force from above, before one is chosen.

@@ -212,14 +212,15 @@ function bulkFields(
       hint: "Yes leaves each item out when its contract is renewed: its coverage ends with the present term. Cleared, an item takes its model's value again.",
     },
     {
-      // 0.9.30: its own platform, from the list: cleared, it has its model's again (P-393).
+      // 0.9.30: its platform, from the list, set as a file sets it: one that its model has
+      // leaves an item inheriting it. Cleared, it has its model's again (P-393).
       name: "platform",
       label: "Platform",
       kind: "choice",
       blank: "Choose a platform",
       options: platforms,
       clearable: true,
-      hint: "Gives each item a platform of its own. Cleared, an item takes its model's platform again.",
+      hint: "Sets each item's platform. An item whose model has that platform keeps its model's. Cleared, an item takes its model's platform again.",
     },
     {
       name: "record_status",

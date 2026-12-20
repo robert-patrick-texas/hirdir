@@ -51,19 +51,24 @@ describe("the platform in words", () => {
 
 describe("what the form of an item says under Platform", () => {
   it("says that its own is set here, and how to have its model's again", () => {
-    expect(platformHint("cisco_nxos", own, CHOICES)).toBe(
+    expect(platformHint("cisco_nxos", own, CHOICES, true)).toBe(
       'Set here. "As its model says" has its model\'s again.',
     );
   });
 
   it("names its model's, which a blank has", () => {
-    expect(platformHint(null, fromModel, CHOICES)).toBe(
+    expect(platformHint(null, fromModel, CHOICES, true)).toBe(
       "Blank has its model's: Cisco IOS and IOS XE.",
     );
   });
 
-  it("says that a blank has none where its model has none, or it has no model", () => {
-    expect(platformHint(null, none, CHOICES)).toBe("Blank, and its model has none.");
-    expect(platformHint("", undefined, CHOICES)).toBe("Blank, and its model has none.");
+  it("says that a blank has none where its model has none", () => {
+    expect(platformHint(null, none, CHOICES, true)).toBe("Blank, and its model has none.");
+    expect(platformHint("", undefined, CHOICES, true)).toBe("Blank, and its model has none.");
+  });
+
+  it("says that there is nothing to inherit where it has no model, as the other fields do", () => {
+    expect(platformHint(null, none, CHOICES, false)).toBe("Blank, and nothing to inherit.");
+    expect(platformHint("", undefined, CHOICES, false)).toBe("Blank, and nothing to inherit.");
   });
 });
