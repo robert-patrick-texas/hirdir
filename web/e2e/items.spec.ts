@@ -189,7 +189,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
 
   // Select the row: the count of selected rows is shown.
   await grid.locator('[row-id] [col-id="serial_number"]').first().click();
-  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
 
   // The short form in the filter box, joined to the column filter by the server. The link
   // from the entry put its own condition in the box; a second one is added to it.

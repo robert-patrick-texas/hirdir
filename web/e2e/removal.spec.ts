@@ -117,7 +117,7 @@ test("View-only: the rows are ticked, and no Retire or Delete is offered", async
   const { context, page, seen } = await signInAs(browser, others.viewer as Account);
   await openItems(page, hosts.length);
   await rowBox(page, "grid-items", host(0)).check();
-  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
   await expect(page.getByRole("button", { name: /^Retire/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   await openGroups(page, groupNames.length);
@@ -145,7 +145,7 @@ test("Inventory: the items ticked are retired at once, after saying how many, an
   // Cancel retires nothing, and leaves the rows ticked.
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
 
   await retire.click();
   await dialog.getByRole("button", { name: "Retire 2 items" }).click();
@@ -157,10 +157,10 @@ test("Inventory: the items ticked are retired at once, after saying how many, an
   await expect(page.getByTestId("grid-total")).toHaveText("5 items");
 
   // All that match is a count, not particular rows: Retire is not for it.
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await expect(retire).toBeDisabled();
   await expect(retire).toHaveText("Retire");
-  await page.getByRole("button", { name: "Untick all" }).click();
+  await page.getByRole("button", { name: "Clear selection" }).click();
   await page.getByLabel("Show archived").uncheck();
   // Nor on an item's page.
   await gridRow(page, "grid-items", host(4))
@@ -205,18 +205,18 @@ test("Inventory: one retired already is counted, and one refused is named with w
   const dialog = page.getByTestId("removal-dialog");
   // The question says what the dry run answers: only one of the three is retired.
   await expect(dialog.getByTestId("retire-will")).toHaveText(
-    "1 of the 3 items ticked will be retired. 1 item retired already. 1 item refused:",
+    "1 of the 3 items selected will be retired. 1 item retired already. 1 item refused:",
   );
   await expect(dialog.getByTestId("retire-refused")).toHaveText(`${host(3)}: an example refusal`);
   await dialog.getByRole("button", { name: "Retire 1 item" }).click();
   const outcome = page.getByTestId("removal-outcome");
   await expect(outcome).toContainText(
-    "Retired 1 item. 1 item retired already. 1 item refused, still ticked:",
+    "Retired 1 item. 1 item retired already. 1 item refused, still selected:",
   );
   await expect(outcome.getByRole("listitem")).toHaveText(`${host(3)}: an example refusal`);
   await expect(outcome.getByRole("link", { name: host(3) })).toBeVisible();
   // The row refused stays ticked, and the others are let go.
-  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
   await expect(rowBox(page, "grid-items", host(3))).toBeChecked();
   await expect(rowBox(page, "grid-items", host(2))).not.toBeChecked();
   await page.getByLabel("Show archived").uncheck();
@@ -338,10 +338,10 @@ test("Admin: a group that a group is nested in is refused, naming it as a link, 
   await dialog.getByLabel("Reason").fill(`a wrong file ${suffix}`);
   await dialog.getByRole("button", { name: "Delete 1 group" }).click();
   const outcome = page.getByTestId("removal-outcome");
-  await expect(outcome).toContainText("Deleted 1 group. 1 group refused, still ticked:");
+  await expect(outcome).toContainText("Deleted 1 group. 1 group refused, still selected:");
   await expect(outcome.getByRole("link", { name: groupName(3) })).toBeVisible();
   await expect(page.getByTestId("grid-total")).toHaveText("3 groups");
-  await expect(page.getByTestId("grid-selected")).toContainText("1 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("1 selected");
   await expect(rowBox(page, "grid-device-groups", groupName(2))).toBeChecked();
   await page.getByLabel("Show retired").uncheck();
 

@@ -291,7 +291,7 @@ export function InForce(props: InForceProps) {
               <Stands value={data.ship_address} {...stands}>
                 {data.ship_address.same_as_address &&
                   (data.ship_address.source === "own"
-                    ? ": it is the street address, by the tick"
+                    ? ": it is the street address, by the box"
                     : ", whose street address it is")}
               </Stands>
               {mayEdit && standingOf(data.ship_address) === "override" && (
@@ -388,7 +388,7 @@ export function ShippingNote(props: ShippingNoteProps) {
         {address.same_as_address && ": the street address of that place"}.{" "}
         {level === "region"
           ? "Type an address here to override it."
-          : "Type an address here, or tick the box, to override it."}
+          : "Type an address here, or select the box, to override it."}
       </p>
     );
   }

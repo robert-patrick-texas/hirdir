@@ -14,7 +14,7 @@ import { type Joining, knownByHostAlone } from "./stacks";
 
 /** 0.9.8: a member known by its host name alone, beside its row, before it is sent (P-243). */
 export const HOST_ALONE_ROW =
-  "Known by its host name alone, which the stack takes. First give it a name, a serial number with its model or an asset tag. Or untick its box.";
+  "Known by its host name alone, which the stack takes. First give it a name, a serial number with its model or an asset tag. Or clear its box.";
 
 export type DeviceGroup = Schemas["DeviceGroupOut"];
 export type GroupType = DeviceGroup["type"];

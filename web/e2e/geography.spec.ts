@@ -401,7 +401,7 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
   // A bulk edit sets the location: the item that was nowhere is put in the room.
   await page.goto(`./items?filter=${encodeURIComponent(`hostname:eq:${nowhere}`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("1 item");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   const fields = await bulk.getByLabel("Field to change").locator("option").allTextContents();

@@ -1043,7 +1043,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
                     setRenewing(null);
                     if (still.length === 0) {
                       setEnding(null);
-                      setDone("The coverage ticked has ended already.");
+                      setDone("The coverage selected has ended already.");
                     } else {
                       setDone("");
                       setEnding(still);
@@ -1060,7 +1060,7 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
                     setRenewing(null);
                     if (left.length === 0) {
                       setSettling(null);
-                      setDone("None of the coverage ticked is marked Left service.");
+                      setDone("None of the coverage selected is marked Left service.");
                     } else {
                       setDone("");
                       setSettling({ what: "told", rows: left });
@@ -1356,8 +1356,8 @@ function AddCoverage({ contract, onCancel, onAdded }: AddCoverageProps) {
       <h3 id="add-coverage">Add items to {contractLabel(contract)}</h3>
       <p className="hint">
         Find each item and add it to the list. One request then covers all of them, or none. To
-        cover many items at once, use the item grid: tick the rows, or all that match a filter, then
-        press Cover with a contract.
+        cover many items at once, use the item grid: select the rows, or all that match a filter,
+        then press Cover with a contract.
       </p>
       <form onSubmit={submit} className="stack" noValidate>
         <Problem error={action.error} shown={["starts_on", "ends_on"]} labels={labels} />

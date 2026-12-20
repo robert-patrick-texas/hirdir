@@ -46,7 +46,7 @@ const SENT = ["register_with", "unregister_from"];
 export function tooManyGroups(ticked: number): string | null {
   return ticked <= MOST_AT_ONCE
     ? null
-    : `External systems takes at most ${MOST_AT_ONCE.toLocaleString("en-US")} groups at a time: untick some first.`;
+    : `External systems takes at most ${MOST_AT_ONCE.toLocaleString("en-US")} groups at a time: select fewer first.`;
 }
 
 export function RegisterGroups({ rows, onDone }: RegisterGroupsProps) {
@@ -118,7 +118,7 @@ function Panel({ rows, onDone, systems }: PanelProps) {
       <h2 id="register-groups">External systems of {plural(rows.length, "group")}</h2>
       <p data-testid="register-groups-names" className={rows.length === 0 ? "muted" : undefined}>
         {rows.length === 0
-          ? "No group ticked. Tick groups in the list below."
+          ? "No group selected. Select groups in the list below."
           : `${namesText(rows.map((row) => row.name))}.`}
       </p>
       {tooMany && <p className="hint">{tooMany}</p>}
@@ -135,7 +135,7 @@ function Panel({ rows, onDone, systems }: PanelProps) {
           onChange={setTicked}
           error={refused || undefined}
           empty="No external system has the integration Registered. Set it on the page of a system."
-          hint="Register with asks each ticked system to take the groups. Leave removes the groups from it: their registrations stay, with the status Removed."
+          hint="Register with asks each selected system to take the groups. Leave removes the groups from it: their registrations stay, with the status Removed."
         />
         <p className="actions">
           <button

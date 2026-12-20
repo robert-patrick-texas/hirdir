@@ -699,7 +699,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
                 // The operator stands for the contact: without one there is none.
                 if (!ticked) setAlsoOperator(false);
               }}
-              hint="The person, whose name, email and numbers the user shows. Unticked, lists show its username until it has a contact."
+              hint="The person, whose name, email and numbers the user shows. Not selected, lists show its username until it has a contact."
             />
             {alsoContact && (
               <PersonChooser
@@ -731,7 +731,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
                 // An operator stands for a contact, made or chosen with it.
                 if (ticked) setAlsoContact(true);
               }}
-              hint="The label under which the person looks after items, groups and places. Untick it for somebody who looks after none."
+              hint="The label under which the person looks after items, groups and places. Clear it for somebody who looks after none."
               error={fields.operator}
             />
             {alsoOperator && (
@@ -772,7 +772,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
               ? "An agent may be made with no role; its tokens are refused until it has one. It is never Admin, and holds no more than the role of its person."
               : service
                 ? "A service account may be made with no role; its tokens are refused until it has one."
-                : "Give a role here, or by a group ticked below that grants one. An account with no role cannot sign in."
+                : "Give a role here, or by a group selected below that grants one. An account with no role cannot sign in."
           }
           error={fields.role}
         >
@@ -794,7 +794,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
           value={groupHids}
           onChange={setGroupHids}
           empty={groups.data ? "No group yet." : LOADING}
-          hint="The user is put in each group ticked, and holds the roles it grants."
+          hint="The user is put in each group selected, and holds the roles it grants."
           error={gone.length > 0 ? goneWords(gone) : fields.group_hids}
           disabled={action.busy}
         />

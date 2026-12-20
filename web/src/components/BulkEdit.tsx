@@ -395,7 +395,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
 
   const what =
     rows.kind === "rows"
-      ? `the ${plural(count, "item")} ticked`
+      ? `the ${plural(count, "item")} selected`
       : `all ${plural(count, "item")} that match the filter`;
 
   return (
@@ -518,7 +518,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
                 onChange={setRegisterWith}
                 disabled={busy}
                 error={said.register_with}
-                hint="Asks each system ticked to take the items. The preview rejects an item that a system does not take, and says why."
+                hint="Asks each system selected to take the items. The preview rejects an item that a system does not take, and says why."
               />
             )}
             {leave.length > 0 && (
@@ -530,7 +530,7 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
                 onChange={setUnregisterFrom}
                 disabled={busy}
                 error={said.unregister_from}
-                hint="Removes the items from each system ticked. Their registrations stay on record, with the status Removed."
+                hint="Removes the items from each system selected. Their registrations stay on record, with the status Removed."
               />
             )}
           </div>

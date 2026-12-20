@@ -286,7 +286,7 @@ test("a cluster that something runs on is not retired, from its page or ticked, 
   await page.getByRole("button", { name: "Retire (1)" }).click();
   const ask = page.getByTestId("removal-dialog");
   await expect(ask.getByTestId("retire-will")).toHaveText(
-    "None of the 1 group ticked can be retired. 1 group refused:",
+    "None of the 1 group selected can be retired. 1 group refused:",
   );
   const refused = ask.getByTestId("retire-refused");
   await expect(refused).toContainText("give each another host, or retire it, first");
@@ -332,7 +332,7 @@ test("Replace asks whether what runs on the item that leaves goes to the new one
   await choose(lic);
   await expect(box).not.toBeChecked();
   await expect(form.getByTestId("hand-over")).toContainText(
-    `Unticked: ${lic} is of the kind software, which hosts nothing.`,
+    `Not selected: ${lic} is of the kind software, which hosts nothing.`,
   );
   await form.getByLabel("Reason").selectOption({ label: "Refresh" });
   // Ticked all the same, the server refuses it, said beside the box.

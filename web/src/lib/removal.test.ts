@@ -41,7 +41,7 @@ describe("what a Retire of the rows ticked did (P-228)", () => {
       missing: ["0193a1f4-0003"],
     };
     expect(retiredText("item", answer)).toBe(
-      "No items were retired. 1 item retired already. 1 item refused, still ticked: 1 item not found, as deleted since.",
+      "No items were retired. 1 item retired already. 1 item refused, still selected: 1 item not found, as deleted since.",
     );
     expect(stayTicked(answer)).toEqual([two.hid]);
   });
@@ -64,7 +64,7 @@ describe("what a Delete did, or would do (P-227)", () => {
 
   it("says what was deleted, and keeps the refused ticked", () => {
     const answer = { dry_run: false, deleted: [one], refused: [refused], missing: [] };
-    expect(deletedText("item", answer)).toBe("Deleted 1 item. 1 item refused, still ticked:");
+    expect(deletedText("item", answer)).toBe("Deleted 1 item. 1 item refused, still selected:");
     expect(stayTicked(answer)).toEqual([two.hid]);
   });
 
@@ -111,7 +111,7 @@ describe("what a Delete did, or would do (P-227)", () => {
   it("says before any request that one takes 1,000 at most", () => {
     expect(tooManyText(1000)).toBeNull();
     expect(tooManyText(1204)).toBe(
-      "Retire and Delete take at most 1,000 rows at a time, and 1,204 are ticked: untick some first.",
+      "Retire and Delete take at most 1,000 rows at a time, and 1,204 are selected: select fewer first.",
     );
   });
 
@@ -141,10 +141,10 @@ describe("what goes with a Retire because it runs on what is retired (P-247)", (
     );
     const refused = { ...two, detail: "1 item runs on it", depends_on: [] };
     expect(retireWillText("device_group", { ...dry, hosted: [], refused: [refused] }, 2)).toBe(
-      "1 of the 2 groups ticked will be retired. 1 group refused:",
+      "1 of the 2 groups selected will be retired. 1 group refused:",
     );
     expect(retireWillText("device_group", { ...nothing, refused: [refused] }, 1)).toBe(
-      "None of the 1 group ticked can be retired. 1 group refused:",
+      "None of the 1 group selected can be retired. 1 group refused:",
     );
   });
 

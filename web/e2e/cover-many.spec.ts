@@ -65,7 +65,7 @@ function sizes(sent: Request[]): number[] {
 async function coverAll(page: Page, filter: string, count: number) {
   await page.goto(`./items?filter=${encodeURIComponent(filter)}`);
   await expect(page.getByTestId("grid-total")).toHaveText(`${n(count)} items`);
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Cover with a contract" }).click();
   const cover = page.getByTestId("cover-items");
   await expect(

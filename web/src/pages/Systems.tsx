@@ -688,7 +688,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
       <h2 id="system-registrations">Registrations</h2>
       <p>
         The items and device groups registered with {system.name}, removed ones too. To register a
-        record, tick the system's box under External systems on the record's page.
+        record, select the system's box under External systems on the record's page.
       </p>
       <Problem error={removed.error} />
       {mayEdit && editing && (
@@ -742,7 +742,7 @@ function SystemRegistrations({ system, mayEdit, onChanged }: SystemRegistrations
       />
       {mayEdit && (
         <p className="hint">
-          Change registration takes one row: tick it, then press the button. A registration that
+          Change registration takes one row: select it, then press the button. A registration that
           ends is given the status Removed and stays on record; one that was a mistake is removed
           there.
         </p>

@@ -728,7 +728,7 @@ test("a linked system made registered says how many IDs it holds, and each passe
   await details.getByLabel("Integration").selectOption({ label: "Registered" });
   // The one of an item: that of a site stays as it is.
   await expect(details).toContainText(
-    "1 item or device group has an ID there. It passes to its registration when its box is ticked, and is not shown until then.",
+    "1 item or device group has an ID there. It passes to its registration when its box is selected, and is not shown until then.",
   );
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("system-integration")).toContainText("Registered");
@@ -758,7 +758,7 @@ test("a bulk edit registers the items ticked, and rejects a row the system does 
   });
   await page.goto(`./items?filter=${encodeURIComponent(filter)}&minor=1`);
   await expect(page.getByTestId("grid-total")).toHaveText("3 items");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: /^Bulk edit/ }).click();
   const form = page.getByTestId("bulk-edit");
   const join = form.getByRole("group", { name: "Register with" });
@@ -781,7 +781,7 @@ test("a bulk edit registers the items ticked, and rejects a row the system does 
   // The two switches alone, and the change applied.
   await page.goto(`./items?filter=${encodeURIComponent(`hostname:prefix:${id}`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: /^Bulk edit/ }).click();
   await join.getByRole("checkbox", { name: monitor, exact: true }).check();
   await form.getByRole("button", { name: "Preview the change" }).click();

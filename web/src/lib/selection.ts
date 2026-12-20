@@ -39,7 +39,7 @@ export function shiftRange(anchor: number | null, to: number): [first: number, l
 export function unreadText(unread: number): string {
   if (unread <= 0) return "";
   const rows = unread === 1 ? "1 row" : `${unread.toLocaleString("en-US")} rows`;
-  return `${rows} between ${unread === 1 ? "was" : "were"} not read yet, and so not ticked: scroll through them, then press again with Shift`;
+  return `${rows} between ${unread === 1 ? "was" : "were"} not read yet, and so not selected: scroll through them, then press again with Shift`;
 }
 
 /** What the box in the heading shows: no row ticked, some, or every row of the list. */
@@ -60,7 +60,7 @@ export function tickName(read: number, everyReadTicked: boolean, ticked = read):
   // Pressed when every row read is ticked, it clears every row ticked, as after a sort
   // more than the rows read now: its name counts those.
   if (everyReadTicked) {
-    return `Clear the ${ticked.toLocaleString("en-US")} ${ticked === 1 ? "row" : "rows"} ticked`;
+    return `Clear the ${ticked.toLocaleString("en-US")} ${ticked === 1 ? "row" : "rows"} selected`;
   }
-  return `Tick the ${read.toLocaleString("en-US")} ${read === 1 ? "row" : "rows"} read so far`;
+  return `Select the ${read.toLocaleString("en-US")} ${read === 1 ? "row" : "rows"} read so far`;
 }

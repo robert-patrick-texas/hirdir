@@ -135,7 +135,7 @@ test("a shipping address is typed once: inherited, the street address by a tick,
   const note = sharingForm.getByTestId("shipping-note");
   await expect(note).toHaveAttribute("data-standing", "inherited");
   await expect(note).toContainText(`Inherited from ${north}`);
-  await expect(note).toContainText("Type an address here, or tick the box, to override it.");
+  await expect(note).toContainText("Type an address here, or select the box, to override it.");
   await expect(sharingForm.getByLabel("Shipping address line 1")).toHaveValue("");
   // The tick needs a street address: without one it is refused, at the tick.
   const tick = sharingForm.getByLabel("Deliveries go to the street address");
@@ -164,7 +164,7 @@ test("a shipping address is typed once: inherited, the street address by a tick,
   await expect(page.getByTestId("ship-same-as-address")).toHaveText("Go to the street address");
   await expect(address()).toHaveAttribute("data-same-as-address", "true");
   await expect(address()).toContainText("200 Example Road, Shelbyville");
-  await expect(address()).toContainText("it is the street address, by the tick");
+  await expect(address()).toContainText("it is the street address, by the box");
   // It is the site's own where the region has one too: an override, and marked so.
   await expect(address()).toHaveAttribute("data-standing", "override");
   await expect(address()).toContainText("Overrides");
@@ -286,7 +286,7 @@ test("a room is rebuilt under a project name: a draft beside it, the cut-over, t
   // What is live in the old room is planned for the new one, by one bulk edit.
   await page.goto(`./items?filter=${encodeURIComponent(liveFilter)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await bulk.getByLabel("Field to change").selectOption({ label: "Planned location" });

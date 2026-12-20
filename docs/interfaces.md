@@ -5310,11 +5310,11 @@ One grid component is used on every list page.
   takes the row out, whatever else is ticked. The box in the heading ticks the rows the
   grid has read from the server so far, a hundred at a time as the list is scrolled,
   and clears every row ticked when every one of those is ticked; its name says which,
-  with their number, `Tick the 100 rows read so far`, or `Clear the 150 rows ticked`,
+  with their number, `Select the 100 rows read so far`, or `Clear the 150 rows selected`,
   which after a sort may be more than the rows read again. It shows itself ticked only when every row
   of the list is read and ticked, and the half mark while some are ticked, as when the
   first 100 of 260 are; it waits, not to be pressed, until the first rows have come. All that match the filter stays the
-  button Tick all that match, since it is a count and not a list of rows. Pressing a
+  button Select all that match, since it is a count and not a list of rows. Pressing a
   row ticks its box or clears it, as the box itself does. Each button that acts on the rows
   chosen says how many, as `Copy (3)`, or `Bulk edit (all 1,204)` for all that match:
   Copy, Export CSV, Export JSON, Bulk edit, and each action a page adds, as Cover with
@@ -5521,7 +5521,7 @@ word that can be one or a part of one: pairs of hex digits parted by colons or h
 groups of four parted by dots, or the twelve digits alone; the server refuses any other
 text there. A list opened with text in its box that it cannot read, from a link or as it
 was remembered, says why under the box at once, and while that text is in force asks for
-no row: the count, Tick all that match, Copy, Export, Bulk edit and Cover with a
+no row: the count, Select all that match, Copy, Export, Bulk edit and Cover with a
 contract have nothing to act on. Up to eight words are taken at once. What a list is known by: an item by its
 `name`, `hostname`, `serial_number`, `asset_tag` and `address`; a contact by `name` and
 `email`; a catalog entry by `pid`, `pid_aliases` and `model_name`; a vendor, a capacity line, an external
@@ -5535,7 +5535,7 @@ line by `request.reference`, `catalog.pid`, `catalog.pid_aliases`, `catalog.mode
 `site`; and a replacement
 by `old.name`, `old.serial_number`, `new.name` and `new.serial_number`. The words stay
 as typed in the box and in what the grid remembers, and each thing the grid does with
-its rows, the count, Tick all that match, Copy, Export, Bulk edit and Cover with a
+its rows, the count, Select all that match, Copy, Export, Bulk edit and Cover with a
 contract, sends the same tree. The filter of a view of the items, on the summary, the
 management report, the scoreboard, Geography, coverage and end of life, takes words as
 the item list does: they stay as typed in the page's address and are sent as their tree,
@@ -5747,7 +5747,7 @@ stale refusal is said in its row, with Reload. It goes once the page reads the r
 also by another form's save, where one refusal for the whole table stayed until Reload.
 Pressed by the keyboard, the button keeps it while its change is sent and when it is
 refused, and Reload reads the rows again with them on show, so that the keyboard stays in
-the row. Change those ticked on an agreement's page says of a contract that somebody else
+the row. Change those selected on an agreement's page says of a contract that somebody else
 changed meanwhile "someone else changed it first", where it gave the server's words; the
 page then reads the contracts again.
 

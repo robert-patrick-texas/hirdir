@@ -572,7 +572,7 @@ test("a button of a row is sent with the row's version: refused over another's c
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "409 PATCH", "409 PATCH"]);
 });
 
-test("Change those ticked on an agreement's page says of a contract that somebody else changed meanwhile that it was changed, in plain words", async ({
+test("Change those selected on an agreement's page says of a contract that somebody else changed meanwhile that it was changed, in plain words", async ({
   page,
   account,
   request,
@@ -594,14 +594,14 @@ test("Change those ticked on an agreement's page says of a contract that somebod
   const path = `/agreements/${agreement.hid}`;
   const { seen, settled } = await open(page, account);
   await page.goto(`.${path}`);
-  const box = page.getByRole("checkbox", { name: `Tick ${number}` });
+  const box = page.getByRole("checkbox", { name: `Select ${number}` });
   await expect(box).toBeVisible();
   await settled();
   const contractPath = `/contracts/${contract.hid}`;
   await changePart(request, headers, contractPath, contractPath, { notes: `Changed ${id}` });
   await box.check();
   const refused = answer(page, "PATCH", contractPath);
-  await page.getByRole("button", { name: "Change those ticked (1)" }).click();
+  await page.getByRole("button", { name: "Change those selected (1)" }).click();
   expect((await refused).status()).toBe(409);
   await expect(page.locator(".alert-ok")).toContainText(
     `Refused: ${number}, someone else changed it first.`,

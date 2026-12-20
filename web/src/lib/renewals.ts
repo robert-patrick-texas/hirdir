@@ -440,7 +440,7 @@ export function toConfirm(draft: Pick<MemberDraft, "current">): boolean {
 
 // --- several contracts of an agreement updated at once ----------------------------------
 
-/** What "Change those ticked" does to each contract ticked. */
+/** What "Change those selected" does to each contract selected. */
 export type Update =
   { kind: "status"; status: ContractStatus } | { kind: "take_out" } | { kind: "retire" };
 
@@ -467,7 +467,7 @@ export function updatedText(update: Update, outcome: Updated, label: (status: st
       `Refused: ${refused.map((one) => `${one.number}, ${one.message.replace(/\.$/, "")}`).join("; ")}.`,
     );
   }
-  return parts.join(" ") || "Nothing ticked.";
+  return parts.join(" ") || "Nothing selected.";
 }
 
 /** What the fields of each member are called, where the server refuses one of them. */

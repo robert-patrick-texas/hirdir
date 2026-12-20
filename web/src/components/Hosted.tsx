@@ -43,7 +43,7 @@ export function WhatRunsOnIt({ of, hid, count, version }: WhatRunsOnItProps) {
           What runs on it in the item list
         </Link>
         <span className="muted">
-          , to tick and change them together, such as to give them another host
+          , to select and change them together, such as to give them another host
         </span>
       </p>
       <Problem error={hosted.error} />

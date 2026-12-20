@@ -424,7 +424,7 @@ function RetireRows(props: RetireRowsProps) {
     <div className="person-rows" data-testid="retire-rows">
       <p className="person-lead">
         {on.kind === "operator" ? "This label is" : "This is"} one of one person's records. Say what
-        becomes of each of the others. What is ticked is retired with it, in one change.
+        becomes of each of the others. What is selected is retired with it, in one change.
       </p>
       {others.user && (
         <div className="person-row" data-row="user">
@@ -439,7 +439,7 @@ function RetireRows(props: RetireRowsProps) {
                 ? `Only an Admin retires an account: ${others.user.username} stays, so its contact stays.`
                 : going
                   ? "Retired with its contact: an account cannot have a retired contact. To keep it, keep the contact."
-                  : "Ticked, it no longer signs in, and leaves its groups and role. Unticked, it stays as it is."
+                  : "Selected, it no longer signs in, and leaves its groups and role. Not selected, it stays as it is."
             }
             error={rows[rowOf("user")]}
           />
@@ -473,7 +473,7 @@ function RetireRows(props: RetireRowsProps) {
             hint={
               others.user !== null && !admin
                 ? "It stays: a contact is not retired while its account stands on it."
-                : "Ticked, records that name it keep it, marked retired. Unticked, it stays as it is."
+                : "Selected, records that name it keep it, marked retired. Not selected, it stays as it is."
             }
             error={rows[rowOf("contact")]}
           />
@@ -856,7 +856,7 @@ function BringBackAsk({ user, turn, onCancel, onBroughtBack }: BringBackAskProps
                     )
                   }
                   disabled={action.busy}
-                  hint={`Ticked, it is back on everything it was on: ${operatorUses(operator.uses)}. Leave it unticked if that has gone to someone else since.`}
+                  hint={`Selected, it is back on everything it was on: ${operatorUses(operator.uses)}. Do not select it if that has gone to someone else since.`}
                   error={refused.rows[rowOf("operator", operator.hid)]}
                 />
               </div>

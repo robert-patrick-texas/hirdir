@@ -310,7 +310,7 @@ test("P-320: a network lists the circuits its Z side brings, marked so, and is n
   await row(later).getByRole("checkbox").check();
   await expect(takeOut).toBeDisabled();
   await expect(page.getByTestId("grid-too-many")).toContainText(
-    "Those ticked are in it by their Z side",
+    "Those selected are in it by their Z side",
   );
   await row(later).getByRole("checkbox").uncheck();
 

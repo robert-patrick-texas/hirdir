@@ -487,8 +487,8 @@ export function wentText(names: readonly string[], went: boolean, came: string):
 export function passText(held: number): string | undefined {
   if (held === 0) return undefined;
   return held === 1
-    ? "1 item or device group has an ID there. It passes to its registration when its box is ticked, and is not shown until then."
-    : `${countText(held)} items and device groups have an ID there. Each passes to its registration when its box is ticked, and is not shown until then.`;
+    ? "1 item or device group has an ID there. It passes to its registration when its box is selected, and is not shown until then."
+    : `${countText(held)} items and device groups have an ID there. Each passes to its registration when its box is selected, and is not shown until then.`;
 }
 
 /**

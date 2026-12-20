@@ -127,7 +127,7 @@ export function ImportCreated({ hid, entity, turn }: ImportCreatedProps) {
               )}
               {ticked.size > 0 && (
                 <button type="button" onClick={() => setTicked(new Set())}>
-                  Untick all
+                  Clear selection
                 </button>
               )}
             </p>
@@ -178,7 +178,7 @@ export function ImportCreated({ hid, entity, turn }: ImportCreatedProps) {
                         {tickable(row, kind) && (
                           <input
                             type="checkbox"
-                            aria-label={`Tick row ${row.row}`}
+                            aria-label={`Select row ${row.row}`}
                             checked={ticked.has(row.record_hid)}
                             onChange={(event) => tick(row.record_hid, event.target.checked)}
                           />

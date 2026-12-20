@@ -675,7 +675,7 @@ function AgreementContracts({
               <tr>
                 {selection && (
                   <th scope="col">
-                    <SelectAll rows={rows} selection={selection} label="Tick every contract" />
+                    <SelectAll rows={rows} selection={selection} label="Select every contract" />
                   </th>
                 )}
                 <SortTh sort={sorting} column="number">
@@ -894,7 +894,7 @@ function AgreementRenew(props: AgreementRenewProps) {
           )}
           <div className="inline" data-testid="renew-members-toolbar">
             <SelectField
-              label="For those ticked: with the renewal"
+              label="For those selected: with the renewal"
               name="selected-choice"
               value={forSelected.choice}
               onChange={(next) =>
@@ -912,7 +912,7 @@ function AgreementRenew(props: AgreementRenewProps) {
               ))}
             </SelectField>
             <SelectField
-              label="For those ticked: status from the renewal"
+              label="For those selected: status from the renewal"
               name="selected-status"
               value={forSelected.status}
               onChange={(next) =>
@@ -940,7 +940,7 @@ function AgreementRenew(props: AgreementRenewProps) {
               }
               onClick={() => setEdited(applyToSelected(drafts, selected, forSelected))}
             >
-              Apply to {plural(selected.size, "member ticked", "members ticked")}
+              Apply to {plural(selected.size, "member selected", "members selected")}
             </button>
           </div>
           <div className="scroll">
@@ -954,7 +954,7 @@ function AgreementRenew(props: AgreementRenewProps) {
                   <th scope="col">
                     <input
                       type="checkbox"
-                      aria-label="Tick every member"
+                      aria-label="Select every member"
                       checked={all}
                       onChange={(event) =>
                         setSelected(
@@ -995,7 +995,7 @@ function AgreementRenew(props: AgreementRenewProps) {
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`Tick ${draft.number}`}
+                        aria-label={`Select ${draft.number}`}
                         checked={selected.has(draft.hid)}
                         onChange={(event) => pick(draft.hid, event.currentTarget.checked)}
                       />
@@ -1237,7 +1237,7 @@ function MembersToReview(props: MembersToReviewProps) {
                   <SelectAll
                     rows={members}
                     selection={selection}
-                    label="Tick every member to review"
+                    label="Select every member to review"
                   />
                 </th>
               )}
@@ -1410,7 +1410,7 @@ function SelectOne(props: { hid: string; number: string; selection: Selection })
   return (
     <input
       type="checkbox"
-      aria-label={`Tick ${number}`}
+      aria-label={`Select ${number}`}
       checked={selection.selected.has(hid)}
       onChange={(event) => selection.pick(hid, event.currentTarget.checked)}
     />
@@ -1490,7 +1490,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
   return (
     <div className="inline" data-testid="update-selected" data-count={count}>
       <SelectField
-        label={`Change those ticked: ${plural(count, "contract")} of ${agreement.name}`}
+        label={`Change those selected: ${plural(count, "contract")} of ${agreement.name}`}
         name="update-selected"
         value={chosen}
         onChange={setChosen}
@@ -1504,7 +1504,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
       </SelectField>
       {update?.kind === "retire" ? (
         <ConfirmButton
-          label={`Change those ticked (${count})`}
+          label={`Change those selected (${count})`}
           title={retireWhat(plural(count, "contract"))}
           confirmLabel="Retire them"
           onConfirm={run}
@@ -1514,7 +1514,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
         </ConfirmButton>
       ) : (
         <button type="button" className="primary" disabled={busy || count === 0} onClick={run}>
-          Change those ticked ({count})
+          Change those selected ({count})
         </button>
       )}
     </div>

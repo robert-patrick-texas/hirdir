@@ -716,7 +716,7 @@ test("S68: a registration with a system that knows the node goes to the switch t
   await form.getByLabel("Reason").selectOption({ label: "RMA" });
   await form.getByRole("button", { name: "Replace", exact: true }).click();
   await expect(form.locator(".alert-error")).toContainText(
-    "Both items are registered with the same system: remove one of the registrations, or untick the box of the registrations",
+    "Both items are registered with the same system: remove one of the registrations, or clear the box of the registrations",
   );
   await expect(form.locator(".field-error")).toContainText(
     `this item is registered with ${monitor} already, as node-10`,

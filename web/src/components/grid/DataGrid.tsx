@@ -530,7 +530,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         headerComponent: TickHeader,
         // How many rows the list holds, for the box to know when every one is read.
         headerComponentParams: { total: () => listTotal.current } satisfies TickHeaderParams,
-        headerName: "Ticked",
+        headerName: "Selected",
         lockPosition: "left",
         suppressMovable: true,
         suppressHeaderMenuButton: true,
@@ -1180,25 +1180,25 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           {allMatching && total !== null && (
             <span data-testid="grid-selected">
               {" "}
-              · all {plural(total, noun[0], noun[1])} that match the filter ticked
+              · all {plural(total, noun[0], noun[1])} that match the filter selected
             </span>
           )}
           {!allMatching && selected > 0 && (
-            <span data-testid="grid-selected"> · {selected.toLocaleString("en-US")} ticked</span>
+            <span data-testid="grid-selected"> · {selected.toLocaleString("en-US")} selected</span>
           )}
           {/* 0.9.7: a Shift range that crossed rows not read yet says so. */}
           {rangeNote && <span data-testid="grid-range-unread"> · {rangeNote}</span>}
         </p>
         <fieldset className="grid-selected-actions" disabled={!grid}>
-          <legend className="visually-hidden">The rows ticked</legend>
+          <legend className="visually-hidden">The rows selected</legend>
           {!allMatching && (
             <button type="button" onClick={selectAllMatching} disabled={!total}>
-              Tick all that match
+              Select all that match
             </button>
           )}
           {some && (
             <button type="button" onClick={clearSelection}>
-              Untick all
+              Clear selection
             </button>
           )}
           {entity && (
@@ -1248,7 +1248,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
               }
               title={
                 action.rowsOnly && allMatching
-                  ? "Tick rows one by one: this action takes particular rows."
+                  ? "Select rows one by one: this action takes particular rows."
                   : undefined
               }
               onClick={() => {
@@ -1277,14 +1277,14 @@ export function DataGrid<T>(props: DataGridProps<T>) {
       </p>
       <p className="hint">
         Press a header to sort; hold Shift to sort by one more column. Press a row, or its box, to
-        tick or untick it; other rows stay as they are. Shift with a press, or with Space, ticks the
-        rows from the one pressed last to this one, and unticks nothing. A press on a link follows
-        it and ticks nothing. The box in the header ticks the rows read so far, or clears them.
-        Press a row twice, quickly, to open it. With the keyboard: Enter on a header sorts, and
-        Ctrl+Enter opens its filter. Space ticks a row, and Enter opens it, or the record its value
-        names.
+        select or clear it; other rows stay as they are. Shift with a press, or with Space, selects
+        the rows from the one pressed last to this one, and clears nothing. A press on a link
+        follows it and selects nothing. The box in the header selects the rows read so far, or
+        clears them. Press a row twice, quickly, to open it. With the keyboard: Enter on a header
+        sorts, and Ctrl+Enter opens its filter. Space selects a row, and Enter opens it, or the
+        record its value names.
         {entity &&
-          " Copy and Export take the rows ticked, with the columns shown and the HID first. With no row ticked, Export takes every row that matches."}
+          " Copy and Export take the rows selected, with the columns shown and the HID first. With no row selected, Export takes every row that matches."}
         {entity &&
           namesPlaces(entity) &&
           " With Places by code, they write each place by the code of its site and its own, as S2 > R102. That loads back to the same place."}

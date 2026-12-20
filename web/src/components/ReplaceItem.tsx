@@ -428,7 +428,7 @@ export function ReplaceItem({
               hint={
                 handHint ||
                 (handOver
-                  ? "Each names the item that takes the place as its host, from the replacement on. Unticked, each stays on this one."
+                  ? "Each names the item that takes the place as its host, from the replacement on. Not selected, each stays on this one."
                   : "Each stays on this one. This is no fault: give it another host on its own page.")
               }
             />
@@ -450,7 +450,7 @@ export function ReplaceItem({
               error={refused.keep_registrations}
               hint={
                 registrationsGo
-                  ? "Each system knows the new one in its place, under the same ID. Unticked, each stays with this one."
+                  ? "Each system knows the new one in its place, under the same ID. Not selected, each stays with this one."
                   : "Each stays with this one. The new one is registered on its own page."
               }
             />

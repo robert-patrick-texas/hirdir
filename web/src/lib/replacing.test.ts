@@ -72,7 +72,7 @@ describe("a refusal about the registrations of the item that leaves (P-332, P-34
     ] as const) {
       const said = inFormWords(error);
       expect(said?.message).toMatch(says);
-      expect(said?.message).toContain("untick the box of the registrations");
+      expect(said?.message).toContain("clear the box of the registrations");
       expect(said?.message).not.toContain("keep_registrations");
       expect(said?.fields).toEqual(error.fields);
       expect(said?.status).toBe(error.status);

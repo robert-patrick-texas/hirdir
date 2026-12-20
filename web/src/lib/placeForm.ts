@@ -256,7 +256,7 @@ export function placeSpecs(
             label: "Deliveries go to the street address",
             kind: "boolean",
             heading: "Shipping address",
-            hint: "Ticked: the street address above is the shipping address, for this place and every place beneath it. Nobody types it twice. It needs a street address.",
+            hint: "Selected: the street address above is the shipping address, for this place and every place beneath it. Nobody types it twice. It needs a street address.",
           } satisfies FieldSpec,
         ]),
     ...STREET.map(

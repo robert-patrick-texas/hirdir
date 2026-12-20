@@ -35,7 +35,7 @@ test("the groups ticked now are registered with a system, and leave it, by two b
   await signIn(page, account);
   await page.goto(`./groups?filter=${encodeURIComponent(`name:prefix:${id}`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("3 groups");
-  await page.getByRole("checkbox", { name: "Tick the 3 rows read so far" }).check();
+  await page.getByRole("checkbox", { name: "Select the 3 rows read so far" }).check();
   await page.getByRole("button", { name: /^External systems/ }).click();
 
   const panel = page.getByTestId("register-groups");
@@ -80,7 +80,7 @@ test("the groups ticked now are registered with a system, and leave it, by two b
   await expect(outcome).not.toContainText(stacks[0]);
   // With none ticked there is nothing to press.
   await box(stacks[1]).uncheck();
-  await expect(names).toHaveText("No group ticked. Tick groups in the list below.");
+  await expect(names).toHaveText("No group selected. Select groups in the list below.");
   await expect(join).toBeDisabled();
   await expect(leave).toBeDisabled();
   await panel.getByRole("button", { name: "Close" }).click();

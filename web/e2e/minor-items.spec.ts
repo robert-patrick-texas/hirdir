@@ -374,9 +374,9 @@ test("minor items stay out of the grid of items until Show minor items is on", a
   await expect(page.getByTestId("grid-items").getByRole("link", { name: supplyA })).toHaveCount(0);
 
   // What is exported is what the grid shows: the switch is part of the filter that is sent.
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await expect(page.getByTestId("grid-selected")).toContainText(
-    "all 1 item that match the filter ticked",
+    "all 1 item that match the filter selected",
   );
   let sent = exportsSent(page);
   let download = page.waitForEvent("download");

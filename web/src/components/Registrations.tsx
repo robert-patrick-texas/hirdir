@@ -598,7 +598,7 @@ function Boxes(props: BoxesProps) {
         error={refused.length > 0 ? refused.map((one) => sentence(one)).join(" ") : undefined}
         hint={
           rows.some((row) => row.box)
-            ? `Tick a system to ask it to take ${whose}. It does so at its next exchange.`
+            ? `Select a system to ask it to take ${whose}. It does so at its next exchange.`
             : `Clear a box to remove ${whose} from the system.`
         }
       />
@@ -616,7 +616,7 @@ function Boxes(props: BoxesProps) {
             {asking.system.name} drops it at its next exchange, and keeps its history.{" "}
             {STAYS_REMOVED}
             {asking.box
-              ? ": tick the box to ask for it again."
+              ? ": select the box to ask for it again."
               : ". The system takes no new ones, so it is not asked for again here."}
           </p>
         </AskFirst>

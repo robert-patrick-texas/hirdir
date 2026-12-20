@@ -34,7 +34,7 @@ describe("Shift with a press or with Space (P-233)", () => {
   it("says how many rows between were not read, and so not ticked", () => {
     expect(unreadText(0)).toBe("");
     expect(unreadText(1)).toBe(
-      "1 row between was not read yet, and so not ticked: scroll through them, then press again with Shift",
+      "1 row between was not read yet, and so not selected: scroll through them, then press again with Shift",
     );
     expect(unreadText(1200)).toContain("1,200 rows between were not read yet");
   });
@@ -55,9 +55,9 @@ describe("the box in the heading (P-233)", () => {
   });
 
   it("says what it does, with how many rows read", () => {
-    expect(tickName(100, false)).toBe("Tick the 100 rows read so far");
-    expect(tickName(1, true)).toBe("Clear the 1 row ticked");
-    expect(tickName(100, true, 150)).toBe("Clear the 150 rows ticked");
-    expect(tickName(1200, false)).toBe("Tick the 1,200 rows read so far");
+    expect(tickName(100, false)).toBe("Select the 100 rows read so far");
+    expect(tickName(1, true)).toBe("Clear the 1 row selected");
+    expect(tickName(100, true, 150)).toBe("Clear the 150 rows selected");
+    expect(tickName(1200, false)).toBe("Select the 1,200 rows read so far");
   });
 });

@@ -225,7 +225,7 @@ describe("several contracts of an agreement updated at once", () => {
       "CON-1, CON-2 were retired.",
     );
     expect(updatedText({ kind: "retire" }, { done: [], refused: [] }, label)).toBe(
-      "Nothing ticked.",
+      "Nothing selected.",
     );
   });
 });

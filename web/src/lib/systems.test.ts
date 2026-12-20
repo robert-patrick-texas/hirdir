@@ -541,10 +541,10 @@ describe("a linked system made registered (P-349)", () => {
   it("says how many IDs are held, and what becomes of them", () => {
     expect(passText(0)).toBeUndefined();
     expect(passText(1)).toBe(
-      "1 item or device group has an ID there. It passes to its registration when its box is ticked, and is not shown until then.",
+      "1 item or device group has an ID there. It passes to its registration when its box is selected, and is not shown until then.",
     );
     expect(passText(1200)).toBe(
-      "1,200 items and device groups have an ID there. Each passes to its registration when its box is ticked, and is not shown until then.",
+      "1,200 items and device groups have an ID there. Each passes to its registration when its box is selected, and is not shown until then.",
     );
   });
 });

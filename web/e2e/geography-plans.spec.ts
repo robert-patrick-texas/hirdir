@@ -200,7 +200,7 @@ test("S28: an owner outside the team says why, once, and what is given to it is 
   // A bulk edit gives an owner outside the team like any other, with no reason beside it.
   await page.goto(`./items?filter=${encodeURIComponent(`hostname:eq:${fourth}`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("1 item");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await bulk.getByLabel("Field to change").selectOption({ label: "Owner" });
@@ -320,7 +320,7 @@ test("a new site is planned: spares and a stack are given a planned location the
   // yet is offered: the room of the draft site is, the store room is not.
   await page.goto(`./items?filter=${encodeURIComponent(spareFilter)}`);
   await expect(page.getByTestId("grid-total")).toHaveText("2 items");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await bulk.getByLabel("Field to change").selectOption({ label: "Planned location" });

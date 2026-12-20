@@ -60,7 +60,7 @@ test("rows are ticked by their boxes and by the one in the heading, and the butt
   // A box to each row: two ticked, one after the other, both stay ticked.
   await rowBox(page, vendors[0]).check();
   await rowBox(page, vendors[2]).check();
-  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
   await expect(copy).toHaveText("Copy (2)");
   await expect(page.getByRole("button", { name: "Export CSV (2)" })).toBeEnabled();
   await expect(all).not.toBeChecked();
@@ -79,7 +79,7 @@ test("rows are ticked by their boxes and by the one in the heading, and the butt
   // Pressing a row ticks it, and unticks nothing else; pressed again, it is unticked.
   await rowBox(page, vendors[0]).check();
   await gridRow(page, vendors[1]).locator('[col-id="review_status"]').click();
-  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
   await expect(rowBox(page, vendors[1])).toBeChecked();
   await expect(rowBox(page, vendors[0])).toBeChecked();
   await expect(copy).toHaveText("Copy (2)");
@@ -111,10 +111,10 @@ test("rows are ticked by their boxes and by the one in the heading, and the butt
   await expect(copy).toHaveText("Copy (1)");
 
   // All that match is a count, not the rows.
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await expect(copy).toHaveText("Copy (all 3)");
   await expect(page.getByRole("button", { name: "Export JSON (all 3)" })).toBeEnabled();
-  await page.getByRole("button", { name: "Untick all" }).click();
+  await page.getByRole("button", { name: "Clear selection" }).click();
   await expect(copy).toHaveText("Copy");
   await expectClean(page, seen);
 });
@@ -168,13 +168,13 @@ test("the box in the heading ticks the rows read so far, and shows all ticked on
   const copy = page.getByRole("button", { name: /^Copy( \(|$)/ });
   const half = () => all.evaluate((box) => (box as HTMLInputElement).indeterminate);
 
-  await expect(all).toHaveAccessibleName("Tick the 100 rows read so far");
+  await expect(all).toHaveAccessibleName("Select the 100 rows read so far");
   await all.click();
   await expect(copy).toHaveText("Copy (100)");
   // A hundred of 130 are ticked: the box shows the half mark, not all ticked.
   await expect(all).not.toBeChecked();
   await expect.poll(half).toBe(true);
-  await expect(all).toHaveAccessibleName("Clear the 100 rows ticked");
+  await expect(all).toHaveAccessibleName("Clear the 100 rows selected");
 
   // The second block is read as the list is scrolled to its end: its rows come unticked.
   await page
@@ -184,21 +184,21 @@ test("the box in the heading ticks the rows read so far, and shows all ticked on
     .evaluate((rows) => {
       rows.scrollTop = rows.scrollHeight;
     });
-  await expect(all).toHaveAccessibleName("Tick the 130 rows read so far");
+  await expect(all).toHaveAccessibleName("Select the 130 rows read so far");
   await expect.poll(half).toBe(true);
   await expect(copy).toHaveText("Copy (100)");
   await all.click();
   await expect(copy).toHaveText("Copy (130)");
   await expect(all).toBeChecked();
   await expect.poll(half).toBe(false);
-  await expect(all).toHaveAccessibleName("Clear the 130 rows ticked");
+  await expect(all).toHaveAccessibleName("Clear the 130 rows selected");
 
   // Sorted, the list is read again from its top, a hundred rows; the 130 stay ticked, and
   // the box says it clears the 130, as it does.
   await page.getByRole("columnheader", { name: "Name" }).click();
   await page.getByRole("columnheader", { name: "Name" }).click();
   await expect(copy).toHaveText("Copy (130)");
-  await expect(all).toHaveAccessibleName("Clear the 130 rows ticked");
+  await expect(all).toHaveAccessibleName("Clear the 130 rows selected");
   await all.click();
   await expect(copy).toHaveText("Copy");
   await expect(page.getByTestId("grid-selected")).toHaveCount(0);
@@ -241,7 +241,7 @@ test("Shift with a press or with Space ticks the rows from the one last pressed 
         ),
       );
   const clear = async () => {
-    await page.getByRole("button", { name: "Untick all" }).click();
+    await page.getByRole("button", { name: "Clear selection" }).click();
     await expect.poll(ticked).toEqual([]);
   };
   await expect(row(0)).toHaveAttribute("row-index", "0");
@@ -285,7 +285,7 @@ test("Shift with a press or with Space ticks the rows from the one last pressed 
     .locator(".ag-selection-checkbox input")
     .click({ modifiers: ["Shift"] });
   await expect.poll(ticked).toEqual([0, 2, 3, 4, 5, 6, 9]);
-  await expect(page.getByTestId("grid-selected")).toContainText("7 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("7 selected");
   await expectClean(page, seen);
 });
 
@@ -327,13 +327,13 @@ test("Shift across rows not read yet ticks the rows read and the row pressed, an
     .click({ modifiers: ["Shift"] });
   // 3 to 99 and 200 to 245 are ticked, the row pressed among them; 100 rows were not read.
   await expect(row(245).locator(".ag-selection-checkbox input")).toBeChecked();
-  await expect(page.getByTestId("grid-selected")).toContainText("143 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("143 selected");
   await expect(page.getByTestId("grid-range-unread")).toHaveText(
-    " · 100 rows between were not read yet, and so not ticked: scroll through them, then press again with Shift",
+    " · 100 rows between were not read yet, and so not selected: scroll through them, then press again with Shift",
   );
   // The next press without Shift lets the words go.
   await row(247).locator('[col-id="review_status"]').click();
   await expect(page.getByTestId("grid-range-unread")).toHaveCount(0);
-  await expect(page.getByTestId("grid-selected")).toContainText("144 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("144 selected");
   await expectClean(page, seen);
 });

@@ -172,7 +172,7 @@ export function movedUp(list: readonly string[], place: number): string[] {
 }
 
 export function listValue(chosen: readonly string[], options: readonly string[]): SettingRead {
-  if (chosen.length === 0) return { ok: false, error: "Tick one at least." };
+  if (chosen.length === 0) return { ok: false, error: "Select one at least." };
   const known = options.filter((option) => chosen.includes(option));
   const others = chosen.filter((value) => !options.includes(value));
   return { ok: true, value: [...known, ...others] };

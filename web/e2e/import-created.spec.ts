@@ -101,8 +101,8 @@ test("Inventory: the rows ticked are retired, and no Delete is offered", async (
   await expect(made(page).getByRole("button", { name: /^Delete/ })).toHaveCount(0);
   const retire = made(page).getByRole("button", { name: /^Retire/ });
   await expect(retire).toBeDisabled();
-  await made(page).getByRole("checkbox", { name: "Tick row 1" }).check();
-  await made(page).getByRole("checkbox", { name: "Tick row 2" }).check();
+  await made(page).getByRole("checkbox", { name: "Select row 1" }).check();
+  await made(page).getByRole("checkbox", { name: "Select row 2" }).check();
   await expect(retire).toHaveText("Retire (2)");
   await retire.click();
   await page.getByTestId("removal-dialog").getByRole("button", { name: "Retire 2 items" }).click();
@@ -163,11 +163,11 @@ test("Admin: more than 1,000 ticked, Retire and Delete say they take 1,000 at a 
   await expect(made(page).getByTestId("import-created-rows")).toBeVisible();
   await made(page).getByRole("checkbox", { name: "Every row of this page" }).check();
   await expect(made(page).getByTestId("import-created-too-many")).toHaveText(
-    "Retire and Delete take at most 1,000 rows at a time, and 1,001 are ticked: untick some first.",
+    "Retire and Delete take at most 1,000 rows at a time, and 1,001 are selected: select fewer first.",
   );
   await expect(made(page).getByRole("button", { name: "Retire (1,001)" })).toBeDisabled();
   await expect(made(page).getByRole("button", { name: "Delete (1,001)" })).toBeDisabled();
-  await made(page).getByRole("checkbox", { name: "Tick row 1", exact: true }).uncheck();
+  await made(page).getByRole("checkbox", { name: "Select row 1", exact: true }).uncheck();
   await expect(made(page).getByTestId("import-created-too-many")).toHaveCount(0);
   await expect(made(page).getByRole("button", { name: "Retire (1,000)" })).toBeEnabled();
   expect(sent).toEqual([]);

@@ -99,7 +99,7 @@ export function stayTicked(answer: { refused: readonly { hid: string }[] }): str
 
 /** What is said before those refused: on a list they stay ticked, on a page nothing is. */
 function refusedLead(kind: RemovalKind, count: number, ticked: boolean): string {
-  return `${countOf(kind, count)} refused${ticked ? ", still ticked" : ""}:`;
+  return `${countOf(kind, count)} refused${ticked ? ", still selected" : ""}:`;
 }
 
 /**
@@ -152,8 +152,8 @@ export function retireWillText(kind: RemovalKind, answer: RetiredMany, ticked: n
     count === ticked
       ? `${countOf(kind, count)} will be retired.`
       : count > 0
-        ? `${count.toLocaleString("en-US")} of the ${countOf(kind, ticked)} ticked will be retired.`
-        : `None of the ${countOf(kind, ticked)} ticked can be retired.`,
+        ? `${count.toLocaleString("en-US")} of the ${countOf(kind, ticked)} selected will be retired.`
+        : `None of the ${countOf(kind, ticked)} selected can be retired.`,
   ];
   if (answer.already.length > 0) {
     parts.push(`${countOf(kind, answer.already.length)} retired already.`);
@@ -234,7 +234,7 @@ export const MOST_AT_ONCE = 1000;
  */
 export function tooManyText(ticked: number): string | null {
   if (ticked <= MOST_AT_ONCE) return null;
-  return `Retire and Delete take at most ${MOST_AT_ONCE.toLocaleString("en-US")} rows at a time, and ${ticked.toLocaleString("en-US")} are ticked: untick some first.`;
+  return `Retire and Delete take at most ${MOST_AT_ONCE.toLocaleString("en-US")} rows at a time, and ${ticked.toLocaleString("en-US")} are selected: select fewer first.`;
 }
 
 /** A reason is typed for a deletion: blank, or spaces alone, is none. */

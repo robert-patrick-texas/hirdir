@@ -425,7 +425,7 @@ test("twelve virtual machines are moved to a cluster by one bulk edit", async ({
   await openItem(page, server);
   await page.getByTestId("hosted-in-list").click();
   await expect(page.getByTestId("grid-total")).toHaveText("12 items");
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await bulk.getByLabel("Field to change").selectOption({ label: "Host" });

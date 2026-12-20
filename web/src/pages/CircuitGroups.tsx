@@ -400,7 +400,7 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
             ? {
                 refuses: (rows: Circuit[]) =>
                   rows.every((circuit) => byZSide(circuit, group.hid))
-                    ? "Those ticked are in it by their Z side. To move one out, change its Z side."
+                    ? "Those selected are in it by their Z side. To move one out, change its Z side."
                     : null,
               }
             : {}),

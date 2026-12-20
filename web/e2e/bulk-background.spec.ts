@@ -57,7 +57,7 @@ test("a bulk edit of more than a hundred items is followed in the panel while it
 
   await page.goto(`./items?filter=${encodeURIComponent(`hostname:prefix:${prefix}-`)}`);
   await expect(page.getByTestId("grid-total")).toHaveText(`${MANY} items`);
-  await page.getByRole("button", { name: "Tick all that match" }).click();
+  await page.getByRole("button", { name: "Select all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await expect(bulk).toContainText(`all ${MANY} items that match the filter`);

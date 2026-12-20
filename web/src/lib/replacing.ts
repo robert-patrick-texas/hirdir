@@ -43,7 +43,7 @@ export function replaceWaits(
  */
 export function inFormWords(error: ApiError | null): ApiError | null {
   if (!error?.detail.includes("keep_registrations")) return error;
-  const way = "or untick the box of the registrations, and each stays where it is";
+  const way = "or clear the box of the registrations, and each stays where it is";
   return new ApiError({
     status: error.status,
     title: error.title,

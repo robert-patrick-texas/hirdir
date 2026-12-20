@@ -332,7 +332,7 @@ test("D-137: rows of the item grid covered by one contract, the contract renewed
   await gridRow(page, "grid-items", archived)
     .locator('[col-id="serial_number"]')
     .click({ modifiers: ["ControlOrMeta"] });
-  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
   await page.getByRole("button", { name: "Cover with a contract" }).click();
   const cover = page.getByTestId("cover-items");
   await expect(cover.getByRole("heading", { name: "Cover 2 items with a contract" })).toBeVisible();
