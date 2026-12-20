@@ -66,6 +66,16 @@ class Conflict(DomainError):
         self.existing = existing
         self.depends_on = depends_on or []
 
+    @classmethod
+    def taken(cls, kind: str, field: str, existing: Existing) -> Self:
+        """Another record has a value that one record alone may have: "there is already a
+        tag core", and at the field "another tag has this label"."""
+        return cls(
+            f"there is already {with_article(kind)} {existing.label}",
+            {field: f"another {kind} has this {field}"},
+            existing,
+        )
+
 
 class StaleVersion(Conflict):
     """The record has changed since the copy this change was made against."""
@@ -155,3 +165,8 @@ def no_such(kind: str, name: str | None = None) -> str:
 def is_retired(what: str) -> str:
     """A record named that is retired: "the group is retired"."""
     return f"{what} is retired"
+
+
+def with_article(kind: str) -> str:
+    """A kind of record with "a" or "an", by its first letter: "a tag", "an owner"."""
+    return f"{'an' if kind[:1] in 'aeiou' else 'a'} {kind}"

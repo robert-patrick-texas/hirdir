@@ -210,10 +210,8 @@ def _checked(
             select(ExternalSystem).where(ExternalSystem.name_key == records.key(name))
         )
         if taken is not None and (system is None or taken.hid != system.hid):
-            raise Conflict(
-                f"there is already an external system {taken.name}",
-                {"name": "another external system has this name"},
-                Existing(RECORD_TYPE, taken.hid, taken.name),
+            raise Conflict.taken(
+                "external system", "name", Existing(RECORD_TYPE, taken.hid, taken.name)
             )
         values["name"] = name
         values["name_key"] = records.key(name)

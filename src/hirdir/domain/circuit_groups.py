@@ -220,10 +220,8 @@ def _checked(db: Session, fields: dict[str, Any], group: CircuitGroup | None) ->
         dialect.hold_other_writers(db)
         taken = db.scalar(select(CircuitGroup).where(CircuitGroup.name_key == records.key(name)))
         if taken is not None and (group is None or taken.hid != group.hid):
-            raise Conflict(
-                f"there is already a circuit group {taken.name}",
-                {"name": "another circuit group has this name"},
-                Existing(RECORD_TYPE, taken.hid, taken.name),
+            raise Conflict.taken(
+                "circuit group", "name", Existing(RECORD_TYPE, taken.hid, taken.name)
             )
         values["name"], values["name_key"] = name, records.key(name)
     if "kind" in fields:

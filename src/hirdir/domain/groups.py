@@ -528,10 +528,8 @@ def _checked(
             raise Invalid(not_valid("the name"), {"name": REQUIRED})
         taken = find_group(db, name)
         if taken is not None and (group is None or taken.hid != group.hid):
-            raise Conflict(
-                f"there is already a device group {taken.name}",
-                {"name": "another device group has this name"},
-                Existing(RECORD_TYPE, taken.hid, taken.name),
+            raise Conflict.taken(
+                "device group", "name", Existing(RECORD_TYPE, taken.hid, taken.name)
             )
         values["name"] = name
         values["name_key"] = records.key(name)

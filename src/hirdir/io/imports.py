@@ -60,6 +60,7 @@ from hirdir.domain.errors import (
     is_retired,
     no_such,
     not_valid,
+    with_article,
 )
 from hirdir.io import columns as cells
 from hirdir.io import files
@@ -197,8 +198,7 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
         raise Invalid(no_such("record"), {"hid": _no_record(db, held.record_type, hid)})
     held_by = held.record_type if held is not None else _one_of(deleted.table_holding(db, hid))
     if held_by is not None:
-        kind = held_by.replace("_", " ")
-        one = f"{'an' if kind[:1] in 'aeiou' else 'a'} {kind}"
+        one = with_article(held_by.replace("_", " "))
         raise Conflict(
             f"the HID {hid} is another record's, of {one}",
             {"hid": f"{hid} is the HID of {one}: an HID is one record's, for good"},

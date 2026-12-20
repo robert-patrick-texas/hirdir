@@ -42,11 +42,7 @@ def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, 
             )
         taken = db.scalar(select(Tag).where(Tag.label_key == records.key(label)))
         if taken is not None and (tag is None or taken.hid != tag.hid):
-            raise Conflict(
-                f"there is already a tag {taken.label}",
-                {"label": "another tag has this label"},
-                Existing("tag", taken.hid, taken.label),
-            )
+            raise Conflict.taken("tag", "label", Existing("tag", taken.hid, taken.label))
         values["label"] = label
         values["label_key"] = records.key(label)
     if "colour" in fields:

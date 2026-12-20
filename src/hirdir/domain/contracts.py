@@ -489,10 +489,8 @@ def _checked_agreement(
             raise Invalid(not_valid("the name"), {"name": REQUIRED_NO_SEMICOLON})
         taken = db.scalar(select(Agreement).where(Agreement.name_key == records.key(name)))
         if taken is not None and (agreement is None or taken.hid != agreement.hid):
-            raise Conflict(
-                f"there is already an agreement {taken.name}",
-                {"name": "another agreement has this name"},
-                Existing(AGREEMENT_TYPE, taken.hid, taken.name),
+            raise Conflict.taken(
+                "agreement", "name", Existing(AGREEMENT_TYPE, taken.hid, taken.name)
             )
         values["name"] = name
         values["name_key"] = records.key(name)

@@ -113,11 +113,7 @@ def _checked_network(
             raise Invalid(not_valid("the label"), {"label": REQUIRED})
         taken = db.scalar(select(Network).where(Network.label_key == records.key(label)))
         if taken is not None and (network is None or taken.hid != network.hid):
-            raise Conflict(
-                f"there is already a network {taken.label}",
-                {"label": "another network has this label"},
-                Existing(NETWORK_TYPE, taken.hid, taken.label),
-            )
+            raise Conflict.taken("network", "label", Existing(NETWORK_TYPE, taken.hid, taken.label))
         values["label"] = label
         values["label_key"] = records.key(label)
     if "kind" in fields:

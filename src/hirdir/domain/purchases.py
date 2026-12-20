@@ -105,10 +105,8 @@ def _checked(
             select(PurchaseRequest).where(PurchaseRequest.reference_key == records.key(reference))
         )
         if taken is not None and (request is None or taken.hid != request.hid):
-            raise Conflict(
-                f"there is already a purchase request {taken.reference}",
-                {"reference": "another purchase request has this reference"},
-                Existing(RECORD_TYPE, taken.hid, taken.reference),
+            raise Conflict.taken(
+                "purchase request", "reference", Existing(RECORD_TYPE, taken.hid, taken.reference)
             )
         values["reference"] = reference
         values["reference_key"] = records.key(reference)

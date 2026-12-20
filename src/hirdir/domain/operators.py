@@ -116,11 +116,7 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
             )
         taken = db.scalar(select(Operator).where(Operator.label_key == records.key(label)))
         if taken is not None and (operator is None or taken.hid != operator.hid):
-            raise Conflict(
-                f"there is already an operator {taken.label}",
-                {"label": "another operator has this label"},
-                Existing(RECORD_TYPE, taken.hid, taken.label),
-            )
+            raise Conflict.taken("operator", "label", Existing(RECORD_TYPE, taken.hid, taken.label))
         values["label"] = label
         values["label_key"] = records.key(label)
     if "description" in fields:
