@@ -87,8 +87,8 @@ and its history with it, so a replacement changes the device's `hid` but not its
 
 hirdir tells the others in its bundle. The new item lists the old HID in `replaces`, and
 a tombstone says that the old item was `replaced`. A project that keeps its own state by
-the HID, as sunstone will, moves that state to the new HID. hirdir also moves a
-registration that follows the node over to the new item (P-332).
+the HID, as sunstone does from its milestone 37, moves that state to the new HID. hirdir
+also moves a registration that follows the node over to the new item (P-332).
 
 A stack keeps its own HID when one of its members is replaced, so nothing changes
 outside hirdir.
@@ -106,7 +106,7 @@ vakr's plan names both, and takes neither until one is renamed.
 
 **A shared site has a code.** Codes are unique without regard to case, and a site is
 matched by its code before its HID is known. So hirdir shares only the sites that have
-one (P-346). vakr will stop filling a blank code with the site's name.
+one (P-346). vakr no longer fills a blank code with the site's name (since its 0.8.0).
 
 ## Shared fields: one name, hirdir's
 
@@ -212,6 +212,10 @@ successor or contact goes in.
 The catalog has no tombstones. A tool replaces its whole copy of the catalog with the
 lists of each bundle: a vendor or a model that is not in them is gone.
 
+vakr keeps such a copy from its ADR-038 phase 1b, which is built but not released yet.
+It refuses a bundle of more than 20,000 models or 2,000 vendors. sunstone keeps no copy
+yet (its SI-04).
+
 **How a model is recognized.** vakr takes the model name that the chassis reports in
 ENTITY-MIB (`entPhysicalModelName`) and looks for a catalog entry of that vendor with
 that PID or one of its aliases. Failing that, it looks for the device's `sysObjectID`
@@ -228,6 +232,9 @@ person adds it.
 - sunstone's `role` (`wan-edge`, `core`, `distribution`, `access`) places a device in a
   row of its hierarchy view. It is worked out from hirdir's `function` by a table in
   sunstone's settings, and `sunstone check` names any function the table does not map.
+  Until SI-04, sunstone's import holds the table in its code: `core` gives `core`,
+  `aggregation` gives `distribution`, and `edge` and `wan` give `wan-edge`. Any other
+  function gives `access`, and the import says so.
 - vakr's collection policies and object sets match on the same fields
   ([below](#observed-hardware-and-what-vakr-polls-by-model)).
 
@@ -259,10 +266,13 @@ is observed of each group. Once vakr reports, hirdir's colours follow what vakr 
 
 ## Observed hardware and what vakr polls by model
 
-This is vakr's ADR-038, and hirdir's P-336 and P-337.
+This is vakr's ADR-038, and hirdir's P-336 and P-337. vakr built its phase 1a in 0.13.0:
+what discovery keeps, the two sets that it ships, and policy rules on these facts. Phase
+1b, the copy of the catalog and the model recognized, is built but not released yet. An
+operator's own sets come in phase 2.
 
-**What discovery keeps.** vakr already reads `sysName`, `sysDescr`, `sysObjectID`,
-`sysContact` and `sysLocation`, and will keep them. It also reads ENTITY-MIB's physical
+**What discovery keeps.** vakr reads `sysName`, `sysDescr`, `sysObjectID`,
+`sysContact` and `sysLocation`, and keeps them. It also reads ENTITY-MIB's physical
 table, `entPhysicalTable` (`1.3.6.1.2.1.47.1.1.1`). For each entry of the class
 chassis(3) or stack(11), it keeps:
 - the class, name and description;
@@ -368,13 +378,14 @@ From hirdir's intent to what vakr polls and what sunstone counts:
 | hirdir says | In the bundle | hirdir's state in vakr | sunstone |
 |---|---|---|---|
 | expected online | `admin_state` `enabled` | `enabled` | counted as usual |
-| expected online, and watched by ping only (P-389) | `admin_state` `ping` | `ping`: vakr goes on with ICMP and stops SNMP polling | counted as usual, as it is expected online (P-389) |
+| expected online, and watched by ping only (P-389) | `admin_state` `ping` | `ping`: vakr goes on with ICMP and stops SNMP polling | counted as usual, as it is expected online (P-389). Its links show as not monitored, since no port of it is polled |
 | not expected online, with the reason `maintenance` | `admin_state` `maintenance` | `maintenance` | `priority: ignored` |
 | not expected online, for any other reason | `admin_state` `disabled` | `disabled` | `priority: ignored` |
 | nothing, where an item has no lifecycle state | no `admin_state`: hirdir does not know | vakr's own to say | sunstone's own to say |
 | Released, Archived, or retired | no device, but a tombstone, `retired` | `retired` | left out |
 
-The sunstone column is what sunstone's reader of the bundle (its SI-09) does.
+The sunstone column is what sunstone's reader of the bundle (its SI-09) does. sunstone
+built the reader in its milestone 37, which is not released yet.
 
 In vakr, this state stands beside vakr's own and does not replace it (vakr's ADR-040). A
 person can also stop a device in vakr, set it to ping only, or put it in maintenance
@@ -407,7 +418,7 @@ retire their copy.
 |---|---|---|---|
 | hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, circuits on interfaces, and the catalog (P-391) | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
 | vakr → hirdir | observed status, observed hardware, registrations, and the state that people set in vakr | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
-| hirdir → sunstone | regions, sites, locations, devices, groups, stacks with their members, circuits, carrier networks, operators | sunstone's import reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09) | for an HTTPS address, a hirdir service account, View-only |
+| hirdir → sunstone | regions, sites, locations, devices, circuits and carrier networks (SI-09); groups, stacks with their members, and operators later (SI-06, SI-07) | `sunstone import` reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09). Its first import proposes the first matches, and a person confirms them (SI-01) | none for a file, such as one that `hirdir export --format netops` writes. For an HTTPS address, which sunstone does not read yet, a hirdir service account, View-only |
 | vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
 | sunstone → hirdir | fixes to what hirdir owns, such as a circuit's ends | a file that a person previews and applies in hirdir. sunstone has no sign-in, so it never writes with an account of its own | the person's |
 | hirdir → others, later | what changes add, remove and alter, read from the audit trail | P-223, after 1.0.0 | — |
@@ -572,22 +583,24 @@ fixture.
 
 | What | hirdir | vakr | sunstone |
 |---|---|---|---|
-| The common keys: `hid` and `<name>_hid` | P-329; HIDs exist already | ADR-037 (1), proposed, before vakr's production install | SI-01, proposed, with SI-09 |
-| The shared format: hirdir's bundle, and the bundle for one tool | P-346, P-352, built in 0.9.20 | ADR-037 (4), proposed, after hirdir 0.9.20 | SI-09, proposed |
-| A shared site has a code; a person confirms each first match | P-346, built in 0.9.20; codes are unique already | ADR-037 (2) and (4), proposed | SI-01, proposed |
-| Shared fields under hirdir's names, operators on devices | P-329, built in 0.9.20 | ADR-037 (2), proposed | SI-02, SI-07, proposed |
-| The circuit block, and which way is down | P-330, P-340, P-347, built in 0.9.20; rates with no side, P-388, built in 0.9.27 | ADR-037 (3), proposed | SI-03, proposed |
-| One rule for an interface's name | P-331, built in 0.9.20 | ADR-037 (6), proposed | SI-05, proposed |
+| The common keys: `hid` and `<name>_hid` | P-329; HIDs exist already | ADR-037 (1), built in 0.9.0 | SI-01, built in milestone 37 |
+| The shared format: hirdir's bundle, and the bundle for one tool | P-346, P-352, built in 0.9.20 | ADR-037 (4), built in 0.9.0 | SI-09, built in milestone 37: it reads a bundle of everything hirdir shares, from a file |
+| A shared site has a code; a person confirms each first match | P-346, built in 0.9.20; codes are unique already | ADR-037 (2) and (4), built in 0.8.0 and 0.9.0 | SI-01, built in milestone 37 |
+| Shared fields under hirdir's names, operators on devices | P-329, built in 0.9.20 | ADR-037 (2), built in 0.8.0 and 0.9.0 | SI-02, built in 0.15.0; SI-07, proposed |
+| The circuit block, and which way is down | P-330, P-340, P-347, built in 0.9.20; rates with no side, P-388, built in 0.9.27 | ADR-037 (3), built in 0.8.0; rates with no side since 0.10.0 | SI-03, built in 0.15.0; rates with no side in milestone 37 |
+| One rule for an interface's name | P-331, built in 0.9.20 | ADR-037 (6), built in 0.9.0 | SI-05, built in 0.15.0 |
 | Registrations follow the node through a replacement | P-332, built in 0.9.20 | none | none |
-| What a tool reports: files of device groups, the mode `update` | P-333, P-334, built in 0.9.20 | ADR-037 (4), proposed | none |
-| External systems that are general, linked or registered, and the box | P-341, built in 0.9.20 | ADR-037 (2) and (4), proposed | none |
-| The hardware a tool sees | P-336, built in 0.9.20 | ADR-038 (1), proposed, after vakr's parallel run | none |
-| How a model is recognized; one catalog | P-337, built in 0.9.20; the catalog in the bundle, P-391 | ADR-038 (2), proposed | SI-04, proposed |
-| A site's time zone | P-339, built in 0.9.20 | ADR-037 (2), proposed | SI-02, built in 0.14.0 |
-| Stacks and clusters | held already, and in the bundle since 0.9.20. The members of a controller domain and of a custom group are not in the format yet | ADR-038 (3), proposed | SI-06, proposed |
-| Object sets by model and form | none | ADR-038 (4), proposed | none |
+| What a tool reports: files of device groups, the mode `update` | P-333, P-334, built in 0.9.20 | ADR-037 (4), built in 0.9.0 | none |
+| External systems that are general, linked or registered, and the box | P-341, built in 0.9.20 | ADR-037 (2) and (4), built in 0.9.0 | none |
+| The hardware a tool sees | P-336, built in 0.9.20 | ADR-038 (1), built in 0.13.0 | none |
+| How a model is recognized; one catalog | P-337, built in 0.9.20; the catalog in the bundle, P-391, built in 0.9.28 | ADR-038 (2), built in phase 1b | SI-04, proposed |
+| A site's time zone | P-339, built in 0.9.20 | ADR-037 (2), built in 0.8.0 | SI-02, built in 0.14.0 |
+| Stacks and clusters | held already, and in the bundle since 0.9.20. The members of a controller domain and of a custom group are not in the format yet | ADR-038 (3): a stack as one device, built in 0.13.0; clusters later | SI-06, proposed. Until then a stack is one device |
+| Object sets by model and form | none | ADR-038 (4): the two sets that vakr ships, built in 0.13.0; an operator's own sets later | none |
 | Access for each project's own account | held already | ADR-037 (5), API-003, proposed | SI-08, proposed |
-| Topology generated from hirdir; coordinates optional | none | none | SI-09, proposed |
+| Topology generated from hirdir; coordinates optional | none | none | SI-09, built in milestone 37; coordinates optional since 0.15.0 |
 | Fixes back to hirdir as a file | none | none | SI-10, proposed |
 | Sync from the audit trail | P-223, after 1.0.0 | none | none |
 | Cabling | O-04, after 1.0.0 | none | none |
+
+vakr's ADR-038 phase 1b and sunstone's milestone 37 are built, and not released yet.
