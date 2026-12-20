@@ -25,7 +25,7 @@ the words to leave out and the sentences over their limit, and `make check` fail
 | A press not sent | Not sent: *reason*. *Next step*. | Not sent: record still loading. Check it, then try again. |
 | A field's error | What the field takes, as a phrase | required; a whole number from 1; one of active, retired |
 | A confirmation | A question that names the act and the record; the button says the verb again | Retire SW-1? with Retire and Cancel |
-| A change done | The record, then the verb | Contract C-1 saved. |
+| A change done | The kind of record, then the verb | Contract saved. |
 | An empty list | No, then the records | No item in view. |
 | A count | The number, then the noun | 1 item; 3 items |
 | Work under way | The verb, then … | Loading…, Counting…, Saving… |
@@ -49,7 +49,9 @@ A warning is orange and an error red, as P-387 says.
 | Apply | Carry out an import or a bulk edit after its preview. | commit, execute, run |
 | Reload | Read the record again from the server. | refresh |
 | Show | Add records to a list: Show drafts, Show retired. | include, display |
-| Choose | Take a value from a list. | select, pick |
+| Choose | Take a value from a list. | pick |
+| Select | Mark a row or a box. | tick, check |
+| Clear | Take the mark off a row or a box. | untick, uncheck, deselect |
 | Press | Act on a button. | click, hit, tap |
 | Type | Put text into a field. | enter, input, key in |
 | Sign in, Sign out | Begin and end a session. | log in, login, log out |
@@ -68,7 +70,8 @@ please, successfully, simply, just, kindly, oops; "are you sure" (say what happe
 meanwhile, currently, at this time (now); in order to (to); utilize (use); ensure
 (make sure); via (by, through); prior to (before); subsequently (then); in the event
 that (if); due to the fact that (because); a number of (some); therefore, thus (so);
-obtain (get); commence (start); terminate (end); approximately (about); erase (delete).
+obtain (get); commence (start); terminate (end); approximately (about); erase (delete);
+tick (select); untick (clear).
 `scripts/words.py` holds the same list.
 
 ## What never changes

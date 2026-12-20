@@ -54,6 +54,13 @@ LEAVE_OUT = {
     "erase": "delete",
     "erased": "deleted",
     "erases": "deletes",
+    "tick": "select",
+    "ticks": "selects",
+    "ticked": "selected",
+    "ticking": "selecting",
+    "untick": "clear",
+    "unticks": "clears",
+    "unticked": "not selected",
 }
 LEAVE_OUT_RE = re.compile(
     r"(?<![\w-])(" + "|".join(map(re.escape, LEAVE_OUT)) + r")(?![\w-])", re.I
@@ -72,6 +79,7 @@ INSTRUCTION_VERBS = frozenset(
         "change",
         "check",
         "choose",
+        "clear",
         "click",
         "copy",
         "drag",
@@ -103,7 +111,6 @@ INSTRUCTION_VERBS = frozenset(
         "select",
         "set",
         "sign",
-        "tick",
         "try",
         "type",
         "upload",
