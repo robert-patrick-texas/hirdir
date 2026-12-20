@@ -103,10 +103,10 @@ export function RankNote<T>({
 }) {
   return (
     <p className="hint" data-testid="rank-note" data-rank-by={ranking.column}>
-      Ranked by {ranking.label}, 1 for the most: the rank follows the column of counts the table is
-      sorted by, and is by {fallback} while it is sorted by none of them. Two of one count share a
-      rank{blank ? `, and the row “${blank}” has none` : ""}. Each bar is as long as its count is to
-      the largest of its column.
+      Ranked by {ranking.label}, 1 for the most. The rank follows the column of counts that sorts
+      the table, or {fallback} while none of them does. Two of one count share a rank
+      {blank ? `, and the row “${blank}” has none` : ""}. Each bar is as long as its count is to the
+      largest of its column.
     </p>
   );
 }

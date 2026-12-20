@@ -24,7 +24,7 @@ export function useFirstRows<T>(rows: readonly T[], what: string): { shown: T[];
           Show all {countText(rows.length)}
           <span className="visually-hidden"> {what}</span>
         </button>
-        <span className="muted"> The first {FIRST_ROWS} are shown, as the table is sorted.</span>
+        <span className="muted"> Showing the first {FIRST_ROWS}, in the order of the table.</span>
       </p>
     ) : null,
   };

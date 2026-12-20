@@ -50,6 +50,7 @@ import {
 import type { FieldSpec, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
 
 type Choice = Schemas["ChoiceOut"];
 
@@ -260,7 +261,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
             kind: "choice",
             required: true,
             options: SIDES,
-            hint: "Supply is a source of resource units. Demand is work that is not the infrastructure: a project, a transition. The infrastructure itself is counted from the inventory.",
+            hint: "Supply is a source of resource units. Demand is work that is not the infrastructure: a project, a transition. The inventory gives the demand of the infrastructure.",
           } satisfies FieldSpec,
         ]),
     {
@@ -270,7 +271,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       options: lists.categories,
       ...(line ? {} : { blank: "Choose a category" }),
       when: supply,
-      hint: "Staff is the team's own positions. A level of seniority is a line of its own.",
+      hint: "Staff is the team's own positions. Give each level of seniority a line of its own.",
     },
     {
       name: "effect",
@@ -278,7 +279,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       kind: "choice",
       options: EFFECTS,
       when: supply,
-      hint: "A line adds its units. A tool or a service that makes people more effective, of the category Tools or Services, multiplies the staff lines it applies to instead, and has no quantity of its own.",
+      hint: "A line adds its units. A line of the category Tools or Services that makes people more effective can instead multiply the staff lines it applies to. A line that multiplies has no quantity of its own.",
     },
     {
       name: "name",
@@ -305,7 +306,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       places: 2,
       required: true,
       when: adding,
-      hint: "The resource units that one of the quantity provides, or takes. By convention one mid-level position is 1.0.",
+      hint: "The resource units that one of the quantity gives, or takes. By convention, one mid-level position is 1.0.",
     },
     {
       name: "factor",
@@ -333,7 +334,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       options: lists.staff,
       required: true,
       when: multiplying,
-      hint: "The staff lines it works on, which add. Its gain is (factor − 1) × share × their units in each view, in its own category; it works on their units alone, and does not compound another line that multiplies.",
+      hint: "The staff lines it works on, which add. Its gain is (factor − 1) × share × their units in each view, in its own category. It works on their units alone, and no gain compounds another.",
     },
     {
       name: "annual_cost",
@@ -348,7 +349,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       kind: "choice",
       options: lists.vendors,
       blank: "None",
-      hint: "The line is then in that vendor's portfolio.",
+      hint: "The line then shows in that vendor's portfolio.",
     },
     {
       name: "region_hid",
@@ -356,7 +357,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       kind: "choice",
       options: lists.regions,
       blank: "Everywhere",
-      hint: "A region or a site, not both. It is kept and shown, and narrows nothing yet: the balance is of the whole installation.",
+      hint: "A region or a site, not both. It shows on the line but narrows nothing yet: the balance is of the whole installation.",
     },
     {
       name: "site_hid",
@@ -369,7 +370,7 @@ function lineSpecs(lists: LineLists, line: CapacityLine | null): FieldSpec[] {
       name: "starts_on",
       label: "Starts on",
       kind: "date",
-      hint: "Outside its dates a line is not counted.",
+      hint: "A line counts only within its dates.",
     },
     { name: "ends_on", label: "Ends on", kind: "date" },
     {
@@ -457,10 +458,9 @@ export function Capacity() {
     <>
       <h1>Capacity</h1>
       <p>
-        The support weight of the inventory, of the places and of the circuits is demand. It is
-        balanced against the resource units that staff positions, services, smart hands and tools
-        supply, and against other work that calls on the same people. The balance is of the whole
-        installation, as of today.
+        Demand is the support weight of the inventory, the places and the circuits, and other work
+        that calls on the same people. Supply is the resource units of staff positions, services,
+        smart hands and tools. The balance is of the whole installation, as of today.
       </p>
       <Problem error={report.error} />
       <Problem error={choices.error ?? error} />
@@ -482,9 +482,9 @@ export function Capacity() {
       <section aria-labelledby="capacity-lines">
         <h2 id="capacity-lines">Lines</h2>
         <p>
-          A supply line is a source of resource units; a demand line is work that is not the
-          infrastructure. A draft line is a what-if: turn Include drafts on to see them here. A line
-          is opened to change it, and is retired or given an end date, never deleted.
+          A supply line is a source of resource units. A demand line is work that is not the
+          infrastructure. A draft line is a what-if: turn on Show drafts to see the drafts here.
+          Open a line to change it. Retire it or give it an end date: a line is never deleted.
         </p>
         {adding && (
           <CreateForm<Schemas["CapacityLineCreate"], CapacityLine>
@@ -513,7 +513,7 @@ export function Capacity() {
             shortFilter="side:eq:supply category:eq:staff"
             quickFields={["name"]}
             startFilter={startFilter}
-            switches={{ archived: "Include archived", drafts: "Include drafts" }}
+            switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
           >
             {allows(user.role, "inventory") && !adding && (
               <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -563,7 +563,7 @@ export function CapacityLineDetail() {
       <Problem error={line.error} />
       <Problem error={choices.error ?? error} />
       <Notice text={done} />
-      {line.loading && !record && <UnderWay words="Loading…" />}
+      {line.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <dl className="facts" data-testid="capacity-line-facts">
@@ -668,7 +668,7 @@ export function CapacityLineDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The line was saved.")}
+                onSaved={() => changed(saved("Line"))}
                 onReload={line.reload}
               />
             </section>
@@ -680,7 +680,7 @@ export function CapacityLineDetail() {
               what="line"
               name={record.name}
               retired={record.record_status === "retired"}
-              about="A retired line counts for nothing any more. To have it count until a day, give it an end date instead."
+              about="A retired line counts for nothing. To have it count until a day, give it an end date instead."
               retiredAbout="This line is retired: it counts for nothing."
               retire={() =>
                 api.request("post", "/api/v1/capacity-lines/{hid}/retire", {

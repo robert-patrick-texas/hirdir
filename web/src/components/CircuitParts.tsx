@@ -52,6 +52,7 @@ import { placePath } from "../lib/places";
 import { fieldErrors } from "../lib/problems";
 import { dateValue, decimalValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
+import { saved } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { SelectField, TextAreaField, TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
@@ -458,7 +459,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
     );
     if (!result.ok) return;
     openers.closed(HEADING, true);
-    onChanged(`The segment ${segmentName(segment, choices)} was removed.`);
+    onChanged(`Segment ${segmentName(segment, choices)} removed.`);
   }
 
   return (
@@ -476,7 +477,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
       <Problem error={removed.error} />
       {segments.length === 0 ? (
         <p className="muted" data-testid="no-segment">
-          No segment is recorded
+          No segment
           {circuit.carrier && `: ${circuit.carrier.name} carries it from end to end`}.
         </p>
       ) : (
@@ -541,10 +542,9 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
                             disabled={removing.busy}
                           >
                             <p>
-                              For a segment recorded by mistake. The vendor itself stays, and the
-                              removal is in the audit trail with what it was. Where a cost line
-                              names a carrier that only this segment has, give the line another
-                              carrier first.
+                              For a segment recorded by mistake. The vendor stays, and the audit
+                              trail keeps what the segment was. If a cost line names a carrier that
+                              only this segment has, give the line another carrier first.
                             </p>
                           </ConfirmButton>
                         </td>
@@ -558,7 +558,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
                           segment={segment}
                           onSaved={() => {
                             close(segment.hid, true);
-                            onChanged("The segment was saved.");
+                            onChanged(saved("Segment"));
                           }}
                           onClose={() => close(segment.hid)}
                           onReload={read.reload}
@@ -586,7 +586,7 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
           choices={choices}
           onAdded={(segment) => {
             close(ADD, true);
-            onChanged(`The segment ${segmentName(segment, choices)} was added.`);
+            onChanged(`Segment ${segmentName(segment, choices)} added.`);
           }}
           onCancel={() => close(ADD)}
         />
@@ -715,7 +715,7 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
         path: { hid: circuit.hid, line_hid: line.hid },
       }),
     );
-    if (result.ok) onChanged(`The line ${line.description} was removed from ${circuit.name}.`);
+    if (result.ok) onChanged(`Line ${line.description} removed from ${circuit.name}.`);
   }
 
   return (
@@ -744,7 +744,7 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
       <Problem error={removing.error} />
       <Problem error={removed.error} />
       {lines.length === 0 ? (
-        <p className="muted">No cost line is entered.</p>
+        <p className="muted">No cost line.</p>
       ) : (
         <div className="scroll">
           <table>
@@ -827,9 +827,9 @@ export function CircuitCosts(props: ChangeProps & { read: Loaded<Circuit> }) {
                         disabled={removing.busy}
                       >
                         <p>
-                          For a line entered by mistake: it is taken out of every figure, also of
-                          the years it was billed in. A line that was billed for a time is given an
-                          end instead. The removal is in the audit trail with what it was.
+                          For a line entered by mistake: it leaves every figure, also of the years
+                          it was billed. For a line that was billed for a time, give it an end
+                          instead. The audit trail keeps what the line was.
                         </p>
                       </ConfirmButton>
                     </td>
@@ -955,7 +955,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
         refusedNow();
         return;
       }
-      onDone(`The line ${result.value.description} was added to ${circuit.name}.`);
+      onDone(`Line ${result.value.description} added to ${circuit.name}.`);
       setDescription("");
       setCost("");
       setStarts("");
@@ -978,7 +978,7 @@ function CostForm({ circuit, line, onDone, onCancel, onReload, onRemoved }: Cost
         body,
       }),
     );
-    if (result.ok) onDone(`The line ${result.value.description} was saved.`);
+    if (result.ok) onDone(saved(`Line ${result.value.description}`));
     else refusedNow();
   }
 
@@ -1231,7 +1231,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
       <Problem error={removing.error} />
       <Problem error={removed.error} />
       {devices.length === 0 ? (
-        <p className="muted">No device is connected.</p>
+        <p className="muted">No device connected.</p>
       ) : (
         <div className="scroll">
           <table>
@@ -1318,9 +1318,8 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                             disabled={removing.busy}
                           >
                             <p>
-                              For a device connected by mistake, or one that was taken out. The
-                              device itself stays, and the removal is in the audit trail with what
-                              it was.
+                              For a device connected by mistake, or one taken out. The device stays,
+                              and the audit trail keeps what the connection was.
                             </p>
                           </ConfirmButton>
                         </MoveDevice>
@@ -1334,7 +1333,7 @@ export function CircuitDevices(props: ChangeProps & { read: Loaded<Circuit> }) {
                         device={device}
                         onSaved={() => {
                           close(device, true);
-                          onChanged(`The connection of ${device.name} was saved.`);
+                          onChanged(saved(`Connection of ${device.name}`));
                         }}
                         onClose={() => close(device)}
                         onReload={read.reload}
@@ -1654,12 +1653,12 @@ export function CircuitGroupsOf({ circuit }: { circuit: Circuit }) {
     <section aria-labelledby="circuit-groups" data-testid="groups-of-circuit">
       <h2 id="circuit-groups">Groups</h2>
       <p className="hint">
-        A circuit may be in any number of groups. It is put into a group, and taken out of one, on
-        the page of the group, under <Link to="/circuit-groups">Circuit groups</Link>; it is in the
-        carrier network its Z side names for as long as its Z side names it.
+        A circuit can be in any number of groups. Add it to a group, or remove it, on the page of
+        the group, under <Link to="/circuit-groups">Circuit groups</Link>. It is in the carrier
+        network that its Z side names, for as long as its Z side names it.
       </p>
       {groups.length === 0 ? (
-        <p className="muted">It is in no group.</p>
+        <p className="muted">In no group.</p>
       ) : (
         <div className="scroll">
           <table>

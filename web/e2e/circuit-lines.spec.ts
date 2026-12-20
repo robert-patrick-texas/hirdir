@@ -54,7 +54,7 @@ async function addLine(page: Page, description: string, cost: string) {
   await form.getByLabel("Line (required)").fill(description);
   await form.getByLabel("Monthly cost (required)").fill(cost);
   await form.getByRole("button", { name: "Add the line" }).click();
-  await expect(page.getByText(new RegExp(`^The line ${description} was added to`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`^Line ${description} added to`))).toBeVisible();
 }
 
 test("S48: the monthly cost of a circuit is the sum of its lines, and the annual twelve times that", async ({
@@ -188,7 +188,7 @@ test("S48: the monthly cost of a circuit is the sum of its lines, and the annual
   const changing = region(page, "Change the line Access");
   await changing.getByLabel("Line (required)").fill("Access charge");
   await changing.getByRole("button", { name: "Save the line" }).click();
-  await expect(page.getByText("The line Access charge was saved.")).toBeVisible();
+  await expect(page.getByText("Line Access charge saved.")).toBeVisible();
   await expect(lines.locator('tr[data-line="Access charge"] [data-testid="line-cost"]')).toHaveText(
     "30.00",
   );
@@ -199,7 +199,7 @@ test("S48: the monthly cost of a circuit is the sum of its lines, and the annual
     .getByRole("button", { name: "Remove" })
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the line" }).click();
-  await expect(page.getByText(`The line Install fee was removed from ${first}.`)).toBeVisible();
+  await expect(page.getByText(`Line Install fee removed from ${first}.`)).toBeVisible();
   await expect(lines.locator('tr[data-line="Install fee"]')).toHaveCount(0);
   await expect(page.getByTestId("monthly-cost")).toHaveText("1,000.00");
 

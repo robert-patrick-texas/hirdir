@@ -8,6 +8,7 @@ import { api } from "../api";
 import { type Circuit, circuitIsDimmed, circuitPath, GRID_FIELDS } from "../lib/circuits";
 import { type ListRequest, queryBody } from "../lib/gridQuery";
 import { useChoices } from "../lib/lists";
+import { LOADING, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 import { circuitColumns } from "./grid/circuitColumns";
 import { broughtForward, type GridColumn } from "./grid/columns";
 import { DataGrid, type GridAction, type GridWithin } from "./grid/DataGrid";
@@ -62,7 +63,7 @@ export function CircuitsGrid(props: CircuitsGridProps) {
   return (
     <>
       <Problem error={choices.error} />
-      {choices.loading && <UnderWay words="Loading…" />}
+      {choices.loading && <UnderWay words={LOADING} />}
       {!choices.loading && (
         <DataGrid<Circuit>
           id={id}
@@ -76,9 +77,7 @@ export function CircuitsGrid(props: CircuitsGridProps) {
           {...(quickFields === undefined ? {} : { quickFields })}
           {...(startFilter === undefined ? {} : { startFilter })}
           {...(startSwitches === undefined ? {} : { startSwitches })}
-          {...(switches
-            ? { switches: { archived: "Include archived", drafts: "Include drafts" } }
-            : {})}
+          {...(switches ? { switches: { archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS } } : {})}
           load={readCircuits}
           rowId={(circuit) => circuit.hid}
           rowLink={(circuit) => circuitPath(circuit.hid)}

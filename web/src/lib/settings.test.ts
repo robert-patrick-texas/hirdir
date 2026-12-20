@@ -117,7 +117,7 @@ describe("withExtension", () => {
   it("refuses nothing typed, and one the list has already", () => {
     expect(withExtension(["pdf"], "  ")).toEqual({
       ok: false,
-      error: "Type an extension, as pdf.",
+      error: "Type an extension, such as pdf.",
     });
     expect(withExtension(["pdf"], "PDF")).toEqual({
       ok: false,

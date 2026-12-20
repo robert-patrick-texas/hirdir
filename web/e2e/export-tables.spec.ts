@@ -326,7 +326,7 @@ test("a table is exported as the list counts it, the header row alone where it c
   }
   await expect(row.getByTestId("table-count")).toHaveText(words(held));
   await expect(page.getByTestId("export-tables-said")).toContainText(
-    "A table that holds nothing gives its CSV template: its header row alone.",
+    "An empty table gives its CSV template: its header row alone.",
   );
   const [head = [], ...networks] = parseCsv(text);
   const header = head.join(",");

@@ -143,7 +143,7 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   await expect(page.getByTestId("primary-carrier").getByRole("link")).toHaveText(carrier);
   await expect(page.getByTestId("carrier-circuit-id")).toHaveText(linkNumber);
   await expect(page.getByTestId("no-segment")).toHaveText(
-    `No segment is recorded: ${carrier} carries it from end to end.`,
+    `No segment: ${carrier} carries it from end to end.`,
   );
 
   // The segment of the local exchange carrier, with the ID it gives the circuit.
@@ -154,7 +154,7 @@ test("S47: a circuit between two locations, with both carriers and a router at e
   await added.getByLabel("Carrier circuit ID").fill(loopNumber);
   await added.getByRole("button", { name: "Add the segment" }).click();
   const loop = `${exchange}, Local exchange carrier, ${loopNumber}`;
-  await expect(page.getByText(`The segment ${loop} was added.`)).toBeVisible();
+  await expect(page.getByText(`Segment ${loop} added.`)).toBeVisible();
   await expect(page.getByTestId("segments").locator(`tr[data-segment="${loop}"]`)).toBeVisible();
 
   // A router at each end, chosen from the inventory and connected together.
@@ -334,12 +334,12 @@ test("the parts of a circuit changed: a segment, the devices, a refused value, r
   const change = region(page, `Change the segment ${loop(loopNumber)}`);
   await change.getByLabel("Carrier circuit ID").fill(`${loopNumber}-B`);
   await change.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The segment was saved.")).toBeVisible();
+  await expect(page.getByText("Segment saved.")).toBeVisible();
   await segments
     .getByRole("button", { name: `Remove the segment ${loop(`${loopNumber}-B`)}`, exact: true })
     .click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the segment" }).click();
-  await expect(page.getByText(`The segment ${loop(`${loopNumber}-B`)} was removed.`)).toBeVisible();
+  await expect(page.getByText(`Segment ${loop(`${loopNumber}-B`)} removed.`)).toBeVisible();
   await expect(segments.locator("tr[data-segment]")).toHaveCount(0);
 
   // A rate above the port speed is refused by the server, under its field, with its reason.

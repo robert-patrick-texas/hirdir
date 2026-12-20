@@ -20,6 +20,7 @@ import { useSettings } from "../lib/lists";
 import { assignmentPath, OPEN, UNASSIGNED, unassignedComponents } from "../lib/operators";
 import { allows, roleLabel } from "../lib/roles";
 import { countHref, settingList } from "../lib/summary";
+import { COUNTING } from "../lib/words";
 
 // The view of the headline: the inventory as a list shows it by default.
 const PLAIN_VIEW = { includeArchived: false, includeDrafts: false };
@@ -51,7 +52,7 @@ function Assigned() {
               <Link to={assignmentPath(UNASSIGNED)}>
                 {plural(unassigned, "component has", "components have")} no operator
               </Link>
-              : nobody of the team is assigned to look after {unassigned === 1 ? "it" : "them"}.
+              : nobody on the team looks after {unassigned === 1 ? "it" : "them"}.
             </>
           ) : (
             <span className="muted">Every component has an operator.</span>
@@ -63,7 +64,7 @@ function Assigned() {
                 <Link to={assignmentPath(OPEN)}>
                   {plural(waiting, "component is", "components are")} under an open label
                 </Link>
-                : an operator that nobody is behind for now.
+                : an operator with nobody behind it now.
               </span>
             ) : (
               <span className="muted" data-testid="open-assignments" data-count={0}>
@@ -155,7 +156,7 @@ function Headline() {
     <section aria-labelledby="headline">
       <h2 id="headline">The inventory in numbers</h2>
       <Problem error={summary.error} />
-      {summary.loading && !summary.data && <UnderWay words="Counting…" />}
+      {summary.loading && !summary.data && <UnderWay words={COUNTING} />}
       {summary.data && (
         <HeadlineTotals
           totals={summary.data.totals}
@@ -174,8 +175,8 @@ function Headline() {
       </p>
       <p>
         <Link to="/reports">The summary</Link>, by vendor, owner, state, health and more, for any
-        filter of the items. Drafts, retired records and archived items are left out here. Estimated
-        value and annual support cost are in the{" "}
+        filter of the items. The numbers here leave out drafts, retired records and archived items.
+        Estimated value and annual support cost are in the{" "}
         <Link to="/reports/management">management report</Link>.
       </p>
     </section>
@@ -233,7 +234,7 @@ function Cover() {
       <Problem error={coverage.error} />
       <Problem error={endOfLife.error} />
       {((coverage.loading && !coverage.data) || (endOfLife.loading && !endOfLife.data)) && (
-        <UnderWay words="Counting…" />
+        <UnderWay words={COUNTING} />
       )}
       <ul data-testid="home-cover">
         <Attention
@@ -389,8 +390,8 @@ export function Home() {
             onConfirm={() => action.run(signOutEverywhere)}
           >
             <p>
-              This ends every session you have, in every browser and on every machine, this one
-              included. You will have to sign in again.
+              This ends every session you have, in every browser and on every machine, this one too.
+              You then sign in again.
             </p>
           </ConfirmButton>
         </p>

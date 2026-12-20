@@ -12,6 +12,7 @@ import {
   PICK_LIMIT,
   pickLabel,
 } from "../lib/pick";
+import { SEARCHING } from "../lib/words";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
 
@@ -123,11 +124,11 @@ export function ItemPicker({
       <div role="status" aria-live="polite">
         {filter !== null && found.data && items.length === 0 && (
           <p className="muted">
-            {found.data.total === 0 ? "No item matches." : "Every item that matches is taken."}
+            {found.data.total === 0 ? "No item matches." : "No other item matches."}
           </p>
         )}
         {filter !== null && found.loading && !found.data && (
-          <UnderWay words="Searching…" live={false} />
+          <UnderWay words={SEARCHING} live={false} />
         )}
       </div>
       {items.length > 0 && (

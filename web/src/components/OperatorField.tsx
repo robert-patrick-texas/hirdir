@@ -40,7 +40,7 @@ export function OperatorField(props: PickFieldProps) {
     <PickField
       {...props}
       noun={["operator", "operators"]}
-      how="To choose one, type a part of its label, or of the name of the person behind it. A label is made under Operators."
+      how="To choose one, type a part of its label, or of the name of the person behind it. Make a label under Operators."
       find={findOperators}
     />
   );

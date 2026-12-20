@@ -144,7 +144,7 @@ export type ExtensionAdded = { ok: true; list: string[] } | { ok: false; error: 
  */
 export function withExtension(list: readonly string[], typed: string): ExtensionAdded {
   const extension = typed.trim().toLowerCase().replace(/^\.+/, "");
-  if (extension === "") return { ok: false, error: "Type an extension, as pdf." };
+  if (extension === "") return { ok: false, error: "Type an extension, such as pdf." };
   if (list.includes(extension)) return { ok: false, error: `${extension} is in the list already.` };
   return { ok: true, list: [...list, extension] };
 }
@@ -156,7 +156,7 @@ export function withExtension(list: readonly string[], typed: string): Extension
  */
 export function withPattern(list: readonly string[], typed: string): ExtensionAdded {
   const pattern = typed.trim();
-  if (pattern === "") return { ok: false, error: "Type a pattern, as ###-###-####." };
+  if (pattern === "") return { ok: false, error: "Type a pattern, such as ###-###-####." };
   if (list.includes(pattern)) return { ok: false, error: `${pattern} is in the list already.` };
   const problem = patternProblem(pattern);
   return problem === null ? { ok: true, list: [...list, pattern] } : { ok: false, error: problem };

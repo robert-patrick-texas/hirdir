@@ -444,7 +444,7 @@ test("Try gives a balance beside the one in force, saves nothing, and an Admin s
   await expect(tried).toContainText(`Added: ${added}, 2 × 1 = 2 units`);
   await expect(tried).toContainText(`Changed: ${engineer}, 3 × 1 = 3 units`);
   await expect(tried).toContainText(`Left out: ${junior}`);
-  await expect(panel.getByText("A staff line tried is not saved")).toBeVisible();
+  await expect(panel.getByText("Try never saves a staff line")).toBeVisible();
 
   // Nothing was saved: the page read again shows the balance as before, the settings are
   // as they were, and so are the staff lines.
