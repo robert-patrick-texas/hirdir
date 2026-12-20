@@ -488,6 +488,25 @@ describe("problem documents", () => {
     expect(error.existing).toBeNull();
   });
 
+  it("know a request of the wrong shape by its detail, and no other refusal (P-392)", async () => {
+    const shape = {
+      title: "Invalid input",
+      status: 422,
+      detail: "the request has the wrong shape",
+    };
+    const wrong = setup(() =>
+      json(422, { ...shape, errors: [{ field: "latitude", message: "at most 90" }] }),
+    );
+    const error = await thrownBy(() => wrong.client.request("post", "/api/v1/items", { body: {} }));
+    expect(error.wrongShape).toBe(true);
+    expect(error.fields).toEqual({ latitude: "at most 90" });
+    const rule = setup(() => json(422, { ...shape, detail: "name: required" }));
+    const refused = await thrownBy(() =>
+      rule.client.request("post", "/api/v1/items", { body: {} }),
+    );
+    expect(refused.wrongShape).toBe(false);
+  });
+
   it("carry the record that has the value already, where one is named whole (P-207)", async () => {
     const existing = { hid: "i-1", record_type: "item", label: "ex-sw-01.example.net" };
     const named = setup(() => json(409, { title: "Conflict", status: 409, existing }));

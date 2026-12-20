@@ -48,6 +48,9 @@ const REMOVED = "Not saved: someone else removed it.";
 /** 0.9.27: a row's removal, where someone else removed its record already (P-386). */
 const ALREADY_REMOVED = "Already removed.";
 
+/** 0.9.29: a request of the wrong shape that names no field beside an input (P-392). */
+const NOT_VALID = "Not saved: a value is not valid.";
+
 interface ProblemProps {
   error: ApiError | null;
   /** The fields whose messages are shown beside their inputs, and so not repeated here. */
@@ -106,6 +109,11 @@ export function Problem(props: ProblemProps) {
   const others = fieldErrors(visible, shown).rest.filter(
     ([, message]) => sentence(message) !== sentence(visible?.message ?? ""),
   );
+  // 0.9.29: a request of the wrong shape says no more than each field's own message, beside
+  // its input. Where a field it names has no input here, or it names none, it says that it
+  // is not saved, with those fields under it (P-392).
+  const besideInputs =
+    visible?.wrongShape === true && others.length === 0 && Object.keys(visible.fields).length > 0;
   // 0.9.10: a busy server is said in the page's own words, which need no title before
   // them (P-265); the 503 of a change that waited keeps the server's, under its title.
   const heading =
@@ -126,7 +134,7 @@ export function Problem(props: ProblemProps) {
     named && (existingTo !== null || !visible?.message.includes(named.label)) ? named : null;
   return (
     <div className="live" aria-live="assertive" aria-atomic="true" ref={region}>
-      {visible && (
+      {visible && !besideInputs && (
         <div
           className={noticeClass(visible)}
           data-status={visible.status}
@@ -139,6 +147,8 @@ export function Problem(props: ProblemProps) {
             </p>
           ) : gone ? (
             <p>{alreadyRemoved(gone) ? ALREADY_REMOVED : REMOVED}</p>
+          ) : visible.wrongShape ? (
+            <p>{NOT_VALID}</p>
           ) : (
             <p>
               {heading && <strong>{sentence(heading)} </strong>}

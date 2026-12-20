@@ -132,6 +132,8 @@ interface LooseOptions {
 const STALE_TITLE = "Stale version";
 /** The title of the server's own 503: a busy server, or a change that waited for another. */
 const BUSY_TITLE = "Busy";
+/** 0.9.29: the detail of a request that is not of the contract's shape (P-392). */
+const WRONG_SHAPE = "the request has the wrong shape";
 
 /** The record that already has the value a change was refused for (P-207). */
 export type ExistingRecord = Schemas["ProblemRecord"];
@@ -233,6 +235,14 @@ export class ApiError extends Error {
     this.busy = busy;
     this.help = init.help ?? null;
     this.removal = init.removal ?? false;
+  }
+
+  /**
+   * 0.9.29: the request was not of the contract's shape, as a latitude past 90: each field
+   * it names says what that field takes (P-392).
+   */
+  get wrongShape(): boolean {
+    return this.status === 422 && this.detail === WRONG_SHAPE;
   }
 
   /** The record changed since it was read: read it again before changing it. */

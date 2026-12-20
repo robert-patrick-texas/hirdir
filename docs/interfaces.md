@@ -5841,6 +5841,11 @@ field "Changed, now “Room 5”. Save replaces it.", or "Changed, now blank. Sa
 it." A press too soon after Reload says "Not sent: record still loading. Check it, then
 try again."
 
+0.9.29: a request of the wrong shape, as a latitude past 90, says each field's own message
+beside its input, and nothing above the form (P-392). Where it names a field that the form
+does not show, or no field, the form says "Not saved: a value is not valid.", with each
+field it names under it.
+
 0.9.27: a warning is orange and an error is red (P-387 (2)). A warning is something to
 act on where nothing typed is wrong: Record changed, "Not sent: record still loading", "Not
 sent: another change is under way", the note "Changed, now …" beneath a field, a busy
