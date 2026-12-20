@@ -295,6 +295,8 @@ describe("the words of the walks", () => {
   it("name each field as the page does", () => {
     expect(fieldLabel("planned_location_hid")).toBe("Planned location");
     expect(fieldLabel("ldos")).toBe("Last day of support (LDoS)");
+    // 0.9.30: the platform, its own or its model's (P-393).
+    expect(fieldLabel("platform")).toBe("Platform");
     expect(fieldLabel("something_new")).toBe("something_new");
   });
 });

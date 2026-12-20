@@ -171,7 +171,8 @@ test("the walk of each value of an item and of a group, as a row of boxes", asyn
   await expect(rows.nth(0).locator("td").last()).toHaveText("holds nothing");
   // The values of a model have their walk too: the optic has no model, so its own alone.
   await expect(boxes(walkOf(page, "est_value"))).toHaveCount(1);
-  await expect(values.getByTestId("walk-field")).toHaveCount(12);
+  // 0.9.30: the platform is one of them (P-393).
+  await expect(values.getByTestId("walk-field")).toHaveCount(13);
   await noSidewaysScroll(page);
 
   // A record of a box is a link, and the keyboard reaches it.

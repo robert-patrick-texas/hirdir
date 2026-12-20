@@ -37,6 +37,7 @@ import {
 } from "../../lib/options";
 import type { Option } from "../../lib/patch";
 import { nameOf } from "../../lib/places";
+import { PLATFORM_LIST, platformText } from "../../lib/platform";
 import { MISMATCH_NOTE } from "../../lib/purchases";
 import { memberText, stackOf } from "../../lib/stacks";
 import {
@@ -853,6 +854,19 @@ export function itemColumns(
       value: (item) => choiceLabel(choices, "catalog_function", item.catalog?.function),
       choices: choiceFilterOptions(choices, "catalog_function"),
       hide: true,
+    },
+    {
+      // 0.9.30: the platform in force, its own or its model's, shown lighter where it is
+      // its model's; filtered and sorted as it is in force (P-393).
+      id: "effective.platform",
+      header: "Platform",
+      kind: "choice",
+      column: "platform",
+      value: (item) => platformText(choices, item.effective.platform),
+      effective: (item) => item.effective.platform,
+      choices: choiceFilterOptions(choices, PLATFORM_LIST),
+      hide: true,
+      width: 170,
     },
     {
       id: "mac_address",

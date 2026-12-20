@@ -85,6 +85,7 @@ import { ownerOption } from "../lib/owners";
 import type { FieldSpec, FormValues } from "../lib/patch";
 import { entryLabel, entrySeen, pickLabel } from "../lib/pick";
 import { itemsWithin, placePath } from "../lib/places";
+import { PLATFORM_LIST, platformHint, platformText } from "../lib/platform";
 import { fieldErrors } from "../lib/problems";
 import { itemRetiredText } from "../lib/removal";
 import { allows } from "../lib/roles";
@@ -123,13 +124,15 @@ const INHERITED: ReadonlyArray<[field: Inherited, label: string]> = [
 ];
 
 /**
- * What the page lists among the values in force: those above, and the flag not to renew,
- * which is yes or no, the item's own word or its model's (D-169, D-182).
+ * What the page lists among the values in force: those above, the flag not to renew,
+ * which is yes or no, the item's own word or its model's (D-169, D-182), and the platform,
+ * a value of a list, its own or its model's (P-393).
  */
-type InForceField = Inherited | "do_not_renew";
+type InForceField = Inherited | "do_not_renew" | "platform";
 const IN_FORCE: ReadonlyArray<[field: InForceField, label: string]> = [
   ...INHERITED,
   ["do_not_renew", "Not to be renewed"],
+  ["platform", "Platform"],
 ];
 
 // Those of them that are dates. The rest are decimals, as the server writes them.
@@ -298,7 +301,7 @@ export function ItemDetail() {
             onChanged={changed}
             onReload={item.reload}
           />
-          <ValuesInForce item={record} />
+          <ValuesInForce item={record} choices={choices.data} />
           <Lifecycle
             key={`lifecycle ${record.hid}`}
             item={record}
@@ -313,6 +316,7 @@ export function ItemDetail() {
             <Details
               key={`details ${record.hid}`}
               item={record}
+              choices={choices.data}
               onSaved={() => changed(saved("Item"))}
               onReload={item.reload}
             />
@@ -514,6 +518,8 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
   const serial = item.effective.serial_number;
   const serialFromHost =
     serial.source === "host" && typeof serial.value === "string" ? serial.value : "";
+  const platform = platformText(choices, item.effective.platform);
+  const platformInherited = isInherited(item.effective.platform);
   return (
     <section aria-labelledby="identity">
       <h2 id="identity">Identity</h2>
@@ -602,6 +608,24 @@ function Facts({ item, choices, mayChange, onChanged, onReload }: FactsProps) {
             ]
               .filter(Boolean)
               .join(" · ")}
+        </Fact>
+        {/* 0.9.30: the platform in force, its own or its model's (P-393). */}
+        <Fact label="Platform" change={mayChange && "platform"}>
+          {platform && (
+            <span data-testid="platform-fact" data-source={item.effective.platform.source}>
+              <span className={platformInherited ? "inherited" : undefined}>{platform}</span>
+              {platformInherited && (
+                <InheritedFrom
+                  from={
+                    catalog && {
+                      path: `/catalog/${encodeURIComponent(catalog.hid)}`,
+                      text: `the catalog entry ${catalog.vendor} ${catalog.pid}`,
+                    }
+                  }
+                />
+              )}
+            </span>
+          )}
         </Fact>
         <Fact label="Owner" change={mayChange && "owner_hid"}>
           {typeof owner.value === "string" && (
@@ -855,15 +879,20 @@ function Doing({ item, choices, mayEdit, onChanged, onReload }: DoingProps) {
 }
 
 /** Every field the item inherits: the value in force, and where it came from. */
-function ValuesInForce({ item }: { item: Item }) {
+function ValuesInForce({ item, choices }: { item: Item; choices: readonly Choice[] | undefined }) {
+  // The text of a value in force: a platform by the label of its list.
+  const text = (field: InForceField) =>
+    field === "platform"
+      ? platformText(choices, item.effective.platform)
+      : effectiveText(item.effective[field]);
   const sorting = useSorting(IN_FORCE, {
     field: ([, label]) => label,
-    // A date is sorted as a date, a decimal as a number and yes or no as its word, and
-    // none is last.
+    // A date is sorted as a date, a decimal as a number, yes or no and a platform as its
+    // word, and none is last.
     value: ([field]) => {
-      const text = effectiveText(item.effective[field]);
-      if (field === "do_not_renew") return text || null;
-      return INHERITED_DATES.has(field) ? dateValue(text) : decimalValue(text);
+      const shown = text(field);
+      if (field === "do_not_renew" || field === "platform") return shown || null;
+      return INHERITED_DATES.has(field) ? dateValue(shown) : decimalValue(shown);
     },
     // 0.8.0: the weight's source as its cell says it (P-155).
     source: ([field]) =>
@@ -904,7 +933,7 @@ function ValuesInForce({ item }: { item: Item }) {
                     className={inherited ? "inherited" : undefined}
                     title={sourceHint(effective) || undefined}
                   >
-                    {effectiveText(effective) || <Dash />}
+                    {text(field) || <Dash />}
                     {/* 0.8.0: a weight raised to the minimum of a major item (P-155). */}
                     {field === "support_weight" && (
                       <Raised weight={item.effective.support_weight} kind="item" />
@@ -1296,12 +1325,13 @@ function Transition({ item, rules, choices, mayForce, onChanged, onReload }: Lif
 
 interface DetailsProps {
   item: Item;
+  choices: readonly Choice[] | undefined;
   onSaved: () => void;
   onReload: () => void;
 }
 
 /** The form for everything about an item but its state. Only what was changed is sent. */
-function Details({ item, onSaved, onReload }: DetailsProps) {
+function Details({ item, choices, onSaved, onReload }: DetailsProps) {
   const owners = useOwnerOptions();
   const tags = useTags();
   // 0.9.23: quietly, as the record has changed: an owner made meanwhile is offered.
@@ -1460,8 +1490,16 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
         kind: "tristate",
         blank: "As its model says",
       },
+      {
+        // 0.9.30: its own platform, where it runs another than its model's (P-393).
+        name: "platform",
+        label: "Platform",
+        kind: "choice",
+        blank: "As its model says",
+        options: choiceOptions(choices, PLATFORM_LIST, item.platform),
+      },
     ];
-  }, [item, owners.data, tags.data]);
+  }, [item, owners.data, tags.data, choices]);
 
   // Under each field that inherits: what a blank shows, or that it is set here.
   const hints: Record<string, string> = {};
@@ -1475,6 +1513,7 @@ function Details({ item, onSaved, onReload }: DetailsProps) {
   const raised = raisedText(item.effective.support_weight, "item");
   if (raised) hints.support_weight = `${hints.support_weight} ${raised}.`;
   hints.do_not_renew = notRenewedHint(item);
+  hints.platform = platformHint(item.platform, item.effective.platform, choices);
   // The location and the planned location of an item that has something above it:
   // with one of its own the form says that it is an override and how to give it up;
   // with none it shows the one in force from above, before one is chosen.

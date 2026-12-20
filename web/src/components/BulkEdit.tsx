@@ -31,6 +31,7 @@ import { useOwnerOptions, useSystems, useTags } from "../lib/lists";
 import { choiceOptions, SETTABLE_STATUSES } from "../lib/options";
 import type { FormValue, Option } from "../lib/patch";
 import { entrySeen } from "../lib/pick";
+import { PLATFORM_LIST } from "../lib/platform";
 import { applyBegun, bulkIntro, isPreviewing, type Preview } from "../lib/preview";
 import { fieldErrors } from "../lib/problems";
 import { takers } from "../lib/systems";
@@ -77,6 +78,7 @@ function bulkFields(
   states: readonly string[],
   owners: readonly Option[],
   conditions: readonly Option[],
+  platforms: readonly Option[],
 ): BulkField[] {
   return [
     {
@@ -210,6 +212,16 @@ function bulkFields(
       hint: "Yes leaves each item out when its contract is renewed: its coverage ends with the present term. Cleared, an item takes its model's value again.",
     },
     {
+      // 0.9.30: its own platform, from the list: cleared, it has its model's again (P-393).
+      name: "platform",
+      label: "Platform",
+      kind: "choice",
+      blank: "Choose a platform",
+      options: platforms,
+      clearable: true,
+      hint: "Gives each item a platform of its own. Cleared, an item takes its model's platform again.",
+    },
+    {
       name: "record_status",
       label: "Record status",
       kind: "choice",
@@ -265,7 +277,13 @@ export function BulkEdit({ rows, view, states, choices, onApplied, onClose }: Bu
   const { register, leave } = takers(systems.data);
   const keys = useRef(new Keys());
   const fields = useMemo(
-    () => bulkFields(states, owners.data ?? [], choiceOptions(choices, CONDITION_LIST)),
+    () =>
+      bulkFields(
+        states,
+        owners.data ?? [],
+        choiceOptions(choices, CONDITION_LIST),
+        choiceOptions(choices, PLATFORM_LIST),
+      ),
     [states, owners.data, choices],
   );
   const labels = (tags.data ?? []).map((tag) => ({ value: tag.label, label: tag.label }));

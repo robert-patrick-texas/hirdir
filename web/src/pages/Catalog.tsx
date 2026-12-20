@@ -29,6 +29,7 @@ import {
   SETTABLE_STATUSES,
 } from "../lib/options";
 import type { FieldSpec, Option } from "../lib/patch";
+import { PLATFORM_LIST, platformLabel } from "../lib/platform";
 import { allows } from "../lib/roles";
 import { oneLink, page } from "../lib/valueLinks";
 import { LOADING, retireWhat, SHOW_DRAFTS, SHOW_RETIRED, saved } from "../lib/words";
@@ -113,6 +114,15 @@ function entryColumns(choices: readonly Choice[] | undefined): GridColumn<Entry>
       value: (entry) => choiceLabel(choices, "catalog_function", entry.function),
       choices: choiceFilterOptions(choices, "catalog_function"),
       width: 140,
+    },
+    {
+      // 0.9.30: the platform the model usually runs, from the list (P-393).
+      id: "platform",
+      header: "Platform",
+      kind: "choice",
+      value: (entry) => platformLabel(choices, entry.platform),
+      choices: choiceFilterOptions(choices, PLATFORM_LIST),
+      width: 170,
     },
     {
       id: "description",
@@ -270,6 +280,15 @@ function entrySpecs(lists: {
       kind: "choice",
       blank: "No function",
       options: choiceOptions(choices, "catalog_function", entry?.function ?? null),
+    },
+    {
+      // 0.9.30: a blank where no one platform is usual (P-393).
+      name: "platform",
+      label: "Platform",
+      kind: "choice",
+      blank: "No platform",
+      options: choiceOptions(choices, PLATFORM_LIST, entry?.platform ?? null),
+      hint: "The operating system family the model usually runs. Each item has it, unless the item sets its own.",
     },
     { name: "description", label: "Description", kind: "longtext", maxLength: 10000 },
     {
@@ -521,6 +540,7 @@ function EntryFacts({ entry, choices }: { entry: Entry; choices: readonly Choice
     ["Kind", optionLabel(CATALOG_KINDS, entry.kind)],
     ["Type", choiceLabel(choices, "catalog_type", entry.type)],
     ["Function", choiceLabel(choices, "catalog_function", entry.function)],
+    ["Platform", platformLabel(choices, entry.platform)],
     ["Description", entry.description],
     ["Estimated value", entry.est_value],
     ["Support weight", entry.support_weight],
