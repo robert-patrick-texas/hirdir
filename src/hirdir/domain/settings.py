@@ -27,7 +27,7 @@ from hirdir import clock
 from hirdir.db.models import Setting
 from hirdir.domain import file_kinds, formats, held, lifecycle, load, product, records
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import Invalid, NotFound, no_such, not_valid
+from hirdir.domain.errors import TRUE_OR_FALSE, Invalid, NotFound, no_such, not_valid
 
 # The kinds of a model. The three in the middle run on a host (P-246): see
 # `hirdir.domain.hosting`.
@@ -527,7 +527,7 @@ SPECS: dict[str, Spec] = {
         False,
         "whether the sign-in page lists whom to ask too. Anyone who reaches the site sees "
         "that page",
-        Check("true or false", product.check_flag("help_on_sign_in")),
+        Check(TRUE_OR_FALSE, product.check_flag("help_on_sign_in")),
     ),
     # 0.9.7: the map that the coordinates of a place open (P-229, P-236).
     MAP_LINK: Spec(
@@ -601,7 +601,7 @@ SPECS: dict[str, Spec] = {
         True,
         "whether an email address is kept in lower case: a contact's, from any source, "
         "and help_email. A change rewrites no stored address",
-        Check("true or false", product.check_flag(EMAIL_LOWER_CASE)),
+        Check(TRUE_OR_FALSE, product.check_flag(EMAIL_LOWER_CASE)),
     ),
     TITLE_CASE_NAMES: Spec(
         True,
@@ -609,7 +609,7 @@ SPECS: dict[str, Spec] = {
         "It does so as the person leaves the box or pastes, and lowers no typed capital. "
         "The server never applies it: a name from the API, a file or the command line "
         "stays as given",
-        Check("true or false", product.check_flag(TITLE_CASE_NAMES)),
+        Check(TRUE_OR_FALSE, product.check_flag(TITLE_CASE_NAMES)),
     ),
 }
 

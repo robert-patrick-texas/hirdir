@@ -48,6 +48,7 @@ from hirdir.domain.errors import (
     DATES_NOT_VALID,
     MOMENT_NOT_CLEARED,
     REQUIRED,
+    TRUE_OR_FALSE,
     Conflict,
     Existing,
     Invalid,
@@ -1029,7 +1030,7 @@ def _joining(
     """
     drop = given.get("drop_identity")
     if drop is not None and not isinstance(drop, bool):
-        raise Invalid(not_valid("drop_identity"), {f"{where}drop_identity": "true or false"})
+        raise Invalid(not_valid("drop_identity"), {f"{where}drop_identity": TRUE_OR_FALSE})
     named = {name: given[name] for name in STANDING if given.get(name) is not None}
     if ended and (drop or named):
         first = "drop_identity" if drop else next(iter(named))

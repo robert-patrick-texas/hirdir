@@ -108,8 +108,7 @@ def _coming(
     have, refusing `drop_identity` where the item that leaves is in no stack."""
     if drop_identity is None:
         drop_identity = False
-    if not isinstance(drop_identity, bool):
-        raise Invalid(not_valid("drop_identity"), {"drop_identity": "true or false"})
+    records.checked_truth("drop_identity", drop_identity)
     if drop_identity and not any(
         group.type == "stack" for _, group in groups.memberships_of(db, [old.hid])[old.hid]
     ):
