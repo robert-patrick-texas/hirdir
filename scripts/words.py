@@ -51,6 +51,9 @@ LEAVE_OUT = {
     "commence": "start",
     "terminate": "end",
     "approximately": "about",
+    "erase": "delete",
+    "erased": "deleted",
+    "erases": "deletes",
 }
 LEAVE_OUT_RE = re.compile(
     r"(?<![\w-])(" + "|".join(map(re.escape, LEAVE_OUT)) + r")(?![\w-])", re.I

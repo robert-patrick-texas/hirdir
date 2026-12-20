@@ -849,7 +849,7 @@ def _restore(
     if lost:
         say(
             f"the content of these {len(lost)} reference files is missing, and a download of "
-            "one says so; upload a new edition of each, or erase it:"
+            "one says so; upload a new edition of each, or delete it:"
         )
         for reference in lost:
             say(f"  {reference.hid}  {reference.title}  ({reference.file_name})")
@@ -955,7 +955,7 @@ def reset(
     engine.dispose()
     if erased:
         say(
-            f"the content of {len(erased):,} files was erased from {live.root}; the backup "
+            f"the content of {len(erased):,} files was deleted from {live.root}; the backup "
             f"holds it in {kept.parent / 'files'}"
         )
     if everything:

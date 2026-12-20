@@ -4331,7 +4331,7 @@ def remove_from_circuit_group(
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Take circuits out of a group. The audit trail keeps what each membership was. A
+    """Remove circuits from a group. The audit trail keeps what each membership was. A
     circuit that is in a network by its Z side alone is changed by `circuits set`."""
     target = client.load_target(url, token)
     found = find_circuit_group(target, group)
@@ -4343,12 +4343,12 @@ def remove_from_circuit_group(
             raise client.fail(f"{one['name']} is not in {found['name']}", client.EXIT_INVALID)
         if held[one["hid"]]["hid"] is None:
             raise client.fail(
-                f"{one['name']} is in {found['name']} because its Z side names it. To take "
-                "it out, give its Z side another network, or none, with hirdir circuits set",
+                f"{one['name']} is in {found['name']} because its Z side names it. To remove "
+                "it, give its Z side another network, or none, with hirdir circuits set",
                 client.EXIT_INVALID,
             )
         taken.append(held[one["hid"]])
     for member in taken:
         client.call(target, "DELETE", f"/circuit-groups/{found['hid']}/members/{member['hid']}")
     now = find_circuit_group(target, found["hid"])
-    client.say(f"{now['name']}: {len(taken)} taken out, {now['circuits']} circuits in all")
+    client.say(f"{now['name']}: {len(taken)} removed, {now['circuits']} circuits in all")

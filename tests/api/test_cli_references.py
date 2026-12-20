@@ -101,7 +101,7 @@ def test_files_are_added_listed_downloaded_and_one_refused_leaves_the_others(
     assert "on:              location: Americas > Central > Site-2 > Building 1" in shown
 
 
-def test_a_guide_on_two_models_gets_a_new_edition_and_is_taken_off_and_erased(
+def test_a_guide_on_two_models_gets_a_new_edition_and_is_removed_and_deleted(
     run, desk: Desk, laid_out: dict
 ) -> None:
     files = laid_out["files"]
@@ -128,12 +128,11 @@ def test_a_guide_on_two_models_gets_a_new_edition_and_is_taken_off_and_erased(
     assert desk.content(guide).content == pdf("guide, second edition")
     run("references", "set", guide["hid"], "title=Catalyst 9300 guide")
     assert desk.get(f"/reference-files/{guide['hid']}")["title"] == "Catalyst 9300 guide"
-    run("references", "detach", guide["hid"], "--from", "model:Cisco C9300-24P")
+    removed = run("references", "detach", guide["hid"], "--from", "model:Cisco C9300-24P")
+    assert removed.output == "Catalyst 9300 guide: removed\n"
     assert desk.listed("catalog-entries", laid_out["small"]) == []
-    assert (
-        "erased"
-        in run("references", "detach", guide["hid"], "--from", "model:C9300-48P", "--yes").output
-    )
+    last = run("references", "detach", guide["hid"], "--from", "model:C9300-48P", "--yes")
+    assert last.output == "Catalyst 9300 guide: deleted\n"
     desk.get(f"/reference-files/{guide['hid']}", expect=404)
 
 

@@ -324,7 +324,7 @@ test("D-161: an item put on a line is of its model, and what 0.6.0 let in is mar
   const model = refused.getByTestId("item-model");
   await expect(model).toContainText(`${vendor} ${otherPid}`);
   await expect(model.locator(".field-error")).toHaveText(
-    `line ${secondLine} is of ${pid}; an item on it is of that model, or is taken off the line first`,
+    `line ${secondLine} is of ${pid}; an item on it is of that model, or is removed from the line first`,
   );
   await expect(refused.locator(".alert-error")).not.toContainText("catalog_entry_hid");
   await expect(page.getByTestId("item-purchase-line")).toContainText(

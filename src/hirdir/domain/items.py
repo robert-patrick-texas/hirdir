@@ -670,7 +670,7 @@ def _check_line_model(
             "the item is not of the line's model",
             {
                 "catalog_entry_hid": f"line {request.reference}/{line.line} is of "
-                f"{theirs.pid}; an item on it is of that model, or is taken off the line first"
+                f"{theirs.pid}; an item on it is of that model, or is removed from the line first"
             },
         )
 

@@ -41,7 +41,7 @@ A warning is orange and an error red, as P-387 says.
 | Bring back | Undo a retirement. | restore, reactivate, unretire |
 | Archive, Archived | Archive a record: hide it from the default views; its history stays. An item's state Archived says it has left the team's hands. | hide |
 | Released | An item's state: it has left the team's hands. | handed off |
-| Delete | An Admin removes a record for good. Every deletion is audited. | erase, purge, destroy |
+| Delete | Remove a record or a file for good. Every deletion is audited. | erase, purge, destroy |
 | Remove | Take a link, a member or a value off a record. The record stays. | delete (a link), detach, unlink |
 | Draft | A record not yet in force, left out of the default views. | pending, planned (a record) |
 | Save | Store the changes of a form. | submit, update |
@@ -68,7 +68,7 @@ please, successfully, simply, just, kindly, oops; "are you sure" (say what happe
 meanwhile, currently, at this time (now); in order to (to); utilize (use); ensure
 (make sure); via (by, through); prior to (before); subsequently (then); in the event
 that (if); due to the fact that (because); a number of (some); therefore, thus (so);
-obtain (get); commence (start); terminate (end); approximately (about).
+obtain (get); commence (start); terminate (end); approximately (about); erase (delete).
 `scripts/words.py` holds the same list.
 
 ## What never changes

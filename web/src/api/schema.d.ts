@@ -7334,7 +7334,7 @@ export interface paths {
       };
     };
     /**
-     * Erase a reference from every record it is on, and its content with it unless
+     * Delete a reference from every record it is on, and its content with it unless
      * another reference holds the same. The backups on the server keep a copy until they
      * are rotated out. The audit event holds what it was.
      */
@@ -7429,8 +7429,8 @@ export interface paths {
   };
   "/api/v1/reference-files/{hid}/attachments/{attachment_hid}": {
     /**
-     * Take a reference off one record. Taken off the last record it is on, it is erased
-     * with its content, and the answer says so.
+     * Remove a reference from one record. Removed from the last record it is on, it is
+     * deleted with its content, and the answer says so.
      */
     delete: {
       parameters: {
@@ -11935,9 +11935,9 @@ export interface components {
       /** Its kind, as the audit trail names it: `contract` for a coverage under it, `purchase_line`, `item` for an item installed in it or that runs on it, `item_replacement`, `circuit`, `reference_file`, or `device_group` for a group nested in it. */
       record_type: string;
     };
-    /** What taking a reference off a record did. */
+    /** What removing a reference from a record did. */
     Detached: {
-      /** True where that was the last record it was on: it was erased, and its content with it unless another reference holds the same. */
+      /** True where that was the last record it was on: it was deleted, and its content with it unless another reference holds the same. */
       erased: boolean;
     };
     /** A new device group, with its first members if they are known. */
@@ -14953,7 +14953,7 @@ export interface components {
     };
     /** A record a reference is on. */
     ReferenceRecord: {
-      /** The attachment: what is taken off. */
+      /** The attachment: what is removed. */
       hid: string;
       /** How the record is named: a place by its path, a model by its vendor and PID, a circuit by its enterprise circuit ID or name, an item by its host name, name, asset tag or serial number. */
       label: string;

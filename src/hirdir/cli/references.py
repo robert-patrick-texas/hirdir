@@ -419,7 +419,7 @@ def replace_file(
     token: Token = None,
 ) -> None:
     """Put a new edition in place of a file, on every record it is on. The edition it
-    had is erased."""
+    had is deleted."""
     target = client.load_target(url, token)
     found = _get(target, reference)
     changed = _upload(
@@ -454,13 +454,13 @@ def attach(
 @group.command("detach")
 def detach(
     reference: Annotated[str, typer.Argument(help="The HID of a reference.")],
-    from_: Annotated[str, typer.Option("--from", help="The record to take it off.")],
-    yes: Annotated[bool, typer.Option(help="Erase it without asking, if it is the last.")] = False,
+    from_: Annotated[str, typer.Option("--from", help="The record to remove it from.")],
+    yes: Annotated[bool, typer.Option(help="Delete it without asking, if it is the last.")] = False,
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Take a reference off one record. Taken off the last record it is on, it is erased
-    with its content."""
+    """Remove a reference from one record. Removed from the last record it is on, it is
+    deleted with its content."""
     target = client.load_target(url, token)
     found = _get(target, reference)
     record = find_record(target, from_)
@@ -470,34 +470,34 @@ def detach(
     title = client.shown(found["title"])
     if len(found["attachments"]) == 1 and not yes:
         typer.confirm(
-            f"{title} is on that record alone: taking it off erases it and its "
+            f"{title} is on that record alone: removing it deletes it and its "
             "content. The backups on the server keep a copy until they rotate out. Go on?",
             abort=True,
         )
     answer = client.call(
         target, "DELETE", f"/reference-files/{found['hid']}/attachments/{attachment['hid']}"
     )
-    client.say(f"{found['title']}: erased" if answer["erased"] else f"{found['title']}: taken off")
+    client.say(f"{found['title']}: deleted" if answer["erased"] else f"{found['title']}: removed")
 
 
 @group.command("remove")
 def erase(
     reference: Annotated[str, typer.Argument(help="The HID of a reference.")],
-    yes: Annotated[bool, typer.Option(help="Erase it without asking.")] = False,
+    yes: Annotated[bool, typer.Option(help="Delete it without asking.")] = False,
     url: Url = None,
     token: Token = None,
 ) -> None:
-    """Erase a reference from every record it is on, and its content with it. The
+    """Delete a reference from every record it is on, and its content with it. The
     backups on the server keep a copy until they rotate out."""
     target = client.load_target(url, token)
     found = _get(target, reference)
     title = client.shown(found["title"])
     if not yes:
         typer.confirm(
-            f"Erase {title} from the {found['attachment_count']} records it is on? "
-            "Its content is erased at once; the backups on the server keep a copy until "
+            f"Delete {title} from the {found['attachment_count']} records it is on? "
+            "Its content is deleted at once; the backups on the server keep a copy until "
             "they rotate out.",
             abort=True,
         )
     client.call(target, "DELETE", f"/reference-files/{found['hid']}")
-    client.say(f"{found['title']}: erased")
+    client.say(f"{found['title']}: deleted")

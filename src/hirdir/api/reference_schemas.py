@@ -17,7 +17,7 @@ ReferenceSource = Literal["own", "catalog", "location", "site", "region"]
 class ReferenceRecord(Model):
     """A record a reference is on."""
 
-    hid: str = Field(description="The attachment: what is taken off.")
+    hid: str = Field(description="The attachment: what is removed.")
     record_type: HolderKind
     record_hid: str
     label: str = Field(
@@ -109,9 +109,9 @@ class ReferenceAttach(Model):
 
 
 class Detached(Model):
-    """What taking a reference off a record did."""
+    """What removing a reference from a record did."""
 
     erased: bool = Field(
-        description="True where that was the last record it was on: it was erased, and "
+        description="True where that was the last record it was on: it was deleted, and "
         "its content with it unless another reference holds the same."
     )

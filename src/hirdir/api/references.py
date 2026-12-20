@@ -308,12 +308,12 @@ def download_reference(request: Request, hid: str, _: Viewer, context: Audit, db
     reference = refs.opened(db, context, store, hid)
     name = reference.file_name or "file"
     fallback = name.encode("ascii", "replace").decode().replace('"', "'").replace("?", "_")
-    # Opened now, so that a new edition or an erasure while it is sent leaves what is
+    # Opened now, so that a new edition or a deletion while it is sent leaves what is
     # sent whole: a file that is open is read to its end after it is removed.
     try:
         handle = store.open(reference.sha256 or "")
     except FileNotFoundError:
-        raise NotFound(f"the content of {reference.title} is gone: it was erased") from None
+        raise NotFound(f"the content of {reference.title} is gone: it was deleted") from None
 
     def pieces() -> Iterator[bytes]:
         with handle:
@@ -335,7 +335,7 @@ def download_reference(request: Request, hid: str, _: Viewer, context: Audit, db
 
 @references.delete("/{hid}", status_code=204)
 def erase_reference(request: Request, hid: str, _: Inventory, context: Audit, db: Db) -> None:
-    """Erase a reference from every record it is on, and its content with it unless
+    """Delete a reference from every record it is on, and its content with it unless
     another reference holds the same. The backups on the server keep a copy until they
     are rotated out. The audit event holds what it was."""
     refs.erase(db, context, _store(request), hid)
@@ -355,8 +355,8 @@ def attach_reference(
 def detach_reference(
     request: Request, hid: str, attachment_hid: str, _: Inventory, context: Audit, db: Db
 ) -> s.Detached:
-    """Take a reference off one record. Taken off the last record it is on, it is erased
-    with its content, and the answer says so."""
+    """Remove a reference from one record. Removed from the last record it is on, it is
+    deleted with its content, and the answer says so."""
     return s.Detached(erased=refs.detach(db, context, _store(request), hid, attachment_hid))
 
 

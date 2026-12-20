@@ -64,7 +64,7 @@ and CLI's types are generated from it.
 |---|:-:|:-:|:-:|
 | Read any inventory record, run reports, export | yes | yes | yes |
 | Download a reference file | yes | yes | yes |
-| Upload, link, change, attach, take off, replace and erase references | | yes | yes |
+| Upload, link, change, attach, remove, replace and delete references | | yes | yes |
 | Create, change, retire, import, bulk-update inventory records, and retire several at once | | yes | yes |
 | Delete an item or a device group that was a mistake (P-227), and remove a replacement that was one (P-238) | | | yes |
 | Edit choices, tags | | yes | yes |
@@ -3799,14 +3799,14 @@ at two levels is listed at the nearer.
 `url` of a link, with `row_version`. `PUT /reference-files/{hid}/content` takes a new
 edition as its body, with `file_name` and `row_version` in the address, and is checked
 as an upload is; the reference keeps its HID, title, kind and attachments, and the
-content it had is erased unless another reference holds it too. `POST
+content it had is deleted unless another reference holds it too. `POST
 /reference-files/{hid}/attachments` takes `records`, a list of up to 1,000 HIDs, and
 puts the reference on each; a record that has it already is passed over, and the
 answer is the reference. `DELETE /reference-files/{hid}/attachments/{attachment_hid}`
-takes it off one record and answers `{ "erased": false }`, or `true` when that was
-the last record and the reference was erased with it. `DELETE /reference-files/{hid}`
-erases it from every record at once. Each of these is an audit event of the reference,
-`create`, `update`, `replace_content`, `attach`, `detach` or `erase`, and an erasure's
+removes it from one record and answers `{ "erased": false }`, or `true` when that
+was the last record and the reference was deleted with it. `DELETE /reference-files/{hid}`
+deletes it from every record at once. Each of these is an audit event of the reference,
+`create`, `update`, `replace_content`, `attach`, `detach` or `erase`, and a deletion's
 event holds the title, kind, file name, size, checksum and the records it was on.
 
 The body of any other request stays at the limit of an import, `max_megabytes`: one that
@@ -3949,7 +3949,7 @@ hirdir references get <hid> --output b1-floor-2.pdf
 hirdir references replace <hid> c9300-admin-2027.pdf  # a new edition, on every model at once
 hirdir references attach <hid> --to 'model:Cisco C9300-24UX'
 hirdir references detach <hid> --from 'model:Cisco C9300-24P'
-hirdir references remove <hid>                   # erases it from every record, after asking
+hirdir references remove <hid>                   # deletes it from every record, after asking
 ```
 
 A record is named for `--to`, `--from` and `--of` as its kind and the text the other

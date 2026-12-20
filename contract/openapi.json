@@ -12019,10 +12019,10 @@
       },
       "Detached": {
         "additionalProperties": false,
-        "description": "What taking a reference off a record did.",
+        "description": "What removing a reference from a record did.",
         "properties": {
           "erased": {
-            "description": "True where that was the last record it was on: it was erased, and its content with it unless another reference holds the same.",
+            "description": "True where that was the last record it was on: it was deleted, and its content with it unless another reference holds the same.",
             "title": "Erased",
             "type": "boolean"
           }
@@ -29341,7 +29341,7 @@
         "description": "A record a reference is on.",
         "properties": {
           "hid": {
-            "description": "The attachment: what is taken off.",
+            "description": "The attachment: what is removed.",
             "title": "Hid",
             "type": "string"
           },
@@ -50460,7 +50460,7 @@
     },
     "/api/v1/reference-files/{hid}": {
       "delete": {
-        "description": "Erase a reference from every record it is on, and its content with it unless\nanother reference holds the same. The backups on the server keep a copy until they\nare rotated out. The audit event holds what it was.",
+        "description": "Delete a reference from every record it is on, and its content with it unless\nanother reference holds the same. The backups on the server keep a copy until they\nare rotated out. The audit event holds what it was.",
         "operationId": "erase_reference_api_v1_reference_files__hid__delete",
         "parameters": [
           {
@@ -50660,7 +50660,7 @@
     },
     "/api/v1/reference-files/{hid}/attachments/{attachment_hid}": {
       "delete": {
-        "description": "Take a reference off one record. Taken off the last record it is on, it is erased\nwith its content, and the answer says so.",
+        "description": "Remove a reference from one record. Removed from the last record it is on, it is\ndeleted with its content, and the answer says so.",
         "operationId": "detach_reference_api_v1_reference_files__hid__attachments__attachment_hid__delete",
         "parameters": [
           {

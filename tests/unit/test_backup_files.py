@@ -670,7 +670,7 @@ def test_a_reset_erases_every_file_after_its_backup_holds_them(
     files = {_put(installed, _pdf(f"sheet {n}"), f"sheet-{n}.pdf")[1] for n in (1, 2)}
     result = _run("reset", "--yes", *(["--everything"] if everything else []))
     assert "the content of 2 files" in result.stdout
-    assert "the content of 2 files was erased" in result.stdout
+    assert "the content of 2 files was deleted" in result.stdout
     assert list(Store(installed.files_dir).contents()) == []
     assert set(_held(installed).contents()) == files
     assert _named(installed) == set()
