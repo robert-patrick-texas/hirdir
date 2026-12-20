@@ -15,10 +15,29 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from hirdir.db.models import CatalogEntry, DeviceGroup, Item, Location, Operator, Owner, Vendor
-from hirdir.domain import descent, geography, groups, inheritance, operators, weights
+from hirdir.db.models import (
+    CatalogEntry,
+    Choice,
+    DeviceGroup,
+    Item,
+    Location,
+    Operator,
+    Owner,
+    Vendor,
+)
+from hirdir.domain import (
+    catalog,
+    descent,
+    geography,
+    groups,
+    inheritance,
+    operators,
+    records,
+    weights,
+)
 from hirdir.domain import items as item_rules
 
 Outcome = Literal["decides", "passed_over", "nothing", "retired", "raises"]
@@ -107,6 +126,13 @@ class _Names:
         if name == "owner_hid":
             owner = self.db.get(Owner, value)
             return owner.label if owner is not None else None
+        if name == catalog.PLATFORMS:
+            # A platform by its label in the list, as the page shows it elsewhere (P-393).
+            return self.db.scalar(
+                select(Choice.label).where(
+                    Choice.list_name == catalog.PLATFORMS, Choice.value_key == records.key(value)
+                )
+            )
         return None
 
 
@@ -299,6 +325,7 @@ def _catalog_walks(db: Session, item: Item) -> list[Walk]:
         vendor = db.get(Vendor, entry.vendor_hid)
         entry_name = f"{vendor.name} {entry.pid}" if vendor is not None else entry.pid
     figures = weights.in_force(db)
+    names = _Names(db)
     walks = []
     for name in CATALOG_FIELDS:
         steps = [
@@ -307,11 +334,18 @@ def _catalog_walks(db: Session, item: Item) -> list[Walk]:
                 hid=item.hid,
                 name=item_rules.shown_name(item),
                 value=getattr(item, name),
+                label=names.of(name, getattr(item, name)),
             )
         ]
         if entry is not None:
             steps.append(
-                Step(level="catalog", hid=entry.hid, name=entry_name, value=getattr(entry, name))
+                Step(
+                    level="catalog",
+                    hid=entry.hid,
+                    name=entry_name,
+                    value=getattr(entry, name),
+                    label=names.of(name, getattr(entry, name)),
+                )
             )
         major = item.parent_item_hid is None
         if name == "support_weight" and major:

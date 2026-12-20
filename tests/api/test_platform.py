@@ -378,3 +378,20 @@ def test_a_bulk_edit_sets_an_items_own_platform_and_clears_it(desk: Desk, gear: 
         "/items/bulk-update", {"hids": [gear["nx2"]["hid"]], "set": {"platform": "nxos"}}
     )
     assert [[one["field"] for one in row["reasons"]] for row in refused["rows"]] == [["platform"]]
+
+
+def test_the_walk_names_a_platform_by_its_label(desk: Desk, gear: dict) -> None:
+    """Why an item has its platform says each value as the page says it elsewhere: by its
+    label in the list, and not by the value that is stored."""
+
+    def steps(item: dict[str, Any]) -> list[tuple[Any, ...]]:
+        found = desk.get(f"/items/{item['hid']}/resolution")["fields"]
+        walk = next(one for one in found if one["field"] == "platform")
+        return [walk["label"], *((step["level"], step["label"]) for step in walk["steps"])]
+
+    assert steps(gear["sw1"]) == [
+        "Cisco IOS and IOS XE",
+        ("own", None),
+        ("catalog", "Cisco IOS and IOS XE"),
+    ]
+    assert steps(gear["nx1"]) == ["Cisco NX-OS", ("own", "Cisco NX-OS"), ("catalog", None)]
