@@ -3212,9 +3212,9 @@ every upgrade does. `/etc/hirdir/config.toml` gains no setting.
 These are new:
 
 - **A model and an item have a platform** (P-393), the operating system family that a
-  device runs. Pick a model's on its page, or give it in a file of models. Set an item's
+  device runs. Choose a model's on its page, or give it in a file of models. Set an item's
   own on its page, by Bulk edit, or in a file of items, where it runs another platform than
-  its model. The item list has Platform as a column to turn on, with a filter. An Admin adds
+  its model's. The item list has Platform as a column to turn on, with a filter. An Admin adds
   a platform to the list.
 - **The bundle says `contract_version` `1.4.0`**, and gives `platform` on each catalog
   entry and on each device. A reader that does not know the field passes it over.
