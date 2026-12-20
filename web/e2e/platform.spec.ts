@@ -83,8 +83,10 @@ test("S80 on the pages: a model's platform on its page and in the catalog list, 
   await expect(entryFact(page, "Platform")).toHaveText("—");
   const details = region(page, "Details");
   const field = details.getByLabel("Platform", { exact: true });
-  const offered = await field.locator("option").allTextContents();
-  expect(offered.slice(0, 3)).toEqual(["No platform", IOS, NXOS]);
+  // The list's values come after the form: wait for them, then read the first three.
+  const options = field.locator("option");
+  await expect(options.nth(2)).toHaveText(NXOS);
+  expect((await options.allTextContents()).slice(0, 3)).toEqual(["No platform", IOS, NXOS]);
   await field.selectOption({ label: IOS });
   const entrySaved = answer(page, "PATCH", `/catalog-entries/${model.hid}`);
   await details.getByRole("button", { name: "Save" }).click();
