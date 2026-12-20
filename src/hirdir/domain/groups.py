@@ -773,7 +773,7 @@ def make_stack(
             {"item_hid": "a stack is made of a major item, and this one has a parent"},
         )
     if item.record_status == "retired":
-        raise Invalid(f"{shown} is retired", {"item_hid": is_retired("this item")})
+        raise Invalid(is_retired(shown), {"item_hid": is_retired("this item")})
     if item.lifecycle_state in items.OUT_OF_HANDS:
         raise Invalid(
             f"{shown} has left the team's hands",
@@ -1231,9 +1231,7 @@ def add_members(
             and context.via == "import"
             and records.made_retired_by_a_file(db, items.RECORD_TYPE, item)
         ):
-            raise Invalid(
-                f"{items.shown_name(item)} is retired", {"item_hid": is_retired("this item")}
-            )
+            raise Invalid(is_retired(items.shown_name(item)), {"item_hid": is_retired("this item")})
         if item.lifecycle_state in items.OUT_OF_HANDS and given.get("left_on") is None:
             raise Invalid(
                 f"{items.shown_name(item)} has left the team's hands",

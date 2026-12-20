@@ -1089,9 +1089,7 @@ def refuse_retired(holder: Item | DeviceGroup, field: str, anew: bool = False) -
     if holder.record_status == "retired":
         name = said_of(holder, retired=False)
         other = ", or remove its registration so that the row makes a new record" if anew else ""
-        raise Invalid(
-            f"{name} is retired", {field: f"{name} is retired: bring it back first{other}"}
-        )
+        raise Invalid(is_retired(name), {field: f"{name} is retired: bring it back first{other}"})
 
 
 def refuse_known_otherwise(known: Registration | None, field: str, external_id: str) -> None:

@@ -387,7 +387,7 @@ def add_members(
         named = circuit_records.label(circuit)
         if records.refuses_retired(circuit, "circuit", kept=True):
             raise Invalid(
-                f"{named} is retired",
+                is_retired(named),
                 {"circuit_hids": f"{named} is retired, and is added to no group"},
             )
         if _member_of(db, group.hid, circuit.hid) is not None:

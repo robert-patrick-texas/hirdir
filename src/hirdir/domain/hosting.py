@@ -366,7 +366,7 @@ def _check_host_item(db: Session, hid: str, item: Item | None) -> None:
     # An item that a file makes retired keeps the host it ran on, retired or gone from
     # the team's hands, as one retired with its host keeps it (P-311).
     if records.refuses_retired(host):
-        raise Invalid(is_retired("the host"), {field: f"{shown_name(host)} is retired"})
+        raise Invalid(is_retired("the host"), {field: is_retired(shown_name(host))})
     state = states_in_force(db, [host])[host.hid]
     if state in OUT_OF_HANDS and not records.is_making_retired():
         raise Invalid(
@@ -426,7 +426,7 @@ def _check_host_group(db: Session, hid: str, item: Item | None) -> None:
             },
         )
     if records.refuses_retired(group):
-        raise Invalid(is_retired("the group"), {field: f"{group.name} is retired"})
+        raise Invalid(is_retired("the group"), {field: is_retired(group.name)})
     beneath = _height(db, item.hid) if item is not None else 0
     if 1 + 1 + beneath > MAX_LINE:
         raise Invalid(
