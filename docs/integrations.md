@@ -124,7 +124,8 @@ field that only one project has keeps that project's own name.
 | A device's name, host name and FQDN | `name`, `hostname`, `fqdn` | `name` → `name`, and adds `hostname` and `fqdn` | `name` → `name` |
 | A device's site | the site of its location | `site` (by name) → `site_hid` | `site` (by code) → `site_hid` |
 | A device's operator | `operator_hid` and its label | nothing → `operator_hid`, `operator` | nothing → `operator_hid`, `operator` |
-| A device's model | `catalog_entry_hid`, vendor, `pid`, `model_name`, `kind`, `type`, `function` | nothing → the same | `platform` → the same, keeping `platform` as sunstone's own label |
+| A device's model | `catalog_entry_hid`, vendor, `pid`, `model_name`, `kind`, `type`, `function` | nothing → the same | `platform` (the model, as free text) → renamed `model`, and the same (the owner, 2026-12-20) |
+| A device's platform | `platform`, the item's own, else its model's (P-393) | nothing → the same | nothing → the same, after the rename |
 | A device's management address | its primary address of the role `management` | `address`, what vakr polls (vakr's own field), filled from it | `mgmt_ip`, shown (sunstone's own field), filled from it |
 | A circuit | [below](#circuit-ids-in-all-their-forms) | [below](#circuit-ids-in-all-their-forms) | [below](#circuit-ids-in-all-their-forms) |
 

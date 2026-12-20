@@ -2090,8 +2090,10 @@ lists are `catalog_type`, `catalog_function`, `platform`, `state_reason`, `item_
 `transit` by 0.9.20 (P-347),
 `reference_kind` by 0.9.0, with `photograph`, `map`, `sketch`, `floor_plan`, `diagram`,
 `administration_guide`, `installation_guide`, `data_sheet`, `release_notes`,
-`letter_of_authorization`, `test_results` and `other`, and `system_kind` by 0.9.3, with
-the eight kinds of external system that were fixed until then (P-170). A value is lower-case
+`letter_of_authorization`, `test_results` and `other`, `system_kind` by 0.9.3, with
+the eight kinds of external system that were fixed until then (P-170), and `platform` by
+0.9.30, with `cisco_ios`, `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos` and
+`linux` (P-393). A value is lower-case
 letters, digits, hyphens and underscores, and is what is stored on a record; the label
 is what people read. A value in use cannot be removed, only made inactive, and an
 inactive value is no longer offered while the records that hold it keep it.

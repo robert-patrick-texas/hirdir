@@ -68,8 +68,8 @@ def of_item(
 ) -> dict[str, Effective]:
     """Return the value in force of each field an item inherits.
 
-    The amounts, the dates and the flag not to renew come from its catalog entry, a
-    minor item's from its own. A minor item has the owner
+    The amounts, the dates, the flag not to renew and the platform come from its catalog
+    entry, a minor item's from its own. A minor item has the owner
     of the nearest item above it that has one, is where the nearest one that has a
     location is, and, when it has no lifecycle state of
     its own, the state, disposition and intent of the nearest one that has a state: the
