@@ -162,7 +162,7 @@ test("P-322: Admin → Settings changes the patterns of a telephone number as a 
   expect(Math.abs(boxAt.y + boxAt.height - (addAt.y + addAt.height))).toBeLessThan(4);
   await page.setViewportSize({ width: 1280, height: 800 });
   await form.getByRole("button", { name: "Set", exact: true }).click();
-  await expect(page.getByText(`phone_formats was set to ${US}, ${PLAIN}.`)).toBeVisible();
+  await expect(page.getByText(`phone_formats set to ${US}, ${PLAIN}.`)).toBeVisible();
   await expect(page.getByTestId("value-phone_formats")).toHaveText(`${US}, ${PLAIN}`);
   await expectClean(page, seen);
 });

@@ -35,7 +35,7 @@ describe("why a reading failed, where the page goes on trying (P-360)", () => {
     const busy: BusyServer = { health: "busy", because: [], refusing: "reads", retry_after: 5 };
     expect(
       tryingText("import", new ApiError({ status: 503, title: "Busy", retryAfter: 5, busy }), 1000),
-    ).toBe("The import could not be read. The server is busy. This page tries again in 5 seconds.");
+    ).toBe("The import could not be read. Server busy. This page tries again in 5 seconds.");
   });
 
   it("0.9.25: says of a proxy's 429 that the page tries again, and when (P-377)", () => {
@@ -67,7 +67,7 @@ describe("0.9.26: why About's measures were not read, and when it tries again (P
   it("keeps of a busy server's words that it is busy, and says when the page tries again", () => {
     const busy: BusyServer = { health: "busy", because: [], refusing: "reads", retry_after: 5 };
     const error = new ApiError({ status: 503, title: "Busy", retryAfter: 5, busy });
-    expect(againText(error, 5000)).toBe("The server is busy. This page tries again in 5 seconds.");
+    expect(againText(error, 5000)).toBe("Server busy. This page tries again in 5 seconds.");
   });
 
   it("says a wait of more than 90 seconds in minutes", () => {

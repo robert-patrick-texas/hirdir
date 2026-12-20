@@ -21,6 +21,7 @@ import { type SaidPart, saidWords } from "../lib/stacks";
 import { CHILDREN_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, saved } from "../lib/words";
 import { TextField } from "./Field";
 import { ItemPicker } from "./ItemPicker";
 import { NewItem } from "./NewItem";
@@ -88,9 +89,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
     // it is no change that someone else made meanwhile (P-384).
     setMoving(false);
     drop();
-    onChanged(
-      chosen ? `${name} is now in ${itemName(chosen)}.` : `The position of ${name} was saved.`,
-    );
+    onChanged(chosen ? `${name} is now in ${itemName(chosen)}.` : saved(`Position of ${name}`));
   }
 
   /** Drop what was chosen and typed, as Cancel and Reload do. */
@@ -106,7 +105,7 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
         body: { row_version: item.row_version, parent_item_hid: null, position: null },
       }),
     );
-    if (result.ok) onChanged(`${name} was taken out of ${parent ? parent.name : "its item"}.`);
+    if (result.ok) onChanged(`${name} taken out of ${parent ? parent.name : "its item"}.`);
   }
 
   return (
@@ -130,8 +129,8 @@ export function Place({ item, mayEdit, onChanged, onReload }: ChangeProps) {
       </dl>
       <p className="hint">
         {item.is_major
-          ? "A major item is counted, and carries support weight. Put in another item it becomes a minor item of it, and is not."
-          : "A minor item is not counted on its own. Left blank, its owner, its location and its standing are those of the item it is in."}
+          ? "A major item is counted and carries support weight. Put in another item, it becomes a minor item, which is not counted and carries no support weight."
+          : "A minor item is not counted on its own. Left blank, its owner, location and standing follow the item it is in."}
       </p>
       <Problem
         error={action.error}
@@ -274,16 +273,14 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
     <section aria-labelledby="minor-items">
       <h2 id="minor-items">Minor items</h2>
       <Problem error={children.error} />
-      {children.loading && !children.data && <UnderWay words="Loading…" />}
-      {children.data && rows.length === 0 && (
-        <p className="muted">There is no minor item in {name}.</p>
-      )}
+      {children.loading && !children.data && <UnderWay words={LOADING} />}
+      {children.data && rows.length === 0 && <p className="muted">No minor item in {name}.</p>}
       {rows.length > 0 && (
         <>
           <div className="scroll">
             <table data-testid="minor-items">
               <caption className="visually-hidden">
-                The minor items in {name}, by position until a header is clicked, with the standing,
+                The minor items in {name}, by position until a header is pressed, with the standing,
                 the owner and the location in force
               </caption>
               <thead>
@@ -386,7 +383,7 @@ export function MinorItems({ item, states, mayEdit, onChanged }: MinorItemsProps
           onCreated={(made) => {
             setAdding(false);
             setTurn((count) => count + 1);
-            onChanged(`${itemName(made)} was added to ${name}.`);
+            onChanged(`${itemName(made)} added to ${name}.`);
           }}
         />
       )}
@@ -413,13 +410,11 @@ export function Memberships({ item }: { item: Item }) {
     <section aria-labelledby="groups">
       <h2 id="groups">Groups</h2>
       {item.groups.length === 0 ? (
-        <p className="muted">{itemName(item)} is a member of no group.</p>
+        <p className="muted">{itemName(item)} is in no group.</p>
       ) : (
         <div className="scroll">
           <table className="narrow" data-testid="memberships">
-            <caption className="visually-hidden">
-              The groups this item is a current member of
-            </caption>
+            <caption className="visually-hidden">The groups this item is in now</caption>
             <thead>
               <tr>
                 <SortTh sort={sorting} column="group">
@@ -523,7 +518,7 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
         body: { reason: typed },
       }),
     );
-    if (result.ok) onRemoved(`${what[0]?.toUpperCase() ?? ""}${what.slice(1)} was removed.`);
+    if (result.ok) onRemoved(`${what[0]?.toUpperCase() ?? ""}${what.slice(1)} removed.`);
   }
 
   return (
@@ -553,10 +548,10 @@ function ReplacementLine({ item, entry, choices, mayRemove, onRemoved }: Replace
           noValidate
         >
           <p>
-            Remove {what}? It is for a replacement that never happened, which a wrong file or a
-            wrong press recorded. The removal is kept in the audit trail with the replacement as it
-            was. What it handed over stays: a membership or a connection of a circuit is put right
-            on the page of its group or its circuit.
+            Remove {what}? Do this only for a replacement that never happened, made by a wrong file
+            or a wrong press. The audit trail keeps the replacement as it was. What it handed over
+            stays: fix a membership on its group's page, and a circuit's connection on its circuit's
+            page.
           </p>
           <Problem error={action.error} shown={["reason"]} />
           <div className="fields">

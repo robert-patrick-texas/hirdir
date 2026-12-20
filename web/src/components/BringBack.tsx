@@ -33,9 +33,8 @@ export function BringBackElsewhere({ what, blank, busy, onBringBack }: BringBack
     <section className="panel" aria-labelledby={id} data-testid="bring-back-elsewhere">
       <h3 id={id}>Bring back in another location</h3>
       <p className="hint">
-        The location the {what} was in has been retired since. Choose another location for it, or
-        none, and it is brought back with that change. To have it where it was, bring that location
-        back first, under Geography.
+        Its location is retired. Choose another location, or none, to bring the {what} back there.
+        To keep the old location, bring it back first, under Geography.
       </p>
       <div className="fields">
         <LocationField

@@ -132,7 +132,7 @@ describe("rowLabel", () => {
 
   it("labels an operator by its label, and the blank row as nobody being assigned", () => {
     expect(rowLabel("operator", { key: OWNER, label: "Op2" })).toBe("Op2");
-    expect(rowLabel("operator", { key: null, label: null })).toBe("Nobody is assigned");
+    expect(rowLabel("operator", { key: null, label: null })).toBe("Nobody assigned");
   });
 
   it("shows a record by what people call it", () => {

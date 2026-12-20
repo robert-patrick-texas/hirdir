@@ -56,7 +56,7 @@ test("P-136: a setting is changed, then returned to its default with one button"
   await expect(form.getByRole("heading", { name: `Change ${key}` })).toBeVisible();
   await form.getByLabel("New value").fill("2000");
   await form.getByRole("button", { name: "Set", exact: true }).click();
-  await expect(page.getByText(`${key} was set to 2000.`)).toBeVisible();
+  await expect(page.getByText(`${key} set to 2000.`)).toBeVisible();
   await expect(row).toHaveAttribute("data-default", "false");
   await expect(page.getByTestId(`value-${key}`)).toHaveText("2000");
   await expect(page.getByTestId(`standing-${key}`)).toHaveText("Set here");
@@ -217,7 +217,7 @@ test("P-171: a setting is changed in a form beneath its row, which the focus mov
   // Set: the form closes, the row says what was set, and the focus is on its Change.
   await form.getByLabel("New value").fill("2000");
   await form.getByRole("button", { name: "Set", exact: true }).click();
-  await expect(page.getByText(`${key} was set to 2000.`)).toBeVisible();
+  await expect(page.getByText(`${key} set to 2000.`)).toBeVisible();
   await expect(page.getByTestId(`value-${key}`)).toHaveText("2000");
   await closedTo(page, key);
 

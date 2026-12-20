@@ -152,6 +152,7 @@ A host with an earlier release is upgraded by installing the new package.
 | [Architecture](docs/architecture.md) | The software, access, the package and how it is tested |
 | [Interfaces](docs/interfaces.md) | The API, the filter grammar, import and export, the CLI, the web UI |
 | [Integrations](docs/integrations.md) | How hirdir, vakr and sunstone share keys, fields and data |
+| [Words](docs/words.md) | The words hirdir shows a person, and the words to leave out |
 | [Examples](examples/README.md) | A small fictional inventory as CSV and JSON, and how to load it |
 | [Build plan](docs/build-plan.md) | Releases, parallel lanes and the acceptance scenarios |
 | [Release process](docs/release-process.md) | Versions, release notes, the dependency rule, publishing these pages |

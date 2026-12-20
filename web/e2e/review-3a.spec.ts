@@ -137,7 +137,7 @@ test("what is typed into an item's details after Save, while the page reads it a
   const serial = form.getByLabel("Serial number");
   const tag = form.getByLabel("Asset tag");
   const save = form.getByRole("button", { name: "Save", exact: true });
-  const saved = page.getByRole("status").filter({ hasText: "The item was saved." });
+  const saved = page.getByRole("status").filter({ hasText: "Item saved." });
 
   // The page's reading of the item after the save is held back, as a busy server's.
   const reread = await hold(page, "GET", `**/api/v1/items/${item}`);
@@ -201,7 +201,7 @@ test("a kept field that someone else changed meanwhile says so under it, and a f
   const form = details(page);
   const tag = form.getByLabel("Asset tag");
   const save = form.getByRole("button", { name: "Save", exact: true });
-  const saved = page.getByRole("status").filter({ hasText: "The item was saved." });
+  const saved = page.getByRole("status").filter({ hasText: "Item saved." });
 
   const reread = await hold(page, "GET", `**/api/v1/items/${item}`);
   await form.getByLabel("Serial number").fill(`SER2-${id}`);
@@ -499,7 +499,7 @@ test("a catalog entry is chosen by searching for it, in New item, in an item's d
     .getByRole("button", { name: new RegExp(`^SN-48P-${id} ·`) })
     .click();
   await saveItem(page, details.getByRole("button", { name: "Save", exact: true }), item);
-  await expect(page.getByRole("status").filter({ hasText: "The item was saved." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Item saved." })).toBeVisible();
   expect((await read(request, headers, `/items/${item}`)).catalog_entry_hid).toBe(made.entry);
   await expect(details.getByTestId("chosen-catalog_entry_hid")).toContainText(`SN-48P-${id}`);
 
@@ -720,7 +720,7 @@ test("small words: a create says so with a link, a bulk edit's preview speaks of
   await expect(counts.locator('[data-count="updated"] dd')).toHaveText("1");
   await expect(counts.locator('[data-count="created"]')).toHaveCount(0);
   await expect(page.getByTestId("preview-rows").locator("caption")).toHaveText(
-    "What each row would do, in the order of the items until a header is clicked",
+    "What each row would do, in the order of the items until a header is pressed",
   );
   await bulk.getByRole("button", { name: "Cancel" }).click();
 

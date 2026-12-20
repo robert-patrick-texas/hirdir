@@ -107,7 +107,7 @@ test("after a stale save, Reload under another form reads the item again, and De
   const saved = answer(page, "PATCH", `/items/${item.hid}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   expect(await read(request, headers, `/items/${item.hid}`)).toMatchObject({
     asset_tag: `AT-${suffix}`,
     comments: "Moved to the west room",
@@ -135,7 +135,7 @@ test("Saving… is heard: its region is on the page, empty, before the words com
   await details.getByRole("button", { name: "Save", exact: true }).click();
   await expect(details.getByText("Saving…")).toBeVisible();
   letGo();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(details.getByText("Saving…")).toHaveCount(0);
   await expectHeard(page, "Saving…");
   await page.unrouteAll({ behavior: "wait" });

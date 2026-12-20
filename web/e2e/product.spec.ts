@@ -174,7 +174,7 @@ async function typeSetting(page: Page, key: string, value: string) {
   await expect(form.getByRole("heading", { name: `Change ${key}` })).toBeVisible();
   await form.getByLabel("New value").fill(value);
   await form.getByRole("button", { name: "Set" }).click();
-  await expect(page.getByText(`${key} was set to ${value}.`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${key} set to ${value}.`, { exact: true })).toBeVisible();
   await expect(table.getByTestId(`value-${key}`)).toHaveText(value);
 }
 
@@ -187,9 +187,7 @@ async function chooseOnSignIn(page: Page, on: boolean) {
   const shown = on ? "Yes" : "No";
   await form.getByRole("radio", { name: shown, exact: true }).check();
   await form.getByRole("button", { name: "Set" }).click();
-  await expect(
-    page.getByText(`help_on_sign_in was set to ${shown}.`, { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText(`help_on_sign_in set to ${shown}.`, { exact: true })).toBeVisible();
   await expect(table.getByTestId("value-help_on_sign_in")).toHaveText(shown);
 }
 

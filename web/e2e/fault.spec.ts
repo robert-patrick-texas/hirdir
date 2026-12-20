@@ -321,7 +321,7 @@ test("a part of the page that cannot be fetched says so beneath the menu bar", a
     .getByRole("link", { name: "Vendors" })
     .click();
   await expect(fault(page)).toBeVisible({ timeout: 20_000 });
-  await expect(fault(page)).toContainText("A part of the page could not be fetched");
+  await expect(fault(page)).toContainText("A part of the page did not load");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   // Another page is drawn as ever.
   await page
@@ -420,7 +420,7 @@ test("a page older than the server says a new version is installed, and stays as
   await aboutSays(page, "99.0.0");
   await back(page);
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText("A new version of hirdir has been installed: 99.0.0");
+  await expect(notice).toContainText("A new version of hirdir is installed: 99.0.0");
   await expect(notice.getByRole("button", { name: "Load again" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // It takes no focus, and what was typed is where it was.

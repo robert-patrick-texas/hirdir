@@ -40,6 +40,7 @@ import {
   withOwnState,
 } from "../lib/systems";
 import { useSorting } from "../lib/useSorting";
+import { removeFrom, saved } from "../lib/words";
 import { AskFirst } from "./AskFirst";
 import { ConfirmButton } from "./ConfirmButton";
 import { CheckGroupField, SelectField, TextField } from "./Field";
@@ -344,13 +345,13 @@ export function Registrations(props: RegistrationsProps) {
                           onSaved={() => {
                             setEditing(null);
                             openers.closed(row.hid, true);
-                            changed(`The registration with ${row.system.name} was saved.`);
+                            changed(saved(`Registration with ${row.system.name}`));
                           }}
                           onRemoved={() => {
                             setEditing(null);
                             toHeading();
                             changed(
-                              `The registration of ${whose} with ${row.system.name} was removed. The audit trail holds what it was.`,
+                              `Registration of ${whose} with ${row.system.name} removed. The audit trail keeps what it was.`,
                             );
                           }}
                           onReload={found.reload}
@@ -498,6 +499,9 @@ interface BoxesProps {
 // What a refusal of a box names, which is said beneath the boxes.
 const OF_A_BOX = ["system_hid", "item_hid", "group_hid", "status", "external_id"];
 
+// What becomes of a registration whose box is cleared, said before and after.
+const STAYS_REMOVED = "The registration stays on record, with the status Removed";
+
 /**
  * The boxes: ticked, the system is asked to take the record. One is pressed at a time or
  * several at once, and each shows what was pressed until the page has read it again.
@@ -566,7 +570,7 @@ function Boxes(props: BoxesProps) {
     onChanged(
       on
         ? `${name} is asked to take ${whose}: the registration is Pending until it has.`
-        : `${whose} is no longer registered with ${name}. The registration stays on record, with the status Removed.`,
+        : `${whose} is no longer registered with ${name}. ${STAYS_REMOVED}.`,
     );
   }
 
@@ -600,8 +604,8 @@ function Boxes(props: BoxesProps) {
       />
       {asking && (
         <AskFirst
-          title={`Take ${whose} out of ${asking.system.name}?`}
-          confirmLabel="Take it out"
+          title={removeFrom(whose, asking.system.name)}
+          confirmLabel="Remove"
           onConfirm={() => {
             setAsking(null);
             put(asking, false);
@@ -609,11 +613,11 @@ function Boxes(props: BoxesProps) {
           onCancel={() => setAsking(null)}
         >
           <p>
-            {asking.system.name} is asked to let go of it at its next exchange, and keeps the
-            history it has. The registration stays on record, with the status Removed
+            {asking.system.name} drops it at its next exchange, and keeps its history.{" "}
+            {STAYS_REMOVED}
             {asking.box
               ? ": tick the box to ask for it again."
-              : ", and is not asked for again here: the system no longer takes it."}
+              : ". The system takes no new ones, so it is not asked for again here."}
           </p>
         </AskFirst>
       )}
@@ -726,7 +730,7 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
             error={refused.status}
             hint={withNote(
               statusMeanwhile,
-              "A registration that ends is given the status Removed, and stays on record.",
+              "A registration that ends gets the status Removed, and stays on record.",
             )}
           >
             {REGISTRATION_STATUSES.map((option) => (
@@ -751,9 +755,9 @@ export function ChangeRegistration(props: ChangeRegistrationProps) {
             disabled={action.busy}
           >
             <p>
-              Removing is for a registration that was a mistake, as one made with the wrong system:
-              it is gone, and the audit trail holds what it was. A registration that was true and
-              has ended is given the status Removed instead, and stays on record.
+              Remove only a registration made by mistake, such as with the wrong system. It is gone,
+              and the audit trail keeps what it was. A true registration that has ended gets the
+              status Removed instead, and stays on record.
             </p>
           </ConfirmButton>
         </p>
@@ -791,8 +795,8 @@ export function ThroughGroups({ registrations, whose, kindOf }: ThroughGroupsPro
     <section aria-labelledby="group-registrations">
       <h3 id="group-registrations">Through its stack or cluster</h3>
       <p className="hint">
-        What a group that {whose} is a member of is registered with, as one device. These are the
-        registrations of the group: they are changed on its page.
+        What a group that {whose} is a member of is registered with, as one device. Change these on
+        the group's page.
       </p>
       <div className="scroll">
         <table data-testid="group-registrations">

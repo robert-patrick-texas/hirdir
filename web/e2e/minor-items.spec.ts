@@ -97,7 +97,7 @@ async function addMinorItem(page: Page, entry: string, hostname: string, positio
   await form.getByLabel("Hostname").fill(hostname);
   await form.getByLabel("Position").fill(position);
   await form.getByRole("button", { name: "Create minor item" }).click();
-  await expect(page.getByText(`${hostname} was added to ${chassis}.`)).toBeVisible();
+  await expect(page.getByText(`${hostname} added to ${chassis}.`)).toBeVisible();
 }
 
 /** The row of one minor item in the table of an item's page. */
@@ -174,7 +174,7 @@ test("S18: minor items have the owner and the standing of the item they are in",
   await newItem.getByRole("button", { name: "Create item" }).click();
   await expect(page.getByRole("heading", { level: 1, name: chassis })).toBeVisible();
   await expect(page.getByTestId("major-or-minor")).toHaveText("Major item");
-  await expect(region(page, "Minor items")).toContainText(`There is no minor item in ${chassis}.`);
+  await expect(region(page, "Minor items")).toContainText(`No minor item in ${chassis}.`);
   await summary(page, filter);
   await expect(page.getByTestId("total-components")).toHaveText("1");
   await expect(page.getByTestId("total-items")).toHaveText("1");
@@ -198,7 +198,7 @@ test("S18: minor items have the owner and the standing of the item they are in",
   const details = region(page, "Details");
   await details.getByLabel("Owner").selectOption({ label: campus });
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   // The page has read the item again once it shows the new owner: the form of a move
   // starts anew with the version it then has, so nothing is chosen in it before that.
   await expect(page.getByTestId("owner")).toContainText(campus);
@@ -330,7 +330,7 @@ test("S18: minor items have the owner and the standing of the item they are in",
   await region(page, "Where it is")
     .getByRole("button", { name: `Take out of ${chassis}` })
     .click();
-  await expect(page.getByText(`${uplink} was taken out of ${chassis}.`)).toBeVisible();
+  await expect(page.getByText(`${uplink} taken out of ${chassis}.`)).toBeVisible();
   await expect(page.getByTestId("major-or-minor")).toHaveText("Major item");
   await expect(page.getByTestId("state")).toHaveText("—");
   await summary(page, filter);
@@ -475,7 +475,7 @@ test("a condition set on the item's page, what is seen of it, and its health in 
   ]);
   await condition.getByLabel("Condition").selectOption({ label: "Good" });
   await condition.getByRole("button", { name: "Save condition" }).click();
-  await expect(page.getByText("The condition of the item was saved.")).toBeVisible();
+  await expect(page.getByText("Condition saved.")).toBeVisible();
   await expect(page.getByTestId("condition")).toHaveText("Good");
   await expect(health).toHaveAttribute("data-health", "good");
   await expect(health).toContainText("its condition is good");

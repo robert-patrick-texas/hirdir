@@ -199,7 +199,7 @@ test("whoever moves on to another field while the page reads the record again st
   await tag.fill(`AT-${suffix}`);
   const letGo = await hold(page, "GET", `**/api/v1/items/${hid}`);
   await press(tag);
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(tag).toBeFocused();
   await page.keyboard.press("Tab");
   const name = form.locator('[name="name"]');
@@ -229,7 +229,7 @@ test("whoever scrolls away from the form while the page reads the record again i
   await tag.fill(`SC-${suffix}`);
   const letGo = await hold(page, "GET", `**/api/v1/items/${hid}`);
   await press(tag);
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(tag).toBeFocused();
   await page.evaluate(() => window.scrollTo(0, 0));
   letGo();
@@ -282,7 +282,7 @@ test("whoever goes elsewhere while a save or an apply is answered is left there"
   ).toBeDisabled();
   await find.focus();
   saving();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await settled();
   await expect(find).toBeFocused();
 
@@ -317,7 +317,7 @@ test("a pointer gets no ring where none was: Save, a device chosen, Apply and Cl
   const details = region(page, "Details");
   await details.locator('[name="asset_tag"]').fill(`PT-${suffix}`);
   await details.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await settled();
   await expect(ring).toHaveCount(0);
 

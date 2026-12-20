@@ -123,7 +123,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   const details = region(page, "Details");
   await details.getByLabel("Estimated value").fill("21000.50");
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(inForce(page, "est_value")).toHaveAttribute("data-source", "own");
   await expect(inForce(page, "est_value")).toContainText("21000.50");
   await expect(inForce(page, "est_value")).toContainText("Set here");
@@ -299,7 +299,7 @@ test("catalog values and their sources, the grid, the lifecycle, a stale edit", 
   const otherDetails = region(other, "Details");
   await otherDetails.getByLabel("Asset tag").fill(`AT-${suffix}`);
   await otherDetails.getByRole("button", { name: "Save" }).click();
-  await expect(other.getByText("The item was saved.")).toBeVisible();
+  await expect(other.getByText("Item saved.")).toBeVisible();
   await other.close();
 
   // The first page saves against the version it read: refused, plainly, and not sent again.

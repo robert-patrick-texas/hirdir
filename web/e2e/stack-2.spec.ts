@@ -450,7 +450,7 @@ test("a spare that took a place goes back to the pool by Replace and takes a pla
   await asked.getByLabel("Reason").fill(`recorded twice ${id}`);
   await go.click();
   await expect(said).toContainText(`The replacement of ${between} by ${twice} on`);
-  await expect(said).toContainText("was removed.");
+  await expect(said).toContainText(/\d removed\./);
   await expect(lines).toHaveCount(2);
   // What it handed over stays: the switch is still member 2 of the stack.
   await expect(page.getByTestId("stack-member")).toHaveText(`Member 2 of ${firstStack}`);
@@ -794,8 +794,10 @@ test("S68: a registration with a system that knows the node goes to the switch t
   await expect(mine).toBeChecked();
   await mine.click();
   const asked = page.getByRole("dialog");
-  await expect(asked).toContainText("is not asked for again here: the system no longer takes it.");
-  await asked.getByRole("button", { name: "Take it out" }).click();
+  await expect(asked).toContainText(
+    "The system takes no new ones, so it is not asked for again here.",
+  );
+  await asked.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(row(monitor)).toHaveAttribute("data-status", "removed");
   await expect(mine).toHaveCount(0);
   await expect(systems.getByRole("heading", { name: "External systems" })).toBeFocused();

@@ -91,7 +91,7 @@ test("S42: the flag on a model and on an item, the coverage report, and a renewa
   await openItem(page, ownNo);
   await region(page, "Details").getByLabel("Not to be renewed").selectOption({ label: "No" });
   await region(page, "Details").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(flagInForce(page)).toHaveAttribute("data-source", "own");
   await expect(flagInForce(page).locator("td").first()).toHaveText("No");
   await openItem(page, flagged);

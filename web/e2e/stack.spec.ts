@@ -387,7 +387,7 @@ test("S19, S20: the two masters of a stack, its serial number, its health and it
   const details = region(page, "Details");
   await details.getByLabel("Owner").selectOption({ label: campus });
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   // Its page lists the stack it is in, and as what.
   const memberships = page.getByTestId("memberships").locator("tbody tr");
   await expect(memberships).toHaveCount(1);
@@ -544,7 +544,7 @@ test("S21: the master of the stack is replaced, and the stack stays the stack", 
   await expect(replacedBy).toContainText(spare);
   await expect(replacedBy).toContainText("RMA");
   await expect(replacedBy).toContainText(`RMA-${upper}`);
-  await expect(region(page, "Groups")).toContainText(`${master} is a member of no group.`);
+  await expect(region(page, "Groups")).toContainText(`${master} is in no group.`);
   // 0.9.8: an item is replaced as often as that happens: the action is still offered (P-241).
   await expect(page.getByRole("button", { name: "Replace this item" })).toHaveCount(1);
   await replacedBy.getByRole("link").click();

@@ -1,0 +1,118 @@
+"""The check of the words that hirdir shows, by docs/words.md (P-290)."""
+
+import importlib.util
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "words.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("words", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+words = _load()
+
+
+def test_a_word_to_leave_out_is_found_with_what_to_write() -> None:
+    assert list(words.problems("Please wait.")) == ["leave out 'please'"]
+    assert list(words.problems("Changed meanwhile to Room 5.")) == [
+        "leave out 'meanwhile' (write 'now')"
+    ]
+    assert list(words.problems("Sent via the API.")) == ["leave out 'via' (write 'by, through')"]
+
+
+def test_a_word_inside_another_is_not_found() -> None:
+    assert list(words.problems("Adjust the viaduct.")) == []
+    assert list(words.problems("the field just_now")) == []
+
+
+def test_a_decision_number_is_found() -> None:
+    assert list(words.problems("Make a person (P-316).")) == [
+        "leave out 'P-316' (explain it, or leave it out)"
+    ]
+
+
+def test_an_instruction_over_20_words_and_a_description_over_25() -> None:
+    twenty_one = "Choose " + " ".join(["word"] * 20) + "."
+    assert list(words.problems(twenty_one)) == ["21 words, over 20"]
+    assert list(words.problems("A " + " ".join(["word"] * 24) + ".")) == []
+    assert list(words.problems("A " + " ".join(["word"] * 25) + ".")) == ["26 words, over 25"]
+
+
+def test_each_sentence_is_counted_alone() -> None:
+    two = "A " + " ".join(["word"] * 20) + ". Another " + " ".join(["word"] * 20) + "."
+    assert list(words.problems(two)) == []
+
+
+def test_the_owner_s_words_are_kept() -> None:
+    assert (
+        list(words.problems("Not saved: someone else changed it first. Reload, then try again."))
+        == []
+    )
+
+
+def test_web_texts_are_strings_and_jsx_text(tmp_path: Path) -> None:
+    page = tmp_path / "Page.tsx"
+    page.write_text(
+        'const a = "Please choose a site";\n'
+        "// Please: a comment is not a text.\n"
+        'const b = "notice-warning";\n'
+        "export const C = () => (\n"
+        "  <p className={b}>\n"
+        "    Saved successfully {a}.\n"
+        "  </p>\n"
+        ");\n",
+        encoding="utf-8",
+    )
+    assert list(words.texts(page)) == [(1, "Please choose a site"), (6, "Saved successfully ….")]
+
+
+def test_python_texts_skip_docstrings_but_a_command_s_help(tmp_path: Path) -> None:
+    rule = tmp_path / "rule.py"
+    rule.write_text(
+        '"""Please: a module\'s docstring."""\n'
+        "def f(x):\n"
+        '    """Please: a docstring."""\n'
+        '    raise ValueError(f"there is no site {x}")\n',
+        encoding="utf-8",
+    )
+    assert list(words.texts(rule)) == [(4, "there is no site …")]
+    command = tmp_path / "cli" / "main.py"
+    command.parent.mkdir()
+    command.write_text(
+        "@app.command()\n"
+        "def show():\n"
+        '    """Show a site."""\n'
+        "def _helper():\n"
+        '    """Return a site."""\n',
+        encoding="utf-8",
+    )
+    assert list(words.texts(command)) == [(3, "Show a site.")]
+
+
+def test_the_api_documentation_and_sql_are_not_texts(tmp_path: Path) -> None:
+    api = tmp_path / "api.py"
+    api.write_text(
+        'x = Field(description="Please read it via the API.")\n'
+        'y = "SELECT name FROM items WHERE hid = :hid"\n',
+        encoding="utf-8",
+    )
+    assert list(words.texts(api)) == []
+
+
+def test_check_exits_1_on_a_hit_and_0_on_none(tmp_path: Path, capsys) -> None:
+    bad = tmp_path / "bad.ts"
+    bad.write_text('const t = "Please wait";\n', encoding="utf-8")
+    good = tmp_path / "good.ts"
+    good.write_text('const t = "Loading…";\n', encoding="utf-8")
+    assert words.main(["--check", str(bad)]) == 1
+    out = capsys.readouterr().out
+    assert "bad.ts:1: leave out 'please': Please wait" in out
+    assert "1 hits in 1 files" in out
+    assert words.main(["--check", str(good)]) == 0
+    assert words.main([str(bad)]) == 0

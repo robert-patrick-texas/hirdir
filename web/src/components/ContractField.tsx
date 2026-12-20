@@ -46,7 +46,7 @@ export function ContractField(props: PickFieldProps) {
     <PickField
       {...props}
       noun={["contract", "contracts"]}
-      how="To choose one, type a part of its number, of its vendor or of its agreement."
+      how="Type part of its number, vendor or agreement."
       find={findContracts}
     />
   );

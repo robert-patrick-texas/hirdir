@@ -23,6 +23,7 @@ import type { Option } from "./patch";
 import { kindPath } from "./preview";
 import type { CountColumns } from "./rank";
 import { decimalValue } from "./sort";
+import { NOBODY_ASSIGNED } from "./words";
 
 export type Summary = Schemas["SummaryOut"];
 export type Totals = Schemas["SummaryTotals"];
@@ -83,7 +84,7 @@ const NONE: Readonly<Record<By, string>> = {
   function: "No function",
   owner: "No owner",
   // What nobody of the team is assigned to look after.
-  operator: "Nobody is assigned",
+  operator: NOBODY_ASSIGNED,
   // The items that are nowhere: no location in force, and so no site and no region.
   site: "Nowhere: no location",
   region: "Nowhere: no location",

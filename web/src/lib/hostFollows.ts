@@ -38,7 +38,7 @@ export function handedOverText(count: number, handedOver: boolean, came: string)
 
 /** What the box says once the item that comes is chosen, where it hosts nothing by its kind. */
 export function hostsNothingHint(name: string, kind: string): string {
-  return `Unticked: ${name} is of the kind ${kind.replaceAll("_", " ")}, which hosts nothing. Tick it to hand them over all the same; the server says whether it may.`;
+  return `Unticked: ${name} is of the kind ${kind.replaceAll("_", " ")}, which hosts nothing. Tick it to hand them over anyway. The server says if it may.`;
 }
 
 // --- a tool's report (P-248) -------------------------------------------------------------
@@ -52,7 +52,7 @@ function reportedNoun(entity: string): [one: string, many: string] {
 export function completeHint(entity: string): string {
   // A JSON file may say itself what it holds: until it is read, either is meant.
   const what = entity === "" ? "item, or device group," : reportedNoun(entity)[0];
-  return `Every ${what} registered with the system that the file does not name is marked as not reported, to be looked at. Nothing is retired, moved or unregistered: the next file that names it makes it registered again.`;
+  return `Each ${what} registered with the system but not in the file is marked as not reported, for a person to check. Nothing is retired, moved or unregistered: the next file that names it registers it again.`;
 }
 
 /** "an item", "a device group". */
@@ -66,7 +66,7 @@ export type NotReportedHeld = "rejected" | "skipped" | "stale" | "none_found" | 
 const HELD_WORDS: Readonly<Record<string, string>> = {
   rejected: "a row was rejected",
   skipped: "the rows that were rejected were left out",
-  stale: "a row was left out, its record having changed since the preview",
+  stale: "a row was left out, as its record changed since the preview",
 };
 
 /**

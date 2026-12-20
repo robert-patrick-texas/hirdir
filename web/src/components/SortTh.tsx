@@ -32,7 +32,7 @@ export function SortTh({ sort, column, className, children }: SortThProps) {
         type="button"
         className="sort-header"
         data-sort={column}
-        title="Sort by this column. Again turns the order round."
+        title="Sort by this column. Press again to reverse."
         onClick={() => sort.by(column)}
       >
         {children}

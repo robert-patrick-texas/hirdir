@@ -581,7 +581,7 @@ test("S66: the box on a switch and not on its power supply, pressed with the key
       : route.continue(),
   );
   await box(page, monitor).click();
-  await page.getByRole("button", { name: "Take it out" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(section(page)).toContainText("This external system is retired.");
   await expect(box(page, monitor)).toBeChecked();
   await page.unroute("**/api/v1/registrations/*");
@@ -616,7 +616,7 @@ test("S66: the box on a switch and not on its power supply, pressed with the key
     "no longer takes it: this external system is retired. Its registration stays until a person clears the box.",
   );
   await box(page, named("Old Poller")).click();
-  await page.getByRole("button", { name: "Take it out" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(
     page.getByTestId("registrations").locator(`tr[data-system="${named("Old Poller")}"]`),
   ).toHaveAttribute("data-status", "removed");

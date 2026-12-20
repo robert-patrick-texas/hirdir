@@ -163,7 +163,7 @@ export function WhatBecomesOfIt(props: WhatBecomesOfItProps) {
             error={said("hostname")}
             hint={
               values.hostname === "" && !record?.hostname
-                ? "Its own name from now. Left blank, it has no name: it was known by the stack's."
+                ? "Its own name from now. Left blank, it has none: it had the stack's name."
                 : "Its own name from now. Blank, left as it is."
             }
           />
@@ -186,8 +186,8 @@ export function WhatBecomesOfIt(props: WhatBecomesOfItProps) {
             error={said("location_hid")}
             hint={
               values.location_hid === "" && !record?.location_hid
-                ? "Where it goes. Left as it is, it is nowhere: it has the stack's place no more."
-                : "Where it goes: it has the stack's place no more."
+                ? "Where it goes. Left as it is, it has no location: it loses the stack's."
+                : "Where it goes: it loses the stack's location."
             }
           />
           <SelectField

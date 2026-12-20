@@ -117,3 +117,24 @@ class SignInDelayed(DomainError):
     def __init__(self, retry_after: float) -> None:
         super().__init__("too many failed attempts; try again later")
         self.retry_after = retry_after
+
+
+# The words of a refusal that many rules give, each said once, in the words of
+# docs/words.md (P-290).
+REQUIRED = "required"
+TRUE_OR_FALSE = "true or false"
+
+
+def not_valid(what: str) -> str:
+    """A value the rules refuse: "the name is not valid"."""
+    return f"{what} is not valid"
+
+
+def no_such(kind: str, name: str = "") -> str:
+    """A record named that is not there: "no such network", or "no contact C-1"."""
+    return f"no {kind} {name}" if name else f"no such {kind}"
+
+
+def is_retired(what: str) -> str:
+    """A record named that is retired: "the group is retired"."""
+    return f"{what} is retired"

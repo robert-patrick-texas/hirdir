@@ -22,8 +22,8 @@ describe("the box of Replace for what runs on the item that leaves (P-247)", () 
   });
 
   it("is ticked for an item that may host, and unticked for one of a kind that hosts nothing", () => {
-    expect(hostsNothingHint("site2-lic-01", "software")).toMatch(
-      /^Unticked: site2-lic-01 is of the kind software, which hosts nothing\./,
+    expect(hostsNothingHint("site2-lic-01", "software")).toBe(
+      "Unticked: site2-lic-01 is of the kind software, which hosts nothing. Tick it to hand them over anyway. The server says if it may.",
     );
   });
 
@@ -75,7 +75,7 @@ describe("what a tool's report marks as not reported (P-248)", () => {
   it("says why an applied file marked nothing, as the job holds it", () => {
     const applied = { ...job, status: "applied", not_reported: 0 };
     expect(notReportedText({ ...applied, not_reported_held: "stale" })).toBe(
-      "Nothing was marked as not reported: a row was left out, its record having changed since the preview, and only a file applied whole is everything Example vCenter reports.",
+      "Nothing was marked as not reported: a row was left out, as its record changed since the preview, and only a file applied whole is everything Example vCenter reports.",
     );
     expect(notReportedText({ ...applied, not_reported_held: "skipped" })).toMatch(
       /^Nothing was marked as not reported: the rows that were rejected were left out,/,
@@ -121,9 +121,9 @@ describe("what a tool's report marks as not reported (P-248)", () => {
   });
 
   it("says beneath the box which records it marks, by what the file holds (P-333)", () => {
-    expect(completeHint("items")).toMatch(/^Every item registered with the system/);
-    expect(completeHint("device_groups")).toMatch(/^Every device group registered with the system/);
-    expect(completeHint("")).toMatch(/^Every item, or device group, registered with the system/);
+    expect(completeHint("items")).toMatch(/^Each item registered with the system/);
+    expect(completeHint("device_groups")).toMatch(/^Each device group registered with the system/);
+    expect(completeHint("")).toMatch(/^Each item, or device group, registered with the system/);
   });
 
   it("says nothing of a file that is not everything a system reports", () => {

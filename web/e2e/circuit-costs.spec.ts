@@ -208,10 +208,10 @@ test("what circuits cost in a year, by carrier and by site, each row leading to 
   const counts = page.getByTestId("circuit-costs-counts");
   await expect(counts).toContainText("those in service on a day of the year");
   await expect(counts).not.toContainText("draft");
-  await page.getByRole("checkbox", { name: "Include drafts" }).check();
+  await page.getByRole("checkbox", { name: "Show drafts" }).check();
   await expect(page).toHaveURL(/drafts=1/);
   await expect(counts).toContainText(
-    "Drafts are counted too, at their planned cost: each draft whose dates hold a day of the year. A draft is not in service.",
+    "Drafts count too, at their planned cost: each draft whose dates hold a day of the year. A draft is not in service.",
   );
   await expectClean(page, seen);
 });

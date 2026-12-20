@@ -58,13 +58,13 @@ export function KeptAnswers() {
     <section aria-labelledby="kept-answers" data-testid="kept-answers">
       <h2 id="kept-answers">Kept reports</h2>
       <p className="hint">
-        The coverage report, the renewal worklist, the summary of the renewal alert and the capacity
-        balance are worked out ahead by the background work, each night, when it starts and once
-        nothing has changed for the time that reports_ahead_after_seconds says, and kept in the
-        database: everyone is given the same answer while nothing has changed it. Any other view of
-        them, and one that is asked for sooner, the server works out and keeps in its memory. The
-        check works each kept answer out anew from the records, compares it with what was kept, and
-        keeps the new one. None should differ: one that did is a defect to report.
+        The background work keeps four reports ready in the database: coverage, the renewals
+        worklist, the renewal alert and the capacity balance. It works them out each night, when it
+        starts, and once nothing has changed for reports_ahead_after_seconds. Everyone gets the same
+        answer until something changes. The server works out any other view, or one asked for
+        sooner, and keeps it in its memory. The check works out each kept report again, compares it
+        with the one kept, and keeps the new one. None should differ: report one that does as a
+        defect.
       </p>
       <Problem error={check.error} />
       <p className="actions">
@@ -72,7 +72,7 @@ export function KeptAnswers() {
           Check kept reports
         </button>
       </p>
-      {check.busy && <UnderWay words="Working each one out anew…" />}
+      {check.busy && <UnderWay words="Checking…" />}
       {found && <CheckFound found={found} />}
       <Problem error={kept.error} />
       {kept.data && <KeptTable kept={kept.data} />}
@@ -95,13 +95,12 @@ function CheckFound({ found }: { found: Checked }) {
         {plural(found.checked, "kept report")} checked at <Time at={found.checked_at} />.{" "}
         {differed.length === 0
           ? "None differed."
-          : `${differed.length} differed from the answer worked out anew: a defect to report, with the report and the request each was of.`}
+          : `${differed.length} differed from the new answer: report each as a defect, with its report and request.`}
       </p>
       {found.overtaken && (
         <p className="alert alert-info" data-testid="kept-overtaken">
-          Something was changed while the check worked, so it stopped there: every kept report is
-          worked out again after a change, and what was not compared yet is given no more. Check
-          again when the inventory is quiet.
+          Check stopped: a record changed while it ran. A change drops every kept report, so the
+          rest were not compared. Check again when the inventory is quiet.
         </p>
       )}
       {differed.length > 0 && (
@@ -130,7 +129,7 @@ function KeptTable({ kept }: { kept: readonly Kept[] }) {
   if (kept.length === 0) {
     return (
       <p className="muted" data-testid="kept-none">
-        Nothing is kept at the moment: each report is worked out when it is next asked for.
+        Nothing kept now: the server works out each report when it is next asked for.
       </p>
     );
   }
@@ -138,8 +137,8 @@ function KeptTable({ kept }: { kept: readonly Kept[] }) {
     <div className="scroll">
       <table data-testid="kept-list">
         <caption className="visually-hidden">
-          The reports that are kept, each with its request, when it was worked out, how many times
-          the server has given it since, and where it is kept
+          Each kept report, with its request, when it was worked out, how often it was given since,
+          and where it is kept
         </caption>
         <thead>
           <tr>

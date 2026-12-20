@@ -67,8 +67,7 @@ function InstalledIn({ item, mayChange, onChanged, onReload }: MakeHostProps) {
   return (
     <div className="review-line" data-testid="installed-in">
       {" "}
-      It is entered as installed in{" "}
-      <Link to={`/items/${encodeURIComponent(parent.hid)}`}>{name}</Link>.
+      Recorded as installed in <Link to={`/items/${encodeURIComponent(parent.hid)}`}>{name}</Link>.
       {mayChange && (
         <>
           {" "}

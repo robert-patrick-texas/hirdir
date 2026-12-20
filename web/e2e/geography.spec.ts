@@ -184,7 +184,7 @@ test("S24: the places are laid out, and the tree counts what is at or beneath ea
   await minor.getByLabel("Position").fill("PS-A");
   await expect(minor.getByTestId("chosen-location_hid")).toHaveText("Where the item it is in is");
   await minor.getByRole("button", { name: "Create minor item" }).click();
-  await expect(page.getByText(`${supply} was added to ${first}.`)).toBeVisible();
+  await expect(page.getByText(`${supply} added to ${first}.`)).toBeVisible();
   const where = page
     .getByTestId("minor-items")
     .locator("tbody tr", { hasText: supply })
@@ -314,7 +314,7 @@ test("a location is chosen by searching, in a form and in bulk; the reports are 
   await expect(details.getByTestId("chosen-location_hid")).toHaveText(room);
   await chooseLocation(details, `${siteCode} building 1`, building);
   await details.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("The item was saved.")).toBeVisible();
+  await expect(page.getByText("Item saved.")).toBeVisible();
   await expect(page.getByTestId("location")).toContainText(building);
   const where = page
     .getByTestId("minor-items")

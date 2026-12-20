@@ -384,7 +384,7 @@ test("past its ceiling a quiet server is said to be slow and a loaded one busy: 
     const form = page.getByTestId("setting-form");
     await form.getByLabel("New value").fill(String(LOAD_SECONDS + 1));
     await form.getByRole("button", { name: "Set", exact: true }).click();
-    await expect(page.getByText(`busy_over_seconds was set to ${LOAD_SECONDS + 1}.`)).toBeVisible();
+    await expect(page.getByText(`busy_over_seconds set to ${LOAD_SECONDS + 1}.`)).toBeVisible();
     await expect(page.getByTestId("value-busy_over_seconds")).toHaveText(String(LOAD_SECONDS + 1));
     // Nothing was refused but what a busy server does not answer: the kept reports,
     // which the page lists beneath the settings.

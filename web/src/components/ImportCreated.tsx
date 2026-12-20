@@ -21,6 +21,7 @@ import {
 } from "../lib/removal";
 import { allows } from "../lib/roles";
 import { withCount } from "../lib/selection";
+import { LOADING } from "../lib/words";
 import { Pager } from "./Pager";
 import { Problem } from "./Problem";
 import { useTickedRemoval } from "./Removal";
@@ -101,7 +102,7 @@ export function ImportCreated({ hid, entity, turn }: ImportCreatedProps) {
       <h2 id="import-created">What it made</h2>
       <Problem error={made.error} />
       {removal.shown}
-      {made.loading && !made.data && <UnderWay words="Loading…" />}
+      {made.loading && !made.data && <UnderWay words={LOADING} />}
       {made.data && (
         <>
           {mayTick && (

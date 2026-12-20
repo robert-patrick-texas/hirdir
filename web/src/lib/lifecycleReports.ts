@@ -33,25 +33,25 @@ export const COVERAGE_SECTIONS: ReadonlyArray<{
     value: "out_of_service",
     label: "Out of service, and still counted",
     about:
-      "Items that are out of service and that a contract still counts: those whose cover goes on, and those whose coverage was ended because they left while the term of the contract still runs. The list to send the vendor: cover that is paid for and no longer needed.",
+      "Items out of service that a contract still counts. Their cover goes on, or it ended when they left during the contract's term. Send this list to the vendor: cover paid for but no longer needed.",
   },
   {
     value: "renewal_pending",
     label: "Covered while a renewal is pending",
     about:
-      "Items covered by a contract whose term has ended and whose renewal is in procurement. Support is still given, by escalation: go through the account manager.",
+      "Items under a contract whose term ended while its renewal is in procurement. Support still works by escalation: go through the account manager.",
   },
   {
     value: "overlapping",
     label: "Under more than one contract",
     about:
-      "Items that more than one contract covers today. A list to look at before a renewal, and not a fault: two contracts for one device are usually one too many, and now and then are meant.",
+      "Items that more than one contract covers today. Check this list before a renewal. It is not a fault: two contracts for one device are often one too many, but some are meant.",
   },
   {
     value: "not_renewed",
     label: "Not to be renewed",
     about:
-      "Major items in service that no contract covers today and whose flag not to renew is in force, their own or their model's: left out of support on purpose, and no gap. Counted by model beneath.",
+      "Major items in service that no contract covers today, flagged not to renew on the item or its model. They are left out of support on purpose: no gap. Counted by model below.",
   },
 ];
 

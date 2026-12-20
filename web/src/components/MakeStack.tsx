@@ -115,7 +115,7 @@ export function MakeStack({ item, onCancel, onReload }: MakeStackProps) {
         <fieldset className="plain">
           <legend>More members</legend>
           <p className="hint">
-            {name} is member 1. A second switch, or more, joins as Add members adds one.
+            {name} is member 1. Each switch added here joins as Add members adds it.
           </p>
           <MemberPicker
             type="stack"

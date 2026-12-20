@@ -78,7 +78,7 @@ test("a second form of an item saved while the first is out, or before the item 
   await expect(page.getByTestId("watch")).toHaveText("Ping only");
   await expect(choice.locator("option:checked")).toHaveText("Good");
   await save.click();
-  await expect(page.getByText("The condition of the item was saved.")).toBeVisible();
+  await expect(page.getByText("Condition saved.")).toBeVisible();
   await expect(form.locator(".alert")).toHaveCount(0);
   expect(await read(request, headers, path)).toMatchObject({ watch: "ping", condition: "good" });
   await page.unrouteAll({ behavior: "wait" });
@@ -124,6 +124,6 @@ test("a form of an item saved at once after the item is replaced is not sent, an
   await page.unrouteAll({ behavior: "wait" });
   await settled();
   await save.click();
-  await expect(page.getByText("The condition of the item was saved.")).toBeVisible();
+  await expect(page.getByText("Condition saved.")).toBeVisible();
   await expectClean(page, seen);
 });
