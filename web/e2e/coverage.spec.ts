@@ -296,7 +296,7 @@ test("D-141, D-162: two switches leave service, are counted under the contract, 
     "Ended: it left service",
   );
   await selectCoverage(page, left1, left2);
-  await page.getByRole("button", { name: "Vendor told", exact: true }).click();
+  await page.getByRole("button", { name: "Vendor told (2)" }).click();
   const settle = page.getByTestId("settle-coverage");
   await expect(settle.getByRole("heading", { name: "Vendor told: 2 items" })).toBeVisible();
   await settleCoverage(

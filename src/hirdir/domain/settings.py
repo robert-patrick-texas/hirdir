@@ -407,8 +407,8 @@ SPECS: dict[str, Spec] = {
     ),
     "renewal_warning_days": Spec(
         90,
-        "how far ahead a contract counts as ending soon, for the renewal worklist, the "
-        "alert after sign-in and the coverage report's list of what ends soon",
+        "how far ahead a contract counts as ending soon: the renewal worklist, the alert "
+        "after sign-in and the coverage report's list of what ends soon",
         _days("renewal_warning_days"),
     ),
     "renewal_pending_overdue_days": Spec(
