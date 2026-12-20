@@ -86,6 +86,10 @@ export function useNextColour(): NextColour {
   return { next: safeColour(colours.data?.next_for_operators), wait };
 }
 
+/** The hint of the colour of an operator that is being made, which starts as the next. */
+export const NEXT_COLOUR_HINT =
+  "The next colour no operator has, unless you choose another. Blank is no colour.";
+
 /** The words that stand for no colour on a chip, and for one that cannot be shown. */
 function noColour(value: string): string {
   return value.trim() === "" ? "No colour" : "Not a colour";

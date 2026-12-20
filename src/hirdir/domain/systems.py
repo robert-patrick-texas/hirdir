@@ -210,10 +210,8 @@ def _checked(
             select(ExternalSystem).where(ExternalSystem.name_key == records.key(name))
         )
         if taken is not None and (system is None or taken.hid != system.hid):
-            raise Conflict(
-                f"there is already an external system {taken.name}",
-                {"name": "another external system has this name"},
-                Existing(RECORD_TYPE, taken.hid, taken.name),
+            raise Conflict.taken(
+                "external system", "name", Existing(RECORD_TYPE, taken.hid, taken.name)
             )
         values["name"] = name
         values["name_key"] = records.key(name)
@@ -572,6 +570,13 @@ def _checked_registration(
     return values
 
 
+def refuse_retired_system(system: ExternalSystem, field: str) -> None:
+    """Refuse a retired system: "the system is retired", and at the field "Example vCenter
+    is retired"."""
+    if system.record_status == records.RETIRED:
+        raise Invalid(is_retired("the system"), {field: is_retired(system.name)})
+
+
 def refuse_unregistered(system: ExternalSystem, field: str) -> None:
     """Refuse to register a record with a system that is general or linked: an item or a
     group is registered with a `registered` system alone (P-349)."""
@@ -824,8 +829,7 @@ def asked_for(
                 raise Invalid.no_such("external system", name, hid)
             named[name].append(system)
     for system in named["register_with"]:
-        if system.record_status == "retired":
-            raise Invalid(is_retired("the system"), {"register_with": f"{system.name} is retired"})
+        refuse_retired_system(system, "register_with")
         refuse_unregistered(system, "register_with")
         if system in named["unregister_from"]:
             raise Invalid(
@@ -1085,9 +1089,7 @@ def refuse_retired(holder: Item | DeviceGroup, field: str, anew: bool = False) -
     if holder.record_status == "retired":
         name = said_of(holder, retired=False)
         other = ", or remove its registration so that the row makes a new record" if anew else ""
-        raise Invalid(
-            f"{name} is retired", {field: f"{name} is retired: bring it back first{other}"}
-        )
+        raise Invalid(is_retired(name), {field: f"{name} is retired: bring it back first{other}"})
 
 
 def refuse_known_otherwise(known: Registration | None, field: str, external_id: str) -> None:

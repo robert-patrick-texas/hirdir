@@ -14,7 +14,7 @@ import { readColour } from "../lib/colour";
 import { useAction } from "../lib/hooks";
 import { labelProblem, refusedField } from "../lib/onboarding";
 import { operatorPath } from "../lib/operators";
-import { ColourField, readColours, useNextColour } from "./ColourPicker";
+import { ColourField, NEXT_COLOUR_HINT, readColours, useNextColour } from "./ColourPicker";
 import { createdState } from "./Created";
 import { TextField } from "./Field";
 import { Problem } from "./Problem";
@@ -175,7 +175,7 @@ function MakeOperatorForm(props: MakeOperatorFormProps) {
         value={shown}
         onChange={onColour}
         sample={label}
-        hint="The next colour no operator has, unless you choose another. Blank is no colour."
+        hint={NEXT_COLOUR_HINT}
         error={colourFault ?? refused.colour}
         disabled={busy}
       />

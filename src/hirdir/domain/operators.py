@@ -116,22 +116,13 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
             )
         taken = db.scalar(select(Operator).where(Operator.label_key == records.key(label)))
         if taken is not None and (operator is None or taken.hid != operator.hid):
-            raise Conflict(
-                f"there is already an operator {taken.label}",
-                {"label": "another operator has this label"},
-                Existing(RECORD_TYPE, taken.hid, taken.label),
-            )
+            raise Conflict.taken("operator", "label", Existing(RECORD_TYPE, taken.hid, taken.label))
         values["label"] = label
         values["label_key"] = records.key(label)
     if "description" in fields:
         values["description"] = records.clean(fields["description"], "description", operator)
     if "colour" in fields:
-        colour = records.stripped(fields["colour"])
-        if colour is not None:
-            colour = colour.lower()
-            if not tags.COLOUR.fullmatch(colour):
-                raise Invalid(not_valid("the colour"), {"colour": "in the form #1f6feb"})
-        values["colour"] = colour
+        values["colour"] = tags.checked_colour(fields["colour"])
     if "contact_hid" in fields:
         hid = fields["contact_hid"] or None
         if hid is not None and (operator is None or operator.contact_hid != hid):

@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
-from hirdir.domain.errors import A_DATE
+from hirdir.domain.errors import A_DATE, TRUE_OR_FALSE
 
 CLEAR_MARK = "!clear"
 # A cell that begins with one of these is run as a formula by a spreadsheet.
@@ -100,7 +100,7 @@ def _truth(value: Any) -> bool:
         return True
     if word in FALSE_WORDS:
         return False
-    raise Unreadable("true or false")
+    raise Unreadable(TRUE_OR_FALSE)
 
 
 def _day(value: Any) -> str:

@@ -23,7 +23,16 @@ from sqlalchemy.orm import Session
 from hirdir.db.models import CapacityLine, CapacityLineTarget, CapacityRecord, Region, Site, Vendor
 from hirdir.domain import audit, choices, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    is_retired,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "capacity_line"
 SIDES = ("supply", "demand")
@@ -158,7 +167,7 @@ def _targets(db: Session, given: Any, line: CapacityLine | None) -> list[str]:
         # A line that a file makes retired keeps the retired lines it applied to (P-311).
         # A line that multiplies a retired one keeps it (P-311).
         if records.refuses_retired(target, "capacity line", kept=True):
-            raise Invalid(f"{target.name} is retired", {APPLIES_TO: f"{target.name} is retired"})
+            raise Invalid(is_retired(target.name), {APPLIES_TO: is_retired(target.name)})
     return sorted(hids)
 
 

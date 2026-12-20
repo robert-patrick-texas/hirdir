@@ -46,6 +46,7 @@ from hirdir.domain import (
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import (
     A_DATE,
+    TRUE_OR_FALSE,
     Conflict,
     Existing,
     Invalid,
@@ -866,7 +867,7 @@ def _standing_on_update(db: Session, fields: dict[str, Any], item: Item) -> dict
     if online is None:
         raise Invalid(
             "an item with a lifecycle state is expected online or it is not",
-            {"expected_online": "true or false"},
+            {"expected_online": TRUE_OR_FALSE},
         )
     errors = lifecycle.standing_errors(rule, disposition, online, item.disposition)
     if errors:

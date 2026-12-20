@@ -48,6 +48,7 @@ from hirdir.domain.errors import (
     DATES_NOT_VALID,
     MOMENT_NOT_CLEARED,
     REQUIRED,
+    TRUE_OR_FALSE,
     Conflict,
     Existing,
     Invalid,
@@ -528,10 +529,8 @@ def _checked(
             raise Invalid(not_valid("the name"), {"name": REQUIRED})
         taken = find_group(db, name)
         if taken is not None and (group is None or taken.hid != group.hid):
-            raise Conflict(
-                f"there is already a device group {taken.name}",
-                {"name": "another device group has this name"},
-                Existing(RECORD_TYPE, taken.hid, taken.name),
+            raise Conflict.taken(
+                "device group", "name", Existing(RECORD_TYPE, taken.hid, taken.name)
             )
         values["name"] = name
         values["name_key"] = records.key(name)
@@ -775,7 +774,7 @@ def make_stack(
             {"item_hid": "a stack is made of a major item, and this one has a parent"},
         )
     if item.record_status == "retired":
-        raise Invalid(f"{shown} is retired", {"item_hid": is_retired("this item")})
+        raise Invalid(is_retired(shown), {"item_hid": is_retired("this item")})
     if item.lifecycle_state in items.OUT_OF_HANDS:
         raise Invalid(
             f"{shown} has left the team's hands",
@@ -1031,7 +1030,7 @@ def _joining(
     """
     drop = given.get("drop_identity")
     if drop is not None and not isinstance(drop, bool):
-        raise Invalid(not_valid("drop_identity"), {f"{where}drop_identity": "true or false"})
+        raise Invalid(not_valid("drop_identity"), {f"{where}drop_identity": TRUE_OR_FALSE})
     named = {name: given[name] for name in STANDING if given.get(name) is not None}
     if ended and (drop or named):
         first = "drop_identity" if drop else next(iter(named))
@@ -1233,9 +1232,7 @@ def add_members(
             and context.via == "import"
             and records.made_retired_by_a_file(db, items.RECORD_TYPE, item)
         ):
-            raise Invalid(
-                f"{items.shown_name(item)} is retired", {"item_hid": is_retired("this item")}
-            )
+            raise Invalid(is_retired(items.shown_name(item)), {"item_hid": is_retired("this item")})
         if item.lifecycle_state in items.OUT_OF_HANDS and given.get("left_on") is None:
             raise Invalid(
                 f"{items.shown_name(item)} has left the team's hands",

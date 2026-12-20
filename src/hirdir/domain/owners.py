@@ -49,11 +49,7 @@ def _checked(db: Session, fields: dict[str, Any], owner: Owner | None) -> dict[s
             raise Invalid(not_valid("the label"), {"label": REQUIRED})
         taken = db.scalar(select(Owner).where(Owner.label_key == records.key(label)))
         if taken is not None and (owner is None or taken.hid != owner.hid):
-            raise Conflict(
-                f"there is already an owner {taken.label}",
-                {"label": "another owner has this label"},
-                Existing(RECORD_TYPE, taken.hid, taken.label),
-            )
+            raise Conflict.taken("owner", "label", Existing(RECORD_TYPE, taken.hid, taken.label))
         values["label"] = label
         values["label_key"] = records.key(label)
     for name in ("organization", "exception_reason"):

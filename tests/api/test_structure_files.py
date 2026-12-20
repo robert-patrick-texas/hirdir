@@ -210,13 +210,17 @@ def test_what_a_management_address_in_a_file_must_be(make: Maker, files: Files) 
     make.network("Red")
     head = "asset_tag,mgmt_address,mgmt_network\n"
     for line, field, expected in (
-        ("AT-000101,192.0.2.0/24,", "mgmt_address", "no prefix length"),
+        (
+            "AT-000101,192.0.2.0/24,",
+            "mgmt_address",
+            "an IPv4 or IPv6 address, with no prefix length",
+        ),
         ("AT-000101,192.0.2.10,Blue", "mgmt_network", "no network Blue"),
         ("AT-000101,,Red", "mgmt_network", "give mgmt_address, mgmt_ipv4 or mgmt_ipv6 with it"),
     ):
         preview = files.preview("items", head + line + "\n")
         assert counts(preview["job"]) == (0, 0, 0, 1), line
-        assert expected in reasons(preview["rows"][0])[field], line
+        assert reasons(preview["rows"][0])[field] == expected, line
     assert make.audit(record_type="address") == []
 
 
@@ -293,19 +297,35 @@ def test_what_a_row_of_addresses_must_say(make: Maker, files: Files) -> None:
     make.address(switch, "198.51.100.1")
     head = "item,group,address,network,role,is_primary\n"
     for line, field, expected in (
-        (",,192.0.2.10,,,", "item", "give an item or a group"),
-        ("AT-000101,site2-sw-stack1,192.0.2.10,,,", "item", "and not both"),
+        (",,192.0.2.10,,,", "item", "give an item or a group, and not both"),
+        (
+            "AT-000101,site2-sw-stack1,192.0.2.10,,,",
+            "item",
+            "give an item or a group, and not both",
+        ),
         ("AT-000999,,192.0.2.10,,,", "item", "no item AT-000999"),
-        (",no-such-group,192.0.2.10,,,", "group", "no device group"),
+        (",no-such-group,192.0.2.10,,,", "group", "no device group no-such-group"),
         ("AT-000101,,192.0.2.10,Blue,,", "network", "no network Blue"),
-        ("AT-000101,,not-an-address,,,", "address", "such as 192.0.2.10"),
-        ("AT-000101,,192.0.2.10,,loopback,true", "is_primary", "role management"),
+        (
+            "AT-000101,,not-an-address,,,",
+            "address",
+            "an IPv4 or IPv6 address, such as 192.0.2.10 or 2001:db8::10",
+        ),
+        (
+            "AT-000101,,192.0.2.10,,loopback,true",
+            "is_primary",
+            "the primary address of a record is one with the role management",
+        ),
         # The item has this address twice, so only the HID says which is meant.
-        ("AT-000101,,198.51.100.1,,,", "address", "give the HID"),
+        (
+            "AT-000101,,198.51.100.1,,,",
+            "address",
+            "this record has the address twice under this network; give the HID",
+        ),
     ):
         preview = files.preview("addresses", head + line + "\n")
         assert counts(preview["job"]) == (0, 0, 0, 1), line
-        assert expected in reasons(preview["rows"][0])[field], line
+        assert reasons(preview["rows"][0])[field] == expected, line
 
 
 # --- device groups and their members -------------------------------------------------
@@ -457,29 +477,45 @@ def test_what_a_row_of_groups_and_of_members_must_say(make: Maker, files: Files)
     _inventory(make)
     files.load("device_groups", GROUPS)
     for line, field, expected in (
-        ("x,ring,,,,,", "type", "one of stack"),
-        ("x,,,,,,", "type", "one of stack"),
-        ("x,custom,,no-such-group,,,", "parent", "no device group"),
-        ("x,custom,,,Nobody,,", "owner", "no owner"),
+        ("x,ring,,,,,", "type", "one of stack, cluster, controller_domain, custom"),
+        ("x,,,,,,", "type", "one of stack, cluster, controller_domain, custom"),
+        ("x,custom,,no-such-group,,,", "parent", "no device group no-such-group"),
+        ("x,custom,,,Nobody,,", "owner", "no owner Nobody"),
         # A group that is there is not retired by a file; a new one may be made retired,
         # since 0.9.17 (P-311).
-        ("site2-sw-stack1,stack,site2-sw-stack1,,,retired,", "record_status", "does not retire"),
-        ("site2-wireless,custom,,site2-wlc-ha,,,", "parent", "within it"),
+        (
+            "site2-sw-stack1,stack,site2-sw-stack1,,,retired,",
+            "record_status",
+            "retire the record on its own page; a file does not retire",
+        ),
+        (
+            "site2-wireless,custom,,site2-wlc-ha,,,",
+            "parent",
+            "this group is the group itself, or one that is within it",
+        ),
     ):
         preview = files.preview("device_groups", GROUPS.splitlines()[0] + "\n" + line + "\n")
         assert counts(preview["job"])[3] == 1, line
-        assert expected in reasons(preview["rows"][0])[field], line
+        assert reasons(preview["rows"][0])[field] == expected, line
     head = "group,item,role,position,joined_on,left_on\n"
     for line, field, expected in (
-        ("no-such-group,AT-000101,,,,", "group", "no device group"),
-        ("site2-wlc-ha,AT-000999,,,,", "item", "no item"),
-        ("site2-wlc-ha,AT-000101,master,,,", "role", "in a cluster"),
+        ("no-such-group,AT-000101,,,,", "group", "no device group no-such-group"),
+        ("site2-wlc-ha,AT-000999,,,,", "item", "no item AT-000999"),
+        (
+            "site2-wlc-ha,AT-000101,master,,,",
+            "role",
+            "in a cluster, one of member, active, standby",
+        ),
         ("site2-wlc-ha,,,,,", "item", REQUIRED),
-        ("site2-wlc-ha,AT-000101,,,2026-02-01,2026-01-01", "left_on", "before the day it joined"),
+        (
+            "site2-wlc-ha,AT-000101,,,2026-02-01,2026-01-01",
+            "left_on",
+            "must not be before the day it joined",
+        ),
     ):
         preview = files.preview("device_group_members", head + line + "\n")
         assert counts(preview["job"]) == (0, 0, 0, 1), line
-        assert expected in reasons(preview["rows"][0])[field], line
+        assert reasons(preview["rows"][0])[field] == expected, line
 
 
 def test_the_same_records_travel_as_json(make: Maker, files: Files) -> None:

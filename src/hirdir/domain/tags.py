@@ -31,6 +31,18 @@ def list_tags(db: Session) -> list[tuple[Tag, int]]:
     return [(tag, counts.get(tag.hid, 0)) for tag in tags]
 
 
+def checked_colour(value: Any) -> str | None:
+    """Return the colour of a tag or an operator, in lower case, or nothing; refuse one that
+    is not in the form #1f6feb."""
+    colour = records.stripped(value)
+    if colour is None:
+        return None
+    colour = colour.lower()
+    if not COLOUR.fullmatch(colour):
+        raise Invalid(not_valid("the colour"), {"colour": "in the form #1f6feb"})
+    return colour
+
+
 def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, Any]:
     values: dict[str, Any] = {}
     if "label" in fields:
@@ -42,20 +54,11 @@ def _checked(db: Session, fields: dict[str, Any], tag: Tag | None) -> dict[str, 
             )
         taken = db.scalar(select(Tag).where(Tag.label_key == records.key(label)))
         if taken is not None and (tag is None or taken.hid != tag.hid):
-            raise Conflict(
-                f"there is already a tag {taken.label}",
-                {"label": "another tag has this label"},
-                Existing("tag", taken.hid, taken.label),
-            )
+            raise Conflict.taken("tag", "label", Existing("tag", taken.hid, taken.label))
         values["label"] = label
         values["label_key"] = records.key(label)
     if "colour" in fields:
-        colour = records.stripped(fields["colour"])
-        if colour is not None:
-            colour = colour.lower()
-            if not COLOUR.fullmatch(colour):
-                raise Invalid(not_valid("the colour"), {"colour": "in the form #1f6feb"})
-        values["colour"] = colour
+        values["colour"] = checked_colour(fields["colour"])
     if "description" in fields:
         values["description"] = records.clean(fields["description"], "description", tag)
     return values

@@ -57,9 +57,9 @@ from hirdir.domain.errors import (
     NoSuchRecord,
     NotAllowed,
     NotFound,
-    is_retired,
     no_such,
     not_valid,
+    with_article,
 )
 from hirdir.io import columns as cells
 from hirdir.io import files
@@ -197,8 +197,7 @@ def _made_as(run: Run, which: Entity, values: dict[str, Any], hid: str) -> str:
         raise Invalid(no_such("record"), {"hid": _no_record(db, held.record_type, hid)})
     held_by = held.record_type if held is not None else _one_of(deleted.table_holding(db, hid))
     if held_by is not None:
-        kind = held_by.replace("_", " ")
-        one = f"{'an' if kind[:1] in 'aeiou' else 'a'} {kind}"
+        one = with_article(held_by.replace("_", " "))
         raise Conflict(
             f"the HID {hid} is another record's, of {one}",
             {"hid": f"{hid} is the HID of {one}: an HID is one record's, for good"},
@@ -1009,8 +1008,7 @@ def _read_from(db: Session, parsed: files.Parsed, system: str | None, complete: 
             {"complete": "a file that is everything a system reports names at least one thing"},
         )
     found = systems.the_one(db, system, "system")
-    if found.record_status == "retired":
-        raise Invalid(is_retired("the system"), {"system": is_retired(found.name)})
+    systems.refuse_retired_system(found, "system")
     if complete or any(row.values.get("external_id") for row in parsed.rows):
         # Such a file registers what it names, and any system may be named by another.
         systems.refuse_unregistered(found, "system")

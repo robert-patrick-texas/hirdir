@@ -450,11 +450,8 @@ def _recognized(
 
 
 def _amount(name: str, value: Any, highest: Decimal | None = None) -> Decimal | None:
-    if value is None:
-        return None
-    if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
-        raise Invalid(not_valid(name), {name: "a number that is not negative"})
-    if highest is not None and value > highest:
+    value = records.checked_amount(name, value)
+    if value is not None and highest is not None and value > highest:
         raise Invalid(not_valid(name), {name: f"at most {highest}"})
     return value
 

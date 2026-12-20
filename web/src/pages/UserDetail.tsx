@@ -39,7 +39,7 @@ import type { BroughtBack } from "../lib/person";
 import { roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
-import { LOADING, NOBODY_CHOSEN, saved } from "../lib/words";
+import { LOADING, NOBODY_CHOSEN, retireWhat, saved } from "../lib/words";
 
 type User = Schemas["UserOut"];
 type Token = Schemas["ServiceTokenOut"];
@@ -219,7 +219,7 @@ function RetireUser({ user, onRetired, onBroughtBack }: RetireUserProps) {
               on={{ kind: "user", hid: user.hid }}
               rowVersion={user.row_version}
               label="Retire account"
-              title={`Retire ${user.username}?`}
+              title={retireWhat(user.username)}
               note={
                 own
                   ? "This is your own account: you are signed out at once, and cannot sign in again."

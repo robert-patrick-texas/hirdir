@@ -17,7 +17,15 @@ from hirdir import clock, ids
 from hirdir.db.models import AuditEvent
 from hirdir.domain import audit
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import A_DATE, DATES_NOT_VALID, REQUIRED, Invalid, StaleVersion, not_valid
+from hirdir.domain.errors import (
+    A_DATE,
+    DATES_NOT_VALID,
+    REQUIRED,
+    TRUE_OR_FALSE,
+    Invalid,
+    StaleVersion,
+    not_valid,
+)
 
 RECORD_STATUSES = ("draft", "active", "retired")
 RETIRED = "retired"
@@ -444,7 +452,7 @@ def checked_truth(name: str, value: Any) -> bool:
     a field always has a value, so a file's `!clear` is refused in it, as the API
     refuses null there (P-381)."""
     if not isinstance(value, bool):
-        raise Invalid(not_valid(name), {name: "true or false"})
+        raise Invalid(not_valid(name), {name: TRUE_OR_FALSE})
     return value
 
 

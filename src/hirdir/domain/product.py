@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from hirdir.domain import records
-from hirdir.domain.errors import Invalid, not_valid
+from hirdir.domain.errors import TRUE_OR_FALSE, Invalid, not_valid
 
 DEFAULT_NAME = "hirdir"
 MOST_NAME = 40
@@ -145,7 +145,7 @@ def check_flag(key: str) -> Any:
 
     def check(value: Any) -> bool:
         if not isinstance(value, bool):
-            raise _refuse(key, "true or false")
+            raise _refuse(key, TRUE_OR_FALSE)
         return value
 
     return check
