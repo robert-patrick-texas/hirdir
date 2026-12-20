@@ -729,7 +729,7 @@ test("P-298: a label is not brought back onto a retired contact: the contact is 
     .click();
   await expect(page.getByRole("heading", { level: 1, name: sol.contact.name })).toBeVisible();
   await region(page, "Retired").getByRole("button", { name: "Bring back as active" }).click();
-  await expect(page.getByText("The contact is active again.")).toBeVisible();
+  await expect(page.getByText("Contact brought back.")).toBeVisible();
   await openOperator(page, second);
   await expect(region(page, "Released").getByTestId("label-way-on")).toHaveCount(0);
   await expect(

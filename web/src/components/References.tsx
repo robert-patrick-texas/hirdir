@@ -675,7 +675,7 @@ function AddLink({ holder, choices, onAdded, level }: AddLinkProps) {
     if (!result.ok) return;
     reset();
     setAdding(false);
-    onAdded(`The link ${result.value.title} was added.`);
+    onAdded(`Link ${result.value.title} added.`);
   }
 
   if (!adding) {

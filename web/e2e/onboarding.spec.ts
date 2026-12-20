@@ -436,7 +436,7 @@ test("P-280: a service account and a person with no contact, and the gaps of eac
   await expect(form.getByRole("checkbox", { name: "Also an operator" })).toHaveCount(0);
   await form.getByLabel("Notes").fill("Reads the inventory for a report.");
   await form.getByRole("button", { name: "Create user" }).click();
-  await expect(page.getByText(`The service account ${service} was created.`)).toBeVisible();
+  await expect(page.getByText(`Service account ${service} created.`)).toBeVisible();
   await expect(page.getByTestId("user-made").getByRole("link")).toHaveCount(1);
   const serviceLink = page.getByTestId("user-made").getByRole("link", { name: service });
   made.users.push(

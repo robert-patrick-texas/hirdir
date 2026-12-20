@@ -906,7 +906,7 @@ test("what is retired is not brought back into what is retired", async ({ page, 
   await chooseLocation(elsewhere, `${siteCode} 102`, movedRoom, "Another location");
   await expect(elsewhere.getByTestId("chosen-location_hid")).toHaveText(movedRoom);
   await elsewhere.getByRole("button", { name: "Bring back there" }).click();
-  await expect(page.getByText("The item is active again.")).toBeVisible();
+  await expect(page.getByText("Item brought back.")).toBeVisible();
   await expect(page.getByTestId("location")).toContainText(movedRoom);
   await expect(page.getByTestId("region")).toHaveText(eastName);
 

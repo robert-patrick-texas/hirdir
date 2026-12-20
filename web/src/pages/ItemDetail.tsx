@@ -1593,7 +1593,7 @@ function RecordStatus({ item, onChanged, onReload }: RecordStatusProps) {
         },
       }),
     );
-    if (result.ok) onChanged("The item is active again.");
+    if (result.ok) onChanged("Item brought back.");
   }
 
   return (

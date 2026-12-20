@@ -111,7 +111,7 @@ test("P-316: an agent is made on New user, answerable to a person, and listed as
   await form.getByLabel("Role").selectOption({ label: "Inventory" });
   await form.getByRole("button", { name: "Create user" }).click();
   await expect(
-    page.getByText(`The agent ${username}, answerable to ${sam.username}, was created.`),
+    page.getByText(`Agent ${username}, answerable to ${sam.username}, created.`),
   ).toBeVisible();
   const link = page.getByTestId("user-made").getByRole("link", { name: username });
   const agentHid = decodeURIComponent((await link.getAttribute("href"))?.split("/").at(-1) ?? "");

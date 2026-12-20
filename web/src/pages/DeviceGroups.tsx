@@ -2336,7 +2336,7 @@ function GroupStatus({ group, onChanged, onReload }: GroupStatusProps) {
         },
       }),
     );
-    if (result.ok) onChanged("The group is active again.");
+    if (result.ok) onChanged("Group brought back.");
   }
 
   return (

@@ -368,7 +368,7 @@ test("a link opens in a new tab, and taken off its last record it is erased, aft
   await form.getByLabel("Kind").selectOption({ label: "Map" });
   await form.getByLabel("Address").fill(address);
   await form.getByRole("button", { name: "Add the link" }).click();
-  await expect(section.getByText(`The link ${title} was added.`)).toBeVisible();
+  await expect(section.getByText(`Link ${title} added.`)).toBeVisible();
   const link = row(section, title).getByRole("link", { name: title });
   await expect(link).toHaveAttribute("href", address);
   await expect(link).toHaveAttribute("target", "_blank");

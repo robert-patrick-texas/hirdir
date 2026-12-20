@@ -456,12 +456,12 @@ function CreatedUser({ created, onDone }: { created: Created; onDone: () => void
   const made = <MadeWithUser created={created} />;
   if (access_code === null) {
     // 0.9.17: a service account or an agent, which holds tokens (P-316).
-    const what = user.kind === "agent" ? "agent" : "service account";
+    const what = user.kind === "agent" ? "Agent" : "Service account";
     const whose = user.answerable ? `, answerable to ${user.answerable.username},` : "";
     return (
       <>
         <Notice
-          text={`The ${what} ${user.username}${whose} was created. It has no access code: open it to create a token.`}
+          text={`${what} ${user.username}${whose} created. It has no access code: open it to create a token.`}
         />
         {made}
       </>

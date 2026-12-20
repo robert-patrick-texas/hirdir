@@ -327,7 +327,7 @@ function OwnerStatus({ owner, onChanged, onReload }: OwnerStatusProps) {
         body: { row_version: owner.row_version, record_status: "active" },
       }),
     );
-    if (result.ok) onChanged("The owner is active again.");
+    if (result.ok) onChanged("Owner brought back.");
   }
 
   return (

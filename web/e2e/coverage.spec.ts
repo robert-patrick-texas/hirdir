@@ -353,7 +353,7 @@ test("D-141: a switch that left and came back has its coverage opened again", as
   await region(page, "Retired").getByRole("button", { name: "Bring back as active" }).click();
   expect((await brought).status(), "the item is brought back").toBe(200);
   await readBack;
-  await expect(page.getByText("The item is active again.")).toBeVisible();
+  await expect(page.getByText("Item brought back.")).toBeVisible();
   // Back in service, it is on no list of what has left, and its coverage stays ended
   // until a person opens it again.
   await expect(page.getByTestId("item-counted-under")).toHaveCount(0);

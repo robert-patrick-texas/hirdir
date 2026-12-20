@@ -604,7 +604,7 @@ function ContactStatus({ contact, onChanged, onReload }: ContactStatusProps) {
         body: { row_version: contact.row_version, record_status: "active" },
       }),
     );
-    if (result.ok) onChanged("The contact is active again.");
+    if (result.ok) onChanged("Contact brought back.");
   }
 
   return (
