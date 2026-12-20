@@ -115,9 +115,9 @@ after_0023() {
 
     made=$(said_of "$hid" items '"watch": "ping"')
     api GET /exports/netops
-    expect "S78 after the upgrade, that item is set to be watched by ping only, and the bundle, of contract 1.1.0, gives its device admin_state ping, and no other device" \
-        "$made $status $(json '[d["contract_version"], [x["name"] for x in d["devices"] if x.get("admin_state") == "ping"]]')" \
-        '200 200 ["1.1.0", ["Upgrade witness that waits"]]'
+    expect "S78 after the upgrade, that item is set to be watched by ping only, and the bundle, of contract 1.1.0 or later, gives its device admin_state ping, and no other device" \
+        "$made $status $(json '[[int(n) for n in d["contract_version"].split(".")] >= [1, 1, 0], [x["name"] for x in d["devices"] if x.get("admin_state") == "ping"]]')" \
+        '200 200 [true, ["Upgrade witness that waits"]]'
 
     api GET "/device-groups/$witness_stack"
     cp "$work/body" "$work/stack-0023.json"

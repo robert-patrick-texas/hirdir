@@ -1,11 +1,12 @@
-"""Scenarios S66 to S75, and S78, of docs/build-plan.md, against a real server process: what hirdir
-and the tools beside it tell each other. The three levels of an external system and the
+"""Scenarios S66 to S75, S78 and S79 of docs/build-plan.md, against a real server process: what
+hirdir and the tools beside it tell each other. The three levels of an external system and the
 box on a record, what a tool reports and what a registration follows through a replacement
 and into a stack, the hardware that is seen, how a model is recognized, the segments of a
 circuit and the port it lands on, the bundle that another tool reads, held to the shared
 format by that format's own checker, the upgrade of an inventory of 0.9.19, whose the
 identifier of a record that was deleted is now, the list of what a system does not
-report, and how a device is watched beside the state that people set in the monitor."""
+report, how a device is watched beside the state that people set in the monitor, and the
+catalog that every bundle holds."""
 
 import csv
 import io
@@ -1449,7 +1450,8 @@ def test_s78_a_device_is_watched_by_ping_only_and_shows_the_state_that_people_se
         """How the monitor is to watch each device, by the bundle it reads."""
         bundle = desk.bundle(audience="netwatch")
         held_to_the_contract(bundle, tmp_path / "bundle.json")
-        assert bundle["contract_version"] == "1.1.0"
+        # 1.1.0 or later, by which the monitor knows to send its state.
+        assert [int(n) for n in bundle["contract_version"].split(".")] >= [1, 1, 0]
         return {one["hostname"]: one["admin_state"] for one in bundle["devices"]}
 
     assert states() == {
@@ -1550,3 +1552,88 @@ def test_s78_a_device_is_watched_by_ping_only_and_shows_the_state_that_people_se
         **before["node-1"],
         "review": records()["node-1"]["review"],
     }
+
+
+# --- S79: the catalog in the bundle --------------------------------------------------------
+
+
+def test_s79_every_bundle_holds_the_catalog_by_which_a_tool_recognizes_a_model(
+    admin: Desk, desk: Desk, tmp_path: Path
+) -> None:
+    monitor = admin.monitor()
+    aliases = ["Cisco Systems", "Cisco Systems, Inc."]
+    cisco = desk.post("/vendors", {"name": "Cisco", "aliases": aliases, "enterprise_number": 9})
+    carrier = desk.vendor("Example Telecom")
+    model = desk.entry(
+        "C9300-48P",
+        pid_aliases=["C9300-48P-A", "C9300-48P-E"],
+        sys_object_ids=["1.3.6.1.4.1.9.1.2494"],
+        model_name="Catalyst 9300",
+        type="switch",
+        function="access",
+        description="a model for the shelf",
+        end_of_sale="2030-01-31",
+        est_value="18000.00",
+    )
+    desk.entry("C9500-48Y4C", review_status="unreviewed")
+    named, unnamed = desk.entry("C9300-24P"), desk.entry("C9200-24P")
+    switch = desk.post(
+        "/items",
+        {
+            "catalog_entry_hid": named["hid"],
+            "serial_number": "FCW0000X001",
+            "hostname": "site2-sw-01",
+            "lifecycle_state": "Prod",
+        },
+    )
+    desk.registered(monitor, item_hid=switch["hid"], external_id="node-1")
+    for entry in (named, unnamed):
+        desk.post(f"/catalog-entries/{entry['hid']}/retire", {"row_version": 1}, 200)
+
+    whole, watched = desk.bundle(), desk.bundle(audience=monitor["short_name"])
+    for name, bundle in (("whole", whole), ("monitor", watched)):
+        held_to_the_contract(bundle, tmp_path / f"{name}.json")
+        assert bundle["contract_version"] == "1.2.0", name
+    # The monitor has one device, and the whole catalog all the same.
+    assert [one["hostname"] for one in watched["devices"]] == ["site2-sw-01"]
+    assert (watched["vendors"], watched["catalog_entries"]) == (
+        whole["vendors"],
+        whole["catalog_entries"],
+    )
+    assert {one["name"]: one for one in whole["vendors"]} == {
+        "Cisco": {
+            "id": cisco["hid"],
+            "hid": cisco["hid"],
+            "name": "Cisco",
+            "aliases": aliases,
+            "enterprise_number": 9,
+        },
+        "Example Telecom": {
+            "id": carrier["hid"],
+            "hid": carrier["hid"],
+            "name": "Example Telecom",
+            "aliases": [],
+            "enterprise_number": None,
+        },
+    }
+    # Every model that is not retired, the one not yet reviewed too, and the retired one
+    # that the switch names; not the retired one that nothing names.
+    entries = {one["pid"]: one for one in whole["catalog_entries"]}
+    assert set(entries) == {"C9300-48P", "C9500-48Y4C", "C9300-24P"}
+    assert entries["C9300-48P"] == {
+        "id": model["hid"],
+        "hid": model["hid"],
+        "vendor_id": cisco["hid"],
+        "pid": "C9300-48P",
+        "pid_aliases": ["C9300-48P-A", "C9300-48P-E"],
+        "model_name": "Catalyst 9300",
+        "kind": "hardware",
+        "type": "switch",
+        "function": "access",
+        "sys_object_ids": ["1.3.6.1.4.1.9.1.2494"],
+    }
+    assert (entries["C9500-48Y4C"]["pid_aliases"], entries["C9500-48Y4C"]["sys_object_ids"]) == (
+        [],
+        [],
+    )
+    assert watched["devices"][0]["catalog_entry_hid"] == entries["C9300-24P"]["id"] == named["hid"]

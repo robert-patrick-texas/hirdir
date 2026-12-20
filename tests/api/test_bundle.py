@@ -24,6 +24,7 @@ from hirdir.db.models import (
 from hirdir.io import bundle as bundles
 from tests.api.inventory import API, Maker, errors
 from tests.api.sharing import SEEN, Sharing, by_name, check, ends
+from tests.api.test_read_once import sent
 
 PROD: dict[str, Any] = {
     "lifecycle_state": "Prod",
@@ -68,7 +69,7 @@ def test_a_bundle_of_nothing_is_a_bundle(share: Sharing) -> None:
         "version": __version__,
         "time_zone": "America/New_York",
     }
-    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.1.0")
+    assert (empty["contract"], empty["contract_version"]) == ("netops/exchange/1", "1.2.0")
     assert empty["mode"] == "full"
     assert {"audience", "since", "cursor"}.isdisjoint(empty)
     assert {name for name, value in empty.items() if value == []} == {
@@ -80,6 +81,8 @@ def test_a_bundle_of_nothing_is_a_bundle(share: Sharing) -> None:
         "devices",
         "carrier_networks",
         "circuits",
+        "catalog_entries",
+        "vendors",
         "tombstones",
     }
 
@@ -1567,15 +1570,156 @@ def test_a_bundle_is_for_anybody_who_is_signed_in_and_is_not_audited(
     assert db.query(AuditEvent).count() == count
 
 
-def test_a_contract_and_a_vendor_with_no_part_in_it_are_not_named(
-    share: Sharing, make: Maker
-) -> None:
-    make.vendor("Example Reseller")
+def test_a_person_an_owner_and_a_cost_are_not_named(share: Sharing, make: Maker) -> None:
     person = make.contact("Kim Lee")
     make.owner("Network Engineering")
     item = make.item(name="sw-1", description="a secret of the shelf", est_value="18000.00")
     text = share.get().text
-    for word in ("Example Reseller", "Kim Lee", "Network Engineering", "secret", "18000"):
+    for word in ("Kim Lee", "Network Engineering", "secret", "18000"):
         assert word not in text
     assert person["hid"] not in text
     assert item["hid"] in text
+
+
+# --- the catalog (P-391) ----------------------------------------------------------------
+
+
+def retire(make: Maker, entry: dict[str, Any]) -> None:
+    body = {"row_version": entry["row_version"]}
+    make.post(f"/catalog-entries/{entry['hid']}/retire", body, 200)
+
+
+def test_the_catalog_holds_every_vendor_and_model_and_how_a_tool_recognizes_each(
+    share: Sharing, make: Maker
+) -> None:
+    cisco = make.vendor(
+        "Cisco", aliases=["Cisco Systems", "Cisco Systems, Inc."], enterprise_number=9
+    )
+    # A vendor with no model, a carrier or a reseller, goes in too.
+    carrier = make.vendor("Example Telecom")
+    model = make.entry(
+        cisco,
+        "C9300-48P",
+        pid_aliases=["C9300-48P-A", "C9300-48P-E"],
+        sys_object_ids=["1.3.6.1.4.1.9.1.2494"],
+        model_name="Catalyst 9300",
+        type="switch",
+        function="access",
+        # What no tool needs, and a bundle never holds.
+        description="a secret of the shelf",
+        end_of_sale="2030-01-31",
+        est_value="18000.00",
+        annual_support_cost="1234.00",
+    )
+    # One not yet reviewed, and a draft: a tool needs every spelling a person entered.
+    unreviewed = make.entry(cisco, "C9500-48Y4C", review_status="unreviewed")
+    draft = make.entry(cisco, "C9200-24P", record_status="draft")
+    found = share.bundle()
+    assert {one["id"]: one for one in found["vendors"]} == {
+        cisco["hid"]: {
+            "id": cisco["hid"],
+            "hid": cisco["hid"],
+            "name": "Cisco",
+            "aliases": ["Cisco Systems", "Cisco Systems, Inc."],
+            "enterprise_number": 9,
+        },
+        carrier["hid"]: {
+            "id": carrier["hid"],
+            "hid": carrier["hid"],
+            "name": "Example Telecom",
+            "aliases": [],
+            "enterprise_number": None,
+        },
+    }
+    entries = {one["id"]: one for one in found["catalog_entries"]}
+    assert set(entries) == {model["hid"], unreviewed["hid"], draft["hid"]}
+    assert entries[model["hid"]] == {
+        "id": model["hid"],
+        "hid": model["hid"],
+        "vendor_id": cisco["hid"],
+        "pid": "C9300-48P",
+        "pid_aliases": ["C9300-48P-A", "C9300-48P-E"],
+        "model_name": "Catalyst 9300",
+        "kind": "hardware",
+        "type": "switch",
+        "function": "access",
+        "sys_object_ids": ["1.3.6.1.4.1.9.1.2494"],
+    }
+    assert entries[unreviewed["hid"]] == {
+        "id": unreviewed["hid"],
+        "hid": unreviewed["hid"],
+        "vendor_id": cisco["hid"],
+        "pid": "C9500-48Y4C",
+        "pid_aliases": [],
+        "model_name": None,
+        "kind": "hardware",
+        "type": None,
+        "function": None,
+        "sys_object_ids": [],
+    }
+    text = share.get().text
+    for word in ("secret", "2030-01-31", "18000", "1234"):
+        assert word not in text
+
+
+def test_a_retired_model_is_in_the_catalog_only_where_a_device_or_a_unit_names_it(
+    share: Sharing, make: Maker
+) -> None:
+    vendor = make.vendor()
+    of_a_device, of_a_unit, of_a_draft, of_nothing = (
+        make.entry(vendor, pid) for pid in ("C9300-48P", "C9300-24P", "C9300-48T", "C9200-24P")
+    )
+    make.item(name="sw-1", catalog_entry_hid=of_a_device["hid"], **PROD)
+    master = make.item(name="sw-2-1", catalog_entry_hid=of_a_device["hid"], **PROD)
+    member = make.item(name="sw-2-2", catalog_entry_hid=of_a_unit["hid"], **PROD)
+    make.stack("stack-2", [master, member])
+    make.item(name="sw-3", catalog_entry_hid=of_a_draft["hid"], record_status="draft")
+    for entry in (of_a_device, of_a_unit, of_a_draft, of_nothing):
+        retire(make, entry)
+    found = share.bundle()
+    assert {one["pid"] for one in found["catalog_entries"]} == {"C9300-48P", "C9300-24P"}
+    # Each model that a record of the bundle names is in its catalog, and each vendor of one.
+    entries = {one["id"] for one in found["catalog_entries"]}
+    assert {one["catalog_entry_hid"] for one in found["devices"]} <= entries
+    vendors = {one["id"] for one in found["vendors"]}
+    assert {one["vendor_id"] for one in found["catalog_entries"]} <= vendors
+
+
+def test_a_bundle_for_one_system_holds_the_whole_catalog(share: Sharing, make: Maker) -> None:
+    vendor = make.vendor()
+    mine, _, retired = (make.entry(vendor, pid) for pid in ("A-1", "B-1", "C-1"))
+    polled = make.item(name="polled", catalog_entry_hid=mine["hid"], **PROD)
+    make.item(name="not polled", catalog_entry_hid=retired["hid"], **PROD)
+    retire(make, retired)
+    vakr = share.system()
+    share.register(vakr, polled, "vakr-1")
+    found = share.bundle(audience=vakr)
+    assert [one["name"] for one in found["devices"]] == ["polled"]
+    # Every model, not only those of its devices; the retired one that only a device of
+    # the whole bundle names is not.
+    assert {one["pid"] for one in found["catalog_entries"]} == {"A-1", "B-1"}
+    whole = share.bundle()
+    assert {one["pid"] for one in whole["catalog_entries"]} == {"A-1", "B-1", "C-1"}
+    assert found["vendors"] == whole["vendors"]
+
+
+def test_the_catalog_is_read_once_whatever_its_size(
+    share: Sharing, make: Maker, db: Session
+) -> None:
+    """No statement is sent for each vendor or each model."""
+    vendor = make.vendor()
+    make.item(name="sw-1", catalog_entry_hid=make.entry(vendor)["hid"], **PROD)
+
+    def statements() -> int:
+        with sent(db) as seen:
+            text = "".join(bundles.Bundle(db).written())
+        db.rollback()
+        found = check(text, share.folder)
+        assert len(found["catalog_entries"]) == len(found["vendors"])
+        return len(seen)
+
+    few = statements()
+    for number in range(10):
+        more = make.vendor(f"Maker {number}", enterprise_number=100 + number)
+        make.entry(more, f"M-{number}", sys_object_ids=[f"1.3.6.1.4.1.{100 + number}.1"])
+    assert statements() == few

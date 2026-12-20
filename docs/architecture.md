@@ -2029,9 +2029,9 @@ report that holds `own_admin_state`. It names the two columns, the row that wait
 meant to change, and `import_jobs` and `import_rows` as tables beside the inventory. After
 the upgrade the backup holds neither column, every item is watched in full and no
 registration has a state. Last, the import is applied as it was previewed. The item it made
-is set to be watched by ping only, and the bundle, of contract 1.1.0, gives its device
-`ping`. The report that was refused is taken: the first stack's registration holds the
-state, and nothing else of the stack changes (S78).
+is set to be watched by ping only, and the bundle, of contract 1.1.0 or later, gives its
+device `ping`. The report that was refused is taken: the first stack's registration holds
+the state, and nothing else of the stack changes (S78).
 
 **A migration that fails**, in a release that has one, is made to fail in the database,
 never by changing the package, and how is read from the package as well. Where the new
@@ -3226,6 +3226,12 @@ more events in its audit trail, 1,000 replacements and 300 deletions, the whole 
 3.7 s in the process alone, 1.5 s of it for what has ended, and the one for a system 0.5 to
 0.6 s. What was deleted is found from the index of the trail, as the HIDs it names that are
 not there, and of the rest only the events that name the field in question are read.
+
+**The catalog in the bundle (P-391), measured for 0.9.28.** A catalog of 10,000 models of
+50 vendors, each model with two other spellings of its PID and an SNMP identifier, adds
+3.5 MB to every bundle, 0.3 MB as it is sent compressed: about 350 bytes a model. Both
+lists are read in two statements, whatever their size, and a bundle of them alone is
+written in 0.1 s in the process.
 
 **Measured at 0.9.20: what the round of integration costs.** 0.9.19 and 0.9.20 were
 asked the same requests turn about, on the fixture of 0.9.19 with the monitoring system

@@ -414,10 +414,11 @@ def export_bundle(
 ) -> StreamingResponse:
     """Write what hirdir shares with other tools as a bundle, in the format the projects
     share (P-346): the devices, with their groups, circuits, places, operators and carrier
-    networks, and a tombstone for each record that has ended. For one system it holds what
-    is registered with it, and what that is tied to. It is read as of one moment, and is
-    always a full one. It holds no contact, contract or cost. Few are written at once: one
-    more is answered `503` with `Retry-After`. Not audited."""
+    networks, the catalog (P-391), and a tombstone for each record that has ended. For one
+    system it holds what is registered with it, what that is tied to, and the whole
+    catalog. It is read as of one moment, and is always a full one. It holds no contact,
+    contract or cost. Few are written at once: one more is answered `503` with
+    `Retry-After`. Not audited."""
     system = None if audience is None else bundle.audience(db, audience)
     return Written(
         db,

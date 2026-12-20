@@ -1643,8 +1643,11 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
         assert f"\nmay_add[{table}]=yes\n" in hook
     for function in ("before_0023", "changed_0023", "after_0023"):
         assert f"\n{function}() {{\n" in hook
-    # The version that the bundle says, by which the monitor knows to send its state.
-    assert f'["{bundle.CONTRACT_VERSION}", ["Upgrade witness that waits"]]' in hook
+    # The version that the bundle says, by which the monitor knows to send its state: 1.1.0,
+    # or a later one in a later release.
+    assert '[[int(n) for n in d["contract_version"].split(".")] >= [1, 1, 0], ' in hook
+    assert '[true, ["Upgrade witness that waits"]]' in hook
+    assert [int(n) for n in bundle.CONTRACT_VERSION.split(".")] >= [1, 1, 0]
 
     # The notes.
     assert "### From 0.9.26 to 0.9.27" in INSTALL
@@ -1654,7 +1657,7 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
     assert "Every item is given `watch` `full`" in page
     assert "Every registration has a blank state until a report gives one." in page
     assert "the upgrade writes no audit event" in page
-    assert f"says `contract_version` `{bundle.CONTRACT_VERSION}` now" in page
+    assert "says `contract_version` `1.1.0` now" in page
     assert f"gives the device `admin_state` `{bundle.PING}`" in page
     assert "from vakr 0.12.0" in page
     assert "Going back to 0.9.26 is by the backup the upgrade took" in page

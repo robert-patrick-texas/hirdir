@@ -190,14 +190,27 @@ hirdir's catalog has vendors and catalog entries.
 - A **catalog entry** has its vendor, `pid`, `pid_aliases`, `model_name`, `kind`,
   `type`, `function` and `sys_object_ids` (P-337).
 
-vakr and sunstone each keep a read-only copy, read from `GET /vendors`,
-`GET /catalog-entries` and `GET /choices`. The lists of types and functions are read
+vakr and sunstone each keep a read-only copy, which they take from the bundle, not from
+hirdir's API (P-391, netops-contract D-21). The lists of types and functions are read
 from `GET /choices`, because a site may change them, so neither project hard-codes them.
 
-A bundle gives each device's vendor, PID, model name, kind, type and function, and the
-HID of its catalog entry. It does not hold the catalog itself. Whether the copy of the
-catalog comes in a bundle too, in place of the API, is open in netops-contract (its
-D-17).
+**The catalog in the bundle.** Every bundle, the one for one tool too, holds two lists,
+`vendors` and `catalog_entries` (contract 1.2.0). Each record has `id` and `hid`, and
+the fields above; a catalog entry names its vendor in `vendor_id`. An empty list is `[]`,
+and a number that is not there is `null`. Each device still gives its vendor, PID, model
+name, kind, type and function, and names its entry in `catalog_entry_hid`.
+
+The lists hold the whole catalog, not only the models of the bundle's devices. A tool
+recognizes a model by what a device reports, and a switch may be swapped for a model
+that its record does not name. So every vendor goes in, and every model that is not
+retired. A draft model and a model not yet reviewed go in too: a tool needs every
+spelling that a person entered. A retired model goes in only where a device of the
+bundle, or a unit of a stack, still names it. So each `catalog_entry_hid` and each
+`vendor_id` names a record of the lists. No cost, support date, description, note,
+successor or contact goes in.
+
+The catalog has no tombstones. A tool replaces its whole copy of the catalog with the
+lists of each bundle: a vendor or a model that is not in them is gone.
 
 **How a model is recognized.** vakr takes the model name that the chassis reports in
 ENTITY-MIB (`entPhysicalModelName`) and looks for a catalog entry of that vendor with
@@ -392,7 +405,7 @@ retire their copy.
 
 | From → to | What | How | Account |
 |---|---|---|---|
-| hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, and circuits on interfaces | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
+| hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, circuits on interfaces, and the catalog (P-391) | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
 | vakr → hirdir | observed status, observed hardware, registrations, and the state that people set in vakr | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
 | hirdir → sunstone | regions, sites, locations, devices, groups, stacks with their members, circuits, carrier networks, operators | sunstone's import reads a bundle of everything hirdir shares, and writes the generated part of its topology (SI-09) | for an HTTPS address, a hirdir service account, View-only |
 | vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
@@ -445,7 +458,8 @@ copy of a released version, and runs without the others.
 - **Missing is never zero, never down and never deleted.** A field left out says
   nothing. A record left out is not reported. Only a tombstone, or a record marked
   `retired`, ends a record. hirdir sends a tombstone for good, with why: `retired`,
-  `replaced`, `merged`, `deleted` or `not_shared`.
+  `replaced`, `merged`, `deleted` or `not_shared`. The catalog is the one exception: see
+  [One catalog for the three](#one-catalog-for-the-three).
 - **One address is primary.** Where a device has a primary address of each family, the
   IPv4 one is marked. vakr's `address` and sunstone's `mgmt_ip` are filled from it.
 - **What hirdir cannot share is named.** A site with no code is left out, and what is at
@@ -568,7 +582,7 @@ fixture.
 | What a tool reports: files of device groups, the mode `update` | P-333, P-334, built in 0.9.20 | ADR-037 (4), proposed | none |
 | External systems that are general, linked or registered, and the box | P-341, built in 0.9.20 | ADR-037 (2) and (4), proposed | none |
 | The hardware a tool sees | P-336, built in 0.9.20 | ADR-038 (1), proposed, after vakr's parallel run | none |
-| How a model is recognized; one catalog | P-337, built in 0.9.20 | ADR-038 (2), proposed | SI-04, proposed |
+| How a model is recognized; one catalog | P-337, built in 0.9.20; the catalog in the bundle, P-391 | ADR-038 (2), proposed | SI-04, proposed |
 | A site's time zone | P-339, built in 0.9.20 | ADR-037 (2), proposed | SI-02, built in 0.14.0 |
 | Stacks and clusters | held already, and in the bundle since 0.9.20. The members of a controller domain and of a custom group are not in the format yet | ADR-038 (3), proposed | SI-06, proposed |
 | Object sets by model and form | none | ADR-038 (4), proposed | none |

@@ -1,14 +1,14 @@
 """Writing what hirdir shares as a bundle, in the format the projects share (P-346, P-352).
 
 A bundle is one JSON document of records: the devices, which are the managed nodes, the
-device groups, the circuits, the places, operators and carrier networks they name, and a
-tombstone for each record that has ended. Its format is the exchange contract of
-netops-contract, of which `contract/netops/` is a copy: nothing here reads it, and a test
-holds every bundle of the examples to its checker.
+device groups, the circuits, the places, operators and carrier networks they name, the
+catalog (P-391), and a tombstone for each record that has ended. Its format is the
+exchange contract of netops-contract, of which `contract/netops/` is a copy: nothing here
+reads it, and a test holds every bundle of the examples to its checker.
 
 With no audience a bundle holds everything hirdir shares. Written for one external
 system, its audience, it holds what is registered with that system and what that is tied
-to.
+to, and the whole catalog all the same.
 
 It is read as of one moment, so that each reference in it resolves, and written a piece
 at a time: the devices, the groups and the circuits first, then the places and the rest
@@ -71,7 +71,7 @@ from hirdir.domain.nodes import Layout, Nodes
 from hirdir.io.columns import moment_text
 
 CONTRACT = "netops/exchange/1"
-CONTRACT_VERSION = "1.1.0"
+CONTRACT_VERSION = "1.2.0"
 SYSTEM = "hirdir"
 MEDIA_TYPE = "application/json"
 MAX_NAME = 200
@@ -84,6 +84,9 @@ ANSWERS = (groups.MASTER, "active")
 ADMIN_STATES = (ENABLED, MAINTENANCE, PING, DISABLED)
 MODEL = ("vendor", "pid", "model_name", "catalog_entry_hid", "kind", "type", "function")
 NO_MODEL: dict[str, Any] = dict.fromkeys(MODEL)
+# What the catalog of a bundle holds of a vendor and of a model, besides its keys (P-391).
+VENDOR = ("name", "aliases", "enterprise_number")
+ENTRY = ("pid", "pid_aliases", "model_name", "kind", "type", "function", "sys_object_ids")
 CODELESS = "it has no code"
 # One from before 0.9.20, when such a code was taken.
 BAD_CODE = "its code holds a line break or a control character"
@@ -162,6 +165,12 @@ def _keys(record: Any) -> Record:
     return {"id": record.hid, "hid": record.hid}
 
 
+def _by_hid(db: Session, model: Any, names: Iterable[str], *where: Any) -> dict[str, Any]:
+    """Read the HID and the fields named of each record of a table, by HID in HID order."""
+    wanted = select(model.hid, *(getattr(model, name) for name in names)).where(*where)
+    return {row.hid: row for row in db.execute(wanted.order_by(model.hid))}
+
+
 def _standing(record: Any) -> Record:
     return {"updated_at": moment_text(record.updated_at), "record_status": record.record_status}
 
@@ -227,14 +236,12 @@ class _Places:
     @classmethod
     def read(cls, db: Session) -> _Places:
         """Read every place that is not retired, the fields a bundle holds of each."""
-        both = ("hid", "name", "code", "record_status", "updated_at")
+        both = ("name", "code", "record_status", "updated_at")
         of_sites = ("region_hid", "latitude", "longitude", "time_zone")
         of_locations = ("site_hid", "parent_location_hid", "latitude", "longitude")
 
         def rows(model: Any, names: tuple[str, ...]) -> dict[str, Any]:
-            wanted = select(*(getattr(model, name) for name in names))
-            found = db.execute(wanted.where(model.record_status != "retired").order_by(model.hid))
-            return {row.hid: row for row in found}
+            return _by_hid(db, model, names, model.record_status != "retired")
 
         return cls(
             rows(Region, (*both, "parent_region_hid")),
@@ -322,22 +329,13 @@ class Bundle:
         # The HIDs of the records of each list, as they are written.
         self.sent: dict[str, set[str]] = {}
         self._read_names()
-        self.carrier_networks = {
-            row.hid: row
-            for row in db.execute(
-                select(
-                    CircuitGroup.hid,
-                    CircuitGroup.name,
-                    CircuitGroup.carrier_hid,
-                    CircuitGroup.record_status,
-                    CircuitGroup.updated_at,
-                )
-                .where(
-                    CircuitGroup.kind == circuits.NETWORK, CircuitGroup.record_status != "retired"
-                )
-                .order_by(CircuitGroup.hid)
-            )
-        }
+        self.carrier_networks = _by_hid(
+            db,
+            CircuitGroup,
+            ("name", "carrier_hid", "record_status", "updated_at"),
+            CircuitGroup.kind == circuits.NETWORK,
+            CircuitGroup.record_status != "retired",
+        )
 
     def _choose(self) -> None:
         """Say which records are devices, and which item another took the place of."""
@@ -358,30 +356,23 @@ class Bundle:
         self.replaces = ended.replaces(self.taken, self.devices)
 
     def _read_names(self) -> None:
-        """Read what many records name, each once: the models, the vendors, the networks
-        and the IDs that other systems have."""
+        """Read what many records name, each once: the catalog, the networks and the IDs
+        that other systems have."""
         db = self.db
-        self.vendors = dict(db.execute(select(Vendor.hid, Vendor.name)).all())
+        self.vendors = _by_hid(db, Vendor, VENDOR)
         self.networks = dict(db.execute(select(Network.hid, Network.label)).all())
+        self.catalog = _by_hid(db, CatalogEntry, ("vendor_hid", "record_status", *ENTRY))
         self.models = {
-            row.hid: dict(
-                zip(
-                    MODEL,
-                    (self.vendors[row.vendor_hid], row.pid, row.model_name, *row[:4]),
-                    strict=True,
-                )
-            )
-            for row in db.execute(
-                select(
-                    CatalogEntry.hid,
-                    CatalogEntry.kind,
-                    CatalogEntry.type,
-                    CatalogEntry.function,
-                    CatalogEntry.vendor_hid,
-                    CatalogEntry.pid,
-                    CatalogEntry.model_name,
-                )
-            )
+            hid: {
+                "vendor": self.vendors[row.vendor_hid].name,
+                "pid": row.pid,
+                "model_name": row.model_name,
+                "catalog_entry_hid": hid,
+                "kind": row.kind,
+                "type": row.type,
+                "function": row.function,
+            }
+            for hid, row in self.catalog.items()
         }
         self.known_as: dict[tuple[str, str], dict[str, str]] = {}
         mine = (
@@ -447,7 +438,15 @@ class Bundle:
         }
 
     def _model(self, hid: str | None) -> Record:
+        """Return the fields of a model that a record names, and have the catalog hold it."""
+        if hid is not None:
+            self.used.add(hid)
         return self.models.get(hid or "", NO_MODEL)
+
+    def _vendor(self, hid: str | None) -> str | None:
+        """Return the name of a vendor, a carrier's among them."""
+        found = self.vendors.get(hid or "")
+        return found.name if found else None
 
     def _run_by(self, hid: str | None) -> str | None:
         if hid is not None:
@@ -680,7 +679,7 @@ class Bundle:
                     "name": circuit.name,
                     "enterprise_circuit_id": circuit.enterprise_circuit_id,
                     "circuit_type": circuit.circuit_type,
-                    "carrier": self.vendors.get(circuit.carrier_hid or ""),
+                    "carrier": self._vendor(circuit.carrier_hid),
                     "carrier_hid": circuit.carrier_hid,
                     "carrier_circuit_id": circuit.carrier_circuit_id,
                     "port_mbps": _number(circuit.port_mbps),
@@ -750,7 +749,7 @@ class Bundle:
                 _keys(one)
                 | {
                     "name": one.name,
-                    "carrier": self.vendors.get(one.carrier_hid or ""),
+                    "carrier": self._vendor(one.carrier_hid),
                     "carrier_hid": one.carrier_hid,
                 }
                 | self._ids(circuit_groups.RECORD_TYPE, one.hid)
@@ -810,6 +809,27 @@ class Bundle:
                 | _standing(one)
                 for one in places.regions.values()
                 if one.hid in places.used
+            ],
+        )
+
+    def _catalog(self) -> Iterator[tuple[str, list[Record]]]:
+        """Yield the catalog, whoever the bundle is for: every vendor, and every model but a
+        retired one that no record of the bundle names (P-391)."""
+        yield (
+            "catalog_entries",
+            [
+                _keys(one)
+                | {"vendor_id": one.vendor_hid}
+                | {name: getattr(one, name) for name in ENTRY}
+                for one in self.catalog.values()
+                if one.record_status != "retired" or one.hid in self.used
+            ],
+        )
+        yield (
+            "vendors",
+            [
+                _keys(one) | {name: getattr(one, name) for name in VENDOR}
+                for one in self.vendors.values()
             ],
         )
 
@@ -874,6 +894,7 @@ class Bundle:
                 self.db.expunge_all()
                 yield name, found
         yield from self._others()
+        yield from self._catalog()
 
     def written(self) -> Iterator[str]:
         """Yield the bundle as the text of one JSON object, a record to a line. Each piece
