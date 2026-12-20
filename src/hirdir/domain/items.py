@@ -546,12 +546,13 @@ def _checked(
         # Its own platform, which overrides its model's; blank has its model's again (P-393).
         # One it has already stays, though the list offers it no more, as a model's does.
         platform = records.clean(fields["platform"], "platform")
-        unchanged = item is not None and platform == item.platform
-        values["platform"] = (
-            choices.checked(db, catalog.PLATFORMS, platform, "platform")
-            if platform and not unchanged
-            else platform
-        )
+        mine = item.platform if item is not None else None
+        if platform and mine is not None and records.key(platform) == records.key(mine):
+            # The one it has, in any case, as the list spells it.
+            platform = mine
+        elif platform:
+            platform = choices.checked(db, catalog.PLATFORMS, platform, "platform")
+        values["platform"] = platform
     if "record_status" in fields:
         values["record_status"] = records.checked_status(fields["record_status"])
 

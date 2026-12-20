@@ -217,6 +217,37 @@ def test_a_platform_in_use_is_not_deleted(desk: Desk, gear: dict) -> None:
     assert (added["value"], firewall["platform"]) == ("paloalto_panos", "paloalto_panos")
 
 
+def test_a_platform_the_list_offers_no_more_is_kept_in_any_case(
+    desk: Desk, gear: dict, files: Files
+) -> None:
+    """A value of the list is the same whatever its case. So a model or an item keeps a
+    platform it has, which the list offers no more, also where a change spells it in
+    another case, and it stays as the list spells it."""
+    _off(desk, "cisco_ios")
+    _off(desk, "cisco_nxos")
+    model = desk.change(f"/catalog-entries/{gear['catalyst']['hid']}", platform="CISCO_IOS")
+    item = desk.change(f"/items/{gear['nx1']['hid']}", platform="Cisco_NXOS")
+    assert (model["platform"], item["platform"]) == ("cisco_ios", "cisco_nxos")
+    assert (model["row_version"], item["row_version"]) == (
+        gear["catalyst"]["row_version"],
+        gear["nx1"]["row_version"],
+    )
+    for entity, text in (
+        ("catalog_entries", "vendor,pid,platform\nCisco,C9300-48P,CISCO_IOS\n"),
+        (
+            "items",
+            "vendor,pid,serial_number,platform\nCisco,N9K-C93180YC-FX,FDO0000N001,CISCO_NXOS\n",
+        ),
+    ):
+        preview = files.preview(entity, text)
+        assert [row["outcome"] for row in preview["rows"]] == ["unchanged"], entity
+    # A bulk edit too.
+    body = {"hids": [gear["nx1"]["hid"]], "set": {"platform": "CISCO_NXOS"}}
+    assert [row["outcome"] for row in desk.post("/items/bulk-update", body)["rows"]] == [
+        "unchanged"
+    ]
+
+
 # --- the files and the bulk edit -------------------------------------------------------
 
 
