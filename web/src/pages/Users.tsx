@@ -1,7 +1,7 @@
 import { type FormEvent, Fragment, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api, type Schemas } from "../api";
-import { ColourPicker, useColours } from "../components/ColourPicker";
+import { ColourPicker, NEXT_COLOUR_HINT, useColours } from "../components/ColourPicker";
 import { createdState } from "../components/Created";
 import {
   CheckField,
@@ -754,7 +754,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
                   value={colour}
                   onChange={setChosenColour}
                   sample={label.label.trim() || username.trim()}
-                  hint="The next colour no operator has, unless you choose another. Blank is no colour."
+                  hint={NEXT_COLOUR_HINT}
                   error={fields.colour}
                   disabled={action.busy}
                 />
