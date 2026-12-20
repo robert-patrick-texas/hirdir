@@ -68,7 +68,7 @@ const refuse = (route: Route) =>
       type: "about:blank",
       title: "Invalid input",
       status: 422,
-      detail: "the request is not well formed",
+      detail: "the request is not valid",
       errors: [{ field: "asset_tag", message: "another item has it" }],
     },
   });

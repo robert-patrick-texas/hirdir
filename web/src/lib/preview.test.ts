@@ -350,9 +350,7 @@ describe("valueText and changeText", () => {
   });
 
   it("name the field of a reason, when it has one", () => {
-    expect(reasonText({ field: "owner", message: "there is no owner Voice" })).toBe(
-      "owner: there is no owner Voice",
-    );
+    expect(reasonText({ field: "owner", message: "no owner Voice" })).toBe("owner: no owner Voice");
     expect(reasonText({ field: "", message: "row 2 of the file names the same record" })).toBe(
       "row 2 of the file names the same record",
     );
