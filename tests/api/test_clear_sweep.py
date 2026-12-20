@@ -7,8 +7,8 @@ clears: the row changes a field of the record to blank. Or it is refused at that
 at the field its rule names, `REFUSED_AT`. Or this test names the column, with its reason,
 `PASSED_OVER`. A clear is never passed over without a word, as it was until 0.9.27 in the
 columns that say what a record belongs to, in a member's `role` and in an external
-system's `identifies`. A refusal at the column says what the API's null says, `must not be
-blank`, or `true or false` for a yes or no, unless a rule of its own says more,
+system's `identifies`. A refusal at the column says what the API's null says, `required`,
+or `true or false` for a yes or no, unless a rule of its own says more,
 `OWN_WORDS`: until the round 3 of 0.9.27 a file said `one of a, z` where the API's null said
 `must not be blank`, among others.
 

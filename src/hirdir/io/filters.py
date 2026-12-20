@@ -20,7 +20,7 @@ from sqlalchemy import ColumnElement, and_, false, literal, or_, true
 
 from hirdir import clock
 from hirdir.db import dialect
-from hirdir.domain.errors import Invalid, not_valid
+from hirdir.domain.errors import A_DATE, Invalid, not_valid
 
 # The longest filter in the address of a request: a longer one is the body of a query.
 MAX_FILTER_LENGTH = 8000
@@ -408,7 +408,7 @@ def _converted(field: Field, name: str, value: Any, zone: str) -> Any:
         expected = {
             "number": f"a number with at most {places} decimal places" if places else "a number",
             "integer": "a whole number",
-            "date": "a date, as YYYY-MM-DD",
+            "date": A_DATE,
             "timestamp": "a date and time in ISO 8601",
             "mac": "a MAC address or part of one",
             "address": "an IPv4 or IPv6 address or part of one",

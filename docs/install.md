@@ -3168,6 +3168,11 @@ tools that read this:
   the format passes over the fields that it does not know, and refuses nothing. A large
   catalog makes every bundle larger: [Timing at scale](architecture.md#timing-at-scale)
   gives the size of 10,000 models.
+- **Refusals are in plain words** (P-290). A script that matches the words of a refusal
+  must change. `required` replaces `must not be blank`, `… is not valid` replaces `… is not
+  acceptable`, and `no such …` or `no … <name>` replaces `there is no …`. A session
+  that ended says `session ended`, and a busy server says `server busy. Try again in 5
+  seconds`. The status codes, and the fields that each refusal names, stay the same.
 
 Going back to 0.9.27 needs no backup, because the schema is the same:
 

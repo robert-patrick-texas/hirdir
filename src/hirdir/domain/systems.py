@@ -863,7 +863,7 @@ def register_groups(
     ticking, clearing = asked_for(db, register_with, unregister_from)
     if not ticking and not clearing:
         raise Invalid(
-            "there is nothing to change",
+            "nothing to change",
             {"register_with": "name at least one system to register with or to leave"},
         )
     named = list(dict.fromkeys(group_hids))

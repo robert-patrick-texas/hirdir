@@ -14,6 +14,8 @@ from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Final
 
+from hirdir.domain.errors import A_DATE
+
 CLEAR_MARK = "!clear"
 # A cell that begins with one of these is run as a formula by a spreadsheet.
 FORMULA_STARTS = ("=", "+", "-", "@")
@@ -107,7 +109,7 @@ def _day(value: Any) -> str:
             raise ValueError
         return date.fromisoformat(value.strip()).isoformat()
     except ValueError:
-        raise Unreadable("a date, as YYYY-MM-DD") from None
+        raise Unreadable(A_DATE) from None
 
 
 def moment_text(moment: datetime) -> str:

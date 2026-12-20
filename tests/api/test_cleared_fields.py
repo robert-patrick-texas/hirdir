@@ -1,6 +1,6 @@
 """A file's `!clear` is refused, as the API refuses null, in a field that always has a
 value (P-381 (1)): each yes or no field, `true or false`, and an external system's
-`kind`, a capacity line's `effect` and an address's `role`, `must not be blank`. A
+`kind`, a capacity line's `effect` and an address's `role`, `required`. A
 blank cell leaves the field out, as before."""
 
 from collections.abc import Callable
@@ -13,7 +13,6 @@ from tests.api.inventory import API, Maker
 from tests.api.test_files import Files, counts
 
 YES_OR_NO = "true or false"
-BLANK = "must not be blank"
 
 
 @pytest.fixture

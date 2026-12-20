@@ -2,7 +2,7 @@
 
 Pins the answer of 0.9.25 (P-370), where a `PATCH` reads null alike for every record
 (P-373 (7)): a clear for an optional field, and a 422 for one that always has a value,
-which says "true or false" for a yes or no and "must not be blank" for any other. It
+which says "true or false" for a yes or no and "required" for any other. It
 leaves out the routes of the signed-in person's own records, which have no list to find
 one in.
 

@@ -98,7 +98,15 @@ from hirdir.domain import (
     weights,
 )
 from hirdir.domain.audit import AuditContext
-from hirdir.domain.errors import REQUIRED, DomainError, Invalid, NoSuchRecord, no_such, not_valid
+from hirdir.domain.errors import (
+    MOMENT_NOT_CLEARED,
+    REQUIRED,
+    DomainError,
+    Invalid,
+    NoSuchRecord,
+    no_such,
+    not_valid,
+)
 from hirdir.domain.lifecycle import UNSET
 from hirdir.io import fields
 from hirdir.io.columns import Column
@@ -5511,7 +5519,7 @@ class DeviceGroupMembers(Entity):
             cleared = "master_observed_at" in values and values["master_observed_at"] is None
             if cleared and group.observed_master_hid == member.item_hid:
                 said = "give observed_master false, and the moment goes with it"
-                raise Invalid("a moment is not cleared by itself", {"master_observed_at": said})
+                raise Invalid(MOMENT_NOT_CLEARED, {"master_observed_at": said})
             fields = {"observed_master_hid": member.item_hid}
             if values.get("master_observed_at") is not None:
                 fields["master_observed_at"] = values["master_observed_at"]

@@ -278,7 +278,7 @@ def test_null_in_the_units_of_a_line_that_adds_or_the_factor_of_one_that_multipl
     make: Maker, staff: dict, files: Files
 ) -> None:
     """0.9.27: each always has a value on its kind of line, so null there is refused as in
-    any field that always has a value, `must not be blank`, by the API and in a file, where
+    any field that always has a value, `required`, by the API and in a file, where
     it said what form the value takes (P-383 (1)). Nothing is changed."""
     adds = staff["engineer"]
     body = {"row_version": adds["row_version"], "units_each": None}
