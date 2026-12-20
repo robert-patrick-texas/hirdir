@@ -302,7 +302,7 @@ test("reference_file_types is a list an Admin adds to, never a program's, and re
   await form.getByRole("button", { name: "Add", exact: true }).click();
   await form.getByRole("button", { name: "Set" }).click();
   await expect(form.getByTestId("extensions-refused")).toContainText(
-    "none of a web page, a script or a program",
+    "None of a web page, a script or a program",
   );
   await form.getByRole("button", { name: "Remove exe" }).click();
   await expect(

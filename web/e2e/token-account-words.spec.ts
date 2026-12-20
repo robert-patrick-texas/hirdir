@@ -74,6 +74,6 @@ test("review 10: the pages of an agent and of a service account speak of tokens,
   const form = region(page, "New user");
   await form.getByRole("group", { name: "Kind" }).getByRole("radio", { name: "Agent" }).check();
   await expect(form).toContainText("Its name in lists and the audit trail");
-  await expect(page.getByText("A service account and an agent are no person")).toBeVisible();
+  await expect(page.getByText("A service account and an agent are not people")).toBeVisible();
   await expectClean(page, seen);
 });

@@ -643,7 +643,7 @@ test("a reference's Edit keeps what was typed while it is put on another record,
     const saved = answer(page, "PATCH", path);
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     expect((await saved).status()).toBe(200);
-    await expect(page.getByText(`${title} was saved.`)).toBeVisible();
+    await expect(page.getByText(`${title} saved.`)).toBeVisible();
     await expect(notes).toHaveValue(`Last ${id}`);
     await expectClean(page, seen, ["409 PATCH"]);
   } finally {

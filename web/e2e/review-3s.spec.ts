@@ -453,8 +453,8 @@ test("a member leaves a stack to the spare pool with a new name and a place, in 
   await expect(what.getByLabel("Disposition")).toHaveValue("");
   await what.getByLabel("To the spare pool").check();
   // A spare with no name and no place is said to be so, before it is sent.
-  await expect(what).toContainText("Left blank, it has no name");
-  await expect(what).toContainText("Left as it is, it is nowhere");
+  await expect(what).toContainText("Left blank, it has none");
+  await expect(what).toContainText("Left as it is, it has no location");
   await expect(what.getByLabel("Disposition")).toHaveValue("Spare");
   await expect(what.getByLabel("Expected online")).toHaveValue("false");
   await expect(what.getByLabel("Lifecycle state")).toHaveValue("");
