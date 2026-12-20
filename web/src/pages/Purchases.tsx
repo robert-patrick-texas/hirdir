@@ -623,8 +623,8 @@ function Mismatched({ request }: { request: PurchaseRequest }) {
     <div className="warning" data-testid="request-mismatched" data-count={count}>
       <p>
         {plural(count, "item")} on the lines of this request {count === 1 ? "is" : "are"} of another
-        model than the line&apos;s: 0.6.0 let that in, and an item put on a line now is of the
-        line&apos;s model. Each is put right on its own page.
+        model than the line&apos;s. An earlier release let that in. An item put on a line now is of
+        the line&apos;s model. Each is put right on its own page.
       </p>
       <ul className="plain-list">
         {astray.map((line) => (

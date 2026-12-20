@@ -796,7 +796,7 @@ function PatternList(props: PatternListProps) {
     <fieldset className="extension-list" aria-describedby={`${name}-hint`} ref={box}>
       <legend>New value</legend>
       <p className="hint" id={`${name}-hint`}>
-        {hint} A number is written in the first pattern that fits its digits; one that none fits, or
+        {hint} A number is written in the first pattern that fits its digits. One that none fits, or
         with a letter in it, is kept as typed. A pattern of your own has a # for each digit, the
         digits of a country&apos;s code before the first # alone, and spaces and + - ( ) . / between
         them.

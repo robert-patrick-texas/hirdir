@@ -413,7 +413,7 @@ test("D-161: an item put on a line is of its model, and what 0.6.0 let in is mar
   const mismatch = page.getByTestId("purchase-line-mismatch");
   await expect(mismatch).toContainText("Of another model than its line");
   await expect(mismatch).toContainText(
-    `${noModel} is ${vendor} ${otherPid}, and ${secondLine} is a line of ${vendor} ${pid}. 0.6.0 let that in`,
+    `${noModel} is ${vendor} ${otherPid}, and ${secondLine} is a line of ${vendor} ${pid}. An earlier release let that in`,
   );
   await expect(mismatch).toContainText("To put it right");
 

@@ -98,8 +98,8 @@ function Mismatch({ item }: { item: Item }) {
       <p>
         <span className="badge">Of another model than its line</span>{" "}
         {its ? `${itemName(item)} is ${its}` : `${itemName(item)} has no model`}, and {line.name} is
-        a line of {theirs || "another model"}. 0.6.0 let that in; an item put on a line now is of
-        the line&apos;s model.
+        a line of {theirs || "another model"}. An earlier release let that in. An item put on a
+        line now is of the line&apos;s model.
       </p>
       <p>
         To put it right: where it is of the line&apos;s model, give it that model under Details.

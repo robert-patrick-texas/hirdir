@@ -56,7 +56,7 @@ export function CapacityTrend({ mayEdit }: CapacityTrendProps) {
     <section aria-labelledby="capacity-trend" data-testid="capacity-trend">
       <h2 id="capacity-trend">The balance over time</h2>
       <p>
-        The server records the balance of the whole installation by itself each Monday just after
+        The server records the balance of the whole installation by itself each Monday soon after
         midnight, one record to a week. Recorded again by hand, it replaces that week&apos;s record,
         so a change made in the course of a week shows in its point. A week&apos;s demand and supply
         may be corrected, with a note that says why.

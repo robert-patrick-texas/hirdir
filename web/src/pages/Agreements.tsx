@@ -1107,13 +1107,13 @@ function AgreementRenew(props: AgreementRenewProps) {
       what="agreement"
       follows={
         <p>
-          A renewal gives the agreement its new period, and its new number where it has one. Each
-          contract that shares its period, having no end of its own, keeps its number and follows,
-          takes a new number that begins with the new term, or ends with this term: the form asks
-          for each. Every item under one that follows follows too, and nothing is written to any of
-          them; an item not to be renewed is left behind, its coverage ending with the present term.
-          No member&apos;s status is changed: one that still says Renewal pending or Expired is
-          listed to be reviewed.
+          A renewal gives the agreement its new period, and its new number where it has one. A
+          contract with no end of its own shares the agreement&apos;s period. Each such contract
+          keeps its number and follows, takes a new number from the new term, or ends with this
+          term. The form asks for each. Every item under one that follows follows too, and nothing
+          is written to any of them. An item not to be renewed is left behind, its coverage ending
+          with the present term. No member&apos;s status is changed: one that still says Renewal
+          pending or Expired is listed to be reviewed.
         </p>
       }
       submitLabel="Renew the agreement"

@@ -63,7 +63,7 @@ function groupSpecs(
       label: "Kind",
       kind: "choice",
       options: GROUP_KINDS,
-      hint: "Network: a carrier network, the carrier's private MPLS network, the internet, a Metro Ethernet region or a cloud on-ramp, which the Z side of a circuit may name; not the address ranges under Networks. A collection is a set of circuits of the enterprise's own choosing.",
+      hint: "Network: a carrier network, such as the carrier's private MPLS network, the internet, a Metro Ethernet region or a cloud on-ramp. The Z side of a circuit may name it. It is not an address range under Networks. A collection is a set of circuits of the enterprise's own choosing.",
     },
     {
       name: "carrier_hid",
@@ -427,8 +427,8 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
       <h2 id="group-circuits">Its circuits</h2>
       {network && (
         <p className="hint" data-testid="network-circuits-hint">
-          Those put into it here, and those whose Z side names it, each once: those its Z side
-          brings are marked By its Z side, and leave it by a change of the circuit&apos;s Z side,
+          Those put into it here, and those whose Z side names it, each once. Those its Z side
+          brings are marked By its Z side. They leave it by a change of the circuit&apos;s Z side,
           not here.
         </p>
       )}

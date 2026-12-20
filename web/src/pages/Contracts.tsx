@@ -909,7 +909,7 @@ function InForce({ contract, mayEdit, onChanged, onReload }: InForceProps) {
           What the contract leaves blank comes from{" "}
           <Link to={agreementPath(from.hid)}>{from.name}</Link>, shown lighter and marked Inherited.
           A value marked Overrides is the contract&apos;s own, in place of the agreement&apos;s,
-          even where the two are the same: it stays when the agreement&apos;s changes. A contract
+          even where the two are the same. It stays when the agreement&apos;s changes. A contract
           with no dates of its own ends when its agreement does.
         </p>
       ) : (

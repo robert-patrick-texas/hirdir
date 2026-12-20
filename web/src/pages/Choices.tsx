@@ -51,11 +51,11 @@ export function Choices() {
       <h1>Choices</h1>
       {ofAddresses ? (
         <p data-testid="countries-intro">
-          The countries and states that every address takes its own from: a list shows each by its
-          name and the address keeps its code, as ISO 3166 has them. Every role reads them; an Admin
-          changes them. The United States is always first, and is the country of an address that
-          names none: it may be renamed, and is neither removed nor given another code. A code that
-          an address holds is not changed, nor removed.
+          The countries and states that every address takes its own from, as ISO 3166 has them. A
+          list shows each by its name, and the address keeps its code. Every role reads them; an
+          Admin changes them. The United States is always first, and is the country of an address
+          that names none. It may be renamed, but is neither removed nor given another code. A code
+          that an address holds is not changed, nor removed.
         </p>
       ) : (
         <p>

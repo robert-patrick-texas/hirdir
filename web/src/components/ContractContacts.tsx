@@ -115,7 +115,7 @@ export function ContractContacts(props: ContractContactsProps) {
       <p className="hint">
         {of === "contract"
           ? agreement
-            ? `For each role by itself: where ${name} names nobody of its own, it has those ${agreement.name} names, shown lighter; where it names anybody, it has its own, all of them, in place of the agreement's. Each is a contact record as it is now. The free text of the account manager and the support contact above stays beside these.`
+            ? `Each role is taken by itself. Where ${name} names nobody of its own in a role, it has those ${agreement.name} names, shown lighter. Where it names anybody, it has all its own, in place of the agreement's. Each is a contact record as it is now. The free text of the account manager and the support contact above stays beside these.`
             : `The contact records ${name} names in each role, as they are now. Put into an agreement, it has the agreement's in a role where it names nobody of its own. The free text above stays beside these.`
           : `The contact records ${name} names in each role, as they are now. A contract in it that names nobody of its own in a role has these. The free text above stays beside these.`}
       </p>

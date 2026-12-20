@@ -1325,7 +1325,7 @@ function GroupFacts({ group }: { group: DeviceGroup }) {
       {disputed && (
         <p className="warning" data-testid="owner-disputed">
           The owner above is the group&apos;s, its own or that of the group it is in. At least one
-          current member has another owner, of its own or from the item it is in: see the Owner
+          current member has another owner, of its own or from the item it is in. See the Owner
           column of its members in the grid of items.
         </p>
       )}

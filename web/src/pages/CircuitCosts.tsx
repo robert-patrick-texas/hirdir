@@ -63,11 +63,11 @@ export function CircuitCostsReport() {
       <ReportsNav />
       <h1>Circuit costs</h1>
       <p>
-        What circuits cost in one fiscal year, as the carriers bill them: each cost line counts its
-        monthly cost for every month of the year it is billed in, a whole month in full and a month
-        the circuit is in service for only in part for its days. Beside the year&apos;s cost are the
-        monthly figure on the day the report is of and twelve times that, the annual figure, as
-        support costs are read.
+        What circuits cost in one fiscal year, as the carriers bill them. Each cost line counts its
+        monthly cost for every month of the year it is billed in. A whole month counts in full, and
+        a month the circuit is in service for only in part counts for its days. Beside the
+        year&apos;s cost are the monthly figure on the day of the report and the annual figure,
+        twelve times that. Support costs are read the same way.
       </p>
       <CostsForm
         key={`${view.filter} ${view.year}`}

@@ -291,7 +291,7 @@ export const MEMBER_CHOICES: ReadonlyArray<{ value: MemberChoice; label: string;
       value: "ends",
       label: "End with this term",
       about:
-        "It is let go, as when a site closes: it takes the agreement's present end as its own, and its start where it has none, stays in the agreement, and is marked not to renew; the new term does not carry it.",
+        "It is let go, as when a site closes. It takes the agreement's present end as its own, and its start where it has none. It stays in the agreement, marked not to renew, and the new term does not carry it.",
     },
   ];
 

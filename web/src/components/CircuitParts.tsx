@@ -231,10 +231,10 @@ export function CircuitSides({ circuit }: { circuit: Circuit }) {
       <h2 id="sides">Its two sides</h2>
       <p className="hint">
         The A side is the source and the Z side the destination. A side at a location has that
-        location&apos;s site, region, address and site contacts; one with no location ends outside
-        the network, and its note says where. A Z side may name the carrier&apos;s network it
-        reaches instead. Each side has its dates: a blank date of the Z side is read as the A
-        side&apos;s, and the dates of the side its cost counts at say whether it is in service.
+        location&apos;s site, region, address and site contacts. A side with no location ends
+        outside the network, and its note says where. A Z side may name the carrier&apos;s network
+        it reaches instead. Each side has its dates. A blank date of the Z side is read as the A
+        side&apos;s. The dates of the side its cost counts at say whether it is in service.
       </p>
       {SIDES.map(({ value: side, label }) => {
         const { at, network, note } = sideOf(circuit, side);
@@ -468,9 +468,9 @@ export function CircuitSegments({ circuit, choices, mayEdit, onChanged, read }: 
         Segments
       </h2>
       <p className="hint">
-        The parts of its path from the A side to the Z side, each with its carrier and the ID that
-        carrier gives it: a last mile, a transit provider&apos;s part, a cross-connect. Record those
-        worth recording.
+        The parts of its path from the A side to the Z side, such as a last mile, a transit
+        provider&apos;s part or a cross-connect. Each part has its carrier and the ID that carrier
+        gives it. Record those worth recording.
       </p>
       {/* The sentence says why it is not removed: the field it names is none of this page. */}
       <Problem error={removing.error} shown={["vendor_hid"]} />
@@ -1505,8 +1505,8 @@ function ConnectDevices({
     <section aria-labelledby="connect-devices" className="panel">
       <h3 id="connect-devices">Connect devices</h3>
       <p className="hint">
-        Choose the items and device groups of the inventory it connects, as many as there are, each
-        on its side and with the interface the circuit lands on, if you know it. Then connect them
+        Choose the items and device groups of the inventory it connects, as many as there are. Give
+        each its side, and the interface the circuit lands on if you know it. Then connect them
         together. A device is connected to a circuit once; a retired one is not offered.
       </p>
       <form onSubmit={connect} className="stack" noValidate>
