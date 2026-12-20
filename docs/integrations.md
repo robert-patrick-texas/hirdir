@@ -414,7 +414,7 @@ retire their copy.
 
 | From → to | What | How | Account |
 |---|---|---|---|
-| hirdir → vakr | the devices whose box is ticked for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, circuits on interfaces, and the catalog (P-391) | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
+| hirdir → vakr | the devices whose box is selected for vakr, and those whose box was cleared (P-341), with their sites, regions, models and operators, circuits on interfaces, and the catalog (P-391) | `vakr inventory pull` reads the bundle hirdir writes for vakr (P-346), from a file or an HTTPS address. `vakr inventory plan` shows each change before it is applied | for an HTTPS address, a hirdir service account, View-only |
 | vakr → hirdir | observed status, observed hardware, registrations, and the state that people set in vakr | vakr writes what it reports under the shared names, as two JSON files, one of items and one of device groups, each row leaving out what it does not say. It sends them as two imports: `system` vakr, mode `update` (P-334), `complete` | a hirdir service account, Inventory |
 | hirdir → sunstone | regions, sites, locations, devices, circuits and carrier networks (SI-09). Groups, stacks and operators wait for its SI-06 and SI-07 | `sunstone import` reads a copied file of the bundle of everything hirdir shares, and writes the generated part of its topology (SI-09). Its first import proposes the first matches, and a person confirms them (SI-01) | none: it reads a file, not an HTTPS address |
 | vakr → sunstone | live state and history | sunstone's live-state source for vakr (SI-08): interfaces and what is seen of them in the shared format, and history from vakr's own routes | vakr's integration reader, never a kiosk token |
@@ -507,7 +507,7 @@ stand there.
 | A building system | `https://building.example/detail/{external_id}`, where the ID is the one a person enters on the building |
 | A carrier's portal | `https://carrier.example/portal/`, or `https://carrier.example/portal/circuits/{carrier_circuit_id}` where the portal takes the carrier's ID |
 
-**The box.** Ticking the box makes a registration `pending`. The system takes it at its
+**The box.** Selecting the box makes a registration `pending`. The system takes it at its
 next exchange, and confirms it, and the registration becomes `registered`. vakr takes it
 from the bundle written for it. Another system may take it from hirdir's API, an export,
 or a file of its own. Clearing the box makes it `removed`, which for vakr disables the

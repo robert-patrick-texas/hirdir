@@ -2285,7 +2285,7 @@ its group and from its place; it is handed over and left open with no item writt
 to, and released, so that the next level up decides; the two filters, the summary by
 operator and the summary with `operators=true` are read, and `hirdir operators list`,
 `assign`, `assign --open` and `release` and `hirdir report summary --operators` are
-run. The street-address tick is set on a site and had by a location in it, refused
+run. The street-address box is set on a site and had by a location in it, refused
 beside a shipping address of its own and with no street address, and shown as an
 override of a region's address. A planned location is given to an item and to a
 group; a room in use is refused as a plan; the tree counts what is planned; and a
@@ -2348,7 +2348,7 @@ of each.
 S67, S69 and S72 have it, each in small. An external system of each level is made. The
 general one shows on nothing and takes no registration. The linked one gives a site its
 link, with the ID that was entered for the site encoded for an address. The box of the
-registered one is ticked on two switches that stand alone and on a stack of two, and a
+registered one is selected on two switches that stand alone and on a stack of two, and a
 member of the stack has no box and names its stack. A service account that holds View-only
 then reads the bundle for that system through nginx: the three records and no other, each
 with the status of its registration, and the switch in a site with no code with no site,
@@ -3297,7 +3297,7 @@ seconds:
 | Hardware seen of 2,000 items, only the moment; every one changed | 5.1; 6.1 | 3.3; 4.4 |
 | 2,000 things that are not here, by host name | 1.6, 3.2 s | none applied |
 | 360 stacks with the members seen, only the moment; every one changed | 8.8; 10.0 | 8.2; 9.7 |
-| A bulk edit that ticks or clears 1,000 boxes | 2.9, 3.0 s | 2.6, 2.6 s |
+| A bulk edit that selects or clears 1,000 boxes | 2.9, 3.0 s | 2.6, 2.6 s |
 | 200 stacks registered, or taken out, in one request | | 0.14 to 0.35 s |
 
 The bundle is written while people work: with 8 people who each read a list about once a

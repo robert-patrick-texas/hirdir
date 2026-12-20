@@ -866,7 +866,7 @@ its street address, read as it is asked for and stored nowhere else, and it is s
 every place beneath it too. The flag and `ship_` fields of the record's own are not
 both given, and the flag needs a street address. So a shipping address is set once
 on a region for the sites that share it, a site whose deliveries go to its own door
-ticks one box, and the one site with another destination has it typed in, as an
+selects one box, and the one site with another destination has it typed in, as an
 override that is seen to be one. `ship_instructions` is inherited by itself in the same
 way, so instructions written once on a region reach every dock beneath it. A street
 address is never taken for a shipping address, and coordinates do not inherit.
@@ -1454,7 +1454,7 @@ A file takes a row that gives the status `removed` whatever the system is now, s
 export of an inventory loads back.
 
 An ID that a person entered for an item or a group while the system was linked
-(`external_ids`) passes to the registration that ticking the box makes, unless another
+(`external_ids`) passes to the registration that selecting the box makes, unless another
 record is registered under it by then (P-349).
 
 A person gives no registration an `external_id` that another registration with the system
@@ -1463,9 +1463,9 @@ ID, what the system reports next would be rejected. The refusal names the record
 it. A file is not held to that.
 
 **The box** (P-341, P-349). The page of an item and of a device group shows a box for each
-system that is `registered` and not retired. A person ticks it to ask the system to take
+system that is `registered` and not retired. A person selects it to ask the system to take
 the record: the registration is `pending` until the system confirms it. Cleared, the
-registration is `removed`. The box shows only where ticking it does something, and
+registration is `removed`. The box shows only where selecting it does something, and
 where it does not the page says why:
 
 | Record | A system that identifies the node | A system that identifies the hardware |
@@ -1485,7 +1485,7 @@ models.
 A person registers a record only where the box shows, on its page, by the API and in a
 bulk edit. A registration that is there already is listed, changed and ended wherever it
 is: a switch that joins a stack there is keeps its registration until a person clears it.
-Its page shows such a one as a ticked box that can only be cleared.
+Its page shows such a one as a selected box that can only be cleared.
 A file of registrations and what a tool reports are not held to the box, so that an export
 of an inventory loads back.
 
