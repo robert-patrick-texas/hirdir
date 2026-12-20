@@ -289,7 +289,7 @@ def bring_back(
     back = client.call(target, "POST", f"/users/{user['hid']}/bring-back", body)
     held = back["user"]["role"]
     client.say(
-        f"{back['user']['username']} is active again, with "
+        f"{back['user']['username']} brought back, with "
         + (f"the {held} role" if held else "no role")
         + " and no group"
     )

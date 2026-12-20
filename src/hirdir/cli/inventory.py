@@ -4308,6 +4308,11 @@ CircuitsNamed = Annotated[
 ]
 
 
+def circuits_in_all(count: int) -> str:
+    """How many circuits a group holds now: "1 circuit in all", "2 circuits in all"."""
+    return f"{count:,} {'circuit' if count == 1 else 'circuits'} in all"
+
+
 @circuit_groups.command("add")
 def add_to_circuit_group(
     group: Annotated[str, typer.Argument(help="The group: an HID or a name.")],
@@ -4321,7 +4326,7 @@ def add_to_circuit_group(
     hids = list(dict.fromkeys(find_circuit(target, text)["hid"] for text in named))
     client.call(target, "POST", f"/circuit-groups/{found['hid']}/members", {"circuit_hids": hids})
     now = find_circuit_group(target, found["hid"])
-    client.say(f"{now['name']}: {len(hids)} added, {now['circuits']} circuits in all")
+    client.say(f"{now['name']}: {len(hids)} added, {circuits_in_all(now['circuits'])}")
 
 
 @circuit_groups.command("remove")
@@ -4351,4 +4356,4 @@ def remove_from_circuit_group(
     for member in taken:
         client.call(target, "DELETE", f"/circuit-groups/{found['hid']}/members/{member['hid']}")
     now = find_circuit_group(target, found["hid"])
-    client.say(f"{now['name']}: {len(taken)} removed, {now['circuits']} circuits in all")
+    client.say(f"{now['name']}: {len(taken)} removed, {circuits_in_all(now['circuits'])}")

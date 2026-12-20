@@ -1028,7 +1028,7 @@ own_and_retired() {
 
     cli_run "$work/cli.back" users bring-back pkg-leaver --role viewer
     back=$(sed -n 's/^access code, shown this once: //p' "$work/cli.back")
-    made="$code $(matches '^pkg-leaver is active again, with the viewer role and no group$' "$work/cli.back") $([ -n "$back" ] && [ "$back" != "$leaver_code" ] && echo new)"
+    made="$code $(matches '^pkg-leaver brought back, with the viewer role and no group$' "$work/cli.back") $([ -n "$back" ] && [ "$back" != "$leaver_code" ] && echo new)"
     sign_in pkg-leaver "$leaver_code"
     made="$made $status"
     sign_in pkg-leaver "$back"
@@ -1124,7 +1124,7 @@ own_and_retired() {
     made="$code $(matches 'Example Moving Person, is retired' "$work/cli.err")"
     cli_run "$work/cli.back" users bring-back pkg-mover --contact --role viewer
     back=$(sed -n 's/^access code, shown this once: //p' "$work/cli.back")
-    made="$made $code $(matches '^pkg-mover is active again, with the viewer role and no group$' "$work/cli.back")"
+    made="$made $code $(matches '^pkg-mover brought back, with the viewer role and no group$' "$work/cli.back")"
     api GET "/users/$mover/linked"
     made="$made $(json '[d["user"]["record_status"], d["contact"]["record_status"], [[o["label"], o["record_status"]] for o in d["operators"]]]')"
     sign_in pkg-mover "$back"

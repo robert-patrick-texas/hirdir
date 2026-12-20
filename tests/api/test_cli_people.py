@@ -168,7 +168,7 @@ def test_a_user_is_retired_and_brought_back_from_the_command_line(
         "viewer",
         *as_admin,
     ).stdout.splitlines()
-    assert back[-2] == "klee is active again, with the viewer role and no group"
+    assert back[-2] == "klee brought back, with the viewer role and no group"
     code = back[-1].removeprefix("access code, shown this once: ")
     assert kim.statuses() == {"LM": "active", "contact": "active", "user": "active"}
     signed = desk.client.post(
@@ -244,7 +244,7 @@ def test_each_command_takes_an_hid_where_it_takes_a_name(
     back = run(
         "users", "bring-back", user, "--contact", "--operator", lm, "--role", "inventory", *as_admin
     ).stdout
-    assert back.splitlines()[-2] == "klee is active again, with the inventory role and no group"
+    assert back.splitlines()[-2] == "klee brought back, with the inventory role and no group"
     assert kim.statuses() == {"LM": "active", "contact": "active", "user": "active"}
 
     # An HID of nobody is no user, and a username is not looked for under it.
@@ -280,8 +280,7 @@ def test_a_username_in_the_form_of_an_hid_is_a_username_first(
     assert desk.get(f"/users/{first['hid']}")["record_status"] == "active"
     back = run("users", "bring-back", first["hid"], "--role", "viewer", *as_admin).stdout
     assert (
-        back.splitlines()[-2]
-        == f"{first['hid']} is active again, with the viewer role and no group"
+        back.splitlines()[-2] == f"{first['hid']} brought back, with the viewer role and no group"
     )
 
 

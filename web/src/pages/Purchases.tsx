@@ -503,8 +503,8 @@ export function PurchaseDetail() {
               {optionLabel(REQUEST_STATUSES, record.status)}
               <span className="muted">
                 {" "}
-                · what a person says of it, and Received by itself once every line that is tracked
-                has arrived in full
+                · set by hand, and Received by itself once every line that is tracked has arrived in
+                full
               </span>
             </dd>
             <dt>Requested on</dt>

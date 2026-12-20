@@ -158,7 +158,7 @@ def test_a_circuit_is_set_listed_retired_and_put_into_a_group(run, desk: Desk, w
     assert "Site-3 internet" in group
     assert "Inter-site links" in run("circuit-groups", "list").output
     taken = run("circuit-groups", "remove", "Inter-site links", "Site-3 internet").output
-    assert "1 removed, 1 circuits in all" in taken
+    assert "1 removed, 1 circuit in all" in taken
     run("circuit-groups", "remove", "Inter-site links", "Site-3 internet", expect=4)
 
     assert "Site-3 internet: retired" in run("circuits", "retire", "Site-3 internet").output
@@ -202,7 +202,7 @@ def test_a_z_side_is_given_its_network_and_its_dates_and_a_network_shows_what_re
     refused = run("circuit-groups", "remove", "Example MPLS East", "Site-3 internet", expect=4)
     assert "its Z side names it" in refused.output
     taken = run("circuit-groups", "remove", "Example MPLS East", "EC-0042").output
-    assert "1 removed, 1 circuits in all" in taken
+    assert "1 removed, 1 circuit in all" in taken
     # A collection is no network for a Z side; the refusal names the field.
     run("circuits", "set", "EC-0042", "z_location=", "z_group=Inter-site links", expect=4)
     listed = run("circuit-groups", "list").output
