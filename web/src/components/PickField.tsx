@@ -3,6 +3,7 @@ import { plural } from "../lib/format";
 import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import type { Option } from "../lib/patch";
 import { clearName } from "../lib/pick";
+import { SEARCHING } from "../lib/words";
 import { HintText } from "./Field";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
@@ -179,9 +180,7 @@ export function PickField(props: SearchProps) {
               {none?.(asked, again)}
             </>
           )}
-          {searching && found.loading && !found.data && (
-            <UnderWay words="Searching…" live={false} />
-          )}
+          {searching && found.loading && !found.data && <UnderWay words={SEARCHING} live={false} />}
         </div>
         {options.length > 0 && (
           <ul className="pick-results" aria-label={`${many} that match`}>

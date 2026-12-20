@@ -68,6 +68,7 @@ import { type PersonChoice, personChoice } from "../lib/people";
 import { roleLabel } from "../lib/roles";
 import { USERS_SORT } from "../lib/tableSorts";
 import { useServerSort } from "../lib/useServerSort";
+import { LOADING, NOBODY_CHOSEN } from "../lib/words";
 
 const PAGE = 50;
 
@@ -201,19 +202,19 @@ export function Users() {
         }))}
       />
       <Problem error={users.error} />
-      {users.loading && !users.data && <UnderWay words="Loading…" />}
+      {users.loading && !users.data && <UnderWay words={LOADING} />}
       {users.data && (
         <>
           <p className="hint">
-            A user is the part of a person who signs in. Its name, its email and its numbers are
-            those of its contact, and are changed on the contact, or on the page of the user. The
-            operators are the labels the person works equipment under. A service account and an
-            agent are no person: each holds tokens, and has no contact and no operator.{" "}
+            A user is the account a person signs in with. Its name, email and numbers are its
+            contact's: change them on the contact or on the user's page. Operators are the labels
+            the person looks after items under. A service account and an agent are not people: each
+            holds tokens, with no contact and no operator.{" "}
             {/* 0.9.17: Active users is every account that is not retired (P-314). */}
             {gap === "retired"
-              ? "These accounts are retired: each signs in with nothing, and is brought back on its page."
+              ? "These accounts are retired: none can sign in. Bring one back on its page."
               : gap === ""
-                ? "Active users are every account that is not retired, those disabled among them: Retired users, above, lists the retired."
+                ? "Active users lists every account not retired, the disabled too. Retired users, above, lists the retired."
                 : "Retired accounts are left out: Retired users, above, lists them."}
           </p>
           <div className="scroll">
@@ -679,9 +680,9 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
               setFound({});
               setAnswerableHid(hid);
             }}
-            blank="Nobody chosen"
+            blank={NOBODY_CHOSEN}
             required
-            hint="The person the agent answers to, who holds a role: the agent holds no more than their role, and its tokens are refused while they hold none."
+            hint="The person the agent answers to, who must hold a role. The agent gets no more than that role; its tokens are refused while the person has none."
             error={fields.answerable_hid}
             disabled={action.busy}
           />
@@ -730,7 +731,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
                 // An operator stands for a contact, made or chosen with it.
                 if (ticked) setAlsoContact(true);
               }}
-              hint="The label the person works equipment under, which items, groups and places are given. Unticked for somebody who works no equipment."
+              hint="The label under which the person looks after items, groups and places. Untick it for somebody who looks after none."
               error={fields.operator}
             />
             {alsoOperator && (
@@ -771,7 +772,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
               ? "An agent may be made with no role; its tokens are refused until it has one. It is never Admin, and holds no more than the role of its person."
               : service
                 ? "A service account may be made with no role; its tokens are refused until it has one."
-                : "A person is given a role, here or by a group ticked below that grants one: an account with no role cannot sign in."
+                : "Give a role here, or by a group ticked below that grants one. An account with no role cannot sign in."
           }
           error={fields.role}
         >
@@ -792,7 +793,7 @@ function NewUser({ onCancel, onCreated }: NewUserProps) {
           }))}
           value={groupHids}
           onChange={setGroupHids}
-          empty={groups.data ? "There are no groups." : "Loading…"}
+          empty={groups.data ? "No group yet." : LOADING}
           hint="The user is put in each group ticked, and holds the roles it grants."
           error={gone.length > 0 ? goneWords(gone) : fields.group_hids}
           disabled={action.busy}

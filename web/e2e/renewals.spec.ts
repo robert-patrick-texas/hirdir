@@ -15,7 +15,7 @@
 //          opened; a renewal pending for too long is marked overdue.
 //   P-129  An agreement renewed with two of its three members selected and confirmed
 //          Active at once in the form of the renewal; the third, left Renewal pending,
-//          is to review, and is set Active with Update selected on the agreement's page.
+//          is to review, and is set Active with Change those ticked on the agreement's page.
 //
 // It keeps to the rules of support.ts: an account and names of its own, and nothing
 // changed that another file reads. The worklist is read with a filter of this file's
@@ -150,7 +150,7 @@ test("P-129: an agreement renewed, with a member given a new number and one let 
   // The answer says what was done with each.
   await expect(
     page.getByText(
-      `${agreement} was renewed: ${renewedStarts} to ${renewedEnds}. The contracts that are co-termed with it follow.`,
+      `${agreement} renewed: ${renewedStarts} to ${renewedEnds}. Its co-termed contracts follow.`,
     ),
   ).toBeVisible();
   await expect(page.getByText(`${kept} keeps its number.`)).toBeVisible();
@@ -368,7 +368,7 @@ test("P-127: the worklist counts first, by vendor, and a list's rows when it is 
   await expectClean(page, seen);
 });
 
-test("P-129: two of three members confirmed Active in the renewal, the third with Update selected", async ({
+test("P-129: two of three members confirmed Active in the renewal, the third with Change those ticked", async ({
   page,
   account,
 }) => {
@@ -406,12 +406,12 @@ test("P-129: two of three members confirmed Active in the renewal, the third wit
       members.locator(`tr[data-member="${number}"] [data-mark="to-confirm"]`),
     ).toBeVisible();
   }
-  for (const number of selectedMembers) await members.getByLabel(`Select ${number}`).check();
+  for (const number of selectedMembers) await members.getByLabel(`Tick ${number}`).check();
   const toolbar = form.getByTestId("renew-members-toolbar");
   await toolbar
-    .getByLabel("For those selected: status from the renewal")
+    .getByLabel("For those ticked: status from the renewal")
     .selectOption({ label: "Active" });
-  await toolbar.getByRole("button", { name: "Apply to 2 selected members" }).click();
+  await toolbar.getByRole("button", { name: "Apply to 2 members ticked" }).click();
   for (const number of selectedMembers) {
     await expect(members.locator(`tr[data-member="${number}"]`)).toHaveAttribute(
       "data-status",
@@ -447,15 +447,15 @@ test("P-129: two of three members confirmed Active in the renewal, the third wit
     "renewal_pending",
   );
 
-  // Selected among the members to review, it is selected among the contracts too, and
-  // Update selected sets it Active.
-  await toReview.getByLabel(`Select ${leftPending}`).check();
-  await expect(table.getByLabel(`Select ${leftPending}`)).toBeChecked();
+  // Ticked among the members to review, it is ticked among the contracts too, and
+  // Change those ticked sets it Active.
+  await toReview.getByLabel(`Tick ${leftPending}`).check();
+  await expect(table.getByLabel(`Tick ${leftPending}`)).toBeChecked();
   const update = toReview.getByTestId("update-selected");
   await update
-    .getByLabel(/^Update selected: 1 contract of /)
+    .getByLabel(/^Change those ticked: 1 contract of /)
     .selectOption({ label: "Set the status to Active" });
-  await update.getByRole("button", { name: "Update selected (1)" }).click();
+  await update.getByRole("button", { name: "Change those ticked (1)" }).click();
   await expect(page.getByText(`${leftPending} now says Active.`)).toBeVisible();
   await expect(page.getByTestId("members-to-review")).toHaveCount(0);
   await expect(table.locator(`tr[data-contract="${leftPending}"] [data-status]`)).toHaveAttribute(

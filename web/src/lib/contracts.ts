@@ -34,7 +34,11 @@ export const RENEWAL_PENDING_NOTE = "Renewal pending: go through the account man
 
 /** What is said of a contract or an agreement whose period ended while it still says active. */
 export const LAPSED_NOTE =
-  "Lapsed: its period has ended and its status still says Active. It covers nothing until it is renewed, or said to have expired.";
+  "Lapsed: its period has ended, but its status still says Active. It covers nothing until someone renews it or sets it to Expired.";
+
+/** What is said before a contract is retired. */
+export const RETIRED_CONTRACT_NOTE =
+  "A retired contract covers nothing. Its coverages stay on record.";
 
 /** The contracts that have lapsed, in the grid of contracts. */
 export const LAPSED = "lapsed:eq:true";
@@ -253,7 +257,7 @@ export const RENEW_SPECS: readonly FieldSpec[] = [
     label: "Purchase reference",
     kind: "text",
     maxLength: 200,
-    hint: "The request or the tracking number the new term is bought under. The one of the term before stays with that term.",
+    hint: "The request or tracking number of the new term. The term before keeps its own.",
   },
   { name: "annual_cost", label: "Annual cost", kind: "decimal", places: 2 },
   { name: "support_level", label: "Support level", kind: "text", maxLength: 200 },
@@ -426,7 +430,7 @@ export function endable(coverage: Pick<Coverage, "ends_on">, today: string): boo
 
 /** 0.9.6 (P-213): how an item is left out of a renewal, where an end on the last day is not. */
 export const LEAVE_OUT_NOTE =
-  "To leave an item out of a renewal, mark it not to be renewed before the contract is renewed (Not to be renewed, in the item's details or its model's), or end its coverage on an earlier day.";
+  "To leave an item out of a renewal, first mark it Not to be renewed, in its details or its model's. Or end its coverage on an earlier day.";
 
 /**
  * 0.9.6 (P-213): whether ending a coverage on `day` would change nothing, because the
@@ -507,7 +511,7 @@ export function countedUnder(item: { out_of_service_contracts: readonly { number
 
 /** What is said of an item that a contract still counts while it is out of service. */
 export const COUNTED_NOTE =
-  "Out of service, and still counted by these contracts: the list to send the vendor. A contract counts it where it covers it past today, or where its coverage was ended because the item left, until the vendor has been told, while the term of the contract runs.";
+  "Out of service, but these contracts still count it: the list to send the vendor. A contract counts it if it covers the item past today. It also counts it if the coverage ended in the present term because the item left, until the vendor is told.";
 
 /**
  * The statuses of the contracts that cover an item today, each once, as the item grid

@@ -14,7 +14,7 @@ import { type Joining, knownByHostAlone } from "./stacks";
 
 /** 0.9.8: a member known by its host name alone, beside its row, before it is sent (P-243). */
 export const HOST_ALONE_ROW =
-  "It is known by its host name alone, which the stack takes: give it a name, a serial number with its model or an asset tag first, or untick its box.";
+  "Known by its host name alone, which the stack takes. First give it a name, a serial number with its model or an asset tag. Or untick its box.";
 
 export type DeviceGroup = Schemas["DeviceGroupOut"];
 export type GroupType = DeviceGroup["type"];
@@ -228,7 +228,7 @@ export function stackProblem(type: string, adding: readonly string[]): string {
   if (type !== "stack") return "";
   const masters = adding.filter((role) => role === MASTER).length;
   if (masters > 1) {
-    return "A stack has at most one intended master: more than one of these members is named as it.";
+    return "A stack has at most one intended master: more than one member here is marked as it.";
   }
   return "";
 }
@@ -259,7 +259,7 @@ export const MANAGED_AS: ReadonlyArray<
     label: "One managed node",
     nodes: "One managed node",
     explained:
-      "The cluster is one device on the network, and its members do not appear by themselves: a pair of wireless LAN controllers in HA, with one address to manage.",
+      "The cluster is one device on the network, with one address to manage: two wireless LAN controllers in HA. Its members do not show alone.",
   },
   {
     value: "members",

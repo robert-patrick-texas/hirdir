@@ -97,7 +97,7 @@ test("S32: a request with a line of ten switches: six are received, then four as
   await chooseEntry(newLine, pid, "Model");
   await newLine.getByLabel("Quantity (required)").fill("10");
   await newLine.getByRole("button", { name: "Add line" }).click();
-  await expect(page.getByText(`${line} was added: 10 × ${vendor} ${pid}.`)).toBeVisible();
+  await expect(page.getByText(`${line} added: 10 × ${vendor} ${pid}.`)).toBeVisible();
   await expect(lineRow(page)).toHaveAttribute("data-pending", "10");
   await expect(lineRow(page).getByTestId("line-received")).toHaveText("0");
   await expect(page.getByTestId("request-quantity")).toHaveText("10 items");
@@ -315,7 +315,7 @@ test("D-161: an item put on a line is of its model, and what 0.6.0 let in is mar
   await chooseEntry(newLine, pid, "Model");
   await newLine.getByLabel("Quantity (required)").fill("2");
   await newLine.getByRole("button", { name: "Add line" }).click();
-  await expect(page.getByText(`${secondLine} was added: 2 × ${vendor} ${pid}.`)).toBeVisible();
+  await expect(page.getByText(`${secondLine} added: 2 × ${vendor} ${pid}.`)).toBeVisible();
 
   // An item of the other model is refused on the line, and the answer stands beside its
   // model, naming the line's.
@@ -430,7 +430,7 @@ test("D-161: an item put on a line is of its model, and what 0.6.0 let in is mar
     /^purchase_line_hid:eq:\S+ purchase_line_mismatch:eq:true$/,
   );
   // The line counts them as the item list does: archived items are left out.
-  await expect(page.getByLabel("Include archived")).not.toBeChecked();
+  await expect(page.getByLabel("Show archived")).not.toBeChecked();
   // The server, whose answers were not changed for the list, has none.
   await expect(page.getByTestId("grid-total")).toHaveText("No items");
   await page.unrouteAll({ behavior: "wait" });

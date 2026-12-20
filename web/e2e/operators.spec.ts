@@ -506,7 +506,7 @@ test("what nobody is assigned to is counted and found, and a bulk edit assigns t
     `./items?filter=${encodeURIComponent(`${filter} effective.operator_hid:empty:true`)}`,
   );
   await expect(page.getByTestId("grid-total")).toHaveText("1 item");
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await page.getByRole("button", { name: "Bulk edit" }).click();
   const bulk = page.getByTestId("bulk-edit");
   await bulk.getByLabel("Field to change").selectOption({ label: "Operator" });

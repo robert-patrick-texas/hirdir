@@ -14,6 +14,7 @@ import { useAction, useRemoved } from "../lib/hooks";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
 import { useSorting } from "../lib/useSorting";
+import { NO_CONTACT_CHOSEN, WHOLE_NUMBER } from "../lib/words";
 import { ConfirmButton } from "./ConfirmButton";
 import { ContactField } from "./ContactField";
 import { Dash } from "./ContractParts";
@@ -97,7 +98,7 @@ export function ContractContacts(props: ContractContactsProps) {
             path: { hid: record.hid, link_hid: naming.hid },
           }),
     );
-    if (result.ok) onChanged(`${who} is no longer named as ${roleOne(naming.role)} of ${name}.`);
+    if (result.ok) onChanged(`${who} is no longer ${roleOne(naming.role)} of ${name}.`);
   }
 
   function setPriority(link: string, version: number, priority: number) {
@@ -240,7 +241,7 @@ export function ContractContacts(props: ContractContactsProps) {
                               <p>
                                 The contact record itself stays.
                                 {of === "contract" && agreement
-                                  ? ` Should ${name} name nobody left in this role, it has those of ${agreement.name} again.`
+                                  ? ` If ${name} names nobody else in this role, it takes those of ${agreement.name} again.`
                                   : ""}
                               </p>
                             </ConfirmButton>
@@ -269,7 +270,7 @@ function SourceText({
   agreement: { hid: string; name: string } | null;
 }) {
   const count = list.value.length;
-  if (list.source === "none" || count === 0) return <span className="muted">nobody is named</span>;
+  if (list.source === "none" || count === 0) return <span className="muted">nobody named</span>;
   if (list.source === "agreement") {
     return (
       <span className="inherited">
@@ -335,10 +336,10 @@ function NameContact(props: {
             name="contact_hid"
             value={contact}
             onChange={setContact}
-            blank="No contact chosen"
+            blank={NO_CONTACT_CHOSEN}
             disabled={action.busy}
             error={refused.contact_hid}
-            hint="A contact record, made under Contacts. A retired one is not offered."
+            hint="A contact record from Contacts. A retired one is not offered."
           />
           <SelectField
             label="Role"
@@ -367,9 +368,7 @@ function NameContact(props: {
             maxLength={4}
             autoComplete="off"
             disabled={action.busy}
-            error={
-              refused.priority ?? (typed !== "" && order === null ? "A whole number." : undefined)
-            }
+            error={refused.priority ?? (typed !== "" && order === null ? WHOLE_NUMBER : undefined)}
             hint="1 is listed first. Left blank, after the last one of the role."
           />
         </div>

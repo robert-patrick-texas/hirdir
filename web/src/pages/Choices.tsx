@@ -16,6 +16,7 @@ import type { Option } from "../lib/patch";
 import { reordered } from "../lib/reorder";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, saved } from "../lib/words";
 import { CountriesList, StatesList } from "./CountryLists";
 
 type Choice = Schemas["ChoiceOut"];
@@ -161,7 +162,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     // other button: a stale one offers Reload, and the list read at once would take it away
     // (P-386 (2)).
     choices.reload();
-    setDone(`${choice.value} was moved.`);
+    setDone(`${choice.value} moved.`);
   }
 
   async function remove(choice: Choice) {
@@ -169,17 +170,17 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/choices/{hid}", { path: { hid: choice.hid } }),
     );
-    if (result.ok) changed(`${choice.value} was removed.`);
+    if (result.ok) changed(`${choice.value} removed.`);
   }
 
   return (
     <>
       {list === "item_condition" && (
         <p className="hint">
-          The condition of an item: the state of its hardware, as a person knows it. Health is
-          worked out from the six values the list starts with: good is good, degraded and suspect
-          are degraded, failed and dead are failed, and untested is unknown. A value added here is a
-          condition like any other, and says nothing about health either way.
+          The condition of an item: the state of its hardware, as a person knows it. Health comes
+          from the first six values: good is good; degraded and suspect are degraded; failed and
+          dead are failed; untested is unknown. A value added here is a condition like any other,
+          but says nothing about health.
         </p>
       )}
 
@@ -188,7 +189,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       <Problem error={action.refusal(null)} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {choices.loading && !choices.data && <UnderWay words="Loading…" />}
+      {choices.loading && !choices.data && <UnderWay words={LOADING} />}
       {choices.data && sorted && (
         <p className="actions">
           <button type="button" onClick={sorting.reset}>
@@ -266,8 +267,8 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
                         disabled={action.busy}
                       >
                         <p>
-                          A value that a record still holds is not removed: the server refuses, and
-                          the value can be made inactive instead.
+                          The server refuses to remove a value that a record still holds. Stop
+                          offering it instead.
                         </p>
                       </ConfirmButton>
                       <Problem error={action.refusal(choice.hid)} onReload={choices.reload} />
@@ -278,7 +279,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={mayEdit ? 4 : 3} className="muted">
-                    This list has no values.
+                    No value in this list.
                   </td>
                 </tr>
               )}
@@ -291,7 +292,7 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
           key={list}
           list={list}
           after={rows.reduce((highest, choice) => Math.max(highest, choice.sort), 0)}
-          onCreated={(choice) => changed(`${choice.value} was added.`)}
+          onCreated={(choice) => changed(`${choice.value} added.`)}
         />
       )}
     </>
@@ -335,7 +336,7 @@ function ChoiceRow({ choice, onChanged, onReload, onRemoved }: ChoiceRowProps) {
     // The label is held as it was sent, which the value read again has: no change made
     // meanwhile by somebody else.
     setLabel(label.trim());
-    onChanged(`${choice.value} was saved.`);
+    onChanged(saved(choice.value));
   }
 
   return (

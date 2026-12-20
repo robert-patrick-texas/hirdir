@@ -60,7 +60,7 @@ test("rows are ticked by their boxes and by the one in the heading, and the butt
   // A box to each row: two ticked, one after the other, both stay ticked.
   await rowBox(page, vendors[0]).check();
   await rowBox(page, vendors[2]).check();
-  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
   await expect(copy).toHaveText("Copy (2)");
   await expect(page.getByRole("button", { name: "Export CSV (2)" })).toBeEnabled();
   await expect(all).not.toBeChecked();
@@ -79,7 +79,7 @@ test("rows are ticked by their boxes and by the one in the heading, and the butt
   // Pressing a row ticks it, and unticks nothing else; pressed again, it is unticked.
   await rowBox(page, vendors[0]).check();
   await gridRow(page, vendors[1]).locator('[col-id="review_status"]').click();
-  await expect(page.getByTestId("grid-selected")).toContainText("2 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("2 ticked");
   await expect(rowBox(page, vendors[1])).toBeChecked();
   await expect(rowBox(page, vendors[0])).toBeChecked();
   await expect(copy).toHaveText("Copy (2)");
@@ -111,10 +111,10 @@ test("rows are ticked by their boxes and by the one in the heading, and the butt
   await expect(copy).toHaveText("Copy (1)");
 
   // All that match is a count, not the rows.
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await expect(copy).toHaveText("Copy (all 3)");
   await expect(page.getByRole("button", { name: "Export JSON (all 3)" })).toBeEnabled();
-  await page.getByRole("button", { name: "Clear selection" }).click();
+  await page.getByRole("button", { name: "Untick all" }).click();
   await expect(copy).toHaveText("Copy");
   await expectClean(page, seen);
 });
@@ -241,7 +241,7 @@ test("Shift with a press or with Space ticks the rows from the one last pressed 
         ),
       );
   const clear = async () => {
-    await page.getByRole("button", { name: "Clear selection" }).click();
+    await page.getByRole("button", { name: "Untick all" }).click();
     await expect.poll(ticked).toEqual([]);
   };
   await expect(row(0)).toHaveAttribute("row-index", "0");
@@ -285,7 +285,7 @@ test("Shift with a press or with Space ticks the rows from the one last pressed 
     .locator(".ag-selection-checkbox input")
     .click({ modifiers: ["Shift"] });
   await expect.poll(ticked).toEqual([0, 2, 3, 4, 5, 6, 9]);
-  await expect(page.getByTestId("grid-selected")).toContainText("7 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("7 ticked");
   await expectClean(page, seen);
 });
 
@@ -327,13 +327,13 @@ test("Shift across rows not read yet ticks the rows read and the row pressed, an
     .click({ modifiers: ["Shift"] });
   // 3 to 99 and 200 to 245 are ticked, the row pressed among them; 100 rows were not read.
   await expect(row(245).locator(".ag-selection-checkbox input")).toBeChecked();
-  await expect(page.getByTestId("grid-selected")).toContainText("143 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("143 ticked");
   await expect(page.getByTestId("grid-range-unread")).toHaveText(
     " · 100 rows between were not read yet, and so not ticked: scroll through them, then press again with Shift",
   );
   // The next press without Shift lets the words go.
   await row(247).locator('[col-id="review_status"]').click();
   await expect(page.getByTestId("grid-range-unread")).toHaveCount(0);
-  await expect(page.getByTestId("grid-selected")).toContainText("144 selected");
+  await expect(page.getByTestId("grid-selected")).toContainText("144 ticked");
   await expectClean(page, seen);
 });

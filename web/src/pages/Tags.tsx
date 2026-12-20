@@ -16,6 +16,7 @@ import { safeColour } from "../lib/operators";
 import type { FieldSpec } from "../lib/patch";
 import { allows } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
+import { LOADING, saved } from "../lib/words";
 
 type Tag = Schemas["TagOut"];
 
@@ -79,17 +80,14 @@ export function Tags() {
     const result = await action.run(() =>
       api.request("delete", "/api/v1/tags/{hid}", { path: { hid: tag.hid } }),
     );
-    if (result.ok) changed(`The tag ${tag.label} was removed.`);
+    if (result.ok) changed(`Tag ${tag.label} removed.`);
   }
 
   return (
     <>
       <AdminNav />
       <h1>Tags</h1>
-      <p>
-        A tag is made here before it is put on a record. A tag that is on any record cannot be
-        removed.
-      </p>
+      <p>Make a tag here, then put it on records. A tag on any record cannot be removed.</p>
       {mayEdit && !adding && (
         <p className="actions">
           <button
@@ -111,7 +109,7 @@ export function Tags() {
           create={(body) => api.request("post", "/api/v1/tags", { body })}
           onCreated={(tag) => {
             setAdding(false);
-            changed(`The tag ${tag.label} was created.`);
+            changed(`Tag ${tag.label} created.`);
           }}
           onCancel={() => setAdding(false)}
           submitLabel="Create tag"
@@ -121,7 +119,7 @@ export function Tags() {
       <Problem error={action.error} />
       <Problem error={removed.error} />
       <Notice text={done} />
-      {tags.loading && !tags.data && <UnderWay words="Loading…" />}
+      {tags.loading && !tags.data && <UnderWay words={LOADING} />}
       {tags.data && (
         <div className="scroll">
           <table>
@@ -174,7 +172,7 @@ export function Tags() {
                         </button>
                         <ConfirmButton
                           label="Remove"
-                          title={`Remove the tag ${tag.label}?`}
+                          title={`Remove tag ${tag.label}?`}
                           confirmLabel="Remove tag"
                           onConfirm={() => remove(tag)}
                           disabled={action.busy || tag.uses > 0}
@@ -190,7 +188,7 @@ export function Tags() {
                         tag={tag}
                         onSaved={() => {
                           close(tag.hid, true);
-                          changed(`The tag ${tag.label} was saved.`);
+                          changed(saved(`Tag ${tag.label}`));
                         }}
                         onClose={() => close(tag.hid)}
                         onReload={tags.reload}
@@ -203,7 +201,7 @@ export function Tags() {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={mayEdit ? 5 : 4} className="muted">
-                    There are no tags.
+                    No tag yet.
                   </td>
                 </tr>
               )}

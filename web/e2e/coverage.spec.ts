@@ -57,7 +57,7 @@ async function selectCoverage(page: Page, ...names: string[]) {
       .locator('[col-id="item.serial_number"]')
       .click(at === 0 ? {} : { modifiers: ["ControlOrMeta"] });
   }
-  await expect(page.getByTestId("grid-selected")).toContainText(`${names.length} selected`);
+  await expect(page.getByTestId("grid-selected")).toContainText(`${names.length} ticked`);
 }
 
 // P-309: each answer of the server is waited for before what the page shows of it is
@@ -179,7 +179,7 @@ test("five switches are put under one contract from the item grid", async ({ pag
   await page.goto(`./items?filter=${encodeURIComponent(own)}`);
   await listedItems;
   await expect(page.getByTestId("grid-total")).toHaveText("5 items");
-  await page.getByRole("button", { name: "Select all that match" }).click();
+  await page.getByRole("button", { name: "Tick all that match" }).click();
   await page.getByRole("button", { name: "Cover with a contract" }).click();
   const cover = page.getByTestId("cover-items");
   await expect(cover.getByRole("heading", { name: "Cover 5 items with a contract" })).toBeVisible();

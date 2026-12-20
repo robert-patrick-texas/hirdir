@@ -230,7 +230,7 @@ export interface DataGridProps<T> {
   within?: GridWithin;
   /**
    * The switches as a link asks for them, for this visit, instead of the ones
-   * remembered: a link to archived items turns Include archived on.
+   * remembered: a link to archived items turns Show archived on.
    */
   startSwitches?: { archived?: boolean; drafts?: boolean } | null;
   /** More to put in the toolbar, such as the button for a new record. */
@@ -1031,7 +1031,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   }
 
   const count = !readable
-    ? `No ${noun[1]} are shown: the filter in force cannot be read`
+    ? `No ${noun[1]} shown: the filter in force cannot be read`
     : total === null
       ? ""
       : total === 0
@@ -1154,8 +1154,8 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         <section className="panel" aria-labelledby={`grid-${id}-refused`}>
           <h2 id={`grid-${id}-refused`}>Copy by hand</h2>
           <p>
-            The browser did not let this page write to the clipboard. The rows are selected below:
-            copy them with Ctrl+C.
+            The browser did not let this page write to the clipboard. Copy the highlighted rows
+            below with Ctrl+C.
           </p>
           <textarea
             ref={refusedBox}
@@ -1180,25 +1180,25 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           {allMatching && total !== null && (
             <span data-testid="grid-selected">
               {" "}
-              · all {plural(total, noun[0], noun[1])} that match the filter selected
+              · all {plural(total, noun[0], noun[1])} that match the filter ticked
             </span>
           )}
           {!allMatching && selected > 0 && (
-            <span data-testid="grid-selected"> · {selected.toLocaleString("en-US")} selected</span>
+            <span data-testid="grid-selected"> · {selected.toLocaleString("en-US")} ticked</span>
           )}
           {/* 0.9.7: a Shift range that crossed rows not read yet says so. */}
           {rangeNote && <span data-testid="grid-range-unread"> · {rangeNote}</span>}
         </p>
         <fieldset className="grid-selected-actions" disabled={!grid}>
-          <legend className="visually-hidden">The selected rows</legend>
+          <legend className="visually-hidden">The rows ticked</legend>
           {!allMatching && (
             <button type="button" onClick={selectAllMatching} disabled={!total}>
-              Select all that match
+              Tick all that match
             </button>
           )}
           {some && (
             <button type="button" onClick={clearSelection}>
-              Clear selection
+              Untick all
             </button>
           )}
           {entity && (
@@ -1248,7 +1248,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
               }
               title={
                 action.rowsOnly && allMatching
-                  ? "Select the rows themselves: this takes particular rows."
+                  ? "Tick rows one by one: this action takes particular rows."
                   : undefined
               }
               onClick={() => {
@@ -1276,20 +1276,20 @@ export function DataGrid<T>(props: DataGridProps<T>) {
         {note}
       </p>
       <p className="hint">
-        Click a heading to sort, and hold Shift to sort by a further column. Click a row, or the box
-        at its left, to tick it or untick it: the other rows stay as they are. Shift with a click,
-        or with Space, ticks the rows from the one clicked last to this one, and unticks nothing. A
-        click on a link follows it and ticks nothing. The box in the heading ticks the rows read so
-        far, and clears them. A double click opens the row. With the keyboard: Enter on a heading
-        sorts, Ctrl+Enter opens its filter, Space selects a row, and Enter opens it, or on a value
-        that names another record opens that record.
+        Press a heading to sort; hold Shift to sort by one more column. Press a row, or its box, to
+        tick or untick it; other rows stay as they are. Shift with a press, or with Space, ticks the
+        rows from the one pressed last to this one, and unticks nothing. A press on a link follows
+        it and ticks nothing. The box in the heading ticks the rows read so far, or clears them.
+        Press a row twice, quickly, to open it. With the keyboard: Enter on a heading sorts, and
+        Ctrl+Enter opens its filter. Space ticks a row, and Enter opens it, or the record its value
+        names.
         {entity &&
-          " Copy and Export take the selected rows, with the columns on show and hid first. With no row selected, Export takes every row that matches."}
+          " Copy and Export take the rows ticked, with the columns shown and the HID first. With no row ticked, Export takes every row that matches."}
         {entity &&
           namesPlaces(entity) &&
-          " With Places by code they write each place the short way, by the codes of its site and its own, as S2 > R102, which loads back to the same place."}
+          " With Places by code, they write each place by the code of its site and its own, as S2 > R102. That loads back to the same place."}
         {minor &&
-          ` Until ${minor.label} is on, minor items are left out of the grid, and so of what is copied, exported and edited in bulk.`}
+          ` Until ${minor.label} is on, the grid leaves out minor items, and so do Copy, Export and Bulk edit.`}
       </p>
     </div>
   );

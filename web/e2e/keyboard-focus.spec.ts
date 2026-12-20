@@ -550,7 +550,7 @@ for (const { why, name, says, refusals } of [
 async function bulkEdit(page: Page, filter: string, count: number) {
   await page.goto(`./items?filter=${encodeURIComponent(filter)}`);
   await expect(page.getByTestId("grid-total")).toHaveText(`${count} items`);
-  await press(page.getByRole("button", { name: "Select all that match" }));
+  await press(page.getByRole("button", { name: "Tick all that match" }));
   const opener = page.getByRole("button", { name: /^Bulk edit/ });
   await press(opener);
   const panel = page.getByTestId("bulk-edit");
@@ -602,11 +602,7 @@ test("a bulk edit that was applied puts the keyboard on its preview, and gives i
   await press(panel.getByRole("button", { name: "Close" }));
   await expect(panel).toHaveCount(0);
   await expect(opener).toBeDisabled();
-  await expectKeyboardOn(
-    page,
-    settled,
-    page.getByRole("button", { name: "Select all that match" }),
-  );
+  await expectKeyboardOn(page, settled, page.getByRole("button", { name: "Tick all that match" }));
   await expectClean(page, seen);
 });
 

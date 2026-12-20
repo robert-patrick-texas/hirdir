@@ -459,7 +459,7 @@ test("P-280: a service account and a person with no contact, and the gaps of eac
   // 0.9.15: a person with no role, and no group that grants one, is refused at the role,
   // which the form says under it, and nothing is made (P-299).
   const role = form.getByLabel("Role");
-  await expect(form).toContainText("an account with no role cannot sign in");
+  await expect(form).toContainText("An account with no role cannot sign in");
   await form.getByRole("button", { name: "Create user" }).click();
   await expect(role).toHaveAttribute("aria-invalid", "true");
   await expect(form.locator(".field-error")).toContainText(

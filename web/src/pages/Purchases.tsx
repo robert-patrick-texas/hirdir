@@ -48,6 +48,7 @@ import type { SortFields } from "../lib/sort";
 import { useServerSort } from "../lib/useServerSort";
 import { oneLink, page } from "../lib/valueLinks";
 import { broughtPaths, siteOption } from "../lib/within";
+import { LOADING, saved } from "../lib/words";
 
 const LINES_PAGE = 50;
 // The most items of one line the page lists itself: the grid of items holds them all.
@@ -165,7 +166,7 @@ const REQUEST_SPECS: FieldSpec[] = [
     kind: "text",
     required: true,
     maxLength: 120,
-    hint: "The RITM or other request number. It holds no /, which separates it from the number of a line.",
+    hint: "The RITM or other request number, with no /: a / separates it from a line's number.",
   },
   { name: "requested_on", label: "Requested on", kind: "date" },
   {
@@ -196,11 +197,11 @@ export function Purchases() {
       <PurchasesNav />
       <h1>Purchases</h1>
       <p>
-        A purchase request records what was asked for: a model and how many, on each of its lines. A
-        request and its lines are not inventory, and are in no count. Receiving a line says which
-        items arrived, and makes them, in the state Delivered. A line of something this inventory
-        does not follow, as cable ties or a monitor, has its part number and no model: it is not
-        tracked, takes no item, and the request is not kept waiting for it.
+        A purchase request records what was asked for: a model and how many, on each line. Requests
+        and lines are not inventory, and are in no count. Receiving a line names the items that
+        arrived and makes them, in the state Delivered. A line for something this inventory does not
+        follow, as cable ties or a monitor, has a part number and no model. It is not tracked, takes
+        no item, and the request does not wait for it.
       </p>
       {adding && (
         <CreateForm<Schemas["PurchaseRequestCreate"], PurchaseRequest>
@@ -212,7 +213,7 @@ export function Purchases() {
           onCancel={() => setAdding(false)}
           submitLabel="Create request"
         >
-          <p className="hint">Its lines are added on its own page, once it is made.</p>
+          <p className="hint">Add its lines on its own page, once it is made.</p>
         </CreateForm>
       )}
       <DataGrid<PurchaseRequest>
@@ -353,7 +354,7 @@ const LINE_COLUMNS: GridColumn<PurchaseLine>[] = [
     value: (line) => String(line.mismatched_items),
     hint: (line) =>
       line.mismatched_items > 0
-        ? `${plural(line.mismatched_items, "item on it is", "items on it are")} of another model than the line's, which 0.6.0 let in: to be put right`
+        ? `${plural(line.mismatched_items, "item on it is", "items on it are")} of another model than the line's: to be put right`
         : "",
     numeric: true,
     hide: true,
@@ -491,7 +492,7 @@ export function PurchaseDetail() {
       </h1>
       <Problem error={request.error} />
       <Notice text={done} />
-      {request.loading && !record && <UnderWay words="Loading…" />}
+      {request.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         <>
           <dl className="facts" data-testid="request-facts">
@@ -544,7 +545,7 @@ export function PurchaseDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The request was saved.")}
+                onSaved={() => changed(saved("Request"))}
                 onReload={request.reload}
               />
             </section>
@@ -690,7 +691,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
       <h2 id="lines">Lines</h2>
       <Problem error={lines.error} />
       <Problem error={removed.error} />
-      {lines.loading && !lines.data && <UnderWay words="Loading…" />}
+      {lines.loading && !lines.data && <UnderWay words={LOADING} />}
       {lines.data && rows.length === 0 && (
         <p className="muted">{request.reference} has no line yet.</p>
       )}
@@ -698,7 +699,7 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
         <div className="scroll">
           <table data-testid="purchase-lines" className="request-lines wrap-heads">
             <caption className="visually-hidden">
-              The lines of {request.reference}, by their numbers until a header is clicked
+              The lines of {request.reference}, by their numbers until a heading is pressed
             </caption>
             <thead>
               <tr>
@@ -897,13 +898,11 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
         <AddLine
           request={request}
           onCancel={() => setAdding(false)}
-          onAdded={(made) =>
-            changed(`${made.name} was added: ${made.quantity} × ${lineWhat(made)}.`)
-          }
+          onAdded={(made) => changed(addedText(made))}
           onAddedAnother={(made) => {
             // The form stays open for the next line; the lines are read again.
             setOpen(null);
-            onChanged(`${made.name} was added: ${made.quantity} × ${lineWhat(made)}.`);
+            onChanged(addedText(made));
           }}
         />
       )}
@@ -911,19 +910,24 @@ function Lines({ request, mayEdit, turn, onChanged }: LinesProps) {
   );
 }
 
+/** What is said of a line just added. */
+function addedText(line: PurchaseLine): string {
+  return `${line.name} added: ${line.quantity} × ${lineWhat(line)}.`;
+}
+
 /** What is said beneath the model of a line, as the line stands. */
 function modelHint(line: PurchaseLine | null): string {
   if (line === null) {
-    return "The model of the catalog. Left blank, the line is not tracked: it takes no item, is in no count, and the request is not kept waiting for it, as for cable ties or a monitor. It then needs its part number.";
+    return "A model of the catalog. Left blank, the line is not tracked: it takes no item, is in no count, and the request does not wait for it. It then needs its part number.";
   }
   const stays = modelStays(line);
   if (stays) {
-    return `Corrected at any time, a typing error among them. ${stays} Where it is corrected, say beneath it what becomes of the items.`;
+    return `Correct it at any time, as for a typing error. ${stays} If you correct it, say below what becomes of the items.`;
   }
   if (line.catalog_entry_hid === null) {
     return "The line is not tracked. Given a model, it is tracked: it takes items, and what is still to come on it is counted.";
   }
-  return "Corrected at any time. Nothing has arrived on it, so the model may also be taken off, and the line is then not tracked.";
+  return "Correct it at any time. Nothing has arrived on it, so you may also remove the model. The line is then not tracked.";
 }
 
 /** The fields of a line that a form sets. */
@@ -980,7 +984,7 @@ function lineSpecs(
       kind: "integer",
       required: true,
       hint: line
-        ? `At least 1, and never below the ${line.received_quantity} that arrived. A line that is no longer wanted is taken back by lowering it to that.`
+        ? `At least 1, and never below the ${line.received_quantity} that arrived. To take back a line no longer wanted, lower it to that.`
         : "How many. At least 1.",
     },
     {
@@ -1230,10 +1234,10 @@ function Receive({
         <form onSubmit={submit} className="stack" noValidate>
           <p className="hint">
             {plural(line.pending_quantity, "item is", "items are")} still to come on this line. Each
-            item that arrived is made in the state Delivered, of this model, naming this line: all
-            of them, or none. Delivered is not a state that counts, so they are in no component
-            count until they are handed to the team. Say what arrived by what it is known by, or how
-            many arrived that nothing is known of yet, or both.
+            item that arrived is made in the state Delivered, of this model, on this line: all of
+            them, or none. Delivered does not count, so they are in no component count until the
+            team takes them. Say what arrived by what it is known by, or how many arrived with
+            nothing known of them yet, or both.
           </p>
           <Problem error={action.error} shown={known} labels={labels} onReload={onReload} />
           {found.error && (
@@ -1280,7 +1284,7 @@ function Receive({
               autoComplete="off"
               disabled={action.busy}
               error={found.countError || refused.quantity}
-              hint={`Each is given a name made from the line, as ${line.name}-003, to be known by until it has a serial number, which is given to it by hand or by a file that names it so.`}
+              hint={`Each gets a name from the line, as ${line.name}-003, until it has a serial number. Give that by hand or by a file.`}
             />
             <TextField
               label="Delivered on"
@@ -1408,7 +1412,7 @@ function Arrived({ line, onClose }: { line: PurchaseLine; onClose: () => void })
     <section className="panel" aria-labelledby="arrived-on" data-testid="arrived-items">
       <h3 id="arrived-on">Arrived on {line.name}</h3>
       <Problem error={items.error} />
-      {items.loading && !items.data && <UnderWay words="Loading…" />}
+      {items.loading && !items.data && <UnderWay words={LOADING} />}
       {items.data && rows.length === 0 && <p className="muted">Nothing has arrived on it yet.</p>}
       {rows.length > 0 && (
         <div className="scroll">

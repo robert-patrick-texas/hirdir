@@ -152,7 +152,7 @@ test("S43: the contacts in force, own or from the agreement, with their source",
   await inForceRow(page, other).getByRole("button", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove the naming" }).click();
   await expect(
-    page.getByText(`${other} is no longer named as account manager of ${ownContact}.`),
+    page.getByText(`${other} is no longer account manager of ${ownContact}.`),
   ).toBeVisible();
   await expect(inForceRow(page, manager)).toHaveAttribute("data-source", "agreement");
   await expect(inForceRow(page, other)).toHaveCount(0);

@@ -19,6 +19,7 @@ import { useChoices, useRules } from "../lib/lists";
 import { allows } from "../lib/roles";
 import { groupWords, sameWords } from "../lib/stacks";
 import type { Chosen, GridView } from "../lib/transfer";
+import { LOADING, SHOW_ARCHIVED, SHOW_DRAFTS } from "../lib/words";
 
 type Item = Schemas["ItemOut"];
 
@@ -31,7 +32,7 @@ interface Rows {
 
 /**
  * Items: the main grid, the filter box, and the form for a new item. The grid leaves
- * minor items out until Include minor items is turned on. The rows selected are edited
+ * minor items out until Show minor items is turned on. The rows ticked are edited
  * in bulk, or put under a contract, in one request.
  */
 export function Items() {
@@ -126,7 +127,7 @@ export function Items() {
           onClose={() => setCover(null)}
         />
       )}
-      {!ready && <UnderWay words="Loading…" />}
+      {!ready && <UnderWay words={LOADING} />}
       {ready && (
         <DataGrid<Item>
           // Made anew on every visit, the same address asked again among them: Find an
@@ -172,8 +173,8 @@ export function Items() {
                 }
               : null
           }
-          switches={{ archived: "Include archived", drafts: "Include drafts" }}
-          minor={{ label: "Include minor items", without: MAJOR_ITEMS, start: withMinor }}
+          switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
+          minor={{ label: "Show minor items", without: MAJOR_ITEMS, start: withMinor }}
         >
           {mayChange && !adding && (
             <button type="button" className="primary" onClick={() => setAdding(true)}>

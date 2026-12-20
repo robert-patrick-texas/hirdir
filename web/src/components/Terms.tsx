@@ -4,6 +4,7 @@
 import { api, type Schemas } from "../api";
 import { useLoad } from "../lib/hooks";
 import { useMoney } from "../lib/lists";
+import { LOADING } from "../lib/words";
 import { Problem } from "./Problem";
 import { TermsTable } from "./TermsTable";
 import { UnderWay } from "./UnderWay";
@@ -59,13 +60,13 @@ export function ContractTerms({ contract, turn }: ContractTermsProps) {
   const money = useMoney();
   return (
     <section aria-labelledby="terms">
-      <h2 id="terms">Its history: the parts before this one</h2>
+      <h2 id="terms">Earlier terms</h2>
       <Problem error={terms.error} />
-      {terms.loading && !terms.data && <UnderWay words="Loading…" />}
+      {terms.loading && !terms.data && <UnderWay words={LOADING} />}
       {terms.data && terms.data.length === 0 && (
         <p className="muted" data-testid="no-terms">
-          The contract has not been renewed, nor joined or left an agreement: this is the first part
-          of its history.
+          Never renewed, and never joined or left an agreement: this is the first part of its
+          history.
         </p>
       )}
       {terms.data && terms.data.length > 0 && (
@@ -73,7 +74,7 @@ export function ContractTerms({ contract, turn }: ContractTermsProps) {
           terms={terms.data}
           testId="contract-terms"
           money={money}
-          caption="Each part of the history of the contract before the present one, the latest first: its days, what began it, the agreement it was in, and the number, the period and the purchase reference it had, and when the change that ended it was made: the purchase history of the contract. A date shown lighter is its agreement's, from the agreement's term the part began in"
+          caption="The contract's earlier parts, latest first: days, what began each, its agreement, number, period, purchase reference, and when its end was recorded. A lighter date is the agreement's, from the term the part began in"
           inheritedFrom={(term) =>
             (term.agreement_hid && names[term.agreement_hid]) || "its agreement"
           }
@@ -110,12 +111,12 @@ export function AgreementTerms({ agreement, turn }: AgreementTermsProps) {
   const money = useMoney();
   return (
     <section aria-labelledby="agreement-terms">
-      <h2 id="agreement-terms">Terms before this one</h2>
+      <h2 id="agreement-terms">Earlier terms</h2>
       <Problem error={terms.error} />
-      {terms.loading && !terms.data && <UnderWay words="Loading…" />}
+      {terms.loading && !terms.data && <UnderWay words={LOADING} />}
       {terms.data && terms.data.length === 0 && (
         <p className="muted" data-testid="no-terms">
-          The agreement has not been renewed: this is its first term.
+          Never renewed: this is its first term.
         </p>
       )}
       {terms.data && terms.data.length > 0 && (
@@ -123,7 +124,7 @@ export function AgreementTerms({ agreement, turn }: AgreementTermsProps) {
           terms={terms.data}
           testId="agreement-terms"
           money={money}
-          caption="Each term with the number, the period and the purchase reference it had, and when it was renewed: the purchase history of the agreement. The contracts co-termed with it followed each renewal, and have no term of their own for it"
+          caption="Each earlier term, with its number, period and purchase reference, and when it was renewed. Its co-termed contracts followed each renewal, and have no term of their own for it"
         />
       )}
     </section>

@@ -19,6 +19,7 @@ import { setZone } from "./lib/format";
 import { formatsOf, setFormats } from "./lib/formats";
 import { toApiError } from "./lib/hooks";
 import { site, siteOfAbout, useSite } from "./lib/product";
+import { LOADING } from "./lib/words";
 import { SignIn } from "./pages/SignIn";
 
 // 0.9.14: the user as `GET /auth/me` answers it, with the contact and the operators that are
@@ -169,7 +170,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             </p>
           </>
         ) : (
-          <UnderWay words="Loading…" />
+          <UnderWay words={LOADING} />
         )}
       </main>
     );

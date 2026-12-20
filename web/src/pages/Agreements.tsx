@@ -39,6 +39,7 @@ import {
   LAPSED_NOTE,
   nextTermText,
   periodText,
+  RETIRED_CONTRACT_NOTE,
   staleCause,
 } from "../lib/contracts";
 import { formatTime, plural, today } from "../lib/format";
@@ -71,6 +72,7 @@ import { allows } from "../lib/roles";
 import { amountText } from "../lib/summary";
 import { useSorting } from "../lib/useSorting";
 import { oneLink, page } from "../lib/valueLinks";
+import { LOADING, retireWhat, SHOW_ARCHIVED, SHOW_DRAFTS, saved } from "../lib/words";
 
 type AgreementRenewed = Schemas["AgreementRenewed"];
 type ContractRef = Schemas["ContractRef"];
@@ -273,9 +275,9 @@ export function Agreements() {
       <ContractsNav />
       <h1>Support agreements</h1>
       <p>
-        A support agreement groups the contracts that are under it, and says once what they share:
-        the period, the reseller, the support level and whom to ask. A contract in it has each of
-        those from the agreement unless it says its own.
+        A support agreement groups contracts, and says once what they share: the period, the
+        reseller, the support level and whom to ask. Each contract takes these from the agreement
+        unless it has its own.
       </p>
       <Problem error={error} />
       {adding && (
@@ -304,7 +306,7 @@ export function Agreements() {
         shortFilter="vendor:eq:Cisco status:eq:active"
         quickFields={["name", "number"]}
         startFilter={startFilter}
-        switches={{ archived: "Include archived", drafts: "Include drafts" }}
+        switches={{ archived: SHOW_ARCHIVED, drafts: SHOW_DRAFTS }}
       >
         {allows(user.role, "inventory") && !adding && (
           <button type="button" className="primary" onClick={() => setAdding(true)}>
@@ -333,7 +335,7 @@ export function AgreementDetail() {
   const [adding, setAdding] = useState(false);
   // The members the last renewal made here left to be reviewed, as it answered them.
   const [review, setReview] = useState<ContractRef[]>([]);
-  // The contracts selected on the page, for Update selected: one selection for its
+  // The contracts ticked on the page, for Change those ticked: one set for its
   // contracts and for its members to review.
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const selection: Selection = {
@@ -392,7 +394,7 @@ export function AgreementDetail() {
       <Problem error={agreement.error} />
       <Problem error={listsError} />
       <Notice text={done} />
-      {agreement.loading && !record && <UnderWay words="Loading…" />}
+      {agreement.loading && !record && <UnderWay words={LOADING} />}
       {record && (
         // A change of the agreement that was read before its next term began is refused
         // as stale from that day: the forms of the record say so where it has one.
@@ -525,8 +527,8 @@ export function AgreementDetail() {
               submitLabel="Create contract"
             >
               <p className="hint">
-                It is with {record.vendor.name}, as the agreement is. Whatever is left blank of the
-                period, the reseller, the support level and whom to ask, it has from the agreement.
+                It is with {record.vendor.name}, as the agreement is. Left blank, the period, the
+                reseller, the support level and whom to ask come from the agreement.
               </p>
             </CreateForm>
           )}
@@ -562,9 +564,8 @@ export function AgreementDetail() {
             <section aria-labelledby="details">
               <h2 id="details">Details</h2>
               <p className="hint">
-                A change of what its contracts have from it reaches every contract that says nothing
-                of its own, and every item under those contracts, at once: nothing is written to any
-                of them.
+                A change here reaches at once every contract that has no value of its own, and every
+                item under them. Nothing is written to them.
               </p>
               <EditForm<Agreement, Schemas["AgreementPatch"]>
                 key={record.hid}
@@ -577,7 +578,7 @@ export function AgreementDetail() {
                     body,
                   })
                 }
-                onSaved={() => changed("The agreement was saved.")}
+                onSaved={() => changed(saved("Agreement"))}
                 onReload={agreement.reload}
               />
             </section>
@@ -589,8 +590,8 @@ export function AgreementDetail() {
               what="agreement"
               name={record.name}
               retired={record.record_status === "retired"}
-              about={`An agreement is retired once no contract that is not retired is in it. ${plural(record.contracts, "contract is", "contracts are")} in it now.`}
-              retiredAbout="This agreement is retired. It groups no contract any more."
+              about={`Retire an agreement once every contract in it is retired. ${plural(record.contracts, "contract is", "contracts are")} in it now.`}
+              retiredAbout="This agreement is retired. It groups no contract now."
               retire={() =>
                 api.request("post", "/api/v1/agreements/{hid}/retire", {
                   path: { hid: record.hid },
@@ -625,7 +626,7 @@ function AgreementContracts({
 }: {
   agreement: Agreement;
   found: Loaded<{ items: Contract[]; total: number }>;
-  /** The contracts selected for Update selected, for one who may change them. */
+  /** The contracts ticked for Change those ticked, for one who may change them. */
   selection?: Selection;
 }) {
   const rows = found.data?.items ?? [];
@@ -655,13 +656,11 @@ function AgreementContracts({
         notes are always its own.
       </p>
       <Problem error={found.error} />
-      {found.loading && !found.data && <UnderWay words="Loading…" />}
-      {found.data && rows.length === 0 && (
-        <p className="muted">No contract is grouped into it yet.</p>
-      )}
+      {found.loading && !found.data && <UnderWay words={LOADING} />}
+      {found.data && rows.length === 0 && <p className="muted">No contract in it yet.</p>}
       {found.data && !holdsAll && (
         <p className="warning">
-          It groups more contracts than are shown here at once.{" "}
+          It groups more contracts than this list shows.{" "}
           <Link to={contractsOfPath(agreement.hid)}>All of them, in the grid of contracts</Link>.
         </p>
       )}
@@ -676,7 +675,7 @@ function AgreementContracts({
               <tr>
                 {selection && (
                   <th scope="col">
-                    <SelectAll rows={rows} selection={selection} label="Select every contract" />
+                    <SelectAll rows={rows} selection={selection} label="Tick every contract" />
                   </th>
                 )}
                 <SortTh sort={sorting} column="number">
@@ -762,7 +761,7 @@ function AgreementContracts({
                                   className="badge mark"
                                   title={
                                     value.same
-                                      ? `The same as ${value.overridden}, which the agreement gives: set here, it stays as it is when the agreement's changes`
+                                      ? `The same as ${value.overridden}, which the agreement gives. Set here, it stays when the agreement's changes`
                                       : `In place of ${value.overridden}, which the agreement gives`
                                   }
                                 >
@@ -864,7 +863,7 @@ function AgreementRenew(props: AgreementRenewProps) {
       <legend>The contracts that share its period</legend>
       {unread ? (
         <div className="warning" role="status" data-testid="renew-members-unread">
-          <p>The contracts could not be read, and the renewal asks about each of them.</p>
+          <p>Could not read the contracts. The renewal asks about each of them.</p>
           <p>
             <button type="button" onClick={onReadAgain}>
               Try again
@@ -872,7 +871,7 @@ function AgreementRenew(props: AgreementRenewProps) {
           </p>
         </div>
       ) : contracts === undefined ? (
-        <UnderWay words="Loading…" />
+        <UnderWay words={LOADING} />
       ) : drafts.length === 0 ? (
         <p className="muted" data-testid="renew-members-none">
           No contract shares its period: every contract in it has an end of its own, or is retired.
@@ -884,7 +883,7 @@ function AgreementRenew(props: AgreementRenewProps) {
             end of its own, shares its period, whatever its start. For each, say what the renewal
             does with it, and confirm the status of each that moves forward: the renewal changes no
             member&apos;s status but the one chosen here, and one that still says Renewal pending or
-            Expired is listed to be reviewed afterwards. Select several to set them at once.{" "}
+            Expired is listed to be reviewed afterwards. Tick several to set them at once.{" "}
             {MEMBER_CHOICES.map((one) => `${one.label}: ${one.about}`).join(" ")}
           </p>
           {confirming > 0 && (
@@ -895,7 +894,7 @@ function AgreementRenew(props: AgreementRenewProps) {
           )}
           <div className="inline" data-testid="renew-members-toolbar">
             <SelectField
-              label="For those selected: with the renewal"
+              label="For those ticked: with the renewal"
               name="selected-choice"
               value={forSelected.choice}
               onChange={(next) =>
@@ -913,7 +912,7 @@ function AgreementRenew(props: AgreementRenewProps) {
               ))}
             </SelectField>
             <SelectField
-              label="For those selected: status from the renewal"
+              label="For those ticked: status from the renewal"
               name="selected-status"
               value={forSelected.status}
               onChange={(next) =>
@@ -941,7 +940,7 @@ function AgreementRenew(props: AgreementRenewProps) {
               }
               onClick={() => setEdited(applyToSelected(drafts, selected, forSelected))}
             >
-              Apply to {plural(selected.size, "selected member", "selected members")}
+              Apply to {plural(selected.size, "member ticked", "members ticked")}
             </button>
           </div>
           <div className="scroll">
@@ -955,7 +954,7 @@ function AgreementRenew(props: AgreementRenewProps) {
                   <th scope="col">
                     <input
                       type="checkbox"
-                      aria-label="Select every member"
+                      aria-label="Tick every member"
                       checked={all}
                       onChange={(event) =>
                         setSelected(
@@ -996,7 +995,7 @@ function AgreementRenew(props: AgreementRenewProps) {
                     <td>
                       <input
                         type="checkbox"
-                        aria-label={`Select ${draft.number}`}
+                        aria-label={`Tick ${draft.number}`}
                         checked={selected.has(draft.hid)}
                         onChange={(event) => pick(draft.hid, event.currentTarget.checked)}
                       />
@@ -1134,7 +1133,7 @@ function AgreementRenew(props: AgreementRenewProps) {
         })
       }
       renewed={(after) =>
-        `${after.name} was renewed: ${periodText(after.starts_on, after.ends_on).toLowerCase()}. The contracts that are co-termed with it follow.`
+        `${after.name} renewed: ${periodText(after.starts_on, after.ends_on).toLowerCase()}. Its co-termed contracts follow.`
       }
       afterword={(after) =>
         [
@@ -1195,7 +1194,7 @@ interface MembersToReviewProps {
   /** The contracts selected on the page, which these are selected among too. */
   selection: Selection;
   onChanged: (text: string) => void;
-  /** Said once Update selected has gone through those selected. */
+  /** Said once Change those ticked has gone through those ticked. */
   onDone: (text: string) => void;
   /** Read the agreement and its contracts again, as when someone else changed a member. */
   onReload: () => void;
@@ -1238,7 +1237,7 @@ function MembersToReview(props: MembersToReviewProps) {
                   <SelectAll
                     rows={members}
                     selection={selection}
-                    label="Select every member to review"
+                    label="Tick every member to review"
                   />
                 </th>
               )}
@@ -1336,7 +1335,7 @@ function ReviewMember(props: {
         body: { row_version: await version() },
       }),
     );
-    if (result.ok) onChanged(`${member.number} was retired: it covers nothing any more.`);
+    if (result.ok) onChanged(`${member.number} retired. It covers nothing now.`);
   }
 
   return (
@@ -1354,23 +1353,20 @@ function ReviewMember(props: {
         onClick={() =>
           change(
             { agreement_hid: null },
-            `${member.number} was taken out of ${agreement.name}: it stands by itself.`,
+            `${member.number} removed from ${agreement.name}. It stands alone now.`,
           )
         }
       >
-        Take out<span className="visually-hidden">: {member.number}</span>
+        Remove<span className="visually-hidden">: {member.number}</span>
       </button>
       <ConfirmButton
         label="Retire"
-        title={`Retire ${member.number}?`}
+        title={retireWhat(member.number)}
         confirmLabel="Retire contract"
         onConfirm={retire}
         disabled={action.busy}
       >
-        <p>
-          A retired contract covers nothing any more. Its coverages stay on record, and it can be
-          brought back.
-        </p>
+        <p>{RETIRED_CONTRACT_NOTE} It can be brought back.</p>
       </ConfirmButton>
       <Problem error={action.error} onReload={onReload} />
     </>
@@ -1414,21 +1410,21 @@ function SelectOne(props: { hid: string; number: string; selection: Selection })
   return (
     <input
       type="checkbox"
-      aria-label={`Select ${number}`}
+      aria-label={`Tick ${number}`}
       checked={selection.selected.has(hid)}
       onChange={(event) => selection.pick(hid, event.currentTarget.checked)}
     />
   );
 }
 
-/** What Update selected offers, as the value of its choice. */
+/** What Change those ticked offers, as the value of its choice. */
 const UPDATES: ReadonlyArray<{ value: string; label: string; update: Update }> = [
   ...CONTRACT_STATUSES.map((one) => ({
     value: `status:${one.value}`,
     label: `Set the status to ${one.label}`,
     update: { kind: "status", status: one.value as Contract["status"] } as Update,
   })),
-  { value: "take_out", label: "Take out of the agreement", update: { kind: "take_out" } },
+  { value: "take_out", label: "Remove from the agreement", update: { kind: "take_out" } },
   { value: "retire", label: "Retire", update: { kind: "retire" } },
 ];
 
@@ -1441,7 +1437,7 @@ interface UpdateSelectedProps {
 }
 
 /**
- * Update selected: one change for every contract selected at once, a status, out of the
+ * Change those ticked: one change for every contract ticked at once, a status, out of the
  * agreement, or retired. Each is its own request, sent one after another, and the page
  * then says what was done and names each contract that was refused, with why.
  */
@@ -1494,7 +1490,7 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
   return (
     <div className="inline" data-testid="update-selected" data-count={count}>
       <SelectField
-        label={`Update selected: ${plural(count, "contract")} of ${agreement.name}`}
+        label={`Change those ticked: ${plural(count, "contract")} of ${agreement.name}`}
         name="update-selected"
         value={chosen}
         onChange={setChosen}
@@ -1508,17 +1504,17 @@ function UpdateSelected({ agreement, selected, contracts, onDone }: UpdateSelect
       </SelectField>
       {update?.kind === "retire" ? (
         <ConfirmButton
-          label={`Update selected (${count})`}
-          title={`Retire ${plural(count, "contract")}?`}
+          label={`Change those ticked (${count})`}
+          title={retireWhat(plural(count, "contract"))}
           confirmLabel="Retire them"
           onConfirm={run}
           disabled={busy || count === 0}
         >
-          <p>A retired contract covers nothing any more. Its coverages stay on record.</p>
+          <p>{RETIRED_CONTRACT_NOTE}</p>
         </ConfirmButton>
       ) : (
         <button type="button" className="primary" disabled={busy || count === 0} onClick={run}>
-          Update selected ({count})
+          Change those ticked ({count})
         </button>
       )}
     </div>

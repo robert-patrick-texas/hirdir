@@ -188,7 +188,7 @@ export function knownByHostAlone(item: Joining): boolean {
 
 /** What is said of an item known by its host name alone, which a stack would take. */
 export function hostAloneText(name: string): string {
-  return `${name} is known by its host name alone, which the stack takes: it is given a name, a serial number with its model or an asset tag first, or keeps its own name.`;
+  return `${name} is known by its host name alone, which the stack takes. First it gets a name, a serial number with its model or an asset tag, or it keeps its own name.`;
 }
 
 /**

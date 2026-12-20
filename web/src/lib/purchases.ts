@@ -5,6 +5,7 @@
 import type { Schemas } from "../api/client";
 import { all, any, type FilterNode } from "./filter";
 import type { Option } from "./patch";
+import { saved } from "./words";
 
 export type PurchaseRequest = Schemas["PurchaseRequestOut"];
 export type PurchaseLine = Schemas["PurchaseLineOut"];
@@ -66,7 +67,7 @@ export function mismatchedPath(lineHid: string): string {
 
 /** What is said of an item that is on a line of another model than its own. */
 export const MISMATCH_NOTE =
-  "It is on a line of another model than its own, which 0.6.0 let in. Give it the line's model, where that is what it is, or name the line it arrived on, or none.";
+  "It is on a line of another model than its own. Give it the line's model, where that is what it is, or name the line it arrived on, or none.";
 
 /** What tells one arrived item from another: every item needs one of the three. */
 export type ArrivedBy = "serial_number" | "asset_tag" | "name";
@@ -191,7 +192,7 @@ export function lineModel(line: Pick<PurchaseLine, "catalog" | "part_number">): 
  * cable ties or a monitor beside the network equipment (D-172).
  */
 export const NOT_TRACKED_NOTE =
-  "Not tracked: the line has no model of the catalog. It takes no item, is in no count, and the request is not kept waiting for it. Give it a model to track it.";
+  "Not tracked: the line has no model of the catalog. It takes no item, is in no count, and the request does not wait for it. Give it a model to track it.";
 
 /** A line as a sentence names what it is of: its model, or its part number and that it is not tracked. */
 export function lineWhat(
@@ -218,7 +219,7 @@ export const ON_CORRECTION: ReadonlyArray<Option & { value: OnCorrection }> = [
 
 /** What each answer means, said beside the question. */
 export const ON_CORRECTION_NOTE =
-  "Follow gives every item on the line that is not retired the corrected model, in the same change, each with an audit event of its own: what an item inherits it then has from the corrected model. Stay leaves each item with the model it has, and each is then marked as of another model than its line's, to be looked at one by one.";
+  "Follow gives the corrected model to every item on the line that is not retired, in one change, each with its own audit event. Each item then inherits from the corrected model. Stay leaves each item its model, and marks it as of another model than its line, to look at one by one.";
 
 /**
  * Whether a change of a line asks what becomes of the items on it: where items have
@@ -254,9 +255,9 @@ export function savedText(
   after: Pick<PurchaseLine, "name" | "catalog" | "part_number">,
   sent: Pick<Schemas["PurchaseLinePatch"], "catalog_entry_hid" | "items">,
 ): string {
-  if (!("catalog_entry_hid" in sent)) return `${after.name} was saved.`;
+  if (!("catalog_entry_hid" in sent)) return saved(after.name);
   if (sent.catalog_entry_hid === null) {
-    return `${after.name} is not tracked any more: its model was taken off. It takes no item, and the request is not kept waiting for it.`;
+    return `${after.name} is no longer tracked: its model was removed. It takes no item, and the request does not wait for it.`;
   }
   const model = lineModel(after);
   const arrived = before.received_quantity;

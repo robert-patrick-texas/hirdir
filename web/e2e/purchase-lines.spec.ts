@@ -104,9 +104,7 @@ test("P-121: a line of what is not tracked, with its part number, takes nothing 
   // Cable ties are bought on the request: the part number and the description as
   // procurement gave them, and no model.
   await addLine(page, { partNumber, description, quantity: "5" });
-  await expect(
-    page.getByText(`${untracked} was added: 5 × ${partNumber}, not tracked.`),
-  ).toBeVisible();
+  await expect(page.getByText(`${untracked} added: 5 × ${partNumber}, not tracked.`)).toBeVisible();
   const row = lineRow(page, untracked);
   await expect(row).toHaveAttribute("data-tracked", "false");
   await expect(row.getByTestId("line-not-tracked")).toHaveText("Not tracked");
@@ -152,7 +150,7 @@ test("P-120: a line's model is corrected after items arrived, and the items foll
 
   // A line of the first model, and two switches received on it.
   await addLine(page, { model: pid, quantity: "2" });
-  await expect(page.getByText(`${corrects} was added: 2 × ${vendor} ${pid}.`)).toBeVisible();
+  await expect(page.getByText(`${corrects} added: 2 × ${vendor} ${pid}.`)).toBeVisible();
   const row = lineRow(page, corrects);
   await expect(row).toHaveAttribute("data-tracked", "true");
   await row.getByRole("button", { name: `Receive on ${corrects}` }).click();
@@ -175,8 +173,10 @@ test("P-120: a line's model is corrected after items arrived, and the items foll
   await expect(question).toHaveCount(0);
   await chooseModel(change, correctedPid);
   await expect(question).toBeVisible();
-  await expect(change).toContainText("Follow gives every item on the line that is not retired");
-  await expect(change).toContainText("Stay leaves each item with the model it has");
+  await expect(change).toContainText(
+    "Follow gives the corrected model to every item on the line that is not retired",
+  );
+  await expect(change).toContainText("Stay leaves each item its model");
   await question.selectOption("follow");
   await change.getByRole("button", { name: "Save" }).click();
   await expect(
@@ -207,14 +207,12 @@ test("P-135: a model is taken off a line on which nothing has arrived", async ({
   await openRequest(page);
 
   await addLine(page, { model: pid, partNumber: `${pid}=`, quantity: "1" });
-  await expect(page.getByText(`${takenOff} was added: 1 × ${vendor} ${pid}.`)).toBeVisible();
+  await expect(page.getByText(`${takenOff} added: 1 × ${vendor} ${pid}.`)).toBeVisible();
   const row = lineRow(page, takenOff);
   await expect(row).toHaveAttribute("data-tracked", "true");
   await row.getByRole("button", { name: `Change ${takenOff}` }).click();
   const change = page.getByTestId("change-line");
-  await expect(change).toContainText(
-    "Nothing has arrived on it, so the model may also be taken off",
-  );
+  await expect(change).toContainText("Nothing has arrived on it, so you may also remove the model");
   await change.getByRole("button", { name: "Clear the model" }).click();
   await expect(change.getByTestId("chosen-catalog_entry_hid")).toHaveText(
     "None: the line is not tracked",
@@ -222,7 +220,7 @@ test("P-135: a model is taken off a line on which nothing has arrived", async ({
   // Nothing has arrived, so nothing is asked of the items.
   await expect(change.getByLabel(/What becomes of the/)).toHaveCount(0);
   await change.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(`${takenOff} is not tracked any more`)).toBeVisible();
+  await expect(page.getByText(`${takenOff} is no longer tracked`)).toBeVisible();
   await expect(row).toHaveAttribute("data-tracked", "false");
   await expect(row.getByTestId("line-not-tracked")).toBeVisible();
   await expect(row.getByRole("button", { name: `Receive on ${takenOff}` })).toHaveCount(0);

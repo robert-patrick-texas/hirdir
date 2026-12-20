@@ -36,7 +36,7 @@ export const RENEWAL_SECTIONS: readonly SectionInfo[] = [
     value: "renewal_pending",
     label: "Renewal pending",
     about:
-      "The term has ended and the renewal is in procurement: they cover on meanwhile, and support goes through the account manager. Each says how long it has been pending.",
+      "The term has ended and the renewal is in procurement. They still cover now, and support goes through the account manager. Each says how long it has been pending.",
     of: "contracts",
   },
   {
@@ -50,21 +50,21 @@ export const RENEWAL_SECTIONS: readonly SectionInfo[] = [
     value: "ending",
     label: "Ending soon",
     about:
-      "They cover today and their period ends within the days asked for, with no renewal entered that is still to begin, their own or their agreement's, and the team has not marked them not to renew.",
+      "They cover today, and their period ends within the days asked for. Neither they nor their agreement has a renewal still to begin, and none is marked not to renew.",
     of: "contracts",
   },
   {
     value: "ends_with_term",
     label: "Marked not to renew",
     about:
-      "The team marked them not to renew, as when a site closes, and they end within the days asked for or have ended: listed until a person says they have expired or retires them, so that what is let go is seen. The mark changes nothing by itself, and the alert never counts them.",
+      "The team marked them not to renew, as when a site closes. They end within the days asked for, or have ended. They stay listed until someone sets them to Expired or retires them, so the team sees what it lets go. The mark changes nothing by itself, and the alert never counts them.",
     of: "contracts",
   },
   {
     value: "to_review",
     label: "To review after a renewal",
     about:
-      "Members of an agreement that was renewed and runs on that still say their renewal is pending or that they have expired: no renewal of an agreement changes them. Make each active, take it out of the agreement, or retire it.",
+      "Members of a renewed agreement that runs on, which still say Renewal pending or Expired. A renewal of the agreement does not change them. Make each active, remove it from the agreement, or retire it.",
     of: "contracts",
   },
   {
@@ -440,7 +440,7 @@ export function toConfirm(draft: Pick<MemberDraft, "current">): boolean {
 
 // --- several contracts of an agreement updated at once ----------------------------------
 
-/** What "Update selected" does to each contract selected. */
+/** What "Change those ticked" does to each contract ticked. */
 export type Update =
   { kind: "status"; status: ContractStatus } | { kind: "take_out" } | { kind: "retire" };
 
@@ -453,12 +453,13 @@ export interface Updated {
 /** What an update of several did, in a sentence or two, naming each refusal by contract. */
 export function updatedText(update: Update, outcome: Updated, label: (status: string) => string) {
   const { done, refused } = outcome;
+  const single = done.length === 1;
   const what =
     update.kind === "status"
-      ? `now ${done.length === 1 ? "says" : "say"} ${label(update.status)}`
+      ? `now ${single ? "says" : "say"} ${label(update.status)}`
       : update.kind === "take_out"
-        ? `${done.length === 1 ? "was" : "were"} taken out of the agreement, and ${done.length === 1 ? "stands" : "stand"} by ${done.length === 1 ? "itself" : "themselves"}`
-        : `${done.length === 1 ? "was" : "were"} retired`;
+        ? `${single ? "was" : "were"} removed from the agreement, and ${single ? "stands" : "stand"} alone`
+        : `${single ? "was" : "were"} retired`;
   const parts: string[] = [];
   if (done.length > 0) parts.push(`${done.join(", ")} ${what}.`);
   if (refused.length > 0) {
@@ -466,7 +467,7 @@ export function updatedText(update: Update, outcome: Updated, label: (status: st
       `Refused: ${refused.map((one) => `${one.number}, ${one.message.replace(/\.$/, "")}`).join("; ")}.`,
     );
   }
-  return parts.join(" ") || "Nothing was selected.";
+  return parts.join(" ") || "Nothing ticked.";
 }
 
 /** What the fields of each member are called, where the server refuses one of them. */
@@ -525,5 +526,5 @@ export function toReviewText(count: number): string {
  */
 export function membersToReviewText(count: number): string {
   if (count <= 0) return "";
-  return `${plural(count, "member still says", "members still say")} renewal pending or expired while the agreement runs on: make each active, take it out of the agreement, or retire it.`;
+  return `${plural(count, "member still says", "members still say")} renewal pending or expired while the agreement runs on: make each active, remove it from the agreement, or retire it.`;
 }

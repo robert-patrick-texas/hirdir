@@ -60,7 +60,7 @@ async function offer(page: Page, one: string, offered: boolean) {
   const row = choiceRow(page, one);
   await row.getByLabel(`Offer ${one}`).setChecked(offered);
   await row.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(`${one} was saved.`)).toBeVisible();
+  await expect(page.getByText(`${one} saved.`)).toBeVisible();
 }
 
 /** The form of a new system, opened on the list of systems. */
@@ -110,7 +110,7 @@ test("P-170: the kinds of external system are a list of Admin › Choices", asyn
   await add.getByLabel("Value (required)").fill(value);
   await add.getByLabel("Label").fill(label);
   await add.getByRole("button", { name: "Add value" }).click();
-  await expect(page.getByText(`${value} was added.`)).toBeVisible();
+  await expect(page.getByText(`${value} added.`)).toBeVisible();
 
   // The form of a system offers it by its label; the system shows the label.
   let form = await newSystemForm(page);
@@ -131,7 +131,7 @@ test("P-170: the kinds of external system are a list of Admin › Choices", asyn
   await openKinds(page);
   await choiceRow(page, value).getByLabel(`Label of ${value}`).fill(renamed);
   await choiceRow(page, value).getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(`${value} was saved.`)).toBeVisible();
+  await expect(page.getByText(`${value} saved.`)).toBeVisible();
   await page.goto(listed);
   await expect(grid.locator('[row-id] [col-id="kind"]')).toHaveText(renamed);
 

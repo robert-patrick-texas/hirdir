@@ -139,7 +139,7 @@ test("S22: a controller domain, a cluster of controllers and forty access points
     "One for each member",
     "Its members and a node of its own",
   ]);
-  await expect(explained).toContainText("a pair of wireless LAN controllers in HA");
+  await expect(explained).toContainText("two wireless LAN controllers in HA");
   await expect(explained).toContainText("a pair of firewalls in HA");
   await expect(explained).toContainText("one more managed node than it has members");
   await form.getByLabel("In group").selectOption({ label: domain });

@@ -243,7 +243,7 @@ test("Down, refused because somebody else changed the value below, moves the val
     const moved = answer(page, "PATCH", below);
     await down.click();
     expect((await moved).status()).toBe(200);
-    await expect(page.getByText(`${upper} was moved.`)).toBeVisible();
+    await expect(page.getByText(`${upper} moved.`)).toBeVisible();
     await expect(row.locator(".alert")).toHaveCount(0);
     const order = await read<Array<{ value: string }>>(request, headers, listed);
     const places = order.map((choice) => choice.value);
@@ -311,7 +311,7 @@ test("Up of a value that keeps its place number, refused because somebody else c
     const moved = answer(page, "PATCH", upper);
     await up.click();
     expect((await moved).status()).toBe(200);
-    await expect(page.getByText(`${pressed} was moved.`)).toBeVisible();
+    await expect(page.getByText(`${pressed} moved.`)).toBeVisible();
     await expect(row.locator(".alert")).toHaveCount(0);
     const order = await read<Array<{ value: string }>>(request, headers, listed);
     expect(order.slice(0, 2).map((choice) => choice.value)).toEqual([pressed, above]);
@@ -366,7 +366,7 @@ test("Down pressed twice moves the value once until the list is read again, says
     await settled();
     const reading = await hold(page, "GET", ofPath("/choices"));
     await down.click();
-    await expect(page.getByText(`${first} was moved.`)).toBeVisible();
+    await expect(page.getByText(`${first} moved.`)).toBeVisible();
     await expect.poll(reading.asked).toBeGreaterThan(0);
     expect(await order()).toEqual([second, first, third]);
 
@@ -389,7 +389,7 @@ test("Down pressed twice moves the value once until the list is read again, says
     const moved = answer(page, "PATCH", `/choices/${made[0]}`);
     await down.click();
     expect((await moved).status()).toBe(200);
-    await expect(page.getByText(`${first} was moved.`)).toBeVisible();
+    await expect(page.getByText(`${first} moved.`)).toBeVisible();
     await expect(row.locator(".alert")).toHaveCount(0);
     expect(await order()).toEqual([second, third, first]);
     await page.unrouteAll({ behavior: "wait" });
