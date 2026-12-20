@@ -376,7 +376,7 @@ class Run:
         if not create:
             return None
         if self.only_there:
-            raise Invalid(no_such("vendor"), {field: no_such("vendor", text)})
+            raise Invalid.no_such("vendor", field, text)
         name = records.clean(text, field)
         with ids.withheld():
             vendor = catalog.create_vendor(
@@ -436,7 +436,7 @@ class Run:
         if known is None:
             known = self.db.scalar(select(Owner.hid).where(Owner.label_key == key))
             if known is None:
-                raise NoSuchRecord(no_such("owner"), {"owner": no_such("owner", text)})
+                raise NoSuchRecord.no_such("owner", "owner", text)
             self._learn(self._owners, key, known)
         return self._get(Owner, known)
 
@@ -481,7 +481,7 @@ class Run:
         use one number, the vendor the row names says which."""
         maker = self.vendor(vendor) if vendor else None
         if vendor and maker is None:
-            raise NoSuchRecord(no_such("vendor"), {"vendor": no_such("vendor", vendor)})
+            raise NoSuchRecord.no_such("vendor", "vendor", vendor)
         return contracts.the_one(self.db, text, field, maker.hid if maker is not None else None)
 
     def system(self, text: str, field: str = "system") -> ExternalSystem:
@@ -492,7 +492,7 @@ class Run:
         """Return the network a row names, by HID or label. A network is never made here."""
         found = addresses.find_network(self.db, text)
         if found is None:
-            raise NoSuchRecord(no_such("network"), {field: no_such("network", text)})
+            raise NoSuchRecord.no_such("network", field, text)
         return found
 
     def group(self, text: str, field: str = "group") -> DeviceGroup:
@@ -3912,7 +3912,7 @@ _TERMS_DIRECT = (
 def _vendor_named(run: Run, text: str, field: str) -> str:
     vendor = run.vendor(text)
     if vendor is None:
-        raise Invalid(no_such("vendor"), {field: no_such("vendor", text)})
+        raise Invalid.no_such("vendor", field, text)
     return vendor.hid
 
 
