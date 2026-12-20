@@ -122,12 +122,7 @@ def _checked(db: Session, fields: dict[str, Any], operator: Operator | None) -> 
     if "description" in fields:
         values["description"] = records.clean(fields["description"], "description", operator)
     if "colour" in fields:
-        colour = records.stripped(fields["colour"])
-        if colour is not None:
-            colour = colour.lower()
-            if not tags.COLOUR.fullmatch(colour):
-                raise Invalid(not_valid("the colour"), {"colour": "in the form #1f6feb"})
-        values["colour"] = colour
+        values["colour"] = tags.checked_colour(fields["colour"])
     if "contact_hid" in fields:
         hid = fields["contact_hid"] or None
         if hid is not None and (operator is None or operator.contact_hid != hid):
