@@ -146,7 +146,7 @@ client_commands() {
     printf 'vendor,pid,serial_number,owner\nCisco,C9300-48P,PKG0000X901,Nobody At All\n' | inside --fed tee /tmp/cli-bad.csv >/dev/null
     cli_run "$work/cli.out" import /tmp/cli-bad.csv --entity items --apply
     expect "pkg a file with a rejected row exits with 4, says why, and applies nothing" \
-        "$code $(grep -c 'no owner Nobody At All' "$work/cli.out") $(grep -c 'nothing was applied' "$work/cli.err")" "4 1 1"
+        "$code $(grep -c 'owner: no owner Nobody At All' "$work/cli.out") $(grep -c 'nothing was applied' "$work/cli.err")" "4 1 1"
     code=0
     inside env HIRDIR_URL=http://127.0.0.1:8715 HIRDIR_TOKEN=not-a-token hirdir items list >/dev/null 2>&1 || code=$?
     expect "pkg without a session the commands exit with 3" "$code" 3
