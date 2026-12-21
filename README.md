@@ -7,10 +7,13 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.29](docs/releases/v0.9.29.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.30](docs/releases/v0.9.30.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.30, platform.** A model and an item have a platform, the operating system family
+  that a device runs, chosen from a list of karvi's names. Every bundle carries it, at
+  contract 1.4.0, so that a tool can choose its commands.
 - **0.9.29, Select.** A row or a box is selected, where it was ticked. A value of the wrong
   shape is said at its field alone, and three texts of the command line read plainly. There
   is no migration.
@@ -90,7 +93,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.29.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.30.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -166,7 +169,7 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.29 is the latest release. How it fits with vakr and sunstone is in
+0.9.30 is the latest release. How it fits with vakr and sunstone is in
 [Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
 and operator documentation, backup and restore checked, and the timing run again on the
 release. The order of work is in the
