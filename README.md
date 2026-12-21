@@ -7,10 +7,13 @@ services and circuits it answers for, from the purchase request to disposal. Wha
 is, where it is, who owns it, what it costs to keep supported, how much work it is, and
 when it must be replaced.
 
-**Latest release: [0.9.30](docs/releases/v0.9.30.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
+**Latest release: [0.9.31](docs/releases/v0.9.31.md)** · [All releases](https://github.com/robert-patrick-texas/hirdir/releases) · [Install](docs/install.md) · [Documentation](#documentation)
 
 ## Recent updates
 
+- **0.9.31, the Nexus example.** The example data show a Nexus switch with its own
+  platform, and the platform filter answers within 300 ms at 50,000 items. Removing a
+  choice in use says "1 record". There is no migration.
 - **0.9.30, platform.** A model and an item have a platform, the operating system family
   that a device runs, chosen from a list of karvi's names. Every bundle carries it, at
   contract 1.4.0, so that a tool can choose its commands.
@@ -43,13 +46,13 @@ when it must be replaced.
 - **0.9.22, corrections.** A replacement dated ahead no longer moves the circuits of the
   old device at once: it is refused until its day. A device that a tool still reports is
   no longer marked as not reported.
-- **0.9.21, corrections.** An export loads back whole where a stack member was to leave on
-  a later day, and such a day is refused where a person enters it. A tool whose clock
-  runs fast no longer hides its next reports.
 
 <details>
 <summary>Earlier releases</summary>
 
+- **0.9.21, corrections.** An export loads back whole where a stack member was to leave on
+  a later day, and such a day is refused where a person enters it. A tool whose clock
+  runs fast no longer hides its next reports.
 - **0.9.20, working with other tools.** One box on a device asks a monitoring tool to take
   it, and what the tool sees comes back beside the record. A record links to its page in
   each other system. One file holds what hirdir shares, for vakr and sunstone to read. A
@@ -93,7 +96,7 @@ when it must be replaced.
 - **0.1.0 to 0.3.0.** The package, sign-in and accounts; items, models and the
   lifecycle; files and the command line.
 
-Each release's notes are in [docs/releases](docs/releases/v0.9.30.md) and on the
+Each release's notes are in [docs/releases](docs/releases/v0.9.31.md) and on the
 [releases page](https://github.com/robert-patrick-texas/hirdir/releases).
 
 </details>
@@ -169,7 +172,7 @@ A host with an earlier release is upgraded by installing the new package.
 
 ## Status
 
-0.9.30 is the latest release. How it fits with vakr and sunstone is in
+0.9.31 is the latest release. How it fits with vakr and sunstone is in
 [Integrations](docs/integrations.md). Next is 1.0.0: an accessibility pass, complete user
 and operator documentation, backup and restore checked, and the timing run again on the
 release. The order of work is in the

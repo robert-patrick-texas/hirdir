@@ -3228,6 +3228,26 @@ Going back to 0.9.29 is by the backup the upgrade took, as
 schema changed: what was entered since is lost, every import previewed or applied since
 among it.
 
+### From 0.9.30 to 0.9.31
+
+The schema stays at revision `0024`: 0.9.31 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+scripts that read this:
+
+- **The refusal to remove a choice in use** says "… is in use on 1 record; make it inactive
+  instead of removing it" for one record, where it said "1 records" (P-394). A script that
+  matches that text must change.
+
+The examples in `/usr/share/doc/hirdir/examples/` have one more model, a Nexus switch, and
+one switch of it with its own platform (P-394).
+
+Going back to 0.9.30 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.30_amd64.deb
+```
+
 ## Remove
 
 ```bash
