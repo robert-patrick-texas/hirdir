@@ -204,6 +204,7 @@ def test_a_platform_in_use_is_not_deleted(desk: Desk, gear: dict) -> None:
         "juniper_junos",
         "arista_eos",
         "linux",
+        "linux_shell",
     ]
     # cisco_ios by a model, cisco_nxos by an item alone.
     desk.delete(f"/choices/{by_value['cisco_ios']['hid']}", 409)
