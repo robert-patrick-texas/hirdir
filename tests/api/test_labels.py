@@ -63,7 +63,9 @@ def test_choice_in_use_cannot_be_removed_only_made_inactive(make: Maker) -> None
     path = f"/api/v1/choices/{added['hid']}"
     refused = make.client.delete(path, headers=make.headers)
     assert refused.status_code == 409
-    assert "inactive" in refused.json()["detail"]
+    assert refused.json()["detail"] == (
+        "load-balancer is in use on 1 record; make it inactive instead of removing it"
+    )
 
     off = make.patch(f"/choices/{added['hid']}", {"row_version": 1, "active": False, "label": "LB"})
     assert (off["active"], off["label"]) == (False, "LB")

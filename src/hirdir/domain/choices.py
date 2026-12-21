@@ -187,7 +187,8 @@ def delete_choice(db: Session, context: AuditContext, hid: str) -> None:
     count = uses(db, choice)
     if count:
         raise Conflict(
-            f"{choice.value} is in use on {count} records; make it inactive instead of removing it"
+            f"{choice.value} is in use on {count} {'record' if count == 1 else 'records'}; "
+            "make it inactive instead of removing it"
         )
     audit.record(
         db,
