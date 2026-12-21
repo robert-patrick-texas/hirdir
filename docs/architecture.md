@@ -2136,9 +2136,9 @@ not covered and what runs out soon, those out of service that a contract still c
 those whose cover runs out within ninety days, those under more than one contract and
 those under a renewal that is pending; and for each of the four dates the items past it
 and within two years of it. The capacity lines of the examples are those of the worked
-example, against a support weight of 32 where the worked example has 2,400: the report
+example, against a support weight of 34 where the worked example has 2,400: the report
 must give a demand of 2.11, the supply of 9 by category, a balance of 6.89 and a
-coverage of 427.22%, and a supply of 10 with the draft line. What the examples show of
+coverage of 425.87%, and a supply of 10 with the draft line. What the examples show of
 0.5.0 is looked for: the tree has Americas with its two regions and their sites, and not
 the site that is a draft until the drafts are asked for; it counts at Americas, at
 Site-2, in Room 102 and in the rack within it the items that `examples/items.csv` puts
@@ -2160,8 +2160,8 @@ unreachable is `degraded`, and a stack that is short of a member says so. The su
 must hold no money and count every component once by health, and the components of each
 condition in its totals must be those of the rows when it is asked for by condition; the
 management report must hold the money and refuse `by=health`. The examples must weigh
-and cost what `examples/` says, a support weight of 32 and an annual support cost of
-67140.00 in all, with their one licence at quantity 1. Sent a second time, as CSV and as
+and cost what `examples/` says, a support weight of 34 and an annual support cost of
+69740.00 in all, with their one licence at quantity 1. Sent a second time, as CSV and as
 JSON, every row is unchanged. A filtered export is taken as CSV and as JSON: its rows
 are those the examples hold for the filter and those the list gives, and `hid` comes
 first. An export of stored values is imported back unchanged. A file of more than a

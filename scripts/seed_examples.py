@@ -141,6 +141,21 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
     ),
     (
         "Cisco",
+        "N9K-C93180YC-FX",
+        "Nexus 93180YC-FX",
+        "hardware",
+        "switch",
+        "data-center",
+        "28000",
+        "2",
+        "2600",
+        "2033-01-31",
+        # It runs NX-OS, or in ACI mode the fabric's own software: no one platform of the
+        # list is usual. See the items (P-394).
+        {},
+    ),
+    (
+        "Cisco",
         "ISR4331/K9",
         "ISR 4331",
         "hardware",
@@ -183,7 +198,7 @@ ENTRIES: tuple[tuple[Any, ...], ...] = (
         "0.2",
         "95",
         "2032-05-31",
-        # An access point runs no one platform of the list: see the items.
+        # An access point runs no one platform of the list.
         {},
     ),
     (
@@ -630,6 +645,7 @@ SITE_PATHS = {name: f"{region} > {name}" for name, _, region, _ in SITES}
 # Where the examples are, by the start of the host name: the path from the site down.
 PLACED = (
     ("site2-sw-core", "Site-2", "Building 1 > Floor 1 > Room 102 > Rack A1"),
+    ("site2-sw-server", "Site-2", "Building 1 > Floor 1 > Room 102 > Rack A1"),
     ("site2-rtr-wan", "Site-2", "Building 1 > Floor 1 > Room 102"),
     ("site2-fw-", "Site-2", "Building 1 > Floor 1 > Room 102"),
     ("site2-wlc", "Site-2", "Building 1 > Floor 1 > Room 102"),
@@ -1170,6 +1186,17 @@ def _items() -> list[dict[str, Any]]:
         tags=["critical"],
         in_service_on=date(2023, 9, 4),
     )
+    servers = _hardware(
+        "N9K-C93180YC-FX",
+        "Cisco",
+        "site2-sw-server",
+        1,
+        "FDO0000Y",
+        230,
+        in_service_on=date(2025, 3, 3),
+    )
+    # It runs NX-OS, a platform of its own, where its model has none (P-394).
+    servers[0]["platform"] = "cisco_nxos"
     older = _hardware(
         "C9200L-48P-4G",
         "Cisco",
@@ -1254,9 +1281,6 @@ def _items() -> list[dict[str, Any]]:
         190,
         in_service_on=date(2024, 5, 20),
     )
-    # The first runs the controller that is built into the access point, whose command line
-    # is IOS XE: a platform of its own, where its model has none (P-393).
-    access_points[0]["platform"] = "cisco_ios"
     phones = _hardware(
         "CP-8851-K9",
         "Cisco",
@@ -1341,6 +1365,7 @@ def _items() -> list[dict[str, Any]]:
     return [
         *access,
         *core,
+        *servers,
         *older,
         *routers,
         *staged,

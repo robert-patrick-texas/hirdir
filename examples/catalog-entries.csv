@@ -8,6 +8,7 @@ hid,vendor,pid,pid_aliases,sys_object_ids,model_name,kind,type,function,platform
 ,Cisco,C9800-40-K9,,,Catalyst 9800-40 wireless controller,hardware,wireless-controller,wireless,cisco_ios,,,,,2033-07-31,38000.00,3,4200.00,,,,,false,reviewed,active,
 ,Cisco,CP-8851-K9,,,IP Phone 8851,hardware,phone,voice,,,,,,2030-06-30,420.00,0.1,,,,,,true,reviewed,active,
 ,Cisco,ISR4331/K9,,,ISR 4331,hardware,router,wan,cisco_ios,,2023-11-30,2026-11-30,2028-11-30,2028-11-30,5200.00,1.5,610.00,,,,,false,reviewed,active,refresh-2028
+,Cisco,N9K-C93180YC-FX,,,Nexus 93180YC-FX,hardware,switch,data-center,,,,,,2033-01-31,28000.00,2,2600.00,,,,,false,reviewed,active,
 ,Cisco,PWR-C1-715WAC-P,,,715 W AC power supply,hardware,power-supply,,,,,,,,900.00,,,,,,,false,reviewed,active,
 ,Example Cloud,SECONDARY-DNS,,,Hosted secondary DNS,service,service,management,,,,,,,,0.5,3600.00,,,,,false,reviewed,active,
 ,Example Software,NETCONFIG-MANAGER,,1.3.6.1.4.1.32473.1.1,Configuration backup and compliance,software,application,management,,,,,,,,2,12000.00,,,,,false,reviewed,active,

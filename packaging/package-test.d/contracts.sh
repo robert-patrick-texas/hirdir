@@ -221,12 +221,12 @@ examples_cover() {
         '200 [["site2-sw-core", [["Fabric Director", "site2-sw-core"], ["NetWatch", "node-1001"]]]] 200 [["site2-rtr-wan-01", 2, []], ["site2-sw-core-01", 0, ["Fabric Director", "NetWatch"]], ["site2-sw-core-02", 0, ["Fabric Director", "NetWatch"]]]'
 
     # The capacity lines of the examples are those of the worked example, and the
-    # examples weigh 32 where the worked example has 2,400: the supply is the same,
-    # and the demand of the infrastructure is 32 / 300.
+    # examples weigh 34 where the worked example has 2,400: the supply is the same,
+    # and the demand of the infrastructure is 34 / 300.
     api GET /reports/capacity
-    expect "S39 GET $prefix/api/v1/reports/capacity of the examples: a support weight of 32 at 300 to the resource unit is a demand of 0.11, with 2 of other work 2.11; the supply is the 9 of the worked example by category, the balance 6.89 and the coverage 427.22%, two thirds of the supply the team's own; with the draft line the supply is 10 and the balance 7.89" \
+    expect "S39 GET $prefix/api/v1/reports/capacity of the examples: a support weight of 34 at 300 to the resource unit is a demand of 0.11, with 2 of other work 2.11; the supply is the 9 of the worked example by category, the balance 6.89 and the coverage 425.87%, two thirds of the supply the team's own; with the draft line the supply is 10 and the balance 7.89" \
         "$status $(json '[d["weight_per_resource_unit"]] + [d["active"][k] for k in ("support_weight", "infrastructure_demand", "other_demand", "demand", "supply", "balance", "coverage_pct", "own_units", "outside_units", "own_share_pct")] + [{c["category"]: c["units"] for c in d["active"]["by_category"] if c["lines"]}] + [d["with_drafts"][k] for k in ("supply", "balance")]')" \
-        '200 ["300", "32", "0.11", "2", "2.11", "9", "6.89", "427.22", "6", "3", "66.67", {"professional_services": "1", "smart_hands": "0.5", "staff": "6", "tools": "1.5"}, "10", "7.89"]'
+        '200 ["300", "34", "0.11", "2", "2.11", "9", "6.89", "425.87", "6", "3", "66.67", {"professional_services": "1", "smart_hands": "0.5", "staff": "6", "tools": "1.5"}, "10", "7.89"]'
 
     # S31 on the examples: everything from one vendor in one place.
     cisco=$(hid_of vendors 'name:eq:Cisco')

@@ -358,7 +358,7 @@ switches have arrived; the capacity lines of the worked example on the
 replacement. The dates of the contracts are fixed in the files, so what the coverage
 report says of them changes as the calendar moves on. The capacity report of the
 examples is not the one of that page: the lines are the same, a supply of 9.0, but
-the examples have a support weight of 32 where the worked example has 2,400, so the
+the examples have a support weight of 34 where the worked example has 2,400, so the
 demand is 2.11 and the balance 6.89, where the page has a demand of 10.0 and a
 balance of −1.0.
 

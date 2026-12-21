@@ -352,9 +352,9 @@ files() {
     api GET /reports/summary
     made=$(json 'float(d["totals"]["support_weight"])')
     api GET /reports/management
-    expect "pkg the examples weigh and cost what examples/ says: a support weight of 32 and an annual support cost of 67140.00 in all, with the licence for 250 devices counted once" \
+    expect "pkg the examples weigh and cost what examples/ says: a support weight of 34 and an annual support cost of 69740.00 in all, with the licence for 250 devices counted once" \
         "$made $(json 'd["totals"]["annual_support_cost"]') $(table '[r["quantity"] for r in rows if r["name"] == "NetConfig Manager"]' examples/items.csv)" \
-        '32.0 67140.00 ["1"]'
+        '34.0 69740.00 ["1"]'
 
     for name in "${load_order[@]}"; do
         entity=${name//-/_}
