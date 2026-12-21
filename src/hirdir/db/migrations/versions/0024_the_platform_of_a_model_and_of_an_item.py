@@ -7,9 +7,11 @@ A catalog entry has `platform`, the operating system family that the model usual
 and an item has `platform`, its own, where it runs another (P-393). Both are blank: every
 item inherits its model's, which is blank too. Nothing is copied down.
 
-Loads the `platform` list with the six names that karvi has built in, which are those of
-NetBox, Nautobot, ntc-templates and Netmiko, written out here so that the migration does
-not change with the code. No other row is changed and no event is written. An import that
+Loads the `platform` list with seven of the names that karvi has built in, all but its
+fallback `generic`, which a blank stands for. The first six are those of NetBox, Nautobot,
+ntc-templates and Netmiko; `linux_shell` is karvi's `linux` reached through the shell, for
+a server that refuses exec. They are written out here so that the migration does not change
+with the code. No other row is changed and no event is written. An import that
 waits at the upgrade is applied as it was previewed: a row gives no platform until a file
 has the column.
 
@@ -35,6 +37,7 @@ PLATFORMS = [
     ("juniper_junos", "Juniper Junos"),
     ("arista_eos", "Arista EOS"),
     ("linux", "Linux"),
+    ("linux_shell", "Linux, through the shell"),
 ]
 
 CHOICES = sa.table(

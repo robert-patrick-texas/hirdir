@@ -195,9 +195,11 @@ hirdir's catalog has vendors and catalog entries.
 for Cisco IOS and IOS XE (netops-contract D-10). A model has its usual platform, or none
 where it runs more than one, such as a Nexus 9000 in NX-OS or ACI mode. An item that runs
 another platform has its own, which wins; a blank inherits its model's. The values are
-karvi's built-in names, by which karvi chooses its commands. They are also the platform
-names of NetBox and Nautobot, of Network to Code's TextFSM templates (ntc-templates) and
-Netmiko's `device_type`. An Admin adds a platform to the list `platform`.
+karvi's built-in names, by which karvi chooses its commands, all but its fallback
+`generic`, which a blank stands for. Six of them are also the platform names of NetBox and
+Nautobot, of Network to Code's TextFSM templates (ntc-templates) and Netmiko's
+`device_type`. The seventh, `linux_shell`, is `linux` reached through the shell, for a
+server that refuses exec. The Inventory role adds a platform to the list under Choices.
 
 vakr keeps a read-only copy, which it takes from the bundle, not from hirdir's API
 (P-391, netops-contract D-21). sunstone reads no catalog yet (its SI-04).
@@ -208,8 +210,8 @@ the fields above; a catalog entry names its vendor in `vendor_id`. An empty list
 and a number that is not there is `null`. Each device still gives its vendor, PID, model
 name, kind, type and function, and names its entry in `catalog_entry_hid`. It gives its
 platform in force too: the item's own, else its model's. A stack or a cluster that is one
-device gives the platform of the member it answers as, else that of the one model all its
-members share (P-393).
+device gives the platform of the member it answers as. Where no member answers, it gives
+that of the one model all its members share (P-393).
 
 The lists hold the whole catalog, not only the models of the bundle's devices. A tool
 recognizes a model by what a device reports, and a switch may be swapped for a model

@@ -3204,8 +3204,8 @@ sudo apt install --allow-downgrades ./hirdir_0.9.28_amd64.deb
 The schema goes from revision `0023` to `0024`. Two columns are added (P-393): `platform` of
 the catalog entries, the platform that each model usually runs, and `platform` of the
 items, an item's own. Both are blank: every item inherits its model's, which is blank too.
-The list `platform` is added, with six values: `cisco_ios`, `cisco_nxos`, `cisco_xr`,
-`juniper_junos`, `arista_eos` and `linux`. Nothing else that is held is changed, and the
+The list `platform` is added, with seven values: `cisco_ios`, `cisco_nxos`, `cisco_xr`,
+`juniper_junos`, `arista_eos`, `linux` and `linux_shell`. Nothing else that is held is changed, and the
 upgrade writes no audit event. It takes its backup and stops and starts the service as
 every upgrade does. `/etc/hirdir/config.toml` gains no setting.
 
@@ -3214,8 +3214,8 @@ These are new:
 - **A model and an item have a platform** (P-393), the operating system family that a
   device runs. Choose a model's on its page, or give it in a file of models. Set an item's
   own on its page, by Bulk edit, or in a file of items, where it runs another platform than
-  its model's. The item list has Platform as a column to turn on, with a filter. An Admin adds
-  a platform to the list.
+  its model's. The item list has Platform as a column to turn on, with a filter. The Inventory
+  role adds a platform to the list under Choices.
 - **The bundle says `contract_version` `1.4.0`**, and gives `platform` on each catalog
   entry and on each device. A reader that does not know the field passes it over.
 - **A file of models has the column `platform`**, after `function`, and **a file of items

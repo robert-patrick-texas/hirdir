@@ -14,7 +14,7 @@
 # The migration adds two columns, each after the others of its table: catalog_entries.platform,
 # the platform that a model usually runs, and items.platform, an item's own. Both are blank,
 # so every item has its model's, which is none. An answer gains a field for each, beside
-# those it had, so nothing is named in meant[]. It loads the list platform with six values,
+# those it had, so nothing is named in meant[]. It loads the list platform with seven values,
 # beside the choices that are there. It creates no table, so the pass whose migration fails
 # puts the trigger on alembic_version in its way, which refuses this revision once both
 # columns and the list are there, and all of it has to be undone. No other row of any table
@@ -75,9 +75,9 @@ changed_0024() {
 
     # The list that it loads.
     api GET '/choices?list=platform'
-    expect "pkg $when the list platform holds its six values, in their order, each with its label and offered" \
+    expect "pkg $when the list platform holds its seven values, in their order, each with its label and offered" \
         "$status $(json '[[c["value"], c["label"], c["sort"], c["active"]] for c in d]')" \
-        '200 [["cisco_ios", "Cisco IOS and IOS XE", 10, true], ["cisco_nxos", "Cisco NX-OS", 20, true], ["cisco_xr", "Cisco IOS XR", 30, true], ["juniper_junos", "Juniper Junos", 40, true], ["arista_eos", "Arista EOS", 50, true], ["linux", "Linux", 60, true]]'
+        '200 [["cisco_ios", "Cisco IOS and IOS XE", 10, true], ["cisco_nxos", "Cisco NX-OS", 20, true], ["cisco_xr", "Cisco IOS XR", 30, true], ["juniper_junos", "Juniper Junos", 40, true], ["arista_eos", "Arista EOS", 50, true], ["linux", "Linux", 60, true], ["linux_shell", "Linux, through the shell", 70, true]]'
 }
 
 # What is new, tried on what was carried over, last: the first model is given the platform

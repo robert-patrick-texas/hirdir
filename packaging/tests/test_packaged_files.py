@@ -1687,7 +1687,7 @@ def test_the_install_page_and_the_package_test_say_of_how_a_device_is_watched_as
 def test_the_install_page_and_the_package_test_say_of_the_platform_as_the_code() -> None:
     """The notes of the upgrade to 0.9.30, the newest, and what the package test asks for
     it: migration 0024 adds `catalog_entries.platform` and `items.platform`, blank, and
-    loads the list `platform` with six values, creates no table and writes no event; the
+    loads the list `platform` with seven values, creates no table and writes no event; the
     file of the package test declares each column as the model does, and looks for the list
     as the migration loads it; the notes say what the file looks for (P-393)."""
     import importlib.util
@@ -1717,7 +1717,15 @@ def test_the_install_page_and_the_package_test_say_of_the_platform_as_the_code()
     assert loaded.LIST == catalog.PLATFORMS == "platform"
     assert loaded.LIST in choices.LISTS
     values = [value for value, _ in loaded.PLATFORMS]
-    assert values == ["cisco_ios", "cisco_nxos", "cisco_xr", "juniper_junos", "arista_eos", "linux"]
+    assert values == [
+        "cisco_ios",
+        "cisco_nxos",
+        "cisco_xr",
+        "juniper_junos",
+        "arista_eos",
+        "linux",
+        "linux_shell",
+    ]
 
     hook = (PACKAGING / "package-test.d" / f"migration-{revision}.sh").read_text(encoding="utf-8")
     assert "\nwrites_no_event=yes\n" in hook
@@ -1753,7 +1761,7 @@ def test_the_install_page_and_the_package_test_say_of_the_platform_as_the_code()
     assert "Two columns are added (P-393): `platform` of the catalog entries" in page
     assert "and `platform` of the items, an item's own. Both are blank" in page
     named = ", ".join(f"`{value}`" for value in values[:-1]) + f" and `{values[-1]}`"
-    assert f"The list `platform` is added, with six values: {named}." in page
+    assert f"The list `platform` is added, with seven values: {named}." in page
     assert "the upgrade writes no audit event" in page
     assert f"says `contract_version` `{bundle.CONTRACT_VERSION}`" in page
     assert "gives `platform` on each catalog entry and on each device" in page

@@ -5,7 +5,7 @@
 // the server; and a bulk edit sets the platform of the rows selected, and clears it.
 //
 // The file keeps the rules of support.ts: an Admin of its own, its mark in every name, and the
-// lists filtered down to its own records. It changes no list of choices: it uses the six
+// lists filtered down to its own records. It changes no list of choices: it uses the
 // platforms that migration 0024 loads.
 
 import { expect, type Locator, type Page } from "@playwright/test";

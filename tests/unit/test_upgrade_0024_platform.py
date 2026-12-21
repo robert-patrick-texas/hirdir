@@ -1,5 +1,5 @@
 """The upgrade to 0024 (P-393): the platform of a model and of an item, both blank, and the
-list `platform` with the six names that karvi has built in. Every model and every item is
+list `platform` with seven of the names that karvi has built in. Every model and every item is
 kept as it was, no event is written, and the downgrade takes the columns and the list away."""
 
 from pathlib import Path
@@ -22,6 +22,7 @@ PLATFORMS = [
     ("juniper_junos", "Juniper Junos", 40),
     ("arista_eos", "Arista EOS", 50),
     ("linux", "Linux", 60),
+    ("linux_shell", "Linux, through the shell", 70),
 ]
 
 
@@ -97,7 +98,7 @@ def test_the_upgrade_adds_two_blank_columns_and_the_list(url: str) -> None:
 
 def test_the_data_model_names_the_release_that_loads_the_list_and_its_values() -> None:
     """The paragraph on `choices` names the release that loaded each list after the first,
-    and with what: `platform`'s are the six that this upgrade loads, in their order."""
+    and with what: `platform`'s are the seven that this upgrade loads, in their order."""
     model = (Path(__file__).resolve().parents[2] / "docs" / "data-model.md").read_text("utf-8")
     paragraph = " ".join(model.split("### `choices` and `settings`", 1)[1].split("\n\n")[1].split())
     names = [f"`{value}`" for value, _, _ in PLATFORMS]

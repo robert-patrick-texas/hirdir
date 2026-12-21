@@ -176,7 +176,7 @@ What is true of every item of one model. Unique on (`vendor_hid`, `pid`).
 | `kind` | choice | `hardware`, `virtual_machine`, `virtual_context`, `container`, `software`, `service`. Left out, `hardware`. A virtual context is a virtual device context of a switch, or the like of it in a firewall. The three in the middle run on a host: see "What runs on a host" under `items`. Not changed to a kind that has no host while an item of the model names one |
 | `type` | choice | switch, router, firewall, wireless-controller, access-point, phone, server, test-equipment, power-supply, module, application, and so on |
 | `function` | choice | access, aggregation, core, edge, management, and so on |
-| `platform` | choice | the platform that the model usually runs: its operating system family, from the list `platform`: `cisco_ios` (Cisco IOS and IOS XE), `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos`, `linux`, and others an Admin adds. Blank where no one platform is usual. A tool such as karvi chooses its commands by it (P-393) |
+| `platform` | choice | the platform that the model usually runs: its operating system family, from the list `platform`: `cisco_ios` (Cisco IOS and IOS XE), `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos`, `linux`, `linux_shell` (Linux, through the shell), and others the Inventory role adds under Choices. Blank where no one platform is usual. A tool such as karvi chooses its commands by it (P-393) |
 | `description` | text | "access, 48-port" |
 | `end_of_sale`, `end_of_sw_support`, `end_of_hw_support`, `ldos` | date | |
 | `est_value` | money | planning estimate per unit |
@@ -2092,8 +2092,8 @@ lists are `catalog_type`, `catalog_function`, `platform`, `state_reason`, `item_
 `administration_guide`, `installation_guide`, `data_sheet`, `release_notes`,
 `letter_of_authorization`, `test_results` and `other`, `system_kind` by 0.9.3, with
 the eight kinds of external system that were fixed until then (P-170), and `platform` by
-0.9.30, with `cisco_ios`, `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos` and
-`linux` (P-393). A value is lower-case
+0.9.30, with `cisco_ios`, `cisco_nxos`, `cisco_xr`, `juniper_junos`, `arista_eos`,
+`linux` and `linux_shell` (P-393). A value is lower-case
 letters, digits, hyphens and underscores, and is what is stored on a record; the label
 is what people read. A value in use cannot be removed, only made inactive, and an
 inactive value is no longer offered while the records that hold it keep it.
