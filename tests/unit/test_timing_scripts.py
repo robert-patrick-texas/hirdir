@@ -239,6 +239,8 @@ def test_a_small_fixture_has_every_kind_of_thing(small: tuple[Path, dict]) -> No
         "contracts to review",
         "catalog entries not to be renewed",
         "items with their own word on renewing",
+        "catalog entries with a platform",
+        "items with their own platform",
         "capacity lines that multiply",
         "capacity records",
         "models of major items with no weight",

@@ -3402,6 +3402,21 @@ What was looked at and left then:
 - A row that names a model by an alias that an earlier row gave still looks through the models
   of the vendor. A table of the spellings would have an index, and needs a migration.
 
+**The platform filter at 0.9.31** (P-394). The fixture gives 132 of its 318 models a platform,
+and 160 of Cisco's switches their own, `cisco_nxos`. `make time-filters` times the item list by
+the platform in force. The median and the 95th percentile of each, at a load of 16 to 21 on 64
+cores:
+
+| 50,000 items | Matched | Median | 95th percentile |
+|---|--:|--:|--:|
+| `effective.platform:eq:cisco_ios`, by name | 3,838 | 94 ms | 109 ms |
+| `effective.platform:eq:cisco_nxos`, by name | 142 | 97 ms | 113 ms |
+| No filter, by `effective.platform` | 47,098 | 124 ms | 143 ms |
+| No filter, by name, for comparison | 47,098 | 110 ms | 129 ms |
+
+Each is inside D-165. The filter costs what the flag not to renew costs: `effective.do_not_renew`
+took 92 and 109 ms in the same hour. Both read the item's own value, else its model's.
+
 ## Configuration
 
 `/etc/hirdir/config.toml`, every key optional:

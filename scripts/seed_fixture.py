@@ -57,6 +57,11 @@ Admin, an account made beside the one that reads.
 And what 0.9.20 added: a monitoring system, with 1,500 of the devices of the network
 registered with it, each stack and cluster and then what stands alone, the devices that a
 circuit lands on first, so that a bundle written for it (P-346) is timed.
+
+And what 0.9.30 added: the switches, routers, controllers and chassis of Cisco and
+Juniper, Juniper's firewalls and the servers have the platform their model usually runs,
+and a few of Cisco's switches run one of their own (P-393), so that the item list is
+timed filtered by the platform in force.
 """
 
 import argparse
@@ -439,6 +444,19 @@ MAKERS: dict[str, tuple[tuple[str, float], ...]] = {
     "chassis": (("Cisco", 80), ("Juniper", 20)),
     "phone": (("Cisco", 75), ("Poly", 25)),
 }
+# The platform that a maker's models of a use usually run (P-393). There is none for the
+# others: an access point, a phone, a part, or a model whose system the list does not name.
+PLATFORMS: dict[tuple[str, str], str] = {
+    ("Cisco", "switch"): "cisco_ios",
+    ("Cisco", "router"): "cisco_ios",
+    ("Cisco", "controller"): "cisco_ios",
+    ("Cisco", "chassis"): "cisco_ios",
+    ("Juniper", "switch"): "juniper_junos",
+    ("Juniper", "router"): "juniper_junos",
+    ("Juniper", "firewall"): "juniper_junos",
+    ("Juniper", "chassis"): "juniper_junos",
+    ("Dell", "server"): "linux",
+}
 # What is put in a major item of each use: the use of the minor item, how many at most,
 # and how its place in the item is named. An optic goes one level further down, in a
 # module or a line card.
@@ -566,6 +584,7 @@ def _catalog(
                     "model_name": model if variant == 0 else f"{model}, variant {variant:02d}",
                     "type": type_,
                     "function": function,
+                    "platform": PLATFORMS.get((vendor, use)),
                     "est_value": Decimal(value + 100 * variant),
                     "support_weight": weighs,
                     "annual_support_cost": Decimal(cost) if cost else None,
@@ -1042,6 +1061,10 @@ def _major(
     flagged = row["catalog_entry_hid"] in made.flagged
     if dice.chance(0.15 if flagged else 0.01, "own flag", use, number):
         row["do_not_renew"] = not flagged
+    # A few of Cisco's switches run NX-OS, a platform of their own, where their model's is
+    # IOS (P-393).
+    if maker == "Cisco" and use == "switch" and dice.chance(0.05, "own platform", number):
+        row["platform"] = "cisco_nxos"
     if state == "Purchased" and dice.chance(0.1, "draft", use, number):
         row["record_status"] = "draft"
     planned = Planned(row, use, place)
@@ -2196,6 +2219,8 @@ def counts(db: Session) -> dict[str, int]:
             CatalogEntry.annual_support_cost.is_not(None),
         ),
         "items with their own word on renewing": of(Item, Item.do_not_renew.is_not(None)),
+        "catalog entries with a platform": of(CatalogEntry, CatalogEntry.platform.is_not(None)),
+        "items with their own platform": of(Item, Item.platform.is_not(None)),
         "purchase requests": of(PurchaseRequest),
         "purchase lines": of(PurchaseLine),
         "items on a purchase line": of(Item, Item.purchase_line_hid.is_not(None)),

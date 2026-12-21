@@ -84,6 +84,8 @@ TARGET_MS = 300
 # The flag not to renew in force on the item list (0.7.0), and the view of one top
 # region of the fixture that the reports are narrowed to.
 NOT_RENEWED = "effective.do_not_renew"
+# The platform in force on the item list, its own or its model's (0.9.30, P-393).
+PLATFORM = "effective.platform"
 REGION_FILTER = "location:within:Americas"
 # How much of the parameters of a statement is written out with it.
 SHOWN = 400
@@ -260,6 +262,10 @@ def cases(picked: Picked) -> list[Case]:
             f"covered:eq:false {NOT_RENEWED}:eq:true, by name",
             f"covered:eq:false {NOT_RENEWED}:eq:true",
         ),
+        # 0.9.30: the platform in force, of the model for most, of the item's own for a few.
+        page(f"{PLATFORM}:eq:cisco_ios, by name", f"{PLATFORM}:eq:cisco_ios"),
+        page(f"{PLATFORM}:eq:cisco_nxos, by name", f"{PLATFORM}:eq:cisco_nxos"),
+        page(f"no filter, by {PLATFORM}", "", PLATFORM),
         # 0.7.0: the contract list, by number as it is unless sorted, with the members
         # to review and the renewals that are overdue.
         contract_page("contracts, no filter"),
