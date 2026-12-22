@@ -106,6 +106,7 @@ const COLUMNS: GridColumn<Contract>[] = [
     id: "renewal_pending_days",
     header: "Pending for",
     kind: "integer",
+    column: null,
     value: (contract) => pendingText(contract.renewal_pending_days),
     numeric: true,
     width: 130,
@@ -115,6 +116,7 @@ const COLUMNS: GridColumn<Contract>[] = [
     id: "renewal_overdue",
     header: "Overdue",
     kind: "boolean",
+    column: null,
     value: (contract) => (contract.renewal_overdue ? "Overdue" : ""),
     hint: (contract) =>
       contract.renewal_overdue

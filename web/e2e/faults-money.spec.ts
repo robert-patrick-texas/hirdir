@@ -3,8 +3,9 @@
 // through the API, under this file's mark, and nothing here writes a setting, a choice or a
 // capacity line, so the file runs beside the others.
 
+import { readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
-import { gridRow, openContract } from "./contractSteps";
+import { chooseColumns, gridRow, openContract } from "./contractSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -261,7 +262,7 @@ test("a page of a list past its end shows the last page, and Back does not lead 
   await expect(page).toHaveURL(/duplicates\?drafts=1$|offset=\d{1,3}\b/);
   await expect(page.getByText("No address is held more than once")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Pages of addresses" })).toContainText(
-    /(?:\d+–)?(\d+) of \1 addresses/,
+    /^(?:\d+–)?(\d+) of \1\D/,
   );
   await page.goBack();
   await expect(page).toHaveURL(/\/reports$/);
@@ -325,4 +326,41 @@ test("a contract removed from its agreement is counted, changed and renewed with
   await form.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Renew", exact: true }).click();
   await expect(other).toHaveValue("same");
+});
+
+test("the contracts of the worklist are exported with how long each is pending on show", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Support") });
+  await make(request, headers, "/contracts", {
+    number: name("EX-PENDING"),
+    vendor_hid: vendor.hid,
+    status: "renewal_pending",
+    starts_on: "2025-01-01",
+    ends_on: "2025-12-31",
+  });
+  await signIn(page, account);
+  const filter = encodeURIComponent(`number:prefix:EX-PENDING number:contains:${suffix}`);
+  // An export has no column for the two that say how long a renewal is pending: it was
+  // refused for them, and the worklist shows them from the start.
+  const exported = async () => {
+    await expect(page.getByTestId("grid-total")).toHaveText("1 contract");
+    for (const shown of ["Pending for", "Overdue"]) {
+      await expect(page.getByRole("columnheader", { name: shown }).first()).toBeVisible();
+    }
+    const saving = page.waitForEvent("download", { timeout: 15_000 });
+    await page.getByRole("button", { name: /^Export CSV/ }).click();
+    const [header, row] = readFileSync(await (await saving).path(), "utf8").split(/\r?\n/);
+    expect(header).toContain("number,vendor");
+    expect(row).toContain(name("EX-PENDING"));
+  };
+  await page.goto(`./contracts/renewals?section=renewal_pending&filter=${filter}`);
+  await exported();
+  await page.goto(`./contracts?filter=${filter}`);
+  await chooseColumns(page, ["Pending for", "Overdue"]);
+  await exported();
 });
