@@ -28,6 +28,12 @@ def test_contract_file_is_current() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_no_text_of_the_contract_names_a_decision() -> None:
+    """The number of a decision means nothing to whoever reads the contract (P-290)."""
+    contract = (ROOT / "contract" / "openapi.json").read_text(encoding="utf-8")
+    assert re.findall(r"[^\"]{0,40}\b[PDO]-\d+\b", contract) == []
+
+
 def test_examples_are_current() -> None:
     result = subprocess.run(  # noqa: S603 - a fixed command on our own script
         [sys.executable, str(ROOT / "scripts" / "seed_examples.py"), "--check"],

@@ -14,7 +14,7 @@
             "type": "string"
           },
           "product_name": {
-            "description": "the name the site gives the product (P-168)",
+            "description": "the name the site gives the product",
             "title": "Product Name",
             "type": "string"
           },
@@ -56,7 +56,7 @@
       },
       "AboutHelp": {
         "additionalProperties": false,
-        "description": "Whom to ask: the team that runs this installation, each blank one null (P-169).",
+        "description": "Whom to ask: the team that runs this installation, each blank one null.",
         "properties": {
           "email": {
             "anyOf": [
@@ -149,7 +149,7 @@
       },
       "AccountRef": {
         "additionalProperties": false,
-        "description": "An account as another names it: the person an agent is answerable to, or an agent\nof a person (P-316).",
+        "description": "An account as another names it: the person an agent is answerable to, or an agent\nof a person.",
         "properties": {
           "hid": {
             "title": "Hid",
@@ -563,7 +563,7 @@
       },
       "AgentPlan": {
         "additionalProperties": false,
-        "description": "What becomes of one agent of a person who is retired (P-316).",
+        "description": "What becomes of one agent of a person who is retired.",
         "properties": {
           "action": {
             "description": "`retire` retires the agent with the person, its tokens revoked; `hand_over` makes `user_hid` answerable for it.",
@@ -882,7 +882,7 @@
             "type": "boolean"
           },
           "members_to_review": {
-            "description": "Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it (D-180).",
+            "description": "Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it.",
             "items": {
               "$ref": "#/components/schemas/ContractRef"
             },
@@ -1543,7 +1543,7 @@
             "type": "array"
           },
           "members_to_review": {
-            "description": "Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it (D-180).",
+            "description": "Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it.",
             "items": {
               "$ref": "#/components/schemas/ContractRef"
             },
@@ -2364,7 +2364,7 @@
                 "type": "null"
               }
             ],
-            "description": "The kind of the account that acted, `person`, `service` or `agent`; null for the system (P-316).",
+            "description": "The kind of the account that acted, `person`, `service` or `agent`; null for the system.",
             "title": "Actor Kind"
           },
           "actor_name": {
@@ -2400,7 +2400,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an event made by an agent: the person it was answerable to when the event was made. Null for every other (P-316).",
+            "description": "Of an event made by an agent: the person it was answerable to when the event was made. Null for every other.",
             "title": "For Hid"
           },
           "for_name": {
@@ -2463,7 +2463,7 @@
       },
       "BringBack": {
         "additionalProperties": false,
-        "description": "A retired user brought back, the role it is given and what is brought back with\nit (P-298, P-299).",
+        "description": "A retired user brought back, the role it is given and what is brought back with\nit.",
         "properties": {
           "answerable_hid": {
             "anyOf": [
@@ -2475,7 +2475,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent: the person answerable for it from then on, a user of the kind `person` who is not retired. Left out, it stays its person's; where that person is retired, it is a `409` on `answerable_hid` that names them. Given for another kind, a `422` (P-316).",
+            "description": "Of an agent: the person answerable for it from then on, a user of the kind `person` who is not retired. Left out, it stays its person's; where that person is retired, it is a `409` on `answerable_hid` that names them. Given for another kind, a `422`.",
             "title": "Answerable Hid"
           },
           "linked": {
@@ -2497,7 +2497,7 @@
                 "type": "null"
               }
             ],
-            "description": "`viewer`, `inventory` or `admin`, granted in the same change. A person is given one, since an account with no role does not sign in: left out, it is a `422` on `role`. A service account and an agent may be brought back with none (P-299), and an agent is never Admin (P-316).",
+            "description": "`viewer`, `inventory` or `admin`, granted in the same change. A person is given one, since an account with no role does not sign in: left out, it is a `422` on `role`. A service account and an agent may be brought back with none, and an agent is never Admin.",
             "title": "Role"
           },
           "row_version": {
@@ -2575,7 +2575,7 @@
           },
           "register_with": {
             "default": [],
-            "description": "The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why (P-349).",
+            "description": "The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why.",
             "items": {
               "maxLength": 36,
               "type": "string"
@@ -4744,7 +4744,7 @@
             "type": "string"
           },
           "items": {
-            "description": "How many items are of the model, as the item list counts them (P-180): major and minor, drafts, retired items and items in Archived left out.",
+            "description": "How many items are of the model, as the item list counts them: major and minor, drafts, retired items and items in Archived left out.",
             "title": "Items",
             "type": "integer"
           },
@@ -5447,7 +5447,7 @@
       },
       "CircuitAtOtherSide": {
         "additionalProperties": false,
-        "description": "What a circuit would be today if it were counted at its other side (P-374 (5)).",
+        "description": "What a circuit would be today if it were counted at its other side.",
         "properties": {
           "in_service": {
             "description": "Whether it would be in service today.",
@@ -5554,7 +5554,7 @@
       },
       "CircuitCarrierOut": {
         "additionalProperties": false,
-        "description": "A segment of a circuit's path from its A side to its Z side, with its carrier\n(P-347). A carrier may have several.",
+        "description": "A segment of a circuit's path from its A side to its Z side, with its carrier. A carrier may have several.",
         "properties": {
           "carrier_circuit_id": {
             "anyOf": [
@@ -5754,7 +5754,7 @@
                 "type": "null"
               }
             ],
-            "description": "The interface the circuit lands on, as the device names it (P-330).",
+            "description": "The interface the circuit lands on, as the device names it.",
             "title": "Interface"
           },
           "link_hid": {
@@ -6827,7 +6827,7 @@
       },
       "CircuitDeviceOut": {
         "additionalProperties": false,
-        "description": "An item or a device group that a circuit connects, on one of its sides. On\neither side it receives at the download rate and sends at the upload rate (P-388).",
+        "description": "An item or a device group that a circuit connects, on one of its sides. On\neither side it receives at the download rate and sends at the upload rate.",
         "properties": {
           "circuit_hid": {
             "title": "Circuit Hid",
@@ -6862,7 +6862,7 @@
                 "type": "null"
               }
             ],
-            "description": "The interface the circuit lands on, as the device names it (P-330).",
+            "description": "The interface the circuit lands on, as the device names it.",
             "title": "Interface"
           },
           "item_hid": {
@@ -7017,7 +7017,7 @@
                 "type": "null"
               }
             ],
-            "description": "The carrier's account team in force (P-149): its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it."
+            "description": "The carrier's account team in force: its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it."
           },
           "down_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
@@ -7032,7 +7032,7 @@
                 "type": "null"
               }
             ],
-            "description": "The site contacts of each side, its own or its location's with the level they came from (P-149). Null in a list unless `fields` asks for it."
+            "description": "The site contacts of each side, its own or its location's with the level they came from. Null in a list unless `fields` asks for it."
           },
           "support_contacts": {
             "anyOf": [
@@ -7043,11 +7043,11 @@
                 "type": "null"
               }
             ],
-            "description": "The carrier's support desk in force (P-149), as `account_managers`."
+            "description": "The carrier's support desk in force, as `account_managers`."
           },
           "support_weight": {
             "$ref": "#/components/schemas/EffectiveWeight",
-            "description": "Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155)."
+            "description": "Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from`."
           },
           "up_mbps": {
             "$ref": "#/components/schemas/EffectiveValue",
@@ -7063,7 +7063,7 @@
           },
           "z_installed_on": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The Z side's installation in force (P-320): its own, `own`, or the A side's, `a_side`, or none."
+            "description": "The Z side's installation in force: its own, `own`, or the A side's, `a_side`, or none."
           }
         },
         "required": [
@@ -7173,7 +7173,7 @@
       },
       "CircuitGroupMemberOut": {
         "additionalProperties": false,
-        "description": "One circuit in one group: added to it, or there because its Z side names it, or\nboth, listed once (P-320).",
+        "description": "One circuit in one group: added to it, or there because its Z side names it, or\nboth, listed once.",
         "properties": {
           "circuit": {
             "$ref": "#/components/schemas/CircuitRef"
@@ -7251,7 +7251,7 @@
       },
       "CircuitGroupOut": {
         "additionalProperties": false,
-        "description": "Circuits that may land at different sites, looked at and costed together: a\ncarrier's network, which a Z side may name, or a collection (P-319).",
+        "description": "Circuits that may land at different sites, looked at and costed together: a\ncarrier's network, which a Z side may name, or a collection.",
         "properties": {
           "annual_cost": {
             "description": "Twelve times the monthly cost.",
@@ -7286,7 +7286,7 @@
             "title": "Carrier Hid"
           },
           "circuits": {
-            "description": "How many circuits it has, each once: those added to it and those whose Z side names it (P-320).",
+            "description": "How many circuits it has, each once: those added to it and those whose Z side names it.",
             "title": "Circuits",
             "type": "integer"
           },
@@ -7471,7 +7471,7 @@
             "title": "Description"
           },
           "kind": {
-            "description": "Not made collection while a circuit, retired or not, names it on its Z side (P-320).",
+            "description": "Not made collection while a circuit, retired or not, names it on its Z side.",
             "enum": [
               "network",
               "collection"
@@ -7575,7 +7575,7 @@
           },
           "z_side": {
             "default": false,
-            "description": "The circuit names this group on its Z side, as the network it reaches (P-320); false for a group it was added to alone.",
+            "description": "The circuit names this group on its Z side, as the network it reaches; false for a group it was added to alone.",
             "title": "Z Side",
             "type": "boolean"
           }
@@ -7676,7 +7676,7 @@
           },
           "at_other_side": {
             "$ref": "#/components/schemas/CircuitAtOtherSide",
-            "description": "What in_service and monthly_cost would be today if it were counted at its other side, whose dates would then decide (P-374 (5))."
+            "description": "What in_service and monthly_cost would be today if it were counted at its other side, whose dates would then decide."
           },
           "billing_account": {
             "anyOf": [
@@ -7745,7 +7745,7 @@
                 "type": "null"
               }
             ],
-            "description": "The segments of its path, each with its carrier, by priority (P-347).",
+            "description": "The segments of its path, each with its carrier, by priority.",
             "title": "Carriers"
           },
           "circuit_type": {
@@ -7771,7 +7771,7 @@
                 "type": "null"
               }
             ],
-            "description": "The contacts it names of its own (P-149).",
+            "description": "The contacts it names of its own.",
             "title": "Contacts"
           },
           "cost_side": {
@@ -7913,12 +7913,12 @@
             "type": "string"
           },
           "in_service": {
-            "description": "It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). A draft is not yet in service (P-362).",
+            "description": "It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z. A draft is not yet in service.",
             "title": "In Service",
             "type": "boolean"
           },
           "monthly_cost": {
-            "description": "The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates (P-362).",
+            "description": "The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates.",
             "examples": [
               "1000.00"
             ],
@@ -8087,7 +8087,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Z side's own; blank is the A side's (P-320).",
+            "description": "The Z side's own; blank is the A side's.",
             "title": "Z Activated On"
           },
           "z_disconnected_on": {
@@ -8100,7 +8100,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Z side's own; blank is the A side's (P-320).",
+            "description": "The Z side's own; blank is the A side's.",
             "title": "Z Disconnected On"
           },
           "z_group": {
@@ -8123,7 +8123,7 @@
                 "type": "null"
               }
             ],
-            "description": "The carrier network the Z side reaches: a circuit group of the kind network (P-319). Never beside z_location_hid.",
+            "description": "The carrier network the Z side reaches: a circuit group of the kind network. Never beside z_location_hid.",
             "title": "Z Group Hid"
           },
           "z_installed_on": {
@@ -8136,7 +8136,7 @@
                 "type": "null"
               }
             ],
-            "description": "The Z side's own; blank is the A side's (P-320).",
+            "description": "The Z side's own; blank is the A side's.",
             "title": "Z Installed On"
           },
           "z_location_hid": {
@@ -8620,12 +8620,12 @@
             "type": "string"
           },
           "in_service": {
-            "description": "It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). A draft is not yet in service (P-362).",
+            "description": "It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z. A draft is not yet in service.",
             "title": "In Service",
             "type": "boolean"
           },
           "monthly_cost": {
-            "description": "The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates (P-362).",
+            "description": "The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates.",
             "examples": [
               "1000.00"
             ],
@@ -8727,7 +8727,7 @@
       },
       "ColoursOut": {
         "additionalProperties": false,
-        "description": "The colours a form offers, and the one the next operator is given (P-285).",
+        "description": "The colours a form offers, and the one the next operator is given.",
         "properties": {
           "grid": {
             "description": "Eight rows of eight: a row to each shade, the lightest first, and in each row the eight hues in the order of the rainbow.",
@@ -8860,7 +8860,7 @@
       },
       "ContactOut": {
         "additionalProperties": false,
-        "description": "A person or a shared mailbox: one of the people, whatever part they play (P-172).",
+        "description": "A person or a shared mailbox: one of the people, whatever part they play.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -8883,7 +8883,7 @@
             "type": "string"
           },
           "is_operator": {
-            "description": "The contact, not retired, stands behind an operator that is not retired: nobody is behind the operators of a retired contact (P-280).",
+            "description": "The contact, not retired, stands behind an operator that is not retired: nobody is behind the operators of a retired contact.",
             "title": "Is Operator",
             "type": "boolean"
           },
@@ -8908,7 +8908,7 @@
             "title": "Notes"
           },
           "operators": {
-            "description": "The operators it stands behind, retired ones among them, in the order of their labels (P-280).",
+            "description": "The operators it stands behind, retired ones among them, in the order of their labels.",
             "items": {
               "$ref": "#/components/schemas/OperatorBrief"
             },
@@ -8962,7 +8962,7 @@
             "type": "integer"
           },
           "same_name": {
-            "description": "How many other contacts have its name, compared without regard to case as a file matches a contact by its name, and counted as a file finds them, the retired and the drafts among them (P-315). A name another has is saved as any other; a file then tells them apart by the email or the HID.",
+            "description": "How many other contacts have its name, compared without regard to case as a file matches a contact by its name, and counted as a file finds them, the retired and the drafts among them. A name another has is saved as any other; a file then tells them apart by the email or the HID.",
             "title": "Same Name",
             "type": "integer"
           },
@@ -9202,7 +9202,7 @@
       },
       "ContactUses": {
         "additionalProperties": false,
-        "description": "Every record that names a contact, by kind (P-205): what `uses` of the contact\ncounts, listed.",
+        "description": "Every record that names a contact, by kind: what `uses` of the contact\ncounts, listed.",
         "properties": {
           "agreements": {
             "$ref": "#/components/schemas/NamedRecords"
@@ -10415,7 +10415,7 @@
             "type": "string"
           },
           "vendor_hid": {
-            "description": "Its vendor, which `vendor` names (P-232).",
+            "description": "Its vendor, which `vendor` names.",
             "title": "Vendor Hid",
             "type": "string"
           }
@@ -11125,7 +11125,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its model, which `pid` names (P-232).",
+            "description": "Its model, which `pid` names.",
             "title": "Catalog Entry Hid"
           },
           "cluster": {
@@ -11156,7 +11156,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID.",
             "title": "Name",
             "type": "string"
           },
@@ -11198,7 +11198,7 @@
       },
       "CountConditions": {
         "additionalProperties": false,
-        "description": "What each count adds to a `filter` of the answer, joined to it by AND, to keep\nexactly what it counts (P-206). Each is a filter of `GET /items`, written as a\n`filter` of the answer is.",
+        "description": "What each count adds to a `filter` of the answer, joined to it by AND, to keep\nexactly what it counts. Each is a filter of `GET /items`, written as a\n`filter` of the answer is.",
         "properties": {
           "by_health": {
             "$ref": "#/components/schemas/HealthConditions",
@@ -11241,7 +11241,7 @@
                 "type": "null"
               }
             ],
-            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
+            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
             "title": "Filter"
           },
           "items": {
@@ -12412,7 +12412,7 @@
             "type": "string"
           },
           "hosted_count": {
-            "description": "How many items not retired name it as their host (P-246).",
+            "description": "How many items not retired name it as their host.",
             "title": "Hosted Count",
             "type": "integer"
           },
@@ -12457,7 +12457,7 @@
                 "type": "null"
               }
             ],
-            "description": "The item a stack was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node: to be read only (P-349).",
+            "description": "The item a stack was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node: to be read only.",
             "title": "Made Of Item Hid"
           },
           "managed_as": {
@@ -12566,7 +12566,7 @@
                 "type": "null"
               }
             ],
-            "description": "A stack: the lowest position from 1 that no current member holds, which a member added with none takes (P-219). Null for a group of another type.",
+            "description": "A stack: the lowest position from 1 that no current member holds, which a member added with none takes. Null for a group of another type.",
             "title": "Next Position"
           },
           "observed_at": {
@@ -12749,7 +12749,7 @@
             "type": "array"
           },
           "review": {
-            "description": "Why a person should look at it (P-350). Empty where there is nothing, and for a retired group.",
+            "description": "Why a person should look at it. Empty where there is nothing, and for a retired group.",
             "items": {
               "$ref": "#/components/schemas/GroupReviewReason"
             },
@@ -14016,7 +14016,7 @@
       },
       "EffectiveWeight": {
         "additionalProperties": false,
-        "description": "A support weight in force, where it came from, and what it was before it was\nraised to the minimum of its kind (P-155).",
+        "description": "A support weight in force, where it came from, and what it was before it was\nraised to the minimum of its kind.",
         "properties": {
           "raised_from": {
             "anyOf": [
@@ -14325,7 +14325,7 @@
           },
           "place_codes": {
             "default": false,
-            "description": "Write each place the short way, by the codes of its site and its own: `S2 > R102`, with names where a place has no code (P-235).",
+            "description": "Write each place the short way, by the codes of its site and its own: `S2 > R102`, with names where a place has no code.",
             "title": "Place Codes",
             "type": "boolean"
           },
@@ -14340,7 +14340,7 @@
           },
           "whole": {
             "default": false,
-            "description": "The whole table in the form that loads back, as the file of every table holds it: the stored values, the retired and the drafts among them, in the order its file is loaded in. A filter, a sort, columns, HIDs, the sources and the codes of places are refused beside it (P-286).",
+            "description": "The whole table in the form that loads back, as the file of every table holds it: the stored values, the retired and the drafts among them, in the order its file is loaded in. A filter, a sort, columns, HIDs, the sources and the codes of places are refused beside it.",
             "title": "Whole",
             "type": "boolean"
           }
@@ -14353,7 +14353,7 @@
       },
       "ExportTable": {
         "additionalProperties": false,
-        "description": "One table that a file is taken for, as the Import page lists it (P-286).",
+        "description": "One table that a file is taken for, as the Import page lists it.",
         "properties": {
           "columns": {
             "description": "The columns of its file, those an import reads, in their order: the header row of its template.",
@@ -15703,7 +15703,7 @@
       },
       "GroupReviewReason": {
         "additionalProperties": false,
-        "description": "One reason a person should look at a device group (P-350). A mark: it refuses\nnothing.",
+        "description": "One reason a person should look at a device group. A mark: it refuses\nnothing.",
         "properties": {
           "about": {
             "anyOf": [
@@ -16086,7 +16086,7 @@
       },
       "HostedRetired": {
         "additionalProperties": false,
-        "description": "An item retired with the host it runs on, which the request named (P-247).",
+        "description": "An item retired with the host it runs on, which the request named.",
         "properties": {
           "hid": {
             "title": "Hid",
@@ -16159,7 +16159,7 @@
         "description": "A stored preview of an import or a bulk edit, and what became of it.",
         "properties": {
           "ahead": {
-            "description": "How many jobs the background work takes up before this one, in the order it takes them: the job being applied, then the previews and the applies that wait, each by when it was asked for. Counted only while the job waits, `queued`, or `previewing` with no row counted yet. 0 where nothing is ahead of it: the background work has taken it up, or takes it up next (P-366).",
+            "description": "How many jobs the background work takes up before this one, in the order it takes them: the job being applied, then the previews and the applies that wait, each by when it was asked for. Counted only while the job waits, `queued`, or `previewing` with no row counted yet. 0 where nothing is ahead of it: the background work has taken it up, or takes it up next.",
             "title": "Ahead",
             "type": "integer"
           },
@@ -16305,7 +16305,7 @@
             "type": "integer"
           },
           "not_reported_first": {
-            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise.",
+            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again. Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/RecordLabel"
             },
@@ -16327,7 +16327,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name (P-350). Null where nothing holds it.",
+            "description": "Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name. Null where nothing holds it.",
             "title": "Not Reported Held"
           },
           "rejected": {
@@ -16345,7 +16345,7 @@
             "type": "integer"
           },
           "rows_previewed": {
-            "description": "How many rows the preview has worked so far: `row_count` once it is previewed (P-325).",
+            "description": "How many rows the preview has worked so far: `row_count` once it is previewed.",
             "title": "Rows Previewed",
             "type": "integer"
           },
@@ -16375,7 +16375,7 @@
             "type": "integer"
           },
           "status": {
-            "description": "`previewing` while the background work previews a file of more than a hundred rows, `rows_previewed` of `row_count` (P-325), and `previewed` once every row is; `queued` once an apply is asked for, until the background work takes it up, in the order asked; `applying` while that work applies it; `applied` once every row is worked, `stopped` when it stopped partway, to be resumed. `failed` is a preview that an error nobody foresaw or a role that was lost ended, with why in `failure`, or a job of a release before 0.7.0 that was not applied; neither is applied.",
+            "description": "`previewing` while the background work previews a file of more than a hundred rows, `rows_previewed` of `row_count`, and `previewed` once every row is; `queued` once an apply is asked for, until the background work takes it up, in the order asked; `applying` while that work applies it; `applied` once every row is worked, `stopped` when it stopped partway, to be resumed. `failed` is a preview that an error nobody foresaw or a role that was lost ended, with why in `failure`, or a job of a release before 0.7.0 that was not applied; neither is applied.",
             "enum": [
               "previewing",
               "previewed",
@@ -16407,7 +16407,7 @@
                 "type": "null"
               }
             ],
-            "description": "An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248).",
+            "description": "An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first.",
             "title": "System Hid"
           },
           "unchanged": {
@@ -16416,7 +16416,7 @@
             "type": "integer"
           },
           "unmatched": {
-            "description": "Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks (P-334).",
+            "description": "Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks.",
             "title": "Unmatched",
             "type": "integer"
           },
@@ -16434,7 +16434,7 @@
             "type": "integer"
           },
           "worker": {
-            "description": "Whether the background work is being done as the job is read, as `worker` of `GET /about/load` says: by the process of its own, by nothing, or by the server itself (P-267). A job that waits, `queued` or `previewing` with no row counted, waits for as long as it is `not_running` (P-374).",
+            "description": "Whether the background work is being done as the job is read, as `worker` of `GET /about/load` says: by the process of its own, by nothing, or by the server itself. A job that waits, `queued` or `previewing` with no row counted, waits for as long as it is `not_running`.",
             "enum": [
               "running",
               "not_running",
@@ -16491,7 +16491,7 @@
             "$ref": "#/components/schemas/ImportJobOut"
           },
           "not_reported_first": {
-            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise.",
+            "description": "Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label. Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/RecordLabel"
             },
@@ -16499,7 +16499,7 @@
             "type": "array"
           },
           "rows": {
-            "description": "The first hundred rows. `GET /imports/{hid}/rows` pages through all. Empty while the job is `previewing` (P-325).",
+            "description": "The first hundred rows. `GET /imports/{hid}/rows` pages through all. Empty while the job is `previewing`.",
             "items": {
               "$ref": "#/components/schemas/ImportRowOut"
             },
@@ -16507,7 +16507,7 @@
             "type": "array"
           },
           "unmatched_first": {
-            "description": "The first ten rows that found no record, as the job has them (P-334).",
+            "description": "The first ten rows that found no record, as the job has them.",
             "items": {
               "$ref": "#/components/schemas/UnmatchedRow"
             },
@@ -17406,11 +17406,11 @@
           },
           "platform": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "The platform it runs: its own, or its model's usual one (P-393)."
+            "description": "The platform it runs: its own, or its model's usual one."
           },
           "serial_number": {
             "$ref": "#/components/schemas/EffectiveValue",
-            "description": "Its own serial number; for a virtual context with none, that of the item it runs on, with the source `host` (P-246). Shown, and never matched by."
+            "description": "Its own serial number; for a virtual context with none, that of the item it runs on, with the source `host`. Shown, and never matched by."
           },
           "support_weight": {
             "$ref": "#/components/schemas/EffectiveWeight",
@@ -18233,7 +18233,7 @@
             "description": "The item that took its place, the latest where it was replaced several times."
           },
           "replacements": {
-            "description": "Every replacement it is part of, the latest first: by `replaced_on`, then by when it was entered (P-241).",
+            "description": "Every replacement it is part of, the latest first: by `replaced_on`, then by when it was entered.",
             "items": {
               "$ref": "#/components/schemas/ReplacementEntry"
             },
@@ -19088,7 +19088,7 @@
                 "type": "null"
               }
             ],
-            "description": "Its model, which `pid` names (P-232).",
+            "description": "Its model, which `pid` names.",
             "title": "Catalog Entry Hid"
           },
           "hid": {
@@ -19096,7 +19096,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID.",
             "title": "Name",
             "type": "string"
           },
@@ -19159,7 +19159,7 @@
         "description": "A long report that is kept, and would be given as it is now.",
         "properties": {
           "ahead": {
-            "description": "Whether the database holds an answer to this request, worked out ahead for the view its page opens with (P-275). The others are in the memory of the server alone.",
+            "description": "Whether the database holds an answer to this request, worked out ahead for the view its page opens with. The others are in the memory of the server alone.",
             "title": "Ahead",
             "type": "boolean"
           },
@@ -19214,7 +19214,7 @@
             "type": "array"
           },
           "overtaken": {
-            "description": "Whether a change was stored while the check worked. It then stopped there: what it had not compared yet is given no more, and is neither counted nor named. Ask again (P-277).",
+            "description": "Whether a change was stored while the check worked. It then stopped there: what it had not compared yet is given no more, and is neither counted nor named. Ask again.",
             "title": "Overtaken",
             "type": "boolean"
           }
@@ -19285,7 +19285,7 @@
       },
       "LeavingItem": {
         "additionalProperties": false,
-        "description": "What an item that leaves a group is to have from the end (P-218).\n\nEach is checked by the item's own rules once the membership has ended. A field left\nout stays as it is, and null clears hostname, fqdn, location_hid and condition.",
+        "description": "What an item that leaves a group is to have from the end.\n\nEach is checked by the item's own rules once the membership has ended. A field left\nout stays as it is, and null clears hostname, fqdn, location_hid and condition.",
         "properties": {
           "condition": {
             "anyOf": [
@@ -19297,7 +19297,7 @@
                 "type": "null"
               }
             ],
-            "description": "A value of the item_condition list. Null clears it; left out, it stays (P-245).",
+            "description": "A value of the item_condition list. Null clears it; left out, it stays.",
             "title": "Condition"
           },
           "disposition": {
@@ -19393,7 +19393,7 @@
       },
       "LeftOut": {
         "additionalProperties": false,
-        "description": "A record that the bundle for other tools leaves out, and why (P-352).",
+        "description": "A record that the bundle for other tools leaves out, and why.",
         "properties": {
           "entity": {
             "description": "What it is, by the name an export knows it by.",
@@ -19431,7 +19431,7 @@
       },
       "LeftOutList": {
         "additionalProperties": false,
-        "description": "What a bundle leaves out that the format has no place to say (P-352).",
+        "description": "What a bundle leaves out that the format has no place to say.",
         "properties": {
           "items": {
             "items": {
@@ -19680,11 +19680,11 @@
       },
       "Linked": {
         "additionalProperties": false,
-        "description": "What becomes of each record linked to the one a retirement is of (P-297). Every\nlinked record that is not retired is said, and the record the route is on is not.",
+        "description": "What becomes of each record linked to the one a retirement is of. Every\nlinked record that is not retired is said, and the record the route is on is not.",
         "properties": {
           "agents": {
             "default": [],
-            "description": "Where the request retires a user that is a person: what becomes of each agent answerable to it that is not retired, each to be said (P-316). Said where no user is retired, it is a `422`.",
+            "description": "Where the request retires a user that is a person: what becomes of each agent answerable to it that is not retired, each to be said. Said where no user is retired, it is a `422`.",
             "items": {
               "$ref": "#/components/schemas/AgentPlan"
             },
@@ -19737,7 +19737,7 @@
       },
       "LinkedBack": {
         "additionalProperties": false,
-        "description": "What is brought back with a user (P-298).",
+        "description": "What is brought back with a user.",
         "properties": {
           "contact": {
             "anyOf": [
@@ -19768,7 +19768,7 @@
       },
       "LinkedContact": {
         "additionalProperties": false,
-        "description": "The contact of a person, as the chain of the person shows it (P-297).",
+        "description": "The contact of a person, as the chain of the person shows it.",
         "properties": {
           "email": {
             "anyOf": [
@@ -19816,7 +19816,7 @@
       },
       "LinkedOperator": {
         "additionalProperties": false,
-        "description": "An operator of a person, as the chain of the person shows it (P-297).",
+        "description": "An operator of a person, as the chain of the person shows it.",
         "properties": {
           "colour": {
             "anyOf": [
@@ -19864,7 +19864,7 @@
       },
       "LinkedUser": {
         "additionalProperties": false,
-        "description": "The user of a person, as the chain of the person shows it (P-297), or an agent\nanswerable to that user (P-316).",
+        "description": "The user of a person, as the chain of the person shows it, or an agent\nanswerable to that user.",
         "properties": {
           "disabled": {
             "title": "Disabled",
@@ -20212,7 +20212,7 @@
       },
       "Load": {
         "additionalProperties": false,
-        "description": "The server's own measures of its last ten minutes, kept in memory (P-265, P-266).",
+        "description": "The server's own measures of its last ten minutes, kept in memory.",
         "properties": {
           "at": {
             "description": "When this was read.",
@@ -20315,7 +20315,7 @@
             "type": "integer"
           },
           "worker": {
-            "description": "Whether the background work is being done: by the process of its own, by nothing, or by this process (P-267).",
+            "description": "Whether the background work is being done: by the process of its own, by nothing, or by this process.",
             "enum": [
               "running",
               "not_running",
@@ -20378,7 +20378,7 @@
       },
       "LoadCeiling": {
         "additionalProperties": false,
-        "description": "The ceiling in force: the three settings of it (P-265).",
+        "description": "The ceiling in force: the three settings of it.",
         "properties": {
           "cpu_percent": {
             "description": "`busy_cpu_percent`: what `measures.cpu_percent` may reach before the health is `very_slow` at the least; up to 100 for each processor of the host. 0: not looked at.",
@@ -20627,7 +20627,7 @@
             "title": "Hid"
           },
           "kind": {
-            "description": "`person`, `service` or `agent`: an account, by its kind (P-316). `unnamed`: the requests that nothing verifiable named an account for, together. `others`: the accounts past the fifty that are counted each by itself, together.",
+            "description": "`person`, `service` or `agent`: an account, by its kind. `unnamed`: the requests that nothing verifiable named an account for, together. `others`: the accounts past the fifty that are counted each by itself, together.",
             "enum": [
               "person",
               "service",
@@ -21069,7 +21069,7 @@
       },
       "LoadWho": {
         "additionalProperties": false,
-        "description": "Who asked a request: the account, a person's, a service's or an agent's (P-316).\n`unnamed` where nothing verifiable said who: a sign-in, a token that did not hold, a\nrequest with none; its `hid` and `username` are null.",
+        "description": "Who asked a request: the account, a person's, a service's or an agent's.\n`unnamed` where nothing verifiable said who: a sign-in, a token that did not hold, a\nrequest with none; its `hid` and `username` are null.",
         "properties": {
           "hid": {
             "anyOf": [
@@ -21610,7 +21610,7 @@
                 "type": "null"
               }
             ],
-            "description": "The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank (P-229).",
+            "description": "The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank.",
             "title": "Map Url"
           },
           "name": {
@@ -22358,7 +22358,7 @@
       },
       "MakeStack": {
         "additionalProperties": false,
-        "description": "A stack made of an item that stands alone, with the item as its first member (P-243).",
+        "description": "A stack made of an item that stands alone, with the item as its first member.",
         "properties": {
           "members": {
             "default": [],
@@ -22397,7 +22397,7 @@
       },
       "ManagementConditions": {
         "additionalProperties": false,
-        "description": "What a count of components adds to a `filter` of the answer (P-206).",
+        "description": "What a count of components adds to a `filter` of the answer.",
         "properties": {
           "component_count": {
             "description": "The components among the items, as `component_count` counts them.",
@@ -22444,7 +22444,7 @@
                 "type": "null"
               }
             ],
-            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
+            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
             "title": "Filter"
           },
           "items": {
@@ -22542,7 +22542,7 @@
                 "type": "null"
               }
             ],
-            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
+            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
             "title": "Filter"
           },
           "from_group": {
@@ -22743,10 +22743,10 @@
       },
       "MeOut": {
         "additionalProperties": false,
-        "description": "The signed-in user, with what is their own: the answer of `GET /auth/me` and of\nthe routes under it, and `user` in the answer of signing in. It is a user as the\nroutes of users answer one, but for four things: `contact` and `operators` carry\nwhat the profile changes, and the version of each; `notes` is null; and there is no\n`record_status`, which would say `active` always, since whoever reads this is\nsigned in and a retired account signs in nowhere (P-296).",
+        "description": "The signed-in user, with what is their own: the answer of `GET /auth/me` and of\nthe routes under it, and `user` in the answer of signing in. It is a user as the\nroutes of users answer one, but for four things: `contact` and `operators` carry\nwhat the profile changes, and the version of each; `notes` is null; and there is no\n`record_status`, which would say `active` always, since whoever reads this is\nsigned in and a retired account signs in nowhere.",
         "properties": {
           "agents": {
-            "description": "Of a person: the agents answerable to them, as on a user (P-316).",
+            "description": "Of a person: the agents answerable to them, as on a user.",
             "items": {
               "$ref": "#/components/schemas/AccountRef"
             },
@@ -22762,7 +22762,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent alone: the person answerable for it, read now (P-316)."
+            "description": "Of an agent alone: the person answerable for it, read now."
           },
           "answerable_hid": {
             "anyOf": [
@@ -22773,7 +22773,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent alone: the person answerable for it (P-316).",
+            "description": "Of an agent alone: the person answerable for it.",
             "title": "Answerable Hid"
           },
           "contact": {
@@ -22818,7 +22818,7 @@
             "type": "string"
           },
           "grants": {
-            "description": "Each role held and where it comes from, as on a user (P-307).",
+            "description": "Each role held and where it comes from, as on a user.",
             "items": {
               "$ref": "#/components/schemas/UserGrant"
             },
@@ -22837,7 +22837,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "`person`, `service` or `agent` (P-316).",
+            "description": "`person`, `service` or `agent`.",
             "enum": [
               "person",
               "service",
@@ -22867,11 +22867,11 @@
                 "type": "null"
               }
             ],
-            "description": "Always null: the notes on an account are an Admin's, answered by the routes of users alone (P-281).",
+            "description": "Always null: the notes on an account are an Admin's, answered by the routes of users alone.",
             "title": "Notes"
           },
           "operators": {
-            "description": "The operators that are not retired whose contact is the person's, in the order of their labels, each with the version to change it at. None for a user with no contact, or with one that is retired: nobody is behind the labels of a retired contact (P-280).",
+            "description": "The operators that are not retired whose contact is the person's, in the order of their labels, each with the version to change it at. None for a user with no contact, or with one that is retired: nobody is behind the labels of a retired contact.",
             "items": {
               "$ref": "#/components/schemas/OwnOperator"
             },
@@ -22906,7 +22906,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent alone, where its person holds it lower than `role`, why, as on a user (P-316).",
+            "description": "Of an agent alone, where its person holds it lower than `role`, why, as on a user.",
             "title": "Role Capped By"
           },
           "role_in_force": {
@@ -22918,7 +22918,7 @@
                 "type": "null"
               }
             ],
-            "description": "The role the requests of this session or token are held to: `role`, or for an agent the lower of `role` and its person's (P-316).",
+            "description": "The role the requests of this session or token are held to: `role`, or for an agent the lower of `role` and its person's.",
             "title": "Role In Force"
           },
           "row_version": {
@@ -22981,7 +22981,7 @@
           },
           "drop_identity": {
             "default": false,
-            "description": "A member of a stack only: in the same change the item's own hostname and FQDN are cleared, its addresses removed and its own location cleared, so that the stack's is in force (P-217).",
+            "description": "A member of a stack only: in the same change the item's own hostname and FQDN are cleared, its addresses removed and its own location cleared, so that the stack's is in force.",
             "title": "Drop Identity",
             "type": "boolean"
           },
@@ -23012,7 +23012,7 @@
                 "type": "null"
               }
             ],
-            "description": "Today or before (P-354). Left out, today.",
+            "description": "Today or before. Left out, today.",
             "title": "Joined On"
           },
           "position": {
@@ -23026,7 +23026,7 @@
                 "type": "null"
               }
             ],
-            "description": "In a stack, one that no other current member holds. Left out, a member of a stack takes the lowest free one from 1, the stack's `next_position` (P-219).",
+            "description": "In a stack, one that no other current member holds. Left out, a member of a stack takes the lowest free one from 1, the stack's `next_position`.",
             "title": "Position"
           },
           "role": {
@@ -23141,7 +23141,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID.",
             "title": "Name",
             "type": "string"
           },
@@ -23273,10 +23273,10 @@
                 "type": "null"
               }
             ],
-            "description": "Given with left_on on a current membership: what the item is to have from the end, changed with it (P-218)."
+            "description": "Given with left_on on a current membership: what the item is to have from the end, changed with it."
           },
           "joined_on": {
-            "description": "Today or before (P-354).",
+            "description": "Today or before.",
             "format": "date",
             "title": "Joined On",
             "type": "string"
@@ -23291,7 +23291,7 @@
                 "type": "null"
               }
             ],
-            "description": "Given, the membership ends. Today or before (P-354).",
+            "description": "Given, the membership ends. Today or before.",
             "title": "Left On"
           },
           "position": {
@@ -23305,7 +23305,7 @@
                 "type": "null"
               }
             ],
-            "description": "In a stack, one that no other current member holds (P-219).",
+            "description": "In a stack, one that no other current member holds.",
             "title": "Position"
           },
           "role": {
@@ -23703,7 +23703,7 @@
       },
       "NamedRecord": {
         "additionalProperties": false,
-        "description": "A record that names a contact, and the role the contact has there (P-205).",
+        "description": "A record that names a contact, and the role the contact has there.",
         "properties": {
           "colour": {
             "anyOf": [
@@ -23959,7 +23959,7 @@
       },
       "NewAccessCode": {
         "additionalProperties": false,
-        "description": "An access code made by the server for a form to send, stored nowhere (P-300).",
+        "description": "An access code made by the server for a form to send, stored nowhere.",
         "properties": {
           "access_code": {
             "description": "Groups of four, three or as many more as make it at least as long as the setting `access_code_min_length` asks.",
@@ -23975,7 +23975,7 @@
       },
       "NewOperator": {
         "additionalProperties": false,
-        "description": "A new operator, made with the user whose contact stands behind it (P-283).",
+        "description": "A new operator, made with the user whose contact stands behind it.",
         "properties": {
           "colour": {
             "anyOf": [
@@ -24291,7 +24291,7 @@
       },
       "ObservedMemberIn": {
         "additionalProperties": false,
-        "description": "What was seen at one member number of a stack (P-336).",
+        "description": "What was seen at one member number of a stack.",
         "properties": {
           "pid": {
             "anyOf": [
@@ -24363,7 +24363,7 @@
       },
       "ObservedMemberOut": {
         "additionalProperties": false,
-        "description": "What was seen at one member number of a stack, as it was seen (P-336).",
+        "description": "What was seen at one member number of a stack, as it was seen.",
         "properties": {
           "pid": {
             "anyOf": [
@@ -24529,7 +24529,7 @@
         "properties": {
           "from_item": {
             "$ref": "#/components/schemas/ItemCount",
-            "description": "The items that have it from an item above them: the one they are installed in, or the one they run on (P-246)."
+            "description": "The items that have it from an item above them: the one they are installed in, or the one they run on."
           },
           "groups": {
             "items": {
@@ -24571,7 +24571,7 @@
       },
       "OperatorBack": {
         "additionalProperties": false,
-        "description": "A retired operator of the contact, brought back with the user (P-298).",
+        "description": "A retired operator of the contact, brought back with the user.",
         "properties": {
           "action": {
             "const": "bring_back",
@@ -24593,7 +24593,7 @@
       },
       "OperatorBrief": {
         "additionalProperties": false,
-        "description": "An operator a person stands behind, as a user and a contact name it (P-280).",
+        "description": "An operator a person stands behind, as a user and a contact name it.",
         "properties": {
           "colour": {
             "anyOf": [
@@ -24766,7 +24766,7 @@
                 "type": "null"
               }
             ],
-            "description": "The person behind it, with the email and numbers it shows (P-172)."
+            "description": "The person behind it, with the email and numbers it shows."
           },
           "contact_hid": {
             "anyOf": [
@@ -24989,7 +24989,7 @@
       },
       "OperatorPlan": {
         "additionalProperties": false,
-        "description": "What becomes of one operator of a person who is retired (P-297).",
+        "description": "What becomes of one operator of a person who is retired.",
         "properties": {
           "action": {
             "description": "`retire` releases what the label is on; `keep` leaves it as it is; `open` leaves the label with no contact; `hand_over` gives it to `contact_hid`.",
@@ -25123,7 +25123,7 @@
         "description": "The access code a person has, and the one they take in its place.",
         "properties": {
           "access_code": {
-            "description": "At least as long as the setting `access_code_min_length` says, not blank, with no space at its beginning or end, and not the current one (P-300).",
+            "description": "At least as long as the setting `access_code_min_length` says, not blank, with no space at its beginning or end, and not the current one.",
             "maxLength": 200,
             "title": "Access Code",
             "type": "string"
@@ -25212,7 +25212,7 @@
             "type": "integer"
           },
           "same_name": {
-            "description": "How many other contacts have this name, the retired and the drafts among them, as `same_name` of a contact (P-315).",
+            "description": "How many other contacts have this name, the retired and the drafts among them, as `same_name` of a contact.",
             "title": "Same Name",
             "type": "integer"
           }
@@ -25236,7 +25236,7 @@
         "description": "What a person changes of the contact they are, the contact that was read and the\nversion it was read at. Nothing else of a contact is taken: not its notes, its tags or\nits state.",
         "properties": {
           "contact_hid": {
-            "description": "The contact that was read. Where it is not the account's contact now, or the account has none, the change is a `409` `Stale version`, and nothing is written (P-386).",
+            "description": "The contact that was read. Where it is not the account's contact now, or the account has none, the change is a `409` `Stale version`, and nothing is written.",
             "maxLength": 36,
             "title": "Contact Hid",
             "type": "string"
@@ -27143,10 +27143,10 @@
       },
       "Person": {
         "additionalProperties": false,
-        "description": "The person a user, a contact or an operator belongs to: the user, the contact\nthat joins them and every operator of that contact, the retired among them, marked\nso. The record asked for is among them (P-291, P-297).",
+        "description": "The person a user, a contact or an operator belongs to: the user, the contact\nthat joins them and every operator of that contact, the retired among them, marked\nso. The record asked for is among them.",
         "properties": {
           "agents": {
-            "description": "Every agent answerable to the user, the retired among them, by username (P-316); none where there is no user, or it is no person.",
+            "description": "Every agent answerable to the user, the retired among them, by username; none where there is no user, or it is no person.",
             "items": {
               "$ref": "#/components/schemas/LinkedUser"
             },
@@ -27792,7 +27792,7 @@
                 "type": "null"
               }
             ],
-            "description": "On the 503 of a server whose health had it take nothing of the request (P-265). Left out of every other problem, the 503 of a change that waited for another to be stored among them."
+            "description": "On the 503 of a server whose health had it take nothing of the request. Left out of every other problem, the 503 of a change that waited for another to be stored among them."
           },
           "deleted": {
             "anyOf": [
@@ -27817,7 +27817,7 @@
                 "type": "null"
               }
             ],
-            "description": "On a 409 for a record that others stand on, as a stack or a cluster that items run on is refused retirement: those records, each as `existing` names one (P-247). Left out of every other problem.",
+            "description": "On a 409 for a record that others stand on, as a stack or a cluster that items run on is refused retirement: those records, each as `existing` names one. Left out of every other problem.",
             "title": "Depends On"
           },
           "detail": {
@@ -27853,7 +27853,7 @@
                 "type": "null"
               }
             ],
-            "description": "On the 403 of `POST /auth/sign-in` of an account that gave the right access code and holds no role (P-299): whom to ask, as `help` of `GET /about` gives it, each blank one null, whatever `help_on_sign_in` says. Left out of every other problem."
+            "description": "On the 403 of `POST /auth/sign-in` of an account that gave the right access code and holds no role: whom to ask, as `help` of `GET /about` gives it, each blank one null, whatever `help_on_sign_in` says. Left out of every other problem."
           },
           "status": {
             "title": "Status",
@@ -27878,7 +27878,7 @@
       },
       "ProblemBusy": {
         "additionalProperties": false,
-        "description": "Why a server did not take a request: its health, and what it refuses (P-265).",
+        "description": "Why a server did not take a request: its health, and what it refuses.",
         "properties": {
           "because": {
             "description": "The measures the health stands on: how long requests take, the processor time the process uses as a percentage of one processor.",
@@ -27927,7 +27927,7 @@
       },
       "ProblemDeleted": {
         "additionalProperties": false,
-        "description": "The deletion of a record that a request named, read from the audit trail (P-236).",
+        "description": "The deletion of a record that a request named, read from the audit trail.",
         "properties": {
           "actor_hid": {
             "anyOf": [
@@ -28003,7 +28003,7 @@
       },
       "ProblemRecord": {
         "additionalProperties": false,
-        "description": "The record that already has the value a change was refused for (P-207).",
+        "description": "The record that already has the value a change was refused for.",
         "properties": {
           "hid": {
             "title": "Hid",
@@ -30967,7 +30967,7 @@
       },
       "Replace": {
         "additionalProperties": false,
-        "description": "The replacement of an item: what takes its place, why and when, and what each of\nthe two is to have from it (P-242).",
+        "description": "The replacement of an item: what takes its place, why and when, and what each of\nthe two is to have from it.",
         "properties": {
           "disposition": {
             "anyOf": [
@@ -30984,7 +30984,7 @@
           },
           "drop_identity": {
             "default": false,
-            "description": "Where the item that leaves is a current member of a stack: in the same change the item that comes gives up its own hostname, FQDN, addresses and location, as a member that joins a stack with it does (P-217).",
+            "description": "Where the item that leaves is a current member of a stack: in the same change the item that comes gives up its own hostname, FQDN, addresses and location, as a member that joins a stack with it does.",
             "title": "Drop Identity",
             "type": "boolean"
           },
@@ -31002,13 +31002,13 @@
           },
           "hand_over_hosted": {
             "default": true,
-            "description": "Whether what runs on the item that leaves, each item that names it as `host_item_hid`, is given the item that comes as its host, each by a change that names the replacement (P-247). Left out, true. Where something is handed over, the item that comes must be one that may be a host.",
+            "description": "Whether what runs on the item that leaves, each item that names it as `host_item_hid`, is given the item that comes as its host, each by a change that names the replacement. Left out, true. Where something is handed over, the item that comes must be one that may be a host.",
             "title": "Hand Over Hosted",
             "type": "boolean"
           },
           "keep_registrations": {
             "default": false,
-            "description": "Whether the registrations of the item that leaves stay with it. Left out, false: each that is not `removed`, with a system that identifies the node, is given the status `removed`, and the item that comes is registered with that system under the same ID, `pending` where the old one was and else `registered`, not confirmed yet (P-332). One with a system that identifies the hardware stays in any case. Where one is handed on, the replaced_on must have come, and the item that comes must not be registered with that system already.",
+            "description": "Whether the registrations of the item that leaves stay with it. Left out, false: each that is not `removed`, with a system that identifies the node, is given the status `removed`, and the item that comes is registered with that system under the same ID, `pending` where the old one was and else `registered`, not confirmed yet. One with a system that identifies the hardware stays in any case. Where one is handed on, the replaced_on must have come, and the item that comes must not be registered with that system already.",
             "title": "Keep Registrations",
             "type": "boolean"
           },
@@ -31045,7 +31045,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the item that leaves is to have from the replacement, as the end of a membership takes `item` (P-218): applied once its memberships have ended. Given with a replaced_on that has come."
+            "description": "What the item that leaves is to have from the replacement, as the end of a membership takes `item`: applied once its memberships have ended. Given with a replaced_on that has come."
           },
           "reason": {
             "description": "A value of the replacement_reason list.",
@@ -31076,7 +31076,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left out, today. Today or before where the item that leaves is a current member of a group (P-354) or is connected to a circuit (P-356).",
+            "description": "Left out, today. Today or before where the item that leaves is a current member of a group or is connected to a circuit.",
             "title": "Replaced On"
           },
           "row_version": {
@@ -31094,7 +31094,7 @@
       },
       "ReplacementEntry": {
         "additionalProperties": false,
-        "description": "One replacement an item is part of, and which of its two items this one was (P-241).",
+        "description": "One replacement an item is part of, and which of its two items this one was.",
         "properties": {
           "hid": {
             "description": "The replacement.",
@@ -31244,7 +31244,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID.",
             "title": "Name",
             "type": "string"
           },
@@ -31294,7 +31294,7 @@
       },
       "ReplacementRemove": {
         "additionalProperties": false,
-        "description": "Why a replacement that was a mistake is removed, by an Admin (P-238).",
+        "description": "Why a replacement that was a mistake is removed, by an Admin.",
         "properties": {
           "reason": {
             "description": "Required, and kept in the audit event of the removal.",
@@ -31673,7 +31673,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the record is to the one before it in the walk: `member`, a group it is a current member of; `host`, what it runs on, an item or a stack or a cluster (P-246); `parent`, the item it is installed in, or the group it is nested in. Null for its own and for a catalog entry, a setting and a place.",
+            "description": "What the record is to the one before it in the walk: `member`, a group it is a current member of; `host`, what it runs on, an item or a stack or a cluster; `parent`, the item it is installed in, or the group it is nested in. Null for its own and for a catalog entry, a setting and a place.",
             "title": "Reached By"
           },
           "type": {
@@ -31747,7 +31747,7 @@
         "properties": {
           "dry_run": {
             "default": false,
-            "description": "Answer what it would do, `hosted` among it, and change nothing (P-247).",
+            "description": "Answer what it would do, `hosted` among it, and change nothing.",
             "title": "Dry Run",
             "type": "boolean"
           },
@@ -31774,7 +31774,7 @@
         "description": "A record the rules did not let be retired.",
         "properties": {
           "depends_on": {
-            "description": "Where what runs on it is why, a stack or a cluster that items name as their host: those items (P-247). Empty otherwise.",
+            "description": "Where what runs on it is why, a stack or a cluster that items name as their host: those items. Empty otherwise.",
             "items": {
               "$ref": "#/components/schemas/Dependent"
             },
@@ -31822,7 +31822,7 @@
             "type": "boolean"
           },
           "hosted": {
-            "description": "The items not named that are retired with those named, because they run on one of them or on what runs on one, each once (P-247). Empty for groups.",
+            "description": "The items not named that are retired with those named, because they run on one of them or on what runs on one, each once. Empty for groups.",
             "items": {
               "$ref": "#/components/schemas/HostedRetired"
             },
@@ -31923,7 +31923,7 @@
       },
       "ReviewReason": {
         "additionalProperties": false,
-        "description": "One reason a person should look at an item (P-249). A mark: it refuses nothing.",
+        "description": "One reason a person should look at an item. A mark: it refuses nothing.",
         "properties": {
           "about": {
             "anyOf": [
@@ -31937,7 +31937,7 @@
             "description": "The host or the system the reason is about. Null for `hardware_differs`, and for `no_host` unless one item alone has the serial number."
           },
           "reason": {
-            "description": "`no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more; `hardware_differs`: the hardware that was seen is not what the record says (P-336).",
+            "description": "`no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more; `hardware_differs`: the hardware that was seen is not what the record says.",
             "enum": [
               "no_host",
               "host_gone",
@@ -32063,7 +32063,7 @@
                 "type": "null"
               }
             ],
-            "description": "The value in the file, where an input format writes it in another form: `1 555 010 0124` beside `+1 (555) 010-0124`, as `phone_formats` and `email_lower_case` say. Null otherwise (P-322).",
+            "description": "The value in the file, where an input format writes it in another form: `1 555 010 0124` beside `+1 (555) 010-0124`, as `phone_formats` and `email_lower_case` say. Null otherwise.",
             "title": "As In File"
           },
           "field": {
@@ -32220,7 +32220,7 @@
             "type": "boolean"
           },
           "name": {
-            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)).",
+            "description": "What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID.",
             "title": "Name",
             "type": "string"
           },
@@ -32308,7 +32308,7 @@
       },
       "ServiceTokenOut": {
         "additionalProperties": false,
-        "description": "A token of a service account or an agent (P-316). The secret is not kept and\ncannot be shown again.",
+        "description": "A token of a service account or an agent. The secret is not kept and\ncannot be shown again.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -32426,7 +32426,7 @@
                 "type": "null"
               }
             ],
-            "description": "The decision that fixed it, where one did: `D-142`.",
+            "description": "The number of the decision that fixed it, where one did.",
             "title": "Decision"
           },
           "default": {
@@ -33164,7 +33164,7 @@
                 "type": "null"
               }
             ],
-            "description": "The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank (P-229).",
+            "description": "The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank.",
             "title": "Map Url"
           },
           "name": {
@@ -34232,7 +34232,7 @@
                 "type": "null"
               }
             ],
-            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
+            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
             "title": "Filter"
           },
           "from_group": {
@@ -34496,7 +34496,7 @@
                 "type": "null"
               }
             ],
-            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
+            "description": "The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may.",
             "title": "Filter"
           },
           "items": {
@@ -34915,7 +34915,7 @@
       },
       "UnmatchedRow": {
         "additionalProperties": false,
-        "description": "A row of a file in the mode `update` that found no record (P-334).",
+        "description": "A row of a file in the mode `update` that found no record.",
         "properties": {
           "key": {
             "description": "What the row named: a name, a host name, an ID.",
@@ -34931,7 +34931,7 @@
                 "type": "null"
               }
             ],
-            "description": "What more there is to say of it, as that its `external_id` is that of a stack in a file of items, or which record has that identifier now where its `hid` names none (P-358). Null where there is nothing.",
+            "description": "What more there is to say of it, as that its `external_id` is that of a stack in a file of items, or which record has that identifier now where its `hid` names none. Null where there is nothing.",
             "title": "Note"
           },
           "row": {
@@ -34950,7 +34950,7 @@
       },
       "UserBrief": {
         "additionalProperties": false,
-        "description": "The user a contact is: who it signs in as. A retired account is shown still,\nmarked so, and is no user for `is_user` and `scope` (P-296).",
+        "description": "The user a contact is: who it signs in as. A retired account is shown still,\nmarked so, and is no user for `is_user` and `scope`.",
         "properties": {
           "hid": {
             "title": "Hid",
@@ -34979,7 +34979,7 @@
       },
       "UserBroughtBack": {
         "additionalProperties": false,
-        "description": "A user brought back, with its new access code, shown this once; a service account\nand an agent have none (P-296).",
+        "description": "A user brought back, with its new access code, shown this once; a service account\nand an agent have none.",
         "properties": {
           "access_code": {
             "anyOf": [
@@ -35030,7 +35030,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent, and required of it: the person answerable for it, a user of the kind `person` who is not retired. Refused to the other kinds (P-316).",
+            "description": "Of an agent, and required of it: the person answerable for it, a user of the kind `person` who is not retired. Refused to the other kinds.",
             "title": "Answerable Hid"
           },
           "contact": {
@@ -35059,7 +35059,7 @@
           },
           "group_hids": {
             "default": [],
-            "description": "The user groups to put the new user in, in the same change (P-282).",
+            "description": "The user groups to put the new user in, in the same change.",
             "items": {
               "type": "string"
             },
@@ -35069,7 +35069,7 @@
           },
           "kind": {
             "default": "person",
-            "description": "`person`, `service` or `agent`; not changed after (P-316). A service account and an agent take no contact, no access code and no operator: they hold tokens.",
+            "description": "`person`, `service` or `agent`; not changed after. A service account and an agent take no contact, no access code and no operator: they hold tokens.",
             "enum": [
               "person",
               "service",
@@ -35100,7 +35100,7 @@
                 "type": "null"
               }
             ],
-            "description": "An operator to make in the same change, whose contact is the user's: it needs `contact` or `contact_hid` (P-283)."
+            "description": "An operator to make in the same change, whose contact is the user's: it needs `contact` or `contact_hid`."
           },
           "role": {
             "anyOf": [
@@ -35111,7 +35111,7 @@
                 "type": "null"
               }
             ],
-            "description": "A role to grant at once. A person is given one, or a group in `group_hids` that grants one, or it is a `422` on `role` (P-299); a service account and an agent may have none. An agent is never Admin (P-316).",
+            "description": "A role to grant at once. A person is given one, or a group in `group_hids` that grants one, or it is a `422` on `role`; a service account and an agent may have none. An agent is never Admin.",
             "title": "Role"
           },
           "username": {
@@ -35130,7 +35130,7 @@
       },
       "UserCreated": {
         "additionalProperties": false,
-        "description": "A user just created, with the access code that is shown this once, and the\noperator made with it (P-283).",
+        "description": "A user just created, with the access code that is shown this once, and the\noperator made with it.",
         "properties": {
           "access_code": {
             "anyOf": [
@@ -35168,7 +35168,7 @@
       },
       "UserGrant": {
         "additionalProperties": false,
-        "description": "One role an account holds, and where it comes from (P-307).",
+        "description": "One role an account holds, and where it comes from.",
         "properties": {
           "group": {
             "anyOf": [
@@ -35206,7 +35206,7 @@
       },
       "UserOut": {
         "additionalProperties": false,
-        "description": "A user: the part of a person who signs in, a service account or an agent (P-172,\nP-316).",
+        "description": "A user: the part of a person who signs in, a service account or an agent.",
         "properties": {
           "agents": {
             "description": "Of a person: the agents answerable to them, the retired among them, by username. None for a service account or an agent.",
@@ -35236,7 +35236,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent alone: the person answerable for it (P-316). Null for the others.",
+            "description": "Of an agent alone: the person answerable for it. Null for the others.",
             "title": "Answerable Hid"
           },
           "contact": {
@@ -35281,7 +35281,7 @@
             "type": "string"
           },
           "grants": {
-            "description": "Every grant that gives the account a role, of its own or of a group it is in: the highest role first, a grant of its own before those of groups, and the groups by name (P-307). `role` is the highest of them.",
+            "description": "Every grant that gives the account a role, of its own or of a group it is in: the highest role first, a grant of its own before those of groups, and the groups by name. `role` is the highest of them.",
             "items": {
               "$ref": "#/components/schemas/UserGrant"
             },
@@ -35300,7 +35300,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "`person`, `service` or `agent`, set when the account is made and not changed after (P-316).",
+            "description": "`person`, `service` or `agent`, set when the account is made and not changed after.",
             "enum": [
               "person",
               "service",
@@ -35330,11 +35330,11 @@
                 "type": "null"
               }
             ],
-            "description": "What the account is for, who asked for it, when it is to end (P-281). For an Admin: answered by `GET /users` and `GET /users/{hid}` and the routes that change a user, and null from `GET /auth/me` and signing in, for anybody.",
+            "description": "What the account is for, who asked for it, when it is to end. For an Admin: answered by `GET /users` and `GET /users/{hid}` and the routes that change a user, and null from `GET /auth/me` and signing in, for anybody.",
             "title": "Notes"
           },
           "operators": {
-            "description": "The operators whose contact is the user's, retired ones among them, in the order of their labels; none for a user with no contact (P-280).",
+            "description": "The operators whose contact is the user's, retired ones among them, in the order of their labels; none for a user with no contact.",
             "items": {
               "$ref": "#/components/schemas/OperatorBrief"
             },
@@ -35342,7 +35342,7 @@
             "type": "array"
           },
           "record_status": {
-            "description": "`retired`, the account of somebody who has left: it signs in with nothing and holds no role, group, code or token until an Admin brings it back. `disabled`, beside it, is an account that may not sign in for now (P-296).",
+            "description": "`retired`, the account of somebody who has left: it signs in with nothing and holds no role, group, code or token until an Admin brings it back. `disabled`, beside it, is an account that may not sign in for now.",
             "enum": [
               "active",
               "retired"
@@ -35390,7 +35390,7 @@
                 "type": "null"
               }
             ],
-            "description": "The role the account's requests are held to now. For a person and a service account, `role`. For an agent, the lower of `role` and the role of the person answerable for it, and null where the person holds no role, is disabled or is retired, its tokens being refused then (P-316).",
+            "description": "The role the account's requests are held to now. For a person and a service account, `role`. For an agent, the lower of `role` and the role of the person answerable for it, and null where the person holds no role, is disabled or is retired, its tokens being refused then.",
             "title": "Role In Force"
           },
           "row_version": {
@@ -35449,7 +35449,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of an agent: another person answerable for it, a user of the kind `person` who is not retired, which hands the agent over. Null, or given for another kind, is a `422` on `answerable_hid` (P-316).",
+            "description": "Of an agent: another person answerable for it, a user of the kind `person` who is not retired, which hands the agent over. Null, or given for another kind, is a `422` on `answerable_hid`.",
             "title": "Answerable Hid"
           },
           "contact_hid": {
@@ -35470,7 +35470,7 @@
             "type": "boolean"
           },
           "kind": {
-            "description": "The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind` (P-316).",
+            "description": "The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind`.",
             "enum": [
               "person",
               "service",
@@ -35489,7 +35489,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null or blank clears them (P-281).",
+            "description": "Null or blank clears them.",
             "title": "Notes"
           },
           "row_version": {
@@ -35497,7 +35497,7 @@
             "type": "integer"
           },
           "username": {
-            "description": "Another username (P-173).",
+            "description": "Another username.",
             "maxLength": 64,
             "minLength": 1,
             "title": "Username",
@@ -35914,7 +35914,7 @@
       },
       "WeightCounts": {
         "additionalProperties": false,
-        "description": "How many items, sites and circuits of a view (P-155).",
+        "description": "How many items, sites and circuits of a view.",
         "properties": {
           "circuits": {
             "title": "Circuits",
@@ -35970,7 +35970,7 @@
     },
     "/api/v1/about/load": {
       "get": {
-        "description": "Say how the server is doing, by its own measures of its last ten minutes: its\nhealth in a word, the measure it stands on and what is refused for it, which every\nanswer of the API carries in `X-Hirdir-Health`; what it answered and how long an\nanswer took, the processor time it used, the requests in flight, the memory and the\ndisk of the host, whether the background work is being done, the ten minutes step\nby step, for a graph, the slowest requests of them, and who asked in them with\nwhat each met. The time of a request leaves out each wait for a piece of its\nbody, so what a sender takes to send is in no time, and holds its wait for a turn\nat the database. The share of the processor is of one processor, which the\nprocess passes where several requests are in the database at once. Kept in memory\nand read from there: it asks nothing of the database but who is signed in, and it\nis never refused (P-265, P-266).",
+        "description": "Say how the server is doing, by its own measures of its last ten minutes: its\nhealth in a word, the measure it stands on and what is refused for it, which every\nanswer of the API carries in `X-Hirdir-Health`; what it answered and how long an\nanswer took, the processor time it used, the requests in flight, the memory and the\ndisk of the host, whether the background work is being done, the ten minutes step\nby step, for a graph, the slowest requests of them, and who asked in them with\nwhat each met. The time of a request leaves out each wait for a piece of its\nbody, so what a sender takes to send is in no time, and holds its wait for a turn\nat the database. The share of the processor is of one processor, which the\nprocess passes where several requests are in the database at once. Kept in memory\nand read from there: it asks nothing of the database but who is signed in, and it\nis never refused.",
         "operationId": "about_load_api_v1_about_load_get",
         "responses": {
           "200": {
@@ -37085,7 +37085,7 @@
     },
     "/api/v1/audit-events": {
       "get": {
-        "description": "List audit events, newest first unless a sort says otherwise. Each answers the\nkind of the account that acted and, for an agent's, the person it was for (P-316).",
+        "description": "List audit events, newest first unless a sort says otherwise. Each answers the\nkind of the account that acted and, for an agent's, the person it was for.",
         "operationId": "list_audit_events_api_v1_audit_events_get",
         "parameters": [
           {
@@ -37129,7 +37129,7 @@
             }
           },
           {
-            "description": "The events of the accounts of one kind: `agent` gives every change made by an agent (P-316).",
+            "description": "The events of the accounts of one kind: `agent` gives every change made by an agent.",
             "in": "query",
             "name": "actor_kind",
             "required": false,
@@ -37147,18 +37147,18 @@
                   "type": "null"
                 }
               ],
-              "description": "The events of the accounts of one kind: `agent` gives every change made by an agent (P-316).",
+              "description": "The events of the accounts of one kind: `agent` gives every change made by an agent.",
               "title": "Actor Kind"
             }
           },
           {
-            "description": "The events made by agents for this person (P-316).",
+            "description": "The events made by agents for this person.",
             "in": "query",
             "name": "for_hid",
             "required": false,
             "schema": {
               "default": "",
-              "description": "The events made by agents for this person (P-316).",
+              "description": "The events made by agents for this person.",
               "title": "For Hid",
               "type": "string"
             }
@@ -37249,7 +37249,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
-        "description": "Return the signed-in user, with the role they hold right now, the contact they\nare and the operators they are behind, each with the version it is changed at\n(P-294). Its `notes` are null: the notes on an account are answered by the routes of\nusers alone (P-281). The token of an agent is answered with its kind, the person\nanswerable for it and the role its person holds it to (P-316).",
+        "description": "Return the signed-in user, with the role they hold right now, the contact they\nare and the operators they are behind, each with the version it is changed at. Its `notes` are null: the notes on an account are answered by the routes of\nusers alone. The token of an agent is answered with its kind, the person\nanswerable for it and the role its person holds it to.",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
           "200": {
@@ -37271,7 +37271,7 @@
     },
     "/api/v1/auth/me/access-code": {
       "post": {
-        "description": "Change the access code of the signed-in person, who gives the code they have. A\nwrong one is a `422` on `current_access_code`, counted as a failed sign-in is, and a\nnew one that is the current one a `422` on `access_code` (P-300). Every other session\nof the person ends, and the answer carries a new token for this one (P-295). For a\nsession of any role; a service token is refused.",
+        "description": "Change the access code of the signed-in person, who gives the code they have. A\nwrong one is a `422` on `current_access_code`, counted as a failed sign-in is, and a\nnew one that is the current one a `422` on `access_code`. Every other session\nof the person ends, and the answer carries a new token for this one. For a\nsession of any role; a service token is refused.",
         "operationId": "change_own_access_code_api_v1_auth_me_access_code_post",
         "requestBody": {
           "content": {
@@ -37323,7 +37323,7 @@
     },
     "/api/v1/auth/me/contact": {
       "patch": {
-        "description": "Change the name, the email, the numbers or the organization of the contact the\nsigned-in person is, by the rules of `PATCH /contacts/{hid}`. For a session of any\nrole; a service token is refused. An account whose contact is retired is a `409`\n(P-294). A `contact_hid` that is not the account's contact now, as where the account\nhas none, is a `409` `Stale version` (P-386).",
+        "description": "Change the name, the email, the numbers or the organization of the contact the\nsigned-in person is, by the rules of `PATCH /contacts/{hid}`. For a session of any\nrole; a service token is refused. An account whose contact is retired is a `409`. A `contact_hid` that is not the account's contact now, as where the account\nhas none, is a `409` `Stale version`.",
         "operationId": "update_own_contact_api_v1_auth_me_contact_patch",
         "requestBody": {
           "content": {
@@ -37365,7 +37365,7 @@
     },
     "/api/v1/auth/me/operators/{hid}": {
       "patch": {
-        "description": "Change the label or the colour of an operator the signed-in person is behind, by\nthe rules of `PATCH /operators/{hid}`. For a session of any role; a service token\nis refused. An operator that is not there is a `404` (P-294). One that the person is\nnot behind now, as another's or a retired one, is a `409` `Stale version` (P-386).",
+        "description": "Change the label or the colour of an operator the signed-in person is behind, by\nthe rules of `PATCH /operators/{hid}`. For a session of any role; a service token\nis refused. An operator that is not there is a `404`. One that the person is\nnot behind now, as another's or a retired one, is a `409` `Stale version`.",
         "operationId": "update_own_operator_api_v1_auth_me_operators__hid__patch",
         "parameters": [
           {
@@ -37418,7 +37418,7 @@
     },
     "/api/v1/auth/new-access-code": {
       "get": {
-        "description": "Make an access code for a form to send, as the server makes every code: groups of\nfour, as many as make it as long as `access_code_min_length` asks (P-300). Nothing is\nstored and nothing is written; it is saved as a typed code is, by the route of the\nform, through the same checks. For a session or a token that holds a role.",
+        "description": "Make an access code for a form to send, as the server makes every code: groups of\nfour, as many as make it as long as `access_code_min_length` asks. Nothing is\nstored and nothing is written; it is saved as a typed code is, by the route of the\nform, through the same checks. For a session or a token that holds a role.",
         "operationId": "new_access_code_api_v1_auth_new_access_code_get",
         "responses": {
           "200": {
@@ -37440,7 +37440,7 @@
     },
     "/api/v1/auth/sign-in": {
       "post": {
-        "description": "Exchange a username and access code for a session token. An account that holds no\nrole is refused with a `403` that says so and whom to ask (P-299).",
+        "description": "Exchange a username and access code for a session token. An account that holds no\nrole is refused with a `403` that says so and whom to ask.",
         "operationId": "sign_in_api_v1_auth_sign_in_post",
         "requestBody": {
           "content": {
@@ -37481,7 +37481,7 @@
                 }
               }
             },
-            "description": "The access code is right and the account holds no role, of its own or through a group: it does not sign in. `help` is whom to ask (P-299)."
+            "description": "The access code is right and the account holds no role, of its own or through a group: it does not sign in. `help` is whom to ask."
           },
           "422": {
             "content": {
@@ -38963,7 +38963,7 @@
         ]
       },
       "post": {
-        "description": "Create a circuit group: circuits to be looked at and costed together. Its `kind`\nis `network`, a carrier's network that a circuit's Z side may name, with its carrier,\nor `collection`, as it is unless said; a collection has no carrier (P-320).",
+        "description": "Create a circuit group: circuits to be looked at and costed together. Its `kind`\nis `network`, a carrier's network that a circuit's Z side may name, with its carrier,\nor `collection`, as it is unless said; a collection has no carrier.",
         "operationId": "create_group_api_v1_circuit_groups_post",
         "parameters": [
           {
@@ -39162,7 +39162,7 @@
     },
     "/api/v1/circuit-groups/{hid}/members": {
       "get": {
-        "description": "List the circuits of a group, by name, retired ones too, which say so: those added\nto it, and those whose Z side names it, `z_side` true, each once. A circuit there by\nits Z side alone has no membership, and `hid` null (P-320).",
+        "description": "List the circuits of a group, by name, retired ones too, which say so: those added\nto it, and those whose Z side names it, `z_side` true, each once. A circuit there by\nits Z side alone has no membership, and `hid` null.",
         "operationId": "list_members_api_v1_circuit_groups__hid__members_get",
         "parameters": [
           {
@@ -39227,7 +39227,7 @@
         ]
       },
       "post": {
-        "description": "Put circuits into a group, all together, each once. A retired group takes none,\nand a retired circuit is added to none. A circuit whose Z side names the group is\nadded and kept, so that it stays when its Z side is changed (P-320).",
+        "description": "Put circuits into a group, all together, each once. A retired group takes none,\nand a retired circuit is added to none. A circuit whose Z side names the group is\nadded and kept, so that it stays when its Z side is changed.",
         "operationId": "add_members_api_v1_circuit_groups__hid__members_post",
         "parameters": [
           {
@@ -39348,7 +39348,7 @@
     },
     "/api/v1/circuit-groups/{hid}/retire": {
       "post": {
-        "description": "Retire a circuit group. Its circuits stay listed in it, and it takes no new one.\nA network that a circuit that is not retired names on its Z side is refused, with\nthose circuits in `depends_on` (P-320).",
+        "description": "Retire a circuit group. Its circuits stay listed in it, and it takes no new one.\nA network that a circuit that is not retired names on its Z side is refused, with\nthose circuits in `depends_on`.",
         "operationId": "retire_group_api_v1_circuit_groups__hid__retire_post",
         "parameters": [
           {
@@ -41548,7 +41548,7 @@
         ]
       },
       "patch": {
-        "description": "Change a contact. Every place and owner it is assigned to shows the change at\nonce. A retired contact is brought back, by `record_status`, by an Admin alone: a\n`403` for any other role (P-298).",
+        "description": "Change a contact. Every place and owner it is assigned to shows the change at\nonce. A retired contact is brought back, by `record_status`, by an Admin alone: a\n`403` for any other role.",
         "operationId": "update_contact_api_v1_contacts__hid__patch",
         "parameters": [
           {
@@ -41601,7 +41601,7 @@
     },
     "/api/v1/contacts/{hid}/linked": {
       "get": {
-        "description": "Return the person a contact is: itself, the user it is and the operators it\nstands behind, the retired among them, marked so (P-297). Every role reads it.",
+        "description": "Return the person a contact is: itself, the user it is and the operators it\nstands behind, the retired among them, marked so. Every role reads it.",
         "operationId": "contact_linked_api_v1_contacts__hid__linked_get",
         "parameters": [
           {
@@ -41644,7 +41644,7 @@
     },
     "/api/v1/contacts/{hid}/retire": {
       "post": {
-        "description": "Retire a contact. Its assignments stay, and show it as retired. `linked` says\nwhat becomes of its user and of each operator it stands behind: a contact is not\nretired while its account or a label stands on it (P-297). One that retires the\nuser is an Admin's.",
+        "description": "Retire a contact. Its assignments stay, and show it as retired. `linked` says\nwhat becomes of its user and of each operator it stands behind: a contact is not\nretired while its account or a label stands on it. One that retires the\nuser is an Admin's.",
         "operationId": "retire_contact_api_v1_contacts__hid__retire_post",
         "parameters": [
           {
@@ -41736,7 +41736,7 @@
     },
     "/api/v1/contacts/{hid}/uses": {
       "get": {
-        "description": "List every record that names a contact, by kind, with the role it has there\n(P-205): at most 100 of each kind, by what each is known by, and how many in all.",
+        "description": "List every record that names a contact, by kind, with the role it has there: at most 100 of each kind, by what each is known by, and how many in all.",
         "operationId": "contact_uses_api_v1_contacts__hid__uses_get",
         "parameters": [
           {
@@ -43338,7 +43338,7 @@
     },
     "/api/v1/device-groups/delete": {
       "post": {
-        "description": "Delete device groups that were a mistake, each judged by itself: one that another\nrecord depends on is refused, naming what (P-227, P-236).\n\nIts memberships, addresses, tags and registrations go with it; its members stay. A\ngroup nested only in groups of the same request is deleted with them. With\n`dry_run` nothing is changed, and the answer is the same.",
+        "description": "Delete device groups that were a mistake, each judged by itself: one that another\nrecord depends on is refused, naming what.\n\nIts memberships, addresses, tags and registrations go with it; its members stay. A\ngroup nested only in groups of the same request is deleted with them. With\n`dry_run` nothing is changed, and the answer is the same.",
         "operationId": "delete_groups_api_v1_device_groups_delete_post",
         "parameters": [
           {
@@ -43443,7 +43443,7 @@
     },
     "/api/v1/device-groups/registrations": {
       "post": {
-        "description": "Tick and clear the boxes of external systems on several device groups, each as its\nown page does, with an audit event for each registration (P-349). A group that a\nsystem shows no box on, or that is retired, is refused with why, and leaves the others\nas they went. One that stood so already is counted, not refused.",
+        "description": "Tick and clear the boxes of external systems on several device groups, each as its\nown page does, with an audit event for each registration. A group that a\nsystem shows no box on, or that is retired, is refused with why, and leaves the others\nas they went. One that stood so already is counted, not refused.",
         "operationId": "register_groups_api_v1_device_groups_registrations_post",
         "parameters": [
           {
@@ -43506,7 +43506,7 @@
     },
     "/api/v1/device-groups/retire": {
       "post": {
-        "description": "Retire several device groups at once, each as its own retire route does, with an\naudit event each (P-228). One retired already is counted, not refused. A stack or a\ncluster that items run on is refused, with those items in `depends_on` (P-247).\nWith `dry_run` nothing is changed, and the answer is the same.",
+        "description": "Retire several device groups at once, each as its own retire route does, with an\naudit event each. One retired already is counted, not refused. A stack or a\ncluster that items run on is refused, with those items in `depends_on`.\nWith `dry_run` nothing is changed, and the answer is the same.",
         "operationId": "retire_groups_api_v1_device_groups_retire_post",
         "parameters": [
           {
@@ -43663,7 +43663,7 @@
     },
     "/api/v1/device-groups/{hid}/hosted": {
       "get": {
-        "description": "List what runs on a stack or a cluster, and beneath each what runs on that (P-246).",
+        "description": "List what runs on a stack or a cluster, and beneath each what runs on that.",
         "operationId": "group_hosted_api_v1_device_groups__hid__hosted_get",
         "parameters": [
           {
@@ -43816,7 +43816,7 @@
         ]
       },
       "post": {
-        "description": "Make items members of a group, all together, or none of them.\n\nOne that is added to a stack as `master`, the master that is intended, takes the\nmark from the member that had it. A member of a stack holds its position alone, and\none given none takes the lowest free one (P-219). With `drop_identity` a member of a\nstack gives up its own hostname, FQDN, addresses and location in the same change, and\n`disposition` and `expected_online` are the item's from it (P-217).",
+        "description": "Make items members of a group, all together, or none of them.\n\nOne that is added to a stack as `master`, the master that is intended, takes the\nmark from the member that had it. A member of a stack holds its position alone, and\none given none takes the lowest free one. With `drop_identity` a member of a\nstack gives up its own hostname, FQDN, addresses and location in the same change, and\n`disposition` and `expected_online` are the item's from it.",
         "operationId": "add_members_api_v1_device_groups__hid__members_post",
         "parameters": [
           {
@@ -43892,7 +43892,7 @@
     },
     "/api/v1/device-groups/{hid}/members/{member_hid}": {
       "patch": {
-        "description": "Change a membership. `left_on` ends it; it is never removed.\n\nMarking a member as the intended master of a stack takes the mark from the member\nthat had it. The master that is seen is recorded on the stack itself. With `left_on`,\n`item` says what the item is to have from the end, changed after the end in the\nsame change (P-218).",
+        "description": "Change a membership. `left_on` ends it; it is never removed.\n\nMarking a member as the intended master of a stack takes the mark from the member\nthat had it. The master that is seen is recorded on the stack itself. With `left_on`,\n`item` says what the item is to have from the end, changed after the end in the\nsame change.",
         "operationId": "update_member_api_v1_device_groups__hid__members__member_hid__patch",
         "parameters": [
           {
@@ -43954,7 +43954,7 @@
     },
     "/api/v1/device-groups/{hid}/resolution": {
       "get": {
-        "description": "Why the group has each value it may have from a group it is nested in: its own,\nthen each group above it, which decides and which are passed over (P-176).",
+        "description": "Why the group has each value it may have from a group it is nested in: its own,\nthen each group above it, which decides and which are passed over.",
         "operationId": "group_resolution_api_v1_device_groups__hid__resolution_get",
         "parameters": [
           {
@@ -43997,7 +43997,7 @@
     },
     "/api/v1/device-groups/{hid}/retire": {
       "post": {
-        "description": "Retire a device group. Its record is kept, and its current memberships end today.\n\nA stack or a cluster that items run on is refused, a `409` that names them in\n`depends_on` (P-247).",
+        "description": "Retire a device group. Its record is kept, and its current memberships end today.\n\nA stack or a cluster that items run on is refused, a `409` that names them in\n`depends_on`.",
         "operationId": "retire_group_api_v1_device_groups__hid__retire_post",
         "parameters": [
           {
@@ -44161,7 +44161,7 @@
     },
     "/api/v1/exports/all": {
       "post": {
-        "description": "Export every table at once: one zip, a file to each table, named as `examples/`\nnames it, in the order files are loaded, each the whole table in the form that loads\nback, its stored values and its retired and drafts among them (P-286). The users are\nnot in it. Audited: that the whole inventory was taken out, by whom and when.",
+        "description": "Export every table at once: one zip, a file to each table, named as `examples/`\nnames it, in the order files are loaded, each the whole table in the form that loads\nback, its stored values and its retired and drafts among them. The users are\nnot in it. Audited: that the whole inventory was taken out, by whom and when.",
         "operationId": "export_all_api_v1_exports_all_post",
         "requestBody": {
           "content": {
@@ -44199,7 +44199,7 @@
     },
     "/api/v1/exports/netops": {
       "get": {
-        "description": "Write what hirdir shares with other tools as a bundle, in the format the projects\nshare (P-346): the devices, with their groups, circuits, places, operators and carrier\nnetworks, the catalog (P-391), and a tombstone for each record that has ended. For one\nsystem it holds what is registered with it, what that is tied to, and the whole\ncatalog. It is read as of one moment, and is always a full one. It holds no contact,\ncontract or cost. Few are written at once: one more is answered `503` with\n`Retry-After`. Not audited.",
+        "description": "Write what hirdir shares with other tools as a bundle, in the format the projects\nshare: the devices, with their groups, circuits, places, operators and carrier\nnetworks, the catalog, and a tombstone for each record that has ended. For one\nsystem it holds what is registered with it, what that is tied to, and the whole\ncatalog. It is read as of one moment, and is always a full one. It holds no contact,\ncontract or cost. Few are written at once: one more is answered `503` with\n`Retry-After`. Not audited.",
         "operationId": "export_bundle_api_v1_exports_netops_get",
         "parameters": [
           {
@@ -44247,7 +44247,7 @@
     },
     "/api/v1/exports/netops/left-out": {
       "get": {
-        "description": "List what the bundle leaves out, and why, since the format has no place for it: a\nsite with no code, and for one system a record that is registered with it and is no\ndevice, such as a part, a member of a stack or a draft (P-352).",
+        "description": "List what the bundle leaves out, and why, since the format has no place for it: a\nsite with no code, and for one system a record that is registered with it and is no\ndevice, such as a part, a member of a stack or a draft.",
         "operationId": "left_out_of_the_bundle_api_v1_exports_netops_left_out_get",
         "parameters": [
           {
@@ -44299,7 +44299,7 @@
     },
     "/api/v1/exports/tables": {
       "get": {
-        "description": "List every table that a file is taken for, in the order files are loaded, each\nwith how many records it holds and the columns of its file (P-286).\n\nA table that holds nothing is exported all the same: as CSV it is its header row and\nno more, the template of its import.",
+        "description": "List every table that a file is taken for, in the order files are loaded, each\nwith how many records it holds and the columns of its file.\n\nA table that holds nothing is exported all the same: as CSV it is its header row and\nno more, the template of its import.",
         "operationId": "export_tables_api_v1_exports_tables_get",
         "responses": {
           "200": {
@@ -45117,7 +45117,7 @@
     },
     "/api/v1/health/live": {
       "get": {
-        "description": "Say that the process is running. Needs no sign-in. It reads no database and runs\non the event loop, so it waits for no turn and no thread: a busy server answers it\nat once (P-368).",
+        "description": "Say that the process is running. Needs no sign-in. It reads no database and runs\non the event loop, so it waits for no turn and no thread: a busy server answers it\nat once.",
         "operationId": "live_api_v1_health_live_get",
         "responses": {
           "200": {
@@ -45266,7 +45266,7 @@
     },
     "/api/v1/imports/preview": {
       "post": {
-        "description": "Work out what importing a file would do, and store that as a preview.\n\nNothing is changed. Each row comes back as `create`, `update` with the fields it\nchanges, `unchanged`, `unmatched` where it finds no record in the mode `update`\n(P-334), or `rejected` with the reasons. A file of more than a hundred\nrows is read and checked, stored, and answered `202` at once: the background work\npreviews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).",
+        "description": "Work out what importing a file would do, and store that as a preview.\n\nNothing is changed. Each row comes back as `create`, `update` with the fields it\nchanges, `unchanged`, `unmatched` where it finds no record in the mode `update`, or `rejected` with the reasons. A file of more than a hundred\nrows is read and checked, stored, and answered `202` at once: the background work\npreviews it, and `GET /imports/{hid}` follows it until it is `previewed`.",
         "operationId": "preview_import_api_v1_imports_preview_post",
         "parameters": [
           {
@@ -45326,7 +45326,7 @@
             }
           },
           {
-            "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334).",
+            "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched`.",
             "in": "query",
             "name": "mode",
             "required": false,
@@ -45344,7 +45344,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334).",
+              "description": "Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched`.",
               "title": "Mode"
             }
           },
@@ -45366,7 +45366,7 @@
             }
           },
           {
-            "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333).",
+            "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each.",
             "in": "query",
             "name": "system",
             "required": false,
@@ -45380,7 +45380,7 @@
                   "type": "null"
                 }
               ],
-              "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333).",
+              "description": "A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each.",
               "title": "System"
             }
           },
@@ -45526,7 +45526,7 @@
                 }
               }
             },
-            "description": "More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed` (P-325)."
+            "description": "More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed`."
           },
           "422": {
             "content": {
@@ -45653,7 +45653,7 @@
                 }
               }
             },
-            "description": "It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end (P-325), or it is of a release before 0.7.0."
+            "description": "It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end, or it is of a release before 0.7.0."
           },
           "422": {
             "content": {
@@ -45674,7 +45674,7 @@
     },
     "/api/v1/imports/{hid}/created": {
       "get": {
-        "description": "List the records an import made, a row of the file each, by row, with what each\nis now; and after them, whole, the vendors and catalog entries it made only because a\nrow named them (P-234). Nothing new is stored: each is read from the rows and the\naudit trail.",
+        "description": "List the records an import made, a row of the file each, by row, with what each\nis now; and after them, whole, the vendors and catalog entries it made only because a\nrow named them. Nothing new is stored: each is read from the rows and the\naudit trail.",
         "operationId": "list_import_created_api_v1_imports__hid__created_get",
         "parameters": [
           {
@@ -45741,7 +45741,7 @@
     },
     "/api/v1/imports/{hid}/rows": {
       "get": {
-        "description": "List the rows of a preview, in the order of the file unless a sort says otherwise.\n\nEach says what the preview found, and once it is applied, what the apply did with it.\nA job that is still `previewing` is answered `409` (P-325).",
+        "description": "List the rows of a preview, in the order of the file unless a sort says otherwise.\n\nEach says what the preview found, and once it is applied, what the apply did with it.\nA job that is still `previewing` is answered `409`.",
         "operationId": "list_import_rows_api_v1_imports__hid__rows_get",
         "parameters": [
           {
@@ -45805,13 +45805,13 @@
             }
           },
           {
-            "description": "Only rows that have a note (P-364).",
+            "description": "Only rows that have a note.",
             "in": "query",
             "name": "noted",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Only rows that have a note (P-364).",
+              "description": "Only rows that have a note.",
               "title": "Noted",
               "type": "boolean"
             }
@@ -45881,7 +45881,7 @@
                 }
               }
             },
-            "description": "The job is still `previewing`: its rows are listed once it is previewed (P-325)."
+            "description": "The job is still `previewing`: its rows are listed once it is previewed."
           },
           "422": {
             "content": {
@@ -45902,7 +45902,7 @@
     },
     "/api/v1/item-replacements/{hid}/remove": {
       "post": {
-        "description": "Remove a replacement that was a mistake, with a reason (P-238).\n\nThe audit event of the removal holds what it was, and each of the two items has an\nevent of it. What it handed over, memberships, connections of circuits and\nregistrations, stays.",
+        "description": "Remove a replacement that was a mistake, with a reason.\n\nThe audit event of the removal holds what it was, and each of the two items has an\nevent of it. What it handed over, memberships, connections of circuits and\nregistrations, stays.",
         "operationId": "remove_replacement_api_v1_item_replacements__hid__remove_post",
         "parameters": [
           {
@@ -46165,7 +46165,7 @@
     },
     "/api/v1/items/bulk-update": {
       "post": {
-        "description": "Work out what one change would do to many items, and store that as a preview.\n\nNothing is changed. Each row comes back with what it was and what it would be. A\nchange of more than a hundred items is checked, stored, and answered `202` at once:\nthe background work previews it, and `GET /imports/{hid}` follows it until it is\n`previewed` (P-325).",
+        "description": "Work out what one change would do to many items, and store that as a preview.\n\nNothing is changed. Each row comes back with what it was and what it would be. A\nchange of more than a hundred items is checked, stored, and answered `202` at once:\nthe background work previews it, and `GET /imports/{hid}` follows it until it is\n`previewed`.",
         "operationId": "bulk_update_api_v1_items_bulk_update_post",
         "parameters": [
           {
@@ -46217,7 +46217,7 @@
                 }
               }
             },
-            "description": "More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed` (P-325)."
+            "description": "More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed`."
           },
           "422": {
             "content": {
@@ -46302,7 +46302,7 @@
                 }
               }
             },
-            "description": "It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end (P-325), or it is of a release before 0.7.0."
+            "description": "It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end, or it is of a release before 0.7.0."
           },
           "422": {
             "content": {
@@ -46324,7 +46324,7 @@
     },
     "/api/v1/items/delete": {
       "post": {
-        "description": "Delete items that were a mistake, each judged by itself: one that another record\ndepends on is refused, naming what (P-227, P-236).\n\nWhat belongs to an item alone goes with it. A record that only items of the same\nrequest depend on, as a switch with its power supplies, is deleted with them. With\n`dry_run` nothing is changed, and the answer is the same.",
+        "description": "Delete items that were a mistake, each judged by itself: one that another record\ndepends on is refused, naming what.\n\nWhat belongs to an item alone goes with it. A record that only items of the same\nrequest depend on, as a switch with its power supplies, is deleted with them. With\n`dry_run` nothing is changed, and the answer is the same.",
         "operationId": "delete_items_api_v1_items_delete_post",
         "parameters": [
           {
@@ -46429,7 +46429,7 @@
     },
     "/api/v1/items/retire": {
       "post": {
-        "description": "Retire several items at once, each as its own retire route does, with an audit\nevent each (P-228). One retired already is counted, not refused.\n\nWhat runs on each, and on that, is retired with it, and named in `hosted` (P-247).\nWith `dry_run` nothing is changed, and the answer is the same.",
+        "description": "Retire several items at once, each as its own retire route does, with an audit\nevent each. One retired already is counted, not refused.\n\nWhat runs on each, and on that, is retired with it, and named in `hosted`.\nWith `dry_run` nothing is changed, and the answer is the same.",
         "operationId": "retire_items_api_v1_items_retire_post",
         "parameters": [
           {
@@ -46762,7 +46762,7 @@
     },
     "/api/v1/items/{hid}/hosted": {
       "get": {
-        "description": "List what runs on an item, and beneath each what runs on that (P-246).",
+        "description": "List what runs on an item, and beneath each what runs on that.",
         "operationId": "item_hosted_api_v1_items__hid__hosted_get",
         "parameters": [
           {
@@ -46817,7 +46817,7 @@
     },
     "/api/v1/items/{hid}/make-stack": {
       "post": {
-        "description": "Make a stack of an item that is in none, with the item as its first member.\n\nThe stack takes the item's host name, FQDN and addresses, and the location, planned\nlocation, owner and operator it has of its own, which the item gives up in the same\nchange and has from the stack from then on (P-243). It takes the item's registrations\nwith the systems that identify the node as well (P-349). `members` are added after it.",
+        "description": "Make a stack of an item that is in none, with the item as its first member.\n\nThe stack takes the item's host name, FQDN and addresses, and the location, planned\nlocation, owner and operator it has of its own, which the item gives up in the same\nchange and has from the stack from then on. It takes the item's registrations\nwith the systems that identify the node as well. `members` are added after it.",
         "operationId": "make_stack_api_v1_items__hid__make_stack_post",
         "parameters": [
           {
@@ -46956,7 +46956,7 @@
     },
     "/api/v1/items/{hid}/replace": {
       "post": {
-        "description": "Record that another item took the place of this one, and link the two.\n\nThe other item is one that exists, or is created here. It takes over this item's\nplace in every group it is a current member of. An item is replaced, and takes\nanother's place, as often as that happens (P-241). Neither is moved by a rule: each\nis changed only as the request names, the new one by `drop_identity`, `disposition`\nand `expected_online`, the old one by `old_item`, in the same change (P-242). The\nregistrations that follow the node go to the new one, unless `keep_registrations`.",
+        "description": "Record that another item took the place of this one, and link the two.\n\nThe other item is one that exists, or is created here. It takes over this item's\nplace in every group it is a current member of. An item is replaced, and takes\nanother's place, as often as that happens. Neither is moved by a rule: each\nis changed only as the request names, the new one by `drop_identity`, `disposition`\nand `expected_online`, the old one by `old_item`, in the same change. The\nregistrations that follow the node go to the new one, unless `keep_registrations`.",
         "operationId": "replace_item_api_v1_items__hid__replace_post",
         "parameters": [
           {
@@ -47028,7 +47028,7 @@
     },
     "/api/v1/items/{hid}/resolution": {
       "get": {
-        "description": "Why the item has each value it may have from elsewhere: for each, the walk that\nfinds it, step by step, which step decides, which are passed over, and what a value\nof its own replaces (P-176).",
+        "description": "Why the item has each value it may have from elsewhere: for each, the walk that\nfinds it, step by step, which step decides, which are passed over, and what a value\nof its own replaces.",
         "operationId": "item_resolution_api_v1_items__hid__resolution_get",
         "parameters": [
           {
@@ -47071,7 +47071,7 @@
     },
     "/api/v1/items/{hid}/retire": {
       "post": {
-        "description": "Retire an item. Its record and history are kept. What runs on it, and on that, is\nretired with it, each by an event that names in `retired_with` the host (P-247).",
+        "description": "Retire an item. Its record and history are kept. What runs on it, and on that, is\nretired with it, each by an event that names in `retired_with` the host.",
         "operationId": "retire_item_api_v1_items__hid__retire_post",
         "parameters": [
           {
@@ -47258,7 +47258,7 @@
     },
     "/api/v1/kept-answers": {
       "get": {
-        "description": "List the long reports that are kept and would be given now: the report, the\nrequest whole, when it was worked out, how many times the server has given it\nsince, and whether the database holds it, worked out ahead (P-275). Those the\nserver has given come first, then what the database holds that nobody has asked\nfor yet.",
+        "description": "List the long reports that are kept and would be given now: the report, the\nrequest whole, when it was worked out, how many times the server has given it\nsince, and whether the database holds it, worked out ahead. Those the\nserver has given come first, then what the database holds that nobody has asked\nfor yet.",
         "operationId": "kept_answers_api_v1_kept_answers_get",
         "responses": {
           "200": {
@@ -47284,7 +47284,7 @@
     },
     "/api/v1/kept-answers/check": {
       "post": {
-        "description": "Work out each kept answer anew, compare it with what was kept, and keep the new\none: those the server has given, and those the database holds, worked out ahead.\n`differed` names each that was not the same, which none should be: one that was is\na defect to report. Audited as `kept_answers_checked`; it changes no record and\nleaves the kept answers good (P-157).",
+        "description": "Work out each kept answer anew, compare it with what was kept, and keep the new\none: those the server has given, and those the database holds, worked out ahead.\n`differed` names each that was not the same, which none should be: one that was is\na defect to report. Audited as `kept_answers_checked`; it changes no record and\nleaves the kept answers good.",
         "operationId": "check_kept_answers_api_v1_kept_answers_check_post",
         "responses": {
           "200": {
@@ -48552,7 +48552,7 @@
         ]
       },
       "patch": {
-        "description": "Change an operator. Given another contact, everything the label is on is handed\nover at once; given none, it is an open assignment. Nothing else is written to. A\nretired operator is brought back, by `record_status`, by an Admin alone: a `403`\nfor any other role. It is not brought back onto a contact that is retired: a `409`\non `record_status` that names the contact, which is brought back first or taken\noff the label, in the same change or before (P-298).",
+        "description": "Change an operator. Given another contact, everything the label is on is handed\nover at once; given none, it is an open assignment. Nothing else is written to. A\nretired operator is brought back, by `record_status`, by an Admin alone: a `403`\nfor any other role. It is not brought back onto a contact that is retired: a `409`\non `record_status` that names the contact, which is brought back first or taken\noff the label, in the same change or before.",
         "operationId": "update_operator_api_v1_operators__hid__patch",
         "parameters": [
           {
@@ -48605,7 +48605,7 @@
     },
     "/api/v1/operators/{hid}/assignments": {
       "get": {
-        "description": "What an operator is on, and how: each place and group given it, the items that\nhave it from each, what beneath each has it too and what is another's, and the items\nthat have it as their own or from the item they are in. Every count comes with the\nfilter of the item list that lists it (P-177).",
+        "description": "What an operator is on, and how: each place and group given it, the items that\nhave it from each, what beneath each has it too and what is another's, and the items\nthat have it as their own or from the item they are in. Every count comes with the\nfilter of the item list that lists it.",
         "operationId": "operator_assignments_api_v1_operators__hid__assignments_get",
         "parameters": [
           {
@@ -48668,7 +48668,7 @@
     },
     "/api/v1/operators/{hid}/linked": {
       "get": {
-        "description": "Return the person behind an operator: its contact, the user that contact is and\nevery operator of that contact, the retired among them, marked so (P-297). Every\nrole reads it.",
+        "description": "Return the person behind an operator: its contact, the user that contact is and\nevery operator of that contact, the retired among them, marked so. Every\nrole reads it.",
         "operationId": "operator_linked_api_v1_operators__hid__linked_get",
         "parameters": [
           {
@@ -48711,7 +48711,7 @@
     },
     "/api/v1/operators/{hid}/retire": {
       "post": {
-        "description": "Release what an operator is on: retired, the label stands for nothing, and each\nthing it was on has the operator of the next level up, or none. `linked` says what\nbecomes of its contact, of the user that contact is and of the other operators of\nthat contact (P-297). One that retires the user is an Admin's.",
+        "description": "Release what an operator is on: retired, the label stands for nothing, and each\nthing it was on has the operator of the next level up, or none. `linked` says what\nbecomes of its contact, of the user that contact is and of the other operators of\nthat contact. One that retires the user is an Admin's.",
         "operationId": "retire_operator_api_v1_operators__hid__retire_post",
         "parameters": [
           {
@@ -51632,7 +51632,7 @@
         ]
       },
       "post": {
-        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.\n\nWith the status `pending` it is the box of the system ticked on the record. It is\nrefused with a system that is not `registered`, a `422` on `system_hid`, and where the\nsystem shows no box on the record, on `item_hid` or `group_hid`, which says why. An\n`external_id` that another registration with the system has, which has not ended, is a\n`409` that names its record (P-349).",
+        "description": "Register one item or one device group with an external system.\n\nA stack that the system knows as one device is registered as the stack: the\nregistration is then on the stack, and each of its members says what its stack is\nregistered with.\n\nWith the status `pending` it is the box of the system ticked on the record. It is\nrefused with a system that is not `registered`, a `422` on `system_hid`, and where the\nsystem shows no box on the record, on `item_hid` or `group_hid`, which says why. An\n`external_id` that another registration with the system has, which has not ended, is a\n`409` that names its record.",
         "operationId": "create_registration_api_v1_registrations_post",
         "parameters": [
           {
@@ -51770,7 +51770,7 @@
         ]
       },
       "patch": {
-        "description": "Change a registration. One that ends is given the status `removed`, which is its\nbox cleared, and one that begins again `pending`, its box ticked: it is then not\nconfirmed yet, keeps its ID unless another has taken that, and is refused where a new\none is. So is an `external_id` that another has (P-349).",
+        "description": "Change a registration. One that ends is given the status `removed`, which is its\nbox cleared, and one that begins again `pending`, its box ticked: it is then not\nconfirmed yet, keeps its ID unless another has taken that, and is refused where a new\none is. So is an `external_id` that another has.",
         "operationId": "update_registration_api_v1_registrations__hid__patch",
         "parameters": [
           {
@@ -51951,7 +51951,7 @@
     },
     "/api/v1/reports/circuit-costs": {
       "get": {
-        "description": "Say what circuits cost in one fiscal year: `cost`, what the year costs, with a\nmonth in which a circuit or a line is in service only in part counted for its days,\nas the carrier bills it; `monthly_cost`, what is billed for a month on `as_of`, and\n`annual_cost`, twelve times that. Each row's `filter` lists its circuits; the\ntotals count each circuit once (P-151).",
+        "description": "Say what circuits cost in one fiscal year: `cost`, what the year costs, with a\nmonth in which a circuit or a line is in service only in part counted for its days,\nas the carrier bills it; `monthly_cost`, what is billed for a month on `as_of`, and\n`annual_cost`, twelve times that. Each row's `filter` lists its circuits; the\ntotals count each circuit once.",
         "operationId": "circuit_cost_report_api_v1_reports_circuit_costs_get",
         "parameters": [
           {
@@ -52987,7 +52987,7 @@
         ]
       },
       "post": {
-        "description": "Grant a role to one user or one group. An agent is never Admin (P-316).",
+        "description": "Grant a role to one user or one group. An agent is never Admin.",
         "operationId": "grant_role_api_v1_role_grants_post",
         "requestBody": {
           "content": {
@@ -53018,7 +53018,7 @@
                 }
               }
             },
-            "description": "Admin to a group that holds an agent, each agent in `depends_on`: an agent is never Admin (P-316). Or the user is retired."
+            "description": "Admin to a group that holds an agent, each agent in `depends_on`: an agent is never Admin. Or the user is retired."
           },
           "422": {
             "content": {
@@ -53028,7 +53028,7 @@
                 }
               }
             },
-            "description": "Admin to an agent, on `role` (P-316); or a role there is not."
+            "description": "Admin to an agent, on `role`; or a role there is not."
           }
         },
         "summary": "Grant Role",
@@ -53144,7 +53144,7 @@
     },
     "/api/v1/settings/{key}": {
       "put": {
-        "description": "Give a setting a value. Null returns it to its default. A setting of the ceiling,\n`busy_response_ms`, `busy_cpu_percent` or `busy_over_seconds`, holds from the moment\nit is stored (P-265).",
+        "description": "Give a setting a value. Null returns it to its default. A setting of the ceiling,\n`busy_response_ms`, `busy_cpu_percent` or `busy_over_seconds`, holds from the moment\nit is stored.",
         "operationId": "set_setting_api_v1_settings__key__put",
         "parameters": [
           {
@@ -54401,7 +54401,7 @@
                 }
               }
             },
-            "description": "The user is an agent and the group grants Admin: an agent is never Admin (P-316). Or the user is retired."
+            "description": "The user is an agent and the group grants Admin: an agent is never Admin. Or the user is retired."
           },
           "422": {
             "content": {
@@ -54422,7 +54422,7 @@
     },
     "/api/v1/users": {
       "get": {
-        "description": "List users, by username unless a sort says otherwise. `q` matches part of a\nusername or of the name of its contact; `contact` and `operator` find the gaps;\n`kind` keeps one kind; and the retired accounts are left out unless `retired` asks\nfor them. Each answers the roles it holds and where each comes from (P-307), read\nfor the whole page at once.",
+        "description": "List users, by username unless a sort says otherwise. `q` matches part of a\nusername or of the name of its contact; `contact` and `operator` find the gaps;\n`kind` keeps one kind; and the retired accounts are left out unless `retired` asks\nfor them. Each answers the roles it holds and where each comes from, read\nfor the whole page at once.",
         "operationId": "list_users_api_v1_users_get",
         "parameters": [
           {
@@ -54436,13 +54436,13 @@
             }
           },
           {
-            "description": "`some`, the users that are a contact that is not retired; `none`, the people that are none, or whose contact is retired. A service account is in neither `none` (P-280).",
+            "description": "`some`, the users that are a contact that is not retired; `none`, the people that are none, or whose contact is retired. A service account is in neither `none`.",
             "in": "query",
             "name": "contact",
             "required": false,
             "schema": {
               "default": "any",
-              "description": "`some`, the users that are a contact that is not retired; `none`, the people that are none, or whose contact is retired. A service account is in neither `none` (P-280).",
+              "description": "`some`, the users that are a contact that is not retired; `none`, the people that are none, or whose contact is retired. A service account is in neither `none`.",
               "enum": [
                 "any",
                 "some",
@@ -54453,13 +54453,13 @@
             }
           },
           {
-            "description": "`some`, the users whose contact, not retired, stands behind an operator that is not retired; `none`, the people behind none (P-280).",
+            "description": "`some`, the users whose contact, not retired, stands behind an operator that is not retired; `none`, the people behind none.",
             "in": "query",
             "name": "operator",
             "required": false,
             "schema": {
               "default": "any",
-              "description": "`some`, the users whose contact, not retired, stands behind an operator that is not retired; `none`, the people behind none (P-280).",
+              "description": "`some`, the users whose contact, not retired, stands behind an operator that is not retired; `none`, the people behind none.",
               "enum": [
                 "any",
                 "some",
@@ -54470,13 +54470,13 @@
             }
           },
           {
-            "description": "`no`, the accounts that are not retired; `yes`, the retired with the rest; `only`, the retired alone. A retired account is in no gap: neither `none` holds it (P-296).",
+            "description": "`no`, the accounts that are not retired; `yes`, the retired with the rest; `only`, the retired alone. A retired account is in no gap: neither `none` holds it.",
             "in": "query",
             "name": "retired",
             "required": false,
             "schema": {
               "default": "no",
-              "description": "`no`, the accounts that are not retired; `yes`, the retired with the rest; `only`, the retired alone. A retired account is in no gap: neither `none` holds it (P-296).",
+              "description": "`no`, the accounts that are not retired; `yes`, the retired with the rest; `only`, the retired alone. A retired account is in no gap: neither `none` holds it.",
               "enum": [
                 "no",
                 "yes",
@@ -54487,7 +54487,7 @@
             }
           },
           {
-            "description": "The accounts of one kind: `person`, `service` or `agent` (P-316).",
+            "description": "The accounts of one kind: `person`, `service` or `agent`.",
             "in": "query",
             "name": "kind",
             "required": false,
@@ -54505,7 +54505,7 @@
                   "type": "null"
                 }
               ],
-              "description": "The accounts of one kind: `person`, `service` or `agent` (P-316).",
+              "description": "The accounts of one kind: `person`, `service` or `agent`.",
               "title": "Kind"
             }
           },
@@ -54583,7 +54583,7 @@
         ]
       },
       "post": {
-        "description": "Create a user, and in the same change the contact it is, the operator it works\nas, its role and its groups, each audited as if made by itself: where any part is\nrefused, nothing is made (P-282, P-283). A person is made with a role, of its own or\nthrough a group, or it is a `422` on `role` (P-299). An agent names the person\nanswerable for it and is never Admin (P-316). The access code in the answer is not\nshown again.",
+        "description": "Create a user, and in the same change the contact it is, the operator it works\nas, its role and its groups, each audited as if made by itself: where any part is\nrefused, nothing is made. A person is made with a role, of its own or\nthrough a group, or it is a `422` on `role`. An agent names the person\nanswerable for it and is never Admin. The access code in the answer is not\nshown again.",
         "operationId": "create_user_api_v1_users_post",
         "requestBody": {
           "content": {
@@ -54625,17 +54625,17 @@
     },
     "/api/v1/users/export": {
       "post": {
-        "description": "Export the users as CSV, a row to each, by username (P-288): its person, the role\nin force, its groups and operators, its kind, its state and its record status, when\nit last signed in, and its notes. The retired accounts are left out unless `retired`\nasks for them (P-296). No access code, token or hash of either is in it. Audited.",
+        "description": "Export the users as CSV, a row to each, by username: its person, the role\nin force, its groups and operators, its kind, its state and its record status, when\nit last signed in, and its notes. The retired accounts are left out unless `retired`\nasks for them. No access code, token or hash of either is in it. Audited.",
         "operationId": "export_users_api_v1_users_export_post",
         "parameters": [
           {
-            "description": "`no`, the accounts that are not retired, as the list of users shows them; `yes`, the retired with the rest; `only`, the retired alone (P-296).",
+            "description": "`no`, the accounts that are not retired, as the list of users shows them; `yes`, the retired with the rest; `only`, the retired alone.",
             "in": "query",
             "name": "retired",
             "required": false,
             "schema": {
               "default": "no",
-              "description": "`no`, the accounts that are not retired, as the list of users shows them; `yes`, the retired with the rest; `only`, the retired alone (P-296).",
+              "description": "`no`, the accounts that are not retired, as the list of users shows them; `yes`, the retired with the rest; `only`, the retired alone.",
               "enum": [
                 "no",
                 "yes",
@@ -54713,7 +54713,7 @@
         ]
       },
       "patch": {
-        "description": "Change a user: its username, its contact, its notes, whether it is disabled, or\nthe person answerable for an agent, which hands it over (P-316). Disabling a user\nends every session they have; a new username keeps them. The name, email and numbers\nit shows are its contact's, changed by `PATCH /contacts/{hid}`. The kind is not\nchanged. Of a retired account only the username, the notes and its contact taken\noff are changed: anything else is a `409` (P-296).",
+        "description": "Change a user: its username, its contact, its notes, whether it is disabled, or\nthe person answerable for an agent, which hands it over. Disabling a user\nends every session they have; a new username keeps them. The name, email and numbers\nit shows are its contact's, changed by `PATCH /contacts/{hid}`. The kind is not\nchanged. Of a retired account only the username, the notes and its contact taken\noff are changed: anything else is a `409`.",
         "operationId": "update_user_api_v1_users__hid__patch",
         "parameters": [
           {
@@ -54766,7 +54766,7 @@
     },
     "/api/v1/users/{hid}/access-code": {
       "post": {
-        "description": "Give a user a new access code. Every session they have ends. A retired account\nis given none: a `409` (P-296).",
+        "description": "Give a user a new access code. Every session they have ends. A retired account\nis given none: a `409`.",
         "operationId": "set_access_code_api_v1_users__hid__access_code_post",
         "parameters": [
           {
@@ -54819,7 +54819,7 @@
     },
     "/api/v1/users/{hid}/bring-back": {
       "post": {
-        "description": "Bring a retired account back (P-296, P-298): active and not disabled, with a new\naccess code, which is not shown again, the role given and no group. A person is\ngiven a role, since an account with none does not sign in (P-299). `linked` brings\nback its retired contact with it, and those of that contact's retired operators it\nnames.",
+        "description": "Bring a retired account back: active and not disabled, with a new\naccess code, which is not shown again, the role given and no group. A person is\ngiven a role, since an account with none does not sign in. `linked` brings\nback its retired contact with it, and those of that contact's retired operators it\nnames.",
         "operationId": "bring_back_user_api_v1_users__hid__bring_back_post",
         "parameters": [
           {
@@ -54861,7 +54861,7 @@
                 }
               }
             },
-            "description": "The account is not retired; or its contact is retired and is not brought back with it, the contact named on `linked.contact`; or it is an agent whose person is retired and no other is named, on `answerable_hid` (P-316)."
+            "description": "The account is not retired; or its contact is retired and is not brought back with it, the contact named on `linked.contact`; or it is an agent whose person is retired and no other is named, on `answerable_hid`."
           },
           "422": {
             "content": {
@@ -54871,7 +54871,7 @@
                 }
               }
             },
-            "description": "A person is brought back with no `role`, or a role there is not, on `role` (P-299); or `linked` says what is not so."
+            "description": "A person is brought back with no `role`, or a role there is not, on `role`; or `linked` says what is not so."
           }
         },
         "summary": "Bring Back User",
@@ -54882,7 +54882,7 @@
     },
     "/api/v1/users/{hid}/linked": {
       "get": {
-        "description": "Return the person a user is: itself, its contact, the operators of that contact\nand the agents answerable to it, the retired among them, marked so (P-297, P-316).\nEvery role reads it.",
+        "description": "Return the person a user is: itself, its contact, the operators of that contact\nand the agents answerable to it, the retired among them, marked so.\nEvery role reads it.",
         "operationId": "user_linked_api_v1_users__hid__linked_get",
         "parameters": [
           {
@@ -54925,7 +54925,7 @@
     },
     "/api/v1/users/{hid}/retire": {
       "post": {
-        "description": "Retire the account of somebody who has left (P-296): every session ends, the\naccess code is erased, the account leaves each of its groups and loses each role of\nits own, and the tokens of a service account or an agent are revoked, each audited\nas when done by itself. `linked` says what becomes of its contact, of the operators\nof that contact (P-297) and of the agents answerable to it (P-316). Refused where it\nwould leave no Admin.",
+        "description": "Retire the account of somebody who has left: every session ends, the\naccess code is erased, the account leaves each of its groups and loses each role of\nits own, and the tokens of a service account or an agent are revoked, each audited\nas when done by itself. `linked` says what becomes of its contact, of the operators\nof that contact and of the agents answerable to it. Refused where it\nwould leave no Admin.",
         "operationId": "retire_user_api_v1_users__hid__retire_post",
         "parameters": [
           {
@@ -54998,7 +54998,7 @@
     },
     "/api/v1/users/{hid}/service-tokens": {
       "get": {
-        "description": "List the tokens of a service account or an agent (P-316).",
+        "description": "List the tokens of a service account or an agent.",
         "operationId": "list_service_tokens_api_v1_users__hid__service_tokens_get",
         "parameters": [
           {
@@ -55043,7 +55043,7 @@
         ]
       },
       "post": {
-        "description": "Create a token for a service account or an agent (P-316). The secret in the\nanswer is not shown again. A token of an account that holds no role, or of an agent\nwhose person cannot answer for it, is made, and refused until it can (P-299).",
+        "description": "Create a token for a service account or an agent. The secret in the\nanswer is not shown again. A token of an account that holds no role, or of an agent\nwhose person cannot answer for it, is made, and refused until it can.",
         "operationId": "create_service_token_api_v1_users__hid__service_tokens_post",
         "parameters": [
           {

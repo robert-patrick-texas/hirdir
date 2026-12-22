@@ -5273,7 +5273,7 @@ class SettingOut(Model):
     )
     reason: str | None = Field(default=None, description="Why a fixed value is fixed.")
     decision: str | None = Field(
-        default=None, description="The decision that fixed it, where one did: `D-142`."
+        default=None, description="The number of the decision that fixed it, where one did."
     )
     row_version: int = Field(description="0 for a setting that has never been changed.")
     updated_at: datetime | None
