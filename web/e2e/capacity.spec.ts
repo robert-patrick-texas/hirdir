@@ -599,6 +599,7 @@ test("a correction refused as stale stays, with what was typed, and Reload drops
   const correction = page.getByTestId("correct-record");
   const supply = correction.getByLabel("Supply", { exact: true });
   const why = correction.getByLabel("Why the figures are corrected (required)");
+  await expect(supply).toHaveAccessibleDescription(/As recorded: /);
   const recorded = await ofWeek();
   const mine = ((hundredths(recorded.active.supply) + 300) / 100).toFixed(2);
   await supply.fill(mine);
@@ -630,6 +631,9 @@ test("a correction refused as stale stays, with what was typed, and Reload drops
   const now = await ofWeek();
   await expect(correction.getByLabel("Demand", { exact: true })).toHaveValue(now.active.demand);
   await expect(supply).toHaveValue(now.active.supply);
+  // The week is corrected now: its figures are not as they were recorded (P-397).
+  await expect(supply).toHaveAccessibleDescription(/In the record: /);
+  await expect(supply).not.toHaveAccessibleDescription(/As recorded/);
   await expect(why).toHaveValue("");
   await supply.fill(mine);
   await why.fill(`Three contractors started ${suffix}`);

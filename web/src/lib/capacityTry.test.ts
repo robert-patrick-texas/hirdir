@@ -86,6 +86,20 @@ describe("the staff lines of a Try", () => {
     ]);
     expect(listed[0]?.triedQuantity).toBe("3");
   });
+
+  it("are out of date where they are, a draft too: it counts in neither view (P-397)", () => {
+    const [line] = staffLinesOf([
+      {
+        hid: JUNIOR,
+        name: "Junior network engineer",
+        quantity: "1",
+        units_each: "0.6",
+        record_status: "draft",
+        in_date: false,
+      },
+    ]);
+    expect(line?.standing).toBe("out of date");
+  });
 });
 
 describe("the request of a Try", () => {
@@ -120,6 +134,16 @@ describe("the request of a Try", () => {
       staff: { change: [{ hid: ENGINEER, quantity: "4" }], leave_out: [JUNIOR] },
     });
     expect(request.changed).toEqual([ENGINEER]);
+  });
+
+  it("sends a quantity or units of one made blank, for the server to refuse (P-397)", () => {
+    const tried = lines().map((line) =>
+      line.hid === ENGINEER ? { ...line, triedQuantity: " " } : { ...line, triedUnitsEach: "" },
+    );
+    expect(tryRequest(inForce, inForce, tried, []).body.staff?.change).toEqual([
+      { hid: ENGINEER, quantity: "" },
+      { hid: JUNIOR, units_each: "" },
+    ]);
   });
 
   it("sends the rows added that hold anything, a quantity left blank left out", () => {

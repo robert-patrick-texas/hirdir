@@ -446,7 +446,8 @@ function Correct(props: {
               error={refused[key(figure)] ?? refused[figure[0]]}
               hint={withNote(
                 held[place]?.[3] ?? "",
-                `As recorded: ${units(record[figure[0]][figure[1]])}`,
+                // A week corrected before holds the corrected figure, and not the recorded one.
+                `${record.adjusted ? "In the record" : "As recorded"}: ${units(record[figure[0]][figure[1]])}`,
               )}
             />
           ))}
