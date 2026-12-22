@@ -282,12 +282,13 @@ export function underOpenLabels(rows: readonly ScoreRow[]): {
 }
 
 /**
- * The grid of the items of one row: the filter of the view, with the condition of the
- * row added to it. Only a filter in the short form, or words (P-187), can be added to:
- * for a view asked for with a filter tree there is no such link, and null is answered.
+ * The grid of the items of one row: the filter and the switches of the view, with the
+ * condition of the row added. Only a filter in the short form, or words (P-187), can be
+ * added to: for a view asked for with a filter tree there is no such link, and null is
+ * answered.
  */
-export function rowItemsPath(viewFilter: string, condition: string): string | null {
-  return itemsAndCondition(viewFilter, condition);
+export function rowItemsPath(view: BoardView, condition: string): string | null {
+  return itemsAndCondition(view.filter, condition, view);
 }
 
 /** The condition that keeps the items of one operator, or those nobody is assigned to. */

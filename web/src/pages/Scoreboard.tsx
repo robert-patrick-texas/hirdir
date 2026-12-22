@@ -171,7 +171,7 @@ function rankBoard(sorting: { rows: ScoreRow[]; state: SortState | null }, whole
 
 /** A link to the items of a row in the grid, or nothing when the view cannot be added to. */
 function ItemsLink({ view, condition }: { view: ItemView; condition: string }) {
-  const path = rowItemsPath(view.filter, condition);
+  const path = rowItemsPath(view, condition);
   return path ? <Link to={path}>items</Link> : null;
 }
 
@@ -254,7 +254,7 @@ function OperatorsBoard({ summary }: { summary: Summary }) {
   const whole = data?.totals.support_weight ?? "0";
   const ranked = rankBoard(sorting, whole);
   const open = underOpenLabels(rows.filter((row) => row.key !== null));
-  const openItems = rowItemsPath(view.filter, "operator.is_open:eq:true");
+  const openItems = rowItemsPath(view, "operator.is_open:eq:true");
   const first = useFirstRows(rows, "operators");
 
   return (
@@ -617,7 +617,7 @@ function GroupsBoard({ summary }: { summary: Summary }) {
                       <Measures
                         row={row}
                         ranked={ranked}
-                        items={rowItemsPath(view.filter, groupCondition(row.key))}
+                        items={rowItemsPath(view, groupCondition(row.key))}
                       />
                       <td data-measure="health">
                         <HealthSplit counts={row.by_health} />

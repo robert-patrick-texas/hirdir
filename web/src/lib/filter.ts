@@ -296,10 +296,24 @@ export function itemsPath(short: string): string {
  * The grid of items of a view with one condition of the short form added to it, as a
  * path of the app: the view's filter as typed, the short form or words (P-187). Only
  * those can be added to: for a view asked for with a filter tree, or with text that
- * cannot be read, there is no such link, and null is answered.
+ * cannot be read, there is no such link, and null is answered. The switches of the view go
+ * with it, as the count beside the link is of the retired and the drafts too (P-397).
  */
-export function itemsAndCondition(viewText: string, condition: string): string | null {
-  const filter = viewText.trim();
+export function itemsAndCondition(
+  viewText: string,
+  condition: string,
+  switches: { includeArchived?: boolean; includeDrafts?: boolean } = {},
+): string | null {
+  const path = itemsWith(viewText.trim(), condition);
+  if (path === null) return null;
+  return [
+    path,
+    ...(switches.includeArchived ? ["archived=1"] : []),
+    ...(switches.includeDrafts ? ["drafts=1"] : []),
+  ].join("&");
+}
+
+function itemsWith(filter: string, condition: string): string | null {
   if (filter.startsWith("{")) return null;
   if (!isWords(filter)) return itemsPath(`${filter} ${condition}`.trim());
   const words = parseFilter(filter, ITEM_WORDS);
