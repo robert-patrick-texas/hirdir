@@ -31,8 +31,6 @@ interface FormFieldsProps {
    */
   notes?: Readonly<Record<string, ReactNode>>;
   disabled?: boolean;
-  /** 0.9.33: what the form held when it last saved, if it has: see `savedAs` (P-397). */
-  saved?: FormValues | undefined;
 }
 
 function grouped(options: readonly Option[]): ReactNode {
@@ -104,8 +102,7 @@ export function FormFields(props: FormFieldsProps) {
   ));
 }
 
-function inputs(props: FormFieldsProps): ReactNode {
-  const { specs, values, onChange, errors, hints, disabled, saved } = props;
+function inputs({ specs, values, onChange, errors, hints, disabled }: FormFieldsProps): ReactNode {
   return specs.map((spec) => {
     const { name, label, kind } = spec;
     const shown = spec.shownAs?.(values);
@@ -303,9 +300,7 @@ function inputs(props: FormFieldsProps): ReactNode {
             type={kind === "date" ? "date" : kind === "moment" ? "datetime-local" : "text"}
             {...(kind === "integer" ? { inputMode: "numeric" as const } : {})}
             {...(kind === "decimal" ? { inputMode: "decimal" as const } : {})}
-            {...(kind === "text" && spec.format
-              ? { tidy: tidier(spec.format), savedAs: saved && String(saved[name]) }
-              : {})}
+            {...(kind === "text" && spec.format ? { tidy: tidier(spec.format) } : {})}
             autoComplete="off"
             value={text}
             onChange={(next) => onChange(name, next)}

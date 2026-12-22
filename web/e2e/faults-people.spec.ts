@@ -10,7 +10,7 @@ import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { openUser, putAway } from "./retiredSteps";
 import { region } from "./structure";
-import { createAccount, expectClean, mark, test, titled } from "./support";
+import { createAccount, expectClean, mark, test } from "./support";
 
 const suffix = mark("faults-people");
 const madeAccounts: string[] = [];
@@ -191,98 +191,6 @@ test("circuits taken out of a group that someone else took out first: Already re
   await expect(page.locator(".alert-ok")).toHaveText("Already removed.");
   await expect(rows).toHaveCount(0);
   await expect(page.getByTestId("group-circuits")).toHaveText("0");
-  await expectClean(page, seen);
-});
-
-test("a refusal in a row of a table is brought into view where a window 360 pixels wide cuts it", async ({
-  page,
-  account,
-  request,
-}) => {
-  test.setTimeout(120_000);
-  const headers = await session(request, account);
-  const owner = await make(request, headers, "/owners", { label: `Owner ${suffix}` });
-  const people: string[] = [];
-  for (const key of ["Ada", "Kim"]) {
-    const name = titled(`${key} Example ${suffix}`);
-    const contact = await make(request, headers, "/contacts", { name });
-    people.push(
-      (await make(request, headers, `/owners/${owner.hid}/members`, { contact_hid: contact.hid }))
-        .hid,
-    );
-  }
-  await page.setViewportSize({ width: 360, height: 740 });
-  const { seen, settled } = await open(page, account);
-  await page.goto(`./owners/${owner.hid}`);
-  const button = page.getByRole("button", { name: /^Make primary: Kim/ });
-  await expect(button).toBeVisible();
-  await settled();
-  // Someone else makes Kim the primary, and then Ada again.
-  for (const at of [1, 0]) {
-    const read = (await (
-      await request.get(`./api/v1/owners/${owner.hid}`, { headers })
-    ).json()) as {
-      members: Array<{ hid: string; row_version: number }>;
-    };
-    const member = read.members.find((one) => one.hid === people[at]);
-    const changed = await request.patch(`./api/v1/owners/${owner.hid}/members/${people[at]}`, {
-      headers,
-      data: { row_version: member?.row_version, role: "primary" },
-    });
-    expect(changed.status()).toBe(200);
-  }
-  await button.click();
-  const notice = page.getByTestId("owner-people").locator(".alert-warn");
-  await expect(notice).toContainText("Record changed.");
-  await expect
-    .poll(() =>
-      notice.evaluate((drawn) => {
-        const at = drawn.getBoundingClientRect();
-        const shown = drawn.closest(".scroll")?.getBoundingClientRect() ?? at;
-        return [at.left >= shown.left - 1, at.right <= shown.right + 1];
-      }),
-    )
-    .toEqual([true, true]);
-  await expectClean(page, seen, ["409 PATCH"]);
-});
-
-test("a name typed in lower case after a save is given capitals, as the first was, and a correction is kept", async ({
-  page,
-  account,
-  request,
-}) => {
-  test.setTimeout(90_000);
-  const headers = await session(request, account);
-  const contact = await make(request, headers, "/contacts", { name: titled(`Ada ${suffix}`) });
-  const { seen } = await open(page, account);
-  await page.goto(`./contacts/${contact.hid}`);
-  const details = region(page, "Details");
-  const name = details.getByLabel(/^Name/);
-  const save = details.getByRole("button", { name: "Save", exact: true });
-  for (const [typed, written] of [
-    [`kim ${suffix}`, titled(`Kim ${suffix}`)],
-    [`sam ${suffix}`, titled(`Sam ${suffix}`)],
-  ] as const) {
-    await name.fill(typed);
-    await name.blur();
-    await expect(name).toHaveValue(written);
-    await save.click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(written);
-    await expect(save).toBeDisabled();
-  }
-  // A correction stands, and stays as it is once it is saved and the box is passed over.
-  await name.fill(`rex van ${suffix}`);
-  await name.blur();
-  const corrected = titled(`Rex Van ${suffix}`).replace(" Van ", " van ");
-  await name.fill(corrected);
-  await name.blur();
-  await expect(name).toHaveValue(corrected);
-  await save.click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(corrected);
-  await name.focus();
-  await name.blur();
-  await expect(name).toHaveValue(corrected);
-  await expect(save).toBeDisabled();
   await expectClean(page, seen);
 });
 

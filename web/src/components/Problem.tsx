@@ -16,7 +16,6 @@ import { headingOver, keyboardAfterReload, keyboardToHeading } from "../lib/keyb
 import { NOTICE } from "../lib/notice";
 import { existingLead, existingPath, fieldErrors, fieldLine, sentence } from "../lib/problems";
 import { runOnItLead } from "../lib/removal";
-import { ALREADY_REMOVED } from "../lib/words";
 
 /** No other cause than another person: the parts of a page that the cause is not of. */
 export const NO_CAUSE = () => "";
@@ -46,6 +45,9 @@ const STALE = `Not saved: ${CHANGED_FIRST}.`;
 
 /** 0.9.27: a row's change, where someone else removed its record meanwhile (P-386). */
 const REMOVED = "Not saved: someone else removed it.";
+
+/** 0.9.27: a row's removal, where someone else removed its record already (P-386). */
+const ALREADY_REMOVED = "Already removed.";
 
 /** 0.9.29: a request of the wrong shape that names no field beside an input (P-392). */
 const NOT_VALID = "Not saved: a value is not valid.";
@@ -102,13 +104,6 @@ export function Problem(props: ProblemProps) {
     if (!gone || given.current === gone) return;
     if (keyboardToHeading(headingOver(region.current))) given.current = gone;
   });
-  // 0.9.33: in a row of a table that a narrow window cuts, it is brought into view (P-397).
-  useEffect(() => {
-    const notice = visible && region.current?.firstElementChild;
-    if (notice?.closest(".scroll tr:not(.row-form) > td")) {
-      notice.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-  }, [visible]);
   const cause = useContext(StaleCause)();
   // A message about a field the form shows is shown beside its input, not here. 0.9.26: nor
   // is one in the very words of the refusal, said above already (P-380).

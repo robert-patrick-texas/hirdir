@@ -5,7 +5,6 @@ import {
   type Ref,
   useCallback,
   useEffect,
-  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -46,8 +45,6 @@ interface TextFieldProps extends FieldProps {
    * correction stands.
    */
   tidy?: ((value: string) => string) | undefined;
-  /** 0.9.33: what the form last saved of the box, if it has: the format then begins again (P-397). */
-  savedAs?: string | undefined;
 }
 
 /**
@@ -98,7 +95,6 @@ export function TextField(props: TextFieldProps) {
     type = "text",
     inputRef,
     tidy,
-    savedAs,
     onKeyDown,
     ...input
   } = props;
@@ -121,14 +117,6 @@ export function TextField(props: TextFieldProps) {
     typed.current = false;
     tidiedOnce.current = false;
   }, [value]);
-  // 0.9.33: so does one saved, but for what was typed while the save was under way.
-  const saved = useEffectEvent(() => {
-    typed.current = value !== savedAs;
-    tidiedOnce.current = false;
-  });
-  useEffect(() => {
-    if (savedAs !== undefined) saved();
-  }, [savedAs]);
   // Where the caret goes once a paste the box took itself is shown.
   const caret = useRef<number | null>(null);
   useLayoutEffect(() => {
