@@ -16,7 +16,7 @@ import { effectiveLabel, effectiveText } from "../lib/effective";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody, queryParams } from "../lib/gridQuery";
 import { type Removed, useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
-import { EVERY } from "../lib/lists";
+import { EVERY, whole } from "../lib/lists";
 import { NOTICE } from "../lib/notice";
 import { optionLabel } from "../lib/options";
 import type { FieldSpec } from "../lib/patch";
@@ -63,15 +63,17 @@ function Dash() {
 
 /**
  * The sites a line may be going to, by path: the drafts too, marked, since a line may
- * name a site still being built (P-208).
+ * name a site still being built (P-208). 0.9.33: past the first 1,000 too (P-397).
  */
 function useLineSites() {
   return useLoad("purchase line sites", async (signal) => {
-    const page = await api.request("get", "/api/v1/sites", {
-      query: { limit: EVERY, sort: ["name"], include_drafts: true },
-      signal,
-    });
-    return page.items.map(siteOption).sort((one, other) => one.label.localeCompare(other.label));
+    const items = await whole((offset) =>
+      api.request("get", "/api/v1/sites", {
+        query: { limit: EVERY, offset, sort: ["name"], include_drafts: true },
+        signal,
+      }),
+    );
+    return items.map(siteOption).sort((one, other) => one.label.localeCompare(other.label));
   });
 }
 

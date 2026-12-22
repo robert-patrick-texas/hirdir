@@ -214,7 +214,10 @@ def test_a_rejected_row_leaves_nothing_behind_and_blocks_the_apply(
     assert third["outcome"] == "create"
 
     blocked = files.apply(preview, expect=422)
-    assert "skip_rejected" in errors(blocked)
+    assert blocked["detail"] == "2 of the rows are rejected"
+    assert errors(blocked) == {
+        "skip_rejected": "correct them and preview again, or apply the rest without them"
+    }
     assert make.get("/items")["total"] == 0
     rejected = make.get(f"/imports/{preview['job']['hid']}/rows", outcome="rejected")
     assert [row["row"] for row in rejected["items"]] == [1, 2]

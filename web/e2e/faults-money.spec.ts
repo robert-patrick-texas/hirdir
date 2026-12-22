@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { chooseColumns, gridRow, openContract } from "./contractSteps";
+import { expectKeyboardOn, open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -539,4 +540,144 @@ test("a coverage refused as changed and then removed by somebody else is said on
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId("grid-total")).toHaveText("No coverages");
   await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("a member to review that somebody else made active goes on Reload, and is not said to be removed", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Reviews") });
+  const agreement = await make(request, headers, "/agreements", {
+    name: name("Example Reviewed"),
+    vendor_hid: vendor.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const contracts: string[] = [];
+  for (const number of ["EX-R1", "EX-R2"]) {
+    const data = {
+      number: name(number),
+      agreement_hid: agreement.hid,
+      status: "renewal_pending",
+    };
+    contracts.push((await make(request, headers, "/contracts", data)).hid);
+  }
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./agreements/${agreement.hid}`);
+  const review = page.getByTestId("members-to-review");
+  const rows = review.locator("tr[data-contract]");
+  await expect(rows).toHaveCount(2);
+  await settled();
+  const changed = await request.patch(`./api/v1/contracts/${contracts[0]}`, {
+    headers,
+    data: { row_version: 1, status: "active" },
+  });
+  expect(changed.status(), await changed.text()).toBe(200);
+  const row = review.locator(`tr[data-contract="${name("EX-R1")}"]`);
+  await row.getByRole("button", { name: /^Make active/ }).click();
+  await expect(row.locator(".alert-warn")).toContainText("Record changed.");
+  await row.getByRole("button", { name: "Reload", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(row).toHaveCount(0);
+  await expectKeyboardOn(page, settled, review.getByRole("heading", { name: "Members to review" }));
+  await expect(review.locator(".alert")).toHaveCount(0);
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("Remove from the group, refused half way, says how many it removed, keeps the rest selected, and goes on with them", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const region = await make(request, headers, "/regions", { name: name("Region of lines") });
+  const site = await make(request, headers, "/sites", {
+    name: name("Site of lines"),
+    region_hid: region.hid,
+  });
+  const room = await make(request, headers, "/locations", { name: "Room 1", site_hid: site.hid });
+  const circuit_hids: string[] = [];
+  for (const one of ["Line 1", "Line 2", "Line 3", "Line 4"]) {
+    const circuit = await make(request, headers, "/circuits", {
+      name: name(one),
+      a_location_hid: room.hid,
+      z_note: "The internet",
+    });
+    circuit_hids.push(circuit.hid);
+  }
+  const group = await make(request, headers, "/circuit-groups", { name: name("Example half") });
+  const members = `/api/v1/circuit-groups/${group.hid}/members`;
+  const put = await request.post(`.${members}`, { headers, data: { circuit_hids } });
+  expect(put.status(), await put.text()).toBe(201);
+  const { seen, settled } = await open(page, account);
+  // The third of them is refused, as by a busy server.
+  let sent = 0;
+  await page.route(`**${members}/*`, async (route) => {
+    sent += 1;
+    if (sent !== 3) return route.fallback();
+    await route.fulfill({
+      status: 503,
+      contentType: "application/problem+json",
+      json: { type: "about:blank", title: "Busy", status: 503, detail: "Try again in a moment." },
+    });
+  });
+  await page.goto(`./circuit-groups/${group.hid}`);
+  const part = page.getByTestId("group-circuits-section");
+  const rows = part.getByTestId("grid-circuit-group-circuits").locator("[row-id]");
+  await expect(rows).toHaveCount(4);
+  await part.getByTestId("grid-tick-all").click();
+  const takeOut = part.getByRole("button", { name: /^Remove from the group/ });
+  await expect(takeOut).toHaveText("Remove from the group (4)");
+  await settled();
+  await takeOut.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    part.getByText("2 circuits were removed before this one was refused."),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("group-circuits")).toHaveText("2");
+  await expect(takeOut).toHaveText("Remove from the group (2)");
+  await expectKeyboardOn(page, settled, part.getByRole("heading", { name: "Its circuits" }));
+  await expect(part.locator(".alert-error, .alert-warn").first()).toContainText("Busy");
+
+  // Pressed again, it says what this press did, and calls none of its own removed already.
+  await takeOut.click();
+  await expect(page.getByRole("status").filter({ hasText: "removed from" })).toHaveText(
+    `2 circuits removed from ${name("Example half")}.`,
+  );
+  await expect(rows).toHaveCount(0);
+  await expect(part.locator(".alert, .warning")).toHaveCount(0);
+  await expectClean(page, seen, ["503 DELETE"]);
+});
+
+test("the form of a purchase line offers every site, past the first 1,000", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const bought = await make(request, headers, "/purchase-requests", { reference: name("REQ") });
+  const { seen } = await open(page, account);
+  // The server's list, as long as no scenario makes one: 1,000 sites, and a last one.
+  await page.route(/\/api\/v1\/sites\?/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+      hid: `made-up-${offset + at}`,
+      path: `Region > Site ${String(offset + at).padStart(4, "0")}`,
+      record_status: "active",
+    }));
+    await route.fulfill({ json: { items, total: 1001, limit: 1000, offset } });
+  });
+  await page.goto(`./purchases/${bought.hid}`);
+  await page.getByRole("button", { name: "Add a line" }).click();
+  const offered = page.locator('select[name="destination_site_hid"] option');
+  // The first says that none is chosen.
+  await expect(offered).toHaveCount(1002);
+  await expect(offered.last()).toHaveText("Region > Site 1000");
+  await expectClean(page, seen);
 });

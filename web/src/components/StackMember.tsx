@@ -7,7 +7,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "../api";
 import type { FilterNode } from "../lib/filter";
-import { itemName } from "../lib/format";
+import { itemName, plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
 import { buildMembers, type PendingMember } from "../lib/groups";
 import { useAction, useLoad } from "../lib/hooks";
@@ -213,7 +213,10 @@ async function findStacks(typed: string, limit: number, signal: AbortSignal) {
       (group): Offer => ({
         hid: group.hid,
         label: group.name,
-        note: [`${group.member_count ?? 0} members`, group.record_status === "draft" ? "draft" : ""]
+        note: [
+          plural(group.member_count ?? 0, "member"),
+          group.record_status === "draft" ? "draft" : "",
+        ]
           .filter(Boolean)
           .join(", "),
       }),

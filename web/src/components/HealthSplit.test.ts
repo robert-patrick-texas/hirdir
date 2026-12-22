@@ -3,10 +3,15 @@
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
 import { healthParts, healthWeight, healthWords, scoreColumns } from "../lib/scoreboard";
 import { nextSort, sortRows } from "../lib/sort";
+import { HealthCounts } from "./Health";
 import { HealthSplit } from "./HealthSplit";
+
+// The forms beside the counts of Health send through the API, which a test of its words does not need.
+vi.mock("../api", () => ({ api: {} }));
 
 const counts = { good: 12, degraded: 1, failed: 0, unknown: 3 };
 
@@ -79,5 +84,14 @@ describe("the cell of health", () => {
     expect(markup).toContain(
       'data-health="failed" title="Failed"><span class="health-dot"></span>0</span>',
     );
+  });
+});
+
+describe("the components of each health, as links", () => {
+  it("say one component as one to a screen reader (P-397)", () => {
+    const links = createElement(HealthCounts, { counts, href: (health) => `/items?h=${health}` });
+    const markup = renderToStaticMarkup(createElement(MemoryRouter, null, links));
+    expect(markup).toContain('aria-label="1 component, degraded"');
+    expect(markup).toContain('aria-label="12 components, good"');
   });
 });

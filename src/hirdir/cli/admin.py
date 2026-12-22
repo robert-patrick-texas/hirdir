@@ -577,8 +577,8 @@ def _backup_held(config: Config, source: Path) -> Path:
     lost = _hold(live, kept, sorted({reference.sha256 for reference in _named_in(target)}))
     if lost:
         say(
-            f"hirdir: {target} names {len(lost)} reference files whose content is not in "
-            f"{live.root}: {', '.join(lost[:NAMED_IN_A_MESSAGE])}"
+            f"hirdir: {target} names {counted(len(lost), 'reference file')} whose content is "
+            f"not in {live.root}: {', '.join(lost[:NAMED_IN_A_MESSAGE])}"
             f"{' and more' if len(lost) > NAMED_IN_A_MESSAGE else ''}. A restore of it "
             "needs --allow-missing-files.",
             err=True,
@@ -791,7 +791,7 @@ def _restore(
     if lost and not allow_missing_files:
         where = f"in {source.root}" if source.root.is_dir() else f"no {source.root}"
         raise _fail(
-            f"{len(lost)} of the {len(references)} reference files that {file} names "
+            f"{len(lost)} of the {counted(len(references), 'reference file')} that {file} names "
             f"{'has its' if len(lost) == 1 else 'have their'} content neither in {live.root} nor, "
             f"readable and with its checksum, {where}: {_listed(lost)}. Nothing was changed. "
             "Name where the files are with --files DIR, or restore without them with "
@@ -849,7 +849,10 @@ def _restore(
     say(f"restored {file} to {target}")
     if lost:
         say(
-            f"the content of these {len(lost)} reference files is missing, and a download of "
+            "the content of this reference file is missing, and a download of it says so; "
+            "upload a new edition of it, or delete it:"
+            if len(lost) == 1
+            else f"the content of these {len(lost)} reference files is missing, and a download of "
             "one says so; upload a new edition of each, or delete it:"
         )
         for reference in lost:

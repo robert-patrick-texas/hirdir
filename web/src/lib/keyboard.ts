@@ -14,12 +14,15 @@ export function keyboardLost(): boolean {
 /**
  * A button pressed by the keyboard is disabled, or goes, while its change is under way: the
  * foot it stands in takes the keyboard (`tabIndex={-1}`), so that it is not lost to the page.
- * A pointer had no ring on it, and gets none there (P-360).
+ * A pointer had no ring on it, and gets none there (P-360). 0.9.33: or the heading given (P-397).
  */
-export function keepKeyboardAt(foot: HTMLElement | null | undefined): void {
+export function keepKeyboardAt(
+  foot: HTMLElement | null | undefined,
+  heading: HTMLElement | null = null,
+): void {
   const at = document.activeElement;
   if (foot && at && foot.contains(at) && at.matches(":focus-visible")) {
-    foot.focus({ preventScroll: true });
+    (heading ?? foot).focus({ preventScroll: true });
   }
 }
 

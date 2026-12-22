@@ -151,8 +151,23 @@ def test_rows_the_rules_refuse_are_rejected_and_may_be_skipped(
     assert refused["reasons"][0]["field"] == "expected_online"
     # A row that is refused still says which item it was about.
     assert (refused["record_hid"], refused["key"]) == (switches[0]["hid"], "site2-sw-1")
-    assert "skip_rejected" in errors(apply(make, preview, expect=422))
+    # One row is said as one (P-397).
+    blocked = apply(make, preview, expect=422)
+    assert blocked["detail"] == "1 of the rows is rejected"
+    assert errors(blocked) == {
+        "skip_rejected": "correct it and preview again, or apply the rest without it"
+    }
     assert apply(make, preview, skip_rejected="true")["status"] == "applied"
+
+
+def test_the_items_that_a_bulk_edit_does_not_know_are_counted_as_one_or_many(make: Maker) -> None:
+    unknown = [f"01900000-0000-7000-8000-00000000000{number}" for number in range(2)]
+    for hids, said in (
+        (unknown[:1], "1 of the HIDs is not an item the filter keeps"),
+        (unknown, "2 of the HIDs are not items the filter keeps"),
+    ):
+        refused = make.post("/items/bulk-update", {"hids": hids, "set": {"comments": "x"}}, 422)
+        assert errors(refused) == {"hids": said}
 
 
 @pytest.mark.parametrize(

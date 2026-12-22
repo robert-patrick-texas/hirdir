@@ -4397,7 +4397,8 @@ TriedUnits = Annotated[
 class StaffAdd(Model):
     """A staff line to try that is not there: it adds, and is active and in date."""
 
-    name: Name = Field(min_length=1)
+    # A blank one is refused by the rule of the Try, with every other wrong value (P-397).
+    name: Name = Field(json_schema_extra={"minLength": 1})
     quantity: TriedUnits = Field(default="1", description="Left out, 1.")
     units_each: TriedUnits
 

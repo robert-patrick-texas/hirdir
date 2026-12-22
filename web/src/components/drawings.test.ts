@@ -299,6 +299,7 @@ describe("the first of a list, and how many more", () => {
     const nodes = [place(1, { more: { count: 1, noun } })];
     const columns = [{ key: "places", heading: "Places given it", nodes, empty: "None." }];
     const drawn = html(createElement(BoxTree, { label: "One", root: place(2), columns }));
-    expect(drawn).toContain("and 1 more place, under Geography");
+    // To its end: the text once held both nouns, the one after the other.
+    expect(drawn).toContain("and 1 more place, under Geography<");
   });
 });

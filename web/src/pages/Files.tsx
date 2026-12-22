@@ -75,28 +75,25 @@ export function Files() {
   });
   const narrowed = kind !== "" || form !== "" || title !== "";
   const list = sort.held(
-    useLoad(
-      `reference-files ${offset} ${kind} ${form} ${title} ${sort.param ?? ""}`,
-      (signal) =>
-        api.request("get", "/api/v1/reference-files", {
-          query: {
-            kind: kind || null,
-            form: form || null,
-            title: title || null,
-            ...sort.query,
-            limit: PAGE,
-            offset,
-          },
-          signal,
-        }),
-      !narrowed,
+    useLoad(`reference-files ${offset} ${kind} ${form} ${title} ${sort.param ?? ""}`, (signal) =>
+      api.request("get", "/api/v1/reference-files", {
+        query: {
+          kind: kind || null,
+          form: form || null,
+          title: title || null,
+          ...sort.query,
+          limit: PAGE,
+          offset,
+        },
+        signal,
+      }),
     ),
   );
   const items = list.data?.items ?? [];
   const holdsAll = list.data ? list.data.total === items.length : false;
   // 0.9.27: a reference that someone else erased meanwhile is said above the table, and the list is
   // read again, so that its row goes, and its form (P-386).
-  const removed = useRemoved(list.reload);
+  const removed = useRemoved(list.reload, !narrowed);
   // 0.9.3: a reference is changed in a form beneath its row, and the focus goes back to
   // its Change button when the form closes (P-171).
   const openers = useOpeners(list);

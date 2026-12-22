@@ -1452,8 +1452,9 @@ function Members({ group, mayEdit, onChanged, onReload }: MembersProps) {
     ),
   );
   // 0.9.27: a member that someone else removed meanwhile is said above the table, and the
-  // members are read again, so that its row goes (P-386).
-  const removed = useRemoved(members.reload);
+  // members are read again, so that its row goes (P-386). 0.9.33: one whose membership someone
+  // else ended is only out of view, while past memberships are not shown (P-397).
+  const removed = useRemoved(members.reload, past);
   const read = members.data?.items ?? [];
   // One action for the rows, as Mark as intended master of one takes the mark from another: it
   // takes the version of the member pressed, and the refusal stands in the row (P-386 (2)).
