@@ -71,6 +71,12 @@ function UserPage({ hid }: { hid: string }) {
   const [back, setBack] = useState<BroughtBack | null>(null);
   const retired = user.data ? userState(user.data) === "Retired" : false;
 
+  /** Read again after a change of what the frame shows too of the reader's own account. */
+  function changed() {
+    user.reload();
+    if (auth.user.hid === hid) auth.refresh();
+  }
+
   return (
     <>
       <AdminNav />
@@ -92,14 +98,8 @@ function UserPage({ hid }: { hid: string }) {
           {user.data.kind === "person" && (
             <PersonChain kind="user" hid={user.data.hid} turn={user.data.row_version} />
           )}
-          <Facts
-            user={user.data}
-            onRoleChanged={() => {
-              user.reload();
-              // The reader's own role may be what changed.
-              if (auth.user.hid === hid) auth.refresh();
-            }}
-          />
+          {/* The reader's own role may be what changed. */}
+          <Facts user={user.data} onRoleChanged={changed} />
           {retired && (
             <p className="alert t-message" data-testid="user-retired">
               {accountWords(user.data.kind).retiredAlert}
@@ -126,7 +126,8 @@ function UserPage({ hid }: { hid: string }) {
             <Answerable key={`answerable ${user.data.hid}`} user={user.data} reload={user.reload} />
           )}
           {user.data.kind === "person" && (
-            <Person key={`person ${user.data.hid}`} user={user.data} reload={user.reload} />
+            // The reader's own name may be what changed: it is the contact's (P-397).
+            <Person key={`person ${user.data.hid}`} user={user.data} reload={changed} />
           )}
           {!retired && user.data.kind === "person" && (
             <AccessCode user={user.data} reload={user.reload} />

@@ -405,3 +405,29 @@ test("a new name saved on the page of one's own contact shows in the header and 
   await expect(page.getByRole("heading", { level: 1, name: `Welcome, ${renamed}` })).toBeVisible();
   await expectClean(page, seen);
 });
+
+test("a new name saved on the page of one's own account shows in the header at once, and so does another contact", async ({
+  page,
+  request,
+}) => {
+  const own = await createAccount(request, `e2e-${suffix}-roe`, "admin", {
+    name: `Sam Roe ${suffix}`,
+  });
+  madeAccounts.push(own.hid);
+  const { seen } = await open(page, own);
+  const who = page.getByRole("banner").getByRole("link", { name: own.username });
+  await openUser(page, own);
+  const person = region(page, "The person");
+  const name = person.getByLabel("Name (required)").first();
+  await name.fill(`Rex ${suffix}`);
+  await name.blur();
+  const renamed = await name.inputValue();
+  await person.getByRole("button", { name: "Save on the contact" }).click();
+  await expect(person.locator(".alert-ok")).toBeVisible();
+  await expect(who).toHaveAttribute("title", `${renamed}: your profile`);
+  await person.getByRole("radio", { name: "None", exact: true }).check();
+  await person.getByRole("button", { name: "Remove its contact" }).click();
+  await expect(person).toContainText("has no contact");
+  await expect(who).not.toHaveAttribute("title", new RegExp(renamed));
+  await expectClean(page, seen);
+});
