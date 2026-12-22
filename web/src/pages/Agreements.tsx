@@ -895,7 +895,7 @@ function AgreementRenew(props: AgreementRenewProps) {
             end of its own, shares its period, whatever its start. For each, say what the renewal
             does with it, and confirm the status of each that moves forward: the renewal changes no
             member&apos;s status but the one chosen here, and one that still says Renewal pending or
-            Expired is listed to be reviewed afterwards. Tick several to set them at once.{" "}
+            Expired is listed to be reviewed afterwards. Select several to set them at once.{" "}
             {MEMBER_CHOICES.map((one) => `${one.label}: ${one.about}`).join(" ")}
           </p>
           {confirming > 0 && (
