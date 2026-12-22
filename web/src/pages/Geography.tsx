@@ -9,7 +9,6 @@ import { Problem } from "../components/Problem";
 import { GeographyExport } from "../components/TableExports";
 import { UnderWay } from "../components/UnderWay";
 import { ItemViewForm, paramsOfView, viewOfParams } from "../components/ViewForm";
-import { itemsAndCondition } from "../lib/filter";
 import { type Shown, useLoad, useReloadOn, useShown, useTitle } from "../lib/hooks";
 import { useChoices } from "../lib/lists";
 import { choiceLabel, optionLabel, RECORD_STATUSES } from "../lib/options";
@@ -17,6 +16,7 @@ import {
   countRows,
   drawnDepth,
   isLevel,
+  itemsNowhere,
   LOCATION_KIND_LIST,
   levelLabel,
   placePath,
@@ -192,7 +192,7 @@ function PlaceTree({ tree, turn, chosen, opened, onOpen }: PlaceTreeProps) {
   const rows = data ? treeRows(data.roots, closed) : [];
   // The items that are nowhere, in the grid: only a filter in the short form, or words,
   // can be added to.
-  const nowhere = itemsAndCondition(view.filter, "location:empty:true");
+  const nowhere = itemsNowhere(view);
 
   function toggleRegion(hid: string) {
     setClosed((was) => {

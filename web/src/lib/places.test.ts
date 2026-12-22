@@ -9,6 +9,7 @@ import {
   DEEPEST_DRAWN,
   drawnDepth,
   isLevel,
+  itemsNowhere,
   itemsWithin,
   levelLabel,
   locationSearch,
@@ -230,6 +231,23 @@ describe("countRows", () => {
     expect(rows.map((row) => row.key)).toEqual(["unplaced", "hidden", "totals"]);
     // The row of the items that are nowhere is always there, also at nought.
     expect(rows[0]?.count.items).toBe(0);
+  });
+});
+
+describe("itemsNowhere", () => {
+  const view = { filter: "", includeArchived: false, includeDrafts: false };
+  const plain = `/items?filter=${encodeURIComponent("location:empty:true")}&minor=1`;
+
+  it("opens the items that the number beside it counts, by the switches of the view (P-397)", () => {
+    expect(itemsNowhere(view)).toBe(plain);
+    expect(itemsNowhere({ ...view, includeArchived: true })).toBe(`${plain}&archived=1`);
+    expect(itemsNowhere({ ...view, includeArchived: true, includeDrafts: true })).toBe(
+      `${plain}&archived=1&drafts=1`,
+    );
+  });
+
+  it("is no link where nothing can be added to the filter", () => {
+    expect(itemsNowhere({ ...view, filter: '{"field":"tags","op":"has","value":"x"}' })).toBeNull();
   });
 });
 
@@ -541,15 +559,15 @@ describe("a planned location", () => {
     expect(NOT_IN_USE).toEqual({ field: "in_use", op: "eq", value: false });
   });
 
-  it("is the way to the items planned for a place or beneath it", () => {
+  it("is the way to the items planned for a place or beneath it, drafts too, as counted", () => {
     expect(plannedWithin(SITE)).toBe(
-      `/items?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}&minor=1`,
+      `/items?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}&minor=1&drafts=1`,
     );
   });
 
-  it("is the way to the device groups planned for a place or beneath it", () => {
+  it("is the way to the device groups planned for a place or beneath it, drafts too", () => {
     expect(plannedGroupsWithin(SITE)).toBe(
-      `/groups?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}`,
+      `/groups?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}&drafts=1`,
     );
   });
 

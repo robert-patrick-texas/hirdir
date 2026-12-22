@@ -3,7 +3,7 @@
 // force; nothing of that is worked out again here. This only lays the answers out.
 
 import type { Schemas } from "../api/client";
-import { all, any, type FilterNode, itemsPath, sentFilter } from "./filter";
+import { all, any, type FilterNode, itemsAndCondition, itemsPath, sentFilter } from "./filter";
 import { isWebAddress } from "./links";
 import type { Option } from "./patch";
 
@@ -156,6 +156,17 @@ export function treeQuery(
     ...(view.includeArchived ? { include_archived: true } : {}),
     ...(view.includeDrafts ? { include_drafts: true } : {}),
   };
+}
+
+/**
+ * The grid of the items that are nowhere, of the view that the tree counts: with its filter
+ * and its switches, as the number beside the link is of those too (P-397). Null where nothing
+ * can be added to the filter.
+ */
+export function itemsNowhere(view: TreeView): string | null {
+  const path = itemsAndCondition(view.filter, "location:empty:true");
+  if (path === null) return null;
+  return `${path}${view.includeArchived ? "&archived=1" : ""}${view.includeDrafts ? "&drafts=1" : ""}`;
 }
 
 /** One row of the tree as a page shows it: a place, and how far in it stands. */
@@ -462,14 +473,17 @@ export function planSearch(typed: string): FilterNode | null {
   return words === null ? null : all(words, NOT_IN_USE);
 }
 
-/** The grid of the items planned for a place or for a place beneath it. */
+/**
+ * The grid of the items planned for a place or for a place beneath it, the drafts too, which
+ * the number that leads there counts (P-397).
+ */
 export function plannedWithin(hid: string): string {
-  return itemsPath(`planned_location:within:${hid}`);
+  return `${itemsPath(`planned_location:within:${hid}`)}&drafts=1`;
 }
 
-/** The grid of the device groups planned for a place or for a place beneath it. */
+/** The grid of the device groups planned for a place or for a place beneath it, as the items. */
 export function plannedGroupsWithin(hid: string): string {
-  return `/groups?filter=${encodeURIComponent(`planned_location:within:${hid}`)}`;
+  return `/groups?filter=${encodeURIComponent(`planned_location:within:${hid}`)}&drafts=1`;
 }
 
 /** How many items and device groups are planned for a place or beneath it. */
