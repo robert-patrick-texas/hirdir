@@ -35,10 +35,15 @@ function Assigned() {
     api.request("get", "/api/v1/reports/summary", { query: { by: "operator" }, signal }),
   );
   const unassigned = unassignedComponents(byOperator.data?.rows);
+  const blank = byOperator.data?.rows.find((row) => row.key === null);
   const open = useLoad("home-open", (signal) =>
     api.request("get", "/api/v1/reports/summary", { query: { filter: OPEN }, signal }),
   );
   const waiting = open.data?.totals.component_count ?? 0;
+  // 0.9.33: each link opens the components it counts, as every count of a report does
+  // (P-206), and not the other items of the same filter (P-397).
+  const toUnassigned = countHref(byOperator.data?.conditions, PLAIN_VIEW);
+  const toOpen = countHref(open.data?.conditions, PLAIN_VIEW);
   return (
     <>
       <Problem error={byOperator.error} />
@@ -49,7 +54,12 @@ function Assigned() {
         <p data-testid="unassigned" data-count={unassigned}>
           {unassigned > 0 ? (
             <>
-              <Link to={assignmentPath(UNASSIGNED)}>
+              <Link
+                to={
+                  toUnassigned(blank ?? {}, "component_count", unassigned) ??
+                  assignmentPath(UNASSIGNED)
+                }
+              >
                 {plural(unassigned, "component has", "components have")} no operator
               </Link>
               : nobody on the team looks after {unassigned === 1 ? "it" : "them"}.
@@ -61,7 +71,9 @@ function Assigned() {
             (waiting > 0 ? (
               <span data-testid="open-assignments" data-count={waiting}>
                 {" "}
-                <Link to={assignmentPath(OPEN)}>
+                <Link
+                  to={toOpen(open.data.totals, "component_count", waiting) ?? assignmentPath(OPEN)}
+                >
                   {plural(waiting, "component is", "components are")} under an open label
                 </Link>
                 : an operator with nobody behind it now.

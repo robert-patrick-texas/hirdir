@@ -11,7 +11,7 @@ import { api, type Schemas } from "../api";
 import { noRoleWords } from "../lib/accounts";
 import { useAction, useLoad } from "../lib/hooks";
 import { goneGroups, goneWords, groupGrants } from "../lib/onboarding";
-import { LOADING, removeFrom } from "../lib/words";
+import { ALREADY_REMOVED, LOADING, removeFrom } from "../lib/words";
 import { AskFirst } from "./AskFirst";
 import { Problem } from "./Problem";
 import { UnderWay } from "./UnderWay";
@@ -40,12 +40,17 @@ export function GroupBoxes({ user, onChanged }: GroupBoxesProps) {
   /**
    * A change was refused as of a group that is not there: where the group was deleted,
    * the list is read again, without its box, and the page says so by the group's name.
+   * Where the group is there, someone else took the user out of it already: the box goes
+   * empty, as was asked (P-397).
    */
-  async function missing(group: Group) {
+  async function missing(group: Group, wanted: boolean) {
     try {
       const now = await api.request("get", "/api/v1/user-groups", {});
       const names = goneGroups(groups.data ?? [], now, [group.hid]);
-      if (names.length === 0) return;
+      if (names.length === 0) {
+        if (!wanted) changed(group, false);
+        return;
+      }
       setGone((was) => [...was.filter((name) => !names.includes(name)), ...names]);
       groups.reload();
     } catch {
@@ -98,7 +103,7 @@ export function GroupBoxes({ user, onChanged }: GroupBoxesProps) {
               group={group}
               member={member.has(group.hid)}
               onChanged={changed}
-              onMissing={(missed) => void missing(missed)}
+              onMissing={(missed, wanted) => void missing(missed, wanted)}
             />
           ))}
         </fieldset>
@@ -112,8 +117,8 @@ interface GroupBoxProps {
   group: Group;
   member: boolean;
   onChanged: (group: Group, member: boolean) => void;
-  /** A change was refused as of a group or a user that is not there. */
-  onMissing: (group: Group) => void;
+  /** A change was refused as of a group, a user or a membership that is not there. */
+  onMissing: (group: Group, wanted: boolean) => void;
 }
 
 function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) {
@@ -147,10 +152,12 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
     setWanted(null);
     if (result.ok) onChanged(group, next);
     // Not there: the group may have been deleted since the page was read.
-    else if (result.error.status === 404) onMissing(group);
+    else if (result.error.status === 404) onMissing(group, next);
   }
 
-  const refusal = action.error && !action.error.aborted ? action.error.message : "";
+  // Someone else took the user out already: what was asked for is so (P-397).
+  const already = action.error?.status === 404 && action.error.removal && !member;
+  const refusal = action.error && !action.error.aborted && !already ? action.error.message : "";
   return (
     <div className="choice group-box" data-group={group.name} aria-busy={wanted !== null}>
       <input
@@ -170,6 +177,7 @@ function GroupBox({ user, group, member, onChanged, onMissing }: GroupBoxProps) 
         {groupGrants(group.roles)}
       </span>
       {wanted !== null && <UnderWay words={wanted ? " Adding…" : " Removing…"} inline />}
+      {already && <span className="muted">{ALREADY_REMOVED}</span>}
       {refusal && (
         <p className="field-error" id={`${id}-error`}>
           {member

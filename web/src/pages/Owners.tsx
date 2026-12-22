@@ -243,7 +243,9 @@ export function OwnerDetail() {
       {record && (
         <>
           <p>
-            <Link to={itemsPath(`owner_hid:eq:${record.hid}`)}>Items of this owner</Link>
+            {/* 0.9.33: of the owner in force, as the lists show it: an item has it from its group,
+                or from the item it is in, too (P-397). */}
+            <Link to={itemsPath(`effective.owner_hid:eq:${record.hid}`)}>Items of this owner</Link>
           </p>
           <dl className="facts">
             <dt>Label</dt>

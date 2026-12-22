@@ -36,6 +36,7 @@ import {
   rolesFor,
   sourceWords,
 } from "../lib/accounts";
+import { useAddressBox } from "../lib/addressBox";
 import { useAction, useLoad, useTitle } from "../lib/hooks";
 import { userState } from "../lib/linked";
 import { useSettings } from "../lib/lists";
@@ -86,7 +87,7 @@ export function Users() {
   const gap = usersGapOf(params);
   // 0.9.17: the kind the list is narrowed to, kept in the address too (P-316).
   const kind = usersKindOf(params);
-  const [search, setSearch] = useState(q);
+  const [search, setSearch] = useAddressBox(q);
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   // The server pages this list and sorts it, over every user and not the page on show:

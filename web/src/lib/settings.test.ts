@@ -181,6 +181,12 @@ describe("settingValue", () => {
     expect(settingValue({ default: "USD" }, " eur ")).toEqual({ ok: true, value: "eur" });
   });
 
+  it("sends a blank for the setting that takes it, the address of a map (P-229)", () => {
+    const map = { key: "map_link", default: "https://maps.example.net/{latitude}/{longitude}" };
+    expect(settingValue(map, " ")).toEqual({ ok: true, value: "" });
+    expect(settingValue({ ...map, key: "product_name" }, " ").ok).toBe(false);
+  });
+
   it("refuses what is not a number for a number, and a blank for anything", () => {
     expect(settingValue({ default: 50 }, "half").ok).toBe(false);
     expect(settingValue({ default: 50 }, "-5").ok).toBe(false);

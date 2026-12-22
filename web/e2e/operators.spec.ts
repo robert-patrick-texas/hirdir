@@ -422,7 +422,10 @@ test("a label is handed over, left open, released and brought back, and its item
   const open = page.getByTestId("open-assignments");
   await expect(open).toContainText(/\d+ components? (is|are) under an open label/);
   await open.getByRole("link").click();
-  await expect(page.getByLabel("Filter", { exact: true })).toHaveValue("operator.is_open:eq:true");
+  // The components alone, which the number counts (P-206, P-397).
+  await expect(page.getByLabel("Filter", { exact: true })).toHaveValue(
+    /"operator\.is_open","op":"eq","value":"true".*"is_major"/,
+  );
 
   // The label is released: it stands for nothing, and each item it was on has the
   // operator of the next level up. The switches are in the room, whose site has one.
@@ -501,8 +504,9 @@ test("what nobody is assigned to is counted and found, and a bulk edit assigns t
   await expect(unassigned).toContainText(/\d+ components? ha(s|ve) no operator/);
   await unassigned.getByRole("link").first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
+  // The components alone, which the number counts (P-206, P-397).
   await expect(page.getByLabel("Filter", { exact: true })).toHaveValue(
-    "effective.operator_hid:empty:true",
+    /"effective\.operator_hid","op":"empty".*"is_major"/,
   );
 
   // A bulk edit assigns the rest: the item of this file that nobody is assigned to.

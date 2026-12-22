@@ -26,6 +26,7 @@ import {
   useRegions,
   useStates,
   useTags,
+  whole,
 } from "../lib/lists";
 import { choiceLabel, choiceOptions, optionLabel, RECORD_STATUSES } from "../lib/options";
 import { type Option, withNote } from "../lib/patch";
@@ -49,6 +50,7 @@ import {
   openedText,
   ownRoles,
   type Place,
+  placeOption,
   placePath,
   type Region,
   regionsToMoveTo,
@@ -952,11 +954,14 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
   const site = isLocation(place) ? place.site_hid : "";
   const locations = useLoad(`locations-of ${site}`, async (signal) => {
     if (site === "") return [];
-    const page = await api.request("get", "/api/v1/locations", {
-      query: { filter: `site_hid:eq:${site}`, limit: EVERY, include_drafts: true },
-      signal,
-    });
-    return [...page.items].sort((one, other) => one.path.localeCompare(other.path));
+    // 0.9.33: read to its end: a site may have more locations than one answer holds (P-397).
+    const items = await whole((offset) =>
+      api.request("get", "/api/v1/locations", {
+        query: { filter: `site_hid:eq:${site}`, limit: EVERY, offset, include_drafts: true },
+        signal,
+      }),
+    );
+    return items.sort((one, other) => one.path.localeCompare(other.path));
   });
   const action = useAction(place.row_version, place.hid);
   const field =
@@ -984,7 +989,7 @@ function Move({ level, place, onMoved, onReload }: MoveProps) {
     label = "In location";
     hint = "Another location of the same site. A location stays in the site it was made in.";
   } else if (isSite(place)) {
-    options = (regions.data ?? []).map((region) => ({ value: region.hid, label: region.path }));
+    options = (regions.data ?? []).map(placeOption);
     hint =
       "The site moves with everything in it: its locations keep their items, and take the new path.";
   } else if (isRegion(place)) {

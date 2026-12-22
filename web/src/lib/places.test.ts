@@ -9,6 +9,7 @@ import {
   DEEPEST_DRAWN,
   drawnDepth,
   isLevel,
+  itemsNowhere,
   itemsWithin,
   levelLabel,
   locationSearch,
@@ -230,6 +231,23 @@ describe("countRows", () => {
     expect(rows.map((row) => row.key)).toEqual(["unplaced", "hidden", "totals"]);
     // The row of the items that are nowhere is always there, also at nought.
     expect(rows[0]?.count.items).toBe(0);
+  });
+});
+
+describe("itemsNowhere", () => {
+  const view = { filter: "", includeArchived: false, includeDrafts: false };
+  const plain = `/items?filter=${encodeURIComponent("location:empty:true")}&minor=1`;
+
+  it("opens the items that the number beside it counts, by the switches of the view (P-397)", () => {
+    expect(itemsNowhere(view)).toBe(plain);
+    expect(itemsNowhere({ ...view, includeArchived: true })).toBe(`${plain}&archived=1`);
+    expect(itemsNowhere({ ...view, includeArchived: true, includeDrafts: true })).toBe(
+      `${plain}&archived=1&drafts=1`,
+    );
+  });
+
+  it("is no link where nothing can be added to the filter", () => {
+    expect(itemsNowhere({ ...view, filter: '{"field":"tags","op":"has","value":"x"}' })).toBeNull();
   });
 });
 
@@ -476,15 +494,15 @@ describe("ownRoles", () => {
 
 describe("where a place may be moved to", () => {
   const regions = [
-    { hid: AMERICAS, path: "Americas" },
-    { hid: CENTRAL, path: "Americas > Central" },
-    { hid: EAST, path: "Americas > East" },
-    { hid: "r-4", path: "Americas > Central > Lakes" },
-    { hid: "r-5", path: "Americas > Central Plains" },
-  ];
+    [AMERICAS, "Americas"],
+    [CENTRAL, "Americas > Central"],
+    [EAST, "Americas > East"],
+    ["r-4", "Americas > Central > Lakes"],
+    ["r-5", "Americas > Central Plains"],
+  ].map(([hid = "", path = ""]) => ({ hid, path, record_status: "active" as const }));
 
   it("offers a region every region but itself and the ones within it", () => {
-    const central = { hid: CENTRAL, path: "Americas > Central" };
+    const central = { hid: CENTRAL, path: "Americas > Central", record_status: "active" } as const;
     expect(regionsToMoveTo(regions, central).map((option) => option.label)).toEqual([
       "Americas",
       "Americas > East",
@@ -494,13 +512,23 @@ describe("where a place may be moved to", () => {
   });
 
   it("offers a location the other locations of its site, but not those within it", () => {
-    const first = { hid: BUILDING, path: "Americas > Central > Site-2 > Building 1" };
+    const at = (hid: string, name: string, record_status: "active" | "draft" = "active") => ({
+      hid,
+      path: `Americas > Central > Site-2 > ${name}`,
+      record_status,
+    });
+    const first = at(BUILDING, "Building 1");
     const locations = [
       first,
-      { hid: ROOM, path: "Americas > Central > Site-2 > Building 1 > Room 102" },
-      { hid: "l-3", path: "Americas > Central > Site-2 > Building 2" },
+      at(ROOM, "Building 1 > Room 102"),
+      at("l-3", "Building 2"),
+      // What is moved into a draft place is out of use until that is made active (P-397).
+      at("l-4", "Building 3", "draft"),
     ];
-    expect(locationsToMoveTo(locations, first).map((option) => option.value)).toEqual(["l-3"]);
+    expect(locationsToMoveTo(locations, first)).toEqual([
+      { value: "l-3", label: "Americas > Central > Site-2 > Building 2" },
+      { value: "l-4", label: "Americas > Central > Site-2 > Building 3 (draft)" },
+    ]);
   });
 });
 
@@ -531,15 +559,15 @@ describe("a planned location", () => {
     expect(NOT_IN_USE).toEqual({ field: "in_use", op: "eq", value: false });
   });
 
-  it("is the way to the items planned for a place or beneath it", () => {
+  it("is the way to the items planned for a place or beneath it, drafts too, as counted", () => {
     expect(plannedWithin(SITE)).toBe(
-      `/items?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}&minor=1`,
+      `/items?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}&minor=1&drafts=1`,
     );
   });
 
-  it("is the way to the device groups planned for a place or beneath it", () => {
+  it("is the way to the device groups planned for a place or beneath it, drafts too", () => {
     expect(plannedGroupsWithin(SITE)).toBe(
-      `/groups?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}`,
+      `/groups?filter=${encodeURIComponent(`planned_location:within:${SITE}`)}&drafts=1`,
     );
   });
 

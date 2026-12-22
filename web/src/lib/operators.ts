@@ -188,7 +188,7 @@ export const OPEN = "operator.is_open:eq:true";
 
 /**
  * The grid of the items a filter of this kind keeps, major items as the grid shows them:
- * the components among them are what the first page counts.
+ * where the first page leads while the answer has no filter for the components it counts.
  */
 export function assignmentPath(filter: typeof UNASSIGNED | typeof OPEN): string {
   return `/items?filter=${encodeURIComponent(filter)}`;

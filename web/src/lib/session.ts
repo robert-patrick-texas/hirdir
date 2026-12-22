@@ -64,6 +64,7 @@ export class SessionStore {
   private readonly listeners = new Set<() => void>();
   private raw: string | null = null;
   private parsed: Session | null = null;
+  private held: Session | null = null;
 
   constructor(storage: Store, now: () => number = Date.now) {
     this.storage = storage;
@@ -72,6 +73,7 @@ export class SessionStore {
 
   /** The session, or null when there is none or it is past its expiry. */
   get = (): Session | null => {
+    if (this.held) return this.held;
     const raw = this.read();
     if (raw !== this.raw) {
       // Parsed once for each stored value, so callers get the same object back.
@@ -84,6 +86,7 @@ export class SessionStore {
 
   /** Keep the token and its expiry, and nothing else of what the server answered. */
   set(session: Session): void {
+    this.held = null;
     const text = JSON.stringify({ token: session.token, expires_at: session.expires_at });
     try {
       this.storage.setItem(SESSION_KEY, text);
@@ -96,8 +99,29 @@ export class SessionStore {
     this.notify();
   }
 
+  /**
+   * 0.9.33: keep the page of a session that a change on it has ended, until the function
+   * given is called: a person's own new access code is shown once, and any request that the
+   * page sends meanwhile, as on coming back to its tab, would take the code away (P-397).
+   * Signing out, or in again, lets go of it too.
+   */
+  hold(): () => void {
+    const held = this.get();
+    this.held = held;
+    return () => {
+      if (held === null || this.held !== held) return;
+      this.held = null;
+      // Another session may have begun meanwhile, in another tab.
+      if ((this.get() ?? held).token === held.token) this.clear("ended");
+      else this.notify();
+    };
+  }
+
   /** Forget the session. */
   clear(reason: EndReason): void {
+    if (reason === "signed-out") this.held = null;
+    // What has ended is the one held: another may have begun meanwhile, in another tab.
+    if (this.held && parseSession(this.read(), this.now())?.token !== this.held.token) return;
     if (this.read() !== null) this.endReason = reason;
     try {
       this.storage.removeItem(SESSION_KEY);

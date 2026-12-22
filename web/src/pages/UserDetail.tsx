@@ -1,6 +1,6 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { api, type Schemas } from "../api";
+import { api, type Schemas, sessions } from "../api";
 import { useAuth } from "../auth";
 import { ConfirmButton } from "../components/ConfirmButton";
 import { TextField } from "../components/Field";
@@ -25,11 +25,12 @@ import {
   holdsTokens,
   kindName,
   noRoleWords,
+  OWN_ACCOUNT,
   sourceWords,
   tokenRefused,
 } from "../lib/accounts";
 import { appZone, momentIn } from "../lib/format";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import { userState } from "../lib/linked";
 import { useSettings } from "../lib/lists";
 import { accessCodeHint, behindOperator, briefMark, leastCodeLength } from "../lib/onboarding";
@@ -70,6 +71,12 @@ function UserPage({ hid }: { hid: string }) {
   const [back, setBack] = useState<BroughtBack | null>(null);
   const retired = user.data ? userState(user.data) === "Retired" : false;
 
+  /** Read again after a change of what the frame shows too of the reader's own account. */
+  function changed() {
+    user.reload();
+    if (auth.user.hid === hid) auth.refresh();
+  }
+
   return (
     <>
       <AdminNav />
@@ -91,14 +98,8 @@ function UserPage({ hid }: { hid: string }) {
           {user.data.kind === "person" && (
             <PersonChain kind="user" hid={user.data.hid} turn={user.data.row_version} />
           )}
-          <Facts
-            user={user.data}
-            onRoleChanged={() => {
-              user.reload();
-              // The reader's own role may be what changed.
-              if (auth.user.hid === hid) auth.refresh();
-            }}
-          />
+          {/* The reader's own role may be what changed. */}
+          <Facts user={user.data} onRoleChanged={changed} />
           {retired && (
             <p className="alert t-message" data-testid="user-retired">
               {accountWords(user.data.kind).retiredAlert}
@@ -125,7 +126,8 @@ function UserPage({ hid }: { hid: string }) {
             <Answerable key={`answerable ${user.data.hid}`} user={user.data} reload={user.reload} />
           )}
           {user.data.kind === "person" && (
-            <Person key={`person ${user.data.hid}`} user={user.data} reload={user.reload} />
+            // The reader's own name may be what changed: it is the contact's (P-397).
+            <Person key={`person ${user.data.hid}`} user={user.data} reload={changed} />
           )}
           {!retired && user.data.kind === "person" && (
             <AccessCode user={user.data} reload={user.reload} />
@@ -220,11 +222,7 @@ function RetireUser({ user, onRetired, onBroughtBack }: RetireUserProps) {
               rowVersion={user.row_version}
               label="Retire account"
               title={retireWhat(user.username)}
-              note={
-                own
-                  ? "This is your own account: you are signed out at once, and cannot sign in again."
-                  : undefined
-              }
+              note={own ? OWN_ACCOUNT : undefined}
               onRetired={onRetired}
             >
               <p>{words.retireConfirm(user.username)}</p>
@@ -372,8 +370,9 @@ function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void 
  * leaves the account is said before it is made, from where its roles come (P-314).
  */
 function RoleSources({ user, onChanged }: { user: User; onChanged: () => void }) {
-  const action = useAction();
-  if (user.grants.length === 0) return null;
+  // A grant that someone else revoked already is said as done (P-397).
+  const removed = useRemoved(onChanged);
+  const action = useAction(undefined, undefined, removed.heard);
 
   async function revoke(grant: Schemas["UserGrant"]) {
     const result = await action.run(() =>
@@ -384,45 +383,48 @@ function RoleSources({ user, onChanged }: { user: User; onChanged: () => void })
 
   return (
     <>
-      <ul className="role-sources" data-testid="role-sources">
-        {user.grants.map((grant) => {
-          const leaves = noRoleWords([user], { kind: "revoke", grantHid: grant.hid });
-          return (
-            <li key={grant.hid} className="role-source" data-grant={grant.hid}>
-              {roleLabel(grant.role)},{" "}
-              {grant.group ? (
-                <>
-                  through{" "}
-                  <Link to={`/admin/groups/${encodeURIComponent(grant.group.hid)}`}>
-                    {grant.group.name}
-                  </Link>
-                </>
-              ) : (
-                sourceWords(grant)
-              )}
-              {!grant.group && (
-                <>
-                  {" "}
-                  <ConfirmButton
-                    label={`Revoke ${roleLabel(grant.role)}`}
-                    title={`Revoke ${roleLabel(grant.role)} from ${user.username}?`}
-                    confirmLabel="Revoke role"
-                    onConfirm={() => revoke(grant)}
-                    disabled={action.busy}
-                  >
-                    <p>{`${user.username} loses this role at once, unless a group gives it to them.`}</p>
-                    {leaves && (
-                      <p data-testid="no-role-left">
-                        <strong>{leaves}</strong>
-                      </p>
-                    )}
-                  </ConfirmButton>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {user.grants.length > 0 && (
+        <ul className="role-sources" data-testid="role-sources">
+          {user.grants.map((grant) => {
+            const leaves = noRoleWords([user], { kind: "revoke", grantHid: grant.hid });
+            return (
+              <li key={grant.hid} className="role-source" data-grant={grant.hid}>
+                {roleLabel(grant.role)},{" "}
+                {grant.group ? (
+                  <>
+                    through{" "}
+                    <Link to={`/admin/groups/${encodeURIComponent(grant.group.hid)}`}>
+                      {grant.group.name}
+                    </Link>
+                  </>
+                ) : (
+                  sourceWords(grant)
+                )}
+                {!grant.group && (
+                  <>
+                    {" "}
+                    <ConfirmButton
+                      label={`Revoke ${roleLabel(grant.role)}`}
+                      title={`Revoke ${roleLabel(grant.role)} from ${user.username}?`}
+                      confirmLabel="Revoke role"
+                      onConfirm={() => revoke(grant)}
+                      disabled={action.busy}
+                    >
+                      <p>{`${user.username} loses this role at once, unless a group gives it to them.`}</p>
+                      {leaves && (
+                        <p data-testid="no-role-left">
+                          <strong>{leaves}</strong>
+                        </p>
+                      )}
+                    </ConfirmButton>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Problem error={removed.error} />
       <Problem error={action.error} />
     </>
   );
@@ -503,7 +505,7 @@ function Details({ user, reload }: { user: User; reload: () => void }) {
     <section aria-labelledby="details">
       <h2 id="details">Details</h2>
       <EditForm<User, Schemas["UserPatch"]>
-        specs={detailSpecs(user)}
+        specs={detailSpecs(user, own)}
         record={user}
         save={async (body) => {
           const saved = await api.request("patch", "/api/v1/users/{hid}", {
@@ -522,7 +524,7 @@ function Details({ user, reload }: { user: User; reload: () => void }) {
 }
 
 /** The fields of an account's Details: a retired account is not disabled (P-296). */
-function detailSpecs(user: User): FieldSpec[] {
+function detailSpecs(user: User, own: boolean): FieldSpec[] {
   const words = accountWords(user.kind);
   const retired = userState(user) === "Retired";
   const username: FieldSpec = {
@@ -540,6 +542,8 @@ function detailSpecs(user: User): FieldSpec[] {
     label: "Disabled",
     kind: "boolean",
     hint: words.disabledHint,
+    // 0.9.33: said as the box is ticked, as Retire says it before it is done (P-397).
+    hintFrom: (values) => (own && values.disabled ? OWN_ACCOUNT : undefined),
   };
   const notes: FieldSpec = {
     name: "notes",
@@ -759,6 +763,9 @@ function AccessCode({ user, reload }: { user: User; reload: () => void }) {
   const action = useAction();
   // 0.9.14: the least length of a code that is typed, said under its field (P-295).
   const settings = useSettings();
+  // 0.9.33: the page stays until the reader is done with their own new code (P-397).
+  const kept = own && code !== null;
+  useEffect(() => (kept ? sessions.hold() : undefined), [kept]);
 
   async function reset() {
     setCode(null);

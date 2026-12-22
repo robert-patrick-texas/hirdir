@@ -11,17 +11,15 @@ import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
 import { agentsOfGroupLead, noRoleWords } from "../lib/accounts";
 import { actorLabel } from "../lib/audit";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { ROLES, roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
+import { everyUser } from "../lib/users";
 import { useSorting } from "../lib/useSorting";
 import { LOADING } from "../lib/words";
 
 type Grant = Schemas["GrantOut"];
 type Target = "user" | "group";
-
-// The most users the server lists at once.
-const EVERY_USER = 1000;
 
 /** Admin → Roles: who holds which role, granting one and taking one back. */
 export function Roles() {
@@ -32,11 +30,11 @@ export function Roles() {
   );
   // The accounts, each with the roles it holds and where they come from: whom a grant
   // revoked leaves with no role is said from them (P-314 (4)), and the form grants to one.
-  const users = useLoad("users for grants", (signal) =>
-    api.request("get", "/api/v1/users", { query: { limit: EVERY_USER }, signal }),
-  );
+  const users = useLoad("users for grants", (signal) => everyUser(signal));
   const [done, setDone] = useState("");
-  const revoke = useAction();
+  // A grant that someone else revoked already is said above the table, as done (P-397).
+  const removed = useRemoved(readAgain);
+  const revoke = useAction(undefined, undefined, removed.heard);
   const sorting = useSorting(grants.data, {
     role: (grant) => roleLabel(grant.role),
     granted_to: (grant) => grant.target_name,
@@ -44,12 +42,16 @@ export function Roles() {
     since: (grant) => dateValue(grant.created_at),
   });
 
-  function changed(text: string) {
-    setDone(text);
+  function readAgain() {
     grants.reload();
     users.reload();
     // The reader's own role may be what changed.
     auth.refresh();
+  }
+
+  function changed(text: string) {
+    setDone(text);
+    readAgain();
   }
 
   async function revokeGrant(grant: Grant) {
@@ -71,6 +73,7 @@ export function Roles() {
         to any group they are in.
       </p>
       <Problem error={grants.error} />
+      <Problem error={removed.error} />
       <Problem error={revoke.error} />
       <Notice text={done} />
       {grants.loading && !grants.data && <UnderWay words={LOADING} />}
@@ -100,7 +103,7 @@ export function Roles() {
             <tbody>
               {sorting.rows.map((grant) => {
                 // Those who hold this grant: the user, or the members of the group.
-                const holders = (users.data?.items ?? []).filter((user) =>
+                const holders = (users.data ?? []).filter((user) =>
                   user.grants.some((held) => held.hid === grant.hid),
                 );
                 const leaves = noRoleWords(holders, { kind: "revoke", grantHid: grant.hid });
@@ -151,7 +154,7 @@ export function Roles() {
       )}
       <Problem error={users.error} />
       <GrantForm
-        users={users.data?.items ?? null}
+        users={users.data ?? null}
         onGranted={(grant) => changed(`${roleLabel(grant.role)} granted to ${grant.target_name}.`)}
       />
     </>
