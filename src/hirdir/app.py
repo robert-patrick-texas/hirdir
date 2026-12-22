@@ -504,10 +504,23 @@ class Gateway:
             scope["client"] = (forwarded_for, 0)
 
 
+class _AskedAgain(StaticFiles):
+    """Files that keep their names when their content changes. A browser may keep one, but
+    asks each time whether it is still the one here, so no page mixes the files of two
+    versions (P-395)."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def _install_web_ui(app: FastAPI) -> None:
     """Serve the built web UI, with the URL prefix written into its base tag."""
     if (STATIC / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
+    if (STATIC / "themes").is_dir():
+        app.mount("/themes", _AskedAgain(directory=STATIC / "themes"), name="themes")
 
     @app.get("/{path:path}", include_in_schema=False)
     def page(path: str, request: Request) -> Response:
