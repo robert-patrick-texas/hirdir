@@ -600,7 +600,10 @@ def _checked(
     if not identified:
         raise Invalid(
             "an item needs something to know it by",
-            {"serial_number": "or a catalog entry with it, an asset tag, a name or a hostname"},
+            {
+                "serial_number": "a serial number with a catalog entry, an asset tag, a name or "
+                "a hostname"
+            },
         )
     # A change that gives an item none of the keys that tell it apart keeps the ones it
     # has, which the unique rules of the table hold already: no twin is looked for (P-324).
@@ -646,7 +649,7 @@ def _check_line(db: Session, line_hid: str) -> None:
         raise Invalid(
             "the line has nothing still to come",
             {
-                "purchase_line_hid": f"all {line.quantity} of this line have arrived; "
+                "purchase_line_hid": f"{arrived} of {line.quantity} arrived on this line; "
                 "raise its quantity first"
             },
         )
@@ -692,7 +695,8 @@ def settle_request(db: Session, context: AuditContext, request_hid: str) -> None
     tracked has arrived in full. Only a request that is under way is changed: what a
     person said of one that is a draft, cancelled or received already stands. A line
     that is not tracked is not waited for, and a request of none but such lines is
-    received when a person says so."""
+    received when a person says so. So is one that nothing arrived on, whose lines were all
+    taken back by lowering them to 0 (P-397)."""
     request = db.get_one(PurchaseRequest, request_hid)
     if request.status not in UNDER_WAY:
         return
@@ -713,7 +717,7 @@ def settle_request(db: Session, context: AuditContext, request_hid: str) -> None
             .group_by(Item.purchase_line_hid)
         ).all()
     )
-    if all(arrived.get(line.hid, 0) >= line.quantity for line in lines):
+    if arrived and all(arrived.get(line.hid, 0) >= line.quantity for line in lines):
         records.apply(db, context, "purchase_request", request, None, {"status": RECEIVED})
 
 

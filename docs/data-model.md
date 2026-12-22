@@ -1367,9 +1367,10 @@ quantity first. A request that is a `draft` or `cancelled` receives nothing, by 
 receipt or by an item that is put on one of its lines by hand. The status of a
 request is what a person says of it, with one exception: once every line of a request
 that is `pending` or `ordered` has arrived in full, the request is `received` by that
-same change, with an audit event. A person may say `received` earlier, since a
-request may hold lines that this inventory does not follow. A request has at most a
-thousand lines.
+same change, with an audit event. A request that nothing arrived on, whose lines were all
+lowered to 0, is not: its status stays what a person said (0.9.33, P-397). A person may say
+`received` earlier, since a request may hold lines that this inventory does not follow. A
+request has at most a thousand lines.
 
 A line is not removed. One that was entered by mistake, or is no longer wanted, is
 taken back by lowering its quantity to what was received.

@@ -338,7 +338,8 @@ def _checked_line(
             raise Invalid(
                 not_valid("the quantity"),
                 {
-                    "quantity": f"{arrived} have arrived on this line; not fewer than that"
+                    "quantity": f"{arrived} {'has' if arrived == 1 else 'have'} arrived on this "
+                    "line; not fewer than that"
                     if arrived
                     else "1 or more for a new line"
                 },
@@ -533,7 +534,10 @@ def receive(
         left = line.quantity - before
         raise Invalid(
             "more than the line has still to come",
-            {"items": f"{left} of {line.quantity} are still to come; raise the quantity first"},
+            {
+                "items": f"{left} of {line.quantity} {'is' if left == 1 else 'are'} still to come; "
+                "raise the quantity first"
+            },
         )
     day = delivered_on or clock.today(settings.time_zone(db))
     known: list[dict[str, Any]] = []

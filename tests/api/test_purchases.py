@@ -221,6 +221,36 @@ def _request_two(make: Maker, entry: dict[str, Any]) -> dict[str, Any]:
     return make.get(f"/purchase-requests/{request['hid']}")
 
 
+def test_a_request_whose_lines_are_all_taken_back_is_not_received(make: Maker, entry: dict) -> None:
+    """Lowered to 0, a line is waited for no more, but nothing has arrived (P-397)."""
+    request = _request(make, entry)
+    (line,) = request["lines"]
+    _change(make, f"/purchase-lines/{line['hid']}", quantity=0)
+    assert make.get(f"/purchase-requests/{request['hid']}")["status"] == "pending"
+    # One of its lines arrived, and the other is then taken back: that is all of it.
+    path = f"/purchase-requests/{request['hid']}/lines"
+    lines = [make.post(path, {"catalog_entry_hid": entry["hid"], "quantity": 1}) for _ in range(2)]
+    _receive(make, lines[0], "FCW-1")
+    assert make.get(f"/purchase-requests/{request['hid']}")["status"] == "pending"
+    _change(make, f"/purchase-lines/{lines[1]['hid']}", quantity=0)
+    assert make.get(f"/purchase-requests/{request['hid']}")["status"] == "received"
+
+
+def test_a_refusal_says_one_item_of_a_line_as_one(make: Maker, entry: dict) -> None:
+    """It said "1 have arrived" and "all 1 of this line have arrived" (P-397)."""
+    (line,) = _request(make, entry, quantity=2)["lines"]
+    path = f"/purchase-lines/{line['hid']}"
+    _receive(make, line, "FCW-1")
+    refused = errors(_receive(make, line, "FCW-2", "FCW-3", expect=422))
+    assert refused["items"] == "1 of 2 is still to come; raise the quantity first"
+    refused = errors(_change(make, path, 422, quantity=0))
+    assert refused["quantity"] == "1 has arrived on this line; not fewer than that"
+    _change(make, path, quantity=1)
+    by_hand = {"name": "by hand", "purchase_line_hid": line["hid"]}
+    refused = errors(make.post("/items", by_hand, 422))
+    assert refused["purchase_line_hid"].startswith("1 of 1 arrived on this line")
+
+
 def test_a_request_that_is_a_draft_or_cancelled_receives_nothing(make: Maker, entry: dict) -> None:
     request = _request(make, entry, status="draft")
     (line,) = request["lines"]
