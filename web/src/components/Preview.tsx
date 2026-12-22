@@ -50,6 +50,8 @@ import {
   reasonText,
   recordPath,
   refusedAtApply,
+  rejectedNext,
+  rowReasons,
   rowsQuery,
   rowsShown,
   rowsToApply,
@@ -227,10 +229,7 @@ function UnmatchedRow({ row, name, note }: { row: number; name: string; note: st
 // lines of the cell as one text, and only while the table holds every row.
 const LOCAL_COLUMNS: SortColumns<PreviewRow> = {
   changes: (row) => row.changes.map(changeText).join("; "),
-  reasons: (row) =>
-    [...row.applied_reasons.map(reasonText), ...row.reasons.map(reasonText), ...row.notes].join(
-      "; ",
-    ),
+  reasons: (row) => [...rowReasons(row), ...row.notes].join("; "),
   why: (row) => row.applied_reasons.map(reasonText).join("; "),
 };
 
@@ -419,13 +418,8 @@ function Row({
       <td>
         {(row.applied_reasons.length > 0 || row.reasons.length > 0 || row.notes.length > 0) && (
           <ul className="changes">
-            {keyed(row.applied_reasons.map(reasonText)).map(({ key, line }) => (
-              <li key={`applied ${key}`} className="reason">
-                {line}
-              </li>
-            ))}
-            {keyed(row.reasons.map(reasonText)).map(({ key, line }) => (
-              <li key={`reason ${key}`} className="reason">
+            {rowReasons(row).map((line) => (
+              <li key={`reason ${line}`} className="reason">
                 {line}
               </li>
             ))}
@@ -864,19 +858,21 @@ export function ApplyPreview(props: ApplyPreviewProps) {
         ) : job.rejected > 0 ? (
           <div className={NOTICE.info}>
             <p>
-              <strong>{plural(job.rejected, noun[0], noun[1])} rejected.</strong> Correct them and
-              preview again, or apply the rest without them.
+              <strong>{plural(job.rejected, noun[0], noun[1])} rejected.</strong>{" "}
+              {rejectedNext(job)}
             </p>
-            <p className="actions">
-              <button
-                type="button"
-                className="t-primary"
-                onClick={() => apply(true)}
-                disabled={working || rest === 0}
-              >
-                Apply the other {plural(rest, noun[0], noun[1])}
-              </button>
-            </p>
+            {rest > 0 && (
+              <p className="actions">
+                <button
+                  type="button"
+                  className="t-primary"
+                  onClick={() => apply(true)}
+                  disabled={working}
+                >
+                  Apply the other {plural(rest, noun[0], noun[1])}
+                </button>
+              </p>
+            )}
           </div>
         ) : rest === 0 && job.unmatched > 0 ? (
           // 0.9.20: no row finds a record: there is nothing to apply (P-334).

@@ -79,17 +79,20 @@ export function rowsShown(value: string): RowsShown {
 
 /**
  * The choices of the filter over a preview's rows, each with its count; and the rows with a
- * note, which the job does not count.
+ * note, which the job does not count. A bulk edit creates nothing, and is not asked for
+ * what it would create (P-204, P-397).
  */
 export function outcomeOptions(job: Job): Option[] {
   return [
     { value: "", label: `All rows (${countText(job.row_count)})` },
-    ...OUTCOMES.filter((outcome) => outcome !== "unmatched" || saysUnmatched(job)).map(
-      (outcome) => ({
-        value: outcome,
-        label: `${OUTCOME_LABELS[outcome]} (${countText(outcomeCount(job, outcome))})`,
-      }),
-    ),
+    ...OUTCOMES.filter(
+      (outcome) =>
+        (outcome !== "unmatched" || saysUnmatched(job)) &&
+        (outcome !== "create" || job.source !== "bulk"),
+    ).map((outcome) => ({
+      value: outcome,
+      label: `${OUTCOME_LABELS[outcome]} (${countText(outcomeCount(job, outcome))})`,
+    })),
     { value: "noted", label: "With a note" },
   ];
 }
@@ -183,13 +186,32 @@ export function reasonText(reason: Schemas["RowReason"]): string {
 }
 
 /**
+ * Every reason of a row, each once: why the apply left it out, then why the preview rejected
+ * it, which for a rejected row that an apply went without is the same (P-397).
+ */
+export function rowReasons(row: Pick<PreviewRow, "applied_reasons" | "reasons">): string[] {
+  return [...new Set([...row.applied_reasons, ...row.reasons].map(reasonText))];
+}
+
+/**
+ * What is done about the rejected rows of a preview, after how many they are: they are put
+ * right and previewed again, or the rest is applied, where there is any (P-397).
+ */
+export function rejectedNext(job: Pick<Job, "row_count" | "rejected" | "unmatched">): string {
+  const them = job.rejected === 1 ? "it" : "them";
+  const rest = rowsToApply(job) > 0 ? `, or apply the rest without ${them}` : "";
+  return `Correct ${them} and preview again${rest}.`;
+}
+
+/**
  * The counts of a preview in a sentence: "2 to create, 1 to update, 5 unchanged, 0
  * rejected". 0.9.19: each with the separator of thousands (P-195). 0.9.20: and those not
- * found here, where the job says how many (P-334).
+ * found here, where the job says how many (P-334). A bulk edit creates nothing, and does not
+ * say it would, in the list of the past imports either (P-204, P-397).
  */
 export function countsText(job: Job): string {
   return [
-    `${countText(job.created)} to create`,
+    ...(job.source === "bulk" ? [] : [`${countText(job.created)} to create`]),
     `${countText(job.updated)} to update`,
     `${countText(job.unchanged)} unchanged`,
     ...(saysUnmatched(job) ? [`${countText(job.unmatched)} not found here`] : []),
