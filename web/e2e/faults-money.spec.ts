@@ -238,3 +238,32 @@ test("the reasons of the replacements are not said to be counting where no row i
   }
   await expectClean(page, seen, await refusedReads(seen));
 });
+
+test("a page of a list past its end shows the last page, and Back does not lead past the end again", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const address = "2001:db8:397::7";
+  for (const host of ["twice1", "twice2"]) {
+    const item = await make(request, headers, "/items", { hostname: `${host}-${suffix}` });
+    await make(request, headers, "/addresses", { item_hid: item.hid, address });
+  }
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./reports");
+  // A link kept from when the list was longer: it said that no address is held twice.
+  await page.goto("./reports/duplicates?offset=99950&drafts=1");
+  const table = page.getByTestId("duplicates");
+  await expect(table.locator("tr[data-address]")).not.toHaveCount(0);
+  await expect(page).toHaveURL(/duplicates\?drafts=1$|offset=\d{1,3}\b/);
+  await expect(page.getByText("No address is held more than once")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Pages of addresses" })).toContainText(
+    /\d+–(\d+) of \1 addresses/,
+  );
+  await page.goBack();
+  await expect(page).toHaveURL(/\/reports$/);
+  await expectClean(page, seen);
+});

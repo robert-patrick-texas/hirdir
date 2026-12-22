@@ -1,3 +1,5 @@
+import { useEffect, useEffectEvent } from "react";
+import { useSearchParams } from "react-router";
 import { countText } from "../lib/format";
 
 interface PagerProps {
@@ -11,6 +13,7 @@ interface PagerProps {
 
 /** Which part of a list is on show, with buttons for the pages before and after. */
 export function Pager({ total, limit, offset, noun, onChange }: PagerProps) {
+  useLastPage(total, limit, offset, onChange);
   const first = total === 0 ? 0 : offset + 1;
   const last = Math.min(offset + limit, total);
   return (
@@ -33,6 +36,42 @@ export function Pager({ total, limit, offset, noun, onChange }: PagerProps) {
       </button>
     </nav>
   );
+}
+
+/**
+ * 0.9.33: a list that is shorter than it was, as when the last row of its last page is
+ * removed or a link to a page of it was kept, shows its last page. It showed no row, and
+ * the page said that there was none (P-397).
+ */
+function useLastPage(
+  total: number,
+  limit: number,
+  offset: number,
+  onChange: (offset: number) => void,
+) {
+  const [params, setParams] = useSearchParams();
+  const past = offset > 0 && offset >= total;
+  const toLast = useEffectEvent(() => {
+    const last = lastPage(total, limit);
+    if (toOffset(params.get("offset")) !== offset) {
+      onChange(last);
+      return;
+    }
+    // Where the address holds the page, it is put right in its place: Back then leads to
+    // the page before it, and not past the end again.
+    const right = new URLSearchParams(params);
+    if (last > 0) right.set("offset", String(last));
+    else right.delete("offset");
+    setParams(right, { replace: true });
+  });
+  useEffect(() => {
+    if (past) toLast();
+  }, [past]);
+}
+
+/** Where the last page of a list begins: 0 for a list of one page, or of nothing. */
+export function lastPage(total: number, limit: number): number {
+  return total <= 0 ? 0 : Math.floor((total - 1) / limit) * limit;
 }
 
 /** An offset from a URL: a whole number, never negative. */
