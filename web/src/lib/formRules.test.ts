@@ -1779,6 +1779,8 @@ describe("a press that a part holds back itself (holdBack)", () => {
     await act(async () => {
       end({ hid: "ROW-000081", row_version: 2 });
       await answer;
+      // "done" is told after the sender has gone on, and is not to be heard by the next test.
+      await new Promise((done) => setTimeout(done, 0));
     });
     expect(part.now.error).toBeNull();
     await part.leave();
