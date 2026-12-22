@@ -47,8 +47,8 @@ export interface TreeNode {
 /** How many more there are than are shown, and the list of them. */
 export interface TreeMore {
   count: number;
-  /** What they are, for the link: `places`, `groups`. */
-  noun: string;
+  /** What they are, for the link: `places`, `groups`. 0.9.33: and what one of them is (P-397). */
+  noun: readonly [one: string, many: string];
   href?: string | null;
 }
 
@@ -81,11 +81,12 @@ export function firstOf<T>(
   const shown = nodes.slice(0, limit);
   const left = nodes.length - shown.length + (more?.count ?? 0);
   if (left <= 0) return { shown, more: null };
-  return { shown, more: { noun: more?.noun ?? "", href: more?.href ?? null, count: left } };
+  return { shown, more: { noun: more?.noun ?? ["", ""], href: more?.href ?? null, count: left } };
 }
 
 function More({ more }: { more: TreeMore }) {
-  const text = `and ${more.count.toLocaleString("en-US")} more${more.noun ? ` ${more.noun}` : ""}`;
+  const noun = more.noun[more.count === 1 ? 0 : 1];
+  const text = `and ${more.count.toLocaleString("en-US")} more${noun ? ` ${noun}` : ""}`;
   return (
     <li className="tree-item tree-more" data-testid="tree-more" data-more={more.count}>
       {more.href ? <Link to={more.href}>{text}</Link> : <span className="muted">{text}</span>}

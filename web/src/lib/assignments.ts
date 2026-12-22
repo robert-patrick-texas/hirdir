@@ -88,7 +88,7 @@ export function placeNodes(assignments: Assignments, view: View = {}): TreeNode[
       place.places_beneath.more > 0
         ? {
             count: place.places_beneath.more,
-            noun: "places, under Geography",
+            noun: ["place, under Geography", "places, under Geography"],
             href: placePath(place.level, place.hid),
           }
         : null,
@@ -129,7 +129,7 @@ export function groupNodes(assignments: Assignments, view: View = {}): TreeNode[
       group.groups_beneath.more > 0
         ? {
             count: group.groups_beneath.more,
-            noun: "groups, on the group's page",
+            noun: ["group, on the group's page", "groups, on the group's page"],
             href: `/groups/${encodeURIComponent(group.hid)}`,
           }
         : null,

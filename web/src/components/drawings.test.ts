@@ -204,7 +204,7 @@ describe("what a record is on as a tree of boxes", () => {
             place(1, {
               exceptions: { key: "exceptions", value: 2, label: "exceptions", href: "/items?x=1" },
               beneath: Array.from({ length: 25 }, (_, number) => place(100 + number)),
-              more: { count: 5, noun: "places", href: "/geography" },
+              more: { count: 5, noun: ["place", "places"], href: "/geography" },
             }),
             place(2, { exceptions: { key: "exceptions", value: 0, label: "exceptions" } }),
           ],
@@ -215,7 +215,7 @@ describe("what a record is on as a tree of boxes", () => {
           key: "own",
           heading: "Its own items",
           nodes: Array.from({ length: 23 }, (_, number) => place(200 + number)),
-          more: { count: 0, noun: "items", href: "/items?own=1" },
+          more: { count: 0, noun: ["item", "items"], href: "/items?own=1" },
           empty: "No item is given it.",
         },
       ],
@@ -288,9 +288,17 @@ describe("the first of a list, and how many more", () => {
   it("is the first twenty of a long list, and the rest counted with those not sent", () => {
     const { shown, more } = firstOf(
       Array.from({ length: 22 }, (_, n) => n),
-      { count: 4, noun: "groups", href: "/g" },
+      { count: 4, noun: ["group", "groups"], href: "/g" },
     );
     expect(shown).toHaveLength(20);
-    expect(more).toEqual({ count: 6, noun: "groups", href: "/g" });
+    expect(more).toEqual({ count: 6, noun: ["group", "groups"], href: "/g" });
+  });
+
+  it("says one more as one (P-397)", () => {
+    const noun = ["place, under Geography", "places, under Geography"] as const;
+    const nodes = [place(1, { more: { count: 1, noun } })];
+    const columns = [{ key: "places", heading: "Places given it", nodes, empty: "None." }];
+    const drawn = html(createElement(BoxTree, { label: "One", root: place(2), columns }));
+    expect(drawn).toContain("and 1 more place, under Geography");
   });
 });

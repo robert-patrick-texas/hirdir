@@ -98,7 +98,11 @@ describe("the places given an operator, as boxes", () => {
   it("say how many places beneath have it, and name those the server sent", () => {
     expect(site?.counts.find((one) => one.key === "places_beneath")?.value).toBe(23);
     expect(site?.beneath?.map((below) => below.title)).toEqual(["Room 102"]);
-    expect(site?.more).toEqual({ count: 3, noun: "places, under Geography", href: site?.href });
+    expect(site?.more).toEqual({
+      count: 3,
+      noun: ["place, under Geography", "places, under Geography"],
+      href: site?.href,
+    });
   });
 
   it("mark what beneath is someone else's", () => {
