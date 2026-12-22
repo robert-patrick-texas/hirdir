@@ -5412,8 +5412,8 @@ system" (P-395). It opens a menu of Match system, Light, Dark, America, Energy, 
 Military and Texas, with a mark at the one chosen. A choice applies at once, on every open
 tab of the browser, and closes the menu. The browser keeps it, under `hirdir.theme` in
 `localStorage`: no cookie is set, nothing is sent to the server, and it stays at sign-out
-for whoever signs in next. Where the browser refuses the storage, the choice lasts until
-the page is loaded again. Match system, the choice of a person who has made none, is Light
+for whoever signs in next. Where the browser refuses the storage, no choice could be kept,
+so the button is not shown and the page is as in Match system. Match system, the choice of a person who has made none, is Light
 or Dark as the device is set, and follows the device when it changes. The sign-in page has
 the same button beside Sign in. By the keyboard, an arrow opens the menu on what is chosen,
 the arrows, Home and End move in it, Enter chooses, and Escape closes it; the keyboard then

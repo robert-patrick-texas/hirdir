@@ -2,8 +2,8 @@
 // the menu beside Sign out, or on the sign-in page. The choice applies at once. It is kept
 // in this browser alone, under hirdir.theme: no cookie is set and nothing is sent to the
 // server. It is on the page before anything is painted, after a reload, in another tab and
-// once signed out. The menu works by the keyboard. Where storage is blocked, the choice
-// lasts for the page. With none chosen, the page follows the device.
+// once signed out. The menu works by the keyboard. Where storage is blocked, there is
+// no menu. With none chosen, the page follows the device.
 //
 // How this file keeps to the rules of support.ts: it signs in as an Admin of its own and
 // changes nothing on the server. A theme is this browser's alone, so no other file sees it.
@@ -185,11 +185,7 @@ test("with no theme chosen, or Match system, the page follows the device", async
   expect(await look(page)).toEqual(dark);
 });
 
-test("where storage is blocked, the choice lasts for the page", async ({
-  page,
-  account,
-  context,
-}) => {
+test("where storage is blocked, there is no theme menu", async ({ page, account, context }) => {
   const seen = await watch(context);
   await context.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {
@@ -199,23 +195,14 @@ test("where storage is blocked, the choice lasts for the page", async ({
     });
   });
   await page.goto("./");
-  await choose(page, "Energy");
-  await expect(button(page)).toHaveAccessibleName("Theme: Energy");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to hirdir" })).toBeVisible();
+  await expect(page.locator("theme-menu")).toBeHidden();
+  expect((await look(page)).theme).toBe("none");
 
-  // It lasts from page to page, as the session does.
   await page.getByLabel("Username").fill(account.username);
   await page.getByLabel("Access code").fill(account.accessCode);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("link", { name: "Items", exact: true }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: "Items" })).toBeVisible();
-  await expect(button(page)).toHaveAccessibleName("Theme: Energy");
-  expect((await look(page)).theme).toBe("energy");
-
-  // Loaded again, the page has nothing to remember either by.
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Sign in to hirdir" })).toBeVisible();
-  await expect(button(page)).toHaveAccessibleName("Theme: Match system");
-  expect((await look(page)).theme).toBe("none");
+  await expect(page.locator("theme-menu")).toBeHidden();
   await expectClean(page, seen);
 });
