@@ -261,7 +261,7 @@ test("a page of a list past its end shows the last page, and Back does not lead 
   await expect(page).toHaveURL(/duplicates\?drafts=1$|offset=\d{1,3}\b/);
   await expect(page.getByText("No address is held more than once")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Pages of addresses" })).toContainText(
-    /\d+–(\d+) of \1 addresses/,
+    /(?:\d+–)?(\d+) of \1 addresses/,
   );
   await page.goBack();
   await expect(page).toHaveURL(/\/reports$/);

@@ -14,16 +14,11 @@ interface PagerProps {
 /** Which part of a list is on show, with buttons for the pages before and after. */
 export function Pager({ total, limit, offset, noun, onChange }: PagerProps) {
   useLastPage(total, limit, offset, onChange);
-  const first = total === 0 ? 0 : offset + 1;
   const last = Math.min(offset + limit, total);
   return (
     <nav className="pager" aria-label={`Pages of ${noun}`}>
       {/* 0.9.19: every count with the separator of thousands (P-195). */}
-      <p>
-        {total === 0
-          ? `No ${noun}`
-          : `${countText(first)}–${countText(last)} of ${countText(total)} ${noun}`}
-      </p>
+      <p>{shownText(total, limit, offset, noun)}</p>
       <button
         type="button"
         disabled={offset <= 0}
@@ -67,6 +62,19 @@ function useLastPage(
   useEffect(() => {
     if (past) toLast();
   }, [past]);
+}
+
+/**
+ * Which rows of a list are on show: "1–50 of 120 users", and "101 of 101 users" for a page
+ * of one row. A list of one row is "1 of 1", with no noun: the nouns are in the plural, and
+ * it said "1–1 of 1 weeks" (P-397).
+ */
+export function shownText(total: number, limit: number, offset: number, noun: string): string {
+  if (total === 0) return `No ${noun}`;
+  const last = Math.min(offset + limit, total);
+  const first = Math.min(offset + 1, last);
+  const rows = first === last ? countText(last) : `${countText(first)}–${countText(last)}`;
+  return `${rows} of ${countText(total)}${total === 1 ? "" : ` ${noun}`}`;
 }
 
 /** Where the last page of a list begins: 0 for a list of one page, or of nothing. */

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { lastPage, toOffset } from "./Pager";
+import { lastPage, shownText, toOffset } from "./Pager";
+
+describe("which rows of a list are on show", () => {
+  it("is said of several rows, of one and of none (P-397)", () => {
+    expect(shownText(1200, 50, 50, "users")).toBe("51–100 of 1,200 users");
+    expect(shownText(51, 50, 50, "users")).toBe("51 of 51 users");
+    expect(shownText(1, 50, 0, "users")).toBe("1 of 1");
+    expect(shownText(0, 50, 0, "users")).toBe("No users");
+  });
+});
 
 describe("the last page of a list", () => {
   it("begins where its last row is on it, also where that row fills it (P-397)", () => {
