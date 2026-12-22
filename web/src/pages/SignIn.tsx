@@ -126,10 +126,10 @@ export function SignIn() {
           <button type="submit" className="primary" disabled={busy || waiting}>
             Sign in
           </button>
+          {/* The theme of the pages can be chosen before signing in too (P-395). */}
+          <theme-menu />
         </p>
       </form>
-      {/* A person who reads better in another theme needs it before signing in too (P-395). */}
-      <theme-menu />
       {/* Whom to ask is said once: in the refusal of an account with no role, while it shows. */}
       {signInHelp && !noRole && (
         <section aria-labelledby="sign-in-help" className="sign-in-help">
