@@ -119,3 +119,37 @@ test("an import says Preview until it is applied, and then that it is an import"
   await expect(title).toHaveText(`Import of ${file}`);
   await expectClean(page, seen);
 });
+
+test("a draft site with an item planned for a room in it says so before it is made active", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const area = await make(request, headers, "/regions", { name: name("Americas") });
+  const site = await make(request, headers, "/sites", {
+    name: name("Site-3"),
+    region_hid: area.hid,
+    record_status: "draft",
+  });
+  const room = await make(request, headers, "/locations", {
+    name: "Room 1",
+    site_hid: site.hid,
+    record_status: "draft",
+  });
+  await make(request, headers, "/items", {
+    hostname: `spare-${suffix}`,
+    planned_location_hid: room.hid,
+  });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./geography/site/${site.hid}?drafts=1`);
+  await expect(page.getByTestId("planned-count")).toHaveText("1 item");
+  await region(page, "Make active").getByRole("button", { name: "Make site active" }).click();
+  const said = page.getByTestId("activation-text");
+  await expect(said).toContainText("1 item is planned for a draft place within");
+  await expect(said).not.toContainText("Nothing is planned");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expectClean(page, seen);
+});

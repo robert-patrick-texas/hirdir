@@ -559,18 +559,30 @@ describe("a planned location", () => {
     records_changed: 0,
     ...more,
   });
+  /** What is planned for the place and all within it, as its page counts it. */
+  const planned = (items: number, groups = 0) => ({ items, groups });
   const SITE_ABOVE = { hid: SITE, name: "Site-9", path: "Americas > East > Site-9" };
 
   it("says what making a draft place active moves and how many records it writes to, from the server's numbers", () => {
-    expect(openingText("Site-9", opening({ items: 4, device_groups: 1, records_changed: 4 }))).toBe(
+    expect(
+      openingText(
+        "Site-9",
+        opening({ items: 4, device_groups: 1, records_changed: 4 }),
+        planned(4, 1),
+      ),
+    ).toBe(
       "Making Site-9 active moves 4 items and 1 device group that are planned for it into it. 4 records are changed, each with the move in its history; what has no location of its own goes with its group and is not written to.",
     );
-    expect(openingText("Site-9", opening({ items: 1, records_changed: 1 }))).toBe(
+    expect(openingText("Site-9", opening({ items: 1, records_changed: 1 }), planned(1))).toBe(
       "Making Site-9 active moves 1 item that is planned for it into it. 1 record is changed, with the move in its history; what has no location of its own goes with its group and is not written to.",
     );
     // The two numbers are said apart, and no sum of them anywhere.
     expect(
-      openingText("Site-9", opening({ items: 4, device_groups: 1, records_changed: 3 })),
+      openingText(
+        "Site-9",
+        opening({ items: 4, device_groups: 1, records_changed: 3 }),
+        planned(4, 1),
+      ),
     ).not.toContain("5");
   });
 
@@ -579,23 +591,52 @@ describe("a planned location", () => {
       openingText(
         "Room 1",
         opening({ moves_now: false, waits_for: SITE_ABOVE, items: 2, device_groups: 1 }),
+        planned(2, 1),
       ),
     ).toBe(
       "2 items and 1 device group are planned for Room 1. They move in once Americas > East > Site-9 is active too: making Room 1 active now moves nothing.",
     );
     expect(
-      openingText("Room 1", opening({ moves_now: false, waits_for: SITE_ABOVE, items: 1 })),
+      openingText(
+        "Room 1",
+        opening({ moves_now: false, waits_for: SITE_ABOVE, items: 1 }),
+        planned(1),
+      ),
     ).toBe(
       "1 item is planned for Room 1. It moves in once Americas > East > Site-9 is active too: making Room 1 active now moves nothing.",
     );
   });
 
   it("says that nothing is planned, and is still a question", () => {
-    expect(openingText("Site-9", opening())).toBe(
+    expect(openingText("Site-9", opening(), planned(0))).toBe(
       "Nothing is planned for Site-9: making it active moves nothing.",
     );
-    expect(openingText("Room 1", opening({ moves_now: false, waits_for: SITE_ABOVE }))).toBe(
+    expect(
+      openingText("Room 1", opening({ moves_now: false, waits_for: SITE_ABOVE }), planned(0)),
+    ).toBe(
       "Nothing is planned for Room 1. It is in use once Americas > East > Site-9 is active too.",
+    );
+  });
+
+  it("says that something is planned for a draft place within, though nothing moves now", () => {
+    // Planned for a draft room of the site: the server counts only what this change moves.
+    expect(openingText("Site-9", opening(), planned(1))).toBe(
+      "1 item is planned for a draft place within Site-9, and stays where it is: making Site-9 active moves nothing.",
+    );
+    expect(openingText("Site-9", opening(), planned(2, 1))).toBe(
+      "2 items and 1 device group are planned for a draft place within Site-9, and stay where they are: making Site-9 active moves nothing.",
+    );
+    expect(
+      openingText("Floor 1", opening({ moves_now: false, waits_for: SITE_ABOVE }), planned(1)),
+    ).toBe(
+      "1 item is planned for a draft place within Floor 1, and stays where it is. Floor 1 is in use once Americas > East > Site-9 is active too.",
+    );
+  });
+
+  it("does not say that nothing is planned where what is planned could not be read", () => {
+    expect(openingText("Site-9", opening(), null)).toBe("Making Site-9 active moves nothing.");
+    expect(openingText("Room 1", opening({ moves_now: false, waits_for: SITE_ABOVE }), null)).toBe(
+      "Room 1 is in use once Americas > East > Site-9 is active too.",
     );
   });
 

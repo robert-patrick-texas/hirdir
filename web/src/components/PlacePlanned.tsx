@@ -16,6 +16,7 @@ import {
   type Opening,
   openingText,
   type Place,
+  type PlannedCount,
   plannedGroupsWithin,
   plannedWithin,
 } from "../lib/places";
@@ -38,6 +39,16 @@ export interface Planned {
   groups: number;
 }
 
+/** What is planned for a place and all within it, as the tree of places counts it. */
+async function readWithin(hid: string, signal: AbortSignal): Promise<PlannedCount | null> {
+  const tree = await api.request("get", "/api/v1/geography/tree", {
+    query: { root: hid, locations: false, include_drafts: true },
+    signal,
+  });
+  const root = tree.roots[0];
+  return root ? { items: root.planned, groups: root.planned_groups } : null;
+}
+
 /**
  * Read what is planned for a place: the counts from the tree of places.
  */
@@ -48,12 +59,7 @@ export function usePlanned(place: Place | undefined): Loaded<Planned | null> {
     const [tree, items, groups] = await Promise.all([
       // The count that the question of a draft place gives is the tree's. For a place in
       // use, the number of the list below says the same, and the tree is not asked.
-      draft
-        ? api.request("get", "/api/v1/geography/tree", {
-            query: { root: place.hid, locations: false, include_drafts: true },
-            signal,
-          })
-        : Promise.resolve(null),
+      draft ? readWithin(place.hid, signal) : Promise.resolve(null),
       api.request("post", "/api/v1/items/query", {
         body: queryBody({
           filter: { field: "planned_location", op: "within", value: place.hid },
@@ -71,8 +77,8 @@ export function usePlanned(place: Place | undefined): Loaded<Planned | null> {
       }),
     ]);
     return {
-      count: tree?.roots[0]?.planned ?? items.total,
-      groups: tree?.roots[0]?.planned_groups ?? groups.total,
+      count: tree?.items ?? items.total,
+      groups: tree?.groups ?? groups.total,
     };
   });
 }
@@ -228,7 +234,8 @@ function readOpening(level: Level, hid: string, signal: AbortSignal): Promise<Op
 
 /**
  * Make a draft place active. Making a place active is an intent: it asks first, and
- * shows what the server says it brings about, read when the question opens: how many
+ * shows what the server says it brings about, read when the question opens, with what is
+ * planned for a draft place within it, which stays (P-396): how many
  * items and device groups move in and how many records are written to, or which place
  * above must be active first. Nothing is offered while that answer is not there: not
  * while it is read, and not when it could not be read.
@@ -238,9 +245,11 @@ export function MakeActive({ level, place, activate, action, onReload }: MakeAct
   // Each time the question opens the answer is read again: the inventory may have changed.
   const [asked, setAsked] = useState(0);
   const opening = useLoad(`opening ${place.hid} ${place.row_version} ${asked}`, (signal) =>
-    asked === 0 ? Promise.resolve(null) : readOpening(level, place.hid, signal),
+    asked === 0
+      ? Promise.resolve(null)
+      : Promise.all([readOpening(level, place.hid, signal), readWithin(place.hid, signal)]),
   );
-  const answer = opening.loading ? null : (opening.data ?? null);
+  const [answer, within] = (opening.loading ? null : opening.data) ?? [null, null];
   return (
     <section aria-labelledby="make-active">
       <h3 id="make-active">Make active</h3>
@@ -279,7 +288,7 @@ export function MakeActive({ level, place, activate, action, onReload }: MakeAct
                 data-changed={answer.records_changed}
                 data-moves={answer.moves_now ? "true" : "false"}
               >
-                {openingText(place.name, answer)}
+                {openingText(place.name, answer, within)}
               </p>
               <p className="hint">
                 What is planned for a draft place within it moves when that place is made active.

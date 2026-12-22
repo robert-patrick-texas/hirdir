@@ -491,17 +491,37 @@ type OpeningFacts = Pick<
  * What making a draft place active brings about, as the sentences of the question that
  * is asked first, from the server's answer: how many items and how many device groups
  * move in, the two said apart, and how many records are written to. While a place above
- * is not active nothing moves, and it says which place that is. With nothing planned it
- * says so.
+ * is not active nothing moves, and it says which place that is.
+ *
+ * `within` is what is planned for the place and for every place beneath it. Where it is
+ * something and nothing moves now, it is planned for a draft place within, and stays: it
+ * says nothing is planned only where that is so (P-396). Null is not known.
  */
-export function openingText(name: string, opening: OpeningFacts): string {
+export function openingText(
+  name: string,
+  opening: OpeningFacts,
+  within: PlannedCount | null,
+): string {
   const what = plannedText({ items: opening.items, groups: opening.device_groups });
   const one = opening.items + opening.device_groups === 1;
   const above = opening.waits_for?.path ?? "what it is in";
   if (what === "") {
+    const once = `is in use once ${above} is active too.`;
+    if (within === null) {
+      return opening.moves_now ? `Making ${name} active moves nothing.` : `${name} ${once}`;
+    }
+    const inside = plannedText(within);
+    if (inside === "") {
+      return opening.moves_now
+        ? `Nothing is planned for ${name}: making it active moves nothing.`
+        : `Nothing is planned for ${name}. It ${once}`;
+    }
+    const [is, stays, itIs] =
+      within.items + within.groups === 1 ? ["is", "stays", "it is"] : ["are", "stay", "they are"];
+    const planned = `${inside} ${is} planned for a draft place within ${name}, and ${stays} where ${itIs}`;
     return opening.moves_now
-      ? `Nothing is planned for ${name}: making it active moves nothing.`
-      : `Nothing is planned for ${name}. It is in use once ${above} is active too.`;
+      ? `${planned}: making ${name} active moves nothing.`
+      : `${planned}. ${name} ${once}`;
   }
   if (!opening.moves_now) {
     return `${what} ${one ? "is" : "are"} planned for ${name}. ${one ? "It moves" : "They move"} in once ${above} is active too: making ${name} active now moves nothing.`;
