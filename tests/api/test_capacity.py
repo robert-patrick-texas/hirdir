@@ -247,6 +247,19 @@ def test_lines_that_multiply_go_out_to_a_file_and_back(
     assert refused["rows"][0]["reasons"] == [
         {"field": "applies_to", "message": "no supply line Nobody by that name"}
     ]
+    # Two columns that do not go together are both named as the file names them (P-397).
+    make.site("Site-2", make.region("Americas"))
+    refused = files.preview(
+        "capacity_lines",
+        "side,category,name,effect,quantity,units_each,region,site\n"
+        "demand,other_work,Both places,add,1,1,Americas,Americas > Site-2\n",
+    )
+    assert refused["rows"][0]["reasons"] == [
+        {
+            "field": "site",
+            "message": "at most one of region and site; neither serves everywhere",
+        }
+    ]
 
 
 def test_null_leaves_a_line_that_adds_with_no_share_and_is_refused_for_one_that_multiplies(

@@ -20,6 +20,7 @@ rest go on.
 
 import hashlib
 import logging
+import re
 import threading
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import nullcontext
@@ -117,12 +118,23 @@ class Result:
     notes: list[str] = field(default_factory=list)
 
 
+# A field that names a record, as the API names it. A file names its column by the record.
+FIELD = re.compile(r"\b[a-z_]+_hid\b")
+
+
 def _reasons(which: Entity, error: Exception) -> list[dict[str, str]]:
-    """Return why a row is rejected, with each field named as the file names it."""
+    """Return why a row is rejected, with each field named as the file names it, also where
+    the words name another field than the one that is refused."""
     named = getattr(error, "fields", None) or {}
     if not named:
         return [reason("", str(error))]
-    return [reason(which.renamed.get(name, name), message) for name, message in named.items()]
+    return [
+        reason(
+            which.renamed.get(name, name),
+            FIELD.sub(lambda found: which.renamed.get(found[0], found[0]), message),
+        )
+        for name, message in named.items()
+    ]
 
 
 # Why a bulk edit refuses a row whose HID finds no record.
