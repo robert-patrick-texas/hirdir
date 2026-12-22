@@ -210,7 +210,7 @@ def test_the_commands_retire_and_delete_several_and_list_what_an_import_made(
     make.get(f"/items/{hids[2]}")
     # Asked, and answered no: nothing is done.
     declined = run("items", "delete", hids[2], "--reason", "a wrong file", expect=1)
-    assert "Delete 1 items?" in declined.output
+    assert "Delete 1 item? It is removed for good" in declined.output
     make.get(f"/items/{hids[2]}")
     done = run("items", "delete", hids[0], hids[2], "--reason", "a wrong file", "--yes")
     assert f"deleted: site9-sw-01  {hids[0]}" in done.stdout

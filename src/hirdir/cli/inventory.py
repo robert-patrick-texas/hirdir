@@ -1911,9 +1911,10 @@ def _delete_many(path: str, find: Any, plural: str, metavar: str) -> Any:
         if not going:
             raise client.fail("none of them can be deleted", client.EXIT_INVALID)
         if not yes:
+            removed = "It is" if len(going) == 1 else "They are"
             typer.confirm(
-                f"Delete {len(going)} {plural}? They are removed for good; the audit trail "
-                "keeps each as it was.",
+                f"Delete {counted(len(going), plural.removesuffix('s'))}? {removed} removed for "
+                "good; the audit trail keeps each as it was.",
                 abort=True,
             )
         done = _sent(target, f"{path}/delete", going, reason=reason, dry_run=False)

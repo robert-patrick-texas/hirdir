@@ -3272,6 +3272,29 @@ Going back to 0.9.31 needs no backup, because the schema is the same:
 sudo apt install --allow-downgrades ./hirdir_0.9.31_amd64.deb
 ```
 
+### From 0.9.32 to 0.9.33
+
+The schema stays at revision `0024`: 0.9.33 has no migration. Nothing that is held is
+changed by the upgrade, and it writes no audit event. It takes its backup and stops and
+starts the service all the same. `/etc/hirdir/config.toml` gains no setting. Look at the
+scripts that read this:
+
+- **A count of one is said as one** (P-397), in what the command line prints and in the
+  refusals of the API: "1 item is covered by CON-1", "1 address is under Crimson". Both
+  said "1 items are" and "1 addresses are". A script that matches such a text must change.
+- **`hirdir items show`** prints `do_not_renew` as `true` or `false`, as every other yes
+  or no, where it printed `True` or `False`. It no longer prints `planned_location_hid`:
+  the place is in `planned_location`, by its path. `--format json` is as it was (P-397).
+- **A refused row of a file** names the columns of the file (P-397). A file of circuits
+  said "needs carrier_hid", and says "needs carrier". A file of capacity lines said "at
+  most one of region_hid and site_hid", and says "at most one of region and site".
+
+Going back to 0.9.32 needs no backup, because the schema is the same:
+
+```bash
+sudo apt install --allow-downgrades ./hirdir_0.9.32_amd64.deb
+```
+
 ## Remove
 
 ```bash
