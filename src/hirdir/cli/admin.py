@@ -577,8 +577,8 @@ def _backup_held(config: Config, source: Path) -> Path:
     lost = _hold(live, kept, sorted({reference.sha256 for reference in _named_in(target)}))
     if lost:
         say(
-            f"hirdir: {target} names {len(lost)} reference files whose content is not in "
-            f"{live.root}: {', '.join(lost[:NAMED_IN_A_MESSAGE])}"
+            f"hirdir: {target} names {counted(len(lost), 'reference file')} whose content is "
+            f"not in {live.root}: {', '.join(lost[:NAMED_IN_A_MESSAGE])}"
             f"{' and more' if len(lost) > NAMED_IN_A_MESSAGE else ''}. A restore of it "
             "needs --allow-missing-files.",
             err=True,
@@ -849,7 +849,10 @@ def _restore(
     say(f"restored {file} to {target}")
     if lost:
         say(
-            f"the content of these {len(lost)} reference files is missing, and a download of "
+            "the content of this reference file is missing, and a download of it says so; "
+            "upload a new edition of it, or delete it:"
+            if len(lost) == 1
+            else f"the content of these {len(lost)} reference files is missing, and a download of "
             "one says so; upload a new edition of each, or delete it:"
         )
         for reference in lost:

@@ -251,6 +251,22 @@ def test_an_apply_prints_every_stale_and_refused_row_however_many_pages_they_tak
     )
 
 
+def test_a_file_of_one_row_is_said_to_have_one(
+    run: Hirdir, client: TestClient, admin: dict[str, str], db: Session, make: Maker, tmp_path: Path
+) -> None:
+    """The command line said "0 of 1 rows" (P-397)."""
+    item = make.item(hostname="site2-sw-001")
+    lines = ["hostname,description", "site2-sw-001,changed"]
+    run("import", str(_file(tmp_path, lines)), "--entity", "items", "--mode", "update")
+    job = _job_of(make)
+    make.patch(f"/items/{item['hid']}", {"row_version": item["row_version"], "comments": "moved"})
+    said = run("imports", "apply", job, expect=5).output
+    assert "hirdir: applied: 0 of 1 row; 1 changed since the preview and was left out" in said
+    _set(db, job, status="stopped", rows_done=0, failure="the server stopped")
+    said = run("imports", "show", job, "--wait", expect=6).output
+    assert "hirdir: stopped after 0 of 1 row: the server stopped. " in said
+
+
 # Pins today's answer for 0.9.25 (P-370).
 def test_imports_created_prints_every_record_however_many_pages_they_take(
     run: Hirdir, make: Maker, tmp_path: Path

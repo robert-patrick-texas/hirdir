@@ -1238,7 +1238,7 @@ def _how_far(job: dict[str, Any]) -> str:
         return f"previewing: {job['rows_previewed']} of {job['row_count']} rows"
     if job["status"] == "queued":
         return "queued: waiting to be applied" + (f", {behind}" if ahead else "")
-    return f"applying: {job['rows_done']} of {job['row_count']} rows"
+    return f"applying: {job['rows_done']} of {counted(job['row_count'], 'row')}"
 
 
 def _wait(target: Target, job: dict[str, Any], *, quiet: bool = False) -> dict[str, Any]:
@@ -1350,8 +1350,8 @@ def _ended(
         return
     if job["status"] == "stopped":
         raise client.fail(
-            f"stopped after {job['rows_done']} of {job['row_count']} rows: {job['failure']}. "
-            f"`{applies}` resumes it",
+            f"stopped after {job['rows_done']} of {counted(job['row_count'], 'row')}: "
+            f"{job['failure']}. `{applies}` resumes it",
             client.EXIT_SERVER,
         )
     left_out = job["rejected"] if job["skip_rejected"] else 0
@@ -1379,7 +1379,7 @@ def _ended(
     if not as_json:
         _say_notes(target, job, printed)
         _show_applied(sorted(rows, key=lambda row: row["row"]))
-    said = [f"applied: {job['applied']} of {job['row_count']} rows"]
+    said = [f"applied: {job['applied']} of {counted(job['row_count'], 'row')}"]
     if job["stale"]:
         were = "was" if job["stale"] == 1 else "were"
         said.append(f"{job['stale']} changed since the preview and {were} left out")
@@ -3290,9 +3290,10 @@ def receive(
     if location is not None:
         body["location_hid"] = find_place(target, location, "location")["hid"]
     received = client.call(target, "POST", f"/purchase-lines/{found['hid']}/receive", body)
+    pending = received["pending_quantity"]
     client.say(
         f"{counted(len(received['items']), 'item')} received on {received['name']}; "
-        f"{received['pending_quantity']} of {received['quantity']} are still to come"
+        f"{pending} of {received['quantity']} {'is' if pending == 1 else 'are'} still to come"
     )
 
 

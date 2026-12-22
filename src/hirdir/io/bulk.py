@@ -158,9 +158,11 @@ def preview(
     if len(found) > files.MAX_ROWS:
         raise files.TooLarge(f"a bulk edit changes at most {files.MAX_ROWS:,} items at a time")
     if hids is not None and len(found) != len(set(hids)):
+        unknown = len(set(hids)) - len(found)
+        what = "is not an item" if unknown == 1 else "are not items"
         raise Invalid(
             "an item is not known",
-            {"hids": f"{len(set(hids)) - len(found)} of the HIDs are not items the filter keeps"},
+            {"hids": f"{unknown} of the HIDs {what} the filter keeps"},
         )
     # The tags are held as asked, and put to each item's labels when it is previewed.
     asked: dict[str, Any] = (

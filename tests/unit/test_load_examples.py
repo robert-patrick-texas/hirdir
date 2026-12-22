@@ -133,7 +133,7 @@ def test_it_refuses_while_an_import_waits_to_be_applied(installed: Config) -> No
         db.commit()
     result = runner.invoke(app, ["admin", "load-examples"])
     assert result.exit_code == 1
-    assert "1 imports wait to be applied" in result.output
+    assert "1 import waits to be applied" in result.output
     assert inventory(installed) == {}
 
 
@@ -153,6 +153,30 @@ def test_a_rejected_row_stops_the_load_there_and_a_reset_clears_what_came_before
     assert (held(installed, Tag), held(installed, Vendor)) == (4, 0)
     assert runner.invoke(app, ["admin", "reset", "--yes"]).exit_code == 0
     assert inventory(installed) == {}
+
+
+def test_one_row_that_stops_the_load_is_said_as_one(
+    installed: Config, tmp_path: Path, monkeypatch
+) -> None:
+    """Of the rejected rows the first are named, and the rest counted; and a row may be left
+    out by the apply. Each said "1 rows" or "1 of the rows were" (P-397)."""
+    source = tmp_path / "examples"
+    shutil.copytree(examples.folder(), source)
+    vendors = source / "vendors.csv"
+    bad = "".join(f",Nowhere {number},,,,maybe\n" for number in range(examples.NAMED + 1))
+    vendors.write_text(vendors.read_text() + bad)
+    monkeypatch.setattr(examples, "folder", lambda: source)
+    result = runner.invoke(app, ["admin", "load-examples"])
+    assert result.exit_code == 1
+    assert "more: and 1 more row\n" in result.output
+    assert runner.invoke(app, ["admin", "reset", "--yes"]).exit_code == 0
+
+    monkeypatch.undo()
+    monkeypatch.setenv("HIRDIR_CONFIG", str(tmp_path / "config.toml"))
+    monkeypatch.setattr(examples, "_created", lambda db, hid: (0, 1))
+    result = runner.invoke(app, ["admin", "load-examples"])
+    assert result.exit_code == 1
+    assert "1 of the rows of tags.csv was left out when it was applied" in result.output
 
 
 def test_a_folder_that_lacks_a_file_loads_nothing(

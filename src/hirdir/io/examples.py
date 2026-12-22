@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from hirdir.auth.roles import Role
 from hirdir.db.models import ImportJob, ImportRow
 from hirdir.domain import audit, reset
-from hirdir.domain.errors import Conflict, Invalid, NotFound
+from hirdir.domain.errors import Conflict, Invalid, NotFound, counted
 from hirdir.ids import new_hid
 from hirdir.io import imports
 from hirdir.io.entities import LISTS, LOAD_ORDER
@@ -95,8 +95,12 @@ def check(db: Session) -> None:
     )
     if waiting:
         raise Conflict(
-            f"{waiting} imports wait to be applied, and would be applied beside the examples",
-            {"imports": "start the service and let them be applied, then clear the inventory"},
+            f"{counted(waiting, 'import')} {'waits' if waiting == 1 else 'wait'} to be applied, "
+            "and would be applied beside the examples",
+            {
+                "imports": f"start the service and let {'it' if waiting == 1 else 'them'} be "
+                "applied, then clear the inventory"
+            },
         )
 
 
@@ -115,7 +119,7 @@ def _rejected(db: Session, hid: str) -> dict[str, str]:
         for row in rows[:NAMED]
     }
     if len(rows) > NAMED:
-        named["more"] = f"and {len(rows) - NAMED} more rows"
+        named["more"] = f"and {counted(len(rows) - NAMED, 'more row')}"
     return named
 
 
@@ -184,8 +188,8 @@ def load(
         created, left_out = _created(db, hid)
         if left_out:
             raise Conflict(
-                f"{left_out} of the rows of {file} were left out when it was applied, "
-                "so the load stopped there",
+                f"{left_out} of the rows of {file} {'was' if left_out == 1 else 'were'} left out "
+                "when it was applied, so the load stopped there",
                 {"import": hid},
             )
         done = Loaded(file, hid, created)
