@@ -32,7 +32,7 @@ every_pass() {
     log=$(mktemp)
     logs=$(mktemp -d)
     # shellcheck disable=SC2064  # The names are fixed now, on purpose.
-    trap "rm -rf '${log:?}' '${logs:?}'" EXIT
+    trap "stopped \$?; rm -rf '${log:?}' '${logs:?}'" EXIT
     if [ -n "$previous" ]; then
         options=(--upgrade --failed-upgrade --fresh)
         echo "package-test: hirdir $previous_version, with its schema at revision $previous_head, to $version, at $head: the upgrade runs $crossing"
@@ -92,7 +92,8 @@ every_pass() {
         code=$(cat "$logs/${option#--}.status" 2>/dev/null || echo 1)
         if [ "$code" -ne 0 ]; then
             failed=1
-            grep -q "^package-test: ${option#--}: " "$log" ||
+            # A pass that stopped has said so itself, unless it was killed.
+            grep -Eq "^(package-test: ${option#--}: |FAIL  pkg the ${option#--} pass ran to its end )" "$log" ||
                 echo "FAIL  pkg the ${option#--} pass ran to its end (it stopped with status $code)" | tee -a "$log"
         fi
     done
@@ -102,6 +103,7 @@ every_pass() {
     echo "package-test: in all: $(grep -c '^PASS  ' "$log" || true) PASS," \
         "$(grep -c '^FAIL  ' "$log" || true) FAIL, $(grep -c '^SKIP  ' "$log" || true) SKIP"
     grep -E '^(FAIL|SKIP)  ' "$log" || true
+    ended=yes
     if [ "$failed" -ne 0 ]; then
         echo "package-test: FAILED"
         exit 1
@@ -151,4 +153,4 @@ cleanup() {
     docker image rm --force "$image" >/dev/null 2>&1 || true
     rm -rf "${work:?}"
 }
-trap cleanup EXIT
+trap 'stopped $?; cleanup' EXIT

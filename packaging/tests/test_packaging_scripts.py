@@ -438,6 +438,83 @@ def test_one_pass_is_named_at_most(tmp_path: Path, given: str, said: str) -> Non
     assert out.startswith(said)
 
 
+# dpkg-deb, as it reads a package of version 1.2.3 with one migration.
+DPKG_DEB = """#!PYTHON
+import io, sys, tarfile
+if sys.argv[1] == "-f":
+    print("1.2.3")
+elif sys.argv[1] == "--fsys-tarfile":
+    name = "./opt/hirdir/venv/lib/site-packages/hirdir/db/migrations/versions/m_0001.py"
+    entry, held = tarfile.TarInfo(name), b'revision = "0001"\\n'
+    entry.size = len(held)
+    with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as out:
+        out.addfile(entry, io.BytesIO(held))
+"""
+
+
+@pytest.mark.parametrize(
+    ("given", "stops", "at"),
+    [
+        ("--fresh", "build", 'docker build --quiet --tag "$image" -'),
+        ("--fresh", "port", 'port=$(docker port "$container" 443/tcp'),
+        ("", "build", ""),
+    ],
+    ids=["a command that fails", "an output that is read into a name", "every pass"],
+)
+def test_a_pass_that_stops_says_so_and_names_the_command(
+    tmp_path: Path, given: str, stops: str, at: str
+) -> None:
+    """set -e stops a pass at a command that fails. The pass then ends with a FAIL line
+    that names the command, and never without one (P-397)."""
+    shutil.copytree(PACKAGING, tmp_path / "packaging", ignore=shutil.ignore_patterns("tests"))
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist/hirdir_1.2.3_amd64.deb").write_text("")
+    said = run(
+        tmp_path,
+        f"bash packaging/package-test.sh {given}\n",
+        {
+            "make": "#!/bin/sh\necho 1.2.3\n",
+            "git": "#!/bin/sh\ncat >/dev/null\n",
+            "dpkg-deb": DPKG_DEB.replace("PYTHON", sys.executable),
+            "docker": f'#!/bin/sh\ncase "$*" in "{stops} "*) echo "no $1 today" >&2; exit 7 ;;'
+            " *is-system-running) echo running ;; esac\n",
+        },
+        status=1 if not given else 7,
+    )
+    assert f"no {stops} today" in said
+    failed = [line for line in said.splitlines() if line.startswith("FAIL  ")]
+    fresh = "FAIL  pkg the fresh pass ran to its end (it stopped with status 7 at container.sh, "
+    if given:
+        assert len(failed) == 1, said
+        assert failed[0].startswith(fresh), said
+        assert at in failed[0]
+    else:
+        # Each pass says it once, and the list at the end says it again.
+        assert len(failed) == 4, said
+        assert sum(line.startswith(fresh) for line in failed) == 2, said
+
+
+@pytest.mark.parametrize(
+    ("said", "shown"),
+    [
+        ("schema revision: 0024 (this version expects 0024)\nintegrity check: ok", "0024"),
+        ("reading\nhirdir: the database is locked", "hirdir: the database is locked"),
+    ],
+    ids=["read", "not read"],
+)
+def test_the_schema_revision_is_read_or_why_it_is_not(
+    tmp_path: Path, said: str, shown: str
+) -> None:
+    """A check of the schema revision that finds none shows what hirdir admin check said,
+    and does not stop the pass (P-397)."""
+    script = (
+        f"container=pkg\n{function('inside', 'revision_now')}"
+        'revision=$(revision_now)\necho "$revision"\n'
+    )
+    answer = f"#!/bin/sh\ncat <<'SAID' >&2\n{said}\nSAID\nexit 1\n"
+    assert run(tmp_path, script, {"docker": answer}) == f"{shown}\n"
+
+
 @pytest.mark.parametrize("e2e", [0, 1], ids=["by itself", "with every browser scenario"])
 def test_every_pass_runs_the_short_check_last_once_the_others_have_ended(
     tmp_path: Path, e2e: int
@@ -450,7 +527,7 @@ def test_every_pass_runs_the_short_check_last_once_the_others_have_ended(
     (tmp_path / "packaging/container/Dockerfile.systemd").write_text("")
     out = run(
         tmp_path,
-        f"e2e={e2e} deb=dist/new.deb version=1.2.3 head=0021\n"
+        f"ended= stopped_at= mode= e2e={e2e} deb=dist/new.deb version=1.2.3 head=0021\n"
         "previous=dist/old.deb previous_version=1.2.2 previous_head=0020 crossing='no migration'\n"
         "passes_at_once() { echo 3; }\n"
         "one_pass() {\n"
@@ -459,7 +536,7 @@ def test_every_pass_runs_the_short_check_last_once_the_others_have_ended(
         '    echo "ended $1" >>"$OLDPWD/order"\n'
         '    echo "package-test: ${1#--}: 1 PASS, 0 FAIL, 0 SKIP"\n'
         "}\n"
-        f"cd {tmp_path}\nOLDPWD={tmp_path}\n{function('every_pass')}every_pass\n",
+        f"cd {tmp_path}\nOLDPWD={tmp_path}\n{function('stopped', 'every_pass')}every_pass\n",
         {"docker": "#!/bin/sh\ncat >/dev/null\n"},
     )
     assert out.endswith("package-test: all checks passed\n"), out

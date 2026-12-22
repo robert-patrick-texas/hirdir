@@ -2474,7 +2474,8 @@ tested and how to test it, and goes on with the fresh install. Run by hand with
 
 Every check prints a line that starts with `PASS`, `FAIL` or `SKIP`, each pass ends
 with its counts, and the run ends with the counts of all three and every `FAIL` and
-`SKIP` line once more. `systemd-nspawn` is available on the build host as an
+`SKIP` line once more. A pass that stops before its counts, at a command that fails,
+ends with a `FAIL` line that names the command. `systemd-nspawn` is available on the build host as an
 alternative runner for the same script.
 
 ### Timing at scale
