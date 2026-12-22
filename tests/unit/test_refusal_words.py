@@ -1,7 +1,8 @@
 """Words that many refusals share, said once (P-290)."""
 
 from hirdir.api.problems import shape_words
-from hirdir.domain.errors import with_article
+from hirdir.domain.errors import counted, with_article
+from hirdir.domain.purchases import arrivals
 
 
 def test_a_kind_takes_a_or_an_as_it_is_said() -> None:
@@ -11,6 +12,14 @@ def test_a_kind_takes_a_or_an_as_it_is_said() -> None:
         "an item",
         "a user",
     ]
+
+
+def test_a_count_of_one_is_said_of_one() -> None:
+    """The refusals and the command line said "1 items", and "1 addresses are" (P-397)."""
+    assert [counted(count, "item") for count in (0, 1, 2)] == ["0 items", "1 item", "2 items"]
+    assert [counted(count, "address") for count in (1, 2)] == ["1 address", "2 addresses"]
+    assert arrivals(1) == "1 item has arrived on this line"
+    assert arrivals(2) == "2 items have arrived on this line"
 
 
 def test_a_fault_of_shape_is_said_in_the_words_of_a_rule() -> None:

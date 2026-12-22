@@ -21,7 +21,7 @@ from hirdir import clock
 from hirdir.cli import client, people
 from hirdir.cli.client import Format, Target, Token, Url
 from hirdir.domain import settings
-from hirdir.domain.errors import no_such
+from hirdir.domain.errors import counted, no_such
 from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
@@ -883,7 +883,8 @@ def summary(
             client.say(f"{name + ':':<20} {value}")
         for kind in totals["by_kind"]:
             client.say(
-                f"{kind['key'] + ':':<21}{kind['items']} items, {kind['component_count']} in hand"
+                f"{kind['key'] + ':':<20} {counted(kind['items'], 'item')}, "
+                f"{kind['component_count']} in hand"
             )
         return
     rows = [[by, *head]]
@@ -1098,7 +1099,8 @@ def _finish(
         )
         _show_rows(rejected["items"], rejected["total"])
         raise client.fail(
-            f"{job['rejected']} rows are rejected and nothing was applied: correct them, "
+            f"{counted(job['rejected'], 'row')} {'is' if job['rejected'] == 1 else 'are'} rejected "
+            f"and nothing was applied: correct {'it' if job['rejected'] == 1 else 'them'}, "
             "or apply the rest with --skip-rejected",
             client.EXIT_INVALID,
         )
@@ -2311,7 +2313,9 @@ def assign_operator(
     behind = changed["contact"]["name"] if changed["contact"] else "nobody: it is open"
     if changed.get("scope"):
         behind += f", {changed['scope']}"
-    client.say(f"{changed['label']} is {behind}; it is on {changed['uses']} records of its own")
+    client.say(
+        f"{changed['label']} is {behind}; it is on {counted(changed['uses'], 'record')} of its own"
+    )
 
 
 @operators.command("release")
@@ -2345,7 +2349,9 @@ def release_operator(
         operators=other,
         dry_run=dry_run,
         find_contact=find_contact,
-        done=f"{found['label']} is released; it was on {found['uses']} records of its own",
+        done=(
+            f"{found['label']} is released; it was on {counted(found['uses'], 'record')} of its own"
+        ),
         agents=agent,
     )
 
@@ -2520,7 +2526,7 @@ def show_contract(
             + (", lapsed" if found["lapsed"] else "")
             + (", ends with its term" if found["ends_with_term"] else "")
             + (
-                f", pending {found['renewal_pending_days']} days"
+                f", pending {counted(found['renewal_pending_days'], 'day')}"
                 + (" (overdue)" if found["renewal_overdue"] else "")
                 if found["renewal_pending_days"] is not None
                 else ""
@@ -2630,7 +2636,7 @@ def set_contract(
     client.say(
         f"{changed['number']}{within}: "
         f"{_in_force_period(changed)}, "
-        f"{changed['items_in_scope']} items in scope"
+        f"{counted(changed['items_in_scope'], 'item')} in scope"
     )
 
 
@@ -3115,7 +3121,7 @@ def cover(
     if not hids:
         raise client.fail("no item matches", client.EXIT_INVALID)
     if not apply:
-        client.say(f"{len(hids)} items would be covered by {found['number']}, {period}")
+        client.say(f"{counted(len(hids), 'item')} would be covered by {found['number']}, {period}")
         client.say("nothing was changed; add --apply to cover them", err=True)
         return
     dates = {name: value for name, value in (("starts_on", from_), ("ends_on", to)) if value}
@@ -3143,7 +3149,8 @@ def cover(
                 )
             raise
         covered += len(made)
-    client.say(f"{covered} items are covered by {found['number']}, {period}")
+    are = "is" if covered == 1 else "are"
+    client.say(f"{counted(covered, 'item')} {are} covered by {found['number']}, {period}")
 
 
 # --- purchases -----------------------------------------------------------------------
@@ -3279,7 +3286,7 @@ def receive(
         body["location_hid"] = find_place(target, location, "location")["hid"]
     received = client.call(target, "POST", f"/purchase-lines/{found['hid']}/receive", body)
     client.say(
-        f"{len(received['items'])} items received on {received['name']}; "
+        f"{counted(len(received['items']), 'item')} received on {received['name']}; "
         f"{received['pending_quantity']} of {received['quantity']} are still to come"
     )
 
@@ -3332,13 +3339,13 @@ def portfolio(
         client.say(
             f"{'agreement:':<21}{agreement['name']}, "
             f"{_period(agreement['starts_on'], agreement['ends_on'])}, "
-            f"{agreement['contracts']} contracts"
+            f"{counted(agreement['contracts'], 'contract')}"
         )
     for contract in held["contracts"]:
         client.say(
             f"{'contract:':<21}{contract['number']}, "
             f"{_in_force_period(contract)}, "
-            f"{contract['covered_items']} items"
+            f"{counted(contract['covered_items'], 'item')}"
         )
     client.say("")
     rows = [["kind", *HELD, "covered"]]
@@ -3585,14 +3592,14 @@ def end_of_life_report(
         _rows(format_, output, _section_rows(found, found["date"]))
         return
     rows = [["date", "past", "past_components", "approaching", "approaching_components"]]
-    for name, counted in found["dates"].items():
+    for name, sections in found["dates"].items():
         rows.append(
             [
                 name,
-                str(counted["past"]["items"]),
-                str(counted["past"]["component_count"]),
-                str(counted["approaching"]["items"]),
-                str(counted["approaching"]["component_count"]),
+                str(sections["past"]["items"]),
+                str(sections["past"]["component_count"]),
+                str(sections["approaching"]["items"]),
+                str(sections["approaching"]["component_count"]),
             ]
         )
     _rows(format_, output, rows)
@@ -3773,9 +3780,9 @@ def _capacity_rows(views: tuple[dict[str, Any], ...], head: list[str] | None = N
     """Return the rows of the capacity report: a column for each view."""
     rows = [head or ["measure", "active", "with_drafts"]]
     rows += [[name, *(_shown(view[name]) for view in views)] for name in BALANCE]
-    for counted in ("defaulted", "raised"):
+    for which in ("defaulted", "raised"):
         for kind in ("items", "sites", "circuits"):
-            rows.append([f"{counted}: {kind}", *(_shown(view[counted][kind]) for view in views)])
+            rows.append([f"{which}: {kind}", *(_shown(view[which][kind]) for view in views)])
     for category in views[0]["by_category"]:
         units = [
             next(

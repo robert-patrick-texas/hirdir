@@ -22,6 +22,7 @@ from hirdir.domain.errors import (
     Existing,
     Invalid,
     NotFound,
+    counted,
     no_such,
     not_valid,
 )
@@ -148,7 +149,8 @@ def delete_network(db: Session, context: AuditContext, hid: str) -> None:
     count = uses(db, [hid])[hid]
     if count:
         raise Conflict(
-            f"{count} addresses are under {network.label}; move or remove them first",
+            f"{counted(count, 'address')} {'is' if count == 1 else 'are'} under {network.label}; "
+            f"move or remove {'it' if count == 1 else 'them'} first",
             {"label": "a network with addresses under it is not removed"},
         )
     audit.record(

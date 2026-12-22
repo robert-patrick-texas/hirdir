@@ -22,7 +22,16 @@ from hirdir.db.models import (
 )
 from hirdir.domain import audit, held, records
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    counted,
+    no_such,
+    not_valid,
+)
 
 LISTS = (
     "catalog_type",
@@ -192,7 +201,7 @@ def delete_choice(db: Session, context: AuditContext, hid: str) -> None:
     count = uses(db, choice)
     if count:
         raise Conflict(
-            f"{choice.value} is in use on {count} {'record' if count == 1 else 'records'}; "
+            f"{choice.value} is in use on {counted(count, 'record')}; "
             "make it inactive instead of removing it"
         )
     audit.record(

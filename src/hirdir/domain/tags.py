@@ -15,6 +15,7 @@ from hirdir.domain.errors import (
     Existing,
     Invalid,
     NotFound,
+    counted,
     no_such,
     not_valid,
 )
@@ -94,7 +95,8 @@ def delete_tag(db: Session, context: AuditContext, hid: str) -> None:
     tag = get_tag(db, hid)
     count = db.scalar(select(func.count()).select_from(TagLink).where(TagLink.tag_hid == hid))
     if count:
-        raise Conflict(f"{tag.label} is on {count} records; take it off them first")
+        where = "that record" if count == 1 else "them"
+        raise Conflict(f"{tag.label} is on {counted(count, 'record')}; take it off {where} first")
     audit.record(db, context, "delete", "tag", tag.hid, [change("label", tag.label, None)])
     db.delete(tag)
 

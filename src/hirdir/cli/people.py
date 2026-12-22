@@ -14,7 +14,7 @@ import typer
 from hirdir import ids
 from hirdir.cli import client
 from hirdir.cli.client import Target
-from hirdir.domain.errors import no_such
+from hirdir.domain.errors import counted, no_such
 
 Fate = Annotated[
     str | None,
@@ -155,11 +155,11 @@ def _lines(
         said = None
         if entry is not None:
             said = WORDS[entry["action"]] + (f" to {entry['to']}" if entry.get("to") else "")
-        on = f"on {one['uses']} records of its own"
+        on = f"on {counted(one['uses'], 'record')} of its own"
         lines.append(f"  operator  {one['label']:<23} {on:<28}{fate('operator', one, said)}")
     contact = person["contact"]
     if contact is not None:
-        named = f"named by {contact['uses']} records"
+        named = f"named by {counted(contact['uses'], 'record')}"
         said = WORDS.get(linked.get("contact") or "")
         lines.append(
             f"  contact   {contact['name']:<23} {named:<28}{fate('contact', contact, said)}"

@@ -20,6 +20,7 @@ def test_tags_are_made_renamed_and_removed_only_when_unused(make: Maker) -> None
 
     in_use = make.client.delete(f"/api/v1/tags/{tag['hid']}", headers=make.headers)
     assert in_use.status_code == 409
+    assert in_use.json()["detail"] == "refresh-2031 is on 1 record; take it off that record first"
     make.patch(f"/items/{item['hid']}", {"row_version": 1, "tags": []})
     assert make.client.delete(f"/api/v1/tags/{tag['hid']}", headers=make.headers).status_code == 204
     assert make.get("/tags") == []

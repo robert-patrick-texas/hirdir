@@ -104,6 +104,7 @@ from hirdir.domain.errors import (
     DomainError,
     Invalid,
     NoSuchRecord,
+    counted,
     no_such,
     not_valid,
 )
@@ -176,11 +177,6 @@ def _by_hid(db: Session, model: Any, hids: set[str | None]) -> dict[str, Any]:
         # hold them already.
         return {hid: db.get(model, hid) for hid in wanted}
     return {record.hid: record for record in db.scalars(select(model).where(model.hid.in_(wanted)))}
-
-
-def _counted(count: int, what: str) -> str:
-    """Return a count with its noun: 1 item, 2 items."""
-    return f"{count} {what}" if count == 1 else f"{count} {what}s"
 
 
 # What a vendor or a catalog entry that a file names and that is not known yet is made
@@ -1281,8 +1277,8 @@ class _Places(Entity):
             found = moves.opening(run.db, geography.get_place(run.db, self.level, record.hid))
             if found.items or found.device_groups:
                 what = (
-                    f"{_counted(found.items, 'item')} and "
-                    f"{_counted(found.device_groups, 'device group')} planned for it"
+                    f"{counted(found.items, 'item')} and "
+                    f"{counted(found.device_groups, 'device group')} planned for it"
                 )
                 if found.waits_for is None:
                     run.notes.append(f"making it active moves in {what}")
@@ -4763,9 +4759,9 @@ class PurchaseLines(Entity):
                     raise Invalid(
                         "items have arrived on this line",
                         {
-                            field: f"{arrived} items have arrived on this line, which is of "
-                            f"another model: correct it by hand, where what becomes of them "
-                            "is said"
+                            field: f"{purchases.arrivals(arrived)}, which is of "
+                            "another model: correct it by hand, where what becomes of "
+                            f"{'it' if arrived == 1 else 'them'} is said"
                         },
                     )
             given["catalog_entry_hid"] = entry.hid
