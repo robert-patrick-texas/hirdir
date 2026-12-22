@@ -268,9 +268,9 @@ export function Addresses({ holder, whose, mayEdit, onChanged }: AddressesProps)
           key={open.hid}
           address={open}
           networks={networks.data ?? []}
-          onSaved={() => {
+          onSaved={(address) => {
             setEditing("");
-            changed(saved(`Address ${open.address}`));
+            changed(saved(`Address ${address.address}`));
           }}
           onReload={addresses.reload}
           onRemoved={removed.heard}
@@ -318,7 +318,7 @@ interface Named {
 interface EditAddressProps {
   address: Address;
   networks: readonly Named[];
-  onSaved: () => void;
+  onSaved: (address: Address) => void;
   onReload: () => void;
   onRemoved: Removed["heard"];
   onClose: () => void;

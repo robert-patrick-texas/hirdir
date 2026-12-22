@@ -81,8 +81,8 @@ interface EditFormProps<R, B> {
   notes?: Readonly<Record<string, ReactNode>>;
   /** Send the change: the version and the fields that differ, and nothing else. */
   save: (body: B) => Promise<unknown>;
-  /** The change was taken. */
-  onSaved: () => void;
+  /** The change was taken: the record as it is saved, by its new name where it has one. */
+  onSaved: (record: R) => void;
   /** Read the record again, as when someone else has changed it. */
   onReload: () => void;
   /**
@@ -245,7 +245,8 @@ export function EditForm<R extends { row_version: number }, B extends { row_vers
         after = savedRecord(after, body, result.value);
         setBase({ record: after, taken: sent });
         setMeanwhile([]);
-        onSaved();
+        // As the server answered it: an address, for one, is written its own way there.
+        onSaved({ ...after, ...(typeof result.value === "object" ? result.value : null) });
         // The page hears that this one is done before it hears that the next is sent.
         await new Promise((heard) => window.setTimeout(heard));
       } else {

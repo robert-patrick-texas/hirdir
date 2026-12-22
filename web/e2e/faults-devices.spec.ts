@@ -402,3 +402,68 @@ test("the link to the addresses of a network finds them, whatever its label hold
   }
   await expectClean(page, seen);
 });
+
+test("a network and an address that get a new name are said to be saved by it", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  await make(request, headers, "/networks", { label: `Old ${id}`, kind: "vrf" });
+  const item = await make(request, headers, "/items", { hostname: `named-${id}` });
+  await make(request, headers, "/addresses", {
+    item_hid: item.hid,
+    address: "192.0.2.61",
+    role: "interface",
+  });
+  const { seen } = await open(page, account);
+  await page.goto("./networks");
+  await page.getByRole("button", { name: `Rename or change the network Old ${id}` }).click();
+  const label = page.locator('section[aria-labelledby="edit-network"]').getByLabel("Label");
+  await label.fill(`New ${id}`);
+  await label.press("Enter");
+  await expect(page.getByText(`Network New ${id} saved.`)).toBeVisible();
+
+  await page.goto(`./items/${item.hid}`);
+  const part = region(page, "Addresses");
+  await part.getByRole("button", { name: /^Change the address/ }).click();
+  const address = part.getByLabel("Address (required)");
+  await address.fill("2001:DB8:0::61");
+  await address.press("Enter");
+  await expect(part.getByText("Address 2001:db8::61 saved.")).toBeVisible();
+  await expectClean(page, seen);
+});
+
+test("a preview with one rejected row says what to do about that one, and each reason once", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `kept-${id}` });
+  const { seen } = await open(page, account);
+  const read = async (rows: string[]) => {
+    await page.goto("./import");
+    await page.getByLabel("File", { exact: true }).setInputFiles({
+      name: `items-${id}.csv`,
+      mimeType: "text/csv",
+      buffer: Buffer.from(["hid,hostname,quantity", ...rows, ""].join("\n")),
+    });
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+  };
+  const apply = page.getByTestId("apply");
+  // The whole file is rejected: there is no rest to apply.
+  await read([`,bad-${id},none`]);
+  await expect(apply).toContainText("1 row rejected. Correct it and preview again.");
+  await expect(apply.getByRole("button", { name: /^Apply/ })).toHaveCount(0);
+
+  await read([`${item.hid},kept-${id},1`, `,bad-${id},none`]);
+  await expect(apply).toContainText(
+    "1 row rejected. Correct it and preview again, or apply the rest without it.",
+  );
+  await apply.getByRole("button", { name: "Apply the other 1 row" }).click();
+  await expect(page.getByTestId("preview-applied")).toBeVisible();
+  const rejected = page.getByTestId("preview-rows").locator('tr[data-outcome="rejected"]');
+  await expect(rejected.locator("li.reason")).toHaveCount(1);
+  await expectClean(page, seen);
+});

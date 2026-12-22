@@ -164,7 +164,7 @@ export function AllAddresses() {
         }
         rowId={(address) => address.hid}
         rowLink={(address) => holderPath(address) ?? "/addresses"}
-        shortFilter="network.label:eq:Red address:prefix:192.0.2."
+        shortFilter="address:prefix:192.0.2. network.label:eq:Red"
         quickFields={["address", "item.name", "group.name"]}
         startFilter={startFilter}
       />
@@ -354,9 +354,9 @@ export function Networks() {
             save={(body) =>
               api.request("patch", "/api/v1/networks/{hid}", { path: { hid: open.hid }, body })
             }
-            onSaved={() => {
+            onSaved={(network) => {
               setEditing("");
-              changed(saved(`Network ${open.label}`));
+              changed(saved(`Network ${network.label}`));
             }}
             onReload={networks.reload}
             onRemoved={removed.heard}
