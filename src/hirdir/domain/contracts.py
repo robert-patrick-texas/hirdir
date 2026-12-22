@@ -65,6 +65,7 @@ from hirdir.domain.errors import (
     Invalid,
     NoSuchRecord,
     NotFound,
+    counted,
     is_retired,
     no_such,
     not_valid,
@@ -868,7 +869,8 @@ def retire_agreement(db: Session, context: AuditContext, hid: str, row_version: 
     held = contracts_in(db, [agreement.hid])[agreement.hid]
     if held and agreement.record_status != "retired":
         raise Conflict(
-            f"{held} contracts that are not retired are in this agreement",
+            f"{counted(held, 'contract')} that {'is' if held == 1 else 'are'} not retired "
+            f"{'is' if held == 1 else 'are'} in this agreement",
             {"record_status": "take the contracts out of it, or retire them, first"},
         )
     records.apply(

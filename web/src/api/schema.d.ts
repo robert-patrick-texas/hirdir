@@ -35,7 +35,7 @@ export interface paths {
      * at the database. The share of the processor is of one processor, which the
      * process passes where several requests are in the database at once. Kept in memory
      * and read from there: it asks nothing of the database but who is signed in, and it
-     * is never refused (P-265, P-266).
+     * is never refused.
      */
     get: {
       parameters: {
@@ -83,10 +83,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AddressOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -118,10 +118,10 @@ export interface paths {
             "application/json": components["schemas"]["AddressOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -147,10 +147,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AddressOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -174,10 +174,10 @@ export interface paths {
             "application/json": components["schemas"]["AddressOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -197,10 +197,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -226,10 +226,10 @@ export interface paths {
             "application/json": components["schemas"]["AddressOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -264,10 +264,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AgreementOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -297,10 +297,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -327,10 +327,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -359,10 +359,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -392,10 +392,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContractContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -427,10 +427,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -456,10 +456,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -486,10 +486,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -530,10 +530,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementRenewed"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -564,10 +564,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -594,10 +594,10 @@ export interface paths {
             "application/json": components["schemas"]["AgreementTerm"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -606,7 +606,7 @@ export interface paths {
   "/api/v1/audit-events": {
     /**
      * List audit events, newest first unless a sort says otherwise. Each answers the
-     * kind of the account that acted and, for an agent's, the person it was for (P-316).
+     * kind of the account that acted and, for an agent's, the person it was for.
      */
     get: {
       parameters: {
@@ -615,9 +615,9 @@ export interface paths {
           record_hid?: string;
           action?: string;
           actor_hid?: string;
-          /** The events of the accounts of one kind: `agent` gives every change made by an agent (P-316). */
+          /** The events of the accounts of one kind: `agent` gives every change made by an agent. */
           actor_kind?: "person" | "service" | "agent" | null;
-          /** The events made by agents for this person (P-316). */
+          /** The events made by agents for this person. */
           for_hid?: string;
           request_id?: string;
           /** What to sort by: `at`, `actor_name`, `actor_kind`, `for_name`, `via`, `action`, `record_type`, `record_hid`. `-` in front for descending. Repeat or separate by commas. */
@@ -636,10 +636,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AuditEventOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -648,10 +648,9 @@ export interface paths {
   "/api/v1/auth/me": {
     /**
      * Return the signed-in user, with the role they hold right now, the contact they
-     * are and the operators they are behind, each with the version it is changed at
-     * (P-294). Its `notes` are null: the notes on an account are answered by the routes of
-     * users alone (P-281). The token of an agent is answered with its kind, the person
-     * answerable for it and the role its person holds it to (P-316).
+     * are and the operators they are behind, each with the version it is changed at. Its `notes` are null: the notes on an account are answered by the routes of
+     * users alone. The token of an agent is answered with its kind, the person
+     * answerable for it and the role its person holds it to.
      */
     get: {
       parameters: {
@@ -674,8 +673,8 @@ export interface paths {
     /**
      * Change the access code of the signed-in person, who gives the code they have. A
      * wrong one is a `422` on `current_access_code`, counted as a failed sign-in is, and a
-     * new one that is the current one a `422` on `access_code` (P-300). Every other session
-     * of the person ends, and the answer carries a new token for this one (P-295). For a
+     * new one that is the current one a `422` on `access_code`. Every other session
+     * of the person ends, and the answer carries a new token for this one. For a
      * session of any role; a service token is refused.
      */
     post: {
@@ -696,16 +695,16 @@ export interface paths {
             "application/json": components["schemas"]["SessionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Too Many Requests */
         429: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -715,9 +714,8 @@ export interface paths {
     /**
      * Change the name, the email, the numbers or the organization of the contact the
      * signed-in person is, by the rules of `PATCH /contacts/{hid}`. For a session of any
-     * role; a service token is refused. An account whose contact is retired is a `409`
-     * (P-294). A `contact_hid` that is not the account's contact now, as where the account
-     * has none, is a `409` `Stale version` (P-386).
+     * role; a service token is refused. An account whose contact is retired is a `409`. A `contact_hid` that is not the account's contact now, as where the account
+     * has none, is a `409` `Stale version`.
      */
     patch: {
       parameters: {
@@ -737,10 +735,10 @@ export interface paths {
             "application/json": components["schemas"]["MeOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -750,8 +748,8 @@ export interface paths {
     /**
      * Change the label or the colour of an operator the signed-in person is behind, by
      * the rules of `PATCH /operators/{hid}`. For a session of any role; a service token
-     * is refused. An operator that is not there is a `404` (P-294). One that the person is
-     * not behind now, as another's or a retired one, is a `409` `Stale version` (P-386).
+     * is refused. An operator that is not there is a `404`. One that the person is
+     * not behind now, as another's or a retired one, is a `409` `Stale version`.
      */
     patch: {
       parameters: {
@@ -773,10 +771,10 @@ export interface paths {
             "application/json": components["schemas"]["MeOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -785,7 +783,7 @@ export interface paths {
   "/api/v1/auth/new-access-code": {
     /**
      * Make an access code for a form to send, as the server makes every code: groups of
-     * four, as many as make it as long as `access_code_min_length` asks (P-300). Nothing is
+     * four, as many as make it as long as `access_code_min_length` asks. Nothing is
      * stored and nothing is written; it is saved as a typed code is, by the route of the
      * form, through the same checks. For a session or a token that holds a role.
      */
@@ -809,7 +807,7 @@ export interface paths {
   "/api/v1/auth/sign-in": {
     /**
      * Exchange a username and access code for a session token. An account that holds no
-     * role is refused with a `403` that says so and whom to ask (P-299).
+     * role is refused with a `403` that says so and whom to ask.
      */
     post: {
       parameters: {
@@ -832,25 +830,25 @@ export interface paths {
         /** Unauthorized */
         401: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** The access code is right and the account holds no role, of its own or through a group: it does not sign in. `help` is whom to ask (P-299). */
+        /** The access code is right and the account holds no role, of its own or through a group: it does not sign in. `help` is whom to ask. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Too Many Requests */
         429: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -905,10 +903,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CapacityLineOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -938,10 +936,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -965,10 +963,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -994,10 +992,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1028,10 +1026,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1061,10 +1059,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CapacityRecordOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1095,10 +1093,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityRecordOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1122,10 +1120,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityRecordOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1148,10 +1146,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1180,10 +1178,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityRecordOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1218,10 +1216,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CatalogEntryOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1248,10 +1246,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1277,10 +1275,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CatalogEntryOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1304,10 +1302,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1336,10 +1334,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1366,10 +1364,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1400,10 +1398,10 @@ export interface paths {
             "application/json": components["schemas"]["CatalogEntryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1427,10 +1425,10 @@ export interface paths {
             "application/json": components["schemas"]["ChoiceOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1457,10 +1455,10 @@ export interface paths {
             "application/json": components["schemas"]["ChoiceOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1482,10 +1480,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1511,10 +1509,10 @@ export interface paths {
             "application/json": components["schemas"]["ChoiceOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1549,10 +1547,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1560,7 +1558,7 @@ export interface paths {
     /**
      * Create a circuit group: circuits to be looked at and costed together. Its `kind`
      * is `network`, a carrier's network that a circuit's Z side may name, with its carrier,
-     * or `collection`, as it is unless said; a collection has no carrier (P-320).
+     * or `collection`, as it is unless said; a collection has no carrier.
      */
     post: {
       parameters: {
@@ -1583,10 +1581,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1612,10 +1610,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1639,10 +1637,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1668,10 +1666,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1681,7 +1679,7 @@ export interface paths {
     /**
      * List the circuits of a group, by name, retired ones too, which say so: those added
      * to it, and those whose Z side names it, `z_side` true, each once. A circuit there by
-     * its Z side alone has no membership, and `hid` null (P-320).
+     * its Z side alone has no membership, and `hid` null.
      */
     get: {
       parameters: {
@@ -1702,10 +1700,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitGroupMemberOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1713,7 +1711,7 @@ export interface paths {
     /**
      * Put circuits into a group, all together, each once. A retired group takes none,
      * and a retired circuit is added to none. A circuit whose Z side names the group is
-     * added and kept, so that it stays when its Z side is changed (P-320).
+     * added and kept, so that it stays when its Z side is changed.
      */
     post: {
       parameters: {
@@ -1738,10 +1736,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitGroupMemberOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1764,10 +1762,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1777,7 +1775,7 @@ export interface paths {
     /**
      * Retire a circuit group. Its circuits stay listed in it, and it takes no new one.
      * A network that a circuit that is not retired names on its Z side is refused, with
-     * those circuits in `depends_on` (P-320).
+     * those circuits in `depends_on`.
      */
     post: {
       parameters: {
@@ -1805,13 +1803,13 @@ export interface paths {
         /** Circuits that are not retired name it on their Z side: each is in `depends_on`, to be given another network or retired first. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1835,10 +1833,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1878,10 +1876,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1911,10 +1909,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1940,10 +1938,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1967,10 +1965,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -1996,10 +1994,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2026,10 +2024,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitCarrierOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2063,10 +2061,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCarrierOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2093,10 +2091,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2123,10 +2121,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCarrierOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2158,10 +2156,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2195,10 +2193,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2225,10 +2223,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2255,10 +2253,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2285,10 +2283,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitCostOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2320,10 +2318,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCostOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2346,10 +2344,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2376,10 +2374,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCostOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2406,10 +2404,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CircuitDeviceOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2441,10 +2439,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitDeviceOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2470,10 +2468,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2500,10 +2498,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitDeviceOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2530,10 +2528,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2564,10 +2562,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2591,10 +2589,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2655,10 +2653,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_AssignmentOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2690,10 +2688,10 @@ export interface paths {
             "application/json": components["schemas"]["AssignmentOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2717,10 +2715,10 @@ export interface paths {
             "application/json": components["schemas"]["AssignmentOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2740,10 +2738,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2769,10 +2767,10 @@ export interface paths {
             "application/json": components["schemas"]["AssignmentOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2807,10 +2805,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2837,10 +2835,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2864,10 +2862,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2875,7 +2873,7 @@ export interface paths {
     /**
      * Change a contact. Every place and owner it is assigned to shows the change at
      * once. A retired contact is brought back, by `record_status`, by an Admin alone: a
-     * `403` for any other role (P-298).
+     * `403` for any other role.
      */
     patch: {
       parameters: {
@@ -2897,10 +2895,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2909,7 +2907,7 @@ export interface paths {
   "/api/v1/contacts/{hid}/linked": {
     /**
      * Return the person a contact is: itself, the user it is and the operators it
-     * stands behind, the retired among them, marked so (P-297). Every role reads it.
+     * stands behind, the retired among them, marked so. Every role reads it.
      */
     get: {
       parameters: {
@@ -2927,10 +2925,10 @@ export interface paths {
             "application/json": components["schemas"]["Person"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -2940,7 +2938,7 @@ export interface paths {
     /**
      * Retire a contact. Its assignments stay, and show it as retired. `linked` says
      * what becomes of its user and of each operator it stands behind: a contact is not
-     * retired while its account or a label stands on it (P-297). One that retires the
+     * retired while its account or a label stands on it. One that retires the
      * user is an Admin's.
      */
     post: {
@@ -2969,29 +2967,26 @@ export interface paths {
         /** The request retires a user, and whoever asks is no Admin. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A linked record that is not retired is not said in `linked`: `errors` name `linked.user`, `linked.contact` and `linked.operators`, and `depends_on` lists each record that was not said. Or the version is stale, the account is retired already, or no Admin would be left. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** `linked` says something of a record that is not linked or is retired already, or keeps the user or an operator of a contact that is retired. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
     };
   };
   "/api/v1/contacts/{hid}/uses": {
-    /**
-     * List every record that names a contact, by kind, with the role it has there
-     * (P-205): at most 100 of each kind, by what each is known by, and how many in all.
-     */
+    /** List every record that names a contact, by kind, with the role it has there: at most 100 of each kind, by what each is known by, and how many in all. */
     get: {
       parameters: {
         query?: never;
@@ -3008,10 +3003,10 @@ export interface paths {
             "application/json": components["schemas"]["ContactUses"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3049,10 +3044,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CoverageOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3087,10 +3082,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContractOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3120,10 +3115,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3147,10 +3142,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3179,10 +3174,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3213,10 +3208,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ContractContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3249,10 +3244,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3278,10 +3273,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3308,10 +3303,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3351,10 +3346,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_CoverageOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3388,10 +3383,10 @@ export interface paths {
             "application/json": components["schemas"]["CoverageOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3418,10 +3413,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3451,10 +3446,10 @@ export interface paths {
             "application/json": components["schemas"]["CoverageOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3494,10 +3489,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractRenewed"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3528,10 +3523,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3559,10 +3554,10 @@ export interface paths {
             "application/json": components["schemas"]["ContractTerm"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3614,10 +3609,10 @@ export interface paths {
             "application/json": components["schemas"]["CountryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3643,10 +3638,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3675,10 +3670,10 @@ export interface paths {
             "application/json": components["schemas"]["CountryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3717,10 +3712,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_DeviceGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3752,10 +3747,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3764,7 +3759,7 @@ export interface paths {
   "/api/v1/device-groups/delete": {
     /**
      * Delete device groups that were a mistake, each judged by itself: one that another
-     * record depends on is refused, naming what (P-227, P-236).
+     * record depends on is refused, naming what.
      *
      * Its memberships, addresses, tags and registrations go with it; its members stay. A
      * group nested only in groups of the same request is deleted with them. With
@@ -3791,10 +3786,10 @@ export interface paths {
             "application/json": components["schemas"]["DeletedMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3820,10 +3815,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_DeviceGroupOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3832,7 +3827,7 @@ export interface paths {
   "/api/v1/device-groups/registrations": {
     /**
      * Tick and clear the boxes of external systems on several device groups, each as its
-     * own page does, with an audit event for each registration (P-349). A group that a
+     * own page does, with an audit event for each registration. A group that a
      * system shows no box on, or that is retired, is refused with why, and leaves the others
      * as they went. One that stood so already is counted, not refused.
      */
@@ -3857,10 +3852,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupsRegistered"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3869,8 +3864,8 @@ export interface paths {
   "/api/v1/device-groups/retire": {
     /**
      * Retire several device groups at once, each as its own retire route does, with an
-     * audit event each (P-228). One retired already is counted, not refused. A stack or a
-     * cluster that items run on is refused, with those items in `depends_on` (P-247).
+     * audit event each. One retired already is counted, not refused. A stack or a
+     * cluster that items run on is refused, with those items in `depends_on`.
      * With `dry_run` nothing is changed, and the answer is the same.
      */
     post: {
@@ -3894,10 +3889,10 @@ export interface paths {
             "application/json": components["schemas"]["RetiredMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3921,10 +3916,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -3950,17 +3945,17 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
     };
   };
   "/api/v1/device-groups/{hid}/hosted": {
-    /** List what runs on a stack or a cluster, and beneath each what runs on that (P-246). */
+    /** List what runs on a stack or a cluster, and beneath each what runs on that. */
     get: {
       parameters: {
         query?: {
@@ -3980,10 +3975,10 @@ export interface paths {
             "application/json": components["schemas"]["HostedList"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4017,10 +4012,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_MemberOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4030,9 +4025,9 @@ export interface paths {
      *
      * One that is added to a stack as `master`, the master that is intended, takes the
      * mark from the member that had it. A member of a stack holds its position alone, and
-     * one given none takes the lowest free one (P-219). With `drop_identity` a member of a
+     * one given none takes the lowest free one. With `drop_identity` a member of a
      * stack gives up its own hostname, FQDN, addresses and location in the same change, and
-     * `disposition` and `expected_online` are the item's from it (P-217).
+     * `disposition` and `expected_online` are the item's from it.
      */
     post: {
       parameters: {
@@ -4057,10 +4052,10 @@ export interface paths {
             "application/json": components["schemas"]["MemberOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4073,7 +4068,7 @@ export interface paths {
      * Marking a member as the intended master of a stack takes the mark from the member
      * that had it. The master that is seen is recorded on the stack itself. With `left_on`,
      * `item` says what the item is to have from the end, changed after the end in the
-     * same change (P-218).
+     * same change.
      */
     patch: {
       parameters: {
@@ -4096,10 +4091,10 @@ export interface paths {
             "application/json": components["schemas"]["MemberOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4108,7 +4103,7 @@ export interface paths {
   "/api/v1/device-groups/{hid}/resolution": {
     /**
      * Why the group has each value it may have from a group it is nested in: its own,
-     * then each group above it, which decides and which are passed over (P-176).
+     * then each group above it, which decides and which are passed over.
      */
     get: {
       parameters: {
@@ -4126,10 +4121,10 @@ export interface paths {
             "application/json": components["schemas"]["Resolution"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4140,7 +4135,7 @@ export interface paths {
      * Retire a device group. Its record is kept, and its current memberships end today.
      *
      * A stack or a cluster that items run on is refused, a `409` that names them in
-     * `depends_on` (P-247).
+     * `depends_on`.
      */
     post: {
       parameters: {
@@ -4168,13 +4163,13 @@ export interface paths {
         /** Items run on it: each is in `depends_on`, to be given another host or retired first. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4198,10 +4193,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4228,10 +4223,10 @@ export interface paths {
             "text/csv": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4241,7 +4236,7 @@ export interface paths {
     /**
      * Export every table at once: one zip, a file to each table, named as `examples/`
      * names it, in the order files are loaded, each the whole table in the form that loads
-     * back, its stored values and its retired and drafts among them (P-286). The users are
+     * back, its stored values and its retired and drafts among them. The users are
      * not in it. Audited: that the whole inventory was taken out, by whom and when.
      */
     post: {
@@ -4262,10 +4257,10 @@ export interface paths {
             "application/zip": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4274,8 +4269,8 @@ export interface paths {
   "/api/v1/exports/netops": {
     /**
      * Write what hirdir shares with other tools as a bundle, in the format the projects
-     * share (P-346): the devices, with their groups, circuits, places, operators and carrier
-     * networks, the catalog (P-391), and a tombstone for each record that has ended. For one
+     * share: the devices, with their groups, circuits, places, operators and carrier
+     * networks, the catalog, and a tombstone for each record that has ended. For one
      * system it holds what is registered with it, what that is tied to, and the whole
      * catalog. It is read as of one moment, and is always a full one. It holds no contact,
      * contract or cost. Few are written at once: one more is answered `503` with
@@ -4298,10 +4293,10 @@ export interface paths {
             "application/json": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4311,7 +4306,7 @@ export interface paths {
     /**
      * List what the bundle leaves out, and why, since the format has no place for it: a
      * site with no code, and for one system a record that is registered with it and is no
-     * device, such as a part, a member of a stack or a draft (P-352).
+     * device, such as a part, a member of a stack or a draft.
      */
     get: {
       parameters: {
@@ -4330,10 +4325,10 @@ export interface paths {
             "application/json": components["schemas"]["LeftOutList"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4342,7 +4337,7 @@ export interface paths {
   "/api/v1/exports/tables": {
     /**
      * List every table that a file is taken for, in the order files are loaded, each
-     * with how many records it holds and the columns of its file (P-286).
+     * with how many records it holds and the columns of its file.
      *
      * A table that holds nothing is exported all the same: as CSV it is its header row and
      * no more, the template of its import.
@@ -4396,10 +4391,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ExternalIdOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4430,10 +4425,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalIdOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4457,10 +4452,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalIdOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4483,10 +4478,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4512,10 +4507,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalIdOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4550,10 +4545,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ExternalSystemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4584,10 +4579,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4611,10 +4606,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4640,10 +4635,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4674,10 +4669,10 @@ export interface paths {
             "application/json": components["schemas"]["ExternalSystemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4716,10 +4711,10 @@ export interface paths {
             "application/json": components["schemas"]["GeographyTree"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4729,7 +4724,7 @@ export interface paths {
     /**
      * Say that the process is running. Needs no sign-in. It reads no database and runs
      * on the event loop, so it waits for no turn and no thread: a busy server answers it
-     * at once (P-368).
+     * at once.
      */
     get: {
       parameters: {
@@ -4799,10 +4794,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ImportJobOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4813,20 +4808,19 @@ export interface paths {
      * Work out what importing a file would do, and store that as a preview.
      *
      * Nothing is changed. Each row comes back as `create`, `update` with the fields it
-     * changes, `unchanged`, `unmatched` where it finds no record in the mode `update`
-     * (P-334), or `rejected` with the reasons. A file of more than a hundred
+     * changes, `unchanged`, `unmatched` where it finds no record in the mode `update`, or `rejected` with the reasons. A file of more than a hundred
      * rows is read and checked, stored, and answered `202` at once: the background work
-     * previews it, and `GET /imports/{hid}` follows it until it is `previewed` (P-325).
+     * previews it, and `GET /imports/{hid}` follows it until it is `previewed`.
      */
     post: {
       parameters: {
         query?: {
           /** The records the file holds. A JSON file may name it instead. */
           entity?: "countries" | "states" | "tags" | "vendors" | "catalog_entries" | "contacts" | "vendor_contacts" | "operators" | "regions" | "sites" | "locations" | "contact_assignments" | "owners" | "owner_members" | "networks" | "external_systems" | "agreements" | "contracts" | "contract_contacts" | "purchase_requests" | "purchase_lines" | "items" | "device_groups" | "device_group_members" | "item_replacements" | "addresses" | "contract_coverage" | "registrations" | "capacity_lines" | "circuit_groups" | "circuits" | "circuit_carriers" | "circuit_costs" | "circuit_contacts" | "circuit_devices" | "external_ids" | null;
-          /** Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched` (P-334). */
+          /** Left out, `upsert`, or what a JSON file says. `update` changes only the records that are there: a row that finds none is `unmatched`. */
           mode?: "create" | "upsert" | "update" | null;
           file_name?: string | null;
-          /** A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each (P-248, P-333). */
+          /** A file of items or of device groups: the external system it was read from, by its HID or its name. Its rows are then matched first by `external_id`, that system's identifier of each. */
           system?: string | null;
           /** With `system`: the file is everything that system reports, so that each item registered with it that no row names, or each device group for a file of device groups, is marked `not_reported` once the file is applied whole. */
           complete?: boolean;
@@ -4857,16 +4851,16 @@ export interface paths {
             "application/json": components["schemas"]["ImportPreview"];
           };
         };
-        /** More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed` (P-325). */
+        /** More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed`. */
         202: {
           content: {
             "application/json": components["schemas"]["ImportPreview"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4890,10 +4884,10 @@ export interface paths {
             "application/json": components["schemas"]["ImportJobOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4931,16 +4925,16 @@ export interface paths {
             "application/json": components["schemas"]["ImportJobOut"];
           };
         };
-        /** It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end (P-325), or it is of a release before 0.7.0. */
+        /** It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end, or it is of a release before 0.7.0. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Rows are rejected, and `skip_rejected` is not given. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4950,7 +4944,7 @@ export interface paths {
     /**
      * List the records an import made, a row of the file each, by row, with what each
      * is now; and after them, whole, the vendors and catalog entries it made only because a
-     * row named them (P-234). Nothing new is stored: each is read from the rows and the
+     * row named them. Nothing new is stored: each is read from the rows and the
      * audit trail.
      */
     get: {
@@ -4972,10 +4966,10 @@ export interface paths {
             "application/json": components["schemas"]["ImportCreated"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -4986,7 +4980,7 @@ export interface paths {
      * List the rows of a preview, in the order of the file unless a sort says otherwise.
      *
      * Each says what the preview found, and once it is applied, what the apply did with it.
-     * A job that is still `previewing` is answered `409` (P-325).
+     * A job that is still `previewing` is answered `409`.
      */
     get: {
       parameters: {
@@ -4995,7 +4989,7 @@ export interface paths {
           outcome?: "create" | "update" | "unchanged" | "unmatched" | "rejected" | null;
           /** Only rows the apply did this with. */
           applied_outcome?: "create" | "update" | "unchanged" | "unmatched" | "stale" | "rejected" | null;
-          /** Only rows that have a note (P-364). */
+          /** Only rows that have a note. */
           noted?: boolean;
           /** What to sort by: `row`, `key`, `outcome`, `applied_outcome`. `-` in front for descending. Repeat or separate by commas. */
           sort?: string[] | null;
@@ -5015,16 +5009,16 @@ export interface paths {
             "application/json": components["schemas"]["Page_ImportRowOut_"];
           };
         };
-        /** The job is still `previewing`: its rows are listed once it is previewed (P-325). */
+        /** The job is still `previewing`: its rows are listed once it is previewed. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5032,7 +5026,7 @@ export interface paths {
   };
   "/api/v1/item-replacements/{hid}/remove": {
     /**
-     * Remove a replacement that was a mistake, with a reason (P-238).
+     * Remove a replacement that was a mistake, with a reason.
      *
      * The audit event of the removal holds what it was, and each of the two items has an
      * event of it. What it handed over, memberships, connections of circuits and
@@ -5059,10 +5053,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5101,10 +5095,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ItemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5131,10 +5125,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5147,7 +5141,7 @@ export interface paths {
      * Nothing is changed. Each row comes back with what it was and what it would be. A
      * change of more than a hundred items is checked, stored, and answered `202` at once:
      * the background work previews it, and `GET /imports/{hid}` follows it until it is
-     * `previewed` (P-325).
+     * `previewed`.
      */
     post: {
       parameters: {
@@ -5170,16 +5164,16 @@ export interface paths {
             "application/json": components["schemas"]["ImportPreview"];
           };
         };
-        /** More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed` (P-325). */
+        /** More than a hundred rows: stored as a job that is `previewing`, with no rows yet. The background work previews it; `GET /imports/{hid}` says how far it has got, `rows_previewed` of `row_count`, and that it is `previewed`. */
         202: {
           content: {
             "application/json": components["schemas"]["ImportPreview"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5217,16 +5211,16 @@ export interface paths {
             "application/json": components["schemas"]["ImportJobOut"];
           };
         };
-        /** It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end (P-325), or it is of a release before 0.7.0. */
+        /** It is still being previewed, or applied already, or being applied, or it failed: its preview in the background did not end, or it is of a release before 0.7.0. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** Rows are rejected, and `skip_rejected` is not given. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5235,7 +5229,7 @@ export interface paths {
   "/api/v1/items/delete": {
     /**
      * Delete items that were a mistake, each judged by itself: one that another record
-     * depends on is refused, naming what (P-227, P-236).
+     * depends on is refused, naming what.
      *
      * What belongs to an item alone goes with it. A record that only items of the same
      * request depend on, as a switch with its power supplies, is deleted with them. With
@@ -5262,10 +5256,10 @@ export interface paths {
             "application/json": components["schemas"]["DeletedMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5291,10 +5285,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ItemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5303,9 +5297,9 @@ export interface paths {
   "/api/v1/items/retire": {
     /**
      * Retire several items at once, each as its own retire route does, with an audit
-     * event each (P-228). One retired already is counted, not refused.
+     * event each. One retired already is counted, not refused.
      *
-     * What runs on each, and on that, is retired with it, and named in `hosted` (P-247).
+     * What runs on each, and on that, is retired with it, and named in `hosted`.
      * With `dry_run` nothing is changed, and the answer is the same.
      */
     post: {
@@ -5329,10 +5323,10 @@ export interface paths {
             "application/json": components["schemas"]["RetiredMany"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5356,10 +5350,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5385,10 +5379,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5420,10 +5414,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ItemOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5456,17 +5450,17 @@ export interface paths {
             "application/json": components["schemas"]["Page_AuditEventOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
     };
   };
   "/api/v1/items/{hid}/hosted": {
-    /** List what runs on an item, and beneath each what runs on that (P-246). */
+    /** List what runs on an item, and beneath each what runs on that. */
     get: {
       parameters: {
         query?: {
@@ -5486,10 +5480,10 @@ export interface paths {
             "application/json": components["schemas"]["HostedList"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5501,8 +5495,8 @@ export interface paths {
      *
      * The stack takes the item's host name, FQDN and addresses, and the location, planned
      * location, owner and operator it has of its own, which the item gives up in the same
-     * change and has from the stack from then on (P-243). It takes the item's registrations
-     * with the systems that identify the node as well (P-349). `members` are added after it.
+     * change and has from the stack from then on. It takes the item's registrations
+     * with the systems that identify the node as well. `members` are added after it.
      */
     post: {
       parameters: {
@@ -5527,10 +5521,10 @@ export interface paths {
             "application/json": components["schemas"]["DeviceGroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5557,10 +5551,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5572,9 +5566,9 @@ export interface paths {
      *
      * The other item is one that exists, or is created here. It takes over this item's
      * place in every group it is a current member of. An item is replaced, and takes
-     * another's place, as often as that happens (P-241). Neither is moved by a rule: each
+     * another's place, as often as that happens. Neither is moved by a rule: each
      * is changed only as the request names, the new one by `drop_identity`, `disposition`
-     * and `expected_online`, the old one by `old_item`, in the same change (P-242). The
+     * and `expected_online`, the old one by `old_item`, in the same change. The
      * registrations that follow the node go to the new one, unless `keep_registrations`.
      */
     post: {
@@ -5600,10 +5594,10 @@ export interface paths {
             "application/json": components["schemas"]["ReplacementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5613,7 +5607,7 @@ export interface paths {
     /**
      * Why the item has each value it may have from elsewhere: for each, the walk that
      * finds it, step by step, which step decides, which are passed over, and what a value
-     * of its own replaces (P-176).
+     * of its own replaces.
      */
     get: {
       parameters: {
@@ -5631,10 +5625,10 @@ export interface paths {
             "application/json": components["schemas"]["Resolution"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5643,7 +5637,7 @@ export interface paths {
   "/api/v1/items/{hid}/retire": {
     /**
      * Retire an item. Its record and history are kept. What runs on it, and on that, is
-     * retired with it, each by an event that names in `retired_with` the host (P-247).
+     * retired with it, each by an event that names in `retired_with` the host.
      */
     post: {
       parameters: {
@@ -5668,10 +5662,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5695,10 +5689,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5733,10 +5727,10 @@ export interface paths {
             "application/json": components["schemas"]["ItemOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5746,7 +5740,7 @@ export interface paths {
     /**
      * List the long reports that are kept and would be given now: the report, the
      * request whole, when it was worked out, how many times the server has given it
-     * since, and whether the database holds it, worked out ahead (P-275). Those the
+     * since, and whether the database holds it, worked out ahead. Those the
      * server has given come first, then what the database holds that nobody has asked
      * for yet.
      */
@@ -5773,7 +5767,7 @@ export interface paths {
      * one: those the server has given, and those the database holds, worked out ahead.
      * `differed` names each that was not the same, which none should be: one that was is
      * a defect to report. Audited as `kept_answers_checked`; it changes no record and
-     * leaves the kept answers good (P-157).
+     * leaves the kept answers good.
      */
     post: {
       parameters: {
@@ -5833,10 +5827,10 @@ export interface paths {
             "application/json": components["schemas"]["LifecycleRuleOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5871,10 +5865,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_LocationOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5901,10 +5895,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5930,10 +5924,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_LocationOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5957,10 +5951,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -5986,10 +5980,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6016,10 +6010,10 @@ export interface paths {
             "application/json": components["schemas"]["PlaceEffective"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6043,10 +6037,10 @@ export interface paths {
             "application/json": components["schemas"]["OpeningOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6073,10 +6067,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6110,10 +6104,10 @@ export interface paths {
             "application/json": components["schemas"]["LocationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6137,10 +6131,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6175,10 +6169,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_NetworkOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6205,10 +6199,10 @@ export interface paths {
             "application/json": components["schemas"]["NetworkOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6232,10 +6226,10 @@ export interface paths {
             "application/json": components["schemas"]["NetworkOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6255,10 +6249,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6284,10 +6278,10 @@ export interface paths {
             "application/json": components["schemas"]["NetworkOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6322,10 +6316,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_OperatorOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6352,10 +6346,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6379,10 +6373,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6393,7 +6387,7 @@ export interface paths {
      * retired operator is brought back, by `record_status`, by an Admin alone: a `403`
      * for any other role. It is not brought back onto a contact that is retired: a `409`
      * on `record_status` that names the contact, which is brought back first or taken
-     * off the label, in the same change or before (P-298).
+     * off the label, in the same change or before.
      */
     patch: {
       parameters: {
@@ -6415,10 +6409,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6429,7 +6423,7 @@ export interface paths {
      * What an operator is on, and how: each place and group given it, the items that
      * have it from each, what beneath each has it too and what is another's, and the items
      * that have it as their own or from the item they are in. Every count comes with the
-     * filter of the item list that lists it (P-177).
+     * filter of the item list that lists it.
      */
     get: {
       parameters: {
@@ -6450,10 +6444,10 @@ export interface paths {
             "application/json": components["schemas"]["OperatorAssignments"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6462,7 +6456,7 @@ export interface paths {
   "/api/v1/operators/{hid}/linked": {
     /**
      * Return the person behind an operator: its contact, the user that contact is and
-     * every operator of that contact, the retired among them, marked so (P-297). Every
+     * every operator of that contact, the retired among them, marked so. Every
      * role reads it.
      */
     get: {
@@ -6481,10 +6475,10 @@ export interface paths {
             "application/json": components["schemas"]["Person"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6495,7 +6489,7 @@ export interface paths {
      * Release what an operator is on: retired, the label stands for nothing, and each
      * thing it was on has the operator of the next level up, or none. `linked` says what
      * becomes of its contact, of the user that contact is and of the other operators of
-     * that contact (P-297). One that retires the user is an Admin's.
+     * that contact. One that retires the user is an Admin's.
      */
     post: {
       parameters: {
@@ -6523,19 +6517,19 @@ export interface paths {
         /** The request retires a user, and whoever asks is no Admin. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A linked record that is not retired is not said in `linked`: `errors` name `linked.user`, `linked.contact` and `linked.operators`, and `depends_on` lists each record that was not said. Or the version is stale, the account is retired already, or no Admin would be left. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** `linked` says something of a record that is not linked or is retired already, or keeps the user or an operator of a contact that is retired. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6570,10 +6564,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_OwnerOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6600,10 +6594,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6627,10 +6621,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6656,10 +6650,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6686,10 +6680,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_OwnerMemberOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6723,10 +6717,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerMemberOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6749,10 +6743,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6779,10 +6773,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerMemberOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6813,10 +6807,10 @@ export interface paths {
             "application/json": components["schemas"]["OwnerOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6846,10 +6840,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_UnlistedAddress_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6887,10 +6881,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_PurchaseLineOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6914,10 +6908,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6946,10 +6940,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -6988,10 +6982,10 @@ export interface paths {
             "application/json": components["schemas"]["ReceivedOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7026,10 +7020,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_PurchaseRequestOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7059,10 +7053,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseRequestOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7086,10 +7080,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseRequestOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7115,10 +7109,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseRequestOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7158,10 +7152,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_PurchaseLineOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7190,10 +7184,10 @@ export interface paths {
             "application/json": components["schemas"]["PurchaseLineOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7224,10 +7218,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ReferenceFileOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7266,10 +7260,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7298,10 +7292,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7325,10 +7319,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7352,10 +7346,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7381,10 +7375,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7418,10 +7412,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7449,10 +7443,10 @@ export interface paths {
             "application/json": components["schemas"]["Detached"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7482,10 +7476,10 @@ export interface paths {
             "application/octet-stream": string;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7519,10 +7513,10 @@ export interface paths {
             "application/json": components["schemas"]["ReferenceFileOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7557,10 +7551,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_RegionOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7587,10 +7581,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7614,10 +7608,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7646,10 +7640,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7676,10 +7670,10 @@ export interface paths {
             "application/json": components["schemas"]["PlaceEffective"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7706,10 +7700,10 @@ export interface paths {
             "application/json": components["schemas"]["OpeningOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7736,10 +7730,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7770,10 +7764,10 @@ export interface paths {
             "application/json": components["schemas"]["RegionOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7797,10 +7791,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7838,10 +7832,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_RegistrationOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7857,7 +7851,7 @@ export interface paths {
      * refused with a system that is not `registered`, a `422` on `system_hid`, and where the
      * system shows no box on the record, on `item_hid` or `group_hid`, which says why. An
      * `external_id` that another registration with the system has, which has not ended, is a
-     * `409` that names its record (P-349).
+     * `409` that names its record.
      */
     post: {
       parameters: {
@@ -7880,10 +7874,10 @@ export interface paths {
             "application/json": components["schemas"]["RegistrationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7907,10 +7901,10 @@ export interface paths {
             "application/json": components["schemas"]["RegistrationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7933,10 +7927,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -7945,7 +7939,7 @@ export interface paths {
      * Change a registration. One that ends is given the status `removed`, which is its
      * box cleared, and one that begins again `pending`, its box ticked: it is then not
      * confirmed yet, keeps its ID unless another has taken that, and is refused where a new
-     * one is. So is an `external_id` that another has (P-349).
+     * one is. So is an `external_id` that another has.
      */
     patch: {
       parameters: {
@@ -7967,10 +7961,10 @@ export interface paths {
             "application/json": components["schemas"]["RegistrationOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8025,10 +8019,10 @@ export interface paths {
             "application/json": components["schemas"]["AlertSeenOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8084,10 +8078,10 @@ export interface paths {
             "application/json": components["schemas"]["CapacityTryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8099,7 +8093,7 @@ export interface paths {
      * month in which a circuit or a line is in service only in part counted for its days,
      * as the carrier bills it; `monthly_cost`, what is billed for a month on `as_of`, and
      * `annual_cost`, twelve times that. Each row's `filter` lists its circuits; the
-     * totals count each circuit once (P-151).
+     * totals count each circuit once.
      */
     get: {
       parameters: {
@@ -8124,10 +8118,10 @@ export interface paths {
             "application/json": components["schemas"]["CircuitCostsOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8170,10 +8164,10 @@ export interface paths {
             "application/json": components["schemas"]["CoverageReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8210,10 +8204,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_DuplicateOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8255,10 +8249,10 @@ export interface paths {
             "application/json": components["schemas"]["EndOfLifeReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8294,10 +8288,10 @@ export interface paths {
             "application/json": components["schemas"]["ManagementOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8343,10 +8337,10 @@ export interface paths {
             "application/json": components["schemas"]["RenewalsReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8378,10 +8372,10 @@ export interface paths {
             "application/json": components["schemas"]["ReplacementsReport"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8419,10 +8413,10 @@ export interface paths {
             "application/json": components["schemas"]["SummaryOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8446,7 +8440,7 @@ export interface paths {
         };
       };
     };
-    /** Grant a role to one user or one group. An agent is never Admin (P-316). */
+    /** Grant a role to one user or one group. An agent is never Admin. */
     post: {
       parameters: {
         query?: never;
@@ -8465,16 +8459,16 @@ export interface paths {
             "application/json": components["schemas"]["GrantOut"];
           };
         };
-        /** Admin to a group that holds an agent, each agent in `depends_on`: an agent is never Admin (P-316). Or the user is retired. */
+        /** Admin to a group that holds an agent, each agent in `depends_on`: an agent is never Admin. Or the user is retired. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Admin to an agent, on `role` (P-316); or a role there is not. */
+        /** Admin to an agent, on `role`; or a role there is not. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8496,10 +8490,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8523,10 +8517,10 @@ export interface paths {
             "application/json": components["schemas"]["ServiceTokenOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8555,7 +8549,7 @@ export interface paths {
     /**
      * Give a setting a value. Null returns it to its default. A setting of the ceiling,
      * `busy_response_ms`, `busy_cpu_percent` or `busy_over_seconds`, holds from the moment
-     * it is stored (P-265).
+     * it is stored.
      */
     put: {
       parameters: {
@@ -8577,10 +8571,10 @@ export interface paths {
             "application/json": components["schemas"]["SettingOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8615,10 +8609,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_SiteOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8645,10 +8639,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8672,10 +8666,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8705,10 +8699,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8732,10 +8726,10 @@ export interface paths {
             "application/json": components["schemas"]["PlaceEffective"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8759,10 +8753,10 @@ export interface paths {
             "application/json": components["schemas"]["OpeningOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8789,10 +8783,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_ListedReference_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8823,10 +8817,10 @@ export interface paths {
             "application/json": components["schemas"]["SiteOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8850,10 +8844,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8878,10 +8872,10 @@ export interface paths {
             "application/json": components["schemas"]["StateOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8911,10 +8905,10 @@ export interface paths {
             "application/json": components["schemas"]["StateOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8936,10 +8930,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -8968,10 +8962,10 @@ export interface paths {
             "application/json": components["schemas"]["StateOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9017,10 +9011,10 @@ export interface paths {
             "application/json": components["schemas"]["TagOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9042,10 +9036,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9071,10 +9065,10 @@ export interface paths {
             "application/json": components["schemas"]["TagOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9117,10 +9111,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9144,10 +9138,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupDetail"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9167,10 +9161,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9196,10 +9190,10 @@ export interface paths {
             "application/json": components["schemas"]["GroupOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9222,16 +9216,16 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** The user is an agent and the group grants Admin: an agent is never Admin (P-316). Or the user is retired. */
+        /** The user is an agent and the group grants Admin: an agent is never Admin. Or the user is retired. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9252,10 +9246,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9266,20 +9260,20 @@ export interface paths {
      * List users, by username unless a sort says otherwise. `q` matches part of a
      * username or of the name of its contact; `contact` and `operator` find the gaps;
      * `kind` keeps one kind; and the retired accounts are left out unless `retired` asks
-     * for them. Each answers the roles it holds and where each comes from (P-307), read
+     * for them. Each answers the roles it holds and where each comes from, read
      * for the whole page at once.
      */
     get: {
       parameters: {
         query?: {
           q?: string;
-          /** `some`, the users that are a contact that is not retired; `none`, the people that are none, or whose contact is retired. A service account is in neither `none` (P-280). */
+          /** `some`, the users that are a contact that is not retired; `none`, the people that are none, or whose contact is retired. A service account is in neither `none`. */
           contact?: "any" | "some" | "none";
-          /** `some`, the users whose contact, not retired, stands behind an operator that is not retired; `none`, the people behind none (P-280). */
+          /** `some`, the users whose contact, not retired, stands behind an operator that is not retired; `none`, the people behind none. */
           operator?: "any" | "some" | "none";
-          /** `no`, the accounts that are not retired; `yes`, the retired with the rest; `only`, the retired alone. A retired account is in no gap: neither `none` holds it (P-296). */
+          /** `no`, the accounts that are not retired; `yes`, the retired with the rest; `only`, the retired alone. A retired account is in no gap: neither `none` holds it. */
           retired?: "no" | "yes" | "only";
-          /** The accounts of one kind: `person`, `service` or `agent` (P-316). */
+          /** The accounts of one kind: `person`, `service` or `agent`. */
           kind?: "person" | "service" | "agent" | null;
           /** What to sort by: `username`, `display_name`, `role`, `groups`, `operators`, `notes`, `kind`, `disabled`, `record_status`, `last_sign_in_at`. `-` in front for descending. Repeat or separate by commas. */
           sort?: string[] | null;
@@ -9297,10 +9291,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_UserOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9308,9 +9302,9 @@ export interface paths {
     /**
      * Create a user, and in the same change the contact it is, the operator it works
      * as, its role and its groups, each audited as if made by itself: where any part is
-     * refused, nothing is made (P-282, P-283). A person is made with a role, of its own or
-     * through a group, or it is a `422` on `role` (P-299). An agent names the person
-     * answerable for it and is never Admin (P-316). The access code in the answer is not
+     * refused, nothing is made. A person is made with a role, of its own or
+     * through a group, or it is a `422` on `role`. An agent names the person
+     * answerable for it and is never Admin. The access code in the answer is not
      * shown again.
      */
     post: {
@@ -9331,10 +9325,10 @@ export interface paths {
             "application/json": components["schemas"]["UserCreated"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9342,15 +9336,15 @@ export interface paths {
   };
   "/api/v1/users/export": {
     /**
-     * Export the users as CSV, a row to each, by username (P-288): its person, the role
+     * Export the users as CSV, a row to each, by username: its person, the role
      * in force, its groups and operators, its kind, its state and its record status, when
      * it last signed in, and its notes. The retired accounts are left out unless `retired`
-     * asks for them (P-296). No access code, token or hash of either is in it. Audited.
+     * asks for them. No access code, token or hash of either is in it. Audited.
      */
     post: {
       parameters: {
         query?: {
-          /** `no`, the accounts that are not retired, as the list of users shows them; `yes`, the retired with the rest; `only`, the retired alone (P-296). */
+          /** `no`, the accounts that are not retired, as the list of users shows them; `yes`, the retired with the rest; `only`, the retired alone. */
           retired?: "no" | "yes" | "only";
         };
         path?: never;
@@ -9364,10 +9358,10 @@ export interface paths {
             "text/csv": unknown;
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9391,21 +9385,21 @@ export interface paths {
             "application/json": components["schemas"]["UserOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
     };
     /**
      * Change a user: its username, its contact, its notes, whether it is disabled, or
-     * the person answerable for an agent, which hands it over (P-316). Disabling a user
+     * the person answerable for an agent, which hands it over. Disabling a user
      * ends every session they have; a new username keeps them. The name, email and numbers
      * it shows are its contact's, changed by `PATCH /contacts/{hid}`. The kind is not
      * changed. Of a retired account only the username, the notes and its contact taken
-     * off are changed: anything else is a `409` (P-296).
+     * off are changed: anything else is a `409`.
      */
     patch: {
       parameters: {
@@ -9427,10 +9421,10 @@ export interface paths {
             "application/json": components["schemas"]["UserOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9439,7 +9433,7 @@ export interface paths {
   "/api/v1/users/{hid}/access-code": {
     /**
      * Give a user a new access code. Every session they have ends. A retired account
-     * is given none: a `409` (P-296).
+     * is given none: a `409`.
      */
     post: {
       parameters: {
@@ -9461,10 +9455,10 @@ export interface paths {
             "application/json": components["schemas"]["AccessCodeOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9472,9 +9466,9 @@ export interface paths {
   };
   "/api/v1/users/{hid}/bring-back": {
     /**
-     * Bring a retired account back (P-296, P-298): active and not disabled, with a new
+     * Bring a retired account back: active and not disabled, with a new
      * access code, which is not shown again, the role given and no group. A person is
-     * given a role, since an account with none does not sign in (P-299). `linked` brings
+     * given a role, since an account with none does not sign in. `linked` brings
      * back its retired contact with it, and those of that contact's retired operators it
      * names.
      */
@@ -9498,16 +9492,16 @@ export interface paths {
             "application/json": components["schemas"]["UserBroughtBack"];
           };
         };
-        /** The account is not retired; or its contact is retired and is not brought back with it, the contact named on `linked.contact`; or it is an agent whose person is retired and no other is named, on `answerable_hid` (P-316). */
+        /** The account is not retired; or its contact is retired and is not brought back with it, the contact named on `linked.contact`; or it is an agent whose person is retired and no other is named, on `answerable_hid`. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
-        /** A person is brought back with no `role`, or a role there is not, on `role` (P-299); or `linked` says what is not so. */
+        /** A person is brought back with no `role`, or a role there is not, on `role`; or `linked` says what is not so. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9516,7 +9510,7 @@ export interface paths {
   "/api/v1/users/{hid}/linked": {
     /**
      * Return the person a user is: itself, its contact, the operators of that contact
-     * and the agents answerable to it, the retired among them, marked so (P-297, P-316).
+     * and the agents answerable to it, the retired among them, marked so.
      * Every role reads it.
      */
     get: {
@@ -9535,10 +9529,10 @@ export interface paths {
             "application/json": components["schemas"]["Person"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9546,11 +9540,11 @@ export interface paths {
   };
   "/api/v1/users/{hid}/retire": {
     /**
-     * Retire the account of somebody who has left (P-296): every session ends, the
+     * Retire the account of somebody who has left: every session ends, the
      * access code is erased, the account leaves each of its groups and loses each role of
      * its own, and the tokens of a service account or an agent are revoked, each audited
      * as when done by itself. `linked` says what becomes of its contact, of the operators
-     * of that contact (P-297) and of the agents answerable to it (P-316). Refused where it
+     * of that contact and of the agents answerable to it. Refused where it
      * would leave no Admin.
      */
     post: {
@@ -9576,26 +9570,26 @@ export interface paths {
         /** The request retires a user, and whoever asks is no Admin. */
         403: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** A linked record that is not retired is not said in `linked`: `errors` name `linked.user`, `linked.contact` and `linked.operators`, and `depends_on` lists each record that was not said. Or the version is stale, the account is retired already, or no Admin would be left. */
         409: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
         /** `linked` says something of a record that is not linked or is retired already, or keeps the user or an operator of a contact that is retired. */
         422: {
           content: {
-            "application/json": components["schemas"]["Problem"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
     };
   };
   "/api/v1/users/{hid}/service-tokens": {
-    /** List the tokens of a service account or an agent (P-316). */
+    /** List the tokens of a service account or an agent. */
     get: {
       parameters: {
         query?: never;
@@ -9612,18 +9606,18 @@ export interface paths {
             "application/json": components["schemas"]["ServiceTokenOut"][];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
     };
     /**
-     * Create a token for a service account or an agent (P-316). The secret in the
+     * Create a token for a service account or an agent. The secret in the
      * answer is not shown again. A token of an account that holds no role, or of an agent
-     * whose person cannot answer for it, is made, and refused until it can (P-299).
+     * whose person cannot answer for it, is made, and refused until it can.
      */
     post: {
       parameters: {
@@ -9645,10 +9639,10 @@ export interface paths {
             "application/json": components["schemas"]["ServiceTokenCreated"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9670,10 +9664,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9711,10 +9705,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_VendorOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9741,10 +9735,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9768,10 +9762,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9797,10 +9791,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9831,10 +9825,10 @@ export interface paths {
             "application/json": components["schemas"]["Page_VendorContactOut_"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9866,10 +9860,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9895,10 +9889,10 @@ export interface paths {
         204: {
           content?: never;
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9925,10 +9919,10 @@ export interface paths {
             "application/json": components["schemas"]["VendorContactOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9961,10 +9955,10 @@ export interface paths {
             "application/json": components["schemas"]["PortfolioOut"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -9988,10 +9982,10 @@ export interface paths {
             "application/json": components["schemas"]["RecordSystems"];
           };
         };
-        /** Validation Error */
+        /** Invalid input: `errors` names each field. */
         422: {
           content: {
-            "application/json": components["schemas"]["HTTPValidationError"];
+            "application/problem+json": components["schemas"]["Problem"];
           };
         };
       };
@@ -10007,14 +10001,14 @@ export interface components {
       help: components["schemas"]["AboutHelp"];
       /** the software, which is hirdir whatever the site calls it */
       name: string;
-      /** the name the site gives the product (P-168) */
+      /** the name the site gives the product */
       product_name: string;
       python: string;
       schema_revision: string | null;
       sqlite: string;
       version: string;
     };
-    /** Whom to ask: the team that runs this installation, each blank one null (P-169). */
+    /** Whom to ask: the team that runs this installation, each blank one null. */
     AboutHelp: {
       email: string | null;
       organization: string | null;
@@ -10031,7 +10025,7 @@ export interface components {
     };
     /**
      * An account as another names it: the person an agent is answerable to, or an agent
-     * of a person (P-316).
+     * of a person.
      */
     AccountRef: {
       hid: string;
@@ -10098,7 +10092,7 @@ export interface components {
       network_hid: string | null;
       role: string;
     };
-    /** What becomes of one agent of a person who is retired (P-316). */
+    /** What becomes of one agent of a person who is retired. */
     AgentPlan: {
       /** `retire` retires the agent with the person, its tokens revoked; `hand_over` makes `user_hid` answerable for it. */
       action: "retire" | "hand_over";
@@ -10149,7 +10143,7 @@ export interface components {
       hid: string;
       /** Its period has ended, and it still says it is active. */
       lapsed: boolean;
-      /** Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it (D-180). */
+      /** Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it. */
       members_to_review: components["schemas"]["ContractRef"][];
       name: string;
       /** The term that begins on a day to come. Until then the present one runs on. */
@@ -10244,7 +10238,7 @@ export interface components {
       lapsed: boolean;
       left_behind: number;
       members: components["schemas"]["MemberRenewedOut"][];
-      /** Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it (D-180). */
+      /** Its members that still say their renewal is pending or that they have expired while it runs on: no renewal of an agreement changes them, and a person makes each active, takes it out, or retires it. */
       members_to_review: components["schemas"]["ContractRef"][];
       name: string;
       /** The term that begins on a day to come. Until then the present one runs on. */
@@ -10362,14 +10356,14 @@ export interface components {
     AuditEventOut: {
       action: string;
       actor_hid: string | null;
-      /** The kind of the account that acted, `person`, `service` or `agent`; null for the system (P-316). */
+      /** The kind of the account that acted, `person`, `service` or `agent`; null for the system. */
       actor_kind: "person" | "service" | "agent" | null;
       actor_name: string | null;
       at: string;
       changes: {
         [key: string]: unknown;
       }[];
-      /** Of an event made by an agent: the person it was answerable to when the event was made. Null for every other (P-316). */
+      /** Of an event made by an agent: the person it was answerable to when the event was made. Null for every other. */
       for_hid: string | null;
       /** The username of that person, read now: a history writes `agent-reconcile for sam`. */
       for_name: string | null;
@@ -10381,13 +10375,13 @@ export interface components {
     };
     /**
      * A retired user brought back, the role it is given and what is brought back with
-     * it (P-298, P-299).
+     * it.
      */
     BringBack: {
-      /** Of an agent: the person answerable for it from then on, a user of the kind `person` who is not retired. Left out, it stays its person's; where that person is retired, it is a `409` on `answerable_hid` that names them. Given for another kind, a `422` (P-316). */
+      /** Of an agent: the person answerable for it from then on, a user of the kind `person` who is not retired. Left out, it stays its person's; where that person is retired, it is a `409` on `answerable_hid` that names them. Given for another kind, a `422`. */
       answerable_hid?: string | null;
       linked?: components["schemas"]["LinkedBack"] | null;
-      /** `viewer`, `inventory` or `admin`, granted in the same change. A person is given one, since an account with no role does not sign in: left out, it is a `422` on `role`. A service account and an agent may be brought back with none (P-299), and an agent is never Admin (P-316). */
+      /** `viewer`, `inventory` or `admin`, granted in the same change. A person is given one, since an account with no role does not sign in: left out, it is a `422` on `role`. A service account and an agent may be brought back with none, and an agent is never Admin. */
       role?: string | null;
       row_version: number;
     };
@@ -10403,7 +10397,7 @@ export interface components {
       hids?: string[] | null;
       include_archived?: boolean;
       include_drafts?: boolean;
-      /** The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why (P-349). */
+      /** The external systems to register each item with, by HID: their box is ticked, and a row where one shows no box is rejected, with why. */
       register_with?: string[];
       remove_tags?: string[];
       /** Columns of an import and their new values. Null clears a field. */
@@ -10721,7 +10715,7 @@ export interface components {
       est_value: string | null;
       function: string | null;
       hid: string;
-      /** How many items are of the model, as the item list counts them (P-180): major and minor, drafts, retired items and items in Archived left out. */
+      /** How many items are of the model, as the item list counts them: major and minor, drafts, retired items and items in Archived left out. */
       items: number;
       kind: string;
       ldos: string | null;
@@ -10819,7 +10813,7 @@ export interface components {
       row_version: number;
       sort?: number;
     };
-    /** What a circuit would be today if it were counted at its other side (P-374 (5)). */
+    /** What a circuit would be today if it were counted at its other side. */
     CircuitAtOtherSide: {
       /** Whether it would be in service today. */
       in_service: boolean;
@@ -10839,10 +10833,7 @@ export interface components {
       /** Left out, the circuit's primary carrier. */
       vendor_hid?: string | null;
     };
-    /**
-     * A segment of a circuit's path from its A side to its Z side, with its carrier
-     * (P-347). A carrier may have several.
-     */
+    /** A segment of a circuit's path from its A side to its Z side, with its carrier. A carrier may have several. */
     CircuitCarrierOut: {
       /** The ID this carrier gives the segment. */
       carrier_circuit_id: string | null;
@@ -10878,7 +10869,7 @@ export interface components {
       enterprise_circuit_id: string | null;
       /** The HID of the circuit. */
       hid: string;
-      /** The interface the circuit lands on, as the device names it (P-330). */
+      /** The interface the circuit lands on, as the device names it. */
       interface: string | null;
       /** The HID of the connection, a device of the circuit. */
       link_hid: string;
@@ -11045,14 +11036,14 @@ export interface components {
     };
     /**
      * An item or a device group that a circuit connects, on one of its sides. On
-     * either side it receives at the download rate and sends at the upload rate (P-388).
+     * either side it receives at the download rate and sends at the upload rate.
      */
     CircuitDeviceOut: {
       circuit_hid: string;
       created_at: string;
       group_hid: string | null;
       hid: string;
-      /** The interface the circuit lands on, as the device names it (P-330). */
+      /** The interface the circuit lands on, as the device names it. */
       interface: string | null;
       item_hid: string | null;
       /** What the device is called: an item's name, a group's name. */
@@ -11077,15 +11068,15 @@ export interface components {
     };
     /** The values a circuit has in force, each with where it came from. */
     CircuitEffective: {
-      /** The carrier's account team in force (P-149): its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it. */
+      /** The carrier's account team in force: its own, or its primary carrier's, `vendor`. Null in a list unless `fields` asks for it. */
       account_managers?: components["schemas"]["CarrierContacts"] | null;
       /** The download rate in force, what each end receives: its own, or the full rate of the port, `port`. */
       down_mbps: components["schemas"]["EffectiveValue"];
-      /** The site contacts of each side, its own or its location's with the level they came from (P-149). Null in a list unless `fields` asks for it. */
+      /** The site contacts of each side, its own or its location's with the level they came from. Null in a list unless `fields` asks for it. */
       site_contacts?: components["schemas"]["SiteContacts"] | null;
-      /** The carrier's support desk in force (P-149), as `account_managers`. */
+      /** The carrier's support desk in force, as `account_managers`. */
       support_contacts?: components["schemas"]["CarrierContacts"] | null;
-      /** Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from` (P-155). */
+      /** Its own, or `default_circuit_weight` with the source `setting`, raised to `minimum_circuit_weight` where it is below it, with `raised_from`. */
       support_weight: components["schemas"]["EffectiveWeight"];
       /** The upload rate in force, what each end sends: its own, or the full rate of the port, `port`. */
       up_mbps: components["schemas"]["EffectiveValue"];
@@ -11093,7 +11084,7 @@ export interface components {
       z_activated_on: components["schemas"]["EffectiveValue"];
       /** The Z side's disconnection in force, as `z_installed_on`. */
       z_disconnected_on: components["schemas"]["EffectiveValue"];
-      /** The Z side's installation in force (P-320): its own, `own`, or the A side's, `a_side`, or none. */
+      /** The Z side's installation in force: its own, `own`, or the A side's, `a_side`, or none. */
       z_installed_on: components["schemas"]["EffectiveValue"];
     };
     /** A new circuit group. */
@@ -11110,7 +11101,7 @@ export interface components {
     };
     /**
      * One circuit in one group: added to it, or there because its Z side names it, or
-     * both, listed once (P-320).
+     * both, listed once.
      */
     CircuitGroupMemberOut: {
       circuit: components["schemas"]["CircuitRef"];
@@ -11129,7 +11120,7 @@ export interface components {
     };
     /**
      * Circuits that may land at different sites, looked at and costed together: a
-     * carrier's network, which a Z side may name, or a collection (P-319).
+     * carrier's network, which a Z side may name, or a collection.
      */
     CircuitGroupOut: {
       /** Twelve times the monthly cost. */
@@ -11138,7 +11129,7 @@ export interface components {
       carrier: components["schemas"]["VendorRef"] | null;
       /** A network's carrier, a vendor. */
       carrier_hid: string | null;
-      /** How many circuits it has, each once: those added to it and those whose Z side names it (P-320). */
+      /** How many circuits it has, each once: those added to it and those whose Z side names it. */
       circuits: number;
       created_at: string;
       created_by: string | null;
@@ -11164,7 +11155,7 @@ export interface components {
     CircuitGroupPatch: {
       carrier_hid?: string | null;
       description?: string | null;
-      /** Not made collection while a circuit, retired or not, names it on its Z side (P-320). */
+      /** Not made collection while a circuit, retired or not, names it on its Z side. */
       kind?: "network" | "collection";
       name?: string;
       notes?: string | null;
@@ -11180,7 +11171,7 @@ export interface components {
       kind: "network" | "collection";
       name: string;
       record_status: "draft" | "active" | "retired";
-      /** The circuit names this group on its Z side, as the network it reaches (P-320); false for a group it was added to alone. */
+      /** The circuit names this group on its Z side, as the network it reaches; false for a group it was added to alone. */
       z_side?: boolean;
     };
     /**
@@ -11202,7 +11193,7 @@ export interface components {
       a_side: components["schemas"]["CircuitSide"] | null;
       /** Twelve times the monthly cost. */
       annual_cost: string;
-      /** What in_service and monthly_cost would be today if it were counted at its other side, whose dates would then decide (P-374 (5)). */
+      /** What in_service and monthly_cost would be today if it were counted at its other side, whose dates would then decide. */
       at_other_side: components["schemas"]["CircuitAtOtherSide"];
       billing_account: string | null;
       billing_contract: string | null;
@@ -11210,10 +11201,10 @@ export interface components {
       carrier: components["schemas"]["VendorRef"] | null;
       carrier_circuit_id: string | null;
       carrier_hid: string | null;
-      /** The segments of its path, each with its carrier, by priority (P-347). */
+      /** The segments of its path, each with its carrier, by priority. */
       carriers: components["schemas"]["CircuitCarrierOut"][] | null;
       circuit_type: string | null;
-      /** The contacts it names of its own (P-149). */
+      /** The contacts it names of its own. */
       contacts?: components["schemas"]["CircuitContactOut"][] | null;
       /** The side whose site its cost and weight count at. */
       cost_side: "a" | "z";
@@ -11234,9 +11225,9 @@ export interface components {
       /** The groups it is in, by name, each once: those it was added to, and the network its Z side names, with z_side true. */
       groups: components["schemas"]["CircuitGroupRef"][] | null;
       hid: string;
-      /** It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). A draft is not yet in service (P-362). */
+      /** It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z. A draft is not yet in service. */
       in_service: boolean;
-      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates (P-362). */
+      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates. */
       monthly_cost: string;
       name: string;
       notes: string | null;
@@ -11258,15 +11249,15 @@ export interface components {
       up_mbps: string | null;
       updated_at: string;
       updated_by: string | null;
-      /** The Z side's own; blank is the A side's (P-320). */
+      /** The Z side's own; blank is the A side's. */
       z_activated_on: string | null;
-      /** The Z side's own; blank is the A side's (P-320). */
+      /** The Z side's own; blank is the A side's. */
       z_disconnected_on: string | null;
       /** That network, with z_side true. */
       z_group: components["schemas"]["CircuitGroupRef"] | null;
-      /** The carrier network the Z side reaches: a circuit group of the kind network (P-319). Never beside z_location_hid. */
+      /** The carrier network the Z side reaches: a circuit group of the kind network. Never beside z_location_hid. */
       z_group_hid: string | null;
-      /** The Z side's own; blank is the A side's (P-320). */
+      /** The Z side's own; blank is the A side's. */
       z_installed_on: string | null;
       z_location_hid: string | null;
       z_note: string | null;
@@ -11312,9 +11303,9 @@ export interface components {
       circuit_type: string | null;
       enterprise_circuit_id: string | null;
       hid: string;
-      /** It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z (P-320). A draft is not yet in service (P-362). */
+      /** It is in service today: active, or retired with a disconnection, and not before its activation or after its disconnection, those of the side cost_side names, the Z side's in force where it is z. A draft is not yet in service. */
       in_service: boolean;
-      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates (P-362). */
+      /** The sum of its cost lines in date today while it is in service, and nothing on a day it is not. A draft, not yet in service, shows what it will cost on the days of its dates. */
       monthly_cost: string;
       name: string;
       record_status: "draft" | "active" | "retired";
@@ -11337,7 +11328,7 @@ export interface components {
       /** The path of its site. */
       site_path: string;
     };
-    /** The colours a form offers, and the one the next operator is given (P-285). */
+    /** The colours a form offers, and the one the next operator is given. */
     ColoursOut: {
       /** Eight rows of eight: a row to each shade, the lightest first, and in each row the eight hues in the order of the rainbow. */
       grid: string[][];
@@ -11357,25 +11348,25 @@ export interface components {
       record_status?: "draft" | "active";
       tags?: string[];
     };
-    /** A person or a shared mailbox: one of the people, whatever part they play (P-172). */
+    /** A person or a shared mailbox: one of the people, whatever part they play. */
     ContactOut: {
       created_at: string;
       email: string | null;
       hid: string;
-      /** The contact, not retired, stands behind an operator that is not retired: nobody is behind the operators of a retired contact (P-280). */
+      /** The contact, not retired, stands behind an operator that is not retired: nobody is behind the operators of a retired contact. */
       is_operator: boolean;
       /** The contact is the person a user is. */
       is_user: boolean;
       name: string;
       notes: string | null;
-      /** The operators it stands behind, retired ones among them, in the order of their labels (P-280). */
+      /** The operators it stands behind, retired ones among them, in the order of their labels. */
       operators: components["schemas"]["OperatorBrief"][];
       organization: string | null;
       phone: string | null;
       phone2: string | null;
       record_status: "draft" | "active" | "retired";
       row_version: number;
-      /** How many other contacts have its name, compared without regard to case as a file matches a contact by its name, and counted as a file finds them, the retired and the drafts among them (P-315). A name another has is saved as any other; a file then tells them apart by the email or the HID. */
+      /** How many other contacts have its name, compared without regard to case as a file matches a contact by its name, and counted as a file finds them, the retired and the drafts among them. A name another has is saved as any other; a file then tells them apart by the email or the HID. */
       same_name: number;
       tags: string[];
       updated_at: string;
@@ -11407,7 +11398,7 @@ export interface components {
       record_status: "draft" | "active" | "retired";
     };
     /**
-     * Every record that names a contact, by kind (P-205): what `uses` of the contact
+     * Every record that names a contact, by kind: what `uses` of the contact
      * counts, listed.
      */
     ContactUses: {
@@ -11621,7 +11612,7 @@ export interface components {
       status: "active" | "renewal_pending" | "expired" | "pending" | "cancelled";
       /** The name of its vendor. */
       vendor: string;
-      /** Its vendor, which `vendor` names (P-232). */
+      /** Its vendor, which `vendor` names. */
       vendor_hid: string;
     };
     /**
@@ -11730,20 +11721,20 @@ export interface components {
     /** A controller of an endpoint, with the cluster it is in. */
     ControllerRef: {
       asset_tag: string | null;
-      /** Its model, which `pid` names (P-232). */
+      /** Its model, which `pid` names. */
       catalog_entry_hid: string | null;
       /** The name of its cluster, when it is in one. */
       cluster: string | null;
       cluster_hid: string | null;
       hid: string;
-      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID. */
       name: string;
       pid: string | null;
       serial_number: string | null;
     };
     /**
      * What each count adds to a `filter` of the answer, joined to it by AND, to keep
-     * exactly what it counts (P-206). Each is a filter of `GET /items`, written as a
+     * exactly what it counts. Each is a filter of `GET /items`, written as a
      * `filter` of the answer is.
      */
     CountConditions: {
@@ -11758,7 +11749,7 @@ export interface components {
     Counted: {
       /** The components among them. By kind, the major items in hand of that kind, also where the headline count leaves the kind out. */
       component_count: number;
-      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
+      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
       filter: string | null;
       items: number;
       key: string | null;
@@ -11990,12 +11981,12 @@ export interface components {
       /** Of a stack and a cluster; otherwise null. */
       health: components["schemas"]["HealthOut"] | null;
       hid: string;
-      /** How many items not retired name it as their host (P-246). */
+      /** How many items not retired name it as their host. */
       hosted_count: number;
       hostname: string | null;
       location: components["schemas"]["LocationRef"] | null;
       location_hid: string | null;
-      /** The item a stack was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node: to be read only (P-349). */
+      /** The item a stack was made of by `POST /items/{hid}/make-stack`, whose place it took as the managed node: to be read only. */
       made_of_item_hid: string | null;
       /** A cluster: one managed node, one for each member, or those and its own. */
       managed_as: "one" | "members" | "members_and_cluster" | null;
@@ -12013,7 +12004,7 @@ export interface components {
       /** When the members were seen. */
       members_observed_at: string | null;
       name: string;
-      /** A stack: the lowest position from 1 that no current member holds, which a member added with none takes (P-219). Null for a group of another type. */
+      /** A stack: the lowest position from 1 that no current member holds, which a member added with none takes. Null for a group of another type. */
       next_position: number | null;
       observed_at: string | null;
       /** The member that is seen to be master. */
@@ -12039,7 +12030,7 @@ export interface components {
       record_status: "draft" | "active" | "retired";
       /** The external systems the group is registered with, as one device. */
       registrations: components["schemas"]["RegistrationRef"][];
-      /** Why a person should look at it (P-350). Empty where there is nothing, and for a retired group. */
+      /** Why a person should look at it. Empty where there is nothing, and for a retired group. */
       review: components["schemas"]["GroupReviewReason"][];
       row_version: number;
       /** For a stack: the serial number of the master that is seen, or else of the one intended, read as it is asked for. */
@@ -12208,7 +12199,7 @@ export interface components {
     };
     /**
      * A support weight in force, where it came from, and what it was before it was
-     * raised to the minimum of its kind (P-155).
+     * raised to the minimum of its kind.
      */
     EffectiveWeight: {
       /** The weight before it was raised to the minimum of its kind. Blank where it was not raised. */
@@ -12259,13 +12250,13 @@ export interface components {
       include_sources?: boolean;
       /** Stored values and not the ones in force: the form to import back. */
       own_values?: boolean;
-      /** Write each place the short way, by the codes of its site and its own: `S2 > R102`, with names where a place has no code (P-235). */
+      /** Write each place the short way, by the codes of its site and its own: `S2 > R102`, with names where a place has no code. */
       place_codes?: boolean;
       sort?: string[];
-      /** The whole table in the form that loads back, as the file of every table holds it: the stored values, the retired and the drafts among them, in the order its file is loaded in. A filter, a sort, columns, HIDs, the sources and the codes of places are refused beside it (P-286). */
+      /** The whole table in the form that loads back, as the file of every table holds it: the stored values, the retired and the drafts among them, in the order its file is loaded in. A filter, a sort, columns, HIDs, the sources and the codes of places are refused beside it. */
       whole?: boolean;
     };
-    /** One table that a file is taken for, as the Import page lists it (P-286). */
+    /** One table that a file is taken for, as the Import page lists it. */
     ExportTable: {
       /** The columns of its file, those an import reads, in their order: the header row of its template. */
       columns: string[];
@@ -12512,7 +12503,7 @@ export interface components {
       system_hid: string;
     };
     /**
-     * One reason a person should look at a device group (P-350). A mark: it refuses
+     * One reason a person should look at a device group. A mark: it refuses
      * nothing.
      */
     GroupReviewReason: {
@@ -12540,9 +12531,6 @@ export interface components {
       /** Each HID that names no device group. */
       missing: string[];
       refused: components["schemas"]["RegisterRefused"][];
-    };
-    HTTPValidationError: {
-      detail?: components["schemas"]["ValidationError"][];
     };
     /** The answer of a health probe. */
     Health: {
@@ -12600,7 +12588,7 @@ export interface components {
       items: components["schemas"]["HostedItem"][];
       total: number;
     };
-    /** An item retired with the host it runs on, which the request named (P-247). */
+    /** An item retired with the host it runs on, which the request named. */
     HostedRetired: {
       hid: string;
       /** The item it runs on, which went first: one named, or one that went with one named. */
@@ -12620,7 +12608,7 @@ export interface components {
     };
     /** A stored preview of an import or a bulk edit, and what became of it. */
     ImportJobOut: {
-      /** How many jobs the background work takes up before this one, in the order it takes them: the job being applied, then the previews and the applies that wait, each by when it was asked for. Counted only while the job waits, `queued`, or `previewing` with no row counted yet. 0 where nothing is ahead of it: the background work has taken it up, or takes it up next (P-366). */
+      /** How many jobs the background work takes up before this one, in the order it takes them: the job being applied, then the previews and the applies that wait, each by when it was asked for. Counted only while the job waits, `queued`, or `previewing` with no row counted yet. 0 where nothing is ahead of it: the background work has taken it up, or takes it up next. */
       ahead: number;
       /** How many rows the apply applied as they were previewed. */
       applied: number;
@@ -12645,46 +12633,46 @@ export interface components {
       mode: "create" | "upsert" | "update";
       /** How many items, or device groups, that marks: as the preview found, and once applied, how many it marked. None is marked where a row was rejected, left out or stale, or no row found a record. */
       not_reported: number;
-      /** Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again (P-248). Empty otherwise. */
+      /** Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label, worked out when the job is read, so that the page of a job that waits to be applied names them again. Empty otherwise. */
       not_reported_first: components["schemas"]["RecordLabel"][];
-      /** Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name (P-350). Null where nothing holds it. */
+      /** Of a `complete` import: why it marks, or marked, nothing. `rejected` where a row is rejected, at the preview or when it was applied; `skipped` where rejected rows were left out by skip_rejected; `stale` where a row was left out because its record changed since the preview; `none_found` where no row finds a record, as of a file sent under another system's name. Null where nothing holds it. */
       not_reported_held: "rejected" | "skipped" | "stale" | "none_found" | null;
       /** Rows that cannot be applied, as the preview found. */
       rejected: number;
       row_count: number;
       /** How many rows the apply has worked so far. */
       rows_done: number;
-      /** How many rows the preview has worked so far: `row_count` once it is previewed (P-325). */
+      /** How many rows the preview has worked so far: `row_count` once it is previewed. */
       rows_previewed: number;
       /** Whether it was applied without them. */
       skip_rejected: boolean | null;
       source: "file" | "bulk";
       /** How many rows the apply left out because they changed since the preview. */
       stale: number;
-      /** `previewing` while the background work previews a file of more than a hundred rows, `rows_previewed` of `row_count` (P-325), and `previewed` once every row is; `queued` once an apply is asked for, until the background work takes it up, in the order asked; `applying` while that work applies it; `applied` once every row is worked, `stopped` when it stopped partway, to be resumed. `failed` is a preview that an error nobody foresaw or a role that was lost ended, with why in `failure`, or a job of a release before 0.7.0 that was not applied; neither is applied. */
+      /** `previewing` while the background work previews a file of more than a hundred rows, `rows_previewed` of `row_count`, and `previewed` once every row is; `queued` once an apply is asked for, until the background work takes it up, in the order asked; `applying` while that work applies it; `applied` once every row is worked, `stopped` when it stopped partway, to be resumed. `failed` is a preview that an error nobody foresaw or a role that was lost ended, with why in `failure`, or a job of a release before 0.7.0 that was not applied; neither is applied. */
       status: "previewing" | "previewed" | "queued" | "applying" | "applied" | "stopped" | "failed";
       system: components["schemas"]["SystemRef"] | null;
-      /** An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first (P-248). */
+      /** An import of items or of device groups: the external system the file was read from, by whose identifier, `external_id`, its rows are matched first. */
       system_hid: string | null;
       /** Rows that find their record as the row has it. */
       unchanged: number;
-      /** Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks (P-334). */
+      /** Rows of a file in the mode `update` that found no record: neither applied nor rejected, and they hold back neither the apply nor what `complete` marks. */
       unmatched: number;
       /** The first ten of those, in the order of the file, each with what it named: before the apply and after it. Empty where every row found its record. */
       unmatched_first: components["schemas"]["UnmatchedRow"][];
       /** Rows that change a record, as the preview found. */
       updated: number;
-      /** Whether the background work is being done as the job is read, as `worker` of `GET /about/load` says: by the process of its own, by nothing, or by the server itself (P-267). A job that waits, `queued` or `previewing` with no row counted, waits for as long as it is `not_running` (P-374). */
+      /** Whether the background work is being done as the job is read, as `worker` of `GET /about/load` says: by the process of its own, by nothing, or by the server itself. A job that waits, `queued` or `previewing` with no row counted, waits for as long as it is `not_running`. */
       worker: "running" | "not_running" | "in_process";
     };
     /** A preview: the job with its counts, and the first of its rows. */
     ImportPreview: {
       job: components["schemas"]["ImportJobOut"];
-      /** Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label (P-248). Empty otherwise. */
+      /** Of a `complete` import that is not applied yet: the first ten records of its `entity` that it would mark `not_reported`, by label. Empty otherwise. */
       not_reported_first: components["schemas"]["RecordLabel"][];
-      /** The first hundred rows. `GET /imports/{hid}/rows` pages through all. Empty while the job is `previewing` (P-325). */
+      /** The first hundred rows. `GET /imports/{hid}/rows` pages through all. Empty while the job is `previewing`. */
       rows: components["schemas"]["ImportRowOut"][];
-      /** The first ten rows that found no record, as the job has them (P-334). */
+      /** The first ten rows that found no record, as the job has them. */
       unmatched_first: components["schemas"]["UnmatchedRow"][];
     };
     /** One row of a preview: what it would do, or why it is rejected. */
@@ -12825,9 +12813,9 @@ export interface components {
       owner_hid: components["schemas"]["EffectiveOwner"];
       /** Where it is going, by its own plan or by that of what it is in. */
       planned_location_hid: components["schemas"]["EffectiveLocation"];
-      /** The platform it runs: its own, or its model's usual one (P-393). */
+      /** The platform it runs: its own, or its model's usual one. */
       platform: components["schemas"]["EffectiveValue"];
-      /** Its own serial number; for a virtual context with none, that of the item it runs on, with the source `host` (P-246). Shown, and never matched by. */
+      /** Its own serial number; for a virtual context with none, that of the item it runs on, with the source `host`. Shown, and never matched by. */
       serial_number: components["schemas"]["EffectiveValue"];
       /** Its own, or its model's; for a major item then the setting `default_item_weight`, raised to `minimum_item_weight` where it is below it. */
       support_weight: components["schemas"]["EffectiveWeight"];
@@ -12958,7 +12946,7 @@ export interface components {
       registrations: components["schemas"]["RegistrationRef"][];
       /** The item that took its place, the latest where it was replaced several times. */
       replaced_by: components["schemas"]["ReplacementRef"] | null;
-      /** Every replacement it is part of, the latest first: by `replaced_on`, then by when it was entered (P-241). */
+      /** Every replacement it is part of, the latest first: by `replaced_on`, then by when it was entered. */
       replacements: components["schemas"]["ReplacementEntry"][];
       /** The item whose place this one took, the latest where it took several. */
       replaces: components["schemas"]["ReplacementRef"] | null;
@@ -13052,10 +13040,10 @@ export interface components {
     /** An item, as named on another record. */
     ItemRef: {
       asset_tag: string | null;
-      /** Its model, which `pid` names (P-232). */
+      /** Its model, which `pid` names. */
       catalog_entry_hid: string | null;
       hid: string;
-      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID. */
       name: string;
       pid: string | null;
       serial_number: string | null;
@@ -13067,7 +13055,7 @@ export interface components {
     };
     /** A long report that is kept, and would be given as it is now. */
     KeptAnswer: {
-      /** Whether the database holds an answer to this request, worked out ahead for the view its page opens with (P-275). The others are in the memory of the server alone. */
+      /** Whether the database holds an answer to this request, worked out ahead for the view its page opens with. The others are in the memory of the server alone. */
       ahead: boolean;
       kept_at: string;
       report: string;
@@ -13081,7 +13069,7 @@ export interface components {
       checked: number;
       checked_at: string;
       differed: components["schemas"]["KeptDiffered"][];
-      /** Whether a change was stored while the check worked. It then stopped there: what it had not compared yet is given no more, and is neither counted nor named. Ask again (P-277). */
+      /** Whether a change was stored while the check worked. It then stopped there: what it had not compared yet is given no more, and is neither counted nor named. Ask again. */
       overtaken: boolean;
     };
     /** A kept answer that was not the same as the one worked out anew. */
@@ -13099,13 +13087,13 @@ export interface components {
       } | null;
     };
     /**
-     * What an item that leaves a group is to have from the end (P-218).
+     * What an item that leaves a group is to have from the end.
      *
      * Each is checked by the item's own rules once the membership has ended. A field left
      * out stays as it is, and null clears hostname, fqdn, location_hid and condition.
      */
     LeavingItem: {
-      /** A value of the item_condition list. Null clears it; left out, it stays (P-245). */
+      /** A value of the item_condition list. Null clears it; left out, it stays. */
       condition?: string | null;
       /** With lifecycle_state, as a transition takes it; without, as an edit does. */
       disposition?: string | null;
@@ -13119,7 +13107,7 @@ export interface components {
       /** A value of the state_reason list: why it moves. With lifecycle_state only. */
       state_reason?: string | null;
     };
-    /** A record that the bundle for other tools leaves out, and why (P-352). */
+    /** A record that the bundle for other tools leaves out, and why. */
     LeftOut: {
       /** What it is, by the name an export knows it by. */
       entity: "sites" | "items" | "device_groups";
@@ -13129,7 +13117,7 @@ export interface components {
       /** Why it is not in the bundle, for a person to read. */
       reason: string;
     };
-    /** What a bundle leaves out that the format has no place to say (P-352). */
+    /** What a bundle leaves out that the format has no place to say. */
     LeftOutList: {
       items: components["schemas"]["LeftOut"][];
     };
@@ -13183,24 +13171,24 @@ export interface components {
       url: string;
     };
     /**
-     * What becomes of each record linked to the one a retirement is of (P-297). Every
+     * What becomes of each record linked to the one a retirement is of. Every
      * linked record that is not retired is said, and the record the route is on is not.
      */
     Linked: {
-      /** Where the request retires a user that is a person: what becomes of each agent answerable to it that is not retired, each to be said (P-316). Said where no user is retired, it is a `422`. */
+      /** Where the request retires a user that is a person: what becomes of each agent answerable to it that is not retired, each to be said. Said where no user is retired, it is a `422`. */
       agents?: components["schemas"]["AgentPlan"][];
       contact?: "retire" | "keep" | null;
       operators?: components["schemas"]["OperatorPlan"][];
       user?: "retire" | "keep" | null;
     };
-    /** What is brought back with a user (P-298). */
+    /** What is brought back with a user. */
     LinkedBack: {
       /** To be said where the contact of the user is retired: an account does not stand on a retired contact. */
       contact?: "bring_back" | null;
       /** Those of the contact that are retired and are to be brought back; none need be said. */
       operators?: components["schemas"]["OperatorBack"][];
     };
-    /** The contact of a person, as the chain of the person shows it (P-297). */
+    /** The contact of a person, as the chain of the person shows it. */
     LinkedContact: {
       email: string | null;
       hid: string;
@@ -13209,7 +13197,7 @@ export interface components {
       /** How many records name it, as `uses` of `GET /contacts/{hid}` counts them. */
       uses: number;
     };
-    /** An operator of a person, as the chain of the person shows it (P-297). */
+    /** An operator of a person, as the chain of the person shows it. */
     LinkedOperator: {
       colour: string | null;
       hid: string;
@@ -13219,8 +13207,8 @@ export interface components {
       uses: number;
     };
     /**
-     * The user of a person, as the chain of the person shows it (P-297), or an agent
-     * answerable to that user (P-316).
+     * The user of a person, as the chain of the person shows it, or an agent
+     * answerable to that user.
      */
     LinkedUser: {
       disabled: boolean;
@@ -13291,7 +13279,7 @@ export interface components {
       /** The address of a link. Blank on a file. */
       url: string | null;
     };
-    /** The server's own measures of its last ten minutes, kept in memory (P-265, P-266). */
+    /** The server's own measures of its last ten minutes, kept in memory. */
     Load: {
       /** When this was read. */
       at: string;
@@ -13320,7 +13308,7 @@ export interface components {
       totals: components["schemas"]["LoadTotals"];
       /** How long the measures are kept: 600. */
       window_seconds: number;
-      /** Whether the background work is being done: by the process of its own, by nothing, or by this process (P-267). */
+      /** Whether the background work is being done: by the process of its own, by nothing, or by this process. */
       worker: "running" | "not_running" | "in_process";
     };
     /** The requests of the measure answered in the window, by how long each took. */
@@ -13330,7 +13318,7 @@ export interface components {
       /** Four counts: under the first bound, from it to under the second, from the second to the third, and past the third. */
       counts: number[];
     };
-    /** The ceiling in force: the three settings of it (P-265). */
+    /** The ceiling in force: the three settings of it. */
     LoadCeiling: {
       /** `busy_cpu_percent`: what `measures.cpu_percent` may reach before the health is `very_slow` at the least; up to 100 for each processor of the host. 0: not looked at. */
       cpu_percent: number;
@@ -13386,7 +13374,7 @@ export interface components {
       failed: number;
       /** Of the account. Null for `unnamed` and `others`. */
       hid: string | null;
-      /** `person`, `service` or `agent`: an account, by its kind (P-316). `unnamed`: the requests that nothing verifiable named an account for, together. `others`: the accounts past the fifty that are counted each by itself, together. */
+      /** `person`, `service` or `agent`: an account, by its kind. `unnamed`: the requests that nothing verifiable named an account for, together. `others`: the accounts past the fifty that are counted each by itself, together. */
       kind: "person" | "service" | "agent" | "unnamed" | "others";
       /** When the last of its requests came. */
       last_at: string;
@@ -13484,7 +13472,7 @@ export interface components {
       response_ms: components["schemas"]["LoadTimes"];
     };
     /**
-     * Who asked a request: the account, a person's, a service's or an agent's (P-316).
+     * Who asked a request: the account, a person's, a service's or an agent's.
      * `unnamed` where nothing verifiable said who: a sign-in, a token that did not hold, a
      * request with none; its `hid` and `username` are null.
      */
@@ -13555,7 +13543,7 @@ export interface components {
       /** How many locations are directly in it, retired aside. */
       locations: number;
       longitude: string | null;
-      /** The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank (P-229). */
+      /** The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank. */
       map_url: string | null;
       name: string;
       notes: string | null;
@@ -13653,7 +13641,7 @@ export interface components {
       record_type: "vendor" | "catalog_entry";
       state: "active" | "draft" | "retired" | "deleted";
     };
-    /** A stack made of an item that stands alone, with the item as its first member (P-243). */
+    /** A stack made of an item that stands alone, with the item as its first member. */
     MakeStack: {
       /** More members, each as `POST /device-groups/{hid}/members` takes one, added after the first. */
       members?: components["schemas"]["MemberAdd"][];
@@ -13662,7 +13650,7 @@ export interface components {
       /** The version of the item. */
       row_version: number;
     };
-    /** What a count of components adds to a `filter` of the answer (P-206). */
+    /** What a count of components adds to a `filter` of the answer. */
     ManagementConditions: {
       /** The components among the items, as `component_count` counts them. */
       component_count: string;
@@ -13672,7 +13660,7 @@ export interface components {
       annual_support_cost: string;
       component_count: number;
       est_value: string;
-      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
+      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
       filter: string | null;
       /** Every item of the set, major and minor. */
       items: number;
@@ -13690,7 +13678,7 @@ export interface components {
       annual_support_cost: string;
       component_count: number;
       est_value: string;
-      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
+      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
       filter: string | null;
       /** By operator: items that have it from a group. */
       from_group?: number | null;
@@ -13729,14 +13717,14 @@ export interface components {
      * routes of users answer one, but for four things: `contact` and `operators` carry
      * what the profile changes, and the version of each; `notes` is null; and there is no
      * `record_status`, which would say `active` always, since whoever reads this is
-     * signed in and a retired account signs in nowhere (P-296).
+     * signed in and a retired account signs in nowhere.
      */
     MeOut: {
-      /** Of a person: the agents answerable to them, as on a user (P-316). */
+      /** Of a person: the agents answerable to them, as on a user. */
       agents: components["schemas"]["AccountRef"][];
-      /** Of an agent alone: the person answerable for it, read now (P-316). */
+      /** Of an agent alone: the person answerable for it, read now. */
       answerable: components["schemas"]["AccountRef"] | null;
-      /** Of an agent alone: the person answerable for it (P-316). */
+      /** Of an agent alone: the person answerable for it. */
       answerable_hid: string | null;
       /** The contact the person is, with the version to change it at. None for a service account and an agent, or a user not given one. */
       contact: components["schemas"]["OwnContact"] | null;
@@ -13747,22 +13735,22 @@ export interface components {
       display_name: string;
       /** The email of its contact; blank where it has none. */
       email: string;
-      /** Each role held and where it comes from, as on a user (P-307). */
+      /** Each role held and where it comes from, as on a user. */
       grants: components["schemas"]["UserGrant"][];
       groups: components["schemas"]["GroupRef"][];
       hid: string;
-      /** `person`, `service` or `agent` (P-316). */
+      /** `person`, `service` or `agent`. */
       kind: "person" | "service" | "agent";
       last_sign_in_at: string | null;
-      /** Always null: the notes on an account are an Admin's, answered by the routes of users alone (P-281). */
+      /** Always null: the notes on an account are an Admin's, answered by the routes of users alone. */
       notes: string | null;
-      /** The operators that are not retired whose contact is the person's, in the order of their labels, each with the version to change it at. None for a user with no contact, or with one that is retired: nobody is behind the labels of a retired contact (P-280). */
+      /** The operators that are not retired whose contact is the person's, in the order of their labels, each with the version to change it at. None for a user with no contact, or with one that is retired: nobody is behind the labels of a retired contact. */
       operators: components["schemas"]["OwnOperator"][];
       /** The highest role held directly or through a group. */
       role: string | null;
-      /** Of an agent alone, where its person holds it lower than `role`, why, as on a user (P-316). */
+      /** Of an agent alone, where its person holds it lower than `role`, why, as on a user. */
       role_capped_by: "person_role" | "person_no_role" | "person_disabled" | "person_retired" | "never_admin" | null;
-      /** The role the requests of this session or token are held to: `role`, or for an agent the lower of `role` and its person's (P-316). */
+      /** The role the requests of this session or token are held to: `role`, or for an agent the lower of `role` and its person's. */
       role_in_force: string | null;
       row_version: number;
       updated_at: string;
@@ -13772,14 +13760,14 @@ export interface components {
     MemberAdd: {
       /** Given, the item's disposition from this change, as the rule of its lifecycle state allows. Left out, it stays as it is. */
       disposition?: string | null;
-      /** A member of a stack only: in the same change the item's own hostname and FQDN are cleared, its addresses removed and its own location cleared, so that the stack's is in force (P-217). */
+      /** A member of a stack only: in the same change the item's own hostname and FQDN are cleared, its addresses removed and its own location cleared, so that the stack's is in force. */
       drop_identity?: boolean;
       /** Given, whether the item is expected online from this change, as the rule of its lifecycle state allows. Left out, it stays as it is. */
       expected_online?: boolean | null;
       item_hid: string;
-      /** Today or before (P-354). Left out, today. */
+      /** Today or before. Left out, today. */
       joined_on?: string | null;
-      /** In a stack, one that no other current member holds. Left out, a member of a stack takes the lowest free one from 1, the stack's `next_position` (P-219). */
+      /** In a stack, one that no other current member holds. Left out, a member of a stack takes the lowest free one from 1, the stack's `next_position`. */
       position?: number | null;
       /** stack: member, or master for the one that is meant to be master. cluster: active, standby, member. controller domain: controller, endpoint. Left out, member, or endpoint in a controller domain. */
       role?: string | null;
@@ -13803,7 +13791,7 @@ export interface components {
     MemberOnRecord: {
       /** The HID of the item. */
       hid: string;
-      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID. */
       name: string;
       pid: string | null;
       serial_number: string | null;
@@ -13825,13 +13813,13 @@ export interface components {
     };
     /** Fields of a membership to change, and the version they were read at. */
     MemberPatch: {
-      /** Given with left_on on a current membership: what the item is to have from the end, changed with it (P-218). */
+      /** Given with left_on on a current membership: what the item is to have from the end, changed with it. */
       item?: components["schemas"]["LeavingItem"] | null;
-      /** Today or before (P-354). */
+      /** Today or before. */
       joined_on?: string;
-      /** Given, the membership ends. Today or before (P-354). */
+      /** Given, the membership ends. Today or before. */
       left_on?: string | null;
-      /** In a stack, one that no other current member holds (P-219). */
+      /** In a stack, one that no other current member holds. */
       position?: number | null;
       role?: string;
       row_version: number;
@@ -13910,7 +13898,7 @@ export interface components {
       priority: number;
       role: string;
     };
-    /** A record that names a contact, and the role the contact has there (P-205). */
+    /** A record that names a contact, and the role the contact has there. */
     NamedRecord: {
       /** Of an operator: the colour of its label. */
       colour: string | null;
@@ -13962,12 +13950,12 @@ export interface components {
       hid: string;
       label: string;
     };
-    /** An access code made by the server for a form to send, stored nowhere (P-300). */
+    /** An access code made by the server for a form to send, stored nowhere. */
     NewAccessCode: {
       /** Groups of four, three or as many more as make it at least as long as the setting `access_code_min_length` asks. */
       access_code: string;
     };
-    /** A new operator, made with the user whose contact stands behind it (P-283). */
+    /** A new operator, made with the user whose contact stands behind it. */
     NewOperator: {
       /** In the form #1f6feb. Left out, the next that no operator has, as `next_for_operators` of `GET /colours` gives it; blank or null, none. */
       colour?: string | null;
@@ -14015,7 +14003,7 @@ export interface components {
       vendor: string | null;
       vendor_hid: string | null;
     };
-    /** What was seen at one member number of a stack (P-336). */
+    /** What was seen at one member number of a stack. */
     ObservedMemberIn: {
       pid?: string | null;
       /** The member number, once in the list. */
@@ -14025,7 +14013,7 @@ export interface components {
       /** The vendor: its name, an alias or its enterprise number. */
       vendor?: string | null;
     };
-    /** What was seen at one member number of a stack, as it was seen (P-336). */
+    /** What was seen at one member number of a stack, as it was seen. */
     ObservedMemberOut: {
       pid: string | null;
       position: number;
@@ -14056,7 +14044,7 @@ export interface components {
     };
     /** What an operator is on, and how: what the page of an operator draws. */
     OperatorAssignments: {
-      /** The items that have it from an item above them: the one they are installed in, or the one they run on (P-246). */
+      /** The items that have it from an item above them: the one they are installed in, or the one they run on. */
       from_item: components["schemas"]["ItemCount"];
       groups: components["schemas"]["OperatorGroup"][];
       operator_hid: string;
@@ -14066,12 +14054,12 @@ export interface components {
       /** Every item it is in force for. */
       totals: components["schemas"]["ItemCount"];
     };
-    /** A retired operator of the contact, brought back with the user (P-298). */
+    /** A retired operator of the contact, brought back with the user. */
     OperatorBack: {
       action: "bring_back";
       hid: string;
     };
-    /** An operator a person stands behind, as a user and a contact name it (P-280). */
+    /** An operator a person stands behind, as a user and a contact name it. */
     OperatorBrief: {
       colour: string | null;
       hid: string;
@@ -14102,7 +14090,7 @@ export interface components {
     /** A short label that stands for the member of the team who looks after what it is on. */
     OperatorOut: {
       colour: string | null;
-      /** The person behind it, with the email and numbers it shows (P-172). */
+      /** The person behind it, with the email and numbers it shows. */
       contact: components["schemas"]["ContactRef"] | null;
       contact_hid: string | null;
       created_at: string;
@@ -14142,7 +14130,7 @@ export interface components {
       path: string;
       places_beneath: components["schemas"]["PlacesBeneath"];
     };
-    /** What becomes of one operator of a person who is retired (P-297). */
+    /** What becomes of one operator of a person who is retired. */
     OperatorPlan: {
       /** `retire` releases what the label is on; `keep` leaves it as it is; `open` leaves the label with no contact; `hand_over` gives it to `contact_hid`. */
       action: "retire" | "keep" | "open" | "hand_over";
@@ -14166,7 +14154,7 @@ export interface components {
     };
     /** The access code a person has, and the one they take in its place. */
     OwnAccessCode: {
-      /** At least as long as the setting `access_code_min_length` says, not blank, with no space at its beginning or end, and not the current one (P-300). */
+      /** At least as long as the setting `access_code_min_length` says, not blank, with no space at its beginning or end, and not the current one. */
       access_code: string;
       current_access_code: string;
     };
@@ -14180,7 +14168,7 @@ export interface components {
       phone2: string | null;
       record_status: "draft" | "active" | "retired";
       row_version: number;
-      /** How many other contacts have this name, the retired and the drafts among them, as `same_name` of a contact (P-315). */
+      /** How many other contacts have this name, the retired and the drafts among them, as `same_name` of a contact. */
       same_name: number;
     };
     /**
@@ -14189,7 +14177,7 @@ export interface components {
      * its state.
      */
     OwnContactPatch: {
-      /** The contact that was read. Where it is not the account's contact now, or the account has none, the change is a `409` `Stale version`, and nothing is written (P-386). */
+      /** The contact that was read. Where it is not the account's contact now, or the account has none, the change is a `409` `Stale version`, and nothing is written. */
       contact_hid: string;
       /** Null or blank is none. */
       email?: string | null;
@@ -14546,10 +14534,10 @@ export interface components {
     /**
      * The person a user, a contact or an operator belongs to: the user, the contact
      * that joins them and every operator of that contact, the retired among them, marked
-     * so. The record asked for is among them (P-291, P-297).
+     * so. The record asked for is among them.
      */
     Person: {
-      /** Every agent answerable to the user, the retired among them, by username (P-316); none where there is no user, or it is no person. */
+      /** Every agent answerable to the user, the retired among them, by username; none where there is no user, or it is no person. */
       agents: components["schemas"]["LinkedUser"][];
       /** The contact; null for a user and for an operator that has none. */
       contact: components["schemas"]["LinkedContact"] | null;
@@ -14668,23 +14656,23 @@ export interface components {
     };
     /** An error, as an RFC 9457 problem document. */
     Problem: {
-      /** On the 503 of a server whose health had it take nothing of the request (P-265). Left out of every other problem, the 503 of a change that waited for another to be stored among them. */
+      /** On the 503 of a server whose health had it take nothing of the request. Left out of every other problem, the 503 of a change that waited for another to be stored among them. */
       busy?: components["schemas"]["ProblemBusy"] | null;
       /** On a 404 for an item or a device group that an Admin deleted: when, by whom and why. Left out of every other problem. */
       deleted?: components["schemas"]["ProblemDeleted"] | null;
-      /** On a 409 for a record that others stand on, as a stack or a cluster that items run on is refused retirement: those records, each as `existing` names one (P-247). Left out of every other problem. */
+      /** On a 409 for a record that others stand on, as a stack or a cluster that items run on is refused retirement: those records, each as `existing` names one. Left out of every other problem. */
       depends_on?: components["schemas"]["ProblemRecord"][] | null;
       detail?: string;
       errors?: components["schemas"]["ProblemField"][];
       /** On a 409 for a value another record has, such as a serial number, an asset tag, a PID or a name: that record. Left out of every other problem. */
       existing?: components["schemas"]["ProblemRecord"] | null;
-      /** On the 403 of `POST /auth/sign-in` of an account that gave the right access code and holds no role (P-299): whom to ask, as `help` of `GET /about` gives it, each blank one null, whatever `help_on_sign_in` says. Left out of every other problem. */
+      /** On the 403 of `POST /auth/sign-in` of an account that gave the right access code and holds no role: whom to ask, as `help` of `GET /about` gives it, each blank one null, whatever `help_on_sign_in` says. Left out of every other problem. */
       help?: components["schemas"]["AboutHelp"] | null;
       status: number;
       title: string;
       type?: string;
     };
-    /** Why a server did not take a request: its health, and what it refuses (P-265). */
+    /** Why a server did not take a request: its health, and what it refuses. */
     ProblemBusy: {
       /** The measures the health stands on: how long requests take, the processor time the process uses as a percentage of one processor. */
       because: ("response_ms" | "cpu_percent")[];
@@ -14695,7 +14683,7 @@ export interface components {
       /** The seconds to wait, as `Retry-After` says. */
       retry_after: number;
     };
-    /** The deletion of a record that a request named, read from the audit trail (P-236). */
+    /** The deletion of a record that a request named, read from the audit trail. */
     ProblemDeleted: {
       /** Who deleted it. */
       actor_hid: string | null;
@@ -14711,7 +14699,7 @@ export interface components {
       field: string;
       message: string;
     };
-    /** The record that already has the value a change was refused for (P-207). */
+    /** The record that already has the value a change was refused for. */
     ProblemRecord: {
       hid: string;
       /** What it is known by: an item by its name, host name, serial number or asset tag, the first it has, a model by its vendor and PID, any other by its name or label. */
@@ -15221,35 +15209,35 @@ export interface components {
     };
     /**
      * The replacement of an item: what takes its place, why and when, and what each of
-     * the two is to have from it (P-242).
+     * the two is to have from it.
      */
     Replace: {
       /** Given, the disposition of the item that comes, as the rule of its lifecycle state allows. Left out, it stays as it is. */
       disposition?: string | null;
-      /** Where the item that leaves is a current member of a stack: in the same change the item that comes gives up its own hostname, FQDN, addresses and location, as a member that joins a stack with it does (P-217). */
+      /** Where the item that leaves is a current member of a stack: in the same change the item that comes gives up its own hostname, FQDN, addresses and location, as a member that joins a stack with it does. */
       drop_identity?: boolean;
       /** Given, whether the item that comes is expected online, as the rule of its lifecycle state allows. Left out, it stays as it is. */
       expected_online?: boolean | null;
-      /** Whether what runs on the item that leaves, each item that names it as `host_item_hid`, is given the item that comes as its host, each by a change that names the replacement (P-247). Left out, true. Where something is handed over, the item that comes must be one that may be a host. */
+      /** Whether what runs on the item that leaves, each item that names it as `host_item_hid`, is given the item that comes as its host, each by a change that names the replacement. Left out, true. Where something is handed over, the item that comes must be one that may be a host. */
       hand_over_hosted?: boolean;
-      /** Whether the registrations of the item that leaves stay with it. Left out, false: each that is not `removed`, with a system that identifies the node, is given the status `removed`, and the item that comes is registered with that system under the same ID, `pending` where the old one was and else `registered`, not confirmed yet (P-332). One with a system that identifies the hardware stays in any case. Where one is handed on, the replaced_on must have come, and the item that comes must not be registered with that system already. */
+      /** Whether the registrations of the item that leaves stay with it. Left out, false: each that is not `removed`, with a system that identifies the node, is given the status `removed`, and the item that comes is registered with that system under the same ID, `pending` where the old one was and else `registered`, not confirmed yet. One with a system that identifies the hardware stays in any case. Where one is handed on, the replaced_on must have come, and the item that comes must not be registered with that system already. */
       keep_registrations?: boolean;
       /** Or the fields of a new item, created by this request. */
       new_item?: components["schemas"]["ItemCreate"] | null;
       /** An item that exists and takes the place. */
       new_item_hid?: string | null;
-      /** What the item that leaves is to have from the replacement, as the end of a membership takes `item` (P-218): applied once its memberships have ended. Given with a replaced_on that has come. */
+      /** What the item that leaves is to have from the replacement, as the end of a membership takes `item`: applied once its memberships have ended. Given with a replaced_on that has come. */
       old_item?: components["schemas"]["LeavingItem"] | null;
       /** A value of the replacement_reason list. */
       reason: string;
       /** An RMA, service request or ticket number. */
       reference?: string | null;
-      /** Left out, today. Today or before where the item that leaves is a current member of a group (P-354) or is connected to a circuit (P-356). */
+      /** Left out, today. Today or before where the item that leaves is a current member of a group or is connected to a circuit. */
       replaced_on?: string | null;
       /** The version of the item that leaves. */
       row_version: number;
     };
-    /** One replacement an item is part of, and which of its two items this one was (P-241). */
+    /** One replacement an item is part of, and which of its two items this one was. */
     ReplacementEntry: {
       /** The replacement. */
       hid: string;
@@ -15281,14 +15269,14 @@ export interface components {
       /** The replacement. */
       hid: string;
       item_hid: string;
-      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID. */
       name: string;
       reason: string;
       reference: string | null;
       replaced_on: string;
       serial_number: string | null;
     };
-    /** Why a replacement that was a mistake is removed, by an Admin (P-238). */
+    /** Why a replacement that was a mistake is removed, by an Admin. */
     ReplacementRemove: {
       /** Required, and kept in the audit event of the removal. */
       reason: string;
@@ -15355,7 +15343,7 @@ export interface components {
       outcome: "decides" | "passed_over" | "nothing" | "retired" | "raises";
       /** Of a device group: its place among the record's groups. */
       rank: number | null;
-      /** What the record is to the one before it in the walk: `member`, a group it is a current member of; `host`, what it runs on, an item or a stack or a cluster (P-246); `parent`, the item it is installed in, or the group it is nested in. Null for its own and for a catalog entry, a setting and a place. */
+      /** What the record is to the one before it in the walk: `member`, a group it is a current member of; `host`, what it runs on, an item or a stack or a cluster; `parent`, the item it is installed in, or the group it is nested in. Null for its own and for a catalog entry, a setting and a place. */
       reached_by?: "member" | "host" | "parent" | null;
       /** Of a device group: its type. */
       type: string | null;
@@ -15366,14 +15354,14 @@ export interface components {
     };
     /** Items or device groups to retire at once, as a person ticked them. */
     RetireMany: {
-      /** Answer what it would do, `hosted` among it, and change nothing (P-247). */
+      /** Answer what it would do, `hosted` among it, and change nothing. */
       dry_run?: boolean;
       /** Each is retired as its own retire route does. One named twice counts once. */
       hids: string[];
     };
     /** A record the rules did not let be retired. */
     RetireRefused: {
-      /** Where what runs on it is why, a stack or a cluster that items name as their host: those items (P-247). Empty otherwise. */
+      /** Where what runs on it is why, a stack or a cluster that items name as their host: those items. Empty otherwise. */
       depends_on: components["schemas"]["Dependent"][];
       /** Why. */
       detail: string;
@@ -15386,7 +15374,7 @@ export interface components {
       /** What was retired before it: not refused. */
       already: components["schemas"]["RecordLabel"][];
       dry_run: boolean;
-      /** The items not named that are retired with those named, because they run on one of them or on what runs on one, each once (P-247). Empty for groups. */
+      /** The items not named that are retired with those named, because they run on one of them or on what runs on one, each once. Empty for groups. */
       hosted: components["schemas"]["HostedRetired"][];
       /** Each HID that names no such record. */
       missing: string[];
@@ -15410,11 +15398,11 @@ export interface components {
       label: string;
       record_type: "item" | "device_group" | "external_system";
     };
-    /** One reason a person should look at an item (P-249). A mark: it refuses nothing. */
+    /** One reason a person should look at an item. A mark: it refuses nothing. */
     ReviewReason: {
       /** The host or the system the reason is about. Null for `hardware_differs`, and for `no_host` unless one item alone has the serial number. */
       about: components["schemas"]["ReviewAbout"] | null;
-      /** `no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more; `hardware_differs`: the hardware that was seen is not what the record says (P-336). */
+      /** `no_host`: of a kind that runs on a host, and names none; `host_gone`: the host it names is retired, or has left the team's hands; `not_reported`: a system it is registered with reports it no more; `hardware_differs`: the hardware that was seen is not what the record says. */
       reason: "no_host" | "host_gone" | "not_reported" | "hardware_differs";
     };
     /** The contacts in force for one role, and the level they came from. */
@@ -15433,7 +15421,7 @@ export interface components {
     };
     /** One field a row changes, in the columns of the file. */
     RowChange: {
-      /** The value in the file, where an input format writes it in another form: `1 555 010 0124` beside `+1 (555) 010-0124`, as `phone_formats` and `email_lower_case` say. Null otherwise (P-322). */
+      /** The value in the file, where an input format writes it in another form: `1 555 010 0124` beside `+1 (555) 010-0124`, as `phone_formats` and `email_lower_case` say. Null otherwise. */
       as_in_file?: string | null;
       field: string;
       /** The value as it will be saved. */
@@ -15468,7 +15456,7 @@ export interface components {
       hid: string;
       /** It is a current member of this stack. */
       member: boolean;
-      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID (P-383 (2)). */
+      /** What it is known by: the first it has of its name, host name, serial number and asset tag, else its HID. */
       name: string;
       /** Its member number on record, where it has one. */
       position: number | null;
@@ -15486,7 +15474,7 @@ export interface components {
       token: components["schemas"]["ServiceTokenOut"];
     };
     /**
-     * A token of a service account or an agent (P-316). The secret is not kept and
+     * A token of a service account or an agent. The secret is not kept and
      * cannot be shown again.
      */
     ServiceTokenOut: {
@@ -15512,7 +15500,7 @@ export interface components {
     SettingOut: {
       /** The values a setting takes. Blank for a fixed value. */
       accepts?: string | null;
-      /** The decision that fixed it, where one did: `D-142`. */
+      /** The number of the decision that fixed it, where one did. */
       decision?: string | null;
       default: unknown;
       /** Fixed in the code: listed, and not changed by any request. */
@@ -15621,7 +15609,7 @@ export interface components {
       /** How many locations it has, retired ones aside. */
       locations: number;
       longitude: string | null;
-      /** The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank (P-229). */
+      /** The address of a map at its coordinates: the setting `map_link` with them in it. Null where it has none, or the setting is blank. */
       map_url: string | null;
       name: string;
       notes: string | null;
@@ -15789,7 +15777,7 @@ export interface components {
     SummaryRow: {
       by_health: components["schemas"]["HealthCount"];
       component_count: number;
-      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
+      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
       filter: string | null;
       /** By operator: items that have it from a group. */
       from_group?: number | null;
@@ -15834,7 +15822,7 @@ export interface components {
       by_health: components["schemas"]["HealthCount"];
       by_kind: components["schemas"]["Counted"][];
       component_count: number;
-      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for (P-206): the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
+      /** The filter of `GET /items` that keeps exactly the items `items` counts, within the view asked for, to be sent with its `include_archived` and `include_drafts` and with the minor items asked for: the short form where it can say it, and otherwise the filter tree as JSON, as `filter=` takes either. Blank for every item. Null where it, with a condition of `conditions` joined to it, would hold more conditions or nest deeper than a filter may. */
       filter: string | null;
       /** Every item of the set, major and minor. */
       items: number;
@@ -15910,18 +15898,18 @@ export interface components {
       /** What it holds, as it was typed. */
       value: string;
     };
-    /** A row of a file in the mode `update` that found no record (P-334). */
+    /** A row of a file in the mode `update` that found no record. */
     UnmatchedRow: {
       /** What the row named: a name, a host name, an ID. */
       key: string;
-      /** What more there is to say of it, as that its `external_id` is that of a stack in a file of items, or which record has that identifier now where its `hid` names none (P-358). Null where there is nothing. */
+      /** What more there is to say of it, as that its `external_id` is that of a stack in a file of items, or which record has that identifier now where its `hid` names none. Null where there is nothing. */
       note: string | null;
       /** Its number in the file, from 1. */
       row: number;
     };
     /**
      * The user a contact is: who it signs in as. A retired account is shown still,
-     * marked so, and is no user for `is_user` and `scope` (P-296).
+     * marked so, and is no user for `is_user` and `scope`.
      */
     UserBrief: {
       hid: string;
@@ -15930,7 +15918,7 @@ export interface components {
     };
     /**
      * A user brought back, with its new access code, shown this once; a service account
-     * and an agent have none (P-296).
+     * and an agent have none.
      */
     UserBroughtBack: {
       access_code: string | null;
@@ -15940,28 +15928,28 @@ export interface components {
     UserCreate: {
       /** Left out, a code is generated. */
       access_code?: string | null;
-      /** Of an agent, and required of it: the person answerable for it, a user of the kind `person` who is not retired. Refused to the other kinds (P-316). */
+      /** Of an agent, and required of it: the person answerable for it, a user of the kind `person` who is not retired. Refused to the other kinds. */
       answerable_hid?: string | null;
       /** A new contact, made in the same change. */
       contact?: components["schemas"]["NewPerson"] | null;
       /** The contact the user is. */
       contact_hid?: string | null;
-      /** The user groups to put the new user in, in the same change (P-282). */
+      /** The user groups to put the new user in, in the same change. */
       group_hids?: string[];
-      /** `person`, `service` or `agent`; not changed after (P-316). A service account and an agent take no contact, no access code and no operator: they hold tokens. */
+      /** `person`, `service` or `agent`; not changed after. A service account and an agent take no contact, no access code and no operator: they hold tokens. */
       kind?: "person" | "service" | "agent";
       /** Blank is none. */
       notes?: string | null;
-      /** An operator to make in the same change, whose contact is the user's: it needs `contact` or `contact_hid` (P-283). */
+      /** An operator to make in the same change, whose contact is the user's: it needs `contact` or `contact_hid`. */
       operator?: components["schemas"]["NewOperator"] | null;
-      /** A role to grant at once. A person is given one, or a group in `group_hids` that grants one, or it is a `422` on `role` (P-299); a service account and an agent may have none. An agent is never Admin (P-316). */
+      /** A role to grant at once. A person is given one, or a group in `group_hids` that grants one, or it is a `422` on `role`; a service account and an agent may have none. An agent is never Admin. */
       role?: string | null;
       /** What the person signs in with. An Admin can change it later. */
       username: string;
     };
     /**
      * A user just created, with the access code that is shown this once, and the
-     * operator made with it (P-283).
+     * operator made with it.
      */
     UserCreated: {
       access_code: string | null;
@@ -15969,7 +15957,7 @@ export interface components {
       operator: components["schemas"]["OperatorOut"] | null;
       user: components["schemas"]["UserOut"];
     };
-    /** One role an account holds, and where it comes from (P-307). */
+    /** One role an account holds, and where it comes from. */
     UserGrant: {
       /** The group the role is granted to, which the account is in; null for a grant of the account's own. */
       group: components["schemas"]["GroupRef"] | null;
@@ -15977,16 +15965,13 @@ export interface components {
       hid: string;
       role: "viewer" | "inventory" | "admin";
     };
-    /**
-     * A user: the part of a person who signs in, a service account or an agent (P-172,
-     * P-316).
-     */
+    /** A user: the part of a person who signs in, a service account or an agent. */
     UserOut: {
       /** Of a person: the agents answerable to them, the retired among them, by username. None for a service account or an agent. */
       agents: components["schemas"]["AccountRef"][];
       /** Of an agent alone: the person answerable for it, read now. */
       answerable: components["schemas"]["AccountRef"] | null;
-      /** Of an agent alone: the person answerable for it (P-316). Null for the others. */
+      /** Of an agent alone: the person answerable for it. Null for the others. */
       answerable_hid: string | null;
       /** The contact the user is. None for a service account and an agent, or a user not given one. */
       contact: components["schemas"]["PersonRef"] | null;
@@ -15997,24 +15982,24 @@ export interface components {
       display_name: string;
       /** The email of its contact; blank where it has none. */
       email: string;
-      /** Every grant that gives the account a role, of its own or of a group it is in: the highest role first, a grant of its own before those of groups, and the groups by name (P-307). `role` is the highest of them. */
+      /** Every grant that gives the account a role, of its own or of a group it is in: the highest role first, a grant of its own before those of groups, and the groups by name. `role` is the highest of them. */
       grants: components["schemas"]["UserGrant"][];
       groups: components["schemas"]["GroupRef"][];
       hid: string;
-      /** `person`, `service` or `agent`, set when the account is made and not changed after (P-316). */
+      /** `person`, `service` or `agent`, set when the account is made and not changed after. */
       kind: "person" | "service" | "agent";
       last_sign_in_at: string | null;
-      /** What the account is for, who asked for it, when it is to end (P-281). For an Admin: answered by `GET /users` and `GET /users/{hid}` and the routes that change a user, and null from `GET /auth/me` and signing in, for anybody. */
+      /** What the account is for, who asked for it, when it is to end. For an Admin: answered by `GET /users` and `GET /users/{hid}` and the routes that change a user, and null from `GET /auth/me` and signing in, for anybody. */
       notes: string | null;
-      /** The operators whose contact is the user's, retired ones among them, in the order of their labels; none for a user with no contact (P-280). */
+      /** The operators whose contact is the user's, retired ones among them, in the order of their labels; none for a user with no contact. */
       operators: components["schemas"]["OperatorBrief"][];
-      /** `retired`, the account of somebody who has left: it signs in with nothing and holds no role, group, code or token until an Admin brings it back. `disabled`, beside it, is an account that may not sign in for now (P-296). */
+      /** `retired`, the account of somebody who has left: it signs in with nothing and holds no role, group, code or token until an Admin brings it back. `disabled`, beside it, is an account that may not sign in for now. */
       record_status: "active" | "retired";
       /** The highest role held directly or through a group. */
       role: string | null;
       /** Of an agent alone, where `role_in_force` is lower than `role`, why: the person's role is lower, `person_role`, or the person holds none, is disabled or is retired; or `never_admin`, an agent that holds Admin all the same, which no route gives it, held at Inventory. Null where nothing holds it lower. */
       role_capped_by: "person_role" | "person_no_role" | "person_disabled" | "person_retired" | "never_admin" | null;
-      /** The role the account's requests are held to now. For a person and a service account, `role`. For an agent, the lower of `role` and the role of the person answerable for it, and null where the person holds no role, is disabled or is retired, its tokens being refused then (P-316). */
+      /** The role the account's requests are held to now. For a person and a service account, `role`. For an agent, the lower of `role` and the role of the person answerable for it, and null where the person holds no role, is disabled or is retired, its tokens being refused then. */
       role_in_force: string | null;
       row_version: number;
       updated_at: string;
@@ -16022,27 +16007,18 @@ export interface components {
     };
     /** Fields of a user to change, and the version they were read at. */
     UserPatch: {
-      /** Of an agent: another person answerable for it, a user of the kind `person` who is not retired, which hands the agent over. Null, or given for another kind, is a `422` on `answerable_hid` (P-316). */
+      /** Of an agent: another person answerable for it, a user of the kind `person` who is not retired, which hands the agent over. Null, or given for another kind, is a `422` on `answerable_hid`. */
       answerable_hid?: string | null;
       /** Another contact; null for none. A service account and an agent have none. */
       contact_hid?: string | null;
       disabled?: boolean;
-      /** The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind` (P-316). */
+      /** The kind is not changed after the account is made: the kind it has is no change, and any other is a `422` on `kind`. */
       kind?: "person" | "service" | "agent";
-      /** Null or blank clears them (P-281). */
+      /** Null or blank clears them. */
       notes?: string | null;
       row_version: number;
-      /** Another username (P-173). */
+      /** Another username. */
       username?: string;
-    };
-    ValidationError: {
-      ctx?: {
-        [key: string]: unknown;
-      };
-      input?: unknown;
-      loc: (string | number)[];
-      msg: string;
-      type: string;
     };
     /** A contact record to name for a vendor, in a role. */
     VendorContactAdd: {
@@ -16115,7 +16091,7 @@ export interface components {
       hid: string;
       name: string;
     };
-    /** How many items, sites and circuits of a view (P-155). */
+    /** How many items, sites and circuits of a view. */
     WeightCounts: {
       circuits: number;
       items: number;

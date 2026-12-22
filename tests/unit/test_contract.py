@@ -28,6 +28,29 @@ def test_contract_file_is_current() -> None:
     assert result.returncode == 0, result.stderr
 
 
+def test_no_text_of_the_contract_names_a_decision() -> None:
+    """The number of a decision means nothing to whoever reads the contract (P-290)."""
+    contract = (ROOT / "contract" / "openapi.json").read_text(encoding="utf-8")
+    assert re.findall(r"[^\"]{0,40}\b[PDO]-\d+\b", contract) == []
+
+
+def test_the_contract_says_a_refusal_as_it_is_sent() -> None:
+    """A refusal is a problem document. The contract said that a `422` was the answer of the
+    framework, with a list as its `detail`, which hirdir never sends (P-397)."""
+    contract = json.loads((ROOT / "contract" / "openapi.json").read_text(encoding="utf-8"))
+    problem = {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}
+    refusals = [
+        answer.get("content")
+        for path in contract["paths"].values()
+        for operation in path.values()
+        for status, answer in operation["responses"].items()
+        if status.startswith("4")
+    ]
+    assert len(refusals) > 200
+    assert all(content == problem for content in refusals)
+    assert "HTTPValidationError" not in contract["components"]["schemas"]
+
+
 def test_examples_are_current() -> None:
     result = subprocess.run(  # noqa: S603 - a fixed command on our own script
         [sys.executable, str(ROOT / "scripts" / "seed_examples.py"), "--check"],

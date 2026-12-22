@@ -8,7 +8,6 @@ import re
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
-from functools import partial
 from typing import Any
 
 from sqlalchemy import ColumnElement, false, or_, select, true
@@ -529,12 +528,7 @@ def _checked_entry(
                 # list offers it no more (P-393).
                 given = held_now
             elif given is not None:
-                # Looked up once while a file of models is worked, which changes no choice.
-                given = held.kept(
-                    db,
-                    ("choice", list_name, records.key(given)),
-                    partial(choices.checked, db, list_name, given, name),
-                )
+                given = choices.checked(db, list_name, given, name)
             values[name] = given
     if "stack_discount_pct" in fields:
         values["stack_discount_pct"] = _amount(

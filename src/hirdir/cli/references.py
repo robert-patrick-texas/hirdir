@@ -17,7 +17,7 @@ import typer
 from hirdir import clock
 from hirdir.cli import client, inventory
 from hirdir.cli.client import Format, Target, Token, Url
-from hirdir.domain.errors import no_such
+from hirdir.domain.errors import counted, no_such
 
 Record = Annotated[
     str,
@@ -338,7 +338,7 @@ def add_link(
         "attach_to": [find_record(target, text) for text in to],
     }
     made = client.call(target, "POST", "/reference-files/links", body)
-    client.say(f"{made['hid']}  {made['title']}, on {made['attachment_count']} records")
+    client.say(f"{made['hid']}  {made['title']}, on {counted(made['attachment_count'], 'record')}")
 
 
 # --- downloading ---------------------------------------------------------------------
@@ -431,7 +431,7 @@ def replace_file(
     )
     client.say(
         f"{changed['title']}: now {changed['file_name']}, {_size(changed['size_bytes'])}, "
-        f"on {changed['attachment_count']} records"
+        f"on {counted(changed['attachment_count'], 'record')}"
     )
 
 
@@ -448,7 +448,7 @@ def attach(
     changed = client.call(
         target, "POST", f"/reference-files/{reference}/attachments", {"records": records}
     )
-    client.say(f"{changed['title']}: on {changed['attachment_count']} records")
+    client.say(f"{changed['title']}: on {counted(changed['attachment_count'], 'record')}")
 
 
 @group.command("detach")
@@ -494,7 +494,7 @@ def erase(
     title = client.shown(found["title"])
     if not yes:
         typer.confirm(
-            f"Delete {title} from the {found['attachment_count']} records it is on? "
+            f"Delete {title} from the {counted(found['attachment_count'], 'record')} it is on? "
             "Its content is deleted at once; the backups on the server keep a copy until "
             "they rotate out.",
             abort=True,

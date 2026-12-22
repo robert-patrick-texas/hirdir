@@ -21,7 +21,7 @@ from hirdir import clock
 from hirdir.cli import client, people
 from hirdir.cli.client import Format, Target, Token, Url
 from hirdir.domain import settings
-from hirdir.domain.errors import no_such
+from hirdir.domain.errors import counted, no_such
 from hirdir.domain.items import CALLED_BY
 from hirdir.io import filters
 from hirdir.io.columns import unguarded
@@ -463,13 +463,19 @@ def show(
         why = " ".join(part for part in (one["reason"], one["reference"]) if part)
         name = "replaced_by" if one["part"] == "left" else "replaces"
         lines.append((name, f"{one['item']['name']} on {one['replaced_on']} ({why})"))
+    # Those of the lines above, which are named there and not by a HID.
+    shown = (
+        *("owner_hid", "operator_hid", "location_hid", "planned_location_hid", "serial_number"),
+        *FROM_ABOVE,
+    )
     for name, effective in found["effective"].items():
-        shown = ("owner_hid", "operator_hid", "location_hid", "serial_number", *FROM_ABOVE)
         if name not in shown and effective["value"] is not None:
             # A weight raised to the minimum says what it was (P-155).
             raised = effective.get("raised_from")
             came = effective["source"] + (f", raised from {raised}" if raised else "")
-            lines.append((name, f"{effective['value']} ({came})"))
+            value = effective["value"]
+            value = str(value).lower() if isinstance(value, bool) else value
+            lines.append((name, f"{value} ({came})"))
     # The links of its model.
     lines += [("link", _link(link)) for link in (model["links"] if model else [])]
     lines += _system_lines(its_systems)
@@ -480,7 +486,7 @@ def show(
     for name, value in lines:
         if value is not None:
             client.say(
-                f"{name + ':':<21}{str(value).lower() if isinstance(value, bool) else value}"
+                f"{name + ':':<20} {str(value).lower() if isinstance(value, bool) else value}"
             )
 
 
@@ -760,7 +766,7 @@ def show_group(
     ]
     for name, value in lines:
         if value is not None:
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     if members:
         client.say("")
         head = ["position", "role", "name", "pid", "serial_number", "joined_on", "left_on"]
@@ -874,10 +880,11 @@ def summary(
             _rows(format_, output, [head, cells(totals)])
             return
         for name, value in zip(head, cells(totals), strict=True):
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
         for kind in totals["by_kind"]:
             client.say(
-                f"{kind['key'] + ':':<21}{kind['items']} items, {kind['component_count']} in hand"
+                f"{kind['key'] + ':':<20} {counted(kind['items'], 'item')}, "
+                f"{kind['component_count']} in hand"
             )
         return
     rows = [[by, *head]]
@@ -1092,7 +1099,8 @@ def _finish(
         )
         _show_rows(rejected["items"], rejected["total"])
         raise client.fail(
-            f"{job['rejected']} rows are rejected and nothing was applied: correct them, "
+            f"{counted(job['rejected'], 'row')} {'is' if job['rejected'] == 1 else 'are'} rejected "
+            f"and nothing was applied: correct {'it' if job['rejected'] == 1 else 'them'}, "
             "or apply the rest with --skip-rejected",
             client.EXIT_INVALID,
         )
@@ -1373,9 +1381,11 @@ def _ended(
         _show_applied(sorted(rows, key=lambda row: row["row"]))
     said = [f"applied: {job['applied']} of {job['row_count']} rows"]
     if job["stale"]:
-        said.append(f"{job['stale']} changed since the preview and were left out")
+        were = "was" if job["stale"] == 1 else "were"
+        said.append(f"{job['stale']} changed since the preview and {were} left out")
     if refused:
-        said.append(f"{refused} were refused when they were applied")
+        were = "was refused when it was" if refused == 1 else "were refused when they were"
+        said.append(f"{refused} {were} applied")
     if job.get("complete"):
         said.append(_marked(job).removeprefix(", "))
     raise client.fail(
@@ -1903,9 +1913,10 @@ def _delete_many(path: str, find: Any, plural: str, metavar: str) -> Any:
         if not going:
             raise client.fail("none of them can be deleted", client.EXIT_INVALID)
         if not yes:
+            removed = "It is" if len(going) == 1 else "They are"
             typer.confirm(
-                f"Delete {len(going)} {plural}? They are removed for good; the audit trail "
-                "keeps each as it was.",
+                f"Delete {counted(len(going), plural.removesuffix('s'))}? {removed} removed for "
+                "good; the audit trail keeps each as it was.",
                 abort=True,
             )
         done = _sent(target, f"{path}/delete", going, reason=reason, dry_run=False)
@@ -2026,6 +2037,7 @@ def find_place(target: Target, text: str, level: str | None = None) -> dict[str,
         # A place that is asked for by name is shown whatever the view leaves out,
         # and its counts are those of the view a list shows.
         params={"root": text, "locations": False},
+        called={"root": "place"},
     )["roots"][0]
     if level is not None and found["level"] != level:
         raise client.fail(
@@ -2086,7 +2098,7 @@ def _show_place(level: str) -> Any:
         lines.append(("row_version", record["row_version"]))
         for name, value in lines:
             if value is not None:
-                client.say(f"{name + ':':<21}{value}")
+                client.say(f"{name + ':':<20} {value}")
 
     show.__doc__ = (
         f"Show one {level} with the contacts and the shipping address it has in force, "
@@ -2305,7 +2317,9 @@ def assign_operator(
     behind = changed["contact"]["name"] if changed["contact"] else "nobody: it is open"
     if changed.get("scope"):
         behind += f", {changed['scope']}"
-    client.say(f"{changed['label']} is {behind}; it is on {changed['uses']} records of its own")
+    client.say(
+        f"{changed['label']} is {behind}; it is on {counted(changed['uses'], 'record')} of its own"
+    )
 
 
 @operators.command("release")
@@ -2339,7 +2353,9 @@ def release_operator(
         operators=other,
         dry_run=dry_run,
         find_contact=find_contact,
-        done=f"{found['label']} is released; it was on {found['uses']} records of its own",
+        done=(
+            f"{found['label']} is released; it was on {counted(found['uses'], 'record')} of its own"
+        ),
         agents=agent,
     )
 
@@ -2514,7 +2530,7 @@ def show_contract(
             + (", lapsed" if found["lapsed"] else "")
             + (", ends with its term" if found["ends_with_term"] else "")
             + (
-                f", pending {found['renewal_pending_days']} days"
+                f", pending {counted(found['renewal_pending_days'], 'day')}"
                 + (" (overdue)" if found["renewal_overdue"] else "")
                 if found["renewal_pending_days"] is not None
                 else ""
@@ -2550,7 +2566,7 @@ def show_contract(
     ]
     for name, value in lines:
         if value not in (None, ""):
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     for term in terms:
         client.say(
             f"{'earlier term:':<21}{term['number']}, {_term_period(term)}"
@@ -2624,7 +2640,7 @@ def set_contract(
     client.say(
         f"{changed['number']}{within}: "
         f"{_in_force_period(changed)}, "
-        f"{changed['items_in_scope']} items in scope"
+        f"{counted(changed['items_in_scope'], 'item')} in scope"
     )
 
 
@@ -2752,7 +2768,7 @@ def show_agreement(
     ]
     for name, value in lines:
         if value not in (None, ""):
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     for term in terms:
         client.say(
             f"{'earlier term:':<21}{term['number'] or '(no number)'}, "
@@ -3109,7 +3125,7 @@ def cover(
     if not hids:
         raise client.fail("no item matches", client.EXIT_INVALID)
     if not apply:
-        client.say(f"{len(hids)} items would be covered by {found['number']}, {period}")
+        client.say(f"{counted(len(hids), 'item')} would be covered by {found['number']}, {period}")
         client.say("nothing was changed; add --apply to cover them", err=True)
         return
     dates = {name: value for name, value in (("starts_on", from_), ("ends_on", to)) if value}
@@ -3129,15 +3145,17 @@ def cover(
             )
         except typer.Exit:
             if covered:
+                are = "is" if covered == 1 else "are"
                 client.say(
-                    f"{covered} of {len(hids)} items are covered by {found['number']}. Fix "
+                    f"{covered} of {len(hids)} items {are} covered by {found['number']}. Fix "
                     "what was refused, then cover the other "
                     f"{len(hids) - covered} with --filter 'contract.hid:ne:{found['hid']}' added",
                     err=True,
                 )
             raise
         covered += len(made)
-    client.say(f"{covered} items are covered by {found['number']}, {period}")
+    are = "is" if covered == 1 else "are"
+    client.say(f"{counted(covered, 'item')} {are} covered by {found['number']}, {period}")
 
 
 # --- purchases -----------------------------------------------------------------------
@@ -3186,7 +3204,7 @@ def show_purchase(
         return
     for name in ("hid", "reference", "requested_on", "status", "notes"):
         if found[name] not in (None, ""):
-            client.say(f"{name + ':':<21}{found[name]}")
+            client.say(f"{name + ':':<20} {found[name]}")
     client.say(f"{'still to come:':<21}{found['pending_quantity']} of {found['quantity']}")
     if found["lines"]:
         client.say("")
@@ -3273,7 +3291,7 @@ def receive(
         body["location_hid"] = find_place(target, location, "location")["hid"]
     received = client.call(target, "POST", f"/purchase-lines/{found['hid']}/receive", body)
     client.say(
-        f"{len(received['items'])} items received on {received['name']}; "
+        f"{counted(len(received['items']), 'item')} received on {received['name']}; "
         f"{received['pending_quantity']} of {received['quantity']} are still to come"
     )
 
@@ -3320,19 +3338,19 @@ def portfolio(
     totals = held["totals"]
     client.say(f"{'vendor:':<21}{held['vendor']['name']}")
     for name in HELD:
-        client.say(f"{name + ':':<21}{totals[name]}")
+        client.say(f"{name + ':':<20} {totals[name]}")
     client.say(f"{'covered:':<21}{totals['covered']} of {totals['covered'] + totals['uncovered']}")
     for agreement in held["agreements"]:
         client.say(
             f"{'agreement:':<21}{agreement['name']}, "
             f"{_period(agreement['starts_on'], agreement['ends_on'])}, "
-            f"{agreement['contracts']} contracts"
+            f"{counted(agreement['contracts'], 'contract')}"
         )
     for contract in held["contracts"]:
         client.say(
             f"{'contract:':<21}{contract['number']}, "
             f"{_in_force_period(contract)}, "
-            f"{contract['covered_items']} items"
+            f"{counted(contract['covered_items'], 'item')}"
         )
     client.say("")
     rows = [["kind", *HELD, "covered"]]
@@ -3393,8 +3411,8 @@ def coverage_report(
     section: Annotated[
         str | None,
         typer.Option(
-            help="List the items of one: uncovered, out_of_service, expiring, overlapping or "
-            "renewal_pending."
+            help="List the items of one: uncovered, out_of_service, expiring, overlapping, "
+            "renewal_pending or not_renewed."
         ),
     ] = None,
     within_days: Annotated[
@@ -3431,14 +3449,16 @@ def coverage_report(
         "expiring",
         "overlapping",
         "renewal_pending",
+        "not_renewed",
     )
     if format_ == "csv":
         _rows(format_, output, [list(names), [str(found["totals"][name]) for name in names]])
         return
     client.say(f"{'as of:':<21}{found['as_of']}")
     for name in names:
-        note = f" (within {found['within_days']} days)" if name == "expiring" else ""
-        client.say(f"{name + ':':<21}{found['totals'][name]}{note}")
+        within = counted(found["within_days"], "day")
+        note = f" (within {within})" if name == "expiring" else ""
+        client.say(f"{name + ':':<20} {found['totals'][name]}{note}")
     client.say(f"{'lapsed contracts:':<21}{found['lapsed_contracts']['count']}")
 
 
@@ -3449,6 +3469,7 @@ RENEWAL_LISTS = (
     "overdue",
     "ends_with_term",
     "overlapping",
+    "to_review",
 )
 
 
@@ -3461,7 +3482,7 @@ def renewals_worklist(
         str | None,
         typer.Option(
             help="List the rows of one: ending, lapsed, renewal_pending, overdue, "
-            "ends_with_term or overlapping."
+            "ends_with_term, overlapping or to_review."
         ),
     ] = None,
     within_days: Annotated[
@@ -3475,8 +3496,9 @@ def renewals_worklist(
     token: Token = None,
 ) -> None:
     """Say what must be acted on to keep the cover going: the contracts that end soon,
-    those that have lapsed, those whose renewal is pending and how long, and the items
-    under more than one contract, each under its vendor and its agreement."""
+    those that have lapsed, those whose renewal is pending and how long, the items under
+    more than one contract, and the members of an agreement that a person is to look at,
+    each under its vendor and its agreement."""
     _checked_format(format_)
     target = client.load_target(url, token)
     params = {
@@ -3529,8 +3551,8 @@ def renewals_worklist(
     rows.append(["all", "", *(str(found["totals"][name]) for name in RENEWAL_LISTS)])
     if format_ == "table":
         client.say(
-            f"as of {found['as_of']}: ending within {found['within_days']} days, "
-            f"overdue after {found['overdue_after']} days pending"
+            f"as of {found['as_of']}: ending within {counted(found['within_days'], 'day')}, "
+            f"overdue after {counted(found['overdue_after'], 'day')} pending"
         )
     _rows(format_, output, rows)
 
@@ -3579,14 +3601,14 @@ def end_of_life_report(
         _rows(format_, output, _section_rows(found, found["date"]))
         return
     rows = [["date", "past", "past_components", "approaching", "approaching_components"]]
-    for name, counted in found["dates"].items():
+    for name, sections in found["dates"].items():
         rows.append(
             [
                 name,
-                str(counted["past"]["items"]),
-                str(counted["past"]["component_count"]),
-                str(counted["approaching"]["items"]),
-                str(counted["approaching"]["component_count"]),
+                str(sections["past"]["items"]),
+                str(sections["past"]["component_count"]),
+                str(sections["approaching"]["items"]),
+                str(sections["approaching"]["component_count"]),
             ]
         )
     _rows(format_, output, rows)
@@ -3767,9 +3789,9 @@ def _capacity_rows(views: tuple[dict[str, Any], ...], head: list[str] | None = N
     """Return the rows of the capacity report: a column for each view."""
     rows = [head or ["measure", "active", "with_drafts"]]
     rows += [[name, *(_shown(view[name]) for view in views)] for name in BALANCE]
-    for counted in ("defaulted", "raised"):
+    for which in ("defaulted", "raised"):
         for kind in ("items", "sites", "circuits"):
-            rows.append([f"{counted}: {kind}", *(_shown(view[counted][kind]) for view in views)])
+            rows.append([f"{which}: {kind}", *(_shown(view[which][kind]) for view in views)])
     for category in views[0]["by_category"]:
         units = [
             next(
@@ -4170,7 +4192,7 @@ def show_circuit(
     for name, value in lines:
         if value is not None:
             shown = str(value).lower() if isinstance(value, bool) else value
-            client.say(f"{name + ':':<21}{shown}")
+            client.say(f"{name + ':':<20} {shown}")
 
 
 @circuits.command("set")
@@ -4280,7 +4302,7 @@ def show_circuit_group(
     ]
     for name, value in lines:
         if value is not None:
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     if members:
         client.say("")
         head = ["name", "enterprise_circuit_id", "circuit_type", "speed", "in_service"]

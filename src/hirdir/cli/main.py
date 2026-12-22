@@ -127,7 +127,7 @@ def users_list(
         if user["record_status"] == "retired":
             state = "retired"
         groups = ", ".join(group["name"] for group in user["groups"])
-        line = f"{user['username']:<24}{user['role'] or '-':<11}{kind:<9}{state:<10}{groups}"
+        line = f"{user['username']:<23} {user['role'] or '-':<11}{kind:<9}{state:<10}{groups}"
         if user["answerable"] is not None:
             line += f"  for {user['answerable']['username']}"
             if user["role_in_force"] != user["role"]:

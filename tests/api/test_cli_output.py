@@ -68,6 +68,84 @@ def run(
 # --- what is printed ------------------------------------------------------------------------
 
 
+def test_an_item_is_shown_in_the_words_of_the_rest(run: Run, make: Maker) -> None:
+    """A yes or no of its model is `true` or `false`, as each other is, and the place it
+    is planned to go to is shown once, by its path (P-397)."""
+    entry = make.entry(make.vendor(), do_not_renew=True)
+    planned = make.site("Site-2", make.region("Europe"), record_status="draft")
+    make.item(
+        catalog_entry_hid=entry["hid"],
+        name="site2-sw-01",
+        planned_location_hid=make.location("Room 1", planned, record_status="draft")["hid"],
+    )
+    shown = run("items", "show", "site2-sw-01").stdout
+    assert "do_not_renew:        true (catalog)\n" in shown
+    assert "planned_location:    Europe > Site-2 > Room 1\n" in shown
+    assert "planned_location_hid" not in shown
+
+
+def test_a_name_longer_than_its_column_does_not_run_into_the_next(
+    run: Run, make: Maker, admin: dict[str, str]
+) -> None:
+    """A contact in a chain and a user in a list, of 24 characters and more (P-397)."""
+    contact = make.contact("Example Telecom Support Desk")
+    said = run("contacts", "retire", contact["hid"], "--dry-run").stdout
+    assert "  contact   Example Telecom Support Desk named by 0 records" in said
+    user = {"username": "ada.example.of.the.night.shift", "role": "viewer"}
+    make.client.post("/api/v1/users", json=user, headers=admin).raise_for_status()
+    listed = run("users", "list", "--token", admin["Authorization"].removeprefix("Bearer ")).stdout
+    assert "\nada.example.of.the.night.shift viewer " in listed
+
+
+def test_a_place_that_is_not_there_is_refused_as_a_place(run: Run) -> None:
+    """The refusal said "root: no region, site or location Nowhere", and nobody typed a
+    root (P-397)."""
+    refused = run("sites", "show", "Nowhere", expect=4).stderr
+    assert refused == "hirdir: no such place\n  place: no region, site or location Nowhere\n"
+
+
+def test_the_coverage_report_prints_every_total_of_the_answer(run: Run, make: Maker) -> None:
+    """It left out `not_renewed`, so that what is covered and what is not came to less than
+    what is in service (P-397)."""
+    make.item(
+        catalog_entry_hid=make.entry(make.vendor(), do_not_renew=True)["hid"],
+        name="site2-ph-01",
+        lifecycle_state="Prod",
+    )
+    totals = make.get("/reports/coverage")["totals"]
+    assert (totals["in_service"], totals["not_renewed"]) == (1, 1)
+    head, row = run("report", "coverage", "--format", "csv").stdout.splitlines()
+    printed = dict(zip(head.split(","), row.split(","), strict=True))
+    assert printed == {name: str(count) for name, count in totals.items()}
+    assert "not_renewed:         1\n" in run("report", "coverage").stdout
+    assert "site2-ph-01" in run("report", "coverage", "--section", "not_renewed").stdout
+
+
+def test_the_renewals_print_every_list_of_the_answer(run: Run, make: Maker) -> None:
+    """They left out `to_review`: an agreement with nothing but a member to look at stood
+    there with a 0 in every column (P-397)."""
+    vendor = make.vendor("Example Networks")["hid"]
+    term = {"starts_on": "2026-01-01", "ends_on": "2099-12-31"}
+    agreement = make.post("/agreements", {"name": "Example EA", "vendor_hid": vendor, **term})
+    member = {"number": "CON-1", "vendor_hid": vendor, "agreement_hid": agreement["hid"]}
+    make.post("/contracts", {**member, "status": "renewal_pending"})
+    totals = make.get("/reports/renewals")["totals"]
+    head, row, last = run("renewals", "--format", "csv").stdout.splitlines()
+    names = head.split(",")[2:]
+    assert dict(zip(names, last.split(",")[2:], strict=True)) == {
+        name: str(count) for name, count in totals.items()
+    }
+    assert (row.split(",")[1], row.split(",")[names.index("to_review") + 2]) == ("Example EA", "1")
+    assert "CON-1" in run("renewals", "--section", "to_review").stdout
+
+
+def test_a_window_of_one_day_is_said_as_one(run: Run) -> None:
+    """`report coverage` and `renewals` said "within 1 days" (P-397)."""
+    assert "(within 1 day)\n" in run("report", "coverage", "--within-days", "1").stdout
+    said = run("renewals", "--within-days", "1").stdout
+    assert "ending within 1 day, overdue after " in said
+
+
 def _held(text: str) -> set[str]:
     """The control characters of what was printed, but for the end of each line."""
     return {one for one in text if one != "\n" and (ord(one) < 0x20 or 0x7F <= ord(one) < 0xA0)}

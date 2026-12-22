@@ -218,7 +218,7 @@ def test_reset_refuses_while_the_service_is_running(installed: Config, monkeypat
 def test_reset_everything_leaves_a_fresh_installation(installed: Config) -> None:
     result = runner.invoke(app, ["admin", "reset", "--everything"], input="reset\n")
     assert result.exit_code == 0, result.output
-    assert "the 1 accounts" in result.output
+    assert "the 1 account, with its groups" in result.output
     for model in (Item, Vendor, User, Setting, AuditEvent):
         assert held(installed, model) == 0, model
     assert held(installed, LifecycleRule) == 9

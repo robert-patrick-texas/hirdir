@@ -81,6 +81,8 @@ def test_a_circuit_is_shown_by_what_it_is_known_by_with_its_parts(run, wired: di
         assert "EC-0042" in run("circuits", "show", known_by).output
     shown = run("circuits", "show", "ec-0042").output
     assert "speed:               1G / 200M / 1G" in shown
+    # A name as long as its column has a space after it too (P-397).
+    assert "\nenterprise_circuit_id: EC-0042\n" in shown
     assert "a_side:              Americas > Central > Site-2 > Building 1 > Room 102" in shown
     assert "counts_at:           Americas > Central > Site-2 (the A side)" in shown
     assert "carrier:             Example Telecom EXT/12345" in shown

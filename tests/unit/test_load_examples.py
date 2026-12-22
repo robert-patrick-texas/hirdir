@@ -147,11 +147,9 @@ def test_a_rejected_row_stops_the_load_there_and_a_reset_clears_what_came_before
     monkeypatch.setattr(examples, "folder", lambda: source)
     result = runner.invoke(app, ["admin", "load-examples"])
     assert result.exit_code == 1
-    assert (
-        "1 of the 13 rows of vendors.csv are rejected, so the load stopped there" in result.output
-    )
+    assert "1 of the 13 rows of vendors.csv is rejected, so the load stopped there" in result.output
     assert "review_status" in result.output
-    assert "the 1 files before it stay loaded; to clear them: hirdir admin reset" in result.output
+    assert "the 1 file before it stays loaded; to clear it: hirdir admin reset" in result.output
     assert (held(installed, Tag), held(installed, Vendor)) == (4, 0)
     assert runner.invoke(app, ["admin", "reset", "--yes"]).exit_code == 0
     assert inventory(installed) == {}

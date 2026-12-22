@@ -149,7 +149,9 @@ def test_a_network_has_a_label_of_its_own_and_goes_only_when_empty(make: Maker) 
     held = make.address(_switch(make), "192.0.2.10", red)
     problem_response = make.client.delete(f"{API}/networks/{red['hid']}", headers=make.headers)
     assert problem_response.status_code == 409
-    assert "1 addresses are under Crimson" in problem_response.json()["detail"]
+    assert problem_response.json()["detail"] == (
+        "1 address is under Crimson; move or remove it first"
+    )
     make.delete(f"/addresses/{held['hid']}")
     make.delete(f"/networks/{red['hid']}")
     assert [network["label"] for network in make.get("/networks")["items"]] == ["Lab"]

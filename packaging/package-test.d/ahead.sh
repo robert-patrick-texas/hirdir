@@ -353,8 +353,14 @@ for row in sqlite3.connect("/var/lib/hirdir/hirdir.db").execute(sys.argv[1]):
     print(*("-" if value is None else value for value in row))' "$1" 2>&1
 }
 
-# The schema revision the installed hirdir finds in its database.
-revision_now() { inside hirdir admin check 2>/dev/null | sed -n 's/^schema revision: *\([^ ]*\) .*/\1/p'; }
+# The schema revision the installed hirdir finds in its database, or, where it names none,
+# the last line of what it says, which is why.
+revision_now() {
+    local said found
+    said=$(inside hirdir admin check 2>&1) || true
+    found=$(printf '%s\n' "$said" | sed -n 's/^schema revision: *\([^ ]*\) .*/\1/p')
+    printf '%s\n' "${found:-${said##*$'\n'}}"
+}
 
 # shipped_snippet PACKAGE: the nginx snippet a package ships. From 0.3.0 it is the text
 # that hirdir-setup --renew writes out, and before that it was a conffile.

@@ -23,7 +23,16 @@ from hirdir.db import dialect
 from hirdir.db.models import CatalogEntry, Item, Location, PurchaseLine, PurchaseRequest, Site
 from hirdir.domain import catalog, items, records, settings
 from hirdir.domain.audit import AuditContext, change
-from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
+from hirdir.domain.errors import (
+    REQUIRED,
+    Conflict,
+    Existing,
+    Invalid,
+    NotFound,
+    counted,
+    no_such,
+    not_valid,
+)
 
 RECORD_TYPE = "purchase_request"
 LINE_TYPE = "purchase_line"
@@ -234,6 +243,11 @@ def another_model(item: Any, line: Any) -> ColumnElement[bool]:
     )
 
 
+def arrivals(count: int) -> str:
+    """Return the start of a refusal: how many items have arrived on a line."""
+    return f"{counted(count, 'item')} {'has' if count == 1 else 'have'} arrived on this line"
+
+
 def received(db: Session, line_hids: Sequence[str]) -> dict[str, int]:
     """Return how many items name each line: what has arrived on it."""
     counts = dict.fromkeys(line_hids, 0)
@@ -283,14 +297,15 @@ def _checked_model(
     if hid is None:
         raise Invalid(
             "items have arrived on this line",
-            {name: f"{arrived} items have arrived on this line, which keeps a model"},
+            {name: f"{arrivals(arrived)}, which keeps a model"},
         )
     if on_it not in ON_A_CORRECTION:
         raise Invalid(
             "items have arrived on this line",
             {
-                "items": f"{arrived} items have arrived on this line: say whether they are "
-                f"given the corrected model too, {FOLLOW}, or stay as they are, {STAY}"
+                "items": f"{arrivals(arrived)}: say whether "
+                f"{'it is' if arrived == 1 else 'they are'} given the corrected model too, "
+                f"{FOLLOW}, or {'stays as it is' if arrived == 1 else 'stay as they are'}, {STAY}"
             },
         )
     return hid, on_it

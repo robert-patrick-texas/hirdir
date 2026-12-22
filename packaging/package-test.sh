@@ -123,7 +123,9 @@
 #
 # Every check prints a line that starts with PASS, FAIL or SKIP. A failed check is
 # counted and the run goes on, so that one run reports every problem. The exit status
-# is 0 only when no check failed. The container and its image are always removed.
+# is 0 only when no check failed. A run that stops before its summary, as set -e stops
+# it at a command that fails, says so in a FAIL line that names the command. The container
+# and its image are always removed.
 #
 # A check that belongs to a scenario of docs/build-plan.md carries its number, S01 or
 # S02 for the package and sign-in, S06 to S11 for the inventory, S12, S13 and S16 for
@@ -151,7 +153,7 @@
 # retire by own_and_retired(), and hirdir sign-in of an account with no role, hirdir
 # admin create-user without a role and hirdir profile access-code --generate by
 # roles_and_codes().
-set -euo pipefail
+set -Eeuo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 self=packaging/package-test.sh
@@ -188,6 +190,22 @@ if [ ! -f "$deb" ]; then
     echo "package-test: there is no $deb. Build the package first: make deb" >&2
     exit 2
 fi
+
+# A run that stops before its summary says so in a FAIL line. stopped_by FILE LINE COMMAND
+# notes the command that set -e stops it at, in $stopped_at. stopped STATUS prints the
+# line, where $ended does not say that the summary was printed; every trap on EXIT calls
+# it. What the command said of itself stands above the line.
+ended=""
+stopped_at=""
+stopped_by() { stopped_at="${1##*/}, line $2: ${3%%$'\n'*}"; }
+stopped() {
+    if [ -n "$ended" ]; then return 0; fi
+    printf 'FAIL  pkg the %s ran to its end (it stopped with status %s%s)\n' \
+        "${mode:+$mode }pass" "$1" "${stopped_at:+ at $stopped_at}"
+}
+trap 'stopped_by "${BASH_SOURCE[0]}" "$LINENO" "$BASH_COMMAND"' ERR
+trap 'stopped $?' EXIT
+
 version=$(dpkg-deb -f "$deb" Version)
 
 # ---- the sections ------------------------------------------------------------------------
@@ -303,6 +321,7 @@ if [ "$mode" != failed-upgrade ] && [ "$alone" != 1 ]; then
     echo "package-test: $(basename "$deb"), web UI in the package: $web_ui"
 fi
 echo "package-test: $mode: $passes PASS, $failures FAIL, $skips SKIP, in $SECONDS s ($title)"
+ended=yes
 if [ "$failures" -gt 0 ]; then
     echo "package-test: $failures check(s) FAILED in the $mode pass"
     echo "--- journal of hirdir.service"

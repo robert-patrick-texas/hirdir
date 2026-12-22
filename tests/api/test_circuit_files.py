@@ -106,6 +106,8 @@ def test_what_a_file_of_circuits_refuses_says_which_column(
         ["a_location"],
         ["groups"],
     ]
+    # The words name the other column as the file does, and not the field of the API.
+    assert preview["rows"][1]["reasons"][0]["message"] == "the ID a carrier gives needs carrier"
 
 
 def test_the_old_names_of_the_id_a_carrier_gives_are_refused_by_name(

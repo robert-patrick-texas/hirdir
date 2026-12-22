@@ -163,6 +163,12 @@ def no_such(kind: str, name: str | None = None) -> str:
     return f"no {kind} {name}" if name else f"no such {kind}"
 
 
+def counted(count: int, what: str) -> str:
+    """Return a count with its noun, of one or of many: "1 item", "2 items", "0 items",
+    "2 addresses"."""
+    return f"{count} {what}" if count == 1 else f"{count} {what}{'es' if what[-1] == 's' else 's'}"
+
+
 def is_retired(what: str) -> str:
     """A record named that is retired: "the group is retired"."""
     return f"{what} is retired"

@@ -34,7 +34,7 @@ from hirdir.db.engine import SQLITE_PRAGMAS, make_engine, make_sessions
 from hirdir.db.models import ReferenceFile
 from hirdir.domain import accounts, audit, settings
 from hirdir.domain import reset as reset_rules
-from hirdir.domain.errors import DomainError, no_such
+from hirdir.domain.errors import DomainError, counted, no_such
 from hirdir.io import background, examples
 from hirdir.io import store as file_store
 from hirdir.io.store import Store
@@ -791,10 +791,11 @@ def _restore(
     if lost and not allow_missing_files:
         where = f"in {source.root}" if source.root.is_dir() else f"no {source.root}"
         raise _fail(
-            f"{len(lost)} of the {len(references)} reference files that {file} names have "
-            f"their content neither in {live.root} nor, readable and with its checksum, "
-            f"{where}: {_listed(lost)}. Nothing was changed. Name where the files are with "
-            "--files DIR, or restore without them with --allow-missing-files."
+            f"{len(lost)} of the {len(references)} reference files that {file} names "
+            f"{'has its' if len(lost) == 1 else 'have their'} content neither in {live.root} nor, "
+            f"readable and with its checksum, {where}: {_listed(lost)}. Nothing was changed. "
+            "Name where the files are with --files DIR, or restore without them with "
+            "--allow-missing-files."
         )
 
     if target.is_file():
@@ -821,15 +822,15 @@ def _restore(
     finally:
         os.umask(umask)
     if needed:
-        say(f"the content of {len(needed)} files was taken from {source.root}")
+        say(f"the content of {counted(len(needed), 'file')} was taken from {source.root}")
     if moved:
         say(
-            f"the content of {moved} files that the restored database does not name "
+            f"the content of {counted(moved, 'file')} that the restored database does not name "
             f"is kept at {aside_files}"
         )
     if tidied:
         say(
-            f"the content of {tidied} files that an earlier restore set aside, and that "
+            f"the content of {counted(tidied, 'file')} that an earlier restore set aside, and that "
             f"undoing this one does not need, was let go from {aside_files}"
         )
     # Written beside it under another name and then put in its place in one step, so
@@ -921,11 +922,13 @@ def reset(
     for name, count in held.items():
         say(f"  {count:>8,}  {name.replace('_', ' ')}")
     if contents:
-        say(f"  the content of {contents:,} files, {size:,} bytes, in {live.root}")
+        files = "file" if contents == 1 else "files"
+        say(f"  the content of {contents:,} {files}, {size:,} bytes, in {live.root}")
     say("  and the history of those records.")
     if everything:
         say("  and, with --everything:")
-        say(f"    the {accounts_held} accounts, with their groups, roles and tokens;")
+        whose = "its" if accounts_held == 1 else "their"
+        say(f"    the {counted(accounts_held, 'account')}, with {whose} groups, roles and tokens;")
         say("    the settings, the choices and the lifecycle rules;")
         say("    the changes to the lists of countries and states;")
         say("    the whole audit trail.")
@@ -954,8 +957,9 @@ def reset(
         erased = live.remove_unnamed(db, list(live.contents()))
     engine.dispose()
     if erased:
+        files = "file" if len(erased) == 1 else "files"
         say(
-            f"the content of {len(erased):,} files was deleted from {live.root}; the backup "
+            f"the content of {len(erased):,} {files} was deleted from {live.root}; the backup "
             f"holds it in {kept.parent / 'files'}"
         )
     if everything:
@@ -997,8 +1001,10 @@ def load_examples() -> None:
         for line in field_lines(str(error), getattr(error, "fields", {}).items()):
             say(line, err=True)
         if loaded:
+            stay, them = ("stays", "it") if len(loaded) == 1 else ("stay", "them")
             say(
-                f"the {len(loaded)} files before it stay loaded; to clear them: hirdir admin reset",
+                f"the {counted(len(loaded), 'file')} before it {stay} loaded; "
+                f"to clear {them}: hirdir admin reset",
                 err=True,
             )
         raise typer.Exit(1) from error
@@ -1044,8 +1050,8 @@ def _check_files(config: Config, engine: Engine) -> bool:
         ]
     count, size = live.size()
     say(
-        f"reference files: {references:,} with content, kept in {count:,} files of "
-        f"{size:,} bytes in {live.root}"
+        f"reference files: {references:,} with content, kept in {count:,} "
+        f"{'file' if count == 1 else 'files'} of {size:,} bytes in {live.root}"
     )
     for sha256, hid, file_name in lacking:
         say(f"missing content: {sha256} of {hid} ({file_name})")

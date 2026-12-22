@@ -427,7 +427,7 @@ def test_exit_codes_tell_access_from_a_conflict_from_no_server(
     stale = run("import", str(file), "--entity", "items", "--apply", expect=5)
     assert "row 1  stale" in stale.stdout
     assert "changed since the preview" in stale.stdout
-    assert "1 changed since the preview and were left out" in stale.stderr
+    assert "1 changed since the preview and was left out" in stale.stderr
     monkeypatch.setattr(cli_client.httpx2, "request", request)
 
     monkeypatch.setenv("HIRDIR_TOKEN", "not-a-token")
@@ -804,7 +804,7 @@ def test_who_looks_after_an_item_is_shown_counted_and_handed_over(
 
     # The label is handed over, left open and released, each in one command.
     handed = run("operators", "assign", "LM", "robin.achterberg@example.net").stdout
-    assert handed.strip() == "LM is Robin Achterberg, external; it is on 1 records of its own"
+    assert handed.strip() == "LM is Robin Achterberg, external; it is on 1 record of its own"
     assert "LM (Robin Achterberg)" in run("items", "show", "site2-sw-2").stdout
     assert "nobody: it is open" in run("operators", "assign", "lm", "--open").stdout
     open_ones = run("items", "list", "--filter", "operator.is_open:eq:true").stdout
@@ -812,7 +812,7 @@ def test_who_looks_after_an_item_is_shown_counted_and_handed_over(
     run("operators", "assign", "LM", expect=2)
     run("operators", "assign", "LM", "nobody@example.net", expect=4)
     assert run("operators", "release", "Op2").stdout.strip().splitlines()[-1] == (
-        "Op2 is released; it was on 1 records of its own"
+        "Op2 is released; it was on 1 record of its own"
     )
     nobody = run("items", "list", "--filter", "effective.operator_hid:empty:true").stdout
     assert [line.split()[1] for line in nobody.splitlines()[1:]] == ["site2-sw-3"]
@@ -979,7 +979,7 @@ def test_purchases_are_shown_and_received_from_the_command_line(
     run("purchases", "receive", "RITM0012345/1", "--name", "a", "--asset-tag", "b", expect=4)
     run("purchases", "receive", "RITM0012345/1", expect=2)
     counted = run("purchases", "receive", "RITM0012345/1", "--count", "1")
-    assert "1 items received on RITM0012345/1; 0 of 3 are still to come" in counted.stdout
+    assert "1 item received on RITM0012345/1; 0 of 3 are still to come" in counted.stdout
     assert make.get("/items", filter="name:eq:RITM0012345/1-003")["total"] == 1
     assert "received" in run("purchases", "show", "RITM0012345").stdout
     run("purchases", "receive", "RITM0012345", "--serial", "x", expect=2)
