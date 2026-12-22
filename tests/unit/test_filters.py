@@ -78,6 +78,43 @@ def test_short_form_value_may_hold_spaces_and_colons() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("source", "says"),
+    [
+        # Half a condition after a whole one is no part of its value (P-397).
+        ("name:eq:alpha size:like", "'size:like' is not complete"),
+        ("name:eq:alpha size:", "'size:' is not complete"),
+        ("size:gt:1 name:eq:lab team owner.label:eq", "'owner.label:eq' is not complete"),
+        ("name:contains:see note: replaced", "'note:' is not complete"),
+        # A condition with no value kept every record, or none, and nothing said why.
+        ("name:eq:", "'name:eq:' is not complete: it has no value"),
+        ("name:contains:", "'name:contains:' is not complete: it has no value"),
+        ("name:in: size:eq:1", "'name:in:' is not complete: it has no value"),
+    ],
+)
+def test_a_condition_that_is_not_complete_is_refused(source: str, says: str) -> None:
+    with pytest.raises(Invalid) as refused:
+        filters.parse(source)
+    assert says in refused.value.fields["filter"]
+
+
+def test_a_value_may_hold_a_colon_and_the_json_form_takes_any() -> None:
+    # The first word of a value, a MAC or an IPv6 address, and a word no field can be.
+    for value in ("rack:b", "aa:bb:cc:dd:ee:ff fe80::", "uplink Te1:0 10:30", "x https://a"):
+        assert filters.parse(f"name:contains:{value}") == Condition("name", "contains", value)
+    # A MAC address whose first groups are letters is a value like any other (P-397).
+    for value in ("aa:bb:cc:00:53:02", "fd00:abcd:1::5"):
+        assert filters.parse(f"name:eq:{value}") == Condition("name", "eq", value)
+        assert filters.as_text(filters.where("name", "eq", value)) == f"name:eq:{value}"
+    macs = ["aa:bb:cc:00:53:02", "aa:bb:cc:00:53:03"]
+    assert filters.parse(f"name:in:{','.join(macs)}") == Condition("name", "in", macs)
+    # What the short form does not take is written as a tree, which reads back as it was.
+    for value in ("lab model:like", ""):
+        text = filters.as_text(filters.where("name", "eq", value))
+        assert text.startswith("{")
+        assert filters.parse(text) == Condition("name", "eq", value)
+
+
 def test_nothing_is_no_filter() -> None:
     assert filters.parse(None) is None
     assert filters.parse("   ") is None

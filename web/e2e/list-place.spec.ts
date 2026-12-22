@@ -34,6 +34,18 @@ const rowsOf = (page: Page): Locator => page.getByTestId("grid-items").locator("
 const scrolled = (page: Page): Promise<number> =>
   rowsOf(page).evaluate((rows) => Math.round(rows.scrollTop));
 
+/**
+ * Whether a row is within the window of the grid. Not whether it is on the screen: the banner
+ * of the renewals, which the contracts of another file may show, puts the grid lower on the
+ * page, and the row under the edge of the screen.
+ */
+const inGridWindow = (row: Locator): Promise<boolean> =>
+  row.evaluate((element) => {
+    const rows = element.closest(".ag-grid-viewport")?.getBoundingClientRect();
+    const own = element.getBoundingClientRect();
+    return rows !== undefined && own.top >= rows.top && own.bottom <= rows.bottom;
+  });
+
 /** The list of the file's items, scrolled down to row 40. Returns that row. */
 async function listAtRow40(page: Page): Promise<Locator> {
   await page.goto("./items");
@@ -153,7 +165,7 @@ test("a list left as its scroll ends is gone back to where it was left, though t
   await expect(page.getByTestId("grid-cell-note")).toHaveText(BACK);
   expect(await scrolled(page)).toBe(1010);
   await expect(opened).toHaveClass(/row-opened/);
-  await expect(opened).toBeInViewport();
+  await expect.poll(() => inGridWindow(opened)).toBe(true);
   await expectClean(page, seen);
 });
 

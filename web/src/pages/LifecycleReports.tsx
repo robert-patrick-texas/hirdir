@@ -40,6 +40,8 @@ import {
   isEndOfLifeSection,
   notRenewedModelLabel,
   type ReportSection,
+  settingDays,
+  wrongDays,
 } from "../lib/lifecycleReports";
 
 type CoverageReportSection = Schemas["CoverageReportSection"];
@@ -58,19 +60,6 @@ interface View {
   days: string;
   includeArchived: boolean;
   includeDrafts: boolean;
-}
-
-/**
- * The days a report takes where none are given: the setting in force, or what the
- * setting is unless set, until the settings are read (P-277).
- */
-function settingDays(
-  settings: readonly { key: string; value?: unknown }[] | undefined,
-  key: string,
-  unlessSet: number,
-): number {
-  const value = settings?.find((setting) => setting.key === key)?.value;
-  return typeof value === "number" ? value : unlessSet;
 }
 
 function viewOf(params: URLSearchParams): View {
@@ -115,7 +104,8 @@ function ViewForm(props: ViewFormProps) {
   const [draft, setDraft] = useState(view.filter);
   const [days, setDays] = useState(view.days);
   const [filterError, setFilterError] = useState("");
-  const [daysError, setDaysError] = useState("");
+  // A link may ask for days that are no number: the report is then of its own (P-397).
+  const [daysError, setDaysError] = useState(() => wrongDays(view.days));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -123,8 +113,8 @@ function ViewForm(props: ViewFormProps) {
     const parsed = parseFilter(draft, ITEM_WORDS);
     setFilterError(parsed.ok ? "" : parsed.error);
     const typed = days.trim();
-    const wrong = typed !== "" && daysOf(typed) === null;
-    setDaysError(wrong ? "A whole number of days, at least 1." : "");
+    const wrong = wrongDays(typed);
+    setDaysError(wrong);
     if (!parsed.ok || wrong) return;
     onShow({ ...view, filter: draft.trim(), days: typed });
   }
@@ -373,7 +363,8 @@ export function CoverageReport() {
                   expired or that its renewal is pending.
                 </>
               ) : (
-                "No contract has lapsed: none has ended while its status still says Active."
+                // With a filter it is of the items in view alone: another may have lapsed.
+                `${shownView.filter.trim() ? "No contract of the items in view" : "No contract"} has lapsed: none has ended while its status still says Active.`
               )}
             </p>
           </section>
@@ -918,7 +909,9 @@ export function Replacements() {
   const startFilter = params.get("filter");
   const choices = useChoices();
   const columns = useMemo(() => replacementColumns(choices.data), [choices.data]);
-  const [reasons, setReasons] = useState<Schemas["ReasonCount"][] | null>(null);
+  // What the counts are, once they are read; "none" where no row was read to count.
+  const [counted, setCounted] = useState<Schemas["ReasonCount"][] | "none" | null>(null);
+  const reasons = counted === "none" ? null : counted;
   const sorting = useSorting(reasons, {
     reason: (row) => row.label,
     count: (row) => row.count,
@@ -935,7 +928,9 @@ export function Replacements() {
       <Problem error={choices.error} />
       <section aria-labelledby="by-reason">
         <h2 id="by-reason">By reason</h2>
-        {reasons === null ? (
+        {counted === "none" ? (
+          <p className="muted">Not counted.</p>
+        ) : reasons === null ? (
           <UnderWay words={COUNTING} />
         ) : reasons.length === 0 ? (
           <p className="muted">No replacement matches.</p>
@@ -983,9 +978,10 @@ export function Replacements() {
               signal,
             });
             // The counts are of what the filter keeps: they come with every page of it.
-            setReasons(page.by_reason);
+            setCounted(page.by_reason);
             return page;
           }}
+          onNoRows={() => setCounted("none")}
           rowId={(row) => row.hid}
           shortFilter="reason:eq:rma replaced_on:gte:2026-01-01"
           quickFields={["old.name", "old.serial_number", "new.name", "new.serial_number"]}

@@ -34,25 +34,31 @@ export function lineSearch(typed: string): FilterNode | null {
   const value = typed.trim().slice(0, 200);
   if (value === "") return null;
   const [reference = "", number = ""] = value.split("/");
-  const matched: FilterNode | null = /^\d+$/.test(number.trim())
-    ? {
-        and: [
-          { field: "request.reference", op: "contains", value: reference.trim() },
-          { field: "line", op: "eq", value: Number.parseInt(number.trim(), 10) },
-        ],
-      }
-    : any(
-        { field: "request.reference", op: "contains", value: reference.trim() || value },
-        { field: "catalog.pid", op: "contains", value },
-        { field: "catalog.pid_aliases", op: "contains", value },
-      );
+  const requested: FilterNode = {
+    field: "request.reference",
+    op: "contains",
+    value: reference.trim() || value,
+  };
+  // A PID may hold a / too, with a number after it: it is looked for either way (P-397).
+  const matched = any(
+    /^\d{1,6}$/.test(number.trim())
+      ? {
+          and: [requested, { field: "line", op: "eq", value: Number.parseInt(number.trim(), 10) }],
+        }
+      : requested,
+    { field: "catalog.pid", op: "contains", value },
+    { field: "catalog.pid_aliases", op: "contains", value },
+  );
   // A line that is not tracked takes no item, so it is not offered to one.
   return all(matched, { field: "tracked", op: "eq", value: true });
 }
 
-/** The items that arrived on a line, in the grid of items. */
+/**
+ * The items that arrived on a line, in the grid of items: a retired or draft one among
+ * them, as Received counts it. It left those out (P-397).
+ */
 export function arrivedPath(lineHid: string): string {
-  return `/items?filter=${encodeURIComponent(`purchase_line_hid:eq:${lineHid}`)}&minor=1`;
+  return `/items?filter=${encodeURIComponent(`purchase_line_hid:eq:${lineHid}`)}&minor=1&archived=1&drafts=1`;
 }
 
 /**
@@ -157,6 +163,30 @@ export function receiptOf(read: Pick<ArrivedRead, "items" | "quantity">): {
     ...(read.items.length > 0 ? { items: read.items } : {}),
     ...(read.quantity > 0 ? { quantity: read.quantity } : {}),
   };
+}
+
+/**
+ * What is said beneath the quantity of a line that is there: how low it goes. A line is
+ * not removed. One that is no longer wanted is lowered to what arrived, and to 0 where
+ * nothing did (P-397).
+ */
+export function quantityHint(received: number): string {
+  return received === 0
+    ? "0 or more. To take back a line no longer wanted, make it 0."
+    : `Never below the ${received} that arrived. To take back a line no longer wanted, lower it to that.`;
+}
+
+/**
+ * How the next line of a request will be named: by the number after its highest, as the
+ * server gives it. A file or a tool may have numbered its lines 10, 20 and 30 (P-397).
+ */
+export function nextLineName(
+  request: Pick<PurchaseRequest, "reference"> & {
+    lines: ReadonlyArray<Pick<PurchaseLine, "line">>;
+  },
+): string {
+  const highest = Math.max(0, ...request.lines.map((line) => line.line));
+  return `${request.reference}/${highest + 1}`;
 }
 
 /**

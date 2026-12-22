@@ -62,7 +62,7 @@ export function figuresOf(settings: readonly Setting[]): Figures {
 export interface StaffLineTry {
   hid: string;
   name: string;
-  /** Whether it counts as it is: a draft or a line out of date does not, in force. */
+  /** Whether it counts as it is: a draft in the view with drafts alone, one out of date in none. */
   standing: "active" | "draft" | "out of date";
   /** As the line has them. */
   quantity: string;
@@ -98,7 +98,8 @@ export function staffLinesOf(lines: readonly Line[]): StaffLineTry[] {
     .map((line) => ({
       hid: line.hid,
       name: line.name,
-      standing: line.record_status === "draft" ? "draft" : line.in_date ? "active" : "out of date",
+      // A draft that is out of date counts in neither view.
+      standing: !line.in_date ? "out of date" : line.record_status === "draft" ? "draft" : "active",
       quantity: line.quantity ?? "",
       unitsEach: line.units_each ?? "",
       triedQuantity: line.quantity ?? "",
@@ -124,7 +125,9 @@ function differs(typed: string, was: string): boolean {
  * The request of a Try: each figure whose text is not the one in force, blank as null,
  * which tries it at its default; the staff lines whose quantity or units of one were
  * changed, with what was changed alone; those left out; and the rows added that hold
- * anything, a row left wholly blank being no line.
+ * anything, a row left wholly blank being no line. A quantity or units of one that was
+ * made blank is sent blank, for the server to refuse at its box: it was taken as it is in
+ * force, and nothing said so (P-397).
  */
 export function tryRequest(
   figures: Figures,
@@ -149,8 +152,8 @@ export function tryRequest(
     const quantity = line.triedQuantity.trim();
     const unitsEach = line.triedUnitsEach.trim();
     const one: { hid: string; quantity?: string; units_each?: string } = { hid: line.hid };
-    if (quantity !== "" && differs(quantity, line.quantity)) one.quantity = quantity;
-    if (unitsEach !== "" && differs(unitsEach, line.unitsEach)) one.units_each = unitsEach;
+    if (differs(quantity, line.quantity)) one.quantity = quantity;
+    if (differs(unitsEach, line.unitsEach)) one.units_each = unitsEach;
     if (one.quantity === undefined && one.units_each === undefined) continue;
     change.push(one);
     changed.push(line.hid);

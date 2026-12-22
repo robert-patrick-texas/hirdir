@@ -533,6 +533,16 @@ test("S44, S45: the balance over time, a line that multiplies, and the demand of
   await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
     `A contractor left on Friday ${suffix}`,
   );
+  // A note put right by itself corrects no figure, and the page does not say so (P-397).
+  await recordRow(page, week).getByRole("button", { name: "Correct" }).click();
+  await correction
+    .getByLabel("Why the figures are corrected (required)")
+    .fill(`A contractor left on Monday ${suffix}`);
+  await correction.getByRole("button", { name: "Correct the figures" }).click();
+  await expect(page.getByText("Note saved.", { exact: true })).toBeVisible();
+  await expect(recordRow(page, week).getByTestId("record-note")).toHaveText(
+    `A contractor left on Monday ${suffix}`,
+  );
   // The trend marks the week, and its lines go through the corrected total.
   await expect(point(page, week)).toHaveAttribute("data-adjusted", "true");
   expect(hundredths(await point(page, week).getAttribute("data-supply"))).toBe(
@@ -599,6 +609,7 @@ test("a correction refused as stale stays, with what was typed, and Reload drops
   const correction = page.getByTestId("correct-record");
   const supply = correction.getByLabel("Supply", { exact: true });
   const why = correction.getByLabel("Why the figures are corrected (required)");
+  await expect(supply).toHaveAccessibleDescription(/As recorded: /);
   const recorded = await ofWeek();
   const mine = ((hundredths(recorded.active.supply) + 300) / 100).toFixed(2);
   await supply.fill(mine);
@@ -630,6 +641,9 @@ test("a correction refused as stale stays, with what was typed, and Reload drops
   const now = await ofWeek();
   await expect(correction.getByLabel("Demand", { exact: true })).toHaveValue(now.active.demand);
   await expect(supply).toHaveValue(now.active.supply);
+  // The week is corrected now: its figures are not as they were recorded (P-397).
+  await expect(supply).toHaveAccessibleDescription(/In the record: /);
+  await expect(supply).not.toHaveAccessibleDescription(/As recorded/);
   await expect(why).toHaveValue("");
   await supply.fill(mine);
   await why.fill(`Three contractors started ${suffix}`);

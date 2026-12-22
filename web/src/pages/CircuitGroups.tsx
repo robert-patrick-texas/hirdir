@@ -40,6 +40,7 @@ import { optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options"
 import { ownerOption } from "../lib/owners";
 import type { FieldSpec, Option } from "../lib/patch";
 import { allows } from "../lib/roles";
+import { missedText, nothingYet, sendEach } from "../lib/several";
 import { useSorting } from "../lib/useSorting";
 import {
   DRAFTS_LEFT_OUT,
@@ -410,21 +411,26 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
             const result = await taking.run(async () => {
               const members = await membershipsOf(group.hid);
               const leaving = rows.filter((circuit) => !byZSide(circuit, group.hid));
-              let taken = 0;
-              for (const circuit of leaving) {
-                const member = members.get(circuit.hid);
-                if (member === undefined) continue;
+              // 0.9.33: one that someone else took out meanwhile is named, and does not stop
+              // the rest (P-386, P-397).
+              const each = nothingYet<true>();
+              for (const { hid } of leaving) if (!members.has(hid)) each.missed.set(hid, "removed");
+              await sendEach(leaving, each, async (circuit) => {
                 await api.request("delete", "/api/v1/circuit-groups/{hid}/members/{member_hid}", {
-                  path: { hid: group.hid, member_hid: member },
+                  path: { hid: group.hid, member_hid: members.get(circuit.hid) ?? "" },
                 });
-                taken += 1;
-              }
+                return true;
+              });
+              const nameOf = (hid: string) => rows.find((one) => one.hid === hid)?.name ?? hid;
               const stay = rows.filter((circuit) => byZSide(circuit, group.hid));
-              return { taken, stay: stay.map((circuit) => circuit.name) };
+              return takenOutText(
+                group.name,
+                each.answers.size,
+                stay.map((circuit) => circuit.name),
+                missedText(each, nameOf, true),
+              );
             });
-            if (result.ok) {
-              onChanged(takenOutText(group.name, result.value.taken, result.value.stay));
-            }
+            if (result.ok) onChanged(result.value);
           },
         },
       ]

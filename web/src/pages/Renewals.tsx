@@ -27,14 +27,18 @@ import {
   RENEWAL_PENDING_NOTE,
 } from "../lib/contracts";
 import { effectiveText } from "../lib/effective";
-import { filterText, parseFilter, viewFilter } from "../lib/filter";
+import { parseFilter, parseShort, viewFilter } from "../lib/filter";
 import { plural } from "../lib/format";
 import { queryParams } from "../lib/gridQuery";
 import { useLoad, useShown, useTitle } from "../lib/hooks";
 import { useRefusedBox } from "../lib/keyboard";
+import { daysOf, settingDays, wrongDays } from "../lib/lifecycleReports";
+import { useSettings } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import {
   AGREEMENT_SECTIONS,
+  agreementsViewPath,
+  asOfText,
   findGroup,
   groupKey,
   groupLabel,
@@ -103,6 +107,7 @@ const COLUMNS: GridColumn<Contract>[] = [
     id: "renewal_pending_days",
     header: "Pending for",
     kind: "integer",
+    column: null,
     value: (contract) => pendingText(contract.renewal_pending_days),
     numeric: true,
     width: 130,
@@ -112,6 +117,7 @@ const COLUMNS: GridColumn<Contract>[] = [
     id: "renewal_overdue",
     header: "Overdue",
     kind: "boolean",
+    column: null,
     value: (contract) => (contract.renewal_overdue ? "Overdue" : ""),
     hint: (contract) =>
       contract.renewal_overdue
@@ -254,16 +260,11 @@ function queryOf(view: View): ReportQuery {
   };
 }
 
+/** The filter box's example of the short form. */
+const EXAMPLE = "vendor:eq:Cisco";
+
 /** The boxes of the page, by the names the server has for what they hold. */
 const BOXES = ["filter", "within_days"] as const;
-
-/** A number of days as typed, or null for none or one that is not a whole number above 0. */
-function daysOf(typed: string): number | null {
-  const text = typed.trim();
-  if (!/^\d{1,5}$/.test(text)) return null;
-  const days = Number.parseInt(text, 10);
-  return days > 0 ? days : null;
-}
 
 /** The list the address has open, if any: none until a count is chosen. */
 function openedOf(params: URLSearchParams): Opened | null {
@@ -283,6 +284,7 @@ export function Renewals() {
   const report = useLoad(`renewals ${JSON.stringify(query)}`, (signal) =>
     api.request("get", "/api/v1/reports/renewals", { query, signal }),
   );
+  const settings = useSettings();
   const { data, view: shownView, atBox, error } = useShown(report, view, BOXES);
   const kept = viewParams(shownView);
 
@@ -308,7 +310,7 @@ export function Renewals() {
       <ViewForm
         key={`${view.filter} ${view.days}`}
         view={view}
-        defaultDays={data?.within_days ?? 90}
+        defaultDays={settingDays(settings.data, "renewal_warning_days", 90)}
         filterRefused={atBox.filter}
         daysRefused={atBox.within_days}
         onShow={show}
@@ -318,9 +320,7 @@ export function Renewals() {
       {data && (
         <>
           <p className="hint" data-testid="renewals-as-of">
-            As of {data.as_of}. By the settings, ending soon is within{" "}
-            {plural(data.within_days, "day")}, and a renewal is overdue after{" "}
-            {plural(data.overdue_after, "day")} pending.
+            {asOfText(data, daysOf(shownView.days) !== null)}
           </p>
           <Lists report={data} opened={opened} keep={kept} />
           <Groups report={data} opened={opened} keep={kept} />
@@ -354,15 +354,17 @@ function ViewForm({ view, defaultDays, filterRefused, daysRefused, onShow }: Vie
   const [draft, setDraft] = useState(view.filter);
   const [days, setDays] = useState(view.days);
   const [filterError, setFilterError] = useState("");
-  const [daysError, setDaysError] = useState("");
+  // A link may ask for days that are no number: the counts are then of the setting (P-397).
+  const [daysError, setDaysError] = useState(() => wrongDays(view.days));
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const parsed = parseFilter(draft);
+    // The short form or a tree, and no words; the help has an example of this list's own.
+    const parsed = draft.trim().startsWith("{") ? parseFilter(draft) : parseShort(draft, EXAMPLE);
     setFilterError(parsed.ok ? "" : parsed.error);
     const typed = days.trim();
-    const wrong = typed !== "" && daysOf(typed) === null;
-    setDaysError(wrong ? "A whole number of days, at least 1." : "");
+    const wrong = wrongDays(typed);
+    setDaysError(wrong);
     if (!parsed.ok || wrong) return;
     onShow({ ...view, filter: draft.trim(), days: typed });
   }
@@ -377,7 +379,7 @@ function ViewForm({ view, defaultDays, filterRefused, daysRefused, onShow }: Vie
           value={draft}
           onChange={setDraft}
           autoComplete="off"
-          hint="The filter of the list of contracts: field:op:value, as in vendor:eq:Cisco"
+          hint={`The filter of the list of contracts: field:op:value, as in ${EXAMPLE}`}
           error={filterError || filterRefused}
         />
         <TextField
@@ -611,15 +613,12 @@ function Agreements({ report }: { report: RenewalsReport }) {
           <tbody>
             {sorting.rows.map((row) => {
               const count = row.section?.count ?? 0;
-              const filter = viewFilter(row.section?.filter);
               return (
                 <tr key={row.value} data-section={row.value} data-count={count}>
                   <th scope="row">{row.label}</th>
                   <td className="number">
-                    {count > 0 && filter ? (
-                      <Link to={`/agreements?filter=${encodeURIComponent(filterText(filter))}`}>
-                        {plural(count, "agreement")}
-                      </Link>
+                    {count > 0 && row.section && viewFilter(row.section.filter) ? (
+                      <Link to={agreementsViewPath(row.section)}>{plural(count, "agreement")}</Link>
                     ) : (
                       plural(count, "agreement")
                     )}

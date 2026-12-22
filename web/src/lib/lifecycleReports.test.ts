@@ -10,6 +10,8 @@ import {
   isEndOfLifeDate,
   isEndOfLifeSection,
   notRenewedModelLabel,
+  settingDays,
+  wrongDays,
 } from "./lifecycleReports";
 
 describe("the lists of the coverage report", () => {
@@ -102,6 +104,19 @@ describe("daysOf", () => {
     for (const typed of ["", "0", "-5", "1.5", "ninety", "1000000", null]) {
       expect(daysOf(typed), String(typed)).toBeNull();
     }
+  });
+
+  it("has what is wrong with what is typed, or asked for by a link, said (P-397)", () => {
+    for (const typed of ["0", "-5", "1.5", "ninety", "1000000"]) {
+      expect(wrongDays(typed), typed).toBe("A whole number of days, from 1 to 36,500.");
+    }
+    for (const typed of ["", "  ", "1", " 730 "]) expect(wrongDays(typed)).toBe("");
+  });
+
+  it("is the setting's where none is asked for, and never what was asked", () => {
+    const settings = [{ key: "renewal_warning_days", value: 120 }];
+    expect(settingDays(settings, "renewal_warning_days", 90)).toBe(120);
+    expect(settingDays(undefined, "renewal_warning_days", 90)).toBe(90);
   });
 });
 

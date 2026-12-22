@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  type BoardView,
   BY_WEIGHT,
   board,
   byLoad,
@@ -227,6 +228,11 @@ describe("the operator of a row", () => {
   });
 });
 
+/** A view of the filter typed, with neither switch on. */
+function viewOf(filter: string): BoardView {
+  return { filter, includeArchived: false, includeDrafts: false };
+}
+
 describe("the links of a row", () => {
   it("keeps the items of one operator, or those nobody is assigned to", () => {
     expect(operatorCondition(OP1)).toBe(`effective.operator_hid:eq:${OP1}`);
@@ -239,16 +245,30 @@ describe("the links of a row", () => {
   });
 
   it("adds the condition of the row to the filter of the view, minor items among them", () => {
-    expect(rowItemsPath("", operatorCondition(OP1))).toBe(
+    expect(rowItemsPath(viewOf(""), operatorCondition(OP1))).toBe(
       `/items?filter=${encodeURIComponent(`effective.operator_hid:eq:${OP1}`)}&minor=1`,
     );
-    expect(rowItemsPath(" tags:has:refresh-2030 ", siteCondition(SITE))).toBe(
+    expect(rowItemsPath(viewOf(" tags:has:refresh-2030 "), siteCondition(SITE))).toBe(
       `/items?filter=${encodeURIComponent(`tags:has:refresh-2030 location:within:${SITE}`)}&minor=1`,
     );
   });
 
+  it("shows the retired and the drafts where the view counts them (P-397)", () => {
+    const items = `/items?filter=${encodeURIComponent("location:empty:true")}&minor=1`;
+    const view = viewOf("");
+    expect(rowItemsPath({ ...view, includeArchived: true }, siteCondition(null))).toBe(
+      `${items}&archived=1`,
+    );
+    expect(
+      rowItemsPath({ ...view, includeArchived: true, includeDrafts: true }, siteCondition(null)),
+    ).toBe(`${items}&archived=1&drafts=1`);
+    const words = rowItemsPath({ ...viewOf("sw-01"), includeDrafts: true }, siteCondition(null));
+    expect(words).toMatch(/^\/items\?filter=.*&minor=1&drafts=1$/);
+  });
+
   it("offers no link where the view was asked for with a filter tree", () => {
-    expect(rowItemsPath('{"field":"tags","op":"has","value":"x"}', siteCondition(SITE))).toBeNull();
+    const tree = viewOf('{"field":"tags","op":"has","value":"x"}');
+    expect(rowItemsPath(tree, siteCondition(SITE))).toBeNull();
   });
 });
 

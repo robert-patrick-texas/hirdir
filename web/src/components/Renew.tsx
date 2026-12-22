@@ -47,6 +47,8 @@ export interface RenewMore {
   form: ReactNode;
   /** What it adds to the body, or what is wrong with what the form holds. */
   body: () => { ok: true; value: Partial<RenewBody> } | { ok: false; error: string };
+  /** Told that the form is opened: what it asks for begins anew, as the fields do (P-397). */
+  begin?: () => void;
   /** The names of the fields the server may refuse, said by `Problem` with these labels. */
   labels?: Readonly<Record<string, string>>;
 }
@@ -153,6 +155,7 @@ export function Renew<R extends Renewed, A extends R = R>(props: RenewProps<R, A
     setValues(start());
     setFound({});
     setProblem("");
+    more?.begin?.();
     setOpen(true);
   }
 

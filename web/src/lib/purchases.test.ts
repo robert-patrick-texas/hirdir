@@ -11,8 +11,10 @@ import {
   lineWhat,
   mismatchedPath,
   modelStays,
+  nextLineName,
   notReceivable,
   ON_CORRECTION,
+  quantityHint,
   REQUEST_STATUSES,
   receiptOf,
   requestPath,
@@ -194,6 +196,9 @@ describe("requests and lines as words and links", () => {
       filter: { field: "purchase_line_hid", op: "eq", value: "l-1" },
     });
     expect(query.get("minor")).toBe("1");
+    // A retired or draft one arrived too, and Received counts it (P-397).
+    expect(query.get("archived")).toBe("1");
+    expect(query.get("drafts")).toBe("1");
   });
 
   it("leads to the items on a line that are of another model, as many as the line counts", () => {
@@ -288,10 +293,36 @@ describe("searching for the line an item arrived on", () => {
   it("takes a line as it is named, by its request and its number there", () => {
     expect(lineSearch("RITM0012345/2")).toEqual({
       and: [
-        { field: "request.reference", op: "contains", value: "RITM0012345" },
-        { field: "line", op: "eq", value: 2 },
+        {
+          or: [
+            {
+              and: [
+                { field: "request.reference", op: "contains", value: "RITM0012345" },
+                { field: "line", op: "eq", value: 2 },
+              ],
+            },
+            // A PID may hold a / and a number too, as SFP-10/25G-X does (P-397).
+            { field: "catalog.pid", op: "contains", value: "RITM0012345/2" },
+            { field: "catalog.pid_aliases", op: "contains", value: "RITM0012345/2" },
+          ],
+        },
         tracked,
       ],
     });
+  });
+});
+
+describe("what is said of the quantity and the name of a line (P-397)", () => {
+  it("says how low the quantity goes, which is 0 where nothing arrived", () => {
+    expect(quantityHint(0)).toBe("0 or more. To take back a line no longer wanted, make it 0.");
+    expect(quantityHint(6)).toBe(
+      "Never below the 6 that arrived. To take back a line no longer wanted, lower it to that.",
+    );
+  });
+
+  it("names the next line by the number after the highest, not by how many there are", () => {
+    const lines = [{ line: 10 }, { line: 20 }];
+    expect(nextLineName({ reference: "RITM0012345", lines })).toBe("RITM0012345/21");
+    expect(nextLineName({ reference: "RITM0012345", lines: [] })).toBe("RITM0012345/1");
   });
 });

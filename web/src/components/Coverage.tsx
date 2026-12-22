@@ -4,7 +4,7 @@
 // selected are put under a contract in one request. A coverage is ended with a date and
 // is never removed.
 
-import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { type ApiError, api, type Schemas } from "../api";
 import {
@@ -29,10 +29,12 @@ import {
 } from "../lib/contracts";
 import { formatTime, itemName, plural, today } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
+import { hearChanges, useAction, useLoad, useReloadOn, useRemoved } from "../lib/hooks";
 import { EVERY, useSettings } from "../lib/lists";
+import { NOTICE } from "../lib/notice";
 import { optionLabel, RECORD_STATUSES } from "../lib/options";
 import { fieldErrors } from "../lib/problems";
+import { missedText, nothingYet, sendEach } from "../lib/several";
 import { dateValue } from "../lib/sort";
 import { type Chosen, chosenCount, type GridView } from "../lib/transfer";
 import { useSorting } from "../lib/useSorting";
@@ -101,10 +103,29 @@ function Dates({ starts, ends, onStarts, onEnds, errors, disabled }: DatesProps)
   );
 }
 
+/** What the page calls the coverage, or the item, of an HID: the name of the item. */
+function namedBy(coverages: readonly Coverage[]): (hid: string) => string {
+  return (hid) => {
+    const found = coverages.find((one) => one.hid === hid || one.item_hid === hid);
+    return found ? itemName(found.item) : hid;
+  };
+}
+
+/** What a change of several had done, and had missed, before the refusal that stopped it. */
+function BeforeRefusal({ done, missed }: { done: string; missed: string }) {
+  if (!done && !missed) return null;
+  return (
+    <p className="warning t-message t-warning">
+      {done && `${done} before this one was refused.`} {missed}
+    </p>
+  );
+}
+
 interface EndCoverageProps {
   /** The coverages to end, as they were read: each goes with its own version. */
   coverages: readonly Coverage[];
-  onEnded: (text: string) => void;
+  /** `missed` names those of several that someone else removed or changed first (P-397). */
+  onEnded: (text: string, missed: string) => void;
   onClose: () => void;
   /**
    * Read the coverages again, as when one of them has changed since. 0.9.27: the form
@@ -123,8 +144,9 @@ interface EndCoverageProps {
 
 /**
  * End coverage: give each coverage chosen its last day. Nothing is removed, so last
- * year's answer stays on record. Each coverage is one change of its own; the first that
- * is refused stops the rest, and the page says how many were ended.
+ * year's answer stays on record. Each coverage is one change of its own. Of several, one
+ * that someone else removed or changed meanwhile is named, and the rest are ended (P-397);
+ * any other refusal stops the rest, and the page says how many were ended.
  */
 export function EndCoverage({
   coverages,
@@ -135,7 +157,9 @@ export function EndCoverage({
   contractEnds,
 }: EndCoverageProps) {
   const [day, setDay] = useState(() => today());
-  const [ended, setEnded] = useState(0);
+  // What the server kept of each, and the day it was sent, over every press of the button.
+  const [each] = useState(() => nothingYet<{ day: string; answer: Coverage }>());
+  const [stopped, setStopped] = useState({ done: "", missed: "" });
   // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
   const [only] = coverages.length === 1 ? coverages : [];
   const action = useAction(only?.row_version, only?.hid, only && onRemoved);
@@ -144,27 +168,38 @@ export function EndCoverage({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    let count = 0;
-    setEnded(0);
+    const end = (coverage: Coverage) =>
+      api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
+        path: { hid: coverage.contract_hid, coverage_hid: coverage.hid },
+        body: { row_version: coverage.row_version, ends_on: day },
+      });
+    if (only) {
+      const result = await action.run(() => end(only));
+      if (result.ok) onEnded(endedText(day, [result.value]), "");
+      else refusedNow();
+      return;
+    }
+    const result = await action.run(() =>
+      sendEach(
+        coverages,
+        each,
+        async (coverage, was) => ({ day, answer: await end(was?.answer ?? coverage) }),
+        (was) => was.day !== day,
+      ),
+    );
     // What the server kept of each: the page says what it did, not what was asked.
-    const answers: Coverage[] = [];
-    const result = await action.run(async () => {
-      for (const coverage of coverages) {
-        const answer = await api.request(
-          "patch",
-          "/api/v1/contracts/{hid}/coverage/{coverage_hid}",
-          {
-            path: { hid: coverage.contract_hid, coverage_hid: coverage.hid },
-            body: { row_version: coverage.row_version, ends_on: day },
-          },
-        );
-        answers.push(answer);
-        if (answer.ends_on === day) count += 1;
-        setEnded(count);
-      }
+    const answers = [...each.answers.values()].map((one) => one.answer);
+    const missed = missedText(each, namedBy(coverages));
+    if (result.ok) {
+      onEnded(answers.length > 0 ? endedText(day, answers) : "", missed);
+      return;
+    }
+    const count = answers.filter((answer) => answer.ends_on !== null).length;
+    setStopped({
+      done: count > 0 ? `${plural(count, "coverage was", "coverages were")} ended` : "",
+      missed,
     });
-    if (result.ok) onEnded(endedText(day, answers));
-    else refusedNow();
+    refusedNow();
   }
 
   // 0.9.6 (P-213): an end on the contract's own last day is kept as blank by the
@@ -185,11 +220,7 @@ export function EndCoverage({
       </p>
       <form onSubmit={submit} className="stack" noValidate ref={form}>
         <Problem error={action.error} shown={["ends_on"]} onReload={onReload} />
-        {action.error && ended > 0 && (
-          <p className="warning t-message t-warning">
-            {plural(ended, "coverage was", "coverages were")} ended before this one was refused.
-          </p>
-        )}
+        {action.error && <BeforeRefusal {...stopped} />}
         <div className="fields">
           <TextField
             label="Last day"
@@ -230,7 +261,7 @@ export function EndCoverage({
             disabled={action.busy}
             onClick={() => {
               // Some may have been ended before a refusal: the rows are read again.
-              if (ended > 0) onReload();
+              if (each.answers.size + each.missed.size > 0) onReload();
               onClose();
             }}
           >
@@ -920,6 +951,15 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
   const [settling, setSettling] = useState<{ what: Settle; rows: Coverage[] } | null>(null);
   const [renewing, setRenewing] = useState<{ what: Renewing; rows: Coverage[] } | null>(null);
   const [done, setDone] = useState("");
+  // 0.9.33: what a change of several had missed, until the next change is sent (P-397).
+  const [missed, setMissed] = useState("");
+  useEffect(
+    () =>
+      hearChanges((heard) => {
+        if (heard === "sent") setMissed("");
+      }),
+    [],
+  );
   const within = useMemo(
     () => ({ filter: { field: "contract_hid", op: "eq" as const, value: contract.hid } }),
     [contract.hid],
@@ -934,13 +974,14 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
     setReloads((count) => count + 1);
   });
 
-  function changed(text: string) {
+  function changed(text: string, missedToo = "") {
     setAdding(false);
     setEnding(null);
     setSettling(null);
     setRenewing(null);
     setReloads((count) => count + 1);
     setDone("");
+    setMissed(missedToo);
     onChanged(text);
   }
 
@@ -955,6 +996,13 @@ export function ContractCoverage({ contract, mayEdit, onChanged }: ContractCover
         until the vendor is told.
       </p>
       <Problem error={removed.error} />
+      <div className="live" aria-live="assertive" aria-atomic="true">
+        {missed && (
+          <p className={NOTICE.warn} data-testid="coverage-missed">
+            {missed}
+          </p>
+        )}
+      </div>
       <Notice text={done} />
       {open && settling && (
         <SettleCoverage
@@ -1122,7 +1170,8 @@ interface SettleCoverageProps {
   what: Settle;
   /** The coverages, as they were read: each goes with its own version. */
   coverages: readonly Coverage[];
-  onDone: (text: string) => void;
+  /** `missed` names those of several that someone else removed or changed first (P-397). */
+  onDone: (text: string, missed: string) => void;
   onClose: () => void;
   onReload: () => void;
   /** 0.9.27: the one coverage chosen was removed meanwhile: the section says so (P-386). */
@@ -1132,11 +1181,14 @@ interface SettleCoverageProps {
 /**
  * Say that the vendor has been told that the items of the coverage selected left
  * service, which clears the mark; or remove the coverage selected, which was a mistake.
- * Each coverage is one change of its own: the first that is refused stops the rest.
+ * Each coverage is one change of its own. Of several, one that someone else removed or
+ * changed meanwhile is named, and the rest are done (P-397); any other refusal stops the rest.
  */
 function SettleCoverage(props: SettleCoverageProps) {
   const { what, coverages, onDone, onClose, onReload, onRemoved } = props;
-  const [settled, setSettled] = useState(0);
+  // What was done and what was missed, over every press of the button.
+  const [each] = useState(() => nothingYet<unknown>());
+  const [stopped, setStopped] = useState({ done: "", missed: "" });
   // 0.9.27: one coverage is the record of the change; several are each their own (P-386).
   const [only] = coverages.length === 1 ? coverages : [];
   const action = useAction(only?.row_version, only?.hid, only && onRemoved);
@@ -1144,29 +1196,39 @@ function SettleCoverage(props: SettleCoverageProps) {
   const count = coverages.length;
 
   async function run() {
-    let made = 0;
-    setSettled(0);
-    const result = await action.run(async () => {
-      for (const coverage of coverages) {
-        const path = { hid: coverage.contract_hid, coverage_hid: coverage.hid };
-        if (remove) {
-          await api.request("delete", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", { path });
-        } else {
-          await api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
+    const send = (coverage: Coverage): Promise<unknown> => {
+      const path = { hid: coverage.contract_hid, coverage_hid: coverage.hid };
+      return remove
+        ? api.request("delete", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", { path })
+        : api.request("patch", "/api/v1/contracts/{hid}/coverage/{coverage_hid}", {
             path,
             body: { row_version: coverage.row_version, left_service: false },
           });
-        }
-        made += 1;
-        setSettled(made);
-      }
+    };
+    const result = await action.run(async () => {
+      if (only) await send(only);
+      else await sendEach(coverages, each, send);
     });
-    if (!result.ok) return;
-    onDone(
-      remove
-        ? `${plural(made, "coverage")} removed. The audit trail keeps what ${made === 1 ? "it was" : "they were"}.`
-        : `Vendor told of ${plural(made, "item")} that left service.`,
-    );
+    const made = only ? 1 : each.answers.size;
+    const missed = missedText(each, namedBy(coverages), remove);
+    if (!result.ok) {
+      if (!only) {
+        setStopped({
+          done: made > 0 ? `${plural(made, "coverage was", "coverages were")} done` : "",
+          missed,
+        });
+      }
+      return;
+    }
+    const text =
+      made === 0
+        ? ""
+        : remove
+          ? `${plural(made, "coverage")} removed. The audit trail keeps what ${made === 1 ? "it was" : "they were"}.`
+          : `Vendor told of ${plural(made, "item")} that left service.`;
+    // One that was removed already is as it was asked to be: said with what was done (P-386).
+    if (remove) onDone([text, missed].filter(Boolean).join(" "), "");
+    else onDone(text, missed);
   }
 
   return (
@@ -1198,11 +1260,7 @@ function SettleCoverage(props: SettleCoverageProps) {
           onClose();
         }}
       />
-      {action.error && settled > 0 && (
-        <p className="warning t-message t-warning">
-          {plural(settled, "coverage was", "coverages were")} done before this one was refused.
-        </p>
-      )}
+      {action.error && <BeforeRefusal {...stopped} />}
       <p className="actions">
         <button
           type="button"
@@ -1216,7 +1274,7 @@ function SettleCoverage(props: SettleCoverageProps) {
           type="button"
           disabled={action.busy}
           onClick={() => {
-            if (settled > 0) onReload();
+            if (each.answers.size + each.missed.size > 0) onReload();
             onClose();
           }}
         >
@@ -1234,7 +1292,8 @@ interface MarkRenewalProps {
   what: Renewing;
   /** The coverages selected: their items, each once, are what is changed. */
   coverages: readonly Coverage[];
-  onDone: (text: string) => void;
+  /** `missed` names the items of several that someone else removed or changed first (P-397). */
+  onDone: (text: string, missed: string) => void;
   onClose: () => void;
 }
 
@@ -1243,11 +1302,13 @@ interface MarkRenewalProps {
  * the items of the rows selected, and Renew after all takes it off, so that each has what
  * its model says, as a blank in the item's details does. The mark is the item's, for
  * every contract that covers it: that is said before anything is sent. Each item is read
- * for its version and changed by itself, as on its page; the first that is refused stops
- * the rest, and the page says how many were done.
+ * for its version and changed by itself, as on its page. Of several, one that someone else
+ * removed or changed meanwhile is named, and the rest are done (P-397); any other refusal
+ * stops the rest, and the page says how many were done.
  */
 function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
-  const [made, setMade] = useState(0);
+  const [each] = useState(() => nothingYet<unknown>());
+  const [stopped, setStopped] = useState({ done: "", missed: "" });
   const action = useAction();
   const leave = what === "leave";
   const items = [...new Set(coverages.map((coverage) => coverage.item_hid))];
@@ -1258,20 +1319,32 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
       : `Mark Not to be renewed removed from ${plural(done, "item")}: ${done === 1 ? "it has" : "each has"} what its model says.`;
 
   async function run() {
-    let done = 0;
-    setMade(0);
+    const mark = async ({ hid }: { hid: string }) => {
+      const item = await api.request("get", "/api/v1/items/{hid}", { path: { hid } });
+      return api.request("patch", "/api/v1/items/{hid}", {
+        path: { hid },
+        body: { row_version: item.row_version, do_not_renew: leave ? true : null },
+      });
+    };
+    const [only] = items.length === 1 ? items : [];
     const result = await action.run(async () => {
-      for (const hid of items) {
-        const item = await api.request("get", "/api/v1/items/{hid}", { path: { hid } });
-        await api.request("patch", "/api/v1/items/{hid}", {
-          path: { hid },
-          body: { row_version: item.row_version, do_not_renew: leave ? true : null },
-        });
-        done += 1;
-        setMade(done);
-      }
+      if (only) each.answers.set(only, await mark({ hid: only }));
+      else
+        await sendEach(
+          items.map((hid) => ({ hid })),
+          each,
+          mark,
+        );
     });
-    if (result.ok) onDone(doneText(done));
+    const done = each.answers.size;
+    if (result.ok) {
+      onDone(done > 0 ? doneText(done) : "", missedText(each, namedBy(coverages)));
+      return;
+    }
+    setStopped({
+      done: done > 0 ? `${plural(done, "item was", "items were")} done` : "",
+      missed: missedText(each, namedBy(coverages)),
+    });
   }
 
   return (
@@ -1297,11 +1370,7 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
           ))}
       </ul>
       <Problem error={action.error} />
-      {action.error && made > 0 && (
-        <p className="warning t-message t-warning">
-          {plural(made, "item was", "items were")} done before this one was refused.
-        </p>
-      )}
+      {action.error && <BeforeRefusal {...stopped} />}
       <p className="actions">
         <button type="button" className="t-primary" disabled={action.busy} onClick={run}>
           {leave
@@ -1313,8 +1382,10 @@ function MarkRenewal({ what, coverages, onDone, onClose }: MarkRenewalProps) {
           disabled={action.busy}
           onClick={() => {
             // Some may have been done before a refusal: the counts are read again.
-            if (made > 0) onDone(doneText(made));
-            else onClose();
+            const done = each.answers.size;
+            if (done + each.missed.size > 0) {
+              onDone(done > 0 ? doneText(done) : "", missedText(each, namedBy(coverages)));
+            } else onClose();
           }}
         >
           Cancel

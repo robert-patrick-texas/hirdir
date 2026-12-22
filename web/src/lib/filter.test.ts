@@ -136,6 +136,47 @@ describe("parseShort", () => {
     });
   });
 
+  it("refuses half a condition after a whole one, and a condition with no value", () => {
+    for (const [text, said] of [
+      ["site:eq:Dallas model:like", "'model:like' is not complete."],
+      ["site:eq:Dallas model:", "'model:' is not complete."],
+      ["quantity:gt:1 name:eq:lab team owner.label:eq", "'owner.label:eq' is not complete."],
+      ["comments:contains:see note: replaced", "'note:' is not complete."],
+      ["site:eq:", "'site:eq:' is not complete: it has no value."],
+      ["name:in: quantity:eq:1", "'name:in:' is not complete: it has no value."],
+    ] as const) {
+      // Said alike where a list takes words, which double quotes would not mend here.
+      for (const result of [parseShort(text), parseFilter(text, ITEM_WORDS)]) {
+        expect(result.ok ? "" : result.error, text).toContain(said);
+        expect(result.ok ? "" : result.error, text).toContain("field:op:value");
+        expect(result.ok ? "" : result.error, text).not.toContain("double quotes");
+      }
+      // Sent as it was typed: the server refuses it too.
+      expect(sentFilter(text), text).toBe(text);
+    }
+    // The first word of a value may hold a colon, and so may an address or an interface.
+    for (const value of [
+      "rack:b",
+      "aa:bb:cc:dd:ee:ff fe80::",
+      "fd00:abcd:1::5",
+      "uplink Te1:0 10:30",
+    ]) {
+      expect(parsed(`comments:contains:${value}`)).toEqual({
+        field: "comments",
+        op: "contains",
+        value,
+      });
+    }
+    expect(parsed("mac_address:in:aa:bb:cc:00:53:02,aa:bb:cc:00:53:03")).toEqual({
+      field: "mac_address",
+      op: "in",
+      value: ["aa:bb:cc:00:53:02", "aa:bb:cc:00:53:03"],
+    });
+    // Such a value is written in the JSON form, for a link and for the box.
+    const node: FilterNode = { field: "name", op: "eq", value: "lab model:like" };
+    expect(filterText(node)).toBe(JSON.stringify(node));
+  });
+
   it("reads the operator in any case, and sends it in lower case", () => {
     expect(parsed("lifecycle_state:EQ:Prod hostname:Prefix:site2-")).toEqual({
       and: [

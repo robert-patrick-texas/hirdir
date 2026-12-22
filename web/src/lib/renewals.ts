@@ -5,7 +5,7 @@
 
 import type { Schemas } from "../api/client";
 import type { FilterNode } from "./filter";
-import { viewFilter } from "./filter";
+import { filterText, viewFilter } from "./filter";
 import { plural } from "./format";
 import { allows } from "./roles";
 
@@ -140,6 +140,18 @@ export function renewalsPath(opened: Opened, keep: Record<string, string> = {}):
   return `${RENEWALS_PATH}?${query.toString()}`;
 }
 
+/**
+ * The grid of agreements on those a list counts, as a path of the app: the filter the server
+ * gives for them, with the switches as it says they must be sent, as a draft is counted only
+ * where drafts are asked for (P-397).
+ */
+export function agreementsViewPath(section: RenewalsReport["agreements"][string]): string {
+  const query = new URLSearchParams({ filter: filterText(viewFilter(section.filter)) });
+  if (section.include_archived) query.set("archived", "1");
+  if (section.include_drafts) query.set("drafts", "1");
+  return `/agreements?${query.toString()}`;
+}
+
 /** The filter that lists the rows of a list, of the whole worklist or of one group of it. */
 export function listFilter(
   report: Pick<RenewalsReport, "sections">,
@@ -155,6 +167,21 @@ export function groupLabel(group: Pick<RenewalGroup, "vendor" | "agreement">): s
   return group.agreement
     ? `${group.vendor} · ${group.agreement}`
     : `${group.vendor} · standing by themselves`;
+}
+
+/**
+ * The day the worklist is of, and the days it goes by: those of the settings, but for the
+ * days ahead that the reader `asked` for (P-397).
+ */
+export function asOfText(
+  report: Pick<RenewalsReport, "as_of" | "within_days" | "overdue_after">,
+  asked: boolean,
+): string {
+  const soon = `nding soon is within ${plural(report.within_days, "day")}`;
+  const overdue = `a renewal is overdue after ${plural(report.overdue_after, "day")} pending.`;
+  return asked
+    ? `As of ${report.as_of}. E${soon}, as asked. By the settings, ${overdue}`
+    : `As of ${report.as_of}. By the settings, e${soon}, and ${overdue}`;
 }
 
 /** How long a renewal has been pending, as a cell says it. Blank for one that is not. */
@@ -347,20 +374,39 @@ export interface MemberDraft {
  * The members of an agreement on the form of its renewal, each with what the server does
  * with one left out: keep its number. One the team marked not to renew says so, as it
  * is then among those to review.
+ *
+ * What the person has `chosen` stays while the contracts are read again: each member is as
+ * it was read last, with what was chosen for it, and one that has left the agreement is
+ * asked about no more (P-397).
  */
-export function memberDrafts(contracts: readonly MemberOf[]): MemberDraft[] {
+export function memberDrafts(
+  contracts: readonly MemberOf[],
+  chosen: readonly MemberDraft[] = [],
+): MemberDraft[] {
   return contracts.filter(sharesPeriod).map((contract) => ({
-    hid: contract.hid,
-    number: contract.number,
-    covered: contract.covered_items,
-    current: contract.status,
     status: "",
-    marked: contract.ends_with_term,
     choice: "same",
     newNumber: "",
     annualCost: "",
     purchaseReference: "",
+    ...chosen.find((draft) => draft.hid === contract.hid),
+    hid: contract.hid,
+    number: contract.number,
+    covered: contract.covered_items,
+    current: contract.status,
+    marked: contract.ends_with_term,
   }));
+}
+
+/**
+ * Those selected that are still on the page, among `rows`: a contract that was selected and
+ * then left the agreement is not counted, or changed, with the others (P-397).
+ */
+export function stillSelected(
+  selected: ReadonlySet<string>,
+  rows: ReadonlyArray<{ hid: string }>,
+): ReadonlySet<string> {
+  return new Set(rows.map((row) => row.hid).filter((hid) => selected.has(hid)));
 }
 
 /**

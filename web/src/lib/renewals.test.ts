@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  agreementsViewPath,
   alertLines,
   alertShown,
   applyToSelected,
   asksForAlert,
+  asOfText,
   findGroup,
   freshText,
   groupKey,
@@ -23,10 +25,42 @@ import {
   type RenewalGroup,
   renewalsPath,
   sharesPeriod,
+  stillSelected,
   toConfirm,
   toReviewText,
   updatedText,
 } from "./renewals";
+
+describe("a count of the agreements on the worklist", () => {
+  it("leads to the drafts and the retired ones it counted (P-397)", () => {
+    const counted = { count: 1, filter: { field: "lapsed", op: "eq", value: true } };
+    const leads = (archived: boolean, drafts: boolean) =>
+      Object.fromEntries(
+        new URLSearchParams(
+          agreementsViewPath({
+            ...counted,
+            include_archived: archived,
+            include_drafts: drafts,
+          }).split("?")[1],
+        ),
+      );
+    expect(leads(false, false)).toEqual({ filter: "lapsed:eq:true" });
+    expect(leads(true, true)).toEqual({ filter: "lapsed:eq:true", archived: "1", drafts: "1" });
+  });
+});
+
+describe("the days the worklist goes by", () => {
+  const report = { as_of: "2026-11-15", within_days: 30, overdue_after: 60 };
+
+  it("are called the settings' only where nobody asked for others (P-397)", () => {
+    expect(asOfText({ ...report, within_days: 90 }, false)).toBe(
+      "As of 2026-11-15. By the settings, ending soon is within 90 days, and a renewal is overdue after 60 days pending.",
+    );
+    expect(asOfText(report, true)).toBe(
+      "As of 2026-11-15. Ending soon is within 30 days, as asked. By the settings, a renewal is overdue after 60 days pending.",
+    );
+  });
+});
 
 const counts = {
   ending: 0,
@@ -264,6 +298,36 @@ describe("an agreement renewed with its members", () => {
       ["CON-1", "same", 2, false],
       ["CON-2", "same", 2, true],
     ]);
+  });
+
+  it("keeps what was chosen while the contracts are read again, less one that has left (P-397)", () => {
+    const [first, second] = memberDrafts([
+      contract({ status: "renewal_pending" }),
+      contract({ hid: "c-2", number: "CON-2" }),
+    ]);
+    if (!first || !second) throw new Error("two drafts");
+    const chosen = [
+      { ...first, choice: "new_number" as const, newNumber: "CON-1B" },
+      { ...second, choice: "ends" as const },
+    ];
+    // CON-2 was removed from the agreement, CON-1 made active, and CON-4 put into it.
+    const again = memberDrafts(
+      [contract({ covered_items: 3 }), contract({ hid: "c-4", number: "CON-4" })],
+      chosen,
+    );
+    expect(
+      again.map((draft) => [
+        draft.number,
+        draft.choice,
+        draft.newNumber,
+        draft.covered,
+        toConfirm(draft),
+      ]),
+    ).toEqual([
+      ["CON-1", "new_number", "CON-1B", 3, false],
+      ["CON-4", "same", "", 2, false],
+    ]);
+    expect([...stillSelected(new Set(["c-1", "c-2"]), again)]).toEqual(["c-1"]);
   });
 
   it("sends every member with its choice, and a new number with what is given of it", () => {

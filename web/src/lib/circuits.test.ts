@@ -685,4 +685,13 @@ describe("what the take-out of circuits from a carrier network says", () => {
       "No circuit removed from Example MPLS. A, B stay in it by their Z side. To move a circuit out of a carrier network, change its Z side.",
     );
   });
+
+  it("names those that someone else took out meanwhile (P-397)", () => {
+    expect(takenOutText("Example MPLS", 1, [], "Already removed: Site-1 MPLS.")).toBe(
+      "1 circuit removed from Example MPLS. Already removed: Site-1 MPLS.",
+    );
+    expect(takenOutText("Example MPLS", 0, ["A"], "Already removed: B.")).toBe(
+      "No circuit removed from Example MPLS. Already removed: B. A stays in it by its Z side. To move a circuit out of a carrier network, change its Z side.",
+    );
+  });
 });
