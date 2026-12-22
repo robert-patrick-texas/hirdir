@@ -64,11 +64,8 @@ p {
   color: var(--ink-muted);
 }
 
-/* A name to be typed as it stands keeps its letters, also in a heading that a theme writes
-   in capitals. */
 .mono {
   font-family: var(--font-mono);
-  text-transform: none;
 }
 
 .nowrap {
@@ -2326,10 +2323,8 @@ fieldset.extension-list {
   overflow-wrap: anywhere;
 }
 
-/* The value itself, so its letters stay as they are where a theme writes headings in capitals. */
 .walk-in-force {
   font-weight: 400;
-  text-transform: none;
 }
 
 /* In a wide window the heading of a value stands beside its walk, so that a page of
