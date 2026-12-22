@@ -73,7 +73,11 @@ function FindItem() {
         <button type="submit">Find</button>
       </form>
       {error && (
-        <p className="field-error find-item-error" id={`${id}-error`} role="alert">
+        <p
+          className="field-error find-item-error t-message t-error"
+          id={`${id}-error`}
+          role="alert"
+        >
           {error}
         </p>
       )}

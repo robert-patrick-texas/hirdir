@@ -880,6 +880,11 @@ td:where(:not(.row-form > td)) .field-check {
   vertical-align: middle;
 }
 
+/* No colour is stored: dashed, so that an empty square is not taken for a box to tick. */
+.swatch:not([style]) {
+  border-style: dashed;
+}
+
 /* --- the grid --------------------------------------------------------------------- */
 
 /* A page with a grid uses the whole width of the window. */
@@ -1054,6 +1059,9 @@ main:has(.grid-page) {
   --ag-disabled-foreground-color: var(--ink-muted);
   --ag-input-border-color: var(--edge-control);
   --ag-checkbox-unchecked-color: var(--edge-control);
+  --ag-border-radius: var(--radius-small);
+  /* A box to tick stays square: rounded as far as a button, it reads as a round choice. */
+  --ag-checkbox-border-radius: 4px;
   --ag-wrapper-border-radius: var(--radius-small);
   --ag-row-height: 32px;
   --ag-header-height: 36px;
@@ -1774,6 +1782,8 @@ td.rank {
 
 /* The renewal alert, under the header of every page until it is dismissed. */
 .renewal-alert {
+  /* Over the soft edge of the content beneath it, which would lie on its foot. */
+  position: relative;
   /* As wide as the content of the page beneath it. */
   margin: 0.75rem max(1rem, calc((100% - 76rem) / 2)) 0;
   padding: 0.5rem 0.9rem;
@@ -2549,6 +2559,13 @@ fieldset.extension-list {
 /* What Find an item could not read, under its box, as wide as the box and its button. */
 .find-item-error {
   max-width: 21rem;
+  margin-top: 0.35rem;
+  padding: 0.3rem 0.5rem;
+}
+
+/* The red of an error does not show on a dark masthead: the message beneath the box says it. */
+.find-item input[aria-invalid="true"] {
+  border-color: var(--edge-control);
 }
 
 /* --- 0.9.5, lane B: Find a place, above the tree of Geography (P-188) -------------------- */
@@ -2662,6 +2679,7 @@ main.fault-whole {
 /* A new version installed since the page was loaded (P-231): it stands in the frame, as
    wide as the content of the page beneath it, as the renewal alert does. */
 .new-version {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
