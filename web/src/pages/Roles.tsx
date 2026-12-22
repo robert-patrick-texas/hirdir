@@ -14,14 +14,12 @@ import { actorLabel } from "../lib/audit";
 import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { ROLES, roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
+import { everyUser } from "../lib/users";
 import { useSorting } from "../lib/useSorting";
 import { LOADING } from "../lib/words";
 
 type Grant = Schemas["GrantOut"];
 type Target = "user" | "group";
-
-// The most users the server lists at once.
-const EVERY_USER = 1000;
 
 /** Admin → Roles: who holds which role, granting one and taking one back. */
 export function Roles() {
@@ -32,9 +30,7 @@ export function Roles() {
   );
   // The accounts, each with the roles it holds and where they come from: whom a grant
   // revoked leaves with no role is said from them (P-314 (4)), and the form grants to one.
-  const users = useLoad("users for grants", (signal) =>
-    api.request("get", "/api/v1/users", { query: { limit: EVERY_USER }, signal }),
-  );
+  const users = useLoad("users for grants", (signal) => everyUser(signal));
   const [done, setDone] = useState("");
   // A grant that someone else revoked already is said above the table, as done (P-397).
   const removed = useRemoved(readAgain);
@@ -107,7 +103,7 @@ export function Roles() {
             <tbody>
               {sorting.rows.map((grant) => {
                 // Those who hold this grant: the user, or the members of the group.
-                const holders = (users.data?.items ?? []).filter((user) =>
+                const holders = (users.data ?? []).filter((user) =>
                   user.grants.some((held) => held.hid === grant.hid),
                 );
                 const leaves = noRoleWords(holders, { kind: "revoke", grantHid: grant.hid });
@@ -158,7 +154,7 @@ export function Roles() {
       )}
       <Problem error={users.error} />
       <GrantForm
-        users={users.data?.items ?? null}
+        users={users.data ?? null}
         onGranted={(grant) => changed(`${roleLabel(grant.role)} granted to ${grant.target_name}.`)}
       />
     </>

@@ -304,6 +304,42 @@ test("Move offers every location of a site, past the first 1,000, and marks a dr
   await expectClean(page, seen);
 });
 
+test("Roles, a group and Audit offer every account, past the first 1,000", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const team = await make(request, headers, "/user-groups", { name: `${suffix}-many` });
+  const { seen } = await open(page, account);
+  // The server's list, as long as no scenario makes one: 1,000 accounts, and a last one.
+  await page.route(/\/api\/v1\/users\?/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+      hid: `made-up-${offset + at}`,
+      username: `user-${String(offset + at).padStart(4, "0")}`,
+      kind: "person",
+      record_status: "active",
+      grants: [],
+      groups: [],
+      agents: [],
+    }));
+    await route.fulfill({ json: { items, total: 1001, limit: 1000, offset } });
+  });
+  for (const [path, label] of [
+    ["./admin/roles", "User"],
+    [`./admin/groups/${team.hid}`, "Add a member"],
+    ["./audit", "Who"],
+  ] as const) {
+    await page.goto(path);
+    const offered = page.getByLabel(label, { exact: true }).locator("option");
+    // The first says that none is chosen.
+    await expect(offered, path).toHaveCount(1002);
+    await expect(offered.last(), path).toHaveText("user-1000");
+  }
+  await expectClean(page, seen);
+});
+
 test("Home: the components with no operator, and the list that the number opens, are as many", async ({
   page,
   account,

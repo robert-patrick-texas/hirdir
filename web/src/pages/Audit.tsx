@@ -24,12 +24,11 @@ import { useLoad, useTitle } from "../lib/hooks";
 import { kindPath } from "../lib/preview";
 import { allows } from "../lib/roles";
 import { AUDIT_SORT } from "../lib/tableSorts";
+import { everyUser } from "../lib/users";
 import { useServerSort } from "../lib/useServerSort";
 import { LOADING } from "../lib/words";
 
 const PAGE = 50;
-// The most users the server lists at once.
-const EVERY_USER = 1000;
 
 type AuditEvent = Schemas["AuditEventOut"];
 
@@ -67,14 +66,7 @@ export function Audit() {
   // The accounts an Admin chooses from, the retired among them, marked: what an account
   // did is still in the trail after it has left. The list of users is an Admin's.
   const actors = useLoad(`audit actors ${admin}`, async (signal) =>
-    admin
-      ? (
-          await api.request("get", "/api/v1/users", {
-            query: { retired: "yes", limit: EVERY_USER },
-            signal,
-          })
-        ).items
-      : [],
+    admin ? everyUser(signal, true) : [],
   );
   // The server pages the trail and sorts it, over every event and not the page on show:
   // a header asks for the trail in its order, from the first page. What changed is

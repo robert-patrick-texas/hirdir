@@ -14,13 +14,11 @@ import { plural } from "../lib/format";
 import { useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import type { FieldSpec } from "../lib/patch";
 import { roleLabel } from "../lib/roles";
+import { everyUser } from "../lib/users";
 import { useSorting } from "../lib/useSorting";
 import { LOADING, removeFrom } from "../lib/words";
 
 type Group = Schemas["GroupDetail"];
-
-// The most users the server lists at once.
-const EVERY_USER = 1000;
 
 /** Admin → Groups: the list and the form for a new group. */
 export function Groups() {
@@ -294,9 +292,7 @@ function GroupGrants({ group, reload }: { group: Group; reload: () => void }) {
 
 function Members({ group, reload }: { group: Group; reload: () => void }) {
   const auth = useAuth();
-  const users = useLoad("users for members", (signal) =>
-    api.request("get", "/api/v1/users", { query: { limit: EVERY_USER }, signal }),
-  );
+  const users = useLoad("users for members", (signal) => everyUser(signal));
   const [chosen, setChosen] = useState("");
   const [done, setDone] = useState("");
   // A member that someone else took out already is said above the table, as done (P-397).
@@ -311,7 +307,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
     kind: (member) => kindWord(member.kind),
   });
   const inGroup = new Set(group.members.map((member) => member.hid));
-  const candidates = (users.data?.items ?? []).filter((user) => !inGroup.has(user.hid));
+  const candidates = (users.data ?? []).filter((user) => !inGroup.has(user.hid));
 
   function readAgain() {
     reload();
@@ -438,12 +434,6 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
           Add
         </button>
       </form>
-      {users.data && users.data.total > users.data.items.length && (
-        <p className="hint">
-          Only the first {plural(users.data.items.length, "user")} of {users.data.total} can be
-          chosen here.
-        </p>
-      )}
     </section>
   );
 }
