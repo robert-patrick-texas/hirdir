@@ -121,10 +121,11 @@ nav a {
 }
 
 /* An entry of the menu bar that is on show for a page outside its own address, such as
-   Circuits for a circuit group, looks as the current tab does. */
-.t-tab.active {
+   Circuits for a circuit group, looks as the current tab does in theme-controls.css. */
+.t-tab.active:not([aria-current]) {
   color: var(--ink);
-  background: var(--tab-current-background);
+  background: linear-gradient(var(--page-action), var(--page-action)) bottom / 100% 2px no-repeat;
+  background-color: var(--tab-current-background);
   box-shadow: var(--tab-current-shadow);
 }
 
