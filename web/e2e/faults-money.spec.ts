@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { chooseColumns, gridRow, openContract } from "./contractSteps";
-import { open } from "./keyboardSteps";
+import { expectKeyboardOn, open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -539,6 +539,52 @@ test("a coverage refused as changed and then removed by somebody else is said on
   await expect(section.locator(".alert-warn")).toHaveText("Not saved: someone else removed it.");
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId("grid-total")).toHaveText("No coverages");
+  await expectClean(page, seen, ["409 PATCH"]);
+});
+
+test("a member to review that somebody else made active goes on Reload, and is not said to be removed", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Reviews") });
+  const agreement = await make(request, headers, "/agreements", {
+    name: name("Example Reviewed"),
+    vendor_hid: vendor.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2035-12-31",
+  });
+  const contracts: string[] = [];
+  for (const number of ["EX-R1", "EX-R2"]) {
+    const data = {
+      number: name(number),
+      agreement_hid: agreement.hid,
+      status: "renewal_pending",
+    };
+    contracts.push((await make(request, headers, "/contracts", data)).hid);
+  }
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./agreements/${agreement.hid}`);
+  const review = page.getByTestId("members-to-review");
+  const rows = review.locator("tr[data-contract]");
+  await expect(rows).toHaveCount(2);
+  await settled();
+  const changed = await request.patch(`./api/v1/contracts/${contracts[0]}`, {
+    headers,
+    data: { row_version: 1, status: "active" },
+  });
+  expect(changed.status(), await changed.text()).toBe(200);
+  const row = review.locator(`tr[data-contract="${name("EX-R1")}"]`);
+  await row.getByRole("button", { name: /^Make active/ }).click();
+  await expect(row.locator(".alert-warn")).toContainText("Record changed.");
+  await row.getByRole("button", { name: "Reload", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(row).toHaveCount(0);
+  await expectKeyboardOn(page, settled, review.getByRole("heading", { name: "Members to review" }));
+  await expect(review.locator(".alert")).toHaveCount(0);
   await expectClean(page, seen, ["409 PATCH"]);
 });
 

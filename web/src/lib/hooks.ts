@@ -108,15 +108,8 @@ export function canAskAgain(error: ApiError | null | undefined): boolean {
 /**
  * Read something from the server, and again whenever `key` changes or `reload` is called.
  * What was read stays on show while the same key is being read again.
- *
- * 0.9.33: `whole` is false for a list that a filter narrows: a record that is no longer in it
- * may still be there, and nothing says that someone else removed it (P-397).
  */
-export function useLoad<T>(
-  key: string,
-  load: (signal: AbortSignal) => Promise<T>,
-  whole = true,
-): Loaded<T> {
+export function useLoad<T>(key: string, load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
   const [state, setState] = useState<LoadState<T>>({
     key,
     data: undefined,
@@ -124,7 +117,7 @@ export function useLoad<T>(
     loading: true,
   });
   const [turn, setTurn] = useState<Turn>({ count: 0, quiet: false, under: null });
-  const wanted = useMemo(() => ({ key, turn, whole }), [key, turn, whole]);
+  const wanted = useMemo(() => ({ key, turn }), [key, turn]);
   const run = useEffectEvent(load);
   // What is on show, for a refresh to know whether there is anything to keep on show.
   const read = useRef<LoadState<T>>(state);
@@ -134,7 +127,7 @@ export function useLoad<T>(
 
   useEffect(() => {
     const controller = new AbortController();
-    const { key, turn, whole } = wanted;
+    const { key, turn } = wanted;
     const was = read.current;
     const quiet = turn.quiet && was.key === key && was.data !== undefined && !was.loading;
     if (!quiet) {
@@ -153,7 +146,7 @@ export function useLoad<T>(
         setState((was) =>
           quiet && keptAsIs(was, key, data) ? was : { key, data, error: null, loading: false },
         );
-        if (turn.under && was.key === key && whole) tellIfGone(turn.under, was.data, data);
+        if (turn.under && was.key === key) tellIfGone(turn.under, was.data, data);
       },
       (error: unknown) => {
         if (controller.signal.aborted || quiet) return;
@@ -456,6 +449,11 @@ function isPart(answer: unknown): boolean {
   return Array.isArray(items) && typeof total === "number" && items.length < total;
 }
 
+// What a table is told of a row that Reload no longer finds, and what of it is not said, as the
+// row may only be out of view.
+const notFound = new WeakSet<ApiError>();
+const unseen = new WeakSet<ApiError>();
+
 /**
  * 0.9.33: a row that was refused as changed, and is gone once Reload has read its list again, was
  * removed by someone else. Its table says so, as it does of a row that a change finds gone:
@@ -463,10 +461,21 @@ function isPart(answer: unknown): boolean {
  */
 function tellIfGone(error: ApiError, before: unknown, after: unknown): void {
   const refused = refusedRow.get(error);
-  if (!refused || !holdsRecord(before, refused.hid)) return;
-  if (holdsRecord(after, refused.hid) || isPart(after)) return;
+  if (!refused || !holdsRecord(before, refused.hid) || holdsRecord(after, refused.hid)) return;
   refusedRow.delete(error);
-  refused.tell(removedElsewhere());
+  const gone = removedElsewhere();
+  notFound.add(gone);
+  if (isPart(after)) unseen.add(gone);
+  refused.tell(gone);
+}
+
+/**
+ * 0.9.33: whether a table is told of a row that went as Reload read its list again, and that may
+ * only be out of view: the list is one page of many, or a part of the records. Nothing is said
+ * of it, and the heading takes the keyboard that the row had (P-397).
+ */
+export function outOfView(error: ApiError | null): boolean {
+  return error !== null && unseen.has(error);
 }
 
 // The answers of presses that were not sent, which offer Reload as a stale refusal does.
@@ -578,8 +587,12 @@ export interface Removed {
  * gone "Already removed.", in green. The table reads its rows again, so that the row goes,
  * and a form beneath it (P-386). The next change sent from the page takes the words away, as
  * it does the words of a change done.
+ *
+ * 0.9.33: `whole` is false for a table of a part of the records, as one that a filter narrows
+ * or that leaves out those that ended. A row that is not in it once Reload has read it again
+ * may still be there, and nothing says that someone else removed it (P-397).
  */
-export function useRemoved(reload: () => void): Removed {
+export function useRemoved(reload: () => void, whole = true): Removed {
   const [error, setError] = useState<ApiError | null>(null);
   useEffect(
     () =>
@@ -590,10 +603,11 @@ export function useRemoved(reload: () => void): Removed {
   );
   const heard = useCallback(
     (failure: ApiError) => {
+      if (!whole && notFound.has(failure)) unseen.add(failure);
       setError(failure);
-      reload();
+      if (!unseen.has(failure)) reload();
     },
-    [reload],
+    [reload, whole],
   );
   return { error, heard };
 }

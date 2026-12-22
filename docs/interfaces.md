@@ -5902,8 +5902,10 @@ already, and names it after its count: "Already removed: Ordered link."
 0.9.33: a row that was refused as changed, and that someone else then removed, goes on Reload
 with the same words above its table: "Not saved: someone else removed it." (P-397). It went
 without a word. Nothing is said where the list is one page of many, or where a filter
-narrows it, as the row may only be out of view. One coverage of a contract is asked for by
-itself, and so its table says it always. Up or Down of a value whose neighbour someone
+narrows it, as the row may only be out of view. Nor is it said of a member of a group whose
+membership someone else ended, while past memberships are not shown, or of a member to review
+that someone else made active: each is still on record. One coverage of a contract is asked for
+by itself, and so its table says it always. Up or Down of a value whose neighbour someone
 else removed moves the value, and says which one was removed: "poor_fit moved. Someone else
 removed too_small." It said that the value moved was removed.
 

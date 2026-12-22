@@ -1248,8 +1248,9 @@ function MembersToReview(props: MembersToReviewProps) {
     status: (member) => optionLabel(CONTRACT_STATUSES, member.status),
   });
   // 0.9.27: a member that someone else removed meanwhile is said above the table, and the
-  // agreement is read again, so that its row goes (P-386).
-  const removed = useRemoved(onReload);
+  // agreement is read again, so that its row goes (P-386). 0.9.33: one that someone else made
+  // active, or took out of the agreement, leaves this table and is still on record (P-397).
+  const removed = useRemoved(onReload, false);
   if (members.length === 0) return null;
 
   return (

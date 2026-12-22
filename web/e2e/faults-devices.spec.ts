@@ -654,3 +654,54 @@ test("Reload under the form of a member reads how many members the group has too
   await expect(count).toHaveText("1 current member");
   await expectClean(page, seen, ["409 PATCH"]);
 });
+
+test("a member that only went out of view on Reload, as somebody else ended its membership, is not said to be removed", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const members: { item_hid: string }[] = [];
+  for (const name of ["stays", "leaves"]) {
+    const item = await make(request, headers, "/items", { hostname: `${id}-${name}` });
+    members.push({ item_hid: item.hid });
+  }
+  const group = await make(request, headers, "/device-groups", {
+    type: "custom",
+    name: `${id}-ended`,
+    members,
+  });
+  const list = `/device-groups/${group.hid}/members`;
+  const { items } = await read<{
+    items: Array<{ hid: string; item_hid: string; joined_on: string; row_version: number }>;
+  }>(request, headers, list);
+  const leaves = items.find((one) => one.item_hid === members[1]?.item_hid);
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./groups/${group.hid}`);
+  const part = region(page, "Members");
+  const rows = part.getByTestId("members").locator("tbody tr[data-item]");
+  const row = part.getByTestId("members").locator(`tr[data-item="${leaves?.item_hid}"]`);
+  await row.getByRole("button", { name: /^Change the membership/ }).click();
+  const form = page.locator("form", { has: page.getByRole("button", { name: "Save membership" }) });
+  await form.getByLabel("Position").fill("7");
+  await settled();
+  const ended = await request.patch(`./api/v1${list}/${leaves?.hid}`, {
+    headers,
+    data: { row_version: leaves?.row_version, left_on: leaves?.joined_on },
+  });
+  expect(ended.status(), await ended.text()).toBe(200);
+  await form.getByRole("button", { name: "Save membership" }).click();
+  await expect(refusal(form)).toContainText("Record changed.");
+  await form.getByRole("button", { name: "Reload", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(1);
+  await expect(form).toHaveCount(0);
+  await expectKeyboardOn(page, settled, part.getByRole("heading", { name: "Members" }));
+  await expect(part.locator(".alert")).toHaveCount(0);
+  // It is on record, as ended.
+  await part.getByLabel("Show past memberships").check();
+  await expect(rows).toHaveCount(2);
+  await expect(row).toContainText(leaves?.joined_on ?? "no day");
+  await expect(part.locator(".alert")).toHaveCount(0);
+  await expectClean(page, seen, ["409 PATCH"]);
+});

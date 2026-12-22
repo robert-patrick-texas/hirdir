@@ -9,6 +9,7 @@ import {
   noteReload,
   noticeClass,
   offersReload,
+  outOfView,
   removedMeanwhile,
   staleAfterLost,
 } from "../lib/hooks";
@@ -86,7 +87,9 @@ export function Problem(props: ProblemProps) {
   // that came after the page had read the newer record stays otherwise, as no newer version
   // comes to take it away (P-374 (1)). The next refusal is another, and shows.
   const [reloaded, setReloaded] = useState<ApiError | null>(null);
-  const visible = error && !error.aborted && error !== reloaded ? error : null;
+  // 0.9.33: nothing is said of a row that may only be out of view (P-397).
+  const unsaid = outOfView(error);
+  const visible = error && !error.aborted && error !== reloaded && !unsaid ? error : null;
   // 0.9.27: Reload goes as it is pressed. Pressed by the keyboard, the keyboard stays in the
   // form, at the next field or button after the refusal, once the refusal has gone (P-384).
   const region = useRef<HTMLDivElement>(null);
@@ -96,7 +99,7 @@ export function Problem(props: ProblemProps) {
   }, [byKeyboard]);
   // 0.9.27: a row that someone else removed goes once its table is read again. Where it had the
   // keyboard, the heading of the table takes it, once (P-386).
-  const gone = removedMeanwhile(visible) || alreadyRemoved(visible) ? visible : null;
+  const gone = unsaid || removedMeanwhile(visible) || alreadyRemoved(visible) ? error : null;
   const given = useRef<ApiError | null>(null);
   useEffect(() => {
     if (!gone || given.current === gone) return;
