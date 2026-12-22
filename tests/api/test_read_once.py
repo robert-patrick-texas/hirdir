@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from typing import Any
 
 import pytest
-from sqlalchemy import event, select
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, event, select
 from sqlalchemy.orm import Session
 
 from hirdir.api import shapes
@@ -16,6 +17,7 @@ from hirdir.domain import audit, catalog, held, systems
 from hirdir.domain.errors import Conflict
 from hirdir.io import entities
 from tests.api.inventory import Maker
+from tests.api.test_files import Files, counts
 
 
 @contextmanager
@@ -143,3 +145,36 @@ def test_a_file_of_items_reads_the_other_spellings_of_the_models_once_for_a_batc
         holding.drop()
         assert [one.hid for one in catalog.models_named(db, "nobody-7")] == [model["hid"]]
         assert catalog.models_named(db, "ws-c9300-48p") == []
+
+
+def test_a_file_of_items_reads_each_list_once(
+    client: TestClient, inventory: dict[str, str], make: Maker
+) -> None:
+    """The platforms and the conditions are looked up once for the file, and not once for
+    each of its rows, as those of a file of models are (P-397)."""
+    make.entry(make.vendor("Cisco"), "C9300-48P")
+    read: list[str] = []
+
+    def note(_connection: Any, _cursor: Any, sql: str, *_: Any) -> None:
+        if "FROM choices" in sql:
+            read.append(sql)
+
+    files = Files(client, inventory)
+    values = [("cisco_ios", "good"), ("CISCO_IOS", "untested"), ("cisco_nxos", "Good")]
+    text = "vendor,pid,serial_number,platform,condition\n" + "".join(
+        f"Cisco,C9300-48P,FCW0000X00{row},{platform},{condition}\n"
+        for row, (platform, condition) in enumerate(values)
+    )
+    event.listen(Engine, "before_cursor_execute", note)
+    try:
+        preview = files.preview("items", text)
+    finally:
+        event.remove(Engine, "before_cursor_execute", note)
+    assert counts(preview["job"]) == (3, 0, 0, 0), preview["rows"]
+    assert len(read) == 2, read
+    # A value that no list has is refused in each row that gives it, with those it may be.
+    wrong = files.preview("items", text.replace("cisco_nxos", "cisco_os"))
+    assert counts(wrong["job"]) == (2, 0, 0, 1)
+    (reason,) = wrong["rows"][2]["reasons"]
+    assert reason["field"] == "platform"
+    assert reason["message"].startswith("one of cisco_ios, cisco_nxos, ")

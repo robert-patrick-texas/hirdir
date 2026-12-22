@@ -20,7 +20,7 @@ from hirdir.db.models import (
     Location,
     ReferenceFile,
 )
-from hirdir.domain import audit, records
+from hirdir.domain import audit, held, records
 from hirdir.domain.audit import AuditContext, change
 from hirdir.domain.errors import REQUIRED, Conflict, Existing, Invalid, NotFound, no_such, not_valid
 
@@ -92,16 +92,21 @@ def get_choice(db: Session, hid: str) -> Choice:
 
 
 def checked(db: Session, list_name: str, value: str, field: str) -> str:
-    """Return value as the list spells it, or refuse a value the list does not offer."""
-    choice = db.scalar(
-        select(Choice).where(Choice.list_name == list_name, Choice.value_key == records.key(value))
+    """Return value as the list spells it, or refuse a value the list does not offer. The
+    list is read once while a file of items or of models is worked, which changes no
+    choice."""
+    offered = held.kept(
+        db,
+        ("choices", list_name),
+        lambda: {c.value_key: c.value for c in list_choices(db, list_name) if c.active},
     )
-    if choice is None or not choice.active:
-        offered = [c.value for c in list_choices(db, list_name) if c.active]
+    spelt = offered.get(records.key(value))
+    if spelt is None:
         raise Invalid(
-            f"{value} is not a choice of {list_name}", {field: f"one of {', '.join(offered)}"}
+            f"{value} is not a choice of {list_name}",
+            {field: f"one of {', '.join(offered.values())}"},
         )
-    return choice.value
+    return spelt
 
 
 def is_offered(db: Session, list_name: str, value: str) -> bool:
