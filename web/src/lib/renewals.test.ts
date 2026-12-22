@@ -4,6 +4,7 @@ import {
   alertShown,
   applyToSelected,
   asksForAlert,
+  asOfText,
   findGroup,
   freshText,
   groupKey,
@@ -27,6 +28,19 @@ import {
   toReviewText,
   updatedText,
 } from "./renewals";
+
+describe("the days the worklist goes by", () => {
+  const report = { as_of: "2026-11-15", within_days: 30, overdue_after: 60 };
+
+  it("are called the settings' only where nobody asked for others (P-397)", () => {
+    expect(asOfText({ ...report, within_days: 90 }, false)).toBe(
+      "As of 2026-11-15. By the settings, ending soon is within 90 days, and a renewal is overdue after 60 days pending.",
+    );
+    expect(asOfText(report, true)).toBe(
+      "As of 2026-11-15. Ending soon is within 30 days, as asked. By the settings, a renewal is overdue after 60 days pending.",
+    );
+  });
+});
 
 const counts = {
   ending: 0,

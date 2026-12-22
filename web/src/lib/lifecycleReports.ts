@@ -107,6 +107,25 @@ export function daysOf(text: string | null): number | null {
   return days >= 1 ? days : null;
 }
 
+/** What the days box says of what is typed in it: blank for no number yet, and for one it takes. */
+export function wrongDays(text: string): string {
+  const typed = text.trim();
+  return typed === "" || daysOf(typed) !== null ? "" : "A whole number of days, from 1 to 36,500.";
+}
+
+/**
+ * The days a report takes where none are given: the setting in force, or what the
+ * setting is unless set, until the settings are read (P-277).
+ */
+export function settingDays(
+  settings: readonly { key: string; value?: unknown }[] | undefined,
+  key: string,
+  unlessSet: number,
+): number {
+  const value = settings?.find((setting) => setting.key === key)?.value;
+  return typeof value === "number" ? value : unlessSet;
+}
+
 /** Whether a fiscal year has ended, begun, or is the one today is in. */
 export function fiscalYearStanding(
   year: { starts_on: string; ends_on: string },

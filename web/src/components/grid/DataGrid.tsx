@@ -183,6 +183,11 @@ export interface DataGridProps<T> {
   /** Read one page of the list from the server. */
   load: (request: ListRequest, signal: AbortSignal) => Promise<Page<T>>;
   rowId: (row: T) => string;
+  /**
+   * 0.9.33: hear that no row was read, as the filter in force cannot be read or the server
+   * did not answer it: for what a page counts of the rows (P-397).
+   */
+  onNoRows?: () => void;
   /** The page of a row, as a path of the app: `/items/<hid>`. */
   rowLink?: (row: T) => string;
   /** Rows to show greyed: drafts, and retired and archived records. */
@@ -399,6 +404,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
   }
 
   const read = useEffectEvent(props.load);
+  const noRows = useEffectEvent(() => props.onNoRows?.());
   const idOf = useEffectEvent(props.rowId);
   const isDimmed = useEffectEvent((row: T) => props.dimmed?.(row) === true);
   // The reload whose rows to tick were ticked already.
@@ -764,6 +770,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
           setTotal(0);
           listTotal.current = 0;
           params.successCallback([], 0);
+          noRows();
           return;
         }
         const letGo = () => params.failCallback();
@@ -813,6 +820,7 @@ export function DataGrid<T>(props: DataGridProps<T>) {
             if (refusedAtBox(refusal, params.filterModel, grid)) return;
             setError(refusal);
             setTotal(null);
+            noRows();
           },
         );
       },

@@ -157,6 +157,21 @@ export function groupLabel(group: Pick<RenewalGroup, "vendor" | "agreement">): s
     : `${group.vendor} · standing by themselves`;
 }
 
+/**
+ * The day the worklist is of, and the days it goes by: those of the settings, but for the
+ * days ahead that the reader `asked` for (P-397).
+ */
+export function asOfText(
+  report: Pick<RenewalsReport, "as_of" | "within_days" | "overdue_after">,
+  asked: boolean,
+): string {
+  const soon = `nding soon is within ${plural(report.within_days, "day")}`;
+  const overdue = `a renewal is overdue after ${plural(report.overdue_after, "day")} pending.`;
+  return asked
+    ? `As of ${report.as_of}. E${soon}, as asked. By the settings, ${overdue}`
+    : `As of ${report.as_of}. By the settings, e${soon}, and ${overdue}`;
+}
+
 /** How long a renewal has been pending, as a cell says it. Blank for one that is not. */
 export function pendingText(days: number | null | undefined): string {
   if (days === null || days === undefined) return "";

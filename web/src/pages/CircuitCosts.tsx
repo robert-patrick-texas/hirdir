@@ -41,6 +41,9 @@ const ROWS_SAY: Readonly<Partial<Record<CircuitCosts["by"], string>>> = {
   tag: "A circuit with several tags is in the row of each, and the totals count it once.",
 };
 
+/** The filter box's example of the short form. */
+const EXAMPLE = "circuit_type:eq:internet";
+
 /** The boxes of the report, by the names the server has for what they hold. */
 const BOXES = ["filter", "fiscal_year", "by"] as const;
 
@@ -109,7 +112,7 @@ function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
       wrong.year = "Four digits, as 2027, or blank for this year.";
     }
     // The short form is read here as the server reads it; a tree as JSON is the server's.
-    const parsed = typed.startsWith("{") ? null : parseShort(typed);
+    const parsed = typed.startsWith("{") ? null : parseShort(typed, EXAMPLE);
     if (parsed && !parsed.ok) wrong.filter = parsed.error;
     setFound(wrong);
     if (wrong.year || wrong.filter) return;
@@ -163,7 +166,7 @@ function CostsForm({ view, shown, refused, onShow }: CostsFormProps) {
           value={filter}
           onChange={setFilter}
           autoComplete="off"
-          hint="The filter of the circuit list: field:op:value, as in circuit_type:eq:internet. It takes retired circuits too: one disconnected in the year ran for part of it."
+          hint={`The filter of the circuit list: field:op:value, as in ${EXAMPLE}. It takes retired circuits too: one disconnected in the year ran for part of it.`}
           error={found.filter || refused.filter}
         />
       </div>

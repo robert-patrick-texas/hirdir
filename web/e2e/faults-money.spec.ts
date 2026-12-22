@@ -179,3 +179,62 @@ test("several coverages are ended, or removed, past one that someone else remove
   await expect(page.getByTestId("grid-total")).toHaveText("No coverages");
   await expectClean(page, seen, ["404 PATCH", "409 PATCH", "404 DELETE"]);
 });
+
+test("the days of a report are the reader's or the setting's, and each is called what it is", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(BUDGET);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./contracts/renewals?days=31");
+  await expect(page.getByTestId("renewals-as-of")).toContainText(
+    "Ending soon is within 31 days, as asked.",
+  );
+  const days = page.getByLabel("Ending within");
+  await expect(days).toHaveAccessibleDescription(/the setting renewal_warning_days: \d+\./);
+  await expect(days).not.toHaveAccessibleDescription(/renewal_warning_days: 31\./);
+
+  // A link with days that are no number: the box says so, over the counts of the setting.
+  for (const [path, label] of [
+    ["contracts/renewals", "Ending within"],
+    ["reports/coverage", "Cover that runs out within"],
+    ["reports/end-of-life", "Approaching: within"],
+  ] as const) {
+    await page.goto(`./${path}?days=0`);
+    await expect(page.getByLabel(label), path).toHaveAccessibleDescription(
+      /A whole number of days, from 1 to 36,500\./,
+    );
+  }
+
+  // The help of a filter has an example that the list takes.
+  for (const [path, example] of [
+    ["contracts/renewals", "vendor:eq:Cisco"],
+    ["reports/circuit-costs", "circuit_type:eq:internet"],
+  ] as const) {
+    await page.goto(`./${path}`);
+    const box = page.getByLabel("Filter", { exact: true });
+    await box.fill("vendor:like");
+    await box.press("Enter");
+    await expect(box).toHaveAccessibleDescription(
+      new RegExp(`'vendor:like' is not complete\\. The short form .* as in ${example}`),
+    );
+  }
+  await expectClean(page, seen);
+});
+
+test("the reasons of the replacements are not said to be counting where no row is read", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(BUDGET);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  for (const wrong of ["colour:eq:red", "reason:eq"]) {
+    await page.goto(`./reports/replacements?filter=${encodeURIComponent(wrong)}`);
+    const reasons = page.getByRole("region", { name: "By reason" });
+    await expect(reasons).toContainText("Not counted.");
+    await expect(reasons).not.toContainText("Counting");
+  }
+  await expectClean(page, seen, await refusedReads(seen));
+});
