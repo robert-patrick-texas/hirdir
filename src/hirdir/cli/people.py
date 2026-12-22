@@ -156,19 +156,19 @@ def _lines(
         if entry is not None:
             said = WORDS[entry["action"]] + (f" to {entry['to']}" if entry.get("to") else "")
         on = f"on {one['uses']} records of its own"
-        lines.append(f"  operator  {one['label']:<24}{on:<28}{fate('operator', one, said)}")
+        lines.append(f"  operator  {one['label']:<23} {on:<28}{fate('operator', one, said)}")
     contact = person["contact"]
     if contact is not None:
         named = f"named by {contact['uses']} records"
         said = WORDS.get(linked.get("contact") or "")
         lines.append(
-            f"  contact   {contact['name']:<24}{named:<28}{fate('contact', contact, said)}"
+            f"  contact   {contact['name']:<23} {named:<28}{fate('contact', contact, said)}"
         )
     user = person["user"]
     if user is not None:
         role = f"role: {user['role'] or '-'}"
         said = WORDS.get(linked.get("user") or "")
-        lines.append(f"  user      {user['username']:<24}{role:<28}{fate('user', user, said)}")
+        lines.append(f"  user      {user['username']:<23} {role:<28}{fate('user', user, said)}")
     by_agent = {one["hid"]: one for one in linked.get("agents", [])}
     for one in person.get("agents", []):
         entry = by_agent.get(one["hid"])
@@ -176,7 +176,7 @@ def _lines(
         if entry is not None:
             said = WORDS[entry["action"]] + (f" to {entry['to']}" if entry.get("to") else "")
         role = f"role: {one['role'] or '-'}"
-        lines.append(f"  agent     {one['username']:<24}{role:<28}{fate('agent', one, said)}")
+        lines.append(f"  agent     {one['username']:<23} {role:<28}{fate('agent', one, said)}")
     return lines
 
 
@@ -259,12 +259,12 @@ def bring_back(
     by_hid = {one["hid"] for one in linked["operators"]}
     for one in person["operators"]:
         what = "bring back" if one["hid"] in by_hid else one["record_status"]
-        client.say(f"  operator  {one['label']:<24}{what}")
+        client.say(f"  operator  {one['label']:<23} {what}")
     if person["contact"] is not None:
         what = "bring back" if contact else person["contact"]["record_status"]
-        client.say(f"  contact   {person['contact']['name']:<24}{what}")
+        client.say(f"  contact   {person['contact']['name']:<23} {what}")
     client.say(
-        f"  user      {user['username']:<24}bring back"
+        f"  user      {user['username']:<23} bring back"
         + (f", with the {role} role" if role else "")
         + (f", answerable to {answerable}" if answerable else "")
     )

@@ -463,13 +463,19 @@ def show(
         why = " ".join(part for part in (one["reason"], one["reference"]) if part)
         name = "replaced_by" if one["part"] == "left" else "replaces"
         lines.append((name, f"{one['item']['name']} on {one['replaced_on']} ({why})"))
+    # Those of the lines above, which are named there and not by a HID.
+    shown = (
+        *("owner_hid", "operator_hid", "location_hid", "planned_location_hid", "serial_number"),
+        *FROM_ABOVE,
+    )
     for name, effective in found["effective"].items():
-        shown = ("owner_hid", "operator_hid", "location_hid", "serial_number", *FROM_ABOVE)
         if name not in shown and effective["value"] is not None:
             # A weight raised to the minimum says what it was (P-155).
             raised = effective.get("raised_from")
             came = effective["source"] + (f", raised from {raised}" if raised else "")
-            lines.append((name, f"{effective['value']} ({came})"))
+            value = effective["value"]
+            value = str(value).lower() if isinstance(value, bool) else value
+            lines.append((name, f"{value} ({came})"))
     # The links of its model.
     lines += [("link", _link(link)) for link in (model["links"] if model else [])]
     lines += _system_lines(its_systems)
@@ -480,7 +486,7 @@ def show(
     for name, value in lines:
         if value is not None:
             client.say(
-                f"{name + ':':<21}{str(value).lower() if isinstance(value, bool) else value}"
+                f"{name + ':':<20} {str(value).lower() if isinstance(value, bool) else value}"
             )
 
 
@@ -760,7 +766,7 @@ def show_group(
     ]
     for name, value in lines:
         if value is not None:
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     if members:
         client.say("")
         head = ["position", "role", "name", "pid", "serial_number", "joined_on", "left_on"]
@@ -874,7 +880,7 @@ def summary(
             _rows(format_, output, [head, cells(totals)])
             return
         for name, value in zip(head, cells(totals), strict=True):
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
         for kind in totals["by_kind"]:
             client.say(
                 f"{kind['key'] + ':':<21}{kind['items']} items, {kind['component_count']} in hand"
@@ -2086,7 +2092,7 @@ def _show_place(level: str) -> Any:
         lines.append(("row_version", record["row_version"]))
         for name, value in lines:
             if value is not None:
-                client.say(f"{name + ':':<21}{value}")
+                client.say(f"{name + ':':<20} {value}")
 
     show.__doc__ = (
         f"Show one {level} with the contacts and the shipping address it has in force, "
@@ -2550,7 +2556,7 @@ def show_contract(
     ]
     for name, value in lines:
         if value not in (None, ""):
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     for term in terms:
         client.say(
             f"{'earlier term:':<21}{term['number']}, {_term_period(term)}"
@@ -2752,7 +2758,7 @@ def show_agreement(
     ]
     for name, value in lines:
         if value not in (None, ""):
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     for term in terms:
         client.say(
             f"{'earlier term:':<21}{term['number'] or '(no number)'}, "
@@ -3186,7 +3192,7 @@ def show_purchase(
         return
     for name in ("hid", "reference", "requested_on", "status", "notes"):
         if found[name] not in (None, ""):
-            client.say(f"{name + ':':<21}{found[name]}")
+            client.say(f"{name + ':':<20} {found[name]}")
     client.say(f"{'still to come:':<21}{found['pending_quantity']} of {found['quantity']}")
     if found["lines"]:
         client.say("")
@@ -3320,7 +3326,7 @@ def portfolio(
     totals = held["totals"]
     client.say(f"{'vendor:':<21}{held['vendor']['name']}")
     for name in HELD:
-        client.say(f"{name + ':':<21}{totals[name]}")
+        client.say(f"{name + ':':<20} {totals[name]}")
     client.say(f"{'covered:':<21}{totals['covered']} of {totals['covered'] + totals['uncovered']}")
     for agreement in held["agreements"]:
         client.say(
@@ -3438,7 +3444,7 @@ def coverage_report(
     client.say(f"{'as of:':<21}{found['as_of']}")
     for name in names:
         note = f" (within {found['within_days']} days)" if name == "expiring" else ""
-        client.say(f"{name + ':':<21}{found['totals'][name]}{note}")
+        client.say(f"{name + ':':<20} {found['totals'][name]}{note}")
     client.say(f"{'lapsed contracts:':<21}{found['lapsed_contracts']['count']}")
 
 
@@ -4170,7 +4176,7 @@ def show_circuit(
     for name, value in lines:
         if value is not None:
             shown = str(value).lower() if isinstance(value, bool) else value
-            client.say(f"{name + ':':<21}{shown}")
+            client.say(f"{name + ':':<20} {shown}")
 
 
 @circuits.command("set")
@@ -4280,7 +4286,7 @@ def show_circuit_group(
     ]
     for name, value in lines:
         if value is not None:
-            client.say(f"{name + ':':<21}{value}")
+            client.say(f"{name + ':':<20} {value}")
     if members:
         client.say("")
         head = ["name", "enterprise_circuit_id", "circuit_type", "speed", "in_service"]

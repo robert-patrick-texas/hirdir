@@ -68,6 +68,35 @@ def run(
 # --- what is printed ------------------------------------------------------------------------
 
 
+def test_an_item_is_shown_in_the_words_of_the_rest(run: Run, make: Maker) -> None:
+    """A yes or no of its model is `true` or `false`, as each other is, and the place it
+    is planned to go to is shown once, by its path (P-397)."""
+    entry = make.entry(make.vendor(), do_not_renew=True)
+    planned = make.site("Site-2", make.region("Europe"), record_status="draft")
+    make.item(
+        catalog_entry_hid=entry["hid"],
+        name="site2-sw-01",
+        planned_location_hid=make.location("Room 1", planned, record_status="draft")["hid"],
+    )
+    shown = run("items", "show", "site2-sw-01").stdout
+    assert "do_not_renew:        true (catalog)\n" in shown
+    assert "planned_location:    Europe > Site-2 > Room 1\n" in shown
+    assert "planned_location_hid" not in shown
+
+
+def test_a_name_longer_than_its_column_does_not_run_into_the_next(
+    run: Run, make: Maker, admin: dict[str, str]
+) -> None:
+    """A contact in a chain and a user in a list, of 24 characters and more (P-397)."""
+    contact = make.contact("Example Telecom Support Desk")
+    said = run("contacts", "retire", contact["hid"], "--dry-run").stdout
+    assert "  contact   Example Telecom Support Desk named by 0 records" in said
+    user = {"username": "ada.example.of.the.night.shift", "role": "viewer"}
+    make.client.post("/api/v1/users", json=user, headers=admin).raise_for_status()
+    listed = run("users", "list", "--token", admin["Authorization"].removeprefix("Bearer ")).stdout
+    assert "\nada.example.of.the.night.shift viewer " in listed
+
+
 def _held(text: str) -> set[str]:
     """The control characters of what was printed, but for the end of each line."""
     return {one for one in text if one != "\n" and (ord(one) < 0x20 or 0x7F <= ord(one) < 0xA0)}
