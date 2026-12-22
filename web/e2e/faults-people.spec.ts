@@ -303,3 +303,30 @@ test("Move offers every location of a site, past the first 1,000, and marks a dr
   await expect(into.locator("option").last()).toHaveText("Region > Site > Rack 1000 (draft)");
   await expectClean(page, seen);
 });
+
+test("Home: the components with no operator, and the list that the number opens, are as many", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  // One that nobody is assigned to and that is no component yet: it has only been delivered.
+  const hostname = `${suffix}-delivered`;
+  await make(request, headers, "/items", { hostname, lifecycle_state: "Delivered" });
+  await make(request, headers, "/items", { hostname: `${suffix}-prod`, lifecycle_state: "Prod" });
+  const { seen } = await open(page, account);
+  // Other files make items meanwhile: the two are read again until none came between them.
+  await expect(async () => {
+    await page.goto("./");
+    const line = page.getByTestId("unassigned");
+    const count = Number(await line.getAttribute("data-count"));
+    expect(count).toBeGreaterThan(0);
+    await line.getByRole("link").first().click();
+    await expect(page.getByTestId("grid-total")).toHaveText(
+      count === 1 ? "1 item" : `${count.toLocaleString("en-US")} items`,
+      { timeout: 5_000 },
+    );
+  }).toPass({ timeout: 60_000 });
+  await expectClean(page, seen);
+});
