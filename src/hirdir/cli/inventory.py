@@ -3411,8 +3411,8 @@ def coverage_report(
     section: Annotated[
         str | None,
         typer.Option(
-            help="List the items of one: uncovered, out_of_service, expiring, overlapping or "
-            "renewal_pending."
+            help="List the items of one: uncovered, out_of_service, expiring, overlapping, "
+            "renewal_pending or not_renewed."
         ),
     ] = None,
     within_days: Annotated[
@@ -3449,6 +3449,7 @@ def coverage_report(
         "expiring",
         "overlapping",
         "renewal_pending",
+        "not_renewed",
     )
     if format_ == "csv":
         _rows(format_, output, [list(names), [str(found["totals"][name]) for name in names]])
@@ -3468,6 +3469,7 @@ RENEWAL_LISTS = (
     "overdue",
     "ends_with_term",
     "overlapping",
+    "to_review",
 )
 
 
@@ -3480,7 +3482,7 @@ def renewals_worklist(
         str | None,
         typer.Option(
             help="List the rows of one: ending, lapsed, renewal_pending, overdue, "
-            "ends_with_term or overlapping."
+            "ends_with_term, overlapping or to_review."
         ),
     ] = None,
     within_days: Annotated[
@@ -3494,8 +3496,9 @@ def renewals_worklist(
     token: Token = None,
 ) -> None:
     """Say what must be acted on to keep the cover going: the contracts that end soon,
-    those that have lapsed, those whose renewal is pending and how long, and the items
-    under more than one contract, each under its vendor and its agreement."""
+    those that have lapsed, those whose renewal is pending and how long, the items under
+    more than one contract, and the members of an agreement that a person is to look at,
+    each under its vendor and its agreement."""
     _checked_format(format_)
     target = client.load_target(url, token)
     params = {

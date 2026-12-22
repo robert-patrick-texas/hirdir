@@ -3286,6 +3286,10 @@ scripts that read this:
 - **`hirdir items show`** prints `do_not_renew` as `true` or `false`, as every other yes
   or no, where it printed `True` or `False`. It no longer prints `planned_location_hid`:
   the place is in `planned_location`, by its path. `--format json` is as it was (P-397).
+- **`hirdir report coverage`** prints `not_renewed` too, the items in service that nobody is
+  to renew, and **`hirdir renewals`** prints `to_review` too, the members of an agreement to
+  look at. Each is the last line or column, also as CSV. The API gave both, and the command
+  line left them out (P-397).
 - **A refused row of a file** names the columns of the file (P-397). A file of circuits
   said "needs carrier_hid", and says "needs carrier". A file of capacity lines said "at
   most one of region_hid and site_hid", and says "at most one of region and site".

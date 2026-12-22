@@ -104,6 +104,41 @@ def test_a_place_that_is_not_there_is_refused_as_a_place(run: Run) -> None:
     assert refused == "hirdir: no such place\n  place: no region, site or location Nowhere\n"
 
 
+def test_the_coverage_report_prints_every_total_of_the_answer(run: Run, make: Maker) -> None:
+    """It left out `not_renewed`, so that what is covered and what is not came to less than
+    what is in service (P-397)."""
+    make.item(
+        catalog_entry_hid=make.entry(make.vendor(), do_not_renew=True)["hid"],
+        name="site2-ph-01",
+        lifecycle_state="Prod",
+    )
+    totals = make.get("/reports/coverage")["totals"]
+    assert (totals["in_service"], totals["not_renewed"]) == (1, 1)
+    head, row = run("report", "coverage", "--format", "csv").stdout.splitlines()
+    printed = dict(zip(head.split(","), row.split(","), strict=True))
+    assert printed == {name: str(count) for name, count in totals.items()}
+    assert "not_renewed:         1\n" in run("report", "coverage").stdout
+    assert "site2-ph-01" in run("report", "coverage", "--section", "not_renewed").stdout
+
+
+def test_the_renewals_print_every_list_of_the_answer(run: Run, make: Maker) -> None:
+    """They left out `to_review`: an agreement with nothing but a member to look at stood
+    there with a 0 in every column (P-397)."""
+    vendor = make.vendor("Example Networks")["hid"]
+    term = {"starts_on": "2026-01-01", "ends_on": "2099-12-31"}
+    agreement = make.post("/agreements", {"name": "Example EA", "vendor_hid": vendor, **term})
+    member = {"number": "CON-1", "vendor_hid": vendor, "agreement_hid": agreement["hid"]}
+    make.post("/contracts", {**member, "status": "renewal_pending"})
+    totals = make.get("/reports/renewals")["totals"]
+    head, row, last = run("renewals", "--format", "csv").stdout.splitlines()
+    names = head.split(",")[2:]
+    assert dict(zip(names, last.split(",")[2:], strict=True)) == {
+        name: str(count) for name, count in totals.items()
+    }
+    assert (row.split(",")[1], row.split(",")[names.index("to_review") + 2]) == ("Example EA", "1")
+    assert "CON-1" in run("renewals", "--section", "to_review").stdout
+
+
 def test_a_window_of_one_day_is_said_as_one(run: Run) -> None:
     """`report coverage` and `renewals` said "within 1 days" (P-397)."""
     assert "(within 1 day)\n" in run("report", "coverage", "--within-days", "1").stdout
