@@ -268,7 +268,7 @@ function CostsTables({ report }: { report: CircuitCosts }) {
             {report.rows.length === 0 && (
               <tr>
                 <td colSpan={5} className="muted">
-                  No circuit was in service in the year.
+                  No circuit in view was in service in the year.
                 </td>
               </tr>
             )}

@@ -414,4 +414,11 @@ test("a circuit that someone else took out of a group is named, and the others a
     `1 circuit removed from ${name("Example lines")}. Already removed: ${name("Line A")}.`,
   );
   await expect(page.getByTestId("group-circuits")).toHaveText("0");
+
+  // The costs of a year say that they are of the circuits in view, where a filter keeps none.
+  const filter = encodeURIComponent(`name:contains:nothing-${suffix}`);
+  await page.goto(`./reports/circuit-costs?filter=${filter}`);
+  await expect(page.getByTestId("circuit-costs-rows")).toContainText(
+    "No circuit in view was in service in the year.",
+  );
 });
