@@ -467,3 +467,35 @@ test("a new name saved on the page of one's own account shows in the header at o
   await expect(who).not.toHaveAttribute("title", new RegExp(renamed));
   await expectClean(page, seen);
 });
+
+test("Items of this owner opens those that have the owner from their group too", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const owner = await make(request, headers, "/owners", { label: `${suffix}-team-of` });
+  const group = await make(request, headers, "/device-groups", {
+    name: `${suffix}-pair`,
+    type: "cluster",
+    owner_hid: owner.hid,
+  });
+  const item = (key: string, more: object = {}) =>
+    make(request, headers, "/items", {
+      hostname: `${suffix}-${key}`,
+      lifecycle_state: "Prod",
+      ...more,
+    });
+  await item("own", { owner_hid: owner.hid });
+  const member = await item("of-the-group");
+  const joined = await request.post(`./api/v1/device-groups/${group.hid}/members`, {
+    headers,
+    data: { members: [{ item_hid: member.hid }] },
+  });
+  expect(joined.ok(), await joined.text()).toBe(true);
+  const { seen } = await open(page, account);
+  await page.goto(`./owners/${owner.hid}`);
+  await page.getByRole("link", { name: "Items of this owner" }).click();
+  await expect(page.getByTestId("grid-total")).toHaveText("2 items");
+  await expectClean(page, seen);
+});
