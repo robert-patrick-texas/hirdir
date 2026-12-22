@@ -61,6 +61,8 @@ A warning is orange and an error red, as P-387 says.
 | Item | One thing in the inventory. | asset, equipment |
 | Required | A field that must be filled. | mandatory, must not be blank |
 | Not valid | A value the rules refuse. | not acceptable, illegal, invalid |
+| Theme | The look of the pages: Light, Dark, Texas. | skin, style, colour scheme, mode |
+| Match system | The theme that follows the device's light or dark. | auto, default, system theme |
 | Now | At this moment. | currently, at this time, meanwhile |
 | Busy | The server takes no more work for a moment. | unavailable, overloaded |
 

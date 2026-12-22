@@ -48,6 +48,7 @@ inside the test's own process.
 | CLI | Typer, with httpx2 to call the API | same package as the server; httpx2 is the continuation of httpx under Pydantic |
 | Web UI | TypeScript, React, built with Vite | npm; Node is needed to build, never to run |
 | Grid | AG Grid Community | infinite row model: the server sorts, filters and pages |
+| Themes | texas2step-themes, a pinned copy in `web/public/themes/` | the colours, the shared style of controls and the theme menu; plain CSS and one script, with no library (P-395) |
 | Reverse proxy | nginx from Ubuntu | not shipped by `hirdir` |
 
 Every component is taken at its latest production release when a release of `hirdir` is
@@ -69,7 +70,7 @@ src/hirdir/
                      reference files, the examples, and the background work of the second process
   cli/               the hirdir command: client commands and `hirdir admin`
   static/            the built web UI (generated, not committed)
-web/                 TypeScript source of the web UI
+web/                 TypeScript source of the web UI; public/themes/, a copy of the shared themes (P-395)
 tests/               unit/, api/, acceptance/, e2e/
 packaging/           build-deb.sh, control files, systemd units, nginx files, hirdir-setup, container/,
                      package-test.sh and package-test.d/, the sections of the package test and what one
@@ -192,13 +193,34 @@ adds a redirect flow that ends by issuing the same session token. Nothing outsid
 The built web UI is a small first file and one file for each page, the grid among them.
 A built file's name changes whenever its content does, so it is served with
 `Cache-Control: public, max-age=31536000, immutable` and a browser asks for it once for
-each release. The page itself and every answer of the API are `no-store`. Any answer
+each release. The page itself and every answer of the API are `no-store`. The files of
+the themes, under `themes/`, keep their names when their content changes. They are sent
+with `Cache-Control: no-cache`: a browser keeps them, and asks each time whether they are
+still the same, which a `304` answers. So an upgrade never mixes old files and new
+(P-395). Any answer
 larger than a kilobyte is compressed with gzip when the browser accepts it, by the
 application itself, at level 6, so no nginx setting is needed for it. A page of a list shrinks to
 about a tenth. A compressed answer offers no range of its bytes, and its `ETag` is weak: a
 browser that resumes a cut download asks for a range of the bytes it holds, and a range of
 the file as it is on disk never continues its compressed form (P-369). An answer that is not
 compressed keeps its ranges.
+
+### The theme of the page
+
+The head of the page loads three stylesheets and one script from `themes/`, before
+hirdir's own stylesheet (P-395). The script, `theme.js`, is no module and does not wait, so
+it runs before anything is painted. It reads `hirdir.theme` from the browser's local
+storage and writes the theme's name on `<html>`, as `data-theme`. With none chosen it
+writes nothing, and the stylesheets follow the device's light or dark. The script also
+makes the menu, the element `<theme-menu>`, and sends `themechange` on the window when the
+look changes. Nothing of it reaches the server: no cookie, no request, no setting.
+
+hirdir's own stylesheet, `web/src/styles.css`, names the variables of the themes and
+writes no colour. So a new theme, or another colour in one, changes no code here. To take
+one, copy the folder `dist/shared/` of texas2step-themes again with that project's
+`copy.py`, whole, and never edit the copy. `web/themes.test.ts`, which `make check` runs,
+holds the copy to its `SHA256SUMS`, and measures the contrast of what `styles.css` draws in
+every theme. The copy is left out of the linter and of the count of lines.
 
 ### Browser hardening
 

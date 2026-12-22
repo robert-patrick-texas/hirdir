@@ -143,6 +143,9 @@ Open the address in a browser and sign in with the username and access code. The
 session lasts 12 hours and is kept in the browser's local storage. `hirdir` sets no
 cookies.
 
+To change the look of the pages, press the theme button beside **Sign in** or **Sign
+out** and choose a theme. The browser keeps the choice, and nothing is sent to the server.
+
 From a terminal on any machine that has the `hirdir` command:
 
 ```bash
