@@ -212,6 +212,8 @@ def test_paging_covers_every_row_once(stocked: Maker) -> None:
         ("hostname:regex:(unclosed", "cannot be compiled"),
         ("hostname:regex:" + "a" * 201, "at most 200 characters"),
         ("just some words", "the short form is field:op:value"),
+        ("site:eq:Dallas model:like", "'model:like' is not complete"),
+        ("hostname:contains:", "'hostname:contains:' is not complete: it has no value"),
         ('{"field": "hostname"}', "an object with field, op and value"),
         ('{"and": []}', "one or more parts"),
         ("{not json", "not well-formed JSON"),

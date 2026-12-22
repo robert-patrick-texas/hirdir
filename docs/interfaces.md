@@ -1837,7 +1837,10 @@ The short form used by the CLI and by `filter=` in a URL is one condition per
 A value runs to the start of the next condition, so it may hold spaces, and the values
 of `in` and `between` are separated by commas. A value that itself looks like the start
 of a condition, `word:word:`, is refused, because it is nearly always a mistyped
-operator; the JSON form takes any value. `filter=` also takes the JSON form.
+operator. So is one with half a condition after its first word, as `site:eq:Dallas model:like`
+or `site:eq:Dallas model:`, and so is a condition with no value, as `site:eq:`: none is
+complete (P-397). A word of hex digits, as a MAC or an IPv6 address, is a value and never
+such a condition, whatever its first group is: `mac_address:eq:aa:bb:cc:00:53:02`. The JSON form takes any value. `filter=` also takes the JSON form.
 
 ### Sorting
 
@@ -5539,7 +5542,9 @@ host name, serial number, asset tag and address. The words are sent as a tree of
 filter grammar; a condition of the short form is sent as it always was. Text that is
 neither, as words with a condition after them, is answered with how that list's own short
 form reads. A condition that is not complete, as `site:like` or `site:`, is no word: the
-box says that it is not complete, and nothing is counted for it. A word with a colon is
+box says that it is not complete, and nothing is counted for it. So it does for one after
+a whole condition, as `site:eq:Dallas model:like`, and for a condition with no value, as
+`site:eq:` (P-397). A word with a colon is
 looked for in double quotes, as `"rack:b"` (P-396). A word of hex digits and the colons, dots or hyphens that part them, as a MAC
 address or an IPv6 address, is a word whatever its first group is, and the double quotes
 round a word are dropped. An item is found by its MAC address too, `mac_address`, for a

@@ -193,8 +193,34 @@ def from_tree(source: Any) -> Node:
 
 
 _SHORT = re.compile(rf"(?:^|\s+)([A-Za-z_][A-Za-z0-9_.]*):({'|'.join(OPERATORS)}):", re.IGNORECASE)
-# What looks like the start of a condition, whatever stands where the operator should.
-_LIKE_A_CONDITION = re.compile(r"(?:^|\s)([A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_]+):")
+# A word that looks like the start of a condition, whatever stands where the operator should.
+_LIKE_A_CONDITION = re.compile(r"([A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_]+):")
+# The start of a condition with no value yet, as `model:like` or `model:`.
+_HALF_A_CONDITION = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_]*")
+# A word of hex digits and the marks that part them, as a MAC or an IPv6 address or a list of
+# them, is neither.
+_HEX_WORD = re.compile(r"[0-9a-f]*(?:[:.,-][0-9a-f]*)+", re.IGNORECASE)
+# How a value that looks like a condition is written.
+_AS_JSON = "A value that holds such text is written in the JSON form"
+
+
+def _check_value(value: str) -> None:
+    """Refuse a value with a word that is a mistyped condition, or, after its first word, a
+    condition begun and not complete, as `model:like` in `site:eq:Dallas model:like`."""
+    for place, word in enumerate(value.split()):
+        if _HEX_WORD.fullmatch(word):
+            continue
+        stray = _LIKE_A_CONDITION.match(word)
+        if stray is not None:
+            raise refuse(
+                f"'{stray[1]}:' is not a condition: the operators are {', '.join(OPERATORS)}. "
+                f"{_AS_JSON}"
+            )
+        if place > 0 and _HALF_A_CONDITION.fullmatch(word):
+            raise refuse(
+                f"'{word}' is not complete: the short form is field:op:value, with a space "
+                f"between conditions. {_AS_JSON}"
+            )
 
 
 def from_short(text: str) -> Node:
@@ -203,7 +229,9 @@ def from_short(text: str) -> Node:
     A value runs to the start of the next condition, so it may hold spaces. The values
     of `in` and `between` are separated by commas. A value that itself holds something
     shaped like a condition is refused, because it is far more likely a mistyped
-    operator than a value: such a value is written in the JSON form.
+    operator than a value: such a value is written in the JSON form. So is one with half
+    a condition after its first word, and a condition with no value is refused: neither is
+    complete (P-397).
     """
     text = text.strip()
     starts = list(_SHORT.finditer(text))
@@ -214,12 +242,9 @@ def from_short(text: str) -> Node:
         end = starts[place + 1].start() if place + 1 < len(starts) else len(text)
         value: Any = text[match.end() : end].strip()
         op = match[2].lower()
-        stray = _LIKE_A_CONDITION.search(value)
-        if stray is not None:
-            raise refuse(
-                f"'{stray[1]}:' is not a condition: the operators are {', '.join(OPERATORS)}. "
-                "A value that holds such text is written in the JSON form"
-            )
+        _check_value(value)
+        if not value:
+            raise refuse(f"'{match[1]}:{match[2]}:' is not complete: it has no value")
         if op in ("in", "between"):
             value = [part.strip() for part in value.split(",")]
         conditions.append(Condition(match[1], op, value))

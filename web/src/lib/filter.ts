@@ -152,27 +152,32 @@ export const ITEM_WORDS: QuickFields = {
 export const MOST_WORDS = 8;
 
 // A word of hex digits and the marks that part them, as a MAC address or an IPv6 address
-// is written: never a condition, whatever its first group is (aa:bb:cc:dd:ee:ff, fd00::5).
-const HEX_WORD = /^[0-9a-f]*(?:[:.-][0-9a-f]*)+$/i;
+// or a list of them is written: never a condition, whatever its first group is
+// (aa:bb:cc:dd:ee:ff, fd00::5).
+const HEX_WORD = /^[0-9a-f]*(?:[:.,-][0-9a-f]*)+$/i;
 
 // The start of a condition, with no value yet: `site:`, `site:like`, `site:contains`.
 const HALF_CONDITION = /^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_]*$/;
 
-/** The first word of a text that is a condition begun and not complete, or null (P-396). */
+/** The first of some words that is a condition begun and not complete, or null (P-396). */
+function firstHalf(words: readonly string[]): string | null {
+  return words.find((word) => HALF_CONDITION.test(word) && !HEX_WORD.test(word)) ?? null;
+}
+
+/** The first word of a text that is a condition begun and not complete, or null. */
 function halfCondition(text: string): string | null {
-  const halves = text
-    .split(/\s+/)
-    .filter((word) => HALF_CONDITION.test(word) && !HEX_WORD.test(word));
-  return halves[0] ?? null;
+  return firstHalf(text.split(/\s+/));
+}
+
+/** Some words as text, without those of hex digits, which are never a condition. */
+function noHexWords(words: readonly string[]): string {
+  return words.filter((word) => !HEX_WORD.test(word)).join(" ");
 }
 
 /** Whether text holds anything shaped like a condition of the short form: then it is no words. */
 function hasCondition(text: string): boolean {
   if (halfCondition(text) !== null) return true;
-  const rest = text
-    .split(/\s+/)
-    .filter((word) => !HEX_WORD.test(word))
-    .join(" ");
+  const rest = noHexWords(text.split(/\s+/));
   return new RegExp(SHORT.source, "i").test(rest) || LIKE_A_CONDITION.test(rest);
 }
 
@@ -228,8 +233,8 @@ export function wordsFilter(
  * A value runs to the start of the next condition, so it may hold spaces. The values of
  * `in` and `between` are separated by commas. A value that itself holds something shaped
  * like a condition is refused, as the server refuses it: it is far more likely a
- * mistyped operator than a value. A condition that is not complete is named (P-396).
- * Blank text is no filter.
+ * mistyped operator than a value. A condition that is not complete is named (P-396), and
+ * so is one after a whole condition, or with no value (P-397). Blank text is no filter.
  */
 export function parseShort(text: string, example?: string): ShortResult {
   const trimmed = text.trim();
@@ -247,11 +252,26 @@ export function parseShort(text: string, example?: string): ShortResult {
     const end = next ? next.index : trimmed.length;
     const value = trimmed.slice(match.index + match[0].length, end).trim();
     const op = (match[2] ?? "").toLowerCase() as Operator;
-    const stray = LIKE_A_CONDITION.exec(value);
+    const words = value.split(/\s+/);
+    const stray = LIKE_A_CONDITION.exec(noHexWords(words));
     if (stray) {
       return {
         ok: false,
         error: `'${stray[1]}:' is not a condition: the operators are ${OPERATORS.join(", ")}.`,
+      };
+    }
+    // Half a condition after a whole one, as `model:like` in `site:eq:Dallas model:like`.
+    const half = firstHalf(words.slice(1));
+    if (half !== null) {
+      return {
+        ok: false,
+        error: `'${half}' is not complete. ${shortFormHelp(example)}. A value that holds such text is written in the JSON form.`,
+      };
+    }
+    if (value === "") {
+      return {
+        ok: false,
+        error: `'${match[1]}:${match[2]}:' is not complete: it has no value. ${shortFormHelp(example)}`,
       };
     }
     conditions.push({
@@ -351,7 +371,9 @@ export function parseFilter(text: string, quick?: QuickFields): ShortResult {
   }
   if (!trimmed.startsWith("{")) {
     const short = parseShort(trimmed, quick?.example);
-    const half = halfCondition(trimmed);
+    // Where a condition comes first, a half after it is in its value, and is said as such.
+    const first = new RegExp(`^${SHORT.source}`, "i").test(trimmed);
+    const half = first ? null : halfCondition(trimmed);
     if (quick && !short.ok && half !== null) {
       return {
         ok: false,
