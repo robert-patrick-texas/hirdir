@@ -102,6 +102,13 @@ export function Problem(props: ProblemProps) {
     if (!gone || given.current === gone) return;
     if (keyboardToHeading(headingOver(region.current))) given.current = gone;
   });
+  // 0.9.33: in a row of a table that a narrow window cuts, it is brought into view (P-397).
+  useEffect(() => {
+    const notice = visible && region.current?.firstElementChild;
+    if (notice?.closest(".scroll tr:not(.row-form) > td")) {
+      notice.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [visible]);
   const cause = useContext(StaleCause)();
   // A message about a field the form shows is shown beside its input, not here. 0.9.26: nor
   // is one in the very words of the refusal, said above already (P-380).

@@ -778,6 +778,8 @@ table.narrow {
  */
 .row-actions .alert {
   min-width: 16rem;
+  /* 0.9.33: no wider than a narrow window shows of the table (P-397). */
+  max-width: calc(100vw - 4.5rem);
   white-space: normal;
 }
 

@@ -11,7 +11,7 @@ import { open } from "./keyboardSteps";
 import { make, session } from "./referenceSteps";
 import { openUser, putAway } from "./retiredSteps";
 import { region } from "./structure";
-import { createAccount, expectClean, mark, test } from "./support";
+import { createAccount, expectClean, mark, test, titled } from "./support";
 
 const suffix = mark("faults-people");
 const madeAccounts: string[] = [];
@@ -193,4 +193,56 @@ test("circuits taken out of a group that someone else took out first: Already re
   await expect(rows).toHaveCount(0);
   await expect(page.getByTestId("group-circuits")).toHaveText("0");
   await expectClean(page, seen);
+});
+
+test("a refusal in a row of a table is brought into view where a window 360 pixels wide cuts it", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const owner = await make(request, headers, "/owners", { label: `Owner ${suffix}` });
+  const people: string[] = [];
+  for (const key of ["Ada", "Kim"]) {
+    const name = titled(`${key} Example ${suffix}`);
+    const contact = await make(request, headers, "/contacts", { name });
+    people.push(
+      (await make(request, headers, `/owners/${owner.hid}/members`, { contact_hid: contact.hid }))
+        .hid,
+    );
+  }
+  await page.setViewportSize({ width: 360, height: 740 });
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./owners/${owner.hid}`);
+  const button = page.getByRole("button", { name: /^Make primary: Kim/ });
+  await expect(button).toBeVisible();
+  await settled();
+  // Someone else makes Kim the primary, and then Ada again.
+  for (const at of [1, 0]) {
+    const read = (await (
+      await request.get(`./api/v1/owners/${owner.hid}`, { headers })
+    ).json()) as {
+      members: Array<{ hid: string; row_version: number }>;
+    };
+    const member = read.members.find((one) => one.hid === people[at]);
+    const changed = await request.patch(`./api/v1/owners/${owner.hid}/members/${people[at]}`, {
+      headers,
+      data: { row_version: member?.row_version, role: "primary" },
+    });
+    expect(changed.status()).toBe(200);
+  }
+  await button.click();
+  const notice = page.getByTestId("owner-people").locator(".alert-warn");
+  await expect(notice).toContainText("Record changed.");
+  await expect
+    .poll(() =>
+      notice.evaluate((drawn) => {
+        const at = drawn.getBoundingClientRect();
+        const shown = drawn.closest(".scroll")?.getBoundingClientRect() ?? at;
+        return [at.left >= shown.left - 1, at.right <= shown.right + 1];
+      }),
+    )
+    .toEqual([true, true]);
+  await expectClean(page, seen, ["409 PATCH"]);
 });
