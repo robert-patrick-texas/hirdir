@@ -4213,12 +4213,17 @@ What 0.9.6 changes:
   after its Save, while the page reads the record again, stays; where the record read
   again has a new value in a field kept so, from someone else, the field says so beneath
   it, "Changed, now “…”. Save replaces it.", and a field not typed in takes the
-  new value without a word (P-202). A page that has
+  new value without a word (P-202). 0.9.33: a network or an address saved under a new name
+  is said to be saved by the new one (P-397). A page that has
   made a record says so, with a link to it (P-204).
 - **Every grid.** Coming back to a list from a record shows the page it was on, where
   it was scrolled to, with the row that was opened marked; a new filter or sort begins
   at the top (P-203). The preview of a bulk edit speaks of the bulk edit, and the export
-  of the item list as it first stands holds the host name (P-204).
+  of the item list as it first stands holds the host name (P-204). 0.9.33: that preview
+  counts and offers no rows to create, as a bulk edit creates none. A preview of a file or
+  a bulk edit with one row rejected says "Correct it". Where every row is rejected, it
+  offers no Apply. A row that the preview rejected and the apply went without has each of
+  its reasons once (P-397).
 - **Contacts.** A contact's page lists, under Where it is named, every record that names
   the contact, by kind under a heading of each, each a link, with the role the contact
   has there, from `GET /contacts/{hid}/uses`, in place of the sentence of P-197 (P-205).
