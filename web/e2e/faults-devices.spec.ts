@@ -1,11 +1,11 @@
 // The faults found on the pages of devices while 0.9.33 was made, each with the scenario that
 // found it (P-397). The file keeps the rules of support.ts: an Admin of its own, and its mark in
-// every name. Rule 5: the scenario of a list of choices adds values to the list
-// `replacement_reason`, never offered, as they are not active, and removes them at the end, as
-// table-action.spec.ts does.
+// every name. Rule 5: it changes no list of choices. The scenario of Up past a value that
+// somebody else removed is in table-action.spec.ts, the one file that changes its list.
 
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { answer } from "./answers";
+import { gridRow } from "./contractSteps";
 import { expectKeyboardOn, open } from "./keyboardSteps";
 import { type Headers, make, session } from "./referenceSteps";
 import { read } from "./retiredSteps";
@@ -248,53 +248,6 @@ test("the form of the intended master of a stack, saved after another member is 
   await expectClean(page, seen);
 });
 
-test("Up of a value whose neighbour somebody else removed moves the value, and says which was removed", async ({
-  page,
-  account,
-  request,
-}) => {
-  const headers = await session(request, account);
-  const list = "replacement_reason";
-  const values = ["a", "b"].map((one) => `up_${one}_${id.replace(/-/g, "_")}`);
-  const [above = "", pressed = ""] = values;
-  const listed = `/choices?list=${list}`;
-  const others = await read<Array<{ sort: number }>>(request, headers, listed);
-  const last = Math.max(0, ...others.map((choice) => choice.sort));
-  const made: string[] = [];
-  for (const [place, value] of values.entries()) {
-    const data = { list, value, label: value, sort: last + 7 * (place + 1), active: false };
-    made.push((await make(request, headers, "/choices", data)).hid);
-  }
-  try {
-    const { seen, settled } = await open(page, account);
-    await page.goto(`./admin/choices?list=${list}`);
-    const rowOf = (value: string) =>
-      page.locator("tr").filter({ has: page.getByRole("rowheader", { name: value, exact: true }) });
-    await expect(rowOf(pressed)).toBeVisible();
-    await settled();
-    await removeIt(request, headers, `/choices/${made[0]}`);
-    await rowOf(pressed)
-      .getByRole("button", { name: `Move ${pressed} up` })
-      .click();
-    await expect(page.locator(".alert-ok")).toHaveText(
-      `${pressed} moved. Someone else removed ${above}.`,
-    );
-    await expect(rowOf(above)).toHaveCount(0);
-    await expect(rowOf(pressed)).toHaveCount(1);
-    await expect(page.locator(".alert-warn, .alert-error")).toHaveCount(0);
-    // The value itself removed: that is said, as before.
-    await removeIt(request, headers, `/choices/${made[1]}`);
-    await rowOf(pressed)
-      .getByRole("button", { name: `Move ${pressed} up` })
-      .click();
-    await expect(page.locator(".alert-warn")).toHaveText(REMOVED);
-    await expect(rowOf(pressed)).toHaveCount(0);
-    await expectClean(page, seen, ["404 PATCH", "404 PATCH"]);
-  } finally {
-    for (const hid of made) await request.delete(`./api/v1/choices/${hid}`, { headers });
-  }
-});
-
 test("a row refused as changed and then removed by somebody else goes on Reload with the words of it", async ({
   page,
   account,
@@ -342,7 +295,7 @@ test("a row refused as changed and then removed by somebody else goes on Reload 
   // The form of a registration above the grid of its system, which holds a copy of it.
   await page.goto(`./systems/${system.hid}`);
   const held = region(page, "Registrations");
-  await held.getByTestId("grid-system-registrations").getByRole("checkbox").last().check();
+  await gridRow(page, "grid-system-registrations", `${id}-gone`).getByRole("checkbox").check();
   await page.getByRole("button", { name: "Change registration" }).click();
   const change = page.getByTestId("change-registration");
   await change.getByLabel("Its ID there").fill("R-2");

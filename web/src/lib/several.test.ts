@@ -27,21 +27,24 @@ describe("one change sent to each of several records (P-397)", () => {
     expect(missedText(nothingYet(), nameOf)).toBe("");
   });
 
-  it("stops at any other refusal, and does not send again what was done", async () => {
+  it("stops at any other refusal, and does not send again what was done or missed", async () => {
     const each = nothingYet<string>();
     const sent: string[] = [];
     let down = true;
     const send = async ({ hid }: { hid: string }) => {
       sent.push(hid);
+      if (hid === "0") throw refusal(404, "Not found");
       if (hid === "2" && down) throw refusal(503, "Busy");
       return hid;
     };
-    await expect(sendEach(three, each, send)).rejects.toMatchObject({ status: 503 });
-    expect(sent).toEqual(["1", "2"]);
+    const four = [{ hid: "0" }, ...three];
+    await expect(sendEach(four, each, send)).rejects.toMatchObject({ status: 503 });
+    expect(sent).toEqual(["0", "1", "2"]);
     down = false;
-    await sendEach(three, each, send);
-    expect(sent).toEqual(["1", "2", "2", "3"]);
+    await sendEach(four, each, send);
+    expect(sent).toEqual(["0", "1", "2", "2", "3"]);
     expect([...each.answers.keys()]).toEqual(["1", "2", "3"]);
+    expect([...each.missed.keys()]).toEqual(["0"]);
   });
 
   it("sends again, with what was answered, where something else is asked now", async () => {
