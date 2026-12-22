@@ -149,8 +149,8 @@ const IN_HEADER = /^\.(t-header|top|brand|who|t-tab|find-item)\b/;
  */
 const FAINT = /var\(--(border|chart-grid|tree-line)\)/;
 
-/** Marks of the health of the server, light by nature. Each has an outline of ink (P-270). */
-const OUTLINED = /var\(--status-[\w-]+\)/;
+/** The marks of the health of the server, light by nature. Each has an outline of ink (P-270). */
+const OUTLINED = /^\.health-(good|slow|very_slow|busy)$/;
 
 interface Pair {
   /** The rule it comes from. */
@@ -185,7 +185,7 @@ function pairsOf(rule: Rule): Pair[] {
   const words = declared.get("color");
   if (words?.includes("var(")) add(words, 4.5, ground?.includes("var(") ? [ground] : papers);
   for (const [property, value] of declared) {
-    if (!value.includes("var(") || FAINT.test(value) || OUTLINED.test(value)) continue;
+    if (!value.includes("var(") || FAINT.test(value) || OUTLINED.test(selector)) continue;
     if (/^(border|outline)/.test(property) && !property.endsWith("radius")) {
       add(value, 3, ground !== undefined && paper ? [ground] : papers);
     }
