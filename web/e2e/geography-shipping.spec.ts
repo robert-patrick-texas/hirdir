@@ -28,6 +28,7 @@ import {
   places,
   treeRow,
 } from "./geographySteps";
+import { open } from "./keyboardSteps";
 import { count, importFile, openItem, region, whenApplied } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
@@ -75,8 +76,7 @@ test("a shipping address is typed once: inherited, the street address by a tick,
   account,
 }) => {
   test.setTimeout(180_000);
-  const seen = await watch(page.context());
-  await signIn(page, account);
+  const { seen, settled } = await open(page, account);
 
   // What the scenario needs of what came before it in geography.spec.ts, under names of
   // this file: a region at the top with a technical contact of its own, and another
@@ -213,7 +213,9 @@ test("a shipping address is typed once: inherited, the street address by a tick,
   await expect(address()).toContainText("301 Example Avenue");
   await expect(address()).toHaveAttribute("data-standing", "override");
 
-  // The override is taken back with one action: the site inherits again.
+  // The override is taken back with one action: the site inherits again. Pressed before the page
+  // has read the site after Save, it is not sent, and says so.
+  await settled();
   await address()
     .getByRole("button", { name: `Use the address from ${north} again` })
     .click();
