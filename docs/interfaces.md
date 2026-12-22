@@ -5846,6 +5846,12 @@ table, in green, as what was asked for is done (P-386). The row goes too. This h
 Remove in each list above, for Disconnect of a device, for a person of an owner, and for Remove
 from this record and Delete of a reference file.
 
+0.9.33: it holds for Revoke of a role too, on Roles, on a group's page and on a user's page,
+and for Remove of a member of a user group (P-397). On a user's page the box of such a group
+goes empty and says so beside it. Remove from the group, of circuits, counts those that
+someone else took out first apart: `1 circuit removed from Internet access. 1 circuit
+removed already.` Before, each said that the record was not found, and the row stayed.
+
 0.9.27: where the row that goes had the keyboard, the heading of its table takes it: the
 heading of the section, or the page's where the table has none (P-386 (5)). Whoever has put
 the keyboard elsewhere meanwhile keeps it there, and a pointer gets no ring. An ID in another

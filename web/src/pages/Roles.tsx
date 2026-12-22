@@ -11,7 +11,7 @@ import { Time } from "../components/Time";
 import { UnderWay } from "../components/UnderWay";
 import { agentsOfGroupLead, noRoleWords } from "../lib/accounts";
 import { actorLabel } from "../lib/audit";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useRemoved, useTitle } from "../lib/hooks";
 import { ROLES, roleLabel } from "../lib/roles";
 import { dateValue } from "../lib/sort";
 import { useSorting } from "../lib/useSorting";
@@ -36,7 +36,9 @@ export function Roles() {
     api.request("get", "/api/v1/users", { query: { limit: EVERY_USER }, signal }),
   );
   const [done, setDone] = useState("");
-  const revoke = useAction();
+  // A grant that someone else revoked already is said above the table, as done (P-397).
+  const removed = useRemoved(readAgain);
+  const revoke = useAction(undefined, undefined, removed.heard);
   const sorting = useSorting(grants.data, {
     role: (grant) => roleLabel(grant.role),
     granted_to: (grant) => grant.target_name,
@@ -44,12 +46,16 @@ export function Roles() {
     since: (grant) => dateValue(grant.created_at),
   });
 
-  function changed(text: string) {
-    setDone(text);
+  function readAgain() {
     grants.reload();
     users.reload();
     // The reader's own role may be what changed.
     auth.refresh();
+  }
+
+  function changed(text: string) {
+    setDone(text);
+    readAgain();
   }
 
   async function revokeGrant(grant: Grant) {
@@ -71,6 +77,7 @@ export function Roles() {
         to any group they are in.
       </p>
       <Problem error={grants.error} />
+      <Problem error={removed.error} />
       <Problem error={revoke.error} />
       <Notice text={done} />
       {grants.loading && !grants.data && <UnderWay words={LOADING} />}

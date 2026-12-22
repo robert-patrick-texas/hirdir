@@ -29,7 +29,7 @@ import {
   tokenRefused,
 } from "../lib/accounts";
 import { appZone, momentIn } from "../lib/format";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import { userState } from "../lib/linked";
 import { useSettings } from "../lib/lists";
 import { accessCodeHint, behindOperator, briefMark, leastCodeLength } from "../lib/onboarding";
@@ -372,8 +372,9 @@ function Facts({ user, onRoleChanged }: { user: User; onRoleChanged: () => void 
  * leaves the account is said before it is made, from where its roles come (P-314).
  */
 function RoleSources({ user, onChanged }: { user: User; onChanged: () => void }) {
-  const action = useAction();
-  if (user.grants.length === 0) return null;
+  // A grant that someone else revoked already is said as done (P-397).
+  const removed = useRemoved(onChanged);
+  const action = useAction(undefined, undefined, removed.heard);
 
   async function revoke(grant: Schemas["UserGrant"]) {
     const result = await action.run(() =>
@@ -384,45 +385,48 @@ function RoleSources({ user, onChanged }: { user: User; onChanged: () => void })
 
   return (
     <>
-      <ul className="role-sources" data-testid="role-sources">
-        {user.grants.map((grant) => {
-          const leaves = noRoleWords([user], { kind: "revoke", grantHid: grant.hid });
-          return (
-            <li key={grant.hid} className="role-source" data-grant={grant.hid}>
-              {roleLabel(grant.role)},{" "}
-              {grant.group ? (
-                <>
-                  through{" "}
-                  <Link to={`/admin/groups/${encodeURIComponent(grant.group.hid)}`}>
-                    {grant.group.name}
-                  </Link>
-                </>
-              ) : (
-                sourceWords(grant)
-              )}
-              {!grant.group && (
-                <>
-                  {" "}
-                  <ConfirmButton
-                    label={`Revoke ${roleLabel(grant.role)}`}
-                    title={`Revoke ${roleLabel(grant.role)} from ${user.username}?`}
-                    confirmLabel="Revoke role"
-                    onConfirm={() => revoke(grant)}
-                    disabled={action.busy}
-                  >
-                    <p>{`${user.username} loses this role at once, unless a group gives it to them.`}</p>
-                    {leaves && (
-                      <p data-testid="no-role-left">
-                        <strong>{leaves}</strong>
-                      </p>
-                    )}
-                  </ConfirmButton>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {user.grants.length > 0 && (
+        <ul className="role-sources" data-testid="role-sources">
+          {user.grants.map((grant) => {
+            const leaves = noRoleWords([user], { kind: "revoke", grantHid: grant.hid });
+            return (
+              <li key={grant.hid} className="role-source" data-grant={grant.hid}>
+                {roleLabel(grant.role)},{" "}
+                {grant.group ? (
+                  <>
+                    through{" "}
+                    <Link to={`/admin/groups/${encodeURIComponent(grant.group.hid)}`}>
+                      {grant.group.name}
+                    </Link>
+                  </>
+                ) : (
+                  sourceWords(grant)
+                )}
+                {!grant.group && (
+                  <>
+                    {" "}
+                    <ConfirmButton
+                      label={`Revoke ${roleLabel(grant.role)}`}
+                      title={`Revoke ${roleLabel(grant.role)} from ${user.username}?`}
+                      confirmLabel="Revoke role"
+                      onConfirm={() => revoke(grant)}
+                      disabled={action.busy}
+                    >
+                      <p>{`${user.username} loses this role at once, unless a group gives it to them.`}</p>
+                      {leaves && (
+                        <p data-testid="no-role-left">
+                          <strong>{leaves}</strong>
+                        </p>
+                      )}
+                    </ConfirmButton>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Problem error={removed.error} />
       <Problem error={action.error} />
     </>
   );

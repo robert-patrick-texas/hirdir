@@ -11,7 +11,7 @@ import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
 import { kindWord, noRoleWords } from "../lib/accounts";
 import { plural } from "../lib/format";
-import { useAction, useLoad, useReloadOn, useTitle } from "../lib/hooks";
+import { useAction, useLoad, useReloadOn, useRemoved, useTitle } from "../lib/hooks";
 import type { FieldSpec } from "../lib/patch";
 import { roleLabel } from "../lib/roles";
 import { useSorting } from "../lib/useSorting";
@@ -226,7 +226,16 @@ function GroupGrants({ group, reload }: { group: Group; reload: () => void }) {
   );
   useReloadOn(group.row_version, grants.reload);
   const [done, setDone] = useState("");
-  const action = useAction();
+  // A grant that someone else revoked already is said above the list, as done (P-397).
+  const removed = useRemoved(readAgain);
+  const action = useAction(undefined, undefined, removed.heard);
+
+  function readAgain() {
+    grants.reload();
+    reload();
+    // The reader's own role may be what changed.
+    auth.refresh();
+  }
 
   async function revoke(grant: Schemas["GrantOut"]) {
     setDone("");
@@ -235,16 +244,14 @@ function GroupGrants({ group, reload }: { group: Group; reload: () => void }) {
     );
     if (!result.ok) return;
     setDone(`${roleLabel(grant.role)} revoked from ${group.name}.`);
-    grants.reload();
-    reload();
-    // The reader's own role may be what changed.
-    auth.refresh();
+    readAgain();
   }
 
   return (
     <section aria-labelledby="group-grants">
       <h2 id="group-grants">Roles it grants</h2>
       <Problem error={grants.error} />
+      <Problem error={removed.error} />
       <Problem error={action.error} />
       <Notice text={done} />
       {grants.data && grants.data.length === 0 && (
@@ -292,7 +299,9 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
   );
   const [chosen, setChosen] = useState("");
   const [done, setDone] = useState("");
-  const action = useAction();
+  // A member that someone else took out already is said above the table, as done (P-397).
+  const removed = useRemoved(readAgain);
+  const action = useAction(undefined, undefined, removed.heard);
   // Add, apart from Remove: its refusal is said at the member chosen.
   const adding = useAction();
   const sorting = useSorting(group.members, {
@@ -304,11 +313,15 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
   const inGroup = new Set(group.members.map((member) => member.hid));
   const candidates = (users.data?.items ?? []).filter((user) => !inGroup.has(user.hid));
 
-  function changed(text: string) {
-    setDone(text);
+  function readAgain() {
     reload();
     // Membership can carry a role, the reader's own included.
     auth.refresh();
+  }
+
+  function changed(text: string) {
+    setDone(text);
+    readAgain();
   }
 
   async function add(event: FormEvent) {
@@ -341,6 +354,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
   return (
     <section aria-labelledby="members">
       <h2 id="members">Members</h2>
+      <Problem error={removed.error} />
       <Problem error={action.error} />
       {/* What the server refuses of Add is said in its words, and of the member chosen at
           the field, with no name of a field before it (review 3). */}

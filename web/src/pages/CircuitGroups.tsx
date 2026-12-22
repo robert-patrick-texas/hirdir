@@ -34,7 +34,7 @@ import {
 } from "../lib/circuits";
 import { plural } from "../lib/format";
 import { queryBody } from "../lib/gridQuery";
-import { useAction, useLoad, useTitle } from "../lib/hooks";
+import { toApiError, useAction, useLoad, useTitle } from "../lib/hooks";
 import { EVERY, useOwnerOptions, useTags, useVendorOptions, withCurrent } from "../lib/lists";
 import { optionLabel, RECORD_STATUSES, SETTABLE_STATUSES } from "../lib/options";
 import { ownerOption } from "../lib/owners";
@@ -375,6 +375,19 @@ async function membershipsOf(groupHid: string): Promise<Map<string, string>> {
   }
 }
 
+/** Take a circuit out of a group by its membership: false where that is gone already. */
+async function takeOut(groupHid: string, memberHid: string): Promise<boolean> {
+  try {
+    await api.request("delete", "/api/v1/circuit-groups/{hid}/members/{member_hid}", {
+      path: { hid: groupHid, member_hid: memberHid },
+    });
+    return true;
+  } catch (error) {
+    if (toApiError(error).status === 404) return false;
+    throw error;
+  }
+}
+
 interface GroupCircuitsProps {
   group: CircuitGroup;
   mayEdit: boolean;
@@ -413,17 +426,19 @@ function GroupCircuits({ group, mayEdit, turn, onChanged }: GroupCircuitsProps) 
               let taken = 0;
               for (const circuit of leaving) {
                 const member = members.get(circuit.hid);
-                if (member === undefined) continue;
-                await api.request("delete", "/api/v1/circuit-groups/{hid}/members/{member_hid}", {
-                  path: { hid: group.hid, member_hid: member },
-                });
-                taken += 1;
+                // Someone else took it out already: it is counted apart (P-397).
+                if (member !== undefined && (await takeOut(group.hid, member))) taken += 1;
               }
               const stay = rows.filter((circuit) => byZSide(circuit, group.hid));
-              return { taken, stay: stay.map((circuit) => circuit.name) };
+              return {
+                taken,
+                stay: stay.map((circuit) => circuit.name),
+                already: leaving.length - taken,
+              };
             });
             if (result.ok) {
-              onChanged(takenOutText(group.name, result.value.taken, result.value.stay));
+              const { taken, stay, already } = result.value;
+              onChanged(takenOutText(group.name, taken, stay, already));
             }
           },
         },

@@ -1,0 +1,196 @@
+// The browser scenarios of 0.9.33 for the small faults of the pages on people, places and
+// settings (P-397).
+//
+// The file keeps the rules of support.ts. It signs in as an Admin of its own, and its mark is
+// in the name of every record it makes. The accounts it makes never sign in in a browser, and
+// are put away when it ends.
+
+import { expect, type Locator, type Page } from "@playwright/test";
+import { answer } from "./answers";
+import { open } from "./keyboardSteps";
+import { make, session } from "./referenceSteps";
+import { openUser, putAway } from "./retiredSteps";
+import { region } from "./structure";
+import { createAccount, expectClean, mark, test } from "./support";
+
+const suffix = mark("faults-people");
+const madeAccounts: string[] = [];
+
+test.afterAll(async ({ request, accounts }) => {
+  await putAway(request, await session(request, await accounts.of("faults-people")), madeAccounts);
+});
+
+/** Press Remove or Revoke, answer its question, and read what the server says of it. */
+async function pressed(page: Page, button: Locator, path: string, confirm?: string) {
+  const refused = answer(page, "DELETE", path);
+  await button.click();
+  if (confirm) {
+    await page.getByRole("dialog").getByRole("button", { name: confirm, exact: true }).click();
+  }
+  expect((await refused).status()).toBe(404);
+}
+
+test("a role revoked, and a member removed, that someone else removed first: Already removed, and the row goes", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const headers = await session(request, account);
+  const remove = async (path: string) => {
+    const gone = await request.delete(`./api/v1${path}`, { headers });
+    expect(gone.status(), `delete ${path}`).toBe(204);
+  };
+  const group = async (key: string) => {
+    const name = `${suffix}-${key}`;
+    return { name, ...(await make(request, headers, "/user-groups", { name })) };
+  };
+  const team = await group("team");
+  const other = await group("other");
+  const kim = await createAccount(
+    request,
+    `e2e-${suffix}-kim`,
+    "viewer",
+    { name: `Kim Example ${suffix}` },
+    [team.hid, other.hid],
+  );
+  madeAccounts.push(kim.hid);
+  const grant = (to: object, role: string) =>
+    make(request, headers, "/role-grants", { ...to, role });
+  const { seen, settled } = await open(page, account);
+  const done = page.locator(".alert-ok");
+
+  // Admin → Roles.
+  const first = await grant({ group_hid: team.hid }, "viewer");
+  await page.goto("./admin/roles");
+  const row = page.locator("tbody tr").filter({ hasText: team.name });
+  await expect(row).toHaveCount(1);
+  await settled();
+  await remove(`/role-grants/${first.hid}`);
+  await pressed(
+    page,
+    row.getByRole("button", { name: "Revoke" }),
+    `/role-grants/${first.hid}`,
+    "Revoke role",
+  );
+  await expect(done).toHaveText("Already removed.");
+  await expect(row).toHaveCount(0);
+
+  // A group's page: a role it grants, and a member of it.
+  const second = await grant({ group_hid: team.hid }, "inventory");
+  await page.goto(`./admin/groups/${team.hid}`);
+  const grants = region(page, "Roles it grants");
+  await expect(grants.getByRole("listitem")).toHaveCount(1);
+  await settled();
+  await remove(`/role-grants/${second.hid}`);
+  await pressed(
+    page,
+    grants.getByRole("button", { name: "Revoke Inventory" }),
+    `/role-grants/${second.hid}`,
+    "Revoke role",
+  );
+  await expect(grants.locator(".alert-ok")).toHaveText("Already removed.");
+  await expect(grants.getByRole("listitem")).toHaveCount(0);
+  const members = region(page, "Members");
+  const membership = `/user-groups/${team.hid}/members/${kim.hid}`;
+  await settled();
+  await remove(membership);
+  await pressed(page, members.getByRole("button", { name: `Remove ${kim.username}` }), membership);
+  await expect(members.locator(".alert-ok")).toHaveText("Already removed.");
+  await expect(members.getByRole("rowheader", { name: kim.username })).toHaveCount(0);
+
+  // The user's page: the box of a group, and the only role of its own.
+  await openUser(page, kim);
+  const box = region(page, "Groups").locator(`[data-group="${other.name}"]`);
+  await expect(box.getByRole("checkbox")).toBeChecked();
+  await settled();
+  const others = `/user-groups/${other.hid}/members/${kim.hid}`;
+  await remove(others);
+  await pressed(page, box.getByRole("checkbox"), others);
+  await expect(box).toContainText("Already removed.");
+  await expect(box.getByRole("checkbox")).not.toBeChecked();
+  const role = page.getByTestId("user-role");
+  const own = (
+    (await (await request.get(`./api/v1/users/${kim.hid}`, { headers })).json()) as {
+      grants: Array<{ hid: string }>;
+    }
+  ).grants[0]?.hid;
+  await remove(`/role-grants/${own}`);
+  await pressed(
+    page,
+    role.getByRole("button", { name: "Revoke View-only" }),
+    `/role-grants/${own}`,
+    "Revoke role",
+  );
+  await expect(role.locator(".alert-ok")).toHaveText("Already removed.");
+  await expect(role).toContainText("No role");
+  await expectClean(page, seen, Array(5).fill("404 DELETE"));
+});
+
+test("circuits taken out of a group that someone else took out first: Already removed", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const headers = await session(request, account);
+  const region_hid = (await make(request, headers, "/regions", { name: `Region ${suffix}` })).hid;
+  const site_hid = (await make(request, headers, "/sites", { name: `Site ${suffix}`, region_hid }))
+    .hid;
+  const room = await make(request, headers, "/locations", { name: "Room 1", site_hid });
+  const names = ["a", "b", "c"].map((key) => `${suffix}-${key}`);
+  const circuits: string[] = [];
+  for (const name of names) {
+    circuits.push(
+      (
+        await make(request, headers, "/circuits", {
+          name,
+          a_location_hid: room.hid,
+          z_note: "the carrier",
+        })
+      ).hid,
+    );
+  }
+  const group = await make(request, headers, "/circuit-groups", { name: `${suffix}-circuits` });
+  const members = (await (
+    await request.post(`./api/v1/circuit-groups/${group.hid}/members`, {
+      headers,
+      data: { circuit_hids: circuits },
+    })
+  ).json()) as Array<{ hid: string; circuit_hid: string }>;
+  const gone = async (at: number) => {
+    const member = members.find((one) => one.circuit_hid === circuits[at]);
+    const path = `./api/v1/circuit-groups/${group.hid}/members/${member?.hid}`;
+    expect((await request.delete(path, { headers })).status()).toBe(204);
+  };
+  const { seen, settled } = await open(page, account);
+  await page.goto(`./circuit-groups/${group.hid}`);
+  const rows = page.getByTestId("grid-circuit-group-circuits").locator("[row-id]");
+  const select = async (at: number) => {
+    await rows
+      .filter({ hasText: names[at] ?? "" })
+      .getByRole("checkbox")
+      .first()
+      .check();
+  };
+  const takeOut = page.getByRole("button", { name: /^Remove from the group/ });
+  await expect(rows).toHaveCount(3);
+  await settled();
+  // One of the two selected is gone already, and then the only one selected.
+  await select(0);
+  await select(1);
+  await gone(0);
+  await takeOut.click();
+  await expect(page.locator(".alert-ok")).toHaveText(
+    `1 circuit removed from ${suffix}-circuits. 1 circuit removed already.`,
+  );
+  await expect(rows).toHaveCount(1);
+  await settled();
+  await select(2);
+  await gone(2);
+  await takeOut.click();
+  await expect(page.locator(".alert-ok")).toHaveText("Already removed.");
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByTestId("group-circuits")).toHaveText("0");
+  await expectClean(page, seen);
+});

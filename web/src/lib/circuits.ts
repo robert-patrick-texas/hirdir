@@ -13,6 +13,7 @@ import { choiceLabel, choiceOptions } from "./options";
 import type { FieldSpec, FormValue, FormValues, Option } from "./patch";
 import { placePath } from "./places";
 import { amountText } from "./summary";
+import { ALREADY_REMOVED } from "./words";
 
 export type Circuit = Schemas["CircuitOut"];
 export type CircuitSide = Schemas["CircuitSide"];
@@ -630,13 +631,20 @@ export function byZSide(circuit: Pick<Circuit, "z_group_hid">, groupHid: string)
 
 /**
  * What the take-out of circuits from a group says it did (review of 0.9.18): how many left
- * it, and which stay because their Z side names it, which nothing here changes.
+ * it, and which stay because their Z side names it, which nothing here changes. `already` is
+ * how many someone else took out first (P-397).
  */
-export function takenOutText(group: string, taken: number, stay: readonly string[]): string {
-  const said =
-    taken === 0
-      ? `No circuit removed from ${group}.`
-      : `${plural(taken, "circuit")} removed from ${group}.`;
+export function takenOutText(
+  group: string,
+  taken: number,
+  stay: readonly string[],
+  already = 0,
+): string {
+  const parts = taken > 0 ? [`${plural(taken, "circuit")} removed from ${group}.`] : [];
+  if (already > 0) {
+    parts.push(taken > 0 ? `${plural(already, "circuit")} removed already.` : ALREADY_REMOVED);
+  }
+  const said = parts.join(" ") || `No circuit removed from ${group}.`;
   if (stay.length === 0) return said;
   const named = stay.length <= 3 ? stay.join(", ") : `${stay.length} circuits`;
   const verb = stay.length === 1 ? "stays" : "stay";
