@@ -10,6 +10,7 @@ import {
   holderPath,
   managementText,
   mayBePrimary,
+  networkAddressesPath,
   networkLabels,
   networkText,
   newAddress,
@@ -18,6 +19,7 @@ import {
   primaryText,
   typedFamily,
 } from "./addresses";
+import { parseFilter } from "./filter";
 
 const ITEM = "0193a1f4-0000-7000-8000-000000000001";
 const GROUP = "0193a1f4-0000-7000-8000-000000000002";
@@ -42,6 +44,22 @@ const ADDRESSES = [
   ref("2001:db8::10", null, { role: "loopback" }),
   ref("198.51.100.7", "Black", { role: "virtual" }),
 ];
+
+describe("the addresses under a network, as a link", () => {
+  const asked = (label: string) =>
+    new URLSearchParams(networkAddressesPath(label).split("?")[1]).get("filter") ?? "";
+
+  it("is the short form for a plain label, with any mark in it", () => {
+    expect(networkAddressesPath("Red")).toBe("/addresses?filter=network.label%3Aeq%3ARed");
+    expect(asked("A/B #2 50% + & more")).toBe("network.label:eq:A/B #2 50% + & more");
+  });
+
+  it("keeps a label whole that holds what reads as a condition (P-397)", () => {
+    const label = "vrf:red:100";
+    const read = parseFilter(asked(label));
+    expect(read).toEqual({ ok: true, filter: { field: "network.label", op: "eq", value: label } });
+  });
+});
 
 describe("addresses as words", () => {
   it("writes an address with the network it is under", () => {

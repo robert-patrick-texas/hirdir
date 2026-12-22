@@ -368,3 +368,37 @@ test("a row refused as changed and then removed by somebody else goes on Reload 
   await expect(row).toHaveCount(0);
   await expectClean(page, seen, ["409 PATCH", "409 PATCH", "404 GET", "409 PATCH"]);
 });
+
+test("the link to the addresses of a network finds them, whatever its label holds", async ({
+  page,
+  account,
+  request,
+}) => {
+  const headers = await session(request, account);
+  const item = await make(request, headers, "/items", { hostname: `odd-${id}` });
+  const labels = [`vrf:red:100 ${id}`, `A/B #2 50% + & ${id}`];
+  for (const [place, label] of labels.entries()) {
+    const network = await make(request, headers, "/networks", { label, kind: "vrf" });
+    await make(request, headers, "/addresses", {
+      item_hid: item.hid,
+      address: `192.0.2.${10 + place}`,
+      network_hid: network.hid,
+      role: "interface",
+    });
+  }
+  const { seen, settled } = await open(page, account);
+  for (const [place, label] of labels.entries()) {
+    await page.goto("./networks");
+    await page
+      .locator("tr")
+      .filter({ has: page.getByRole("rowheader", { name: label, exact: true }) })
+      .getByRole("link", { name: "1 address" })
+      .click();
+    await settled();
+    await expect(page.getByTestId("grid-total")).toHaveText("1 address");
+    await expect(page.locator('main [col-id="address"]').last()).toHaveText(
+      `192.0.2.${10 + place}`,
+    );
+  }
+  await expectClean(page, seen);
+});

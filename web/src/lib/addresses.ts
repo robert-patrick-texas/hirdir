@@ -3,6 +3,7 @@
 // about it. This only says what is there.
 
 import type { Schemas } from "../api/client";
+import { filterText } from "./filter";
 import type { Option } from "./patch";
 
 /** An address as an item or a group lists it. */
@@ -32,6 +33,15 @@ export function isAddressRole(value: string): value is AddressRole {
 /** The name of a role for people. One this build does not know is shown as sent. */
 export function addressRoleLabel(role: string): string {
   return ADDRESS_ROLES.find((known) => known.value === role)?.label ?? role;
+}
+
+/**
+ * The list of the addresses under a network, by its label. A label that holds what reads as
+ * a condition, as `vrf:red:100`, goes in the form that keeps it whole (P-397).
+ */
+export function networkAddressesPath(label: string): string {
+  const filter = filterText({ field: "network.label", op: "eq", value: label });
+  return `/addresses?filter=${encodeURIComponent(filter)}`;
 }
 
 /** Only a management address may be a primary one. */

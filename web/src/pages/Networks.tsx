@@ -17,6 +17,7 @@ import {
   familyLabel,
   holderPath,
   NETWORK_KINDS,
+  networkAddressesPath,
   primaryText,
 } from "../lib/addresses";
 import { formatTime, itemName, plural } from "../lib/format";
@@ -300,9 +301,7 @@ export function Networks() {
                   <td>{optionLabel(NETWORK_KINDS, network.kind)}</td>
                   <td className="nowrap">
                     {network.uses > 0 ? (
-                      <Link
-                        to={`/addresses?filter=${encodeURIComponent(`network.label:eq:${network.label}`)}`}
-                      >
+                      <Link to={networkAddressesPath(network.label)}>
                         {plural(network.uses, "address", "addresses")}
                       </Link>
                     ) : (
