@@ -67,10 +67,16 @@ function optionsOf(setting: Setting): Option[] {
   }));
 }
 
+/** Whether a setting holds nothing: null where none is set, or a text set to blank. */
+function isBlank(value: unknown): boolean {
+  return value === null || value === "";
+}
+
 /** A value as the page shows it: an option by its name, where it has one. */
 function shownValue(setting: Setting, value: unknown): string {
   // 0.8.0: a default or a minimum of support weight is blank unless an Admin sets one (P-155).
-  if (value === null) return "blank";
+  // 0.9.33: `map_link` may be set to blank (P-397).
+  if (isBlank(value)) return "blank";
   // 0.9.18: an empty list says what it means: no number is formatted (review of 0.9.18).
   if (Array.isArray(value) && value.length === 0) {
     return setting.key === PHONE_FORMATS_KEY ? "no pattern: no number is formatted" : "none";
@@ -239,8 +245,8 @@ function SettingsTable(props: SettingsTableProps) {
   const sorting = useSorting(settings, {
     key: (setting) => setting.key,
     // A blank value is sorted last, as every blank is.
-    value: (setting) => (setting.value === null ? null : shownValue(setting, setting.value)),
-    default: (setting) => (setting.default === null ? null : shownValue(setting, setting.default)),
+    value: (setting) => (isBlank(setting.value) ? null : shownValue(setting, setting.value)),
+    default: (setting) => (isBlank(setting.default) ? null : shownValue(setting, setting.default)),
     standing: (setting) => (setting.is_default ? "At its default" : "Set here"),
     meaning: (setting) => setting.meaning,
     accepts: (setting) => setting.accepts,
@@ -378,7 +384,7 @@ function formId(key: string): string {
 
 /** A value in the table: a blank one is said to be blank, lighter. */
 function Shown({ setting, value }: { setting: Setting; value: unknown }) {
-  if (value === null) return <span className="muted">Blank</span>;
+  if (isBlank(value)) return <span className="muted">Blank</span>;
   return shownValue(setting, value) || <span className="muted">—</span>;
 }
 

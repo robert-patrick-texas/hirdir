@@ -330,3 +330,43 @@ test("Home: the components with no operator, and the list that the number opens,
   }).toPass({ timeout: 60_000 });
   await expectClean(page, seen);
 });
+
+test("Settings: the address of a map is set to blank, as its form says it may be", async ({
+  page,
+  account,
+}) => {
+  const { seen } = await open(page, account);
+  // Every file reads the setting (support.ts), so what is sent for it is answered here, as
+  // the server answers it: nothing is stored.
+  const key = "map_link";
+  const sent: unknown[] = [];
+  let blank = false;
+  await page.route("**/api/v1/settings", async (route) => {
+    const answer = await route.fetch();
+    const all = (await answer.json()) as { key: string; value: unknown; is_default: boolean }[];
+    await route.fulfill({
+      response: answer,
+      json: all.map((one) =>
+        blank && one.key === key ? { ...one, value: "", is_default: false } : one,
+      ),
+    });
+  });
+  await page.route(`**/api/v1/settings/${key}`, async (route) => {
+    const body = route.request().postDataJSON() as { value: unknown };
+    sent.push(body.value);
+    blank = true;
+    await route.fulfill({ json: { key, value: body.value, is_default: false } });
+  });
+  await page.goto("./admin/settings");
+  const row = page.getByTestId("settings").locator(`tr[data-setting="${key}"]`);
+  await row.getByRole("button", { name: `Change ${key}` }).click();
+  const form = page.getByTestId("setting-form");
+  await expect(form).toContainText("It takes blank, or a web address");
+  await form.getByLabel("New value").fill("");
+  await form.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(page.getByText(`${key} set to blank.`)).toBeVisible();
+  expect(sent).toEqual([""]);
+  await expect(page.getByTestId(`value-${key}`)).toHaveText("Blank");
+  await page.unrouteAll({ behavior: "wait" });
+  await expectClean(page, seen);
+});

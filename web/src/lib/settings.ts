@@ -9,6 +9,7 @@
 import { PHONE_FORMATS_KEY, patternProblem, type TextFormat } from "./formats";
 
 interface Setting {
+  key?: string;
   default: unknown;
 }
 
@@ -91,6 +92,12 @@ const TEXT_FORMATS: Readonly<Record<string, TextFormat>> = {
   help_email: "email",
 };
 
+/**
+ * 0.9.33: the settings that take blank as a value, as the server says of them: with no
+ * `map_link`, the coordinates of a place are plain numbers (P-229, P-397).
+ */
+const TAKE_BLANK: readonly string[] = ["map_link"];
+
 /** The format that tidies a setting's value as it is typed, if any. */
 export function settingFormat(key: string): TextFormat | undefined {
   return TEXT_FORMATS[key];
@@ -112,7 +119,8 @@ export type SettingRead = { ok: true; value: unknown } | { ok: false; error: str
  *
  * A setting whose default is a whole number is sent a whole number. A decimal is sent
  * as the text that was typed, so that it reaches the server digit for digit. A word is
- * sent as it stands. Blank is not a value: returning to the default is its own action.
+ * sent as it stands. Blank is a value of the settings that take it alone: returning to the
+ * default is its own action.
  */
 export function settingValue(setting: Setting, typed: string): SettingRead {
   const text = typed.trim();
@@ -121,7 +129,9 @@ export function settingValue(setting: Setting, typed: string): SettingRead {
     if (text === "true" || text === "false") return { ok: true, value: text === "true" };
     return { ok: false, error: "Choose Yes or No." };
   }
-  if (text === "") return { ok: false, error: "Give a value, or return it to its default." };
+  if (text === "" && !TAKE_BLANK.includes(setting.key ?? "")) {
+    return { ok: false, error: "Give a value, or return it to its default." };
+  }
   if (typeof setting.default === "number") {
     if (/^\d{1,15}$/.test(text)) return { ok: true, value: Number.parseInt(text, 10) };
     if (/^\d+\.\d+$/.test(text)) return { ok: true, value: text };
