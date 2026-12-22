@@ -330,3 +330,15 @@ test("the form that changes a registration names the record that it changes", as
   );
   await expectClean(page, seen);
 });
+
+test("the two hints under Successor are two sentences", async ({ page, account }) => {
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./catalog");
+  await page.getByRole("button", { name: "New catalog entry" }).click();
+  const form = region(page, "New catalog entry");
+  await expect(form.getByLabel("Successor")).toHaveAccessibleDescription(
+    /The model that replaces this one\. Type part of its PID/,
+  );
+  await expectClean(page, seen);
+});

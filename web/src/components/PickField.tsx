@@ -3,6 +3,7 @@ import { plural } from "../lib/format";
 import { useAsked, useFoundInView, useLoad, useReloadOn, useReloadOnReturn } from "../lib/hooks";
 import type { Option } from "../lib/patch";
 import { clearName } from "../lib/pick";
+import { sentence } from "../lib/problems";
 import { SEARCHING } from "../lib/words";
 import { HintText } from "./Field";
 import { Problem } from "./Problem";
@@ -159,9 +160,10 @@ export function PickField(props: SearchProps) {
         onKeyDown={keyDown}
       />
       <p className="hint" id={`${id}-hint`}>
+        {/* A sentence of its own, as what it takes follows it on the same line (P-396). */}
         {hint && (
           <>
-            <HintText hint={hint} />{" "}
+            <HintText hint={sentence(hint)} />{" "}
           </>
         )}
         {how}
