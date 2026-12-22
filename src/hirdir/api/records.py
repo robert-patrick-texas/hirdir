@@ -8,7 +8,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, PlainSerializer, WithJsonSchema
+from pydantic import BeforeValidator, Field, PlainSerializer, WithJsonSchema
+from pydantic_core import PydanticCustomError
 
 from hirdir.api.schemas import NOT_NULL, Model, OperatorBrief, UserOut, WorkerState
 from hirdir.domain import purchases, removal, settings
@@ -4368,10 +4369,28 @@ class CapacityRecordPatch(Model):
 
 # --- Try, the what-if of the capacity report (P-156) ---
 
+
+def _as_typed(value: Any) -> str:
+    """Return a number to try as the text of it. Text that is no number is let through, for
+    the rule of the field to refuse in its own words, with what it allows (P-396)."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, bool) or not isinstance(value, int | float | Decimal):
+        raise PydanticCustomError("decimal_type", "a number")
+    return str(value)
+
+
 # A figure to try, which the setting of the same name checks as it would check a change.
 Tried = Annotated[
-    Decimal,
+    str,
+    BeforeValidator(_as_typed),
     WithJsonSchema({"type": "string", "pattern": r"^-?\d+(\.\d+)?$", "examples": ["1.5"]}),
+]
+# A quantity or the units of one of a staff line to try, checked as those of a line saved.
+TriedUnits = Annotated[
+    str,
+    BeforeValidator(_as_typed),
+    WithJsonSchema({"type": "string", "pattern": r"^\d{1,13}(\.\d{1,2})?$", "examples": ["1.5"]}),
 ]
 
 
@@ -4379,8 +4398,8 @@ class StaffAdd(Model):
     """A staff line to try that is not there: it adds, and is active and in date."""
 
     name: Name = Field(min_length=1)
-    quantity: Weight = Field(default=Decimal(1), description="Left out, 1.")
-    units_each: Weight
+    quantity: TriedUnits = Field(default="1", description="Left out, 1.")
+    units_each: TriedUnits
 
 
 class StaffChange(Model):
@@ -4388,8 +4407,8 @@ class StaffChange(Model):
     and active and in date."""
 
     hid: Hid
-    quantity: Weight | None = Field(default=None, description="Left out, as it is.")
-    units_each: Weight | None = Field(default=None, description="Left out, as it is.")
+    quantity: TriedUnits | None = Field(default=None, description="Left out, as it is.")
+    units_each: TriedUnits | None = Field(default=None, description="Left out, as it is.")
 
 
 class StaffTry(Model):

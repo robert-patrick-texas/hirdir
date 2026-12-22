@@ -35,6 +35,7 @@ import { LOADING } from "../lib/words";
 import { TriedBeside } from "./CapacityParts";
 import { CheckField, TextField } from "./Field";
 import { Notice, Problem } from "./Problem";
+import { useShownRefusal } from "./RecordForm";
 import { SortTh } from "./SortTh";
 import { UnderWay } from "./UnderWay";
 
@@ -148,6 +149,8 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [asked, setAsked] = useState<TryRequest | null>(null);
   const trying = useAction();
+  // The button is under every figure: the box refused is brought to the reader (P-396).
+  const [form, refusedNow] = useShownRefusal();
   const [saving, setSaving] = useState(false);
   const request = tryRequest(figures, inForce, lines, added);
   const sentNow = JSON.stringify(request.body);
@@ -192,6 +195,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
       api.request("post", "/api/v1/reports/capacity/try", { body: request.body }),
     );
     if (result.ok) setAnswer({ value: result.value, sent: sentNow, versions });
+    else refusedNow();
   }
 
   function startAgain() {
@@ -240,7 +244,7 @@ function TryForm({ inForce, settings, staff, maySave, onSaving, onSaved }: TryFo
 
   return (
     <>
-      <form onSubmit={submit} className="stack" noValidate data-testid="try-form">
+      <form onSubmit={submit} className="stack" noValidate data-testid="try-form" ref={form}>
         <Problem
           error={trying.error}
           shown={Object.keys(refused)}

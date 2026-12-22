@@ -230,3 +230,21 @@ test("the page of a contract, a purchase or a circuit has its link marked in the
   }
   await expectClean(page, seen);
 });
+
+test("a wrong number in Try is said at its box, with what the box takes, and the box has the focus", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(BUDGET);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./capacity");
+  const panel = page.getByRole("region", { name: "Try", exact: true });
+  const box = panel.getByLabel("Support weight one engineer carries");
+  await box.fill("abc");
+  await panel.getByRole("button", { name: "Try", exact: true }).click();
+  await expect(panel.locator('[aria-invalid="true"]')).toHaveCount(1);
+  await expect(box).toHaveAccessibleDescription(/a number above 0/i);
+  await expect(box).toBeFocused();
+  await expectClean(page, seen, ["422 POST"]);
+});

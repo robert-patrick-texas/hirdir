@@ -115,8 +115,9 @@ def checked_figures(base: weights.Figures, asked: Mapping[str, Any]) -> weights.
     return base.with_values(values)
 
 
-def _units(field: str, value: Any) -> Decimal:
-    """Return a quantity or the units of one, checked as those of a line that is saved."""
+def _units(field: str, value: Any, what: str) -> Decimal:
+    """Return a quantity or the units of one, checked as those of a line that is saved.
+    A refusal names the number, `what`, and says what is allowed."""
     try:
         number = value if isinstance(value, Decimal) else Decimal(str(value))
     except InvalidOperation:
@@ -128,10 +129,7 @@ def _units(field: str, value: Any) -> Decimal:
         or number > BIGGEST
         or number != number.quantize(HUNDREDTH)
     ):
-        raise Invalid(
-            not_valid(field),
-            {field: NOT_NEGATIVE_TWO_PLACES},
-        )
+        raise Invalid(not_valid(what), {field: NOT_NEGATIVE_TWO_PLACES})
     return number
 
 
@@ -171,12 +169,14 @@ def checked_staff(db: Session, asked: Mapping[str, Any]) -> tuple[balance.StaffT
         quantity = _units(
             f"{field}.quantity",
             one["quantity"] if one.get("quantity") is not None else line.quantity or Decimal(0),
+            f"the quantity of {line.name}",
         )
         units_each = _units(
             f"{field}.units_each",
             one["units_each"]
             if one.get("units_each") is not None
             else line.units_each or Decimal(0),
+            f"the units of one of {line.name}",
         )
         changed[line.hid] = balance.line_tried(
             line.hid, line.name, quantity, units_each, line.annual_cost
@@ -196,9 +196,13 @@ def checked_staff(db: Session, asked: Mapping[str, Any]) -> tuple[balance.StaffT
         if not isinstance(name, str):
             raise Invalid("a staff line has a name", {f"{field}.name": REQUIRED})
         quantity = _units(
-            f"{field}.quantity", one["quantity"] if one.get("quantity") is not None else 1
+            f"{field}.quantity",
+            one["quantity"] if one.get("quantity") is not None else 1,
+            f"the quantity of {name}",
         )
-        units_each = _units(f"{field}.units_each", one.get("units_each"))
+        units_each = _units(
+            f"{field}.units_each", one.get("units_each"), f"the units of one of {name}"
+        )
         # Its own HID in the balance alone, which never names it: no line names it.
         added.append(balance.line_tried(f"tried-{number + 1}", name, quantity, units_each))
         add.append(LineTried(None, name, quantity, units_each, quantity * units_each))

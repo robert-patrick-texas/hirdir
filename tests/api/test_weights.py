@@ -571,6 +571,45 @@ def test_try_refuses_what_a_setting_would_refuse_and_a_line_that_is_no_staff_lin
     assert "retired" in errors(problem)["staff.leave_out.0"]
 
 
+def test_try_says_which_number_is_wrong_and_what_is_allowed(
+    make: Maker, client: TestClient, staff: dict
+) -> None:
+    hid = staff["junior"]["hid"]
+    # Text that is no number is answered as a number out of range is: by the setting's
+    # own words, at the setting, and not by "a number" alone (P-396).
+    for key, wrong, right in (
+        (
+            "default_item_weight",
+            "abc",
+            "a number from 0 to 1000000, with at most two decimal places",
+        ),
+        ("weight_per_resource_unit", "ten", "a number above 0"),
+        ("stack_discount_pct", "", "a number from 0 to 100"),
+    ):
+        problem = tried(client, make.headers, {key: wrong}, 422)
+        assert key in problem["detail"]
+        assert errors(problem)[key].startswith(right), key
+        assert errors(problem) == errors(tried(client, make.headers, {key: "-1"}, 422))
+    allowed = "a number that is not negative, with at most two decimal places"
+    for staffed, field in (
+        ({"change": [{"hid": hid, "quantity": "two"}]}, "staff.change.0.quantity"),
+        ({"change": [{"hid": hid, "units_each": "1.234"}]}, "staff.change.0.units_each"),
+        ({"add": [{"name": "New", "quantity": "", "units_each": "1"}]}, "staff.add.0.quantity"),
+        ({"add": [{"name": "New", "units_each": "x"}]}, "staff.add.0.units_each"),
+    ):
+        problem = tried(client, make.headers, {"staff": staffed}, 422)
+        assert errors(problem) == {field: allowed}, field
+    # The refusal names the line, and not a place in the request.
+    change = {"change": [{"hid": hid, "quantity": "two"}]}
+    problem = tried(client, make.headers, {"staff": change}, 422)
+    assert problem["detail"] == f"the quantity of {staff['junior']['name']} is not valid"
+    # What is no number and no text is refused by its shape, as before.
+    problem = tried(client, make.headers, {"default_item_weight": [1]}, 422)
+    assert errors(problem) == {"default_item_weight": "a number"}
+    answer = tried(client, make.headers, {"default_item_weight": 1.5})
+    assert answer["parameters"]["default_item_weight"] == "1.5"
+
+
 def test_null_tries_a_weight_blank_and_a_model_keeps_its_own_discount(
     make: Maker, client: TestClient, admin: dict
 ) -> None:
