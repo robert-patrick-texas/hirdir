@@ -10,7 +10,15 @@ import { ChangedMeanwhile } from "../components/RecordForm";
 import { AdminNav } from "../components/Shell";
 import { SortTh } from "../components/SortTh";
 import { UnderWay } from "../components/UnderWay";
-import { sendFor, useAction, useHeld, useLoad, useRemoved, useTitle } from "../lib/hooks";
+import {
+  sendFor,
+  toApiError,
+  useAction,
+  useHeld,
+  useLoad,
+  useRemoved,
+  useTitle,
+} from "../lib/hooks";
 import { CHOICE_LISTS, optionLabel } from "../lib/options";
 import type { Option } from "../lib/patch";
 import { reordered } from "../lib/reorder";
@@ -141,17 +149,25 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
       row: { version: row_version, hid },
       sort,
     }));
+    const gone: string[] = [];
     const result = await action.run(
       async () => {
         // Each value is named as it is sent: a stale refusal is of that value, which may not
         // be the value moved, as that keeps its place number where it has the new one already.
         for (const { row, sort } of changes) {
-          await sendFor(row, () =>
-            api.request("patch", "/api/v1/choices/{hid}", {
-              path: { hid: row.hid },
-              body: { row_version: row.version, sort },
-            }),
-          );
+          try {
+            await sendFor(row, () =>
+              api.request("patch", "/api/v1/choices/{hid}", {
+                path: { hid: row.hid },
+                body: { row_version: row.version, sort },
+              }),
+            );
+          } catch (thrown) {
+            // 0.9.33: another value that someone else removed needs no place: the value moves
+            // without it, and is not said to be removed itself (P-397).
+            if (row.hid === choice.hid || toApiError(thrown).status !== 404) throw thrown;
+            gone.push(rows.find((one) => one.hid === row.hid)?.value ?? "");
+          }
         }
       },
       { version: choice.row_version, hid: choice.hid },
@@ -162,7 +178,11 @@ function ChoiceValues({ list, mayEdit }: { list: string; mayEdit: boolean }) {
     // other button: a stale one offers Reload, and the list read at once would take it away
     // (P-386 (2)).
     choices.reload();
-    setDone(`${choice.value} moved.`);
+    setDone(
+      [`${choice.value} moved.`, ...gone.map((value) => `Someone else removed ${value}.`)].join(
+        " ",
+      ),
+    );
   }
 
   async function remove(choice: Choice) {
