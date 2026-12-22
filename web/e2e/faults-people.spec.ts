@@ -246,3 +246,43 @@ test("a refusal in a row of a table is brought into view where a window 360 pixe
     .toEqual([true, true]);
   await expectClean(page, seen, ["409 PATCH"]);
 });
+
+test("a name typed in lower case after a save is given capitals, as the first was, and a correction is kept", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const contact = await make(request, headers, "/contacts", { name: titled(`Ada ${suffix}`) });
+  const { seen } = await open(page, account);
+  await page.goto(`./contacts/${contact.hid}`);
+  const details = region(page, "Details");
+  const name = details.getByLabel(/^Name/);
+  const save = details.getByRole("button", { name: "Save", exact: true });
+  for (const [typed, written] of [
+    [`kim ${suffix}`, titled(`Kim ${suffix}`)],
+    [`sam ${suffix}`, titled(`Sam ${suffix}`)],
+  ] as const) {
+    await name.fill(typed);
+    await name.blur();
+    await expect(name).toHaveValue(written);
+    await save.click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(written);
+    await expect(save).toBeDisabled();
+  }
+  // A correction stands, and stays as it is once it is saved and the box is passed over.
+  await name.fill(`rex van ${suffix}`);
+  await name.blur();
+  const corrected = titled(`Rex Van ${suffix}`).replace(" Van ", " van ");
+  await name.fill(corrected);
+  await name.blur();
+  await expect(name).toHaveValue(corrected);
+  await save.click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(corrected);
+  await name.focus();
+  await name.blur();
+  await expect(name).toHaveValue(corrected);
+  await expect(save).toBeDisabled();
+  await expectClean(page, seen);
+});
