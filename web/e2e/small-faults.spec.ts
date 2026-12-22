@@ -5,7 +5,7 @@
 import { expect, type Locator } from "@playwright/test";
 import { dayAfter, openAgreement } from "./contractSteps";
 import { make, session } from "./referenceSteps";
-import { region } from "./structure";
+import { region, whenApplied } from "./structure";
 import { expectClean, mark, signIn, test, watch } from "./support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -94,5 +94,28 @@ test("a purchase line that is not tracked shows a dash for received and still to
   // A line that is tracked still says its numbers, 0 among them.
   await expect(line(2).locator('[col-id="received_quantity"]')).toHaveText("0");
   await expect(line(2).locator('[col-id="pending_quantity"]')).toHaveText("3");
+  await expectClean(page, seen);
+});
+
+test("an import says Preview until it is applied, and then that it is an import", async ({
+  page,
+  account,
+}) => {
+  test.setTimeout(BUDGET);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto("./import");
+  const file = `vendors-${suffix}.csv`;
+  await page.getByLabel("File", { exact: true }).setInputFiles({
+    name: file,
+    mimeType: "text/csv",
+    buffer: Buffer.from(`name\n${name("Example Broadband")}\n`),
+  });
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  const title = page.locator("h2#import-job");
+  await expect(title).toHaveText(`Preview of ${file}`);
+  await page.getByRole("button", { name: "Apply 1 row" }).click();
+  await whenApplied(page, 1);
+  await expect(title).toHaveText(`Import of ${file}`);
   await expectClean(page, seen);
 });

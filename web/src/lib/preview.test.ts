@@ -17,9 +17,11 @@ import {
   jobAlarm,
   jobNoun,
   jobSaid,
+  jobTitle,
   kindPath,
   leftOutCount,
   leftOutQuery,
+  madeBy,
   notedQuery,
   outcomeCount,
   outcomeLabel,
@@ -88,6 +90,27 @@ function job(more: Partial<Job> = {}): Job {
     ...more,
   };
 }
+
+describe("a job on its page", () => {
+  it("is called a preview until it is asked to be applied, and an import from then on", () => {
+    expect(jobTitle(job())).toBe("Preview of items.csv");
+    expect(jobTitle(job({ status: "previewing" }))).toBe("Preview of items.csv");
+    // A preview that failed in the background was never whole, so nothing was imported.
+    expect(jobTitle(job({ status: "failed", rows_previewed: 0 }))).toBe("Preview of items.csv");
+    for (const status of ["queued", "applying", "applied", "stopped", "failed"] as const) {
+      expect(jobTitle(job({ status })), status).toBe("Import of items.csv");
+    }
+    expect(jobTitle(job({ file_name: null, status: "applied" }))).toBe("Import of a file");
+    expect(jobTitle(job({ source: "bulk", status: "applied" }))).toBe("Bulk edit");
+  });
+
+  it("says who made it: an account by its name, one that is gone, or the command line", () => {
+    expect(madeBy("u-1", "ada")).toBe("ada");
+    expect(madeBy("u-1", null)).toBe("an account that is gone");
+    // `hirdir admin load-examples` loads its files as no account.
+    expect(madeBy(null, null)).toBe("the command line");
+  });
+});
 
 function row(number: number, more: Partial<PreviewRow> = {}): PreviewRow {
   return {

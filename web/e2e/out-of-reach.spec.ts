@@ -452,7 +452,7 @@ test("the keyboard that pressed Try again is on the heading once the button goes
   const past = pastImports(page);
   const refusals: string[] = [];
   for (const [where, part, heading] of [
-    [`./import/${hid}`, jobPart(page), `Preview of ${file}`],
+    [`./import/${hid}`, jobPart(page), `Import of ${file}`],
     ["./import", past, "Past imports"],
   ] as const) {
     for (const elsewhere of [false, true]) {

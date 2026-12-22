@@ -420,9 +420,12 @@ function contacts(part: string, rows: number) {
   };
 }
 
-/** The heading of the job on the Import page, which the keyboard is put on as it comes. */
-function jobHeading(page: Page, file: string): Locator {
-  return page.getByRole("heading", { level: 2, name: `Preview of ${file}` });
+/**
+ * The heading of the job on the Import page, which the keyboard is put on as it comes: a
+ * preview, and an import once it is to be applied (P-396).
+ */
+function jobHeading(page: Page, file: string, called = "Preview"): Locator {
+  return page.getByRole("heading", { level: 2, name: `${called} of ${file}` });
 }
 
 /** Choose a file on the Import page and press Preview with the keyboard: the job, previewed. */
@@ -464,10 +467,10 @@ for (const rows of [3, MANY]) {
     await expectKeyboardOn(page, settled, jobHeading(page, file.name));
     await press(page.getByRole("button", { name: `Apply ${rows} rows` }));
     // While it is applied, and once it has ended.
-    await expect(jobHeading(page, file.name)).toBeFocused();
+    await expect(jobHeading(page, file.name, "Import")).toBeFocused();
     await whenApplied(page, rows, { timeout: 120_000 });
     const applied = page.getByTestId("preview-applied");
-    await expectKeyboardOnJob(page, settled, jobHeading(page, file.name), applied);
+    await expectKeyboardOnJob(page, settled, jobHeading(page, file.name, "Import"), applied);
     await expectClean(page, seen);
   });
 }
@@ -508,7 +511,7 @@ test("Resume of an apply that stopped puts the keyboard on the job", async ({ pa
   await press(page.getByRole("button", { name: "Resume the apply" }));
   await whenApplied(page, 3);
   const applied = page.getByTestId("preview-applied");
-  await expectKeyboardOnJob(page, settled, jobHeading(page, file.name), applied);
+  await expectKeyboardOnJob(page, settled, jobHeading(page, file.name, "Import"), applied);
   await page.unrouteAll({ behavior: "wait" });
   await expectClean(page, seen);
 });

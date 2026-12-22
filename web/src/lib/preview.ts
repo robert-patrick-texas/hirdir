@@ -250,6 +250,28 @@ export function rowsToApply(job: Pick<Job, "row_count" | "rejected" | "unmatched
   return Math.max(0, job.row_count - job.rejected - job.unmatched);
 }
 
+/**
+ * Whether a job was never asked to be applied: previewed, being previewed, or a preview
+ * that failed in the background.
+ */
+export function notAsked(job: Counted): boolean {
+  return job.status === "previewed" || isPreviewing(job) || previewFailed(job);
+}
+
+/** What a job is called on its page: a preview, and an import once it is to be applied (P-396). */
+export function jobTitle(job: Counted & Pick<Job, "source" | "file_name">): string {
+  if (job.source === "bulk") return "Bulk edit";
+  return `${notAsked(job) ? "Preview" : "Import"} of ${job.file_name ?? "a file"}`;
+}
+
+/**
+ * Who made a job, or asked for its apply: an account by its name. Where no account did, the
+ * command line on the server did, as `hirdir admin load-examples` does (P-396).
+ */
+export function madeBy(hid: string | null, name: string | null): string {
+  return name ?? (hid === null ? "the command line" : "an account that is gone");
+}
+
 const STATUS_LABELS: Readonly<Record<Job["status"], string>> = {
   previewing: "Being previewed",
   previewed: "Previewed, not applied",

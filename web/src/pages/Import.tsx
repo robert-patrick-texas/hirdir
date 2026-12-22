@@ -51,8 +51,10 @@ import {
   isWorking,
   type Job,
   jobNoun,
+  jobTitle,
+  madeBy,
+  notAsked,
   type Preview,
-  previewFailed,
   previewingText,
   previewWaiting,
   progressText,
@@ -412,7 +414,7 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowed, again }: OneJ
   return (
     <section aria-labelledby="import-job" data-testid="import-job" data-status={job?.status}>
       <h2 id="import-job" ref={heading} tabIndex={-1} data-job-home="">
-        {job ? (bulk ? "Bulk edit" : `Preview of ${job.file_name ?? "a file"}`) : "Preview"}
+        {job ? jobTitle(job) : "Preview"}
       </h2>
       <Problem error={followed.follows ? null : followed.error} />
       <GoesOnTrying
@@ -443,13 +445,13 @@ function OneJob({ hid, sent, busy, onChanged, onEnded, onFollowed, again }: OneJ
             <dd data-testid="import-status">{statusLabel(job)}</dd>
             <dt>Made</dt>
             <dd>
-              <Time at={job.created_at} /> by {job.created_by_name ?? "an account that is gone"}
+              <Time at={job.created_at} /> by {madeBy(job.created_by, job.created_by_name)}
             </dd>
             {job.applied_at && (
               <>
                 <dt>Applied</dt>
                 <dd>
-                  <Time at={job.applied_at} /> by {job.applied_by_name ?? "an account that is gone"}
+                  <Time at={job.applied_at} /> by {madeBy(job.applied_by, job.applied_by_name)}
                 </dd>
               </>
             )}
@@ -534,14 +536,6 @@ function NotReported({ job }: { job: Job }) {
       )}
     </div>
   );
-}
-
-/**
- * Whether a job of the list was never asked to be applied: previewed, being previewed, or
- * a preview that failed in the background. Its apply's columns say nothing.
- */
-function notAsked(job: Job): boolean {
-  return job.status === "previewed" || isPreviewing(job) || previewFailed(job);
 }
 
 interface PastJobsProps {
@@ -769,7 +763,11 @@ function PastJobs({ turn, current, followed }: PastJobsProps) {
                     <td className="number">
                       {notAsked(job) ? <span className="muted">—</span> : countText(job.stale)}
                     </td>
-                    <td>{job.created_by_name ?? <span className="muted">—</span>}</td>
+                    <td>
+                      {job.created_by_name ?? (
+                        <span className="muted">{madeBy(job.created_by, null)}</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
                 {items.length === 0 && (
