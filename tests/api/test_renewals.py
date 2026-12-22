@@ -138,6 +138,25 @@ def test_the_worklist_lists_each_contract_to_act_on_under_its_vendor_and_agreeme
     assert [item["hid"] for item in items] == [a["hid"]]
 
 
+def test_the_filters_of_a_view_of_nothing_are_answered_by_their_lists(desk: Renewer) -> None:
+    """A count of 0 has a filter too, which its list takes and answers with nothing (P-397)."""
+    lapsed = desk.contract("CON-LAP", starts_on=day(-400), ends_on=day(-10))
+    also = desk.contract("CON-ALSO", starts_on=day(-10), ends_on=day(300))
+    a = desk.switch(desk.entry_, "FCW-A")
+    desk.cover(lapsed, a)
+    desk.cover(also, a)
+    found = worklist(desk, filter="number:eq:CON-NONE")
+    assert set(found["totals"].values()) == {0}
+    for name, section in found["sections"].items():
+        path = "/items" if name == "overlapping" else "/contracts"
+        assert listed(desk, path, section["filter"]) == set(), name
+    for name, section in found["agreements"].items():
+        assert listed(desk, "/agreements", section["filter"]) == set(), name
+    coverage = desk.get("/reports/coverage", filter="name:eq:nothing")["lapsed_contracts"]
+    assert coverage["count"] == 0
+    assert listed(desk, "/contracts", coverage["filter"]) == set()
+
+
 def test_the_warning_period_and_the_overdue_days_are_settings(
     desk: Renewer, client: TestClient, admin: dict[str, str]
 ) -> None:

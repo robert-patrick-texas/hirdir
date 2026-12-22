@@ -492,9 +492,13 @@ def _within(named: dict[str, Any] | None, tree: dict[str, Any] | None) -> dict[s
 
 
 def _named(field_: str, hids: list[str]) -> dict[str, Any] | None:
-    """Return the filter of the records named, or none where they are too many for one."""
+    """Return the filter of the records named, or none where they are too many for one.
+    Where none is named it finds none, as no record has a blank HID: `in` takes no empty
+    list, so a filter with one was refused by the very list it is for (P-397)."""
     if len(hids) > MAX_NAMED_IN_A_FILTER:
         return None
+    if not hids:
+        return filters.where("hid", "empty", True)
     return filters.where(field_, "in", sorted(hids))
 
 
