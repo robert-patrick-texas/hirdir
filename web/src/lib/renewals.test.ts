@@ -24,6 +24,7 @@ import {
   type RenewalGroup,
   renewalsPath,
   sharesPeriod,
+  stillSelected,
   toConfirm,
   toReviewText,
   updatedText,
@@ -278,6 +279,36 @@ describe("an agreement renewed with its members", () => {
       ["CON-1", "same", 2, false],
       ["CON-2", "same", 2, true],
     ]);
+  });
+
+  it("keeps what was chosen while the contracts are read again, less one that has left (P-397)", () => {
+    const [first, second] = memberDrafts([
+      contract({ status: "renewal_pending" }),
+      contract({ hid: "c-2", number: "CON-2" }),
+    ]);
+    if (!first || !second) throw new Error("two drafts");
+    const chosen = [
+      { ...first, choice: "new_number" as const, newNumber: "CON-1B" },
+      { ...second, choice: "ends" as const },
+    ];
+    // CON-2 was removed from the agreement, CON-1 made active, and CON-4 put into it.
+    const again = memberDrafts(
+      [contract({ covered_items: 3 }), contract({ hid: "c-4", number: "CON-4" })],
+      chosen,
+    );
+    expect(
+      again.map((draft) => [
+        draft.number,
+        draft.choice,
+        draft.newNumber,
+        draft.covered,
+        toConfirm(draft),
+      ]),
+    ).toEqual([
+      ["CON-1", "new_number", "CON-1B", 3, false],
+      ["CON-4", "same", "", 2, false],
+    ]);
+    expect([...stillSelected(new Set(["c-1", "c-2"]), again)]).toEqual(["c-1"]);
   });
 
   it("sends every member with its choice, and a new number with what is given of it", () => {

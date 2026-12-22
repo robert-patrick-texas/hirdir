@@ -58,6 +58,7 @@ import {
   membersBody,
   membersText,
   membersToReviewText,
+  stillSelected,
   toConfirm,
   toReviewText,
   type Update,
@@ -335,20 +336,6 @@ export function AgreementDetail() {
   const [adding, setAdding] = useState(false);
   // The members the last renewal made here left to be reviewed, as it answered them.
   const [review, setReview] = useState<ContractRef[]>([]);
-  // The contracts ticked on the page, for Change those ticked: one set for its
-  // contracts and for its members to review.
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const selection: Selection = {
-    selected,
-    pick: (hid, on) =>
-      setSelected((was) => {
-        const next = new Set(was);
-        if (on) next.add(hid);
-        else next.delete(hid);
-        return next;
-      }),
-    set: (hids) => setSelected(new Set(hids)),
-  };
   const record = agreement.data;
   useTitle(record ? record.name : "Support agreement");
   const specs = useMemo(() => agreementSpecs(lists, record ?? null), [lists, record]);
@@ -368,6 +355,25 @@ export function AgreementDetail() {
         signal,
       }),
   );
+
+  // The contracts ticked on the page, for Change those ticked: one set for its
+  // contracts and for its members to review, less any that has left it since.
+  const [picked, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const selected = stillSelected(picked, [
+    ...(contracts.data?.items ?? []),
+    ...(record?.members_to_review ?? []),
+  ]);
+  const selection: Selection = {
+    selected,
+    pick: (hid, on) =>
+      setSelected((was) => {
+        const next = new Set(was);
+        if (on) next.add(hid);
+        else next.delete(hid);
+        return next;
+      }),
+    set: (hids) => setSelected(new Set(hids)),
+  };
 
   /** Read the agreement again, and its contracts. */
   function reload() {
@@ -839,9 +845,10 @@ function AgreementRenew(props: AgreementRenewProps) {
   // What the person chose for each member; until then, the members as they were read,
   // which may arrive after the form was opened.
   const [edited, setEdited] = useState<MemberDraft[] | null>(null);
-  const drafts = edited ?? memberDrafts(contracts ?? []);
+  const drafts = memberDrafts(contracts ?? [], edited ?? []);
   const numbers = Object.fromEntries((contracts ?? []).map((one) => [one.hid, one.number]));
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [picked, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const selected = stillSelected(picked, drafts);
   const [forSelected, setForSelected] = useState<ForSelected>({ choice: "", status: "" });
   const sorting = useSorting(drafts, {
     number: (draft) => draft.number,
@@ -1135,6 +1142,13 @@ function AgreementRenew(props: AgreementRenewProps) {
       submitLabel="Renew the agreement"
       more={{
         ready: contracts !== undefined,
+        // What was chosen for the members goes with a form that was cancelled, and with a
+        // renewal done: they are asked about anew for the next one (P-384).
+        begin: () => {
+          setEdited(null);
+          setSelected(new Set());
+          setForSelected({ choice: "", status: "" });
+        },
         form,
         body: () => {
           const members = membersBody(drafts);
@@ -1160,14 +1174,7 @@ function AgreementRenew(props: AgreementRenewProps) {
           .filter(Boolean)
           .join(" ")
       }
-      onRenewed={(after) => {
-        // 0.9.27: the form stays while the agreement is read again; a renewal done, the
-        // members are asked about anew for the next one (P-384).
-        setEdited(null);
-        setSelected(new Set());
-        setForSelected({ choice: "", status: "" });
-        onReview(after.to_review);
-      }}
+      onRenewed={(after) => onReview(after.to_review)}
       onChanged={onChanged}
       onReload={onReload}
     />

@@ -267,3 +267,62 @@ test("a page of a list past its end shows the last page, and Back does not lead 
   await expect(page).toHaveURL(/\/reports$/);
   await expectClean(page, seen);
 });
+
+test("a contract removed from its agreement is counted, changed and renewed with it no more", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Example Licences") });
+  const agreement = await make(request, headers, "/agreements", {
+    name: name("Example Enterprise"),
+    vendor_hid: vendor.hid,
+    starts_on: "2026-01-01",
+    ends_on: "2027-12-31",
+  });
+  for (const [number, status] of [
+    ["EX-1", "active"],
+    ["EX-2", "renewal_pending"],
+    ["EX-3", "renewal_pending"],
+  ] as const) {
+    await make(request, headers, "/contracts", {
+      number: name(number),
+      agreement_hid: agreement.hid,
+      status,
+    });
+  }
+  await signIn(page, account);
+  await page.goto(`./agreements/${agreement.hid}`);
+  const review = page.getByTestId("members-to-review");
+  await review.getByLabel("Select every member to review").check();
+  const update = page.getByTestId("update-selected").first();
+  await expect(update).toHaveAttribute("data-count", "2");
+  await page.getByRole("button", { name: "Renew", exact: true }).click();
+  const form = page.getByTestId("renew-form");
+  const kept = form.getByLabel(`What the renewal does with ${name("EX-1")}`);
+  await kept.selectOption("ends");
+  await expect(form.locator("tr[data-member]")).toHaveCount(3);
+
+  // Removed from its row: it is no longer among those selected, nor on the form.
+  await review
+    .locator(`tr[data-contract="${name("EX-2")}"]`)
+    .getByRole("button", { name: /^Remove/ })
+    .click();
+  await expect(page.getByText(`${name("EX-2")} removed from`)).toBeVisible();
+  await expect(update).toHaveAttribute("data-count", "1");
+  await expect(form.locator("tr[data-member]")).toHaveCount(2);
+  await expect(kept).toHaveValue("ends");
+  await form.getByRole("button", { name: "Renew the agreement" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText(`${name("EX-1")} ends with this term.`)).toBeVisible();
+
+  // A form that is cancelled leaves nothing chosen for the next one.
+  await page.getByRole("button", { name: "Renew", exact: true }).click();
+  const other = form.getByLabel(`What the renewal does with ${name("EX-3")}`);
+  await other.selectOption("ends");
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Renew", exact: true }).click();
+  await expect(other).toHaveValue("same");
+});

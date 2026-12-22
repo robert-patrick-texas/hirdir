@@ -362,20 +362,39 @@ export interface MemberDraft {
  * The members of an agreement on the form of its renewal, each with what the server does
  * with one left out: keep its number. One the team marked not to renew says so, as it
  * is then among those to review.
+ *
+ * What the person has `chosen` stays while the contracts are read again: each member is as
+ * it was read last, with what was chosen for it, and one that has left the agreement is
+ * asked about no more (P-397).
  */
-export function memberDrafts(contracts: readonly MemberOf[]): MemberDraft[] {
+export function memberDrafts(
+  contracts: readonly MemberOf[],
+  chosen: readonly MemberDraft[] = [],
+): MemberDraft[] {
   return contracts.filter(sharesPeriod).map((contract) => ({
-    hid: contract.hid,
-    number: contract.number,
-    covered: contract.covered_items,
-    current: contract.status,
     status: "",
-    marked: contract.ends_with_term,
     choice: "same",
     newNumber: "",
     annualCost: "",
     purchaseReference: "",
+    ...chosen.find((draft) => draft.hid === contract.hid),
+    hid: contract.hid,
+    number: contract.number,
+    covered: contract.covered_items,
+    current: contract.status,
+    marked: contract.ends_with_term,
   }));
+}
+
+/**
+ * Those selected that are still on the page, among `rows`: a contract that was selected and
+ * then left the agreement is not counted, or changed, with the others (P-397).
+ */
+export function stillSelected(
+  selected: ReadonlySet<string>,
+  rows: ReadonlyArray<{ hid: string }>,
+): ReadonlySet<string> {
+  return new Set(rows.map((row) => row.hid).filter((hid) => selected.has(hid)));
 }
 
 /**
