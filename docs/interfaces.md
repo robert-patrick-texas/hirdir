@@ -4817,7 +4817,7 @@ P-314, P-316):
   out.`; for a group, each member so left, named; of a person who has agents, that
   their tokens will be refused too, `sroe will hold no role and be signed out, and the
   tokens of agent-reconcile and agent-sync will be refused.`; of a service account or
-  an agent, that its tokens will be refused. A change that leaves everybody a role says nothing
+  an agent, that its tokens will be refused. Remove looks the same for every member, whether it asks first or not (P-396). A change that leaves everybody a role says nothing
   of it, and a box that leaves the account a role changes it at once, as before.
 - **Users, by kind.** The column Kind writes `Person`, `Service` or `Agent`, from
   `kind`, and Kind beside the search narrows the list to one, `kind=` in the address,

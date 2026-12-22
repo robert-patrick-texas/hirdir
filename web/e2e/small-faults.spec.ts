@@ -5,15 +5,21 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { dayAfter, gridRow, openAgreement } from "./contractSteps";
 import { make, session } from "./referenceSteps";
+import { putAway } from "./retiredSteps";
 import { region, whenApplied } from "./structure";
-import { expectClean, mark, signIn, test, watch } from "./support";
+import { createAccount, expectClean, mark, signIn, test, watch } from "./support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
 const BUDGET = 120_000;
 const suffix = mark("small-faults");
 const name = (one: string) => `${one} ${suffix}`;
+const madeAccounts: string[] = [];
 const today = new Date().toISOString().slice(0, 10);
+
+test.afterAll(async ({ request, accounts }) => {
+  await putAway(request, await session(request, await accounts.of("small-faults")), madeAccounts);
+});
 
 /** Whether a text is drawn at a size that a person can read, not kept for a screen reader. */
 async function inView(text: Locator) {
@@ -340,5 +346,40 @@ test("the two hints under Successor are two sentences", async ({ page, account }
   await expect(form.getByLabel("Successor")).toHaveAccessibleDescription(
     /The model that replaces this one\. Type part of its PID/,
   );
+  await expectClean(page, seen);
+});
+
+test("Remove looks the same for each member of a group, and the one that takes the last role asks first", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const group = await make(request, headers, "/user-groups", { name: name("Team") });
+  await make(request, headers, "/role-grants", { group_hid: group.hid, role: "viewer" });
+  const only = await createAccount(request, `e2e-${suffix}-only`, null, undefined, [group.hid]);
+  const both = await createAccount(request, `e2e-${suffix}-both`, "viewer", undefined, [group.hid]);
+  madeAccounts.push(only.hid, both.hid);
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await page.goto(`./admin/groups/${group.hid}`);
+  const members = region(page, "Members");
+  const looks: string[] = [];
+  for (const one of [only, both]) {
+    const button = members.getByRole("button", { name: `Remove ${one.username}` });
+    await expect(button).toBeVisible();
+    looks.push(
+      await button.evaluate((drawn) => {
+        const style = getComputedStyle(drawn);
+        return [style.color, style.backgroundColor, style.borderColor].join(" ");
+      }),
+    );
+  }
+  expect(looks[0]).toBe(looks[1]);
+  // The dialog says why this one asks.
+  await members.getByRole("button", { name: `Remove ${only.username}` }).click();
+  await expect(page.getByRole("dialog").getByTestId("no-role-left")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expectClean(page, seen);
 });

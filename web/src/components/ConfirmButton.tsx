@@ -17,6 +17,8 @@ interface ConfirmButtonProps {
   confirmDisabled?: boolean;
   /** 0.9.17: more of the label, for a screen reader alone, as whom a Remove of a row is of. */
   hiddenLabel?: string;
+  /** The button that asks is not red: others beside it do the same act at once (P-396). */
+  plain?: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ export function keptWhole(title: string): ReactNode[] {
 /** A button for something that cannot be undone: it asks first, in a modal dialog. */
 export function ConfirmButton(props: ConfirmButtonProps) {
   const { label, title, children, confirmLabel, onConfirm, disabled } = props;
-  const { onOpen, confirmDisabled = false, hiddenLabel } = props;
+  const { onOpen, confirmDisabled = false, hiddenLabel, plain = false } = props;
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -73,7 +75,7 @@ export function ConfirmButton(props: ConfirmButtonProps) {
       <button
         type="button"
         ref={opener}
-        className="t-danger"
+        className={plain ? undefined : "t-danger"}
         disabled={disabled}
         onClick={() => {
           onOpen?.();

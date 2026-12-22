@@ -436,7 +436,7 @@ function Members({ group, reload }: { group: Group; reload: () => void }) {
 
 /**
  * Remove, of a member: at once, as before, unless it takes the member's last role; then
- * it asks first, saying so (P-314 (4)).
+ * it asks first, saying so (P-314 (4)). Both look the same: it is the same act (P-396).
  */
 function RemoveMember(props: {
   group: Group;
@@ -457,6 +457,7 @@ function RemoveMember(props: {
     <ConfirmButton
       label="Remove"
       hiddenLabel={member.username}
+      plain
       title={removeFrom(member.username, group.name)}
       confirmLabel="Remove"
       onConfirm={onRemove}
