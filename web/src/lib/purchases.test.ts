@@ -196,6 +196,9 @@ describe("requests and lines as words and links", () => {
       filter: { field: "purchase_line_hid", op: "eq", value: "l-1" },
     });
     expect(query.get("minor")).toBe("1");
+    // A retired or draft one arrived too, and Received counts it (P-397).
+    expect(query.get("archived")).toBe("1");
+    expect(query.get("drafts")).toBe("1");
   });
 
   it("leads to the items on a line that are of another model, as many as the line counts", () => {

@@ -53,9 +53,12 @@ export function lineSearch(typed: string): FilterNode | null {
   return all(matched, { field: "tracked", op: "eq", value: true });
 }
 
-/** The items that arrived on a line, in the grid of items. */
+/**
+ * The items that arrived on a line, in the grid of items: a retired or draft one among
+ * them, as Received counts it. It left those out (P-397).
+ */
 export function arrivedPath(lineHid: string): string {
-  return `/items?filter=${encodeURIComponent(`purchase_line_hid:eq:${lineHid}`)}&minor=1`;
+  return `/items?filter=${encodeURIComponent(`purchase_line_hid:eq:${lineHid}`)}&minor=1&archived=1&drafts=1`;
 }
 
 /**
