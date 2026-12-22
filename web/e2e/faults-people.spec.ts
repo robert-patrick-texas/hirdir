@@ -272,3 +272,34 @@ test("Audit and Users: the boxes say what the list shows after Back, and from th
   await expect(search).toHaveValue("");
   await expectClean(page, seen);
 });
+
+test("Move offers every location of a site, past the first 1,000, and marks a draft", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const headers = await session(request, account);
+  const region_ = await make(request, headers, "/regions", { name: `Region of many ${suffix}` });
+  const site = await make(request, headers, "/sites", {
+    name: `Site of many ${suffix}`,
+    region_hid: region_.hid,
+  });
+  const room = await make(request, headers, "/locations", { name: "Room 1", site_hid: site.hid });
+  const { seen } = await open(page, account);
+  // The server's list, as long as no scenario makes one: 1,000 rooms, and a last one.
+  await page.route(/\/api\/v1\/locations\?.*site_hid/, async (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
+    const items = Array.from({ length: offset === 0 ? 1000 : 1 }, (_, at) => ({
+      hid: `made-up-${offset + at}`,
+      path: `Region > Site > Rack ${String(offset + at).padStart(4, "0")}`,
+      record_status: offset === 0 ? "active" : "draft",
+    }));
+    await route.fulfill({ json: { items, total: 1001, limit: 1000, offset } });
+  });
+  await page.goto(`./geography/location/${room.hid}`);
+  const into = region(page, "Move").getByLabel("In location");
+  await expect(into.locator("option")).toHaveCount(1002);
+  await expect(into.locator("option").last()).toHaveText("Region > Site > Rack 1000 (draft)");
+  await expectClean(page, seen);
+});

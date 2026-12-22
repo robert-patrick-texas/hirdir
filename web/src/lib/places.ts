@@ -396,12 +396,22 @@ export function ownRoles(
   return [...roles.values()];
 }
 
+type Offered = Pick<Region, "hid" | "path" | "record_status">;
+
+/** A place a form offers to move into, by its path, and marked where it is a draft (P-208). */
+export function placeOption(place: Offered): Option {
+  return {
+    value: place.hid,
+    label: place.record_status === "draft" ? `${place.path} (draft)` : place.path,
+  };
+}
+
 /**
  * The regions a region may be moved into: every one but itself and the ones within it.
  * The server refuses a region beneath itself all the same.
  */
 export function regionsToMoveTo(
-  regions: ReadonlyArray<Pick<Region, "hid" | "path">>,
+  regions: ReadonlyArray<Offered>,
   moving: Pick<Region, "hid" | "path">,
 ): Option[] {
   return regions
@@ -409,7 +419,7 @@ export function regionsToMoveTo(
       (region) =>
         region.hid !== moving.hid && !region.path.startsWith(moving.path + PATH_SEPARATOR),
     )
-    .map((region) => ({ value: region.hid, label: region.path }));
+    .map(placeOption);
 }
 
 /**
@@ -417,7 +427,7 @@ export function regionsToMoveTo(
  * the ones within it.
  */
 export function locationsToMoveTo(
-  locations: ReadonlyArray<Pick<Location, "hid" | "path">>,
+  locations: ReadonlyArray<Offered>,
   moving: Pick<Location, "hid" | "path">,
 ): Option[] {
   return locations
@@ -425,7 +435,7 @@ export function locationsToMoveTo(
       (location) =>
         location.hid !== moving.hid && !location.path.startsWith(moving.path + PATH_SEPARATOR),
     )
-    .map((location) => ({ value: location.hid, label: location.path }));
+    .map(placeOption);
 }
 
 /** A contact as one line: the name, then the organization, the address and the number. */
