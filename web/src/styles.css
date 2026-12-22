@@ -849,8 +849,9 @@ table.wrap-heads thead th {
   align-items: flex-end;
 }
 
-/* In a table, the heading of the column is the visible label of the input. */
-td:where(:not(.row-form > td)) .field label {
+/* In a table, the heading of the column is the visible label of the input. A group of inputs in
+   one cell has a label over each, as the heading names none of them (P-396). */
+td:where(:not(.row-form > td)) .field label:where(:not(td .fields label)) {
   position: absolute;
   width: 1px;
   height: 1px;

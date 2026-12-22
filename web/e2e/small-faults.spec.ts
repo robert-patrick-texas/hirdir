@@ -1,0 +1,57 @@
+// Small faults on the pages, each with the scenario that found it (P-396). Every record is
+// made through the API, under this file's mark, and nothing here writes a setting, a choice
+// or a capacity line: a Try saves nothing, so the file runs beside the others.
+
+import { expect, type Locator } from "@playwright/test";
+import { dayAfter, openAgreement } from "./contractSteps";
+import { make, session } from "./referenceSteps";
+import { region } from "./structure";
+import { expectClean, mark, signIn, test, watch } from "./support";
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+const BUDGET = 120_000;
+const suffix = mark("small-faults");
+const name = (one: string) => `${one} ${suffix}`;
+const today = new Date().toISOString().slice(0, 10);
+
+/** Whether a text is drawn at a size that a person can read, not kept for a screen reader. */
+async function inView(text: Locator) {
+  await expect(text).toBeVisible();
+  const box = await text.boundingBox();
+  expect(box?.width ?? 0, "the width of the text").toBeGreaterThan(20);
+  expect(box?.height ?? 0, "the height of the text").toBeGreaterThan(8);
+}
+
+test("a contract that takes a new number in a renewal has a label in view over each of its boxes", async ({
+  page,
+  account,
+  request,
+}) => {
+  test.setTimeout(BUDGET);
+  const headers = await session(request, account);
+  const vendor = await make(request, headers, "/vendors", { name: name("Cisco") });
+  const agreement = await make(request, headers, "/agreements", {
+    name: name("Agreement"),
+    vendor_hid: vendor.hid,
+    starts_on: dayAfter(today, -300),
+    ends_on: dayAfter(today, 60),
+  });
+  const number = `CON-${suffix}`;
+  await make(request, headers, "/contracts", { number, agreement_hid: agreement.hid });
+  const seen = await watch(page.context());
+  await signIn(page, account);
+  await openAgreement(page, name("Agreement"));
+  await region(page, "Renew").getByRole("button", { name: "Renew", exact: true }).click();
+  const row = page.getByTestId("renew-members-table").locator(`tr[data-member="${number}"]`);
+  await row.getByRole("combobox").first().selectOption({ label: "A new number" });
+  for (const label of ["New number", "Annual cost", "Purchase reference"]) {
+    const box = row.getByLabel(`${label} of ${number}`);
+    await expect(box).toBeVisible();
+    await inView(row.locator("label", { hasText: `${label} of ${number}` }));
+  }
+  // A box alone in its column is still named by the heading of the column.
+  const choice = row.locator("label", { hasText: `What the renewal does with ${number}` });
+  expect((await choice.boundingBox())?.width ?? 0).toBeLessThan(5);
+  await expectClean(page, seen);
+});
